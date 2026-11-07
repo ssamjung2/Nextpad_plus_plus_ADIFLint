@@ -87,6 +87,73 @@ void StationProfile::setFact(std::string_view key, std::string value) {
     }
 }
 
+std::string StationProfile::link(std::string_view integration) const {
+    for (const auto &[k, v] : links)
+        if (k == integration) return v;
+    return {};
+}
+
+void StationProfile::setLink(std::string_view integration, std::string account) {
+    account = trimmed(account);
+    auto it = std::find_if(links.begin(), links.end(), [&](const auto &l) { return l.first == integration; });
+    if (account.empty()) {
+        if (it != links.end()) links.erase(it);
+    } else if (it != links.end()) {
+        it->second = account;
+    } else {
+        links.emplace_back(std::string(integration), account);
+    }
+}
+
+namespace {
+
+// "qrz-logbook" as a field name's end, QRZ_LOGBOOK, and back.
+std::string linkField(std::string_view integration) {
+    std::string s = "APP_ADIFLINT_LINK_" + upper(integration);
+    for (char &c : s)
+        if (c == '-') c = '_';
+    return s;
+}
+
+std::string linkIntegration(std::string_view fieldEnd) {
+    std::string s(fieldEnd);
+    for (char &c : s) c = c == '_' ? '-' : (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+    return s;
+}
+
+}  // namespace
+
+std::string normalizeProfileField(std::string_view field, std::string_view typed, std::string *problem) {
+    std::string v = trimmed(typed), name = upper(field);
+    problem->clear();
+    if (name == "STATION_CALLSIGN" || name == "OPERATOR" || name == "MY_STATE") v = upper(v);
+    double watts = 0;
+    if (name == "MY_GRIDSQUARE" && !v.empty() && !isAdifGridSquare(v))
+        *problem = tr("A grid is a 4, 6 or 8 character Maidenhead locator, such as EN52 or EN52wa.");
+    else if (name == "TX_PWR" && !v.empty() && !parseAdifNumber(v, &watts))
+        *problem = tr("Power is a number of watts, such as 5 or 100.");
+    if (name == "MY_GRIDSQUARE" && v.size() >= 4) {
+        for (size_t i = 0; i < 2; ++i) v[i] = (char)std::toupper((unsigned char)v[i]);
+        for (size_t i = 4; i < v.size() && i < 6; ++i) v[i] = (char)std::tolower((unsigned char)v[i]);
+    }
+    return v;
+}
+
+std::string profileNameProblem(const std::vector<StationProfile> &profiles, size_t index, std::string_view name) {
+    std::string n = trimmed(name);
+    if (n.empty()) return tr("A profile needs a name.");
+    for (size_t i = 0; i < profiles.size(); ++i)
+        if (i != index && profiles[i].name == n) return trf("Another profile is called {name}.", {{"name", n}});
+    return {};
+}
+
+std::string newProfileName(const std::vector<StationProfile> &profiles) {
+    for (int n = (int)profiles.size() + 1;; ++n) {
+        std::string name = trf("Profile {n}", {{"n", std::to_string(n)}});
+        if (std::none_of(profiles.begin(), profiles.end(), [&](const StationProfile &p) { return p.name == name; })) return name;
+    }
+}
+
 std::vector<StationProfile> parseProfiles(std::string_view text) {
     LintOptions opt;
     opt.buildModel = true;
@@ -102,6 +169,7 @@ std::vector<StationProfile> parseProfiles(std::string_view text) {
             else if (n == "APP_ADIFLINT_TQSL_CALL") p.tqslCall = upper(trimmed(value));
             else if (n == "APP_ADIFLINT_TQSL_SERIAL") p.tqslSerial = trimmed(value);
             else if (n.rfind("APP_ADIFLINT_FACT_", 0) == 0) p.setFact(n.substr(18), std::string(value));
+            else if (n.rfind("APP_ADIFLINT_LINK_", 0) == 0 && n.size() > 18) p.setLink(linkIntegration(n.substr(18)), std::string(value));
             else if (!value.empty()) p.fields.emplace_back(n, value);
         }
         if (!p.name.empty()) out.push_back(std::move(p));
@@ -124,6 +192,7 @@ std::string profilesText(const std::vector<StationProfile> &profiles, std::strin
         if (!p.tqslCall.empty()) fields.emplace_back("APP_ADIFLINT_TQSL_CALL", p.tqslCall);
         if (!p.tqslSerial.empty()) fields.emplace_back("APP_ADIFLINT_TQSL_SERIAL", p.tqslSerial);
         for (const auto &[key, value] : p.facts) fields.emplace_back("APP_ADIFLINT_FACT_" + key, value);
+        for (const auto &[integration, account] : p.links) fields.emplace_back(linkField(integration), account);
         out += buildRecord(fields, Layout::RecordPerLine, "\n", LengthUnit::Characters, true).text;
     }
     return out;

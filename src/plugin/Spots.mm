@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <map>
+#include <memory>
 
 NSString *const ADIFSpotsChangedNotification = @"ADIFSpotsChanged";
 
@@ -97,13 +99,64 @@ adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received) {
 
 namespace spotfeeds {
 
+// The nodes as the lists give them, read 2026-11-07: NG3K's (www.ng3k.com/Misc/cluster.html, updated 31 July 2026: "a
+// representative selection of normally reliable and consistent nodes", every one logging in with a callsign, none with a
+// password) and DXCluster.info's (www.dxcluster.info/telnet/index.php, updated 7 November 2026), and the nodes' own pages.
+// Where the two lists disagree on a host, it is left out. Neither list says whether a node is up.
 const Node kNodes[] = {
-    // DXSpider wiki, How to connect (edited 2025-02-11): G1FEF's node; "set/skimmer" adds RBN spots.
-    {"dxc.hamserve.uk", 7300, N_("a DXSpider node (G1FEF); after logging in, set/skimmer adds RBN spots")},
+    // DXSpider wiki, How to connect (edited 2025-02-11); NG3K: "Full RBN feed available... HamClocks welcome".
+    {"G1FEF-2", "dxc.hamserve.uk", 7300, "DXSpider", N_("UK; the full RBN feed (set/skimmer)")},
+    {"G6NHU-2", "dxspider.co.uk", 7300, "DXSpider", N_("UK (Essex); an RBN feed")},
     // Spothole's telnet help (read 2026-10-19): its own DXSpider node.
-    {"spothole.app", 7300, N_("Spothole's DXSpider node")},
+    {"SPOTHOLE", "spothole.app", 7300, "DXSpider", N_("Spothole's node; set/xota adds its programs' spots")},
+    {"K1TTT", "k1ttt.net", 7373, "AR-Cluster", N_("Peru MA; the Yankee Clipper Contest Club's network")},
+    {"N2WQ", "cluster.n2wq.com", 7373, "CC Cluster", N_("Westport CT")},
+    {"WB3FFV", "dxc.wb3ffv.us", 7300, "DXSpider", N_("Abingdon MD; RBN")},
+    {"W3LPL", "w3lpl.net", 7373, "AR-Cluster", N_("Glenwood MD; CW Skimmer")},
+    {"W4MYA", "dxc.w4mya.us", 7373, "CC Cluster", N_("Bumpass VA; set/skimmer, set/ft8 and set/ft4 turn those spots on")},
+    {"K4ZR", "k4zr.no-ip.org", 7300, "DXSpider", N_("Alabama")},
+    {"W9PA", "dxc.w9pa.net", 7373, "AR-Cluster", N_("Indiana; RBN, CW Skimmer")},
+    {"AE5E", "dxspots.com", 7300, "CC Cluster", N_("Thief River Falls MN")},
+    {"NC7J", "dxc.nc7j.com", 7373, "AR-Cluster", N_("Syracuse UT; CW and RTTY Skimmer")},
+    {"N6WS-6", "n6ws.no-ip.org", 7300, "DXSpider", N_("California; spots from everywhere")},
+    {"VE4CDX", "dx.radiosport.ca", 7373, "AR-Cluster", N_("CanAm Contest Club; RBN")},
+    {"WB5VZL-1", "telnet.reversebeacon.net", 7000, "CC Cluster", N_("the Reverse Beacon Network's own: skimmer spots")},
+    // cluster.f5len.org/index.php?p=about (read 2026-11-07): "A telnet access is available at dxcluster.f5len.org on port 7373".
+    {"F5LEN-7", "dxcluster.f5len.org", 7373, "DXSpider", N_("France; down Mondays 04:00-04:10 CET")},
+    // iz3mez.it, DXC accesso telnet (read 2026-11-07): a callsign alone reads spots; posting needs the sysop's password.
+    {"IZ3MEZ-8", "cluster.iz3mez.it", 8000, "DXSpider", N_("Italy; spots only: posting needs a password from its sysop")},
+    // rustycluster.com (updated 27 November 2025): G5GDX Radio Club's nodes; registering on the site lets you spot.
+    {"G5GDX", "dx1.g5gdx.com", 7300, "DXSpider", N_("UK; register at rustycluster.com to post spots")},
 };
 const size_t kNodeCount = sizeof kNodes / sizeof kNodes[0];
+
+// What each software documents for choosing spots. CC Cluster: the W4MYA row of NG3K's list ("set/skimmer
+// set/noskimmer set/ft4 set/noft4 set/ft8 set/noft8"); DXSpider: its User Command Reference (wiki.dxcluster.org, edited
+// 17 July 2025). AR-Cluster's own filter commands couldn't be read, so none is offered for it.
+const NodeCommand kNodeCommands[] = {
+    {"CC Cluster", "set/skimmer", N_("skimmer (RBN) spots on")},
+    {"CC Cluster", "set/noskimmer", N_("skimmer (RBN) spots off")},
+    {"CC Cluster", "set/ft8", N_("FT8 spots on")},
+    {"CC Cluster", "set/noft8", N_("FT8 spots off")},
+    {"CC Cluster", "set/ft4", N_("FT4 spots on")},
+    {"CC Cluster", "set/noft4", N_("FT4 spots off")},
+    {"DXSpider", "set/skimmer", N_("skimmer (RBN) spots on, where the node offers them")},
+    {"DXSpider", "accept/rbn", N_("RBN spots: accept (its filter)")},
+    {"DXSpider", "reject/rbn", N_("RBN spots: reject (its filter)")},
+    {"DXSpider", "enable/ftx", N_("FT8 and FT4 spots on")},
+    {"DXSpider", "disable/ftx", N_("FT8 and FT4 spots off")},
+    {"DXSpider", "set/dxgrid", N_("the spotted station's grid in each spot")},
+};
+const size_t kNodeCommandCount = sizeof kNodeCommands / sizeof kNodeCommands[0];
+
+std::string ClusterNode::label() const {
+    if (!name.empty()) return name;
+    return port > 0 ? host + ":" + std::to_string(port) : host;
+}
+
+bool Config::cluster() const {
+    return std::any_of(clusters.begin(), clusters.end(), [](const ClusterNode &n) { return n.on; });
+}
 
 namespace {
 
@@ -116,6 +169,26 @@ constexpr long long kPskGridWindow = 1800;  // around a square: the last half ho
 constexpr long long kKeep = 86400;      // spots older than a day go (the longest the Map's age filter shows)
 constexpr long long kPskWindow = 3600;  // PSKReporter's callsign query: the last hour (the live feed brings the rest)
 const int kRetry[] = {15, 30, 60, 120, 300, 600};  // seconds before reconnecting a cluster, one step each failure
+
+// A DX cluster node's connection: one a node that is on, while the Spots layer shows.
+struct Link {
+    ClusterNode node;  // as Settings had it when it started
+    nw_connection_t conn = nil;
+    int generation = 0;
+    adif::TelnetLines telnet;
+    bool loginSent = false, stopped = false;
+    double connectedAt = 0, loginAt = 0;
+    int failures = 0;
+    NSTimer *retry = nil, *loginTimer = nil;
+    std::string status;
+    bool trouble = false;
+    size_t spots = 0;
+    // Posting a spot: the command's call, and what to tell when the node answers.
+    std::string postCall;
+    void (^postDone)(bool, const std::string &) = nil;
+    NSTimer *postTimer = nil;
+};
+using LinkRef = std::shared_ptr<Link>;  // the blocks keep it alive; its generation says whether it still counts
 
 struct {
     bool wanted = false;
@@ -131,22 +204,15 @@ struct {
     std::vector<std::string> programs;
     std::string spotholeStatus;
     long long updated = 0;  // when a feed last brought spots (lastUpdate)
-    // A source in trouble (troubled()): its last request failed, or the cluster is down.
-    bool spotholeTrouble = false, clusterTrouble = false, pskTrouble = false;
-    // DX cluster
-    nw_connection_t conn = nil;
-    int generation = 0;
-    adif::TelnetLines telnet;
-    bool loginSent = false, stopped = false;
-    double connectedAt = 0, loginAt = 0;
-    int failures = 0;
-    NSTimer *retry = nil, *loginTimer = nil;
-    std::string clusterStatus;
-    size_t clusterSpots = 0;
-    // Posting a spot: the command's call, and what to tell when the node answers.
-    std::string postCall;
-    void (^postDone)(bool, const std::string &) = nil;
-    NSTimer *postTimer = nil;
+    // A source in trouble (troubled()): its last request failed, or a node is down.
+    bool spotholeTrouble = false, pskTrouble = false, clubsotaTrouble = false;
+    // DX cluster nodes, in Settings' order
+    std::vector<LinkRef> links;
+    std::map<std::string, std::string> lastStatus;  // a node's last status by id, for Settings while it isn't running
+    // ClubsOTA's spots
+    NSTimer *clubsotaTimer = nil;
+    bool clubsotaBusy = false;
+    std::string clubsotaStatus;
     // PSKReporter
     std::string homeGrid, focusCall;
     NSTimer *pskTimer = nil;
@@ -177,8 +243,9 @@ void changed() {
     });
 }
 
-std::string myCall(const Config &c) {
-    std::string call = upperText(c.login.empty() ? setting("stationCall") : c.login);
+// The callsign a node is logged in with: its own login, else Your Station's.
+std::string myCall(const std::string &login) {
+    std::string call = upperText(login.empty() ? setting("stationCall") : login);
     call.erase(std::remove_if(call.begin(), call.end(), [](char ch) { return ch == ' '; }), call.end());
     return call;
 }
@@ -187,20 +254,26 @@ std::string myCall(const Config &c) {
 
 void spotholeFetch() {
     if (f.spotholeBusy) return;
+    Config c = config();
+    if (!c.spotholePrograms && !c.spotholeDx) {
+        f.spotholeStatus = tr("Spothole: neither its programs' spots nor plain DX spots are chosen (Settings, Spot Sources).");
+        return changed();
+    }
     double now = CFAbsoluteTimeGetCurrent();
     if (f.spotholeAsked > 0 && now - f.spotholeAsked < spotholeEvery() - 5) return;
     f.spotholeBusy = true;
     f.spotholeAsked = now;
+    bool wantPrograms = c.spotholePrograms, wantDx = c.spotholeDx;
     void (^fetch)(void) = ^{
         std::string csv;
-        for (const std::string &p : f.programs) csv += p + ",";
-        csv += "NO_ACTIVITY";  // plain DX spots: the clusters and the RBN Spothole reads
+        if (wantPrograms)
+            for (const std::string &p : f.programs) csv += (csv.empty() ? "" : ",") + p;
+        if (wantDx) csv += std::string(csv.empty() ? "" : ",") + "NO_ACTIVITY";  // plain DX spots: the clusters and the RBN Spothole reads
         ADIFFetchSpotholeMapSpots(agent(), ADIFString(csv), f.receivedSince, kKeep, ^(NSArray<NSDictionary *> *list, NSString *error) {
             f.spotholeBusy = false;
             if (!f.wanted) return;
             if (error) {
                 f.spotholeStatus = trf("Spothole: {why}", {{"why", ADIFStd(error)}});
-            f.spotholeTrouble = true;
                 f.spotholeTrouble = true;
                 changed();
                 return;
@@ -221,7 +294,7 @@ void spotholeFetch() {
             changed();
         });
     };
-    if (!f.programs.empty()) return fetch();
+    if (!wantPrograms || !f.programs.empty()) return fetch();  // plain DX spots alone need no list of programs
     ADIFFetchSpotholePrograms(agent(), ^(NSArray<NSDictionary *> *programs, NSString *error) {
         if (error) {
             f.spotholeBusy = false;
@@ -238,193 +311,229 @@ void spotholeFetch() {
     });
 }
 
-// ── DX cluster ──
+// ── DX cluster nodes: each its own connection, logged in with your callsign ──
 
-void clusterConnect();
+void clusterConnect(const LinkRef &L);
 
-void clusterSend(const std::string &bytes) {
-    if (!f.conn || bytes.empty()) return;
-    dispatch_data_t data = dispatch_data_create(bytes.data(), bytes.size(), dispatch_get_main_queue(), DISPATCH_DATA_DESTRUCTOR_DEFAULT);
-    nw_connection_send(f.conn, data, NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, true, ^(nw_error_t) {});
+std::string nodeName(const Link &L) { return L.node.name.empty() ? L.node.host + ":" + std::to_string(L.node.port) : L.node.name; }
+
+void setLinkStatus(Link &L, const std::string &text, bool trouble) {
+    L.status = text;
+    L.trouble = trouble;
+    f.lastStatus[L.node.id] = text;
+    changed();
 }
 
-void clusterClose() {
-    ++f.generation;
-    if (f.postDone) {
-        auto d = f.postDone;
-        f.postDone = nil;
-        [f.postTimer invalidate], f.postTimer = nil;
+void clusterSend(Link &L, const std::string &bytes) {
+    if (!L.conn || bytes.empty()) return;
+    dispatch_data_t data = dispatch_data_create(bytes.data(), bytes.size(), dispatch_get_main_queue(), DISPATCH_DATA_DESTRUCTOR_DEFAULT);
+    nw_connection_send(L.conn, data, NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, true, ^(nw_error_t) {});
+}
+
+void clusterClose(Link &L) {
+    ++L.generation;
+    if (L.postDone) {
+        auto d = L.postDone;
+        L.postDone = nil;
+        [L.postTimer invalidate], L.postTimer = nil;
         d(false, tr("the connection closed"));
     }
-    if (f.conn) nw_connection_cancel(f.conn);
-    f.conn = nil;
-    [f.retry invalidate], f.retry = nil;
-    [f.loginTimer invalidate], f.loginTimer = nil;
+    if (L.conn) nw_connection_cancel(L.conn);
+    L.conn = nil;
+    [L.retry invalidate], L.retry = nil;
+    [L.loginTimer invalidate], L.loginTimer = nil;
 }
 
 // The connection ended: try again later, a step longer each time it fails soon after starting.
-void clusterLost(const std::string &why) {
-    clusterClose();
-    if (!f.wanted || f.stopped) return;
-    if (f.connectedAt > 0 && CFAbsoluteTimeGetCurrent() - f.connectedAt > 300) f.failures = 0;
-    int wait = kRetry[std::min<size_t>((size_t)f.failures, sizeof kRetry / sizeof kRetry[0] - 1)];
-    ++f.failures;
-    f.clusterStatus = trf("DX cluster: {why}; trying again in {n} s.", {{"why", why}, {"n", std::to_string(wait)}});
-    f.clusterTrouble = true;
-    changed();
-    f.retry = [NSTimer scheduledTimerWithTimeInterval:wait repeats:NO block:^(NSTimer *) {
-        f.retry = nil;
-        clusterConnect();
+void clusterLost(const LinkRef &L, const std::string &why) {
+    clusterClose(*L);
+    if (!f.wanted || L->stopped) return;
+    if (L->connectedAt > 0 && CFAbsoluteTimeGetCurrent() - L->connectedAt > 300) L->failures = 0;
+    int wait = kRetry[std::min<size_t>((size_t)L->failures, sizeof kRetry / sizeof kRetry[0] - 1)];
+    ++L->failures;
+    setLinkStatus(*L, trf("DX cluster: {why}; trying again in {n} s.", {{"why", why}, {"n", std::to_string(wait)}}), true);
+    LinkRef keep = L;
+    L->retry = [NSTimer scheduledTimerWithTimeInterval:wait repeats:NO block:^(NSTimer *) {
+        keep->retry = nil;
+        clusterConnect(keep);
     }];
 }
 
 // Stop for good (until Settings change): the node refused the login or wants a password.
-void clusterStop(const std::string &why) {
-    clusterClose();
-    f.stopped = true;
-    f.clusterStatus = why;
-    f.clusterTrouble = true;
-    changed();
+void clusterStop(Link &L, const std::string &why) {
+    clusterClose(L);
+    L.stopped = true;
+    setLinkStatus(L, why, true);
 }
 
-void clusterLogin() {
-    if (f.loginSent || !f.conn) return;
-    Config c = config();
-    std::string call = myCall(c);
-    f.loginSent = true;
-    f.loginAt = CFAbsoluteTimeGetCurrent();
-    f.telnet.clearPending();  // the prompt is answered
-    [f.loginTimer invalidate], f.loginTimer = nil;
-    clusterSend(call + "\r\n");
-    for (size_t b = 0; b <= c.commands.size();) {  // the commands after logging in, ";" between
-        size_t e = c.commands.find(';', b);
-        if (e == std::string::npos) e = c.commands.size();
-        std::string cmd = c.commands.substr(b, e - b);
+void clusterLogin(Link &L) {
+    if (L.loginSent || !L.conn) return;
+    std::string call = myCall(L.node.login);
+    L.loginSent = true;
+    L.loginAt = CFAbsoluteTimeGetCurrent();
+    L.telnet.clearPending();  // the prompt is answered
+    [L.loginTimer invalidate], L.loginTimer = nil;
+    clusterSend(L, call + "\r\n");
+    const std::string &cmds = L.node.commands;
+    for (size_t b = 0; b <= cmds.size();) {  // the commands after logging in, ";" between
+        size_t e = cmds.find(';', b);
+        if (e == std::string::npos) e = cmds.size();
+        std::string cmd = cmds.substr(b, e - b);
         while (!cmd.empty() && cmd.front() == ' ') cmd.erase(cmd.begin());
         while (!cmd.empty() && cmd.back() == ' ') cmd.pop_back();
-        if (!cmd.empty()) clusterSend(cmd + "\r\n");
+        if (!cmd.empty()) clusterSend(L, cmd + "\r\n");
         b = e + 1;
     }
-    f.clusterStatus = trf("DX cluster: connected to {node} as {call}.", {{"node", c.host + ":" + std::to_string(c.port)}, {"call", call}});
-    f.clusterTrouble = false;
-    changed();
+    setLinkStatus(L, trf("DX cluster: connected to {node} as {call}.", {{"node", L.node.host + ":" + std::to_string(L.node.port)}, {"call", call}}), false);
 }
 
-void clusterRead(const std::string &bytes) {
+void clusterRead(Link &L, const std::string &bytes) {
     std::vector<std::string> lines;
     std::string reply;
-    f.telnet.feed(bytes, &lines, &reply);
-    clusterSend(reply);
+    L.telnet.feed(bytes, &lines, &reply);
+    clusterSend(L, reply);
     long long now = (long long)time(nullptr);
-    bool loggingIn = !f.loginSent || CFAbsoluteTimeGetCurrent() - f.loginAt < 10;  // a refusal comes right after the call
-    Config c = config();
-    std::string node = c.host + ":" + std::to_string(c.port);
+    bool loggingIn = !L.loginSent || CFAbsoluteTimeGetCurrent() - L.loginAt < 10;  // a refusal comes right after the call
+    std::string node = L.node.host + ":" + std::to_string(L.node.port);
     size_t added = 0;
     for (const std::string &line : lines) {
         if (loggingIn) {
             adif::ClusterPrompt p = adif::clusterPrompt(line);
             if (p == adif::ClusterPrompt::Refused)
-                return clusterStop(trf("DX cluster: {node} refused the login: {line}", {{"node", node}, {"line", line}}));
+                return clusterStop(L, trf("DX cluster: {node} refused the login: {line}", {{"node", node}, {"line", line}}));
             if (p == adif::ClusterPrompt::Password)
-                return clusterStop(trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
-                                       {{"node", node}}));
-            if (p == adif::ClusterPrompt::Login && !f.loginSent) clusterLogin();
+                return clusterStop(L, trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
+                                          {{"node", node}}));
+            if (p == adif::ClusterPrompt::Login && !L.loginSent) clusterLogin(L);
         }
-        if (f.postDone) {  // a spot posted: the node's echo of it, or a refusal
-            adif::ClusterPostAnswer a = adif::clusterPostAnswer(line, myCall(c), f.postCall, now);
+        if (L.postDone) {  // a spot posted: the node's echo of it, or a refusal
+            adif::ClusterPostAnswer a = adif::clusterPostAnswer(line, myCall(L.node.login), L.postCall, now);
             if (a != adif::ClusterPostAnswer::None) {
-                auto done = f.postDone;
-                f.postDone = nil;
-                [f.postTimer invalidate], f.postTimer = nil;
+                auto done = L.postDone;
+                L.postDone = nil;
+                [L.postTimer invalidate], L.postTimer = nil;
                 done(a == adif::ClusterPostAnswer::Accepted, line);
             }
         }
         adif::Spot sp;
-        if (adif::parseClusterSpot(line, now, &sp)) f.list.add(std::move(sp)), ++added;
+        if (!adif::parseClusterSpot(line, now, &sp)) continue;
+        if (L.node.noSkimmer && sp.spotter.size() > 2 && sp.spotter.compare(sp.spotter.size() - 2, 2, "-#") == 0) continue;  // a skimmer's
+        f.list.add(std::move(sp)), ++added;
     }
-    if (!f.loginSent) {
-        adif::ClusterPrompt p = adif::clusterPrompt(f.telnet.pending());
-        if (p == adif::ClusterPrompt::Login) clusterLogin();
+    if (!L.loginSent) {
+        adif::ClusterPrompt p = adif::clusterPrompt(L.telnet.pending());
+        if (p == adif::ClusterPrompt::Login) clusterLogin(L);
         else if (p == adif::ClusterPrompt::Password)
-            return clusterStop(trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
-                                   {{"node", node}}));
+            return clusterStop(L, trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
+                                      {{"node", node}}));
     }
     if (added) {
-        f.clusterSpots += added;
+        L.spots += added;
         f.updated = (long long)time(nullptr);
         changed();
     }
 }
 
-void clusterReceive(nw_connection_t conn, int gen) {
+void clusterReceive(const LinkRef &L, nw_connection_t conn, int gen) {
+    LinkRef keep = L;
     nw_connection_receive(conn, 1, 65536, ^(dispatch_data_t content, nw_content_context_t, bool complete, nw_error_t error) {
-        if (gen != f.generation) return;
+        if (gen != keep->generation) return;
         if (content) {
             __block std::string bytes;
             dispatch_data_apply(content, ^bool(dispatch_data_t, size_t, const void *buffer, size_t size) {
                 bytes.append((const char *)buffer, size);
                 return true;
             });
-            clusterRead(bytes);
-            if (gen != f.generation) return;  // stopped while reading
+            clusterRead(*keep, bytes);
+            if (gen != keep->generation) return;  // stopped while reading
         }
         if (error || complete) {
             std::string why = error ? trf("the connection ended (error {n})", {{"n", std::to_string(nw_error_get_error_code(error))}})
                                     : tr("the node closed the connection");
-            return clusterLost(why);
+            return clusterLost(keep, why);
         }
-        clusterReceive(conn, gen);
+        clusterReceive(keep, conn, gen);
     });
 }
 
-void clusterConnect() {
+void clusterConnect(const LinkRef &L) {
     if (lowPower()) return;  // Portable: no connection kept open (restart says so)
-    Config c = config();
-    std::string call = myCall(c);
-    if (c.host.empty() || c.port <= 0 || c.port > 65535) {
-        f.clusterStatus = tr("DX cluster: choose a node in Settings (Spots).");
-        f.clusterTrouble = true;
-        return changed();
-    }
-    if (call.empty()) {
-        f.clusterStatus = tr("DX cluster: it logs in with your callsign: add it in Settings (Your Station).");
-        f.clusterTrouble = true;
-        return changed();
-    }
-    clusterClose();
-    int gen = f.generation;
-    f.telnet = adif::TelnetLines(1024);
-    f.loginSent = false;
-    f.connectedAt = 0;
-    std::string node = c.host + ":" + std::to_string(c.port);
-    f.clusterStatus = trf("DX cluster: connecting to {node}...", {{"node", node}});
-    changed();
-    nw_endpoint_t endpoint = nw_endpoint_create_host(c.host.c_str(), std::to_string(c.port).c_str());
+    const ClusterNode &n = L->node;
+    std::string call = myCall(n.login);
+    if (n.host.empty() || n.port <= 0 || n.port > 65535)
+        return setLinkStatus(*L, trf("DX cluster: {node} needs a host and port (Settings, Spot Sources).", {{"node", nodeName(*L)}}), true);
+    if (call.empty())
+        return setLinkStatus(*L, tr("DX cluster: it logs in with your callsign: add it in Settings (Your Station)."), true);
+    clusterClose(*L);
+    int gen = L->generation;
+    L->telnet = adif::TelnetLines(1024);
+    L->loginSent = false;
+    L->connectedAt = 0;
+    std::string node = n.host + ":" + std::to_string(n.port);
+    setLinkStatus(*L, trf("DX cluster: connecting to {node}...", {{"node", node}}), false);
+    nw_endpoint_t endpoint = nw_endpoint_create_host(n.host.c_str(), std::to_string(n.port).c_str());
     nw_parameters_t params = nw_parameters_create_secure_tcp(NW_PARAMETERS_DISABLE_PROTOCOL, ^(nw_protocol_options_t tcp) {
         nw_tcp_options_set_connection_timeout(tcp, 20);
         nw_tcp_options_set_enable_keepalive(tcp, true);
     });
     nw_connection_t conn = nw_connection_create(endpoint, params);
-    f.conn = conn;
+    L->conn = conn;
     nw_connection_set_queue(conn, dispatch_get_main_queue());
+    LinkRef keep = L;
     nw_connection_set_state_changed_handler(conn, ^(nw_connection_state_t state, nw_error_t error) {
-        if (gen != f.generation) return;
+        if (gen != keep->generation) return;
         if (state == nw_connection_state_ready) {
-            f.connectedAt = CFAbsoluteTimeGetCurrent();
-            f.clusterStatus = trf("DX cluster: connected to {node}, logging in...", {{"node", node}});
-            changed();
-            clusterReceive(conn, gen);
+            keep->connectedAt = CFAbsoluteTimeGetCurrent();
+            setLinkStatus(*keep, trf("DX cluster: connected to {node}, logging in...", {{"node", node}}), false);
+            clusterReceive(keep, conn, gen);
             // No prompt seen in 15 s (a node that words it its own way): send the callsign anyway.
-            f.loginTimer = [NSTimer scheduledTimerWithTimeInterval:15 repeats:NO block:^(NSTimer *) {
-                f.loginTimer = nil;
-                if (gen == f.generation) clusterLogin();
+            keep->loginTimer = [NSTimer scheduledTimerWithTimeInterval:15 repeats:NO block:^(NSTimer *) {
+                keep->loginTimer = nil;
+                if (gen == keep->generation) clusterLogin(*keep);
             }];
         } else if (state == nw_connection_state_failed || state == nw_connection_state_waiting) {
-            clusterLost(error ? trf("couldn't connect to {node} (error {n})", {{"node", node}, {"n", std::to_string(nw_error_get_error_code(error))}})
-                              : trf("couldn't connect to {node}", {{"node", node}}));
+            clusterLost(keep, error ? trf("couldn't connect to {node} (error {n})", {{"node", node}, {"n", std::to_string(nw_error_get_error_code(error))}})
+                                    : trf("couldn't connect to {node}", {{"node", node}}));
         }
     });
     nw_connection_start(conn);
+}
+
+// The node New QSO's Spot when logging posts to: the first, in Settings' order, that is logged in.
+LinkRef postingLink() {
+    for (const LinkRef &L : f.links)
+        if (L->conn && L->loginSent && !L->stopped) return L;
+    return nullptr;
+}
+
+// ── ClubsOTA's spots (public; its own and the RBN's, or its whole board) ──
+
+constexpr double kClubsotaEvery = 60;  // its POTA spots are cached for a minute there (meta.cache_ttl_seconds)
+
+void clubsotaFetch() {
+    if (f.clubsotaBusy) return;
+    Config c = config();
+    f.clubsotaBusy = true;
+    ADIFClubsotaGet(agent(), c.clubsotaBoard ? @"/spots/board" : @"/spots", NO, ^(NSInteger status, NSString *body, NSString *error) {
+        f.clubsotaBusy = false;
+        if (!f.wanted) return;
+        std::vector<adif::Spot> spots;
+        std::string why;
+        if (error || status != 200 || !adif::parseClubsotaSpots(ADIFStd(body), &spots, &why)) {
+            if (error) why = ADIFStd(error);
+            else if (status != 200 && (why.empty() || why == "not a ClubsOTA reply")) why = "HTTP " + std::to_string(status);
+            f.clubsotaStatus = trf("ClubsOTA: {why}", {{"why", why}});
+            f.clubsotaTrouble = true;
+            return changed();
+        }
+        size_t n = spots.size();
+        f.list.replace(adif::SpotSource::ClubsOTA, std::move(spots));
+        f.clubsotaTrouble = false;
+        f.clubsotaStatus = trp("ClubsOTA: {n} spot at {time} UTC (every minute)", "ClubsOTA: {n} spots at {time} UTC (every minute)", (long long)n,
+                               {{"time", utcNow("%H:%M")}});
+        f.updated = (long long)time(nullptr);
+        changed();
+    });
 }
 
 // ── PSKReporter ──
@@ -661,8 +770,10 @@ void mqttStart() {
 void stopAll() {
     [f.spotholeTimer invalidate], f.spotholeTimer = nil;
     [f.pskTimer invalidate], f.pskTimer = nil;
+    [f.clubsotaTimer invalidate], f.clubsotaTimer = nil;
     [f.prune invalidate], f.prune = nil;
-    clusterClose();
+    for (const LinkRef &L : f.links) clusterClose(*L);
+    f.links.clear();
     mqttClose();
 }
 
@@ -674,10 +785,11 @@ void restart() {
                                                                                queue:nil
                                                                           usingBlock:^(NSNotification *) { restart(); }];
     Config c = config();
-    // What Spothole and PSKReporter said last still holds (their lists are kept); the cluster starts again.
-    f.clusterStatus.clear();
+    // What Spothole, PSKReporter and ClubsOTA said last still holds (their lists are kept); the nodes start again.
+    f.lastStatus.clear();
     if (!c.spothole || f.spotholeStatus == ADIFStd(ADIFOfflineReason())) f.spotholeStatus.clear();
     if (!c.psk) f.pskStatus.clear(), f.mqttStatus.clear();
+    if (!c.clubsota) f.clubsotaStatus.clear();
     f.pskBackfilled = false;
     if (!f.wanted) return changed();
     if (ADIFOffline()) {
@@ -688,16 +800,22 @@ void restart() {
         spotholeFetch();  // unless it was asked in the last 2 minutes
         f.spotholeTimer = [NSTimer scheduledTimerWithTimeInterval:spotholeEvery() repeats:YES block:^(NSTimer *) { spotholeFetch(); }];
     }
-    if (c.cluster && !lowPower()) {  // Portable: no connection kept open
-        f.stopped = false, f.failures = 0;
-        clusterConnect();
-    } else if (c.cluster) {
-        f.clusterStatus = tr("DX cluster: off in the Portable style, to save power and data.");
+    for (const ClusterNode &n : c.clusters) {
+        if (!n.on) continue;
+        auto L = std::make_shared<Link>();
+        L->node = n;
+        f.links.push_back(L);
+        if (lowPower()) setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
+        else clusterConnect(L);  // Portable: no connection kept open
     }
     if (c.psk) {
         pskFetch();
         if (!lowPower()) mqttStart();
         f.pskTimer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *) { pskFetch(); }];  // asks only every five minutes
+    }
+    if (c.clubsota) {
+        clubsotaFetch();
+        f.clubsotaTimer = [NSTimer scheduledTimerWithTimeInterval:lowPower() ? 300 : kClubsotaEvery repeats:YES block:^(NSTimer *) { clubsotaFetch(); }];
     }
     f.prune = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *) {
         size_t before = f.list.spots().size();
@@ -705,6 +823,31 @@ void restart() {
         if (f.list.spots().size() != before) changed();
     }];
     changed();
+}
+
+// "1" or "0" for a switch; `fallback` while it was never set.
+bool flagSetting(const std::string &key, bool fallback) {
+    std::string v = setting(key);
+    return v.empty() ? fallback : v == "1";
+}
+
+// Settings before 1.11 had one node (spotsClusterHost, -Port, -Login, -Commands and the spotsCluster switch): it becomes
+// the first of the list, once.
+void moveOldNode() {
+    if (setting("spotsClustersMoved") == "1") return;
+    std::string host = setting("spotsClusterHost");
+    if (!host.empty()) {
+        setSetting("spotsClusterIds", "c1");
+        setSetting("spotsCluster.c1.host", host);
+        setSetting("spotsCluster.c1.port", setting("spotsClusterPort"));
+        setSetting("spotsCluster.c1.login", setting("spotsClusterLogin"));
+        setSetting("spotsCluster.c1.commands", setting("spotsClusterCommands"));
+        setSetting("spotsCluster.c1.on", setting("spotsCluster") == "1" ? "1" : "0");
+    }
+    removeSettings([](std::string_view k) {
+        return k == "spotsCluster" || k == "spotsClusterHost" || k == "spotsClusterPort" || k == "spotsClusterLogin" || k == "spotsClusterCommands";
+    });
+    setSetting("spotsClustersMoved", "1");
 }
 
 }  // namespace
@@ -744,25 +887,29 @@ void setFocusCall(const std::string &call) {
 }
 
 std::string clusterNode() {
-    if (!f.conn || !f.loginSent || f.stopped) return "";
-    Config c = config();
-    return c.host + ":" + std::to_string(c.port);
+    LinkRef L = postingLink();
+    return L ? L->node.host + ":" + std::to_string(L->node.port) : "";
 }
 
-std::string clusterCall() { return clusterNode().empty() ? "" : myCall(config()); }
+std::string clusterCall() {
+    LinkRef L = postingLink();
+    return L ? myCall(L->node.login) : "";
+}
 
 void clusterPost(const std::string &command, const std::string &call, void (^done)(bool ok, const std::string &said)) {
-    if (clusterNode().empty() || command.empty()) return done(false, tr("the DX cluster isn't connected"));
-    if (f.postDone) f.postDone(false, tr("replaced by a newer spot")), f.postDone = nil;
-    [f.postTimer invalidate];
-    f.postCall = call;
-    f.postDone = done;
-    clusterSend(command + "\r\n");
-    f.postTimer = [NSTimer scheduledTimerWithTimeInterval:10 repeats:NO block:^(NSTimer *) {
-        f.postTimer = nil;
-        if (!f.postDone) return;
-        auto d = f.postDone;
-        f.postDone = nil;
+    LinkRef L = postingLink();
+    if (!L || command.empty()) return done(false, tr("the DX cluster isn't connected"));
+    if (L->postDone) L->postDone(false, tr("replaced by a newer spot")), L->postDone = nil;
+    [L->postTimer invalidate];
+    L->postCall = call;
+    L->postDone = done;
+    clusterSend(*L, command + "\r\n");
+    LinkRef keep = L;
+    L->postTimer = [NSTimer scheduledTimerWithTimeInterval:10 repeats:NO block:^(NSTimer *) {
+        keep->postTimer = nil;
+        if (!keep->postDone) return;
+        auto d = keep->postDone;
+        keep->postDone = nil;
         d(true, tr("sent; the node didn't echo it"));
     }];
 }
@@ -783,7 +930,7 @@ std::string refreshNow() {
     Config c = config();
     if (!f.wanted) return tr("Tick Show under Spots to fetch them.");
     if (ADIFOffline()) return ADIFStd(ADIFOfflineReason());
-    if (!c.spothole && !c.cluster && !c.psk) return tr("No spot source is turned on: choose them in Settings (Spots).");
+    if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) return tr("No spot source is turned on: choose them in Settings (Spot Sources).");
     std::vector<std::string> said;
     if (c.spothole) {
         double now = CFAbsoluteTimeGetCurrent();
@@ -798,14 +945,15 @@ std::string refreshNow() {
             said.push_back(tr("Spothole: asking now."));
         }
     }
-    if (c.cluster) {
-        if (f.stopped) said.push_back(f.clusterStatus);  // why it stopped; Settings must change first
-        else if (f.retry) {
-            [f.retry invalidate], f.retry = nil;
-            clusterConnect();
-            said.push_back(tr("DX cluster: connecting now."));
-        } else if (f.conn) said.push_back(tr("DX cluster: connected; spots arrive as the node sends them."));
-        else if (!f.clusterStatus.empty()) said.push_back(f.clusterStatus);
+    for (const LinkRef &L : f.links) {
+        if (L->stopped) said.push_back(L->status);  // why it stopped; Settings must change first
+        else if (L->retry) {
+            [L->retry invalidate], L->retry = nil;
+            clusterConnect(L);
+            said.push_back(trf("DX cluster: connecting to {node} now.", {{"node", nodeName(*L)}}));
+        } else if (L->conn)
+            said.push_back(trf("DX cluster: connected to {node}; spots arrive as the node sends them.", {{"node", nodeName(*L)}}));
+        else if (!L->status.empty()) said.push_back(L->status);
     }
     if (c.psk) {
         long long now = (long long)time(nullptr), last = std::atoll(setting("spotsPskLast").c_str());
@@ -816,6 +964,10 @@ std::string refreshNow() {
             pskFetch();
             said.push_back(f.pskBusy ? tr("PSKReporter: asking now.") : f.pskStatus);
         }
+    }
+    if (c.clubsota) {
+        clubsotaFetch();
+        said.push_back(tr("ClubsOTA: asking now."));
     }
     {
         size_t before = f.list.spots().size();
@@ -835,12 +987,13 @@ std::vector<std::string> troubled() {
     if (!f.wanted) return out;
     Config c = config();
     if (ADIFOffline()) {
-        if (c.spothole || c.cluster || c.psk) out.push_back(tr("Offline Mode"));
+        if (c.spothole || c.cluster() || c.psk || c.clubsota) out.push_back(tr("Offline Mode"));
         return out;
     }
     if (c.spothole && f.spotholeTrouble) out.push_back("Spothole");
-    if (c.cluster && f.clusterTrouble) out.push_back(tr("DX cluster"));
+    if (std::any_of(f.links.begin(), f.links.end(), [](const LinkRef &L) { return L->trouble; })) out.push_back(tr("DX cluster"));
     if (c.psk && f.pskTrouble) out.push_back("PSKReporter");
+    if (c.clubsota && f.clubsotaTrouble) out.push_back("ClubsOTA");
     return out;
 }
 
@@ -850,51 +1003,132 @@ std::string status() {
                                      (long long)f.mqttReports, {})
                                 : f.mqttStatus;
     std::string local = f.wsjtxLast ? trp("WSJT-X: {n} station heard on this Mac.", "WSJT-X: {n} stations heard on this Mac.", (long long)f.wsjtxSpots, {}) : "";
-    for (const std::string *s : {&f.spotholeStatus, &f.clusterStatus, &f.pskStatus, &live, &local})
+    std::vector<const std::string *> lines = {&f.spotholeStatus};
+    for (const LinkRef &L : f.links) lines.push_back(&L->status);
+    for (const std::string *s : {&f.pskStatus, &live, &f.clubsotaStatus, &local}) lines.push_back(s);
+    for (const std::string *s : lines)
         if (!s->empty()) out += (out.empty() ? "" : "\n") + *s;
     return out;
 }
 
+std::string clusterStatus(const std::string &id) {
+    for (const LinkRef &L : f.links)
+        if (L->node.id == id) return L->status;
+    auto it = f.lastStatus.find(id);
+    return it == f.lastStatus.end() ? "" : it->second;
+}
+
+std::string clubsotaStatus() { return f.clubsotaStatus; }
+
+namespace {
+double accountsAsked = 0;  // when config() last asked whether ClubsOTA's and HRDLog.net's accounts are set up
+bool clubsotaAccount = false, hrdlogAccount = false;
+}  // namespace
+
+void accountsChanged() { accountsAsked = 0; }
+
 Config config() {
+    moveOldNode();
     Config c;
-    auto flag = [](const char *key, bool fallback) {
-        std::string v = setting(key);
-        return v.empty() ? fallback : v == "1";
-    };
-    c.spothole = flag("spotsSpothole", true);
-    c.cluster = flag("spotsCluster", false);
-    c.host = setting("spotsClusterHost");
-    c.port = std::atoi(setting("spotsClusterPort").c_str());
-    c.login = setting("spotsClusterLogin");
-    c.commands = setting("spotsClusterCommands");
-    c.psk = flag("spotsPsk", false);
+    c.spothole = flagSetting("spotsSpothole", true);
+    c.spotholePrograms = flagSetting("spotsSpotholePrograms", true);
+    c.spotholeDx = flagSetting("spotsSpotholeDx", true);
+    std::string ids = setting("spotsClusterIds");
+    for (size_t b = 0; b < ids.size();) {
+        size_t e = ids.find(',', b);
+        if (e == std::string::npos) e = ids.size();
+        std::string id = ids.substr(b, e - b);
+        b = e + 1;
+        if (id.empty()) continue;
+        ClusterNode n;
+        n.id = id;
+        std::string k = "spotsCluster." + id + ".";
+        n.name = setting(k + "name");
+        n.host = setting(k + "host");
+        n.port = std::atoi(setting(k + "port").c_str());
+        n.login = setting(k + "login");
+        n.commands = setting(k + "commands");
+        n.on = flagSetting(k + "on", true);
+        n.noSkimmer = flagSetting(k + "noSkimmer", false);
+        c.clusters.push_back(std::move(n));
+    }
+    c.psk = flagSetting("spotsPsk", true);
     c.pskQuery = std::clamp(std::atoi(setting("spotsPskQuery").c_str()), 0, 3);
     c.pskCall = setting("spotsPskCall");
     c.pskArea = setting("spotsPskArea");
     c.email = setting("spotsPskEmail");
+    // Whether ClubsOTA's and HRDLog.net's accounts are set up: asked of the Keychain at most every 2 seconds, since New QSO
+    // asks for the configuration as you type.
+    double now = CFAbsoluteTimeGetCurrent();
+    if (now - accountsAsked > 2 || now < accountsAsked) {
+        accountsAsked = now;
+        clubsotaAccount = ADIFIntegrationAccount("clubsota") != nil;
+        hrdlogAccount = ADIFHasSecret(ADIFSourceHRDLog);
+    }
+    c.clubsotaAdded = setting("spotsClubsotaAdded") == "1";
+    c.clubsotaShown = c.clubsotaAdded || clubsotaAccount;
+    c.clubsota = c.clubsotaShown && flagSetting("spotsClubsota", true);
+    c.clubsotaBoard = setting("spotsClubsotaBoard") == "1";
+    c.hrdlogShown = hrdlogAccount;
+    c.hrdlog = c.hrdlogShown && flagSetting("spotsHrdlog", true);
     return c;
+}
+
+std::string newClusterId(const Config &c) {
+    for (int k = 1;; ++k) {
+        std::string id = "c" + std::to_string(k);
+        if (std::none_of(c.clusters.begin(), c.clusters.end(), [&](const ClusterNode &n) { return n.id == id; })) return id;
+    }
 }
 
 void setConfig(const Config &c) {
     Config was = config();
     setSetting("spotsSpothole", c.spothole ? "1" : "0");
-    setSetting("spotsCluster", c.cluster ? "1" : "0");
-    setSetting("spotsClusterHost", c.host);
-    setSetting("spotsClusterPort", c.port > 0 ? std::to_string(c.port) : "");
-    setSetting("spotsClusterLogin", c.login);
-    setSetting("spotsClusterCommands", c.commands);
+    setSetting("spotsSpotholePrograms", c.spotholePrograms ? "1" : "0");
+    setSetting("spotsSpotholeDx", c.spotholeDx ? "1" : "0");
+    std::string ids;
+    for (const ClusterNode &n : c.clusters) {
+        ids += (ids.empty() ? "" : ",") + n.id;
+        std::string k = "spotsCluster." + n.id + ".";
+        setSetting(k + "name", n.name);
+        setSetting(k + "host", n.host);
+        setSetting(k + "port", n.port > 0 ? std::to_string(n.port) : "");
+        setSetting(k + "login", n.login);
+        setSetting(k + "commands", n.commands);
+        setSetting(k + "on", n.on ? "1" : "0");
+        setSetting(k + "noSkimmer", n.noSkimmer ? "1" : "0");
+    }
+    setSetting("spotsClusterIds", ids);
+    for (const ClusterNode &n : was.clusters)  // a node removed: its settings go too
+        if (std::none_of(c.clusters.begin(), c.clusters.end(), [&](const ClusterNode &m) { return m.id == n.id; })) {
+            std::string prefix = "spotsCluster." + n.id + ".";
+            removeSettings([&](std::string_view k) { return k.substr(0, prefix.size()) == prefix; });
+            f.lastStatus.erase(n.id);
+        }
     setSetting("spotsPsk", c.psk ? "1" : "0");
     setSetting("spotsPskQuery", std::to_string(c.pskQuery));
     setSetting("spotsPskCall", c.pskCall);
     setSetting("spotsPskArea", c.pskArea);
     setSetting("spotsPskEmail", c.email);
+    setSetting("spotsClubsotaAdded", c.clubsotaAdded ? "1" : "0");
+    setSetting("spotsClubsota", c.clubsota ? "1" : "0");
+    setSetting("spotsClubsotaBoard", c.clubsotaBoard ? "1" : "0");
+    setSetting("spotsHrdlog", c.hrdlog ? "1" : "0");
     if (c.spothole && !was.spothole) f.spotholeAsked = 0;  // turned on: ask at once
+    if (c.spotholePrograms != was.spotholePrograms || c.spotholeDx != was.spotholeDx)  // other spots asked for: from the start
+        f.list.clear(adif::SpotSource::Spothole), f.receivedSince = 0, f.spotholeAsked = 0;
     if (c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea) f.pskStatus.clear();
     // A feed turned off takes its spots with it.
     if (!c.spothole && was.spothole) f.list.clear(adif::SpotSource::Spothole), f.receivedSince = 0;
-    if (!c.cluster && was.cluster) f.list.clear(adif::SpotSource::Cluster);
+    bool nodesChanged = c.clusters.size() != was.clusters.size();
+    for (size_t k = 0; !nodesChanged && k < c.clusters.size(); ++k) {
+        const ClusterNode &a = c.clusters[k], &b = was.clusters[k];
+        nodesChanged = a.id != b.id || a.host != b.host || a.port != b.port || a.login != b.login || a.on != b.on || a.noSkimmer != b.noSkimmer ||
+                       a.commands != b.commands;
+    }
+    if (nodesChanged) f.list.clear(adif::SpotSource::Cluster);
     if ((!c.psk && was.psk) || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea) f.list.clear(adif::SpotSource::PskReporter);
-    if (c.host != was.host || c.port != was.port || c.login != was.login) f.list.clear(adif::SpotSource::Cluster);
+    if (!c.clubsota || c.clubsotaBoard != was.clubsotaBoard) f.list.clear(adif::SpotSource::ClubsOTA);
     if (f.wanted) restart();
     else changed();
 }

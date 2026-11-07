@@ -1,5 +1,5 @@
-// Upload to QRZ.com Logbook, LoTW (through TQSL), Club Log, eQSL, World Radio League, HRDLog.net
-// and HamQTH. Each
+// Upload to QRZ.com Logbook, LoTW (through TQSL), Club Log, eQSL, World Radio League, HRDLog.net,
+// HamQTH, eQSL.info, ClubsOTA and Wavelog. Each
 // window lists the QSOs it would send and sends nothing until Upload is
 // pressed; afterwards the uploaded records get the service's ADIF status and
 // date fields (one undo step). The ADIF work is in src/core/adif_upload, the
@@ -7,6 +7,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace uploads {
 
@@ -17,7 +18,12 @@ void cmdUploadEqsl();
 void cmdUploadWrl();
 void cmdUploadHrdlog();
 void cmdUploadHamqth();
-// QSL Sync: each service's QSOs to upload, uploaded and confirmed, with Upload and Download Confirmations.
+void cmdUploadEqslInfo();
+void cmdUploadClubsota();
+void cmdUploadWavelog();
+void cmdUploadDxqso();
+void cmdUploadQrzcq();
+// QSL Sync: each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
 void cmdQslSync();
 // A download from a site finished (adif::ImportSite as int): QSL Sync shows when.
 void downloaded(int site);
@@ -30,5 +36,7 @@ void documentChanged();
 std::string tqslFolder();
 // The TQSL application, or "" when it is not installed (Settings can name it).
 std::string tqslApplication();
+// TQSL's Station Locations (station_data in its folder), by name, for a profile to choose from.
+std::vector<std::string> tqslLocationNames();
 
 }  // namespace uploads

@@ -7,7 +7,6 @@
 #import "PluginHost.h"
 #import "Theme.h"
 #import "ToolWindow.h"
-#import "TqslCertificate.h"
 #import "PotaParks.h"
 #import "Lookup.h"
 #import "Workspace.h"
@@ -34,15 +33,16 @@ struct Cache {
     off_t size = -1;
 } cache;
 
-void save(const std::vector<adif::StationProfile> &list) {
+bool save(const std::vector<adif::StationProfile> &list) {
     std::string path = profilesPath();
-    if (path.empty()) return;
+    if (path.empty()) return false;
     std::string text = adif::profilesText(list, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
     NSData *data = [NSData dataWithBytes:text.data() length:text.size()];
-    [data writeToFile:ADIFString(path) options:NSDataWritingAtomic error:nil];
+    if (![data writeToFile:ADIFString(path) options:NSDataWritingAtomic error:nil]) return false;
     cache.list = list;
     struct stat st{};
     if (stat(path.c_str(), &st) == 0) cache.mtime = st.st_mtime, cache.size = st.st_size;
+    return true;
 }
 
 // ── Activation (kept in ADIFLint.ini so it survives a restart) ──
@@ -71,184 +71,6 @@ std::string joined(const std::vector<std::string> &v, const char *sep) {
     return out;
 }
 
-// ── The Station Profiles editor ──
-
-const char *kProfileColumns[] = {"STATION_CALLSIGN", "OPERATOR", "MY_GRIDSQUARE", "MY_STATE", "MY_CNTY",
-                                 "MY_RIG",           "MY_ANTENNA", "TX_PWR"};
-
-struct Editor {
-    ADIFToolWindow *w = nil;
-    std::vector<adif::StationProfile> list;
-} ed;
-
-void editorShow() {
-    if (!ed.w) return;
-    [ed.w setTarget:TF(@"Kept in {path}", @{@"path" : ADIFString(profilesPath()).stringByAbbreviatingWithTildeInPath})];
-    ed.list = profiles();
-    std::vector<std::vector<std::string>> rows;
-    std::vector<std::string> keys;
-    for (const adif::StationProfile &p : ed.list) {
-        std::vector<std::string> row{p.name};
-        for (const char *f : kProfileColumns) row.push_back(p.get(f));
-        row.push_back(p.tqslLocation);
-        row.push_back(p.tqslCall);
-        rows.push_back(row);
-        keys.push_back(p.name);
-    }
-    [ed.w setRows:rows severities:std::vector<int>() keys:keys ticks:std::vector<bool>() keepTicks:NO];
-}
-
-// A cell typed in the editor: checked, then saved at once.
-void editorEdit(NSInteger row, size_t column, NSString *typed) {
-    if (row < 0 || (size_t)row >= ed.list.size()) return;
-    adif::StationProfile &p = ed.list[(size_t)row];
-    std::string v = ADIFStd(typed);
-    while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
-    while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
-    std::string problem;
-    if (column == 0) {
-        if (v.empty()) problem = tr("A profile needs a name.");
-        for (const adif::StationProfile &o : ed.list)
-            if (&o != &p && o.name == v) problem = trf("Another profile is called {name}.", {{"name", v}});
-        if (problem.empty()) p.name = v;
-    } else if (column == 9) {
-        p.tqslLocation = v;
-    } else if (column == 10) {
-        for (char &c : v) c = (char)std::toupper((unsigned char)c);
-        if (v.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/") != std::string::npos)
-            problem = tr("A certificate is named by its callsign, such as KW9D.");
-        else if (v != p.tqslCall) p.tqslCall = v, p.tqslSerial.clear();  // typed: TQSL Certificate... chose no serial
-    } else {
-        std::string field = kProfileColumns[column - 1];
-        if (field == "STATION_CALLSIGN" || field == "OPERATOR" || field == "MY_STATE")
-            for (char &c : v) c = (char)std::toupper((unsigned char)c);
-        double watts = 0;
-        if (field == "MY_GRIDSQUARE" && !v.empty() && !adif::isAdifGridSquare(v))
-            problem = tr("A grid is a 4, 6 or 8 character Maidenhead locator, such as EN52 or EN52wa.");
-        else if (field == "TX_PWR" && !v.empty() && !adif::parseAdifNumber(v, &watts))
-            problem = tr("Power is a number of watts, such as 5 or 100.");
-        if (field == "MY_GRIDSQUARE" && v.size() >= 4) {
-            for (size_t i = 0; i < 2; ++i) v[i] = (char)std::toupper((unsigned char)v[i]);
-            for (size_t i = 4; i < v.size() && i < 6; ++i) v[i] = (char)std::tolower((unsigned char)v[i]);
-        }
-        if (problem.empty()) p.set(field, v);
-    }
-    if (!problem.empty()) {
-        [ed.w setStatus:ADIFString(problem) severity:2];
-        editorShow();
-        return;
-    }
-    std::string name = p.name;  // editorShow() reloads the list
-    save(ed.list);
-    editorShow();
-    [ed.w setStatus:ADIFString("Saved " + name + ".") severity:-1];
-    stationChanged();
-}
-
-// ── Station Facts: what Operating Aids' scripts say of the station, on a sheet over the editor ──
-
-// Its facts: the profile's own (ADIF has no field for them, so a QSO never gets them), and three of
-// its fields, which every QSO is written with.
-struct FactRow {
-    const char *key;
-    bool field;  // a profile field (MY_RIG...), not a fact
-    const char *label, *placeholder;
-};
-const FactRow kFactRows[] = {
-    {"NAME", false, N_("Name:"), N_("As you give it on the air, such as Andy")},
-    {"QTH", false, N_("QTH:"), N_("As you give it, such as Indianapolis, Indiana")},
-    {"MY_RIG", true, N_("Rig:"), N_("Such as KX2 (MY_RIG, written with each QSO)")},
-    {"MY_ANTENNA", true, N_("Antenna:"), N_("Such as an end-fed half-wave (MY_ANTENNA, written with each QSO)")},
-    {"TX_PWR", true, N_("Power (W):"), N_("Such as 5 (TX_PWR, written with each QSO)")},
-    {"LICENSED", false, N_("Licensed:"), N_("The year, such as 1998")},
-    {"AGE", false, N_("Age:"), N_("Only if you like to give it")},
-    {"WEATHER", false, N_("Weather:"), N_("Such as sunny, 15 C: change it as it changes")},
-    {"CLUB", false, N_("Club:"), N_("Such as the Indianapolis DX Club")},
-    {"ABOUT", false, N_("About:"), N_("A line about your station, for the About script")},
-};
-
-void factsSheet(size_t index) {
-    if (!ed.w || index >= ed.list.size() || ed.w.window.attachedSheet) return;
-    std::string profile = ed.list[index].name;
-    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 520, 420) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    sheet.identifier = @"facts.sheet";
-    NSTextField *title = [NSTextField labelWithString:TF(@"Station Facts: {profile}", @{@"profile" : ADIFString(profile)})];
-    title.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
-    NSTextField *help = [NSTextField wrappingLabelWithString:T(@"What Operating Aids' scripts say of your station, as {MYNAME}, {MYQTH}, {MYRIG} "
-                                                               @"and the rest. Name, QTH, licensed, age, weather, club and about stay here, "
-                                                               @"never written into a QSO; leave any empty.")];
-    help.font = theme::small();
-    help.textColor = theme::faint();
-    NSMutableArray<NSArray<NSView *> *> *gridRows = [NSMutableArray array];
-    NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
-    const adif::StationProfile &p = ed.list[index];
-    for (const FactRow &r : kFactRows) {
-        NSTextField *f = ADIFTextField(T(ADIFString(r.placeholder)), 340);
-        f.stringValue = ADIFString(r.field ? p.get(r.key) : p.fact(r.key));
-        f.identifier = [@"facts." stringByAppendingString:ADIFString(r.key)];
-        [fields addObject:f];
-        [gridRows addObject:@[ ADIFLabel(T(ADIFString(r.label))), f ]];
-    }
-    NSGridView *grid = [NSGridView gridViewWithViews:gridRows];
-    grid.rowSpacing = 6;
-    grid.columnSpacing = 8;
-    [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
-    NSTextField *problem = [NSTextField labelWithString:@""];
-    problem.textColor = theme::severity(2);
-    problem.identifier = @"facts.problem";
-    NSButton *cancel = [NSButton buttonWithTitle:T(@"Cancel") target:nil action:nil];
-    cancel.keyEquivalent = @"\033";
-    cancel.identifier = @"facts.cancel";
-    NSButton *saveButton = [NSButton buttonWithTitle:T(@"Save") target:nil action:nil];
-    saveButton.keyEquivalent = @"\r";
-    saveButton.identifier = @"facts.save";
-    __weak NSWindow *weakSheet = sheet;
-    ADIFOnAction(cancel, ^{ [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseCancel]; });
-    ADIFOnAction(saveButton, ^{
-        std::vector<adif::StationProfile> list = profiles();
-        auto it = std::find_if(list.begin(), list.end(), [&](const adif::StationProfile &q) { return q.name == profile; });
-        if (it == list.end()) return [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseCancel];
-        for (size_t i = 0; i < std::size(kFactRows); ++i) {
-            const FactRow &r = kFactRows[i];
-            std::string v = ADIFStd(fields[i].stringValue);
-            double watts = 0;
-            std::string trimmedV = v;
-            while (!trimmedV.empty() && (trimmedV.back() == ' ' || trimmedV.back() == '\t')) trimmedV.pop_back();
-            while (!trimmedV.empty() && (trimmedV.front() == ' ' || trimmedV.front() == '\t')) trimmedV.erase(trimmedV.begin());
-            if (std::string(r.key) == "TX_PWR" && !trimmedV.empty() && !adif::parseAdifNumber(trimmedV, &watts)) {
-                problem.stringValue = T(@"Power is a number of watts, such as 5 or 100.");
-                [weakSheet makeFirstResponder:fields[i]];
-                return;
-            }
-            if (r.field) it->set(r.key, trimmedV);
-            else it->setFact(r.key, trimmedV);
-        }
-        save(list);
-        editorShow();
-        [ed.w setStatus:ADIFString(trf("Saved the Station Facts of {name}.", {{"name", profile}})) severity:-1];
-        stationChanged();
-        scriptsChanged();
-        [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseOK];
-    });
-    NSStackView *buttons = [NSStackView stackViewWithViews:@[ problem, cancel, saveButton ]];
-    buttons.spacing = kADIFSpacing;
-    NSStackView *stack = [NSStackView stackViewWithViews:@[ title, help, grid, buttons ]];
-    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
-    stack.alignment = NSLayoutAttributeLeading;
-    stack.spacing = 10;
-    stack.edgeInsets = NSEdgeInsetsMake(16, 18, 16, 18);
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [sheet.contentView addSubview:stack];
-    [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:sheet.contentView.topAnchor], [stack.leadingAnchor constraintEqualToAnchor:sheet.contentView.leadingAnchor],
-        [stack.trailingAnchor constraintEqualToAnchor:sheet.contentView.trailingAnchor], [stack.bottomAnchor constraintEqualToAnchor:sheet.contentView.bottomAnchor],
-        [help.widthAnchor constraintEqualToAnchor:grid.widthAnchor], [buttons.trailingAnchor constraintEqualToAnchor:grid.trailingAnchor],
-    ]];
-    sheet.initialFirstResponder = fields.firstObject;
-    theme::host(sheet);
-    [ed.w.window beginSheet:sheet completionHandler:nil];
-}
-
 }  // namespace
 
 std::vector<adif::StationProfile> profiles() {
@@ -268,116 +90,37 @@ std::vector<adif::StationProfile> profiles() {
     return cache.list;
 }
 
-void cmdStationProfiles() {
-    if (!ed.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Station Profiles" size:NSMakeSize(1170, 420) headline:NO];
-        ed.w = w;
-        std::vector<ADIFToolColumn> cols{{"name", "Profile", 110}};
-        const char *titles[] = {N_("Callsign"), N_("Operator"), N_("Grid"), N_("State"), N_("County"), N_("Rig"), N_("Antenna"), N_("Power (W)")};
-        const CGFloat widths[] = {72, 72, 64, 48, 72, 100, 100, 72};  // each also gets the table's 17-point spacing
-        for (size_t i = 0; i < 8; ++i) cols.push_back({kProfileColumns[i], titles[i], widths[i]});
-        cols.push_back({"tqsl", "TQSL Location", 110});
-        cols.push_back({"tqslcall", "TQSL Certificate", 112});
-        [w setColumns:cols checkboxes:NO sortable:NO];
-        std::vector<size_t> editable;
-        for (size_t i = 0; i < cols.size(); ++i) editable.push_back(i);
-        [w setEditableColumns:editable];
-        w.onEditCell = ^(NSInteger row, size_t column, NSString *text) { editorEdit(row, column, text); };
-        [w addButton:@"Add" trailing:NO action:^{
-            ed.list = profiles();
-            adif::StationProfile p;
-            int n = (int)ed.list.size() + 1;
-            for (bool taken = true; taken; ++n) {
-                p.name = trf("Profile {n}", {{"n", std::to_string(n)}});
-                taken = std::any_of(ed.list.begin(), ed.list.end(), [&](const adif::StationProfile &o) { return o.name == p.name; });
-            }
-            p.set("STATION_CALLSIGN", setting("stationCall"));
-            p.set("MY_GRIDSQUARE", setting("stationGrid"));
-            ed.list.push_back(p);
-            save(ed.list);
-            editorShow();
-            [ed.w selectRow:(NSInteger)ed.list.size() - 1];
-            [ed.w beginEditingRow:(NSInteger)ed.list.size() - 1 column:0];
-            [ed.w setStatus:@"Added a profile with Your Station's callsign and grid: name it, then fill in the rest." severity:-1];
-            stationChanged();
-        }];
-        [w addButton:@"Duplicate" trailing:NO action:^{
-            std::vector<NSInteger> sel = [ed.w selectedRows];
-            if (sel.size() != 1) {
-                [ed.w setStatus:@"Select the profile to copy." severity:1];
-                return;
-            }
-            adif::StationProfile p = ed.list[(size_t)sel[0]];
-            p.name += " copy";
-            ed.list.push_back(p);
-            save(ed.list);
-            editorShow();
-            stationChanged();
-        }];
-        [w addButton:@"TQSL Certificate..." trailing:NO action:^{
-            std::vector<NSInteger> sel = [ed.w selectedRows];
-            if (sel.size() != 1 || (size_t)sel[0] >= ed.list.size()) {
-                [ed.w setStatus:@"Select the profile to choose a TQSL certificate for." severity:1];
-                return;
-            }
-            const adif::StationProfile &p = ed.list[(size_t)sel[0]];
-            std::string name = p.name;
-            tqslcert::choose(ed.w.window, name, p.tqslCall, p.tqslSerial, ^(const std::string &call, const std::string &serial) {
-                ed.list = profiles();
-                for (adif::StationProfile &q : ed.list)
-                    if (q.name == name) q.tqslCall = call, q.tqslSerial = serial;
-                save(ed.list);
-                editorShow();
-                bool kept = !call.empty() && ADIFTqslPassphrase(ADIFString(call));
-                [ed.w setStatus:ADIFString(call.empty() ? trf("Saved {name}: its uploads sign with the Station Location's own certificate.", {{"name", name}})
-                                           : kept       ? trf("Saved {name}: its uploads sign with the {call} certificate, its passphrase in your Keychain.",
-                                                              {{"name", name}, {"call", call}})
-                                                        : trf("Saved {name}: its uploads sign with the {call} certificate.", {{"name", name}, {"call", call}}))
-                        severity:-1];
-                stationChanged();
-            });
-        }];
-        [w addButton:@"Station Facts..." trailing:NO action:^{
-            std::vector<NSInteger> sel = [ed.w selectedRows];
-            if (sel.size() != 1 || (size_t)sel[0] >= ed.list.size()) {
-                [ed.w setStatus:@"Select the profile whose Station Facts to fill in." severity:1];
-                return;
-            }
-            factsSheet((size_t)sel[0]);
-        }];
-        [w addButton:@"Remove" trailing:NO action:^{
-            std::vector<NSInteger> sel = [ed.w selectedRows];
-            if (sel.empty()) {
-                [ed.w setStatus:@"Select the profiles to remove." severity:1];
-                return;
-            }
-            std::sort(sel.rbegin(), sel.rend());
-            for (NSInteger r : sel)
-                if ((size_t)r < ed.list.size()) ed.list.erase(ed.list.begin() + r);
-            save(ed.list);
-            editorShow();
-            [ed.w setStatus:ADIFString(trp("Removed {n} profile.", "Removed {n} profiles.", (long long)sel.size()))
-                    severity:-1];
-            stationChanged();
-        }];
-        [w setStatus:@"Your station's fields for different places or rigs: home, portable, a club station. New QSO's Station "
-                     @"popup and Start Activation write them into each QSO. Double-click a cell to edit it."
-              severity:-1];
-    }
-    editorShow();
-    [ed.w show];
+bool saveProfiles(const std::vector<adif::StationProfile> &list) {
+    if (!save(list)) return false;
+    stationChanged();
+    scriptsChanged();
+    return true;
 }
 
+std::string profilesFile() { return profilesPath(); }
+
+// Station Profiles are a page of Settings: its Profiles.
+void cmdStationProfiles() { openProfiles(std::string(), false); }
+
+// Station Facts: New QSO's profile's, else the first's, opened at its facts in Settings.
 void cmdStationFacts() {
-    cmdStationProfiles();
-    if (ed.list.empty()) {
-        [ed.w setStatus:@"Add a profile first: Station Facts belong to a station profile." severity:1];
-        return;
+    std::vector<adif::StationProfile> list = profiles();
+    NSInteger chosen = chosenProfile();
+    std::string name = chosen > 0 && (size_t)chosen <= list.size() ? list[(size_t)chosen - 1].name : list.empty() ? std::string() : list[0].name;
+    openProfiles(name, true);
+}
+
+bool profileForCall(const std::string &call, adif::StationProfile *out) {
+    std::vector<adif::StationProfile> list = profiles();
+    NSInteger chosen = chosenProfile();
+    if (chosen > 0 && (size_t)chosen <= list.size()) {
+        const adif::StationProfile &p = list[(size_t)chosen - 1];
+        if (call.empty() || adif::equalsNoCase(p.get("STATION_CALLSIGN"), call)) return *out = p, true;
     }
-    NSInteger chosen = chosenProfile();  // New QSO's, else the first
-    size_t index = chosen > 0 && (size_t)chosen <= ed.list.size() ? (size_t)chosen - 1 : 0;
-    [ed.w selectRow:(NSInteger)index];
-    factsSheet(index);
+    if (call.empty()) return false;
+    for (const adif::StationProfile &p : list)
+        if (adif::equalsNoCase(p.get("STATION_CALLSIGN"), call)) return *out = p, true;
+    return false;
 }
 
 // ── New QSO's station ──

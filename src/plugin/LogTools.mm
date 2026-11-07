@@ -20,6 +20,7 @@
 #include "adif_stats.h"
 #include "adif_upload.h"
 #include "adif_programs.h"
+#include "adif_services.h"
 #include "adif_spots.h"
 #include "adif_formats.h"
 
@@ -2007,7 +2008,7 @@ std::set<std::string> workedReferences() {
 
 using adif::Spot;
 
-enum { kSpotsPota, kSpotsWwff, kSpotsSpothole };
+enum { kSpotsPota, kSpotsWwff, kSpotsSpothole, kSpotsClubsota };
 
 struct {
     ADIFToolWindow *w = nil;
@@ -2016,6 +2017,7 @@ struct {
     NSButton *use = nil;
     adif::Program shown = adif::Program::POTA;  // the program of `all`
     bool spothole = false;                      // `all` came from Spothole
+    bool clubsota = false;                      // `all` came from ClubsOTA's board
     std::vector<std::string> programs;          // Spothole's programs ADIF Lint asks for
     double lastSpothole = 0;                    // when Spothole was last asked
     std::vector<Spot> all;
@@ -2084,14 +2086,18 @@ void spotsShow() {
     bool wwff = spots.shown == adif::Program::WWFF || spots.spothole;
     std::string status;
     if (spots.loading) {
-        status = trf("Fetching spots from {site}...",
-                     {{"site", source == kSpotsSpothole ? "spothole.app" : source == kSpotsWwff ? "spots.wwff.co" : "pota.app"}});
+        status = trf("Fetching spots from {site}...", {{"site", source == kSpotsSpothole   ? "spothole.app"
+                                                                : source == kSpotsWwff     ? "spots.wwff.co"
+                                                                : source == kSpotsClubsota ? "clubsota.app"
+                                                                                           : "pota.app"}});
     } else if (!spots.fetched.empty()) {
         std::string count = rows.size() == spots.all.size()
                                 ? plural(rows.size(), "spot")
                                 : trf("{spots} of {all}", {{"spots", plural(rows.size(), "spot")}, {"all", std::to_string(spots.all.size())}});
-        status = trf(spots.spothole ? "{count} at {time} UTC from Spothole (spothole.app; refreshed every 2 minutes; SOTA left out)."
-                                    : "{count} at {time} UTC (refreshed every minute).",
+        status = trf(spots.spothole   ? "{count} at {time} UTC from Spothole (spothole.app; refreshed every 2 minutes; SOTA left out)."
+                     : spots.clubsota ? "{count} at {time} UTC from ClubsOTA's board (clubsota.app: its own spots, the RBN's and POTA's; "
+                                        "refreshed every minute). Park data is provided by Parks on the Air®; ClubsOTA is not affiliated with it."
+                                      : "{count} at {time} UTC (refreshed every minute).",
                      {{"count", count}, {"time", spots.fetched}}) +
                  " " +
                  tr(wwff ? "Double-click one, or select it and Use in New QSO. Green NEW: a reference not in your logs; blue: that station "
@@ -2167,6 +2173,7 @@ void spotholeFetch(NSString *agent) {
             if (spots.program.indexOfSelectedItem != kSpotsSpothole) return;  // you moved on meanwhile
             spots.all = spotholeSpots(list);
             spots.spothole = true;
+            spots.clubsota = false;
             spots.fetched = utcNow("%H:%M");
             spotsShow();
         });
@@ -2196,6 +2203,39 @@ void spotholeFetch(NSString *agent) {
     });
 }
 
+// ClubsOTA's board (GET /api/v1/spots/board, read 2026-11-07): {"ok": true, "data": {"spots": [...], "count",
+// "native_count", "pota_count"}}, each spot with id, external_id, activator_callsign, park_reference, park_name,
+// location_desc ("US-NC"), frequency (MHz, "14.074"), band, mode, comments, spotter_callsign, source, source_label
+// ("POTA"), is_qrt, first_spotted_at and last_spotted_at ("2026-11-07 16:48:23": UTC, as its age_seconds against
+// meta.updated_at shows), club_name... Its park references are POTA's.
+std::vector<Spot> clubsotaSpots(NSString *body) {
+    std::vector<Spot> all;
+    std::string why;
+    adif::parseClubsotaSpots(ADIFStd(body), &all, &why);  // the Map's ClubsOTA feed reads them the same way
+    return all;
+}
+
+// ClubsOTA's board, which needs no token; its POTA spots are cached for a minute there (meta.cache_ttl_seconds 60 on
+// /spots/pota), so the window's minute is often enough.
+void clubsotaFetch(NSString *agent) {
+    ADIFClubsotaGet(agent, @"/spots/board", NO, ^(NSInteger status, NSString *body, NSString *error) {
+        spots.loading = false;
+        if (spots.program.indexOfSelectedItem != kSpotsClubsota) return;  // you moved on meanwhile
+        if (error || status != 200) {
+            adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(body));
+            std::string why = error ? ADIFStd(error) : !r.error.empty() && r.error != "not a ClubsOTA reply" ? r.error : "HTTP " + std::to_string(status);
+            [spots.w setStatus:ADIFString(trf("Could not fetch spots from ClubsOTA: {why}", {{"why", why}})) severity:2];
+            return;
+        }
+        spots.all = clubsotaSpots(body);
+        spots.shown = adif::Program::POTA;  // its references are POTA parks
+        spots.spothole = false;
+        spots.clubsota = true;
+        spots.fetched = utcNow("%H:%M");
+        spotsShow();
+    });
+}
+
 void spotsFetch() {
     if (spots.loading) return;
     spots.loading = true;
@@ -2203,6 +2243,7 @@ void spotsFetch() {
     NSString *agent = [NSString stringWithFormat:@"ADIF Lint/%s (Nextpad++ plugin; https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint)",
                                                  ADIFLINT_VERSION];
     if (spots.program.indexOfSelectedItem == kSpotsSpothole) return spotholeFetch(agent);
+    if (spots.program.indexOfSelectedItem == kSpotsClubsota) return clubsotaFetch(agent);
     adif::Program program = spots.program.indexOfSelectedItem == kSpotsWwff ? adif::Program::WWFF : adif::Program::POTA;
     auto received = ^(NSArray<NSDictionary *> *list, NSString *error) {
         spots.loading = false;
@@ -2240,7 +2281,7 @@ void spotsFetch() {
             std::stable_sort(all.begin(), all.end(), [](const Spot &a, const Spot &b) { return a.time > b.time; });
             spots.all = std::move(all);
             spots.shown = program;
-            spots.spothole = false;
+            spots.spothole = spots.clubsota = false;
             spots.fetched = utcNow("%H:%M");
             spotsShow();
             return;
@@ -2272,7 +2313,7 @@ void spotsFetch() {
         std::stable_sort(all.begin(), all.end(), [](const Spot &a, const Spot &b) { return a.time > b.time; });
         spots.all = std::move(all);
         spots.shown = program;
-        spots.spothole = false;
+        spots.spothole = spots.clubsota = false;
         spots.fetched = utcNow("%H:%M");
         spotsShow();
     };
@@ -2732,11 +2773,13 @@ void cmdPotaSpots() {
                                                           object:w.window
                                                            queue:nil
                                                       usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
-        spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)" ]);
-        spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, or "
-                                @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses...) from spothole.app");
+        spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
+        spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
+                                @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses...) from spothole.app, or "
+                                @"ClubsOTA's board from clubsota.app (its own spots, the RBN's and POTA's)");
         if (setting("spotsProgram") == "WWFF") [spots.program selectItemAtIndex:kSpotsWwff];
         if (setting("spotsProgram") == "SPOTHOLE") [spots.program selectItemAtIndex:kSpotsSpothole];
+        if (setting("spotsProgram") == "CLUBSOTA") [spots.program selectItemAtIndex:kSpotsClubsota];
         spots.activity = ADIFPopup(@[ @"All programs" ]);
         spots.activity.toolTip = T(@"Show one program's spots");
         spots.activity.hidden = spots.program.indexOfSelectedItem != kSpotsSpothole;
@@ -2746,11 +2789,11 @@ void cmdPotaSpots() {
         });
         ADIFOnAction(spots.program, ^{
             NSInteger i = spots.program.indexOfSelectedItem;
-            setSetting("spotsProgram", i == kSpotsSpothole ? "SPOTHOLE" : i == kSpotsWwff ? "WWFF" : "POTA");
+            setSetting("spotsProgram", i == kSpotsSpothole ? "SPOTHOLE" : i == kSpotsWwff ? "WWFF" : i == kSpotsClubsota ? "CLUBSOTA" : "POTA");
             spots.activity.hidden = i != kSpotsSpothole;
             spots.all.clear();
             spots.fetched.clear();
-            spots.spothole = false;
+            spots.spothole = spots.clubsota = false;
             spotsShow();
             // Spothole asks clients not to poll it faster than it reads its sources (2 minutes for POTA).
             if (i != kSpotsSpothole || CFAbsoluteTimeGetCurrent() - spots.lastSpothole >= 115) spotsFetch();

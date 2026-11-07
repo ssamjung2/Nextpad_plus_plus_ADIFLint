@@ -22,6 +22,21 @@ ADIFSource accountSource(adif::ImportSite s) {
     return s == adif::ImportSite::LoTW ? ADIFSourceLoTW : s == adif::ImportSite::QRZLogbook ? ADIFSourceQRZLogbook : ADIFSourceEQSL;
 }
 
+// An account to download with: eQSL.info's and DxQSO's are the catalog's (they have no ADIFSource; DxQSO needs its
+// vendor token too), the others' their source's.
+bool hasAccount(adif::ImportSite s) {
+    if (s == adif::ImportSite::EqslInfo) return ADIFIntegrationAccount("eqsl-info") != nil;
+    if (s == adif::ImportSite::DxQSO) return ADIFIntegrationAccount("dxqso") && ADIFIntegrationAccount("dxqso-vendor");
+    return ADIFHasSecret(accountSource(s));
+}
+
+// The Settings card for the site's account.
+void openSiteSettings(adif::ImportSite s) {
+    if (s == adif::ImportSite::EqslInfo) openAccount("eqsl-info");
+    else if (s == adif::ImportSite::DxQSO) openAccount(ADIFIntegrationAccount("dxqso") ? "dxqso-vendor" : "dxqso");
+    else openSettings(accountSource(s));
+}
+
 // "2026-10-06" from YYYYMMDD.
 std::string dashed(const std::string &d) { return d.size() == 8 ? d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2) : d; }
 
@@ -38,11 +53,18 @@ struct Import {
     std::vector<adif::ImportItem> items; // planned against the log now
     std::vector<size_t> rowItem;         // table row -> index into items
 };
-Import imps[3];
+Import imps[adif::kImportSites];
 
 Import &imp(adif::ImportSite s) { return imps[(size_t)s]; }
 
 NSString *accountLine(adif::ImportSite s) {
+    if (s == adif::ImportSite::DxQSO) {
+        if (!ADIFIntegrationAccount("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
+        if (!ADIFIntegrationAccount("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
+        return T(@"DxQSO station and vendor tokens saved in your Keychain");
+    }
+    if (s == adif::ImportSite::EqslInfo)
+        return hasAccount(s) ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)") : T(@"No eQSL.info API key yet: add it in Settings.");
     ADIFSource src = accountSource(s);
     if (!ADIFHasSecret(src))
         return [NSString stringWithFormat:T(@"No %@ account yet: add it in Settings."), ADIFSourceName(src)];
@@ -182,9 +204,8 @@ void setRunning(Import &u, bool running) {
 
 void startDownload(Import &u) {
     if (u.running) return;
-    ADIFSource src = accountSource(u.site);
-    if (!ADIFHasSecret(src)) {
-        [u.w setStatus:[NSString stringWithFormat:T(@"No %@ account yet. Add it in Settings, then press Download."), ADIFSourceName(src)]
+    if (!hasAccount(u.site)) {
+        [u.w setStatus:TF(@"No {site} account yet. Add it in Settings, then press Download.", @{@"site" : ADIFString(adif::importSiteName(u.site))})
               severity:2];
         return;
     }
@@ -311,11 +332,11 @@ void openImport(adif::ImportSite s) {
         ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:title size:NSMakeSize(900, 560) headline:NO];
         u.w = w;
         Import *pu = &u;
-        [w addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];
+        [w addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites
         u.account = ADIFLabel(@"");
         u.account.lineBreakMode = NSLineBreakByTruncatingTail;
         NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
-        ADIFOnAction(settings, ^{ openSettings(accountSource(pu->site)); });
+        ADIFOnAction(settings, ^{ openSiteSettings(pu->site); });
         [w addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
         u.dates = ADIFPopup(@[ @"QSOs on the log's dates", @"All your QSOs" ]);
         u.dates.toolTip = T(@"Which QSOs to download: those on the dates this log covers (all of them for an empty log), or "
@@ -342,9 +363,15 @@ void openImport(adif::ImportSite s) {
         u.apply = [w addButton:@"Apply Changes" trailing:YES action:^{ applyImport(*pu); }];
         [w setDefaultButton:u.download];
         w.onTicksChanged = ^{ updateApplyButton(*pu); };
-        [w setStatus:ADIFString(trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's confirmation. "
-                                    "Nothing changes until you press Apply.",
-                                    {{"site", adif::importSiteName(s)}}))
+        [w setStatus:ADIFString(s == adif::ImportSite::EqslInfo
+                                    ? tr("Download your QSOs from eQSL.info: QSOs this log lacks are added, and the ones it has are marked as on "
+                                         "eQSL.info. Nothing changes until you press Apply.")
+                                : s == adif::ImportSite::DxQSO
+                                    ? tr("Download your QSOs from DxQSO: QSOs this log lacks are added, and the ones it has are marked as in "
+                                         "DxQSO. DxQSO sends your whole log; only the dates asked for are kept. Nothing changes until you press Apply.")
+                                    : trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's "
+                                          "confirmation. Nothing changes until you press Apply.",
+                                          {{"site", adif::importSiteName(s)}}))
               severity:-1];
         setRunning(u, false);
     }
@@ -359,6 +386,8 @@ namespace imports {
 void cmdImportLotw() { openImport(adif::ImportSite::LoTW); }
 void cmdImportQrzLogbook() { openImport(adif::ImportSite::QRZLogbook); }
 void cmdImportEqsl() { openImport(adif::ImportSite::EQSL); }
+void cmdImportEqslInfo() { openImport(adif::ImportSite::EqslInfo); }
+void cmdImportDxqso() { openImport(adif::ImportSite::DxQSO); }
 
 void documentChanged() {
     static int64_t token = 0;

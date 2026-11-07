@@ -7,6 +7,7 @@
 #include "adif_lint.h"
 #include "adif_scripts.h"
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,8 +54,14 @@ std::string configDir();
 // Settings kept in ADIFLint.ini next to the plugin's own.
 std::string setting(const std::string &key);
 void setSetting(const std::string &key, const std::string &value);
+// Removes the settings whose keys match (moved elsewhere: the accounts, to ADIFLint-integrations.json).
+void removeSettings(const std::function<bool(std::string_view key)> &matching);
 
 void openSettings(long source);  // the Settings window, at a source's section (-1: top)
+// The Settings window at its Profiles: the profile named opened (none: the list), at its Station Facts.
+void openProfiles(const std::string &profile, bool facts);
+// Settings → Accounts at an integration's card (the catalog's id), opened; one not set up yet is set up at once.
+void openAccount(const std::string &integration);
 
 // Open a file in Nextpad++ (it opens asynchronously); with newQso, New QSO opens on it
 // once it is the active document. False when the host refused.

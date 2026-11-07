@@ -1,0 +1,542 @@
+{
+  "$schema": "./catalog.schema.json",
+  "catalogVersion": 1,
+  "integrations": [
+    {
+      "id": "qrz-xml",
+      "provider": "qrz-xml",
+      "name": "QRZ.com",
+      "category": "callbook",
+      "scope": "account",
+      "capabilities": [
+        "callbook.lookup"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Username",
+        "secret": "Password"
+      },
+      "test": true,
+      "protocol": "https-xml",
+      "hosts": [
+        "xmldata.qrz.com"
+      ],
+      "website": "https://www.qrz.com/page/xml_data.html",
+      "keychainService": "ADIF Lint: QRZ.com",
+      "legacySource": 0,
+      "checked": "2026-10-07",
+      "symbol": "person.crop.rectangle",
+      "purpose": "Looks up callsigns for New QSO and Enrich: name, address and grid.",
+      "help": "Your QRZ.com username and password. QRZ's callsign lookups (the XML interface) sign in with these, not an API key. Grid, county and zones need a QRZ XML Logbook Data subscription."
+    },
+    {
+      "id": "hamqth",
+      "provider": "hamqth",
+      "name": "HamQTH",
+      "category": "callbook",
+      "scope": "account",
+      "capabilities": [
+        "callbook.lookup",
+        "logbook.upload"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Username",
+        "secret": "Password"
+      },
+      "test": true,
+      "protocol": "https-xml",
+      "hosts": [
+        "www.hamqth.com"
+      ],
+      "website": "https://www.hamqth.com/",
+      "keychainService": "ADIF Lint: HamQTH",
+      "legacySource": 1,
+      "checked": "2026-10-26",
+      "symbol": "antenna.radiowaves.left.and.right",
+      "purpose": "Looks up callsigns for New QSO and Enrich, and uploads your log to HamQTH.",
+      "help": "Your HamQTH.com callsign and password (a free account), for Enrich, New QSO's lookup and Upload to HamQTH."
+    },
+    {
+      "id": "lotw",
+      "provider": "lotw",
+      "name": "LoTW",
+      "category": "qsl",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import",
+        "qsl.confirmations"
+      ],
+      "uses": {
+        "logbook.upload": "Upload to LoTW (TQSL) signs your QSOs with TQSL and a profile's certificate; it doesn't need this account."
+      },
+      "accounts": "perLogbook",
+      "credential": {
+        "kind": "password",
+        "user": "Username",
+        "secret": "Password"
+      },
+      "test": true,
+      "protocol": "https-adif",
+      "hosts": [
+        "lotw.arrl.org"
+      ],
+      "website": "https://lotw.arrl.org/lotwuser/default",
+      "keychainService": "ADIF Lint: LoTW",
+      "legacySource": 2,
+      "checked": "2026-10-07",
+      "symbol": "checkmark.circle",
+      "purpose": "Imports your confirmed QSOs from LoTW.",
+      "help": "Your LoTW website username (not always your callsign) and password, not your TQSL certificate password, for Import from LoTW. LoTW's report API receives them in an HTTPS request."
+    },
+    {
+      "id": "qrz-logbook",
+      "provider": "qrz-logbook",
+      "name": "QRZ.com Logbook",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import",
+        "qsl.confirmations"
+      ],
+      "accounts": "perLogbook",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "API key"
+      },
+      "test": true,
+      "protocol": "https-form",
+      "hosts": [
+        "logbook.qrz.com"
+      ],
+      "website": "https://logbook.qrz.com/",
+      "keychainService": "ADIF Lint: QRZ.com Logbook",
+      "legacySource": 3,
+      "checked": "2026-10-07",
+      "symbol": "book.closed",
+      "purpose": "Uploads your QSOs to your QRZ.com Logbook and imports from it.",
+      "help": "The API access key from your QRZ.com Logbook's settings, for Upload to and Import from QRZ.com Logbook. Each logbook (callsign) has its own key; QSOs go to the logbook the key belongs to."
+    },
+    {
+      "id": "clublog",
+      "provider": "clublog",
+      "name": "Club Log",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Email",
+        "secret": "Password"
+      },
+      "test": false,
+      "protocol": "https-form",
+      "hosts": [
+        "clublog.org"
+      ],
+      "website": "https://clublog.org/",
+      "keychainService": "ADIF Lint: Club Log",
+      "legacySource": 4,
+      "checked": "2026-10-07",
+      "symbol": "list.bullet.rectangle",
+      "purpose": "Uploads your log to Club Log.",
+      "help": "The email address of your Club Log account and an Application Password (Club Log: Settings > App Passwords), not your normal password. Club Log blocks programs that keep sending a wrong password, so uploads stop at the first sign-in error."
+    },
+    {
+      "id": "clublog-apikey",
+      "provider": "clublog-apikey",
+      "name": "Club Log API key",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload"
+      ],
+      "uses": {
+        "logbook.upload": "Upload to Club Log sends this program key with your Club Log account."
+      },
+      "companionOf": "clublog",
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "API key"
+      },
+      "test": false,
+      "protocol": "https-form",
+      "hosts": [
+        "clublog.org"
+      ],
+      "website": "https://clublog.org/requestapikey.php",
+      "keychainService": "ADIF Lint: Club Log API key",
+      "legacySource": 5,
+      "checked": "2026-10-07",
+      "symbol": "key",
+      "purpose": "Lets ADIF Lint upload to Club Log as this program.",
+      "help": "Club Log gives each program that uploads its own API key. Request one at clublog.org/requestapikey.php for your copy of ADIF Lint and paste it here. Don't share or publish it: Club Log deletes keys found online."
+    },
+    {
+      "id": "eqsl",
+      "provider": "eqsl",
+      "name": "eQSL",
+      "category": "qsl",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import",
+        "qsl.confirmations"
+      ],
+      "uses": {
+        "logbook.import": "Import from eQSL downloads the eQSLs in your InBox."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Username",
+        "secret": "Password"
+      },
+      "test": false,
+      "protocol": "https-form",
+      "hosts": [
+        "www.eqsl.cc"
+      ],
+      "website": "https://www.eqsl.cc/",
+      "keychainService": "ADIF Lint: eQSL",
+      "legacySource": 6,
+      "checked": "2026-10-07",
+      "symbol": "envelope",
+      "purpose": "Uploads your QSOs to eQSL and checks its InBox for confirmations.",
+      "help": "Your eQSL.cc username (usually your callsign) and password. eQSL receives them over HTTPS with each upload, and in the address of the InBox download, which is how eQSL documents it."
+    },
+    {
+      "id": "tqsl",
+      "provider": "tqsl",
+      "name": "TQSL certificate",
+      "category": "signing",
+      "scope": "internal",
+      "capabilities": [
+        "qsl.signing"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "Password"
+      },
+      "test": false,
+      "protocol": "tqsl-cli",
+      "hosts": [],
+      "website": "https://www.arrl.org/tqsl-download",
+      "keychainService": "ADIF Lint: TQSL certificate",
+      "legacySource": 7,
+      "checked": "2026-10-07",
+      "symbol": "checkmark.seal",
+      "purpose": "Gives your TQSL certificate's password to TQSL when you upload to LoTW.",
+      "help": "Only if your TQSL callsign certificate has a password: Upload to LoTW gives it to TQSL with -p. While TQSL runs (seconds), other programs on this Mac can see it in the process list. Leave it empty to have no password, or if TQSL should ask."
+    },
+    {
+      "id": "wrl",
+      "provider": "wrl",
+      "name": "World Radio League",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "API key"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "api.worldradioleague.com"
+      ],
+      "website": "https://worldradioleague.com/",
+      "keychainService": "ADIF Lint: World Radio League",
+      "legacySource": 8,
+      "checked": "2026-10-07",
+      "symbol": "globe",
+      "purpose": "Uploads your QSOs to World Radio League.",
+      "help": "The API key from World Radio League (Integrations > Developer API > Generate API key), for Upload to World Radio League. WRL shows it only once, and one key covers your whole account. Your membership must include the API; Test Sign-In shows what it allows and which logbook uploads go to."
+    },
+    {
+      "id": "hrdlog",
+      "provider": "hrdlog",
+      "name": "HRDLog.net",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "spots.post"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Callsign",
+        "secret": "Upload code"
+      },
+      "test": false,
+      "protocol": "https-form",
+      "hosts": [
+        "robot.hrdlog.net"
+      ],
+      "website": "https://www.hrdlog.net/",
+      "keychainService": "ADIF Lint: HRDLog.net",
+      "legacySource": 9,
+      "checked": "2026-11-07",
+      "symbol": "doc.text",
+      "purpose": "Uploads your QSOs to HRDLog.net.",
+      "help": "Your HRDLog.net callsign and the upload code HRDLog emailed you when you registered (not your password), for Upload to HRDLog.net and On Air. HRDLog.net has no sign-in test: the first upload checks them.",
+      "uses": {
+        "spots.post": "New QSO's Spot when logging publishes the frequency, mode and rig you log on HRDLog.net On Air."
+      }
+    },
+    {
+      "id": "qrzcq",
+      "provider": "qrzcq",
+      "name": "QRZCQ",
+      "category": "callbook",
+      "scope": "account",
+      "capabilities": [
+        "callbook.lookup"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Username",
+        "secret": "Password"
+      },
+      "test": true,
+      "protocol": "https-xml",
+      "hosts": [
+        "ssl.qrzcq.com"
+      ],
+      "website": "https://www.qrzcq.com/docs/api/xml/",
+      "keychainService": "ADIF Lint: QRZCQ",
+      "checked": "2026-11-07",
+      "symbol": "person.text.rectangle",
+      "purpose": "Looks up callsigns with QRZCQ: name, QTH, locator and zones.",
+      "help": "Your QRZCQ username (your main callsign) and password. QRZCQ's XML interface signs in with them in the address of an HTTPS request (it takes GET requests only), as QRZCQ documents it; its lookups may need a QRZCQ premium membership."
+    },
+    {
+      "id": "clubsota",
+      "provider": "clubsota",
+      "name": "ClubsOTA",
+      "category": "activity",
+      "scope": "account",
+      "capabilities": [
+        "spots.post",
+        "spots.read",
+        "logbook.upload",
+        "awards.status"
+      ],
+      "uses": {
+        "spots.post": "New QSO's Spot when logging spots you on ClubsOTA while you activate a park (a park reference in the QSO).",
+        "logbook.upload": "QSL Sync's Upload to ClubsOTA sends the QSOs of each park you activated as that park's log; clubsota.app lets you withdraw or replace a log for 30 days, then locks it.",
+        "spots.read": "Spots & Hunting's ClubsOTA source shows clubsota.app's spot board (its own spots, the RBN's and POTA's); it needs no token.",
+        "awards.status": "Awards shows ClubsOTA's awards, and the ones you have earned (the token's awards:read and profile:read scopes)."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "API token"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "clubsota.app"
+      ],
+      "website": "https://clubsota.app/api/docs",
+      "keychainService": "ADIF Lint: ClubsOTA",
+      "checked": "2026-11-07",
+      "symbol": "leaf",
+      "purpose": "Spots you on ClubsOTA, an independent club awards program, while you activate a park; its spots and your awards.",
+      "help": "An API token from ClubsOTA (signed in, clubsota.app/settings/api), starting cota_; ClubsOTA may show it only once. Give it the scopes profile:read (Test Sign-In), spots:write (spotting), logs:write (uploading activation logs) and awards:read (your awards). ClubsOTA is not affiliated with Parks on the Air; its site names no operator and has no terms of use."
+    },
+    {
+      "id": "eqsl-info",
+      "provider": "eqsl-info",
+      "name": "eQSL.info",
+      "category": "qsl",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import",
+        "qsl.confirmations",
+        "awards.status"
+      ],
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "API key"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "www.eqsl.info"
+      ],
+      "website": "https://www.eqsl.info/",
+      "keychainService": "ADIF Lint: eQSL.info",
+      "checked": "2026-11-07",
+      "symbol": "envelope.open",
+      "purpose": "eQSL.info, a QSO matching and awards service: a different service from eQSL.cc.",
+      "help": "An API key from eQSL.info (signed in, Dashboard > API Keys), starting eqsl_live_; it is shown once. Give it profile:read (Test Sign-In), qso:write and qso:read (upload and download), awards:read and certificates:read (Awards). eQSL.info is not eQSL.cc: an account at one is not an account at the other. Its policies (28 August 2026) say the company behind it is not yet established.",
+      "uses": {
+        "logbook.upload": "QSL Sync's Upload to eQSL.info imports your QSOs there, skipping those it already has.",
+        "logbook.import": "Import from eQSL.info adds the QSOs of your eQSL.info log that this log lacks, and marks the others as on eQSL.info.",
+        "awards.status": "Awards shows eQSL.info's awards and how far you are toward each (awards:read), and the certificates you have had issued (certificates:read)."
+      }
+    },
+    {
+      "id": "dxqso",
+      "provider": "dxqso",
+      "name": "DxQSO",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import"
+      ],
+      "uses": {
+        "logbook.upload": "QSL Sync's Upload to DxQSO sends your QSOs in files of up to 500; DxQSO says of each whether it added it, updated its copy or rejected it.",
+        "logbook.import": "Import from DxQSO adds the QSOs of your DxQSO log that this log lacks, and marks the others as in DxQSO."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "Station token"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "api.dxqso.net"
+      ],
+      "website": "https://dxqso.org/developers",
+      "keychainService": "ADIF Lint: DxQSO",
+      "checked": "2026-11-07",
+      "symbol": "tray.full",
+      "purpose": "Your DxQSO log, which can pass QSOs on to LoTW and QRZ.com Logbook as your DxQSO settings say.",
+      "help": "A station token (one station) or an account API key (all of them) from dxqso.net > Stations; DxQSO gives them to its Members. DxQSO also needs a vendor token that identifies the program: add it as the DxQSO vendor token account. Test Sign-In tries both."
+    },
+    {
+      "id": "dxqso-vendor",
+      "provider": "dxqso",
+      "name": "DxQSO vendor token",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload",
+        "logbook.import"
+      ],
+      "companionOf": "dxqso",
+      "accounts": "single",
+      "credential": {
+        "kind": "apiKey",
+        "secret": "Vendor token"
+      },
+      "test": false,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "api.dxqso.net"
+      ],
+      "website": "https://dxqso.org/developers",
+      "keychainService": "ADIF Lint: DxQSO vendor token",
+      "checked": "2026-11-07",
+      "symbol": "key",
+      "purpose": "Identifies ADIF Lint to DxQSO in every request, with your station token.",
+      "help": "DxQSO issues each program a vendor token: request one from DxQSO support (support@dxqso.net, \"Vendor Token Request\") for your copy of ADIF Lint, and paste it here. Don't share or publish it. Test Sign-In on the DxQSO account checks it."
+    },
+    {
+      "id": "openhamclock",
+      "provider": "openhamclock",
+      "name": "OpenHamClock",
+      "category": "display",
+      "scope": "account",
+      "capabilities": [
+        "map.qsos"
+      ],
+      "uses": {
+        "map.qsos": "New QSO's Spot when logging shows each QSO you log on OpenHamClock's map (its \"Logged QSOs (API)\" layer, which keeps them for a day)."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "server",
+        "user": "Server address",
+        "secret": "Write key"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [],
+      "website": "https://github.com/accius/openhamclock/blob/main/docs/API.md",
+      "keychainService": "ADIF Lint: OpenHamClock",
+      "checked": "2026-11-07",
+      "symbol": "clock",
+      "purpose": "Shows the QSOs you log on the map of your OpenHamClock, the open-source station dashboard.",
+      "help": "The address of the OpenHamClock you run (http://localhost:3000 on this Mac, or its address on your network), and its API_WRITE_KEY if it has one: leave the key empty when it has none. OpenHamClock's own documentation asks programs to use the copy you run rather than openhamclock.com, which keeps the logged QSOs layer for copies people run themselves."
+    },
+    {
+      "id": "wavelog",
+      "provider": "wavelog",
+      "name": "Wavelog",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload"
+      ],
+      "uses": {
+        "logbook.upload": "QSL Sync's Upload to Wavelog adds your QSOs to the station location you choose in your Wavelog, one at a time; it skips QSOs it already has."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "server",
+        "user": "Wavelog address",
+        "secret": "API key"
+      },
+      "test": true,
+      "protocol": "https-rest-json",
+      "hosts": [],
+      "website": "https://docs.wavelog.org/developer/api",
+      "keychainService": "ADIF Lint: Wavelog",
+      "checked": "2026-11-07",
+      "symbol": "server.rack",
+      "purpose": "Your Wavelog, the self-hosted web logbook: QSOs uploaded to one of its station locations.",
+      "help": "The address of your Wavelog (such as https://log.example.org, or http://localhost on this Mac, without /index.php) and a read-write API key from it (its API page; keys start with wl). Test Sign-In checks the key and whether it can write. QSOs sent this way don't start Wavelog's own QRZ.com upload or callbook lookup."
+    },
+    {
+      "id": "qrzcq-log",
+      "provider": "qrzcq-log",
+      "name": "QRZCQ Logbook",
+      "category": "logbook",
+      "scope": "account",
+      "capabilities": [
+        "logbook.upload"
+      ],
+      "uses": {
+        "logbook.upload": "QSL Sync's Upload to QRZCQ sends the ticked QSOs as one file, at most once a minute; QRZCQ queues it and doesn't say QSO by QSO what it took."
+      },
+      "accounts": "single",
+      "credential": {
+        "kind": "password",
+        "user": "Callsign",
+        "secret": "Logbook key"
+      },
+      "test": false,
+      "protocol": "https-rest-json",
+      "hosts": [
+        "ssl.qrzcq.com"
+      ],
+      "website": "https://www.qrzcq.com/page/developers",
+      "keychainService": "ADIF Lint: QRZCQ Logbook",
+      "checked": "2026-11-07",
+      "symbol": "tray.and.arrow.up",
+      "purpose": "Uploads your QSOs to your QRZCQ logbook, through an interface QRZCQ calls alpha.",
+      "help": "Your QRZCQ callsign and the key QRZCQ gives for its log upload (QRZCQ doesn't document where an account finds it). QRZCQ's developer page calls this upload alpha, \"use at your own risk\"; only its XML lookup is officially supported. There is no sign-in to test: the first upload shows whether QRZCQ takes the key."
+    }
+  ]
+}

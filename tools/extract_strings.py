@@ -10,7 +10,8 @@ language's table (data/lang/<code>.json).
                                              without its forms (the lang_check test runs this)
 
 A key is the English text. Found: T/TF/TP and N in the plugin (Objective-C literals), tr/trf/
-trp and N_ in the core (C++ literals), the plugin helpers' literal arguments (ADIFLabel,
+trp and N_ in the core (C++ literals), the integration catalog's names, lines, help, field
+names and notes (data/integrations/catalog.json), the plugin helpers' literal arguments (ADIFLabel,
 ADIFCheckbox, ADIFTextField, ADIFPopup items, addButton:, initWithTitle:, setStatus:, column
 titles, smallButton, pullDown, sectionTitle, wrapping), the menu's names (setItem) and
 plural(n, "word") ("{n} word|{n} words").
@@ -163,6 +164,18 @@ def keys():
                         add(t, rel)
         for m in re.finditer(r'\btrp\(\s*' + CPP_SEQ + r'\s*,\s*' + CPP_SEQ, src):
             add(joined(m.group(1), False) + '|' + joined(m.group(2), False), rel)
+    # The integration catalog's text, shown in Settings (data/integrations/catalog.json): each service's name, line, help and
+    # credential fields' names.
+    catalog = os.path.join(ROOT, 'data/integrations/catalog.json')
+    if os.path.exists(catalog):
+        rel = os.path.relpath(catalog, ROOT)
+        for entry in json.load(open(catalog, encoding='utf-8')).get('integrations', []):
+            for key in ('name', 'purpose', 'help'):
+                add(entry.get(key, ''), rel)
+            for key in ('user', 'secret'):
+                add(entry.get('credential', {}).get(key, ''), rel)
+            for note in entry.get('uses', {}).values():
+                add(note, rel)
     for path in sorted(glob.glob(os.path.join(ROOT, 'src/core/*.cpp'))):
         rel = os.path.relpath(path, ROOT)
         src = strip_comments(open(path, encoding='utf-8').read())

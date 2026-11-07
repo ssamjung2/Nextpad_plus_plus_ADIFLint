@@ -1,14 +1,23 @@
 #import "Lookup.h"
+#import "Integrations.h"
 #import "L10n.h"
+#import "ToolWindow.h"
 #import "Network.h"
 #include "PluginHost.h"
 
 #import <Security/Security.h>
 
+#import "Uploads.h"
+#include "adif_services.h"
+#include "adif_tools.h"
 #include "adif_upload.h"
 
 #include <algorithm>
+#include <memory>
+#include <set>
 #include <cstdlib>
+
+using integrations::Scope;
 
 // Endpoints (checked 2026-10-07):
 //   QRZ.com XML 1.34: https://xmldata.qrz.com/xml/current/  login with username, password, agent
@@ -25,78 +34,39 @@ static NSString *const kClubLogPutLogs = @"https://clublog.org/putlogs.php";
 static NSString *const kEqslImport = @"https://www.eQSL.cc/qslcard/ImportADIF.cfm";
 static NSString *const kWrlApi = @"https://api.worldradioleague.com";
 
+// ── What each source is: the integration catalog (data/integrations/catalog.json) ──
+
+// The catalog entry an ADIFSource stands for (its legacySource); nullptr for Country Data, which is no account.
+static const integrations::Integration *entry(ADIFSource source) { return integrations::forLegacySource((int)source); }
+
 NSString *ADIFSourceName(ADIFSource source) {
-    switch (source) {
-        case ADIFSourceQRZ: return @"QRZ.com";
-        case ADIFSourceHamQTH: return @"HamQTH";
-        case ADIFSourceLoTW: return @"LoTW";
-        case ADIFSourceQRZLogbook: return @"QRZ.com Logbook";
-        case ADIFSourceClubLog: return @"Club Log";
-        case ADIFSourceClubLogKey: return N(@"Club Log API key");
-        case ADIFSourceEQSL: return @"eQSL";
-        case ADIFSourceTqsl: return N(@"TQSL certificate");
-        case ADIFSourceWRL: return @"World Radio League";
-        case ADIFSourceHRDLog: return @"HRDLog.net";
-        case ADIFSourceCountryData: return N(@"Country Data");
-    }
-    return @"";
+    if (source == ADIFSourceCountryData) return N(@"Country Data");
+    const integrations::Integration *in = entry(source);
+    return in ? ADIFString(in->name) : @"";
 }
 
 ADIFCredentialKind ADIFSourceCredentialKind(ADIFSource source) {
-    return source == ADIFSourceQRZLogbook || source == ADIFSourceClubLogKey || source == ADIFSourceTqsl || source == ADIFSourceWRL
-               ? ADIFCredentialAPIKey
-               : ADIFCredentialAccount;
+    const integrations::Integration *in = entry(source);
+    return in && in->credential == adif::integrations::CredentialKind::ApiKey ? ADIFCredentialAPIKey : ADIFCredentialAccount;
 }
 
 NSString *ADIFSourceUserLabel(ADIFSource source) {
-    return source == ADIFSourceClubLog ? T(@"Email") : source == ADIFSourceHRDLog ? T(@"Callsign") : T(@"Username");
+    const integrations::Integration *in = entry(source);
+    return in && !in->userLabel.empty() ? T(ADIFString(in->userLabel)) : T(@"Username");
 }
 NSString *ADIFSourceSecretLabel(ADIFSource source) {
-    return source == ADIFSourceHRDLog ? T(@"Upload code")
-           : ADIFSourceCredentialKind(source) == ADIFCredentialAPIKey && source != ADIFSourceTqsl ? T(@"API key")
-                                                                                                 : T(@"Password");
+    const integrations::Integration *in = entry(source);
+    return in ? T(ADIFString(in->secretLabel)) : T(@"Password");
 }
 
-BOOL ADIFSourceCanTest(ADIFSource source) { return source <= ADIFSourceQRZLogbook || source == ADIFSourceWRL; }
+BOOL ADIFSourceCanTest(ADIFSource source) {
+    const integrations::Integration *in = entry(source);
+    return in && in->canTest;
+}
 
 NSString *ADIFSourceCredentialHelp(ADIFSource source) {
-    switch (source) {
-        case ADIFSourceQRZ:
-            return T(@"Your QRZ.com username and password. QRZ's callsign lookups (the XML interface) sign in with these, "
-                   @"not an API key. Grid, county and zones need a QRZ XML Logbook Data subscription.");
-        case ADIFSourceHamQTH:
-            return T(@"Your HamQTH.com callsign and password (a free account), for Enrich, New QSO's lookup and Upload to HamQTH.");
-        case ADIFSourceQRZLogbook:
-            return T(@"The API access key from your QRZ.com Logbook's settings, for Upload to and Import from QRZ.com Logbook. Each "
-                   @"logbook (callsign) has its own key; QSOs go to the logbook the key belongs to.");
-        case ADIFSourceClubLog:
-            return T(@"The email address of your Club Log account and an Application Password (Club Log: Settings > App "
-                   @"Passwords), not your normal password. Club Log blocks programs that keep sending a wrong password, "
-                   @"so uploads stop at the first sign-in error.");
-        case ADIFSourceClubLogKey:
-            return T(@"Club Log gives each program that uploads its own API key. Request one at clublog.org/requestapikey.php "
-                   @"for your copy of ADIF Lint and paste it here. Don't share or publish it: Club Log deletes keys found "
-                   @"online.");
-        case ADIFSourceEQSL:
-            return T(@"Your eQSL.cc username (usually your callsign) and password. eQSL receives them over HTTPS with each "
-                   @"upload, and in the address of the InBox download, which is how eQSL documents it.");
-        case ADIFSourceTqsl:
-            return T(@"Only if your TQSL callsign certificate has a password: Upload to LoTW gives it to TQSL with -p. While "
-                   @"TQSL runs (seconds), other programs on this Mac can see it in the process list. Leave it empty to "
-                   @"have no password, or if TQSL should ask.");
-        case ADIFSourceHRDLog:
-            return T(@"Your HRDLog.net callsign and the upload code HRDLog emailed you when you registered (not your password), for "
-                   @"Upload to HRDLog.net.");
-        case ADIFSourceWRL:
-            return T(@"The API key from World Radio League (Integrations > Developer API > Generate API key), for Upload to World "
-                   @"Radio League. WRL shows it only once, and one key covers your whole account. Your membership must include the "
-                   @"API; Test Sign-In shows what it allows and which logbook uploads go to.");
-        case ADIFSourceCountryData: return @"";
-        case ADIFSourceLoTW:
-            return T(@"Your LoTW website username (not always your callsign) and password, not your TQSL certificate "
-                   @"password, for Import from LoTW. LoTW's report API receives them in an HTTPS request.");
-    }
-    return @"";
+    const integrations::Integration *in = entry(source);
+    return in ? T(ADIFString(in->help)) : @"";
 }
 
 static NSString *fakeDir() {
@@ -109,157 +79,47 @@ BOOL ADIFLookupFakeMode(void) { return fakeDir() != nil; }
 // way, to be refused there (httpSend, httpExchange) as they would be outside the tests.
 static NSString *fakeNet() { return ADIFOffline() ? nil : fakeDir(); }
 
-// ── Credentials ─────────────────────────────────────────────────────────────
-
-// An account's Keychain item: the integration's name, and the log's callsign for an account that has one.
-static NSString *keychainService(ADIFSource source, NSString *label = nil) {
-    NSString *name = [@"ADIF Lint: " stringByAppendingString:ADIFSourceName(source)];
-    return label.length ? [name stringByAppendingFormat:@" %@", label] : name;
-}
-
-// A typed credential under test stands in for the saved one, for that test only (ADIFTestCredential).
-static NSMutableDictionary<NSString *, NSArray<NSString *> *> *candidates() {
-    static NSMutableDictionary *store;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ store = [NSMutableDictionary dictionary]; });
-    return store;
-}
-
-static NSArray<NSString *> *candidateFor(ADIFSource source, NSString *label) {
-    return candidates()[keychainService(source, label)];
-}
-
-// Test mode: an in-memory store instead of the Keychain.
-static NSMutableDictionary<NSString *, NSArray<NSString *> *> *fakeStore() {
-    static NSMutableDictionary *store;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        store = [NSMutableDictionary dictionary];
-        for (NSInteger s = 0; s < ADIFSourceCount; ++s) store[keychainService((ADIFSource)s)] = @[ @"TEST", @"test" ];
-    });
-    return store;
-}
+// ── Credentials and accounts: Integrations.h keeps them; these are the services' own names for them ──
 
 NSString *ADIFSavedAccount(ADIFSource source, NSString *label) {
-    if (NSArray<NSString *> *typed = candidateFor(source, label)) return typed.firstObject;
-    if (ADIFLookupFakeMode()) return fakeStore()[keychainService(source, label)].firstObject;
-    NSDictionary *query = @{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : keychainService(source, label),
-        (__bridge id)kSecReturnAttributes : @YES,
-        (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
-    };
-    CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess || !result) return nil;
-    NSDictionary *attrs = CFBridgingRelease(result);
-    return attrs[(__bridge id)kSecAttrAccount];
+    const integrations::Integration *in = entry(source);
+    return in ? integrations::savedUser(*in, label) : nil;
 }
 
 static NSString *savedSecret(ADIFSource source, NSString *label = nil) {
-    if (NSArray<NSString *> *typed = candidateFor(source, label)) return typed.lastObject;
-    if (ADIFLookupFakeMode()) return fakeStore()[keychainService(source, label)].lastObject;
-    NSDictionary *query = @{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : keychainService(source, label),
-        (__bridge id)kSecReturnData : @YES,
-        (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
-    };
-    CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess || !result) return nil;
-    NSData *data = CFBridgingRelease(result);
-    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    const integrations::Integration *in = entry(source);
+    return in ? integrations::savedSecret(*in, label) : nil;
 }
-
-// The setting that turns an account on or off: "accountOn2" for an integration's first account, "accountOn2:KW9D" for another.
-static std::string accountOnKey(ADIFSource source, NSString *label) {
-    std::string key = "accountOn" + std::to_string((int)source);
-    if (label.length) key += ":" + std::string(label.UTF8String);
-    return key;
-}
-BOOL ADIFSourceOn(ADIFSource source, NSString *label) { return adifhost::setting(accountOnKey(source, label)) != "0"; }
-void ADIFSetSourceOn(ADIFSource source, BOOL on, NSString *label) { adifhost::setSetting(accountOnKey(source, label), on ? "1" : "0"); }
-
-BOOL ADIFDeleteCredential(ADIFSource source, NSString *label) {
-    if (ADIFLookupFakeMode()) {
-        [fakeStore() removeObjectForKey:keychainService(source, label)];
-        return YES;
-    }
-    NSDictionary *match = @{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : keychainService(source, label),
-    };
-    OSStatus st = SecItemDelete((__bridge CFDictionaryRef)match);
-    return st == errSecSuccess || st == errSecItemNotFound;
-}
-
-BOOL ADIFSaveCredential(ADIFSource source, NSString *user, NSString *secret, NSString **error, NSString *label) {
-    if (ADIFSourceCredentialKind(source) == ADIFCredentialAPIKey) user = @"API key";
-    if (!user.length || !secret.length) {
-        if (error) *error = T(@"Enter both fields.");
-        return NO;
-    }
-    if (ADIFLookupFakeMode()) {
-        fakeStore()[keychainService(source, label)] = @[ user, secret ];
-        return YES;
-    }
-    ADIFDeleteCredential(source, label);  // one credential per account
-    NSDictionary *item = @{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : keychainService(source, label),
-        (__bridge id)kSecAttrAccount : user,
-        (__bridge id)kSecAttrLabel : keychainService(source, label),
-        (__bridge id)kSecValueData : [secret dataUsingEncoding:NSUTF8StringEncoding],
-    };
-    OSStatus st = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
-    if (st != errSecSuccess && error) {
-        NSString *msg = CFBridgingRelease(SecCopyErrorMessageString(st, NULL));
-        *error = msg ?: [NSString stringWithFormat:T(@"Keychain error %d"), (int)st];
-    }
-    return st == errSecSuccess;
-}
-
-// ── Accounts ────────────────────────────────────────────────────────────────
-
-BOOL ADIFAllowsManyAccounts(ADIFSource source) { return source == ADIFSourceQRZLogbook || source == ADIFSourceLoTW; }
 
 NSString *ADIFSavedSecret(ADIFSource source, NSString *label) { return savedSecret(source, label); }
 
-std::vector<ADIFAccountRef> ADIFAccounts() {
-    std::vector<ADIFAccountRef> out;
-    auto listed = [&](ADIFSource s, const std::string &label) {
-        for (const ADIFAccountRef &a : out)
-            if (a.source == s && a.label == label) return true;
-        return false;
-    };
-    auto saved = [](ADIFSource s, const std::string &label) {
-        return savedSecret(s, label.empty() ? nil : @(label.c_str())).length > 0;
-    };
-    std::string order = adifhost::setting("accounts");
-    for (size_t i = 0; i < order.size();) {
-        size_t end = order.find(',', i);
-        if (end == std::string::npos) end = order.size();
-        std::string token = order.substr(i, end - i);
-        i = end + 1;
-        size_t colon = token.find(':');
-        int source = std::atoi(token.substr(0, colon).c_str());
-        std::string label = colon == std::string::npos ? std::string() : token.substr(colon + 1);
-        if (source < 0 || source >= ADIFSourceCount) continue;
-        if (!listed((ADIFSource)source, label) && saved((ADIFSource)source, label)) out.push_back({(ADIFSource)source, label});
-    }
-    // Accounts saved before the order was kept: each integration's first account, after those in the order.
-    for (NSInteger s = 0; s < ADIFSourceCount; ++s)
-        if (!listed((ADIFSource)s, std::string()) && saved((ADIFSource)s, std::string())) out.push_back({(ADIFSource)s, std::string()});
-    return out;
+BOOL ADIFAllowsManyAccounts(ADIFSource source) {
+    const integrations::Integration *in = entry(source);
+    return in && in->manyAccounts();
 }
 
-void ADIFSetAccountOrder(const std::vector<ADIFAccountRef> &accounts) {
-    std::string order;
-    for (const ADIFAccountRef &a : accounts) {
-        if (!order.empty()) order += ',';
-        order += std::to_string((int)a.source);
-        if (!a.label.empty()) order += ":" + a.label;
-    }
-    adifhost::setSetting("accounts", order);
+BOOL ADIFSourceOn(ADIFSource source, NSString *label) {
+    const integrations::Integration *in = entry(source);
+    return in && integrations::enabled(in->id, label);
+}
+
+BOOL ADIFDeleteCredential(ADIFSource source, NSString *label) {
+    const integrations::Integration *in = entry(source);
+    return in && integrations::deleteCredential(*in, label);
+}
+
+BOOL ADIFSaveCredential(ADIFSource source, NSString *user, NSString *secret, NSString **error, NSString *label) {
+    const integrations::Integration *in = entry(source);
+    return in && integrations::saveCredential(*in, user, secret, label, error);
+}
+
+std::vector<ADIFAccountRef> ADIFAccounts() {
+    std::vector<ADIFAccountRef> out;
+    for (Scope scope : {Scope::Account, Scope::Internal})
+        for (const adif::integrations::Account &a : integrations::listed(scope))
+            if (const integrations::Integration *in = integrations::find(a.integration); in && in->legacySource >= 0)
+                out.push_back({(ADIFSource)in->legacySource, a.label});
+    return out;
 }
 
 BOOL ADIFHasSavedSecret(ADIFSource source, NSString *label) {
@@ -271,7 +131,10 @@ BOOL ADIFHasSavedSecret(ADIFSource source, NSString *label) {
 }
 
 // A saved credential whose account is on.
-static BOOL usable(ADIFSource source, NSString *label) { return ADIFSourceOn(source, label) && savedSecret(source, label).length > 0; }
+static BOOL usable(ADIFSource source, NSString *label) {
+    const integrations::Integration *in = entry(source);
+    return in && integrations::usable({in->id, ADIFStd(label ?: @""), integrations::enabled(in->id, label)});
+}
 
 BOOL ADIFHasSecret(ADIFSource source, NSString *label) {
     if (label.length) return usable(source, label);
@@ -282,24 +145,16 @@ BOOL ADIFHasSecret(ADIFSource source, NSString *label) {
 }
 
 NSString *ADIFAccountLabelFor(ADIFSource source, NSString *call) {
-    NSString *want = call.uppercaseString ?: @"";
-    if (ADIFAllowsManyAccounts(source))
-        for (const ADIFAccountRef &a : ADIFAccounts())
-            if (a.source == source && !a.label.empty() && [want isEqualToString:@(a.label.c_str())] && usable(source, @(a.label.c_str())))
-                return @(a.label.c_str());
-    if (usable(source, nil)) return @"";
-    if (ADIFAllowsManyAccounts(source))
-        for (const ADIFAccountRef &a : ADIFAccounts())
-            if (a.source == source && !a.label.empty() && usable(source, @(a.label.c_str()))) return @(a.label.c_str());
-    return nil;
+    const integrations::Integration *in = entry(source);
+    return in ? integrations::logbookLabel(*in, call.uppercaseString ?: @"") : nil;
 }
 
 int ADIFLookupDefault(void) {
-    std::string v = adifhost::setting("lookupDefault");
-    return v.empty() ? -1 : std::atoi(v.c_str());
+    const adif::integrations::Account *a = integrations::lookupAccount();
+    const integrations::Integration *in = a ? integrations::find(a->integration) : nullptr;
+    const integrations::Provider *p = in ? integrations::provider(in->provider) : nullptr;
+    return p ? p->legacySource : -1;
 }
-
-void ADIFSetLookupDefault(int source) { adifhost::setSetting("lookupDefault", source < 0 ? std::string() : std::to_string(source)); }
 
 // The callsign of the Your Station setting: the log a log-retrieval account is chosen for when nothing else names one.
 static NSString *yourCall(void) { return @(adifhost::setting("stationCall").c_str()); }
@@ -741,17 +596,58 @@ static NSArray<NSDictionary *> *spotObjects(NSData *data, NSString **error) {
 }
 
 void ADIFTestCredential(ADIFSource source, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message)) {
-    if (ADIFSourceCredentialKind(source) == ADIFCredentialAPIKey) user = @"API key";
-    if (!user.length || !secret.length) {
-        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Enter both fields.")); });
+    const integrations::Integration *in = entry(source);
+    if (!in) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Nothing saved yet.")); });
         return;
     }
-    NSString *key = keychainService(source, label);
-    candidates()[key] = @[ user, secret ];
-    runCredentialTest(source, label, ^(BOOL ok, NSString *message) {
-        [candidates() removeObjectForKey:key];
-        done(ok, message);
-    });
+    integrations::testCredential(*in, label, user, secret, done);
+}
+
+// The services ADIF Lint has always had, as the integration catalog's providers: each one's code is
+// reached by its ADIFSource, and implements what its catalog entry says (Integrations.h).
+void registerServiceProviders();  // the ones added with the catalog, at the end of this file
+
+void integrations::registerBuiltinProviders() {
+    registerServiceProviders();
+    using namespace adif::integrations;
+    struct Builtin {
+        const char *id;
+        ADIFSource source;
+        uint32_t implements;
+    };
+    static const Builtin kBuiltin[] = {
+        {"qrz-xml", ADIFSourceQRZ, kCallbookLookup},
+        {"hamqth", ADIFSourceHamQTH, kCallbookLookup | kLogbookUpload},
+        {"lotw", ADIFSourceLoTW, kLogbookUpload | kLogbookImport | kQslConfirmations},
+        {"qrz-logbook", ADIFSourceQRZLogbook, kLogbookUpload | kLogbookImport | kQslConfirmations},
+        {"clublog", ADIFSourceClubLog, kLogbookUpload},
+        {"clublog-apikey", ADIFSourceClubLogKey, kLogbookUpload},
+        {"eqsl", ADIFSourceEQSL, kLogbookUpload | kLogbookImport | kQslConfirmations},
+        {"tqsl", ADIFSourceTqsl, kQslSigning},
+        {"wrl", ADIFSourceWRL, kLogbookUpload},
+        {"hrdlog", ADIFSourceHRDLog, kLogbookUpload | kSpotsPost},
+    };
+    for (const Builtin &b : kBuiltin) {
+        ADIFSource source = b.source;
+        integrations::Provider p;
+        p.id = b.id;
+        p.implements = b.implements;
+        p.legacySource = (int)source;
+        p.test = ^(const integrations::Integration &, NSString *label, void (^done)(BOOL ok, NSString *message)) {
+            runCredentialTest(source, label, done);
+        };
+        if (source == ADIFSourceLoTW) {
+            // Upload to LoTW (TQSL) signs with TQSL and a profile's certificate, not with this account.
+            p.withoutAccount = kLogbookUpload;
+            p.unmet = ^NSString *(const integrations::Integration &, integrations::Capability c) {
+                if (c == kLogbookUpload && uploads::tqslApplication().empty())
+                    return T(@"TQSL is not installed: Upload to LoTW (TQSL) signs with it. Get it from lotw.arrl.org.");
+                return nil;
+            };
+        }
+        integrations::registerProvider(p);
+    }
 }
 
 void ADIFFetchPotaSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
@@ -1431,12 +1327,17 @@ static void eqslDownload(NSString *agent, NSString *from, NSString *to, void (^d
     });
 }
 
+static void eqslInfoDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error));
+static void dxqsoDownload(NSString *agent, void (^done)(NSString *adif, NSString *error));
+
 void ADIFDownloadSiteQsos(adif::ImportSite site, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
     NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
     switch (site) {
         case adif::ImportSite::LoTW: lotwDownload(from, to, done); return;
         case adif::ImportSite::QRZLogbook: qrzDownload(agent, from, to, done); return;
         case adif::ImportSite::EQSL: eqslDownload(agent, from, to, done); return;
+        case adif::ImportSite::EqslInfo: eqslInfoDownload(agent, from, to, done); return;
+        case adif::ImportSite::DxQSO: dxqsoDownload(agent, done); return;  // every page; Imports keeps the dates asked for
     }
 }
 
@@ -1663,4 +1564,675 @@ void ADIFDownloadCountryData(NSString *agent, void (^done)(NSString *ctyCsv, NSS
             });
         });
     });
+}
+
+// ── The services added with the integration catalog: QRZCQ, ClubsOTA, eQSL.info, DxQSO, OpenHamClock, HRDLog.net On Air ──
+// What each documents, with the page and the date it was read, is in adif_services.h (and adif_upload.h for HRDLog.net).
+
+static NSString *const kQrzcqXml = @"https://ssl.qrzcq.com/xml";  // QRZCQ XML 1.04 (www.qrzcq.com/docs/api/xml/, read 2026-11-07): GET only
+static NSString *const kClubsotaApi = @"https://clubsota.app/api/v1";
+static NSString *const kEqslInfoApi = @"https://www.eqsl.info/api/v1";
+static NSString *const kDxqsoApi = @"https://api.dxqso.net";
+// The specification gives http://robot.hrdlog.net/OnAir.aspx; it is sent over HTTPS, as NewEntry.aspx is, so the upload
+// code never travels in the clear.
+static NSString *const kHrdlogOnAir = @"https://robot.hrdlog.net/OnAir.aspx";
+
+static NSString *agentName() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
+
+static const integrations::Integration *catalogEntry(const char *id) { return integrations::find(id); }
+
+// An account's saved secret (the token or key), or nil; during Test Sign-In, the one typed.
+static NSString *secretOf(const char *id, NSString *label = nil) {
+    const integrations::Integration *in = catalogEntry(id);
+    return in ? integrations::savedSecret(*in, label) : nil;
+}
+
+// The integration's first usable account's label (@"" for the unlabelled one), or nil.
+static NSString *usableLabel(const char *id) {
+    for (const adif::integrations::Account &a : integrations::config().accounts)
+        if (a.integration == id && integrations::usable(a)) return ADIFString(a.label);
+    return nil;
+}
+
+static NSMutableURLRequest *jsonRequest(NSString *url, NSString *method, NSString *bearer) {
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+    r.HTTPMethod = method;
+    [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [r setValue:agentName() forHTTPHeaderField:@"User-Agent"];
+    if (bearer.length) [r setValue:[@"Bearer " stringByAppendingString:bearer] forHTTPHeaderField:@"Authorization"];
+    return r;
+}
+
+// Test mode: the fixture's text, else `fallback`, answered as HTTP `status`.
+static void fakeReply(NSString *fixture, NSString *fallback, NSInteger status, void (^done)(NSInteger status, NSData *body, NSString *error)) {
+    NSString *t = fixture.length ? fakeText(fixture) : nil;
+    NSData *body = [(t ?: fallback) dataUsingEncoding:NSUTF8StringEncoding];
+    dispatch_async(dispatch_get_main_queue(), ^{ done(status, body, nil); });
+}
+
+// QRZCQ: sign in (GET ?username=&password=&agent=); the session key is Session/Key, a refusal Session/Error.
+static void testQrzcq(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    const integrations::Integration *in = catalogEntry("qrzcq");
+    NSString *user = in ? integrations::savedUser(*in, label) : nil, *pass = secretOf("qrzcq", label);
+    void (^handle)(NSData *, NSString *) = ^(NSData *body, NSString *error) {
+        if (error) {
+            done(NO, [@"QRZCQ: " stringByAppendingString:error]);
+            return;
+        }
+        NSXMLElement *session = child(parseRoot(body), @"Session");
+        NSString *key = [child(session, @"Key") stringValue], *err = [child(session, @"Error") stringValue], *sub = [child(session, @"SubExp") stringValue];
+        if (key.length) done(YES, sub.length ? TF(@"Signed in. QRZCQ subscription until {date}.", @{@"date" : sub}) : T(@"Signed in."));
+        else done(NO, TF(@"QRZCQ: {why}", @{@"why" : err.length ? err : T(@"no session")}));
+    };
+    if (fakeNet()) {
+        NSString *xml = fakeText(@"qrzcq/login.xml")
+                            ?: @"<QRZCQDatabase version=\"1.04\" xmlns=\"http://qrzcq.com\"><Session><Key>fake</Key><SubExp>Thu Jan 1 00:00:00 2099</SubExp>"
+                               @"</Session></QRZCQDatabase>";
+        dispatch_async(dispatch_get_main_queue(), ^{ handle([xml dataUsingEncoding:NSUTF8StringEncoding], nil); });
+        return;
+    }
+    httpGet([NSURL URLWithString:[NSString stringWithFormat:@"%@?username=%@&password=%@&agent=%@", kQrzcqXml, encode(user ?: @""), encode(pass ?: @""),
+                                                            encode(agentName())]],
+            handle);
+}
+
+// ClubsOTA: GET /me, which needs the token's profile:read scope.
+static void testClubsota(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) {
+            done(NO, [@"ClubsOTA: " stringByAppendingString:error]);
+            return;
+        }
+        adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(text(body).UTF8String ?: "");
+        if (status == 200 && r.ok)
+            done(YES, r.callsign.empty() ? T(@"ClubsOTA accepted the token.") : TF(@"ClubsOTA accepted the token ({call}).", @{@"call" : ADIFString(r.callsign)}));
+        else if (status == 401) done(NO, T(@"ClubsOTA didn't accept the token: it is wrong, expired or revoked."));
+        else if (status == 403)
+            done(NO, T(@"ClubsOTA accepted the token, but it lacks the profile:read scope Test Sign-In uses. Make one with profile:read and spots:write."));
+        else done(NO, TF(@"ClubsOTA: {why}", @{@"why" : r.error.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status] : ADIFString(r.error)}));
+    };
+    if (fakeNet()) return fakeReply(@"clubsota/me.json", @"{\"ok\":true,\"data\":{\"callsign\":\"TEST\"},\"meta\":{}}", 200, handle);
+    httpExchange(jsonRequest([kClubsotaApi stringByAppendingString:@"/me"], @"GET", secretOf("clubsota", label)), handle);
+}
+
+// eQSL.info: GET /me (profile:read).
+static void testEqslInfo(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) {
+            done(NO, [@"eQSL.info: " stringByAppendingString:error]);
+            return;
+        }
+        adif::services::EqslInfoReply r = adif::services::parseEqslInfoReply(text(body).UTF8String ?: "");
+        if (status == 200 && r.ok)
+            done(YES, r.callsign.empty() ? T(@"eQSL.info accepted the key.") : TF(@"eQSL.info accepted the key ({call}).", @{@"call" : ADIFString(r.callsign)}));
+        else if (status == 401) done(NO, T(@"eQSL.info didn't accept the key: it is wrong or revoked."));
+        else if (status == 403) done(NO, T(@"eQSL.info accepted the key, but it lacks the profile:read scope Test Sign-In uses."));
+        else if (status == 429) done(NO, T(@"eQSL.info: too many requests (it takes 120 a minute). Try again in a minute."));
+        else done(NO, TF(@"eQSL.info: {why}", @{@"why" : r.message.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status] : ADIFString(r.message)}));
+    };
+    if (fakeNet()) return fakeReply(@"eqslinfo/me.json", @"{\"data\":{\"callsign\":\"TEST\"},\"error\":null,\"meta\":{}}", 200, handle);
+    httpExchange(jsonRequest([kEqslInfoApi stringByAppendingString:@"/me"], @"GET", secretOf("eqsl-info", label)), handle);
+}
+
+// DxQSO: GET /logbook/station/station_info/ with the vendor token and the station token.
+static void testDxqso(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    NSString *vendorLabel = usableLabel("dxqso-vendor");
+    NSString *vendor = vendorLabel ? secretOf("dxqso-vendor", vendorLabel.length ? vendorLabel : nil) : nil;
+    if (!vendor.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            done(NO, T(@"Add the DxQSO vendor token first (Add... > DxQSO vendor token): DxQSO needs it with your station token."));
+        });
+        return;
+    }
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) done(NO, [@"DxQSO: " stringByAppendingString:error]);
+        else if (status == 200) done(YES, T(@"DxQSO accepted the vendor and station tokens."));
+        else if (status == 401 || status == 403)
+            done(NO, TF(@"DxQSO refused the tokens (HTTP {n}): check your station token, and the vendor token DxQSO gave you.", @{@"n" : @(status)}));
+        else done(NO, TF(@"DxQSO: {why}", @{@"why" : ADIFString(adif::services::parseDxqsoReply(text(body).UTF8String ?: "", (long)status).message)}));
+    };
+    if (fakeNet()) return fakeReply(@"dxqso/station_info.json", @"{}", 200, handle);
+    NSMutableURLRequest *r = jsonRequest([kDxqsoApi stringByAppendingString:@"/logbook/station/station_info/"], @"GET", vendor);
+    [r setValue:[@"Bearer " stringByAppendingString:secretOf("dxqso", label) ?: @""] forHTTPHeaderField:@"dxqso-station-token"];
+    httpExchange(r, handle);
+}
+
+// OpenHamClock: the address the account names, without a trailing slash; nil when it isn't an http(s) address.
+static NSString *openHamClockBase(NSString *address) {
+    NSString *a = [address stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    while ([a hasSuffix:@"/"]) a = [a substringToIndex:a.length - 1];
+    NSURL *url = [NSURL URLWithString:a];
+    return ([url.scheme isEqualToString:@"http"] || [url.scheme isEqualToString:@"https"]) && url.host.length ? a : nil;
+}
+
+// OpenHamClock: GET /api/version, which answers without a key; a write key is checked by the first QSO sent.
+static void testOpenHamClock(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    const integrations::Integration *in = catalogEntry("openhamclock");
+    NSString *address = in ? integrations::savedUser(*in, label) : nil;
+    if (fakeNet()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(YES, T(@"OpenHamClock answered (test data).")); });
+        return;
+    }
+    NSString *base = openHamClockBase(address);
+    if (!base) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Enter OpenHamClock's address, such as http://localhost:3000.")); });
+        return;
+    }
+    httpExchange(jsonRequest([base stringByAppendingString:@"/api/version"], @"GET", nil), ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) done(NO, TF(@"OpenHamClock didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
+        else if (status != 200) done(NO, TF(@"OpenHamClock at {address}: HTTP {n}", @{@"address" : base, @"n" : @(status)}));
+        else done(YES, TF(@"OpenHamClock answered at {address}. Whether it takes the write key shows when the first QSO goes to it.", @{@"address" : base}));
+    });
+}
+
+void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message)) {
+    NSString *call = ADIFSavedAccount(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
+    if (!call.length || !code.length || !ADIFHasSecret(ADIFSourceHRDLog)) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No HRDLog.net callsign and upload code yet. Add them in Settings.")); });
+        return;
+    }
+    std::string body = adif::hrdlogOnAirBody(call.UTF8String, code.UTF8String, "ADIF Lint", hz, mode.UTF8String ?: "", radio.UTF8String ?: "",
+                                             station.UTF8String ?: "");
+    void (^handle)(NSString *) = ^(NSString *xml) {
+        adif::HrdlogReply r = adif::parseHrdlogOnAirReply(xml.UTF8String ?: "");
+        if (r.ok) done(YES, nil);
+        else if (r.unknownUser) done(NO, T(@"HRDLog.net didn't accept the callsign and upload code."));
+        else done(NO, ADIFString(r.message));
+    };
+    if (fakeNet()) {
+        // The upload code is never written to the log.
+        fakeUploadLog([NSString stringWithFormat:@"HRDLOG ONAIR %@ %lld %@ %@%@", call, hz, mode, radio, station.length ? [@" " stringByAppendingString:station] : @""]);
+        dispatch_async(dispatch_get_main_queue(), ^{ handle(@"<HrdLog xmlns=\"http://xml.hrdlog.com\"><OnAir><insert>OK</insert></OnAir></HrdLog>"); });
+        return;
+    }
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kHrdlogOnAir]];
+    r.HTTPMethod = @"POST";
+    [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
+    httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
+        if (error) done(NO, [@"HRDLog.net: " stringByAppendingString:error]);
+        else if (status != 200) done(NO, [NSString stringWithFormat:T(@"HTTP %ld from HRDLog.net"), (long)status]);
+        else handle(text(data));
+    });
+}
+
+void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message)) {
+    NSString *label = usableLabel("clubsota");
+    NSString *token = label ? secretOf("clubsota", label.length ? label : nil) : nil;
+    if (!token.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No ClubsOTA token yet. Add it in Settings.")); });
+        return;
+    }
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(text(body).UTF8String ?: "");
+        if (error) done(NO, error);
+        else if (status >= 200 && status < 300 && r.ok) done(YES, nil);
+        else if (status == 401) done(NO, T(@"ClubsOTA didn't accept the token: it is wrong, expired or revoked."));
+        else if (status == 403) done(NO, T(@"the token lacks the spots:write scope"));
+        else done(NO, r.error.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status] : ADIFString(r.error));
+    };
+    if (fakeNet()) {
+        fakeUploadLog([@"CLUBSOTA SPOT " stringByAppendingString:json]);
+        return fakeReply(@"clubsota/spot.json", @"{\"ok\":true,\"data\":{},\"meta\":{}}", 201, handle);
+    }
+    NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:@"/spots"], @"POST", token);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchange(r, handle);
+}
+
+void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message)) {
+    const integrations::Integration *in = catalogEntry("openhamclock");
+    NSString *label = usableLabel("openhamclock");
+    NSString *store = label.length ? label : nil;
+    NSString *address = in && label ? integrations::savedUser(*in, store) : nil, *key = label ? secretOf("openhamclock", store) : nil;
+    if (!address.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No OpenHamClock address yet. Add it in Settings.")); });
+        return;
+    }
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        adif::services::OpenHamClockReply r = adif::services::parseOpenHamClockReply(text(body).UTF8String ?: "", (long)status);
+        if (error) done(NO, error);
+        else if (r.ok && r.accepted > 0) done(YES, nil);
+        else done(NO, ADIFString(r.message.empty() ? std::string("it rejected the QSO") : r.message));
+    };
+    if (fakeNet()) {
+        fakeUploadLog([@"OPENHAMCLOCK QSO " stringByAppendingString:json]);
+        return fakeReply(@"openhamclock/qso-layer.json", @"{\"ok\":true,\"accepted\":1,\"rejected\":0,\"stored\":1}", 200, handle);
+    }
+    NSString *base = openHamClockBase(address);
+    if (!base) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"its address isn't an http or https address")); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([base stringByAppendingString:@"/api/qso-layer"], @"POST", key);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchange(r, handle);
+}
+
+// ── Wavelog: a server the user runs (adif_services.h) ──
+
+// The account's address without a trailing slash or /index.php; nil when it isn't an http(s) address.
+static NSString *wavelogBase(NSString *address) {
+    NSString *a = openHamClockBase(address);
+    while ([a.lowercaseString hasSuffix:@"/index.php"]) a = openHamClockBase([a substringToIndex:a.length - 10]);
+    return a;
+}
+
+static void testWavelog(NSString *label, void (^done)(BOOL ok, NSString *message)) {
+    const integrations::Integration *in = catalogEntry("wavelog");
+    NSString *address = in ? integrations::savedUser(*in, label) : nil, *key = secretOf("wavelog", label);
+    NSString *base = fakeNet() ? @"http://wavelog.test" : wavelogBase(address);  // test mode: the store's TEST stands in
+    if (!base) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Enter your Wavelog's address, such as https://log.example.org.")); });
+        return;
+    }
+    if (!key.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Enter an API key from your Wavelog (its API page).")); });
+        return;
+    }
+    void (^handle)(NSInteger, NSData *, NSString *) = ^(NSInteger status, NSData *body, NSString *error) {
+        bool valid = false;
+        std::string rights, message;
+        if (error) done(NO, TF(@"Wavelog didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
+        else if (!adif::services::parseWavelogAuth(text(body).UTF8String ?: "", &valid, &rights, &message))
+            done(NO, TF(@"{address} answered, but not as Wavelog does (HTTP {n}): check the address.", @{@"address" : base, @"n" : @(status)}));
+        else if (!valid) done(NO, TF(@"Wavelog didn't accept the key: {why}", @{@"why" : ADIFString(message.empty() ? std::string("not found or disabled") : message)}));
+        else if (rights != "rw") done(NO, T(@"Wavelog accepted the key, but it is read-only: uploading needs a read-write key."));
+        else done(YES, T(@"Wavelog accepted the key; it can add QSOs."));
+    };
+    if (fakeNet())
+        return fakeReply(@"wavelog/auth.xml", @"<auth><status>Valid</status><rights>rw</rights></auth>", 200, handle);
+    NSString *url = [NSString stringWithFormat:@"%@/index.php/api/auth/%@", base, encode(key)];
+    NSMutableURLRequest *r = jsonRequest(url, @"GET", nil);
+    [r setValue:@"text/xml, application/json" forHTTPHeaderField:@"Accept"];
+    httpExchange(r, handle);
+}
+
+void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *stations, NSString *error)) {
+    NSString *label = usableLabel("wavelog");
+    const integrations::Integration *in = catalogEntry("wavelog");
+    NSString *store = label.length ? label : nil;
+    NSString *base = in && label ? wavelogBase(integrations::savedUser(*in, store)) : nil, *key = label ? secretOf("wavelog", store) : nil;
+    auto parse = ^NSArray<NSDictionary *> *(NSData *d) {
+        id json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        NSMutableArray *out = [NSMutableArray array];
+        for (id s in [json isKindOfClass:NSArray.class] ? json : @[])
+            if ([s isKindOfClass:NSDictionary.class] && s[@"station_id"]) [out addObject:s];
+        return out;
+    };
+    if (!label || !key.length || (!base && !fakeNet())) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No Wavelog server and API key yet. Add them in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        NSString *t = fakeText(@"wavelog/station_info.json")
+                          ?: @"[{\"station_id\":\"1\",\"station_profile_name\":\"Home\",\"station_callsign\":\"TEST\",\"station_active\":\"1\"},"
+                             @"{\"station_id\":\"2\",\"station_profile_name\":\"Portable\",\"station_callsign\":\"TEST/P\",\"station_active\":null}]";
+        NSArray *list = parse([t dataUsingEncoding:NSUTF8StringEncoding]);
+        dispatch_async(dispatch_get_main_queue(), ^{ done(list, nil); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([NSString stringWithFormat:@"%@/index.php/api/station_info/%@", base, encode(key)], @"GET", nil);
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) done(nil, TF(@"Wavelog didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
+        else if (status == 401) done(nil, T(@"Wavelog didn't accept the API key."));
+        else if (status != 200) done(nil, TF(@"Wavelog: HTTP {n}", @{@"n" : @(status)}));
+        else done(parse(body), nil);
+    });
+}
+
+void ADIFWavelogQso(NSString *agent, NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+    NSString *label = usableLabel("wavelog");
+    const integrations::Integration *in = catalogEntry("wavelog");
+    NSString *store = label.length ? label : nil;
+    NSString *base = in && label ? wavelogBase(integrations::savedUser(*in, store)) : nil, *key = label ? secretOf("wavelog", store) : nil;
+    if (!label || !key.length || (!base && !fakeNet())) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No Wavelog server and API key yet. Add them in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        fakeUploadLog([NSString stringWithFormat:@"WAVELOG QSO station=%@ %@", stationId, adifRecord]);  // the key is never logged
+        bool dupe = [adifRecord containsString:@"<CALL:4>DUPE"];
+        NSString *reply = dupe ? @"{\"status\":\"abort\",\"type\":\"adif\",\"string\":\"\",\"adif_count\":1,\"adif_errors\":1,"
+                                 @"\"messages\":[\"Date/Time: 2026-10-06 22:50 Callsign: DUPE Band: 20m Duplicate for DUPE<br>\"]}"
+                               : @"{\"status\":\"created\",\"type\":\"adif\",\"string\":\"\",\"adif_count\":1,\"adif_errors\":0,\"messages\":[]}";
+        dispatch_async(dispatch_get_main_queue(), ^{ done(dupe ? 400 : 201, reply, nil); });
+        return;
+    }
+    std::string json = adif::services::wavelogQsoJson(key.UTF8String, stationId.UTF8String ?: "", adifRecord.UTF8String ?: "");
+    NSMutableURLRequest *r = jsonRequest([base stringByAppendingString:@"/index.php/api/qso"], @"POST", nil);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [NSData dataWithBytes:json.data() length:json.size()];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+// ── Uploads and downloads ──
+
+// The saved secret of an integration's first usable account, or nil.
+static NSString *usableSecret(const char *id) {
+    NSString *label = usableLabel(id);
+    return label ? secretOf(id, label.length ? label : nil) : nil;
+}
+
+NSString *ADIFIntegrationAccount(const char *integrationId) {
+    const integrations::Integration *in = catalogEntry(integrationId);
+    NSString *label = usableLabel(integrationId);
+    return in && label ? integrations::savedUser(*in, label.length ? label : nil) : nil;
+}
+
+static size_t recordsIn(NSString *adif) {
+    size_t n = 0;
+    for (NSRange r = NSMakeRange(0, adif.length);;) {
+        NSRange f = [adif rangeOfString:@"<eor>" options:NSCaseInsensitiveSearch range:r];
+        if (f.location == NSNotFound) return n;
+        ++n;
+        r = NSMakeRange(NSMaxRange(f), adif.length - NSMaxRange(f));
+    }
+}
+
+void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+    NSString *key = usableSecret("eqsl-info");
+    if (!key.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        fakeUploadLog([@"EQSLINFO IMPORT " stringByAppendingString:adif]);
+        size_t n = recordsIn(adif), dupes = [adif containsString:@"<CALL:4>DUPE"] ? 1 : 0;
+        NSString *reply = [NSString stringWithFormat:@"{\"data\":{\"parsed\":%zu,\"imported\":%zu,\"skipped_duplicates\":%zu,\"invalid\":0},"
+                                                     @"\"error\":null,\"meta\":{}}",
+                                                     n, n - dupes, dupes];
+        dispatch_async(dispatch_get_main_queue(), ^{ done(200, reply, nil); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([kEqslInfoApi stringByAppendingString:@"/adif/import?mode=skip"], @"POST", key);
+    [r setValue:@"text/plain; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [adif dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+void ADIFClubsotaLog(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+    NSString *token = usableSecret("clubsota");
+    if (!token.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No ClubsOTA token yet. Add it in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        fakeUploadLog([@"CLUBSOTA LOG " stringByAppendingString:json]);
+        NSString *reply = fakeText(@"clubsota/log.json")
+                              ?: @"{\"ok\":true,\"data\":{\"id\":101,\"mutable_until\":\"2026-12-07T00:00:00Z\",\"parse_errors\":[]},\"meta\":{}}";
+        dispatch_async(dispatch_get_main_queue(), ^{ done(201, reply, nil); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:@"/logs"], @"POST", token);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+// eQSL.info: your QSOs as ADIF (GET /adif/export, qso:read), from one QSO date to another (YYYY-MM-DD), or all of them.
+static void eqslInfoDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
+    NSString *key = usableSecret("eqsl-info");
+    if (!key.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
+        return;
+    }
+    auto dashed = ^(NSString *d) {  // YYYYMMDD -> YYYY-MM-DD
+        return [NSString stringWithFormat:@"%@-%@-%@", [d substringToIndex:4], [d substringWithRange:NSMakeRange(4, 2)], [d substringFromIndex:6]];
+    };
+    bool range = from.length == 8 && to.length == 8;
+    if (fakeNet()) {
+        fakeUploadLog(range ? [NSString stringWithFormat:@"EQSLINFO EXPORT since=%@ until=%@", dashed(from), dashed(to)] : @"EQSLINFO EXPORT all");
+        NSString *adif = fakeText(@"eqslinfo/export.adi");
+        dispatch_async(dispatch_get_main_queue(), ^{ done(adif, adif ? nil : @"no test export"); });
+        return;
+    }
+    NSString *url = [kEqslInfoApi stringByAppendingString:@"/adif/export"];
+    if (range) url = [url stringByAppendingFormat:@"?since=%@&until=%@", dashed(from), dashed(to)];
+    NSMutableURLRequest *r = jsonRequest(url, @"GET", key);
+    [r setValue:@"text/plain, application/json" forHTTPHeaderField:@"Accept"];  // the file, or a JSON error
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) {
+            done(nil, [@"eQSL.info: " stringByAppendingString:error]);
+            return;
+        }
+        if (status == 200) {
+            done(text(body), nil);
+            return;
+        }
+        adif::services::EqslInfoReply e = adif::services::parseEqslInfoReply(text(body).UTF8String ?: "");
+        NSString *why = status == 401   ? T(@"it didn't accept the key")
+                        : status == 403 ? T(@"the key lacks the qso:read scope")
+                        : status == 429 ? T(@"too many requests (it takes 120 a minute); try again in a minute")
+                        : !e.message.empty() && e.message != "not an eQSL.info reply" ? ADIFString(e.message)
+                                                                                       : [NSString stringWithFormat:@"HTTP %ld", (long)status];
+        done(nil, TF(@"eQSL.info: {why}", @{@"why" : why}));
+    });
+}
+
+// ── DxQSO: the vendor token (the program's) and the station token (yours) on every request ──
+
+// A request to DxQSO with both tokens; nil, with `why`, when one is missing.
+static NSMutableURLRequest *dxqsoRequest(NSString *path, NSString *method, NSString **why) {
+    NSString *vendor = usableSecret("dxqso-vendor"), *station = usableSecret("dxqso");
+    if (!station.length) {
+        *why = T(@"No DxQSO station token yet. Add it in Settings.");
+        return nil;
+    }
+    if (!vendor.length) {
+        *why = T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).");
+        return nil;
+    }
+    NSMutableURLRequest *r = jsonRequest([kDxqsoApi stringByAppendingString:path], method, vendor);
+    [r setValue:[@"Bearer " stringByAppendingString:station] forHTTPHeaderField:@"dxqso-station-token"];
+    return r;
+}
+
+void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+    NSString *why = nil;
+    NSMutableURLRequest *r = fakeNet() ? nil : dxqsoRequest(@"/upload", @"POST", &why);
+    if (!fakeNet() && !r) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, why); });
+        return;
+    }
+    if (fakeNet()) {
+        if (!usableSecret("dxqso").length || !usableSecret("dxqso-vendor").length) {
+            dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).")); });
+            return;
+        }
+        fakeUploadLog([@"DXQSO UPLOAD " stringByAppendingString:adif]);
+        // As the demo's reply: a result for each QSO; CALL DUPE is one DxQSO had (updated).
+        std::string text = ADIFStd(adif);
+        adif::LintOptions o;
+        o.buildModel = true;
+        adif::LintResult lr = adif::lint(text, o);
+        std::string results;
+        size_t inserted = 0, updated = 0;
+        for (const adif::Record &rec : adif::records(text, lr.model)) {
+            bool dupe = rec.get("CALL") == "DUPE";
+            (dupe ? updated : inserted)++;
+            results += std::string(results.empty() ? "" : ",") + "{\"action\":\"" + (dupe ? "updated" : "inserted") + "\",\"qso_id\":" +
+                       std::to_string(5000 + inserted + updated) + ",\"call\":" + adif::jsonQuote(rec.get("CALL")) + ",\"qso_date\":" +
+                       adif::jsonQuote(rec.get("QSO_DATE")) + ",\"time_on\":" + adif::jsonQuote(rec.get("TIME_ON")) + ",\"band\":" +
+                       adif::jsonQuote(rec.get("BAND")) + "}";
+        }
+        NSString *reply = [NSString stringWithFormat:@"{\"message\":\"QSOs processed\",\"inserted\":%zu,\"updated\":%zu,\"rejected\":0,\"results\":[%s]}",
+                                                     inserted, updated, results.c_str()];
+        dispatch_async(dispatch_get_main_queue(), ^{ done(200, reply, nil); });
+        return;
+    }
+    [r setValue:@"text/plain; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [adif dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+// Your DxQSO log as ADIF: GET /logbook/download?format=adif, a page at a time, each page's X-Next-Token sent back for
+// the next until none comes (or it repeats). Test mode: dxqso/download-1.adi, -2.adi... while they exist.
+struct DxqsoPaging {
+    NSString *agent = nil;
+    std::string all;
+    std::set<std::string> seen;
+    void (^done)(NSString *adif, NSString *error) = nil;
+};
+
+static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
+    constexpr int kMaxPages = 2000;  // far beyond any log: a loop that never ends stops here
+    NSString *missing = T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).");
+    if (fakeNet()) {
+        if (!usableSecret("dxqso").length || !usableSecret("dxqso-vendor").length) {
+            dispatch_async(dispatch_get_main_queue(), ^{ st->done(nil, missing); });
+            return;
+        }
+        fakeUploadLog([NSString stringWithFormat:@"DXQSO DOWNLOAD page %d%@", n + 1, token.length ? [@" token " stringByAppendingString:token] : @""]);
+        NSString *t = fakeText([NSString stringWithFormat:@"dxqso/download-%d.adi", n + 1]);
+        NSString *next = fakeText([NSString stringWithFormat:@"dxqso/download-%d.adi", n + 2]) ? [NSString stringWithFormat:@"page%d", n + 2] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!t) return st->done(n ? ADIFString(st->all) : nil, n ? nil : @"no test download");
+            st->all += adif::services::dxqsoPageRecords(ADIFStd(t), n == 0);
+            if (next) dxqsoPage(st, next, n + 1);
+            else st->done(ADIFString(st->all), nil);
+        });
+        return;
+    }
+    NSString *why = nil;
+    NSMutableURLRequest *r = dxqsoRequest(@"/logbook/download?format=adif", @"GET", &why);
+    if (!r) {
+        dispatch_async(dispatch_get_main_queue(), ^{ st->done(nil, why); });
+        return;
+    }
+    [r setValue:@"text/plain, application/json" forHTTPHeaderField:@"Accept"];
+    [r setValue:st->agent forHTTPHeaderField:@"User-Agent"];
+    if (token.length) [r setValue:token forHTTPHeaderField:@"X-Next-Token"];
+    httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
+        if (error || status != 200) {
+            adif::services::DxqsoReply e = adif::services::parseDxqsoReply(text(body).UTF8String ?: "", (long)status);
+            NSString *msg = error                             ? error
+                            : status == 401 || status == 403 ? [NSString stringWithFormat:T(@"it refused the tokens (HTTP %ld): check your station token, and the vendor token"),
+                                                                                         (long)status]
+                                                              : ADIFString(e.message);
+            st->done(nil, TF(@"DxQSO: {why}", @{@"why" : msg}));
+            return;
+        }
+        st->all += adif::services::dxqsoPageRecords(ADIFStd(text(body)), n == 0);
+        NSString *next = nil;
+        for (NSString *k in headers)
+            if ([k caseInsensitiveCompare:@"X-Next-Token"] == NSOrderedSame) next = [headers[k] description];
+        next = [next stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (next.length && n + 1 < kMaxPages && st->seen.insert(ADIFStd(next)).second) dxqsoPage(st, next, n + 1);
+        else st->done(ADIFString(st->all), nil);
+    });
+}
+
+static void dxqsoDownload(NSString *agent, void (^done)(NSString *adif, NSString *error)) {
+    auto st = std::make_shared<DxqsoPaging>();
+    st->agent = agent;
+    st->done = done;
+    dxqsoPage(st, nil, 0);
+}
+
+// ── QRZCQ's log upload (alpha) ──
+
+void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+    const integrations::Integration *in = catalogEntry("qrzcq-log");
+    NSString *label = usableLabel("qrzcq-log");
+    NSString *call = in && label ? integrations::savedUser(*in, label.length ? label : nil) : nil;
+    NSString *key = label ? secretOf("qrzcq-log", label.length ? label : nil) : nil;
+    if (!call.length || !key.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No QRZCQ logbook key yet. Add it in Settings.")); });
+        return;
+    }
+    std::string json = adif::services::qrzcqLogUploadJson(ADIFStd(call), ADIFStd(key), ADIFStd(adif));
+    if (fakeNet()) {
+        fakeUploadLog([NSString stringWithFormat:@"QRZCQ LOGUPLOAD call=%@ %@", call, adif]);  // never the key
+        NSString *reply = @"{\"status\":\"OK\",\"message\":\"DATA_QUEUED\",\"method\":\"logupload\",\"postdata\":{\"auth\":{\"key\":\"********\"}}}";
+        dispatch_async(dispatch_get_main_queue(), ^{ done(200, reply, nil); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest(@"https://ssl.qrzcq.com/api/logupload", @"POST", nil);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [NSData dataWithBytes:json.data() length:json.size()];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+// ── Awards and spots read from ClubsOTA and eQSL.info (adif_services.h) ──
+
+// Test mode: the fixture named after the path ("/me/awards" -> <service>/me-awards.json).
+static NSString *fixtureFor(NSString *service, NSString *path) {
+    NSString *p = [path hasPrefix:@"/"] ? [path substringFromIndex:1] : path;
+    NSRange q = [p rangeOfString:@"?"];
+    if (q.location != NSNotFound) p = [p substringToIndex:q.location];
+    return [NSString stringWithFormat:@"%@/%@.json", service, [p stringByReplacingOccurrencesOfString:@"/" withString:@"-"]];
+}
+
+void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+    NSString *token = signedIn ? usableSecret("clubsota") : nil;
+    if (signedIn && !token.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No ClubsOTA token yet. Add it in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        NSString *t = fakeText(fixtureFor(@"clubsota", path));
+        dispatch_async(dispatch_get_main_queue(), ^{ done(t ? 200 : 404, t ?: @"{\"ok\":false,\"error\":\"Not found\",\"code\":\"NOT_FOUND\"}", nil); });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:path], @"GET", token);
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+    NSString *key = usableSecret("eqsl-info");
+    if (!key.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        NSString *t = fakeText(fixtureFor(@"eqslinfo", path));
+        dispatch_async(dispatch_get_main_queue(), ^{
+            done(t ? 200 : 403, t ?: @"{\"data\":null,\"error\":{\"code\":\"forbidden\",\"message\":\"Missing scope\"},\"meta\":{}}", nil);
+        });
+        return;
+    }
+    NSMutableURLRequest *r = jsonRequest([kEqslInfoApi stringByAppendingString:path], @"GET", key);
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+// Their providers: what each does in this version, and its sign-in test.
+void registerServiceProviders() {
+    using namespace adif::integrations;
+    struct Added {
+        const char *id;
+        uint32_t implements;
+        void (*test)(NSString *label, void (^done)(BOOL ok, NSString *message));
+    };
+    static const Added kAdded[] = {
+        {"qrzcq", 0, testQrzcq},
+        {"clubsota", kSpotsPost | kSpotsRead | kLogbookUpload | kAwardsStatus, testClubsota},
+        {"eqsl-info", kLogbookUpload | kLogbookImport | kAwardsStatus, testEqslInfo},
+        {"dxqso", kLogbookUpload | kLogbookImport, testDxqso},
+        {"qrzcq-log", kLogbookUpload, nullptr},
+        {"openhamclock", kMapQsos, testOpenHamClock},
+        {"wavelog", kLogbookUpload, testWavelog},
+    };
+    for (const Added &a : kAdded) {
+        integrations::Provider p;
+        p.id = a.id;
+        p.implements = a.implements;
+        if (auto test = a.test)
+            p.test = ^(const integrations::Integration &, NSString *label, void (^done)(BOOL ok, NSString *message)) { test(label, done); };
+        integrations::registerProvider(p);
+    }
 }

@@ -2,6 +2,7 @@
 #import "L10n.h"
 
 #import "PluginHost.h"
+#import "Radio.h"
 #import "Spots.h"
 #import "ToolWindow.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -37,7 +38,7 @@ constexpr size_t kMaxRows = 500;
 constexpr double kPollSeconds = 2;
 constexpr off_t kMaxFileRead = 8 << 20;
 
-enum Source { kWsjtx, kAdif, kN1mm, kTcp, kSourceCount };
+enum Source { kWsjtx, kAdif, kN1mm, kTcp, kMacLogger, kSourceCount };
 struct SourceDef {
     const char *name, *enableKey, *portKey;
     int port;
@@ -45,12 +46,13 @@ struct SourceDef {
 };
 // WSJT-X's UDP Server port (2237), the usual ADIF broadcast port (2333), N1MM Logger+'s
 // contact broadcast (12060), and DXKeeper's log-command port (52001: GridTracker sends
-// to its DXKeeper port + 1).
+// to its DXKeeper port + 1), and MacLoggerDX's UDP Broadcast reports (9932, adif_apps.h).
 const SourceDef kSources[kSourceCount] = {
     {"WSJT-X", "monitorWsjtx", "monitorWsjtxPort", 2237, true},
     {"ADIF", "monitorAdif", "monitorAdifPort", 2333, true},
     {"N1MM", "monitorN1mm", "monitorN1mmPort", 12060, false},
     {"TCP", "monitorTcp", "monitorTcpPort", 52001, false},
+    {"MacLoggerDX", "monitorMaclogger", "monitorMacloggerPort", 9932, false},
 };
 
 // ── Settings ──
@@ -150,6 +152,9 @@ struct State {
     NSTextField *targetLabel = nil, *filesLabel = nil, *multicast = nil;
     NSButton *checks[kSourceCount] = {};
     NSTextField *ports[kSourceCount] = {};
+    NSPopUpButton *radioSource = nil;
+    NSTextField *rigctld = nil, *radioStatus = nil;
+    NSButton *radioFollow = nil;
     NSButton *remote = nil, *autoStart = nil, *startStop = nil, *flush = nil;
 } m;
 
@@ -508,8 +513,14 @@ bool allow(Listener &l) {
 // activity): those are dropped quietly; only messages with QSOs count toward the limit.
 void received(Source s, const std::string &bytes) {
     Listener &l = m.listeners[s];
-    const char *hint = s == kTcp ? "Logger over TCP" : s == kN1mm ? "N1MM Logger+" : s == kWsjtx ? "WSJT-X" : "ADIF over UDP";  // for the parser
+    const char *hint = s == kTcp ? "Logger over TCP" : s == kN1mm ? "N1MM Logger+" : s == kWsjtx ? "WSJT-X" : s == kMacLogger ? "MacLoggerDX" : "ADIF over UDP";
     if (s == kWsjtx) spotfeeds::wsjtxDatagram(bytes);  // the decodes go to the Map's Spots layer, if it shows
+    // The radio, for New QSO to follow when it is the chosen source (Radio.h).
+    adif::RadioState radioState;
+    adif::MacLoggerReport report;
+    if (s == kMacLogger && adif::parseMacLoggerReport(bytes, &report) && adif::macLoggerRadio(report, &radioState))
+        radio::reported(radio::kMacLogger, radioState);
+    if (s == kN1mm && adif::parseN1mmRadioInfo(bytes, &radioState)) radio::reported(radio::kN1mm, radioState);
     std::vector<adif::CapturedQso> qsos = adif::parseCapture(bytes, hint);
     if (qsos.empty()) return;
     if (!allow(l)) {
@@ -545,9 +556,12 @@ int openUdp(Source s, int p, std::string *problem) {
         return -1;
     }
     int on = 1;
-    // Sharing the port is right for a multicast group (every listener gets each datagram);
+    // MacLoggerDX broadcasts its reports to the network (or to the address its broadcast_ip_address names): a socket
+    // on every address hears them, and sharing the port lets fldigi or another listener hear them too.
+    bool broadcast = s == kMacLogger;
+    // Sharing the port is right for a multicast group or a broadcast (every listener gets each datagram);
     // for one address it would take datagrams away from the program already listening.
-    if (multicast) {
+    if (multicast || broadcast) {
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
         setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &on, sizeof on);
     }
@@ -556,7 +570,7 @@ int openUdp(Source s, int p, std::string *problem) {
     a.sin_len = sizeof a;
     a.sin_family = AF_INET;
     a.sin_port = htons((uint16_t)p);
-    a.sin_addr.s_addr = htonl(multicast || remoteAllowed() ? INADDR_ANY : INADDR_LOOPBACK);
+    a.sin_addr.s_addr = htonl(multicast || broadcast || remoteAllowed() ? INADDR_ANY : INADDR_LOOPBACK);
     if (bind(fd, (sockaddr *)&a, sizeof a) != 0) {
         int e = errno;
         close(fd);
@@ -893,7 +907,7 @@ void startAll() {
         return;
     }
     m.local = localAddresses();
-    for (Source s : {kWsjtx, kAdif, kN1mm})
+    for (Source s : {kWsjtx, kAdif, kN1mm, kMacLogger})
         if (enabled(s)) startUdp(s);
     if (enabled(kTcp)) startTcp();
     startWatches();
@@ -1006,6 +1020,12 @@ void goToRow(NSInteger row) {
 
 void refresh() {
     if (!m.w) return;
+    if (m.radioStatus) {
+        m.radioStatus.stringValue = ADIFString(radio::status());
+        int sev = radio::statusSeverity();
+        m.radioStatus.textColor = sev == 2 ? NSColor.systemRedColor : sev == 1 ? NSColor.systemOrangeColor : NSColor.secondaryLabelColor;
+        m.rigctld.hidden = radio::source() != radio::kRigctld;
+    }
     std::string t = target();
     m.targetLabel.stringValue = t.empty() ? T(@"(none chosen)") : ADIFString(t).stringByAbbreviatingWithTildeInPath;
     [m.w setTarget:t.empty() ? T(@"Log: none chosen")
@@ -1113,7 +1133,37 @@ void cmdMonitor() {
         sourceRow(kN1mm, N(@"N1MM Logger+ contacts (XML) port"));
         [w addOptionRow:@[ m.checks[kAdif], m.ports[kAdif], m.checks[kN1mm], m.ports[kN1mm] ]];
         sourceRow(kTcp, N(@"Logger commands over TCP (DXKeeper, HRD form) port"));
-        [w addOptionRow:@[ m.checks[kTcp], m.ports[kTcp] ]];
+        sourceRow(kMacLogger, N(@"MacLoggerDX reports (UDP Broadcast) port"));
+        m.checks[kMacLogger].toolTip = T(@"MacLoggerDX's Log Reports become QSOs, and its Radio Reports can be the radio New QSO follows. "
+                                         @"Turn on UDP Broadcast in MacLoggerDX's Station preferences.");
+        [w addOptionRow:@[ m.checks[kTcp], m.ports[kTcp], m.checks[kMacLogger], m.ports[kMacLogger] ]];
+
+        // The radio New QSO follows (Radio.h): read-only.
+        m.radioSource = ADIFPopup(@[ @"Off", @"Hamlib rigctld", @"MacLoggerDX", @"N1MM Logger+" ]);
+        m.radioSource.identifier = @"monitor.radio";
+        [m.radioSource selectItemAtIndex:(NSInteger)radio::source()];
+        m.radioSource.toolTip = T(@"Where ADIF Lint reads the radio's frequency and mode: Hamlib's rigctld (asked once a second; nothing is "
+                                  @"ever set on the radio), or the reports MacLoggerDX or N1MM Logger+ send, heard by their source above");
+        m.rigctld = ADIFTextField(@"127.0.0.1:4532", 130);
+        m.rigctld.identifier = @"monitor.rigctld";
+        m.rigctld.stringValue = ADIFString(radio::rigctldAddress());
+        m.rigctld.cell.sendsActionOnEndEditing = YES;
+        m.rigctld.toolTip = T(@"rigctld's host and port (4532 unless started with -t)");
+        m.radioFollow = ADIFCheckbox(@"New QSO follows the radio", radio::follow());
+        m.radioFollow.identifier = @"monitor.radioFollow";
+        m.radioStatus = ADIFLabel(@"");
+        m.radioStatus.identifier = @"monitor.radioStatus";
+        m.radioStatus.lineBreakMode = NSLineBreakByTruncatingTail;
+        [m.radioStatus.widthAnchor constraintLessThanOrEqualToConstant:320].active = YES;
+        ADIFOnAction(m.radioSource, ^{
+            radio::setSource((radio::Source)m.radioSource.indexOfSelectedItem);
+            refresh();
+        });
+        ADIFOnAction(m.rigctld, ^{ radio::setRigctldAddress(ADIFStd(m.rigctld.stringValue)); });
+        ADIFOnAction(m.radioFollow, ^{ radio::setFollow(m.radioFollow.state == NSControlStateValueOn); });
+        [w addOptionRow:@[ ADIFLabel(@"Radio:"), m.radioSource, m.rigctld, m.radioFollow, m.radioStatus ]];
+        [NSNotificationCenter.defaultCenter addObserverForName:ADIFRadioChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *) { refresh(); }];
 
         m.filesLabel = ADIFLabel(@"");
         m.filesLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;

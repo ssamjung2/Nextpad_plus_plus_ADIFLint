@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ssamjung2/Nextpad_plus_plus_ADIFLint/main/data/integrations/accounts.schema.json",
+  "title": "ADIF Lint accounts",
+  "description": "ADIFLint-integrations.json in the Nextpad++ plugin config folder (beside ADIFLint.ini): the accounts set up in Settings, in their order, and whether each is on. No credential is ever here: each account's username and secret are in the login Keychain, under its integration's keychainService (catalog.schema.json). src/core/adif_integrations.cpp reads and writes it and enforces these rules.",
+  "type": "object",
+  "required": ["schemaVersion", "accounts"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "accounts": {
+      "type": "array",
+      "description": "In the order Settings lists them. Look up uses the first account that is on and whose integration has callbook.lookup.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["integration"],
+        "properties": {
+          "integration": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "description": "An id from the integration catalog. An id this version doesn't know is kept, not shown."
+          },
+          "label": {
+            "type": "string",
+            "pattern": "^[A-Z0-9/-]{1,16}$",
+            "description": "For an integration with one account per logbook: the logbook's callsign. Left out for the integration's first account."
+          },
+          "enabled": { "type": "boolean", "default": true, "description": "Off keeps the credential without using it." }
+        }
+      }
+    }
+  }
+}

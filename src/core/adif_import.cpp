@@ -214,6 +214,26 @@ SiteQso fromEqsl(std::string_view text, const DocModel &m, const ModelGroup &g, 
     return q;
 }
 
+// Your own log on a site that writes it back as ADIF (eQSL.info, DxQSO): the QSO as exported, without the site's
+// own APP_ fields (`ownPrefix`), marked on the log as on the site (`status` Y). No confirmation is read from it.
+SiteQso fromOwnLog(std::string_view text, const DocModel &m, const ModelGroup &g, std::string_view today, const char *ownPrefix,
+                   const char *status) {
+    Fields f = groupFields(text, m, g);
+    SiteQso q;
+    q.group = (int)(&g - m.groups.data());
+    for (const auto &kv : f) {
+        if (kv.first.rfind(ownPrefix, 0) == 0) continue;  // the site's own fields, if it writes any
+        put(q.fields, kv.first, kv.second);
+    }
+    std::pair<std::string, std::string> mode = adifMode(get(q.fields, "MODE"), get(q.fields, "SUBMODE"));
+    put(q.fields, "MODE", mode.first);
+    if (get(q.fields, "SUBMODE").empty()) put(q.fields, "SUBMODE", mode.second);
+    q.update[status] = "Y";  // it is in your log there
+    addUpdate(q);
+    finish(q, today);
+    return q;
+}
+
 }  // namespace
 
 const char *importSiteName(ImportSite s) {
@@ -221,6 +241,8 @@ const char *importSiteName(ImportSite s) {
         case ImportSite::LoTW: return "LoTW";
         case ImportSite::QRZLogbook: return "QRZ.com Logbook";
         case ImportSite::EQSL: return "eQSL";
+        case ImportSite::EqslInfo: return "eQSL.info";
+        case ImportSite::DxQSO: return "DxQSO";
     }
     return "";
 }
@@ -231,6 +253,8 @@ std::vector<SiteQso> siteQsos(ImportSite site, std::string_view text, const DocM
         if (g.header || !g.fieldCount) continue;
         SiteQso q = site == ImportSite::LoTW         ? fromLotw(text, m, g, today)
                     : site == ImportSite::QRZLogbook ? fromQrz(text, m, g, today)
+                    : site == ImportSite::EqslInfo   ? fromOwnLog(text, m, g, today, "APP_EQSL", "APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS")
+                    : site == ImportSite::DxQSO      ? fromOwnLog(text, m, g, today, "APP_DXQSO", "APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS")
                                                      : fromEqsl(text, m, g, today);
         // Values must be ASCII (ADI is ASCII only, §III.A); anything else is left out.
         SiteQso clean = q;

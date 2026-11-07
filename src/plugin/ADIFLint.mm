@@ -42,8 +42,11 @@
 #import "Network.h"
 #import "Country.h"
 #import "EnrichPanel.h"
+#import "Integrations.h"
 #import "LogTools.h"
 #import "Monitor.h"
+#import "Radio.h"
+#import "Awards.h"
 #import "Contest.h"
 #import "Labels.h"
 #import "LotwUsers.h"
@@ -144,6 +147,7 @@ enum {
     kCmdAbout,
     kCmdLiveMap,  // added after the others, so the commands before keep their places
     kCmdStartContest,
+    kCmdAwards,
     kCmdCount
 };
 static FuncItem funcItem[kCmdCount];
@@ -530,6 +534,7 @@ static const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics);
 static std::string utcNow(const char *format);
 static std::string documentName();
 static void openSettings(NSInteger source);
+static NSWindow *settingsWindow();
 static void cmdStartLogging();
 
 // ── PluginHost: what the other plugin files use ─────────────────────────────
@@ -633,7 +638,20 @@ void setSetting(const std::string &key, const std::string &value) {
     g.extra[key] = value;
     saveSettings();
 }
+void removeSettings(const std::function<bool(std::string_view key)> &matching) {
+    size_t before = g.extra.size();
+    for (auto it = g.extra.begin(); it != g.extra.end();) it = matching(it->first) ? g.extra.erase(it) : std::next(it);
+    if (g.extra.size() != before) saveSettings();
+}
 void openSettings(long source) { ::openSettings((NSInteger)source); }
+void openAccount(const std::string &integration) {
+    [settingsWindow() makeKeyAndOrderFront:nil];
+    [g.settings showIntegration:ADIFString(integration)];
+}
+void openProfiles(const std::string &profile, bool facts) {
+    [settingsWindow() makeKeyAndOrderFront:nil];
+    [g.settings showProfile:ADIFString(profile) facts:facts];
+}
 
 bool openFile(const std::string &file, bool newQso) {
     if (newQso) g.pendingOpen = file;
@@ -1367,9 +1385,8 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
     if (r.structuralErrors == 0 && r.records) {
         // Uploads: only the services this log has been sent to.
         std::string waiting;
-        for (adif::UploadService s : {adif::UploadService::QRZ, adif::UploadService::LoTW, adif::UploadService::ClubLog,
-                                      adif::UploadService::EQSL, adif::UploadService::WRL, adif::UploadService::HRDLog,
-                                      adif::UploadService::HamQTH}) {
+        for (size_t k = 0; k < adif::kUploadServices; ++k) {
+            adif::UploadService s = (adif::UploadService)k;
             std::vector<adif::UploadItem> items = adif::uploadItems(text, r.model, s);
             // Used: something was sent (Y, or M after an edit). A downloaded log often says N
             // for services you never use (QRZ.com writes EQSL_QSL_SENT N).
@@ -1851,6 +1868,9 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
     }
     logspot::Ready r = logspot::ready(fields, contest::setup().preset != adif::ContestPreset::None);
     [g.qso setSpotReady:r.cluster clusterTip:ADIFString(r.clusterTip) pota:r.pota potaTip:ADIFString(r.potaTip)];
+    [g.qso setSpotClubsotaShown:r.clubsotaShown ready:r.clubsota tip:ADIFString(r.clubsotaTip)];
+    [g.qso setSpotHrdlogShown:r.hrdlogShown ready:r.hrdlog tip:ADIFString(r.hrdlogTip)];
+    [g.qso setSpotOpenHamClockShown:r.openhamclockShown ready:r.openhamclock tip:ADIFString(r.openhamclockTip)];
 }
 
 static void showLookupInfo();
@@ -1989,8 +2009,14 @@ static void logQso() {
         }
         // Spot it, as its boxes say: the station worked on the DX cluster, yourself on pota.app when activating.
         [g.qso setSpotStatus:@""];
-        logspot::afterLog(c.fields, contestNow.preset != adif::ContestPreset::None, g.qso.spotCluster && g.qso.spotClusterReady,
-                          g.qso.spotPota && g.qso.spotPotaReady, ^(const std::string &said) { [g.qso setSpotStatus:ADIFString(said)]; });
+        logspot::Wanted wanted;
+        wanted.cluster = g.qso.spotCluster && g.qso.spotClusterReady;
+        wanted.pota = g.qso.spotPota && g.qso.spotPotaReady;
+        wanted.clubsota = g.qso.spotClubsota && g.qso.spotClubsotaReady;
+        wanted.hrdlog = g.qso.spotHrdlog && g.qso.spotHrdlogReady;
+        wanted.openhamclock = g.qso.spotOpenHamClock && g.qso.spotOpenHamClockReady;
+        logspot::afterLog(c.fields, contestNow.preset != adif::ContestPreset::None, wanted,
+                          ^(const std::string &said) { [g.qso setSpotStatus:ADIFString(said)]; });
     } catch (...) {
     }
 }
@@ -2130,11 +2156,25 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         g.qso.onCustomize = ^{ openQsoFields(); };
         g.qso.onSpots = ^{ logtools::cmdPotaSpots(); };
         g.qso.onContest = ^{ contest::cmdContest(); };
-        g.qso.spotCluster = logspot::clusterWanted();
-        g.qso.spotPota = logspot::potaWanted();
-        g.qso.onSpotChanged = ^{ logspot::setWanted(g.qso.spotCluster, g.qso.spotPota); };
+        logspot::Wanted spotWanted = logspot::wanted();
+        g.qso.spotCluster = spotWanted.cluster;
+        g.qso.spotPota = spotWanted.pota;
+        g.qso.spotClubsota = spotWanted.clubsota;
+        g.qso.spotHrdlog = spotWanted.hrdlog;
+        g.qso.spotOpenHamClock = spotWanted.openhamclock;
+        g.qso.onSpotChanged = ^{
+            logspot::Wanted w;
+            w.cluster = g.qso.spotCluster, w.pota = g.qso.spotPota, w.clubsota = g.qso.spotClubsota;
+            w.hrdlog = g.qso.spotHrdlog, w.openhamclock = g.qso.spotOpenHamClock;
+            logspot::setWanted(w);
+        };
         // The cluster connecting or dropping changes what its box can do.
         [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
+                                                          object:nil
+                                                           queue:nil
+                                                      usingBlock:^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); }];
+        // An account set up, removed or switched shows or hides its box (ClubsOTA, HRDLog.net, OpenHamClock).
+        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFAccountsChangedNotification
                                                           object:nil
                                                            queue:nil
                                                       usingBlock:^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); }];
@@ -2607,8 +2647,8 @@ static void aidsSync(NppHandle h) {
     std::string_view text = docText(h);
     const adif::DocModel &m = freshLint(h).model;
     std::set<int> waiting;
-    for (adif::UploadService s : {adif::UploadService::QRZ, adif::UploadService::LoTW, adif::UploadService::ClubLog, adif::UploadService::EQSL,
-                                  adif::UploadService::WRL, adif::UploadService::HRDLog, adif::UploadService::HamQTH}) {
+    for (size_t k = 0; k < adif::kUploadServices; ++k) {
+        adif::UploadService s = (adif::UploadService)k;
         std::vector<adif::UploadItem> items = adif::uploadItems(text, m, s);
         if (std::none_of(items.begin(), items.end(), [](const adif::UploadItem &i) { return i.done; })) continue;
         gAids.services.push_back(adif::uploadServiceName(s));
@@ -3222,6 +3262,37 @@ static void scheduleLookup() {
 }
 
 static void cmdNewQso();
+
+// New QSO follows the radio (Radio.h): a new frequency gives FREQ and BAND (and FREQ_RX when split), a new mode MODE
+// and SUBMODE, in the rows it shows. A value typed since stays until the radio changes again.
+static void followRadio() {
+    static long long lastHz = 0;
+    static std::string lastMode, lastSubmode;
+    const adif::RadioState &s = radio::state();
+    if (!g.qso || !radio::follow() || !s.any()) {
+        if (!s.any()) lastHz = 0, lastMode.clear(), lastSubmode.clear();
+        return;
+    }
+    bool changed = false;
+    long long hz = s.txHz ? s.txHz : s.hz;  // FREQ is where you transmit
+    if (hz != lastHz) {
+        lastHz = hz;
+        std::string mhz = adif::mhzText(hz), band = adif::bandForFrequency(mhz);
+        if ([g.qso hasField:"FREQ"]) [g.qso setValue:mhz forField:"FREQ"], changed = true;
+        if (!band.empty() && [g.qso hasField:"BAND"]) [g.qso setValue:band forField:"BAND"], changed = true;
+        if ([g.qso hasField:"FREQ_RX"]) [g.qso setValue:s.txHz && s.hz != s.txHz ? adif::mhzText(s.hz) : "" forField:"FREQ_RX"];
+    }
+    if (!s.mode.empty() && (s.mode != lastMode || s.submode != lastSubmode)) {
+        lastMode = s.mode;
+        lastSubmode = s.submode;
+        if ([g.qso hasField:"MODE"]) {
+            [g.qso setValue:s.mode forField:"MODE"];
+            if ([g.qso hasField:"SUBMODE"]) [g.qso setValue:s.submode forField:"SUBMODE"];
+            changed = true;
+        }
+    }
+    if (changed) scheduleQsoCheck();
+}
 
 // A spot picked in POTA Spots: fill New QSO, adding SIG and SIG_INFO rows when
 // the window shows neither SIG_INFO nor POTA_REF, so the park is logged.
@@ -4062,11 +4133,15 @@ static void installPluginMenuStructure() {
         return section;
     };
 
-    // Operating: a way of logging (the layout, an activation, a contest), one QSO, and the layout's options.
+    // Operating: a way of logging (the layout, an activation, a contest), and the layout's options.
     addSection(@"org.nextpad.adiflint.section.operating", true);
     add(kCmdStartLogging);
     add(kCmdStartActivation);
     add(kCmdStartContest);
+    // New QSO opens with Start Logging and from its toolbar button, so the menu doesn't list it. It stays in the menu,
+    // hidden, so the toolbar button and any shortcut set for it in Nextpad++ keep reaching it.
+    commands[kCmdNewQso].hidden = YES;
+    if (@available(macOS 13.0, *)) commands[kCmdNewQso].allowsKeyEquivalentWhenHidden = YES;
     add(kCmdNewQso);
     [pluginMenu addItem:workspace::optionsMenuItem()];
     [pluginMenu addItem:panels::menuItem()];  // Show or Hide each panel
@@ -4099,12 +4174,13 @@ static void installPluginMenuStructure() {
     addSubmenuSection(@"org.nextpad.adiflint.section.explore",
                       {kCmdLogTable, kCmdSummary, kCmdWorkedBefore, kCmdTracker});
 
-    addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdEnrich, kCmdMonitor});
+    addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdAwards, kCmdEnrich, kCmdMonitor});
 
     addSubmenuSection(@"org.nextpad.adiflint.section.preferences",
-                      {kCmdSettings, kCmdRecordPanel, kCmdAutoValidate, kCmdOffline, kCmdNight});
+                      {kCmdRecordPanel, kCmdAutoValidate, kCmdOffline, kCmdNight});
 
     addSection(@"org.nextpad.adiflint.section.help");
+    add(kCmdSettings);  // above About, as in a Mac app's own menu
     add(kCmdAbout);
     for (NSMenuItem *item in otherItems) [pluginMenu addItem:item];
 }
@@ -4113,7 +4189,8 @@ static void installPluginMenuStructure() {
 static void cmdToggleOffline() { ADIFSetOffline(!ADIFOffline()); }
 
 // Settings → Map Detail: the regions to choose from, and the ones downloaded.
-// Look up's callbooks in the order of Accounts, with the default marked. The default is what Look up starts with.
+// Look up's callbooks in the order of Accounts, with the default marked: the first callbook account that is on, which
+// Look up starts with (dragging another above it in Settings changes it).
 static void refreshLookupAccounts(bool startWithDefault) {
     if (!g.qso) return;
     NSMutableArray<NSNumber *> *order = [NSMutableArray array];
@@ -4311,6 +4388,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdAbout, "About ADIF Lint...", cmdAbout);
     setItem(kCmdLiveMap, "Live Map...", worldmap::cmdLiveMap);
     setItem(kCmdStartContest, "Start Contest...", cmdStartContest);
+    setItem(kCmdAwards, "Awards...", awards::cmdAwards);
 }
 
 extern "C" NPP_EXPORT const char *getName() { return kPluginName; }
@@ -4388,6 +4466,9 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 if (g.panelWanted) showPanel(true);
                 schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ monitor::startIfWanted(); });
+                [NSNotificationCenter.defaultCenter addObserverForName:ADIFRadioChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                            usingBlock:^(NSNotification *) { followRadio(); }];
+                dispatch_async(dispatch_get_main_queue(), ^{ radio::startIfWanted(); });
                 // First run: a welcome in Settings, asking for the station (never during the tests'
                 // offline runs unless they ask for it).
                 if (g.firstRun && (!ADIFLookupFakeMode() || getenv("ADIFLINT_TEST_WELCOME"))) {
@@ -4410,6 +4491,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
             case NPPN_SHUTDOWN:
                 g.ready = false;
                 monitor::shutdown();
+                radio::shutdown();
                 if (g.panelHandle) app(NPPM_DMM_UNREGISTERPANEL, (uintptr_t)g.panelHandle);
                 g.panelHandle = 0;
                 break;

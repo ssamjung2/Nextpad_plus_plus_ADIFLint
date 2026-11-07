@@ -1456,7 +1456,10 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         } else if (_style.legendHidden.count("spot.pota") || potaShown) {
             spotEntry(15, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("POTA activators spotted (at their park)"), "spot.pota");
         }
-        if (_style.spotters != 0 && !_spotters.empty()) rows.push_back({13, nil, tr("stations that heard them")});
+        // Who hears turns the reports around: the triangle is the station chosen, the markers the stations that heard it.
+        bool whoHears = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return s.spot.hearer; });
+        if (_style.spotters != 0 && !_spotters.empty())
+            rows.push_back({13, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
     }
     if ((_style[kLayerIota].show || _style[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
         NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);

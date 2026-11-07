@@ -1,12 +1,15 @@
 #import "TqslCertificate.h"
 
+#import <Cocoa/Cocoa.h>
+
 #import "L10n.h"
 #import "Lookup.h"
 #import "PluginHost.h"
+#import "Theme.h"
 #import "ToolWindow.h"
 #import "Uploads.h"
+
 #include "adif_spec.h"
-#include "adif_tqsl.h"
 
 #include <algorithm>
 #include <vector>
@@ -16,222 +19,210 @@ using namespace adifhost;
 namespace tqslcert {
 namespace {
 
-struct Chooser {
-    ADIFToolWindow *w = nil;
-    NSSecureTextField *passphrase = nil;
-    std::vector<adif::TqslCertificate> certs;  // in table rows' order
-    std::string profile, folder;
-    void (^done)(const std::string &call, const std::string &serial) = nil;
-} ch;
-
-const adif::TqslCertificate *selected() {
-    std::vector<NSInteger> sel = [ch.w selectedRows];
-    return sel.size() == 1 && (size_t)sel[0] < ch.certs.size() ? &ch.certs[(size_t)sel[0]] : nullptr;
+// The key file's text for a certificate's callsign (keys/ in TQSL's folder), or "".
+std::string keyFile(const adif::TqslCertificate &c) {
+    std::string folder = uploads::tqslFolder();
+    if (folder.empty()) return {};
+    NSData *keys = [NSData dataWithContentsOfFile:ADIFString(folder + "/keys/" + adif::tqslKeyFileName(c.call))];
+    return keys ? std::string((const char *)keys.bytes, keys.length) : std::string();
 }
 
-// As the specification names it, like ADIF Lint's other DXCC entities.
-std::string entity(int dxcc) {
-    const char *n = dxcc ? adif::dxccEntityName(std::to_string(dxcc)) : nullptr;
-    return n ? std::to_string(dxcc) + " " + n : dxcc ? std::to_string(dxcc) : "";
+adif::TqslKeyCheck check(const adif::TqslCertificate &c, NSString *passphrase) {
+    return adif::checkTqslPassphrase(keyFile(c), c.publicKey, (passphrase ?: @"").UTF8String);
 }
 
-// Away: the sheet ended, or the window (when it opened as one) put away.
-void dismiss() {
-    NSWindow *win = ch.w.window;
-    if (NSWindow *parent = win.sheetParent) [parent endSheet:win];
-    else [win orderOut:nil];
+// The sheet asking for a certificate's passphrase: kept while it is open.
+struct Prompt {
+    NSWindow *sheet = nil;
+    void (^done)(bool ready) = nil;
+} prompt;
+
+void finish(bool ready) {
+    NSWindow *sheet = prompt.sheet;
+    auto done = prompt.done;
+    prompt = Prompt{};
+    if (NSWindow *parent = sheet.sheetParent) [parent endSheet:sheet];
+    else [sheet orderOut:nil];
+    if (done) done(ready);
 }
 
-void showPassphrase() {
-    const adif::TqslCertificate *c = selected();
-    bool saved = c && ADIFTqslPassphrase(ADIFString(c->call));
-    ch.passphrase.placeholderString = saved ? T(@"Saved in your Keychain") : T(@"Its passphrase, if it has one");
-}
-
-// TQSL's certificates, newest first for each callsign; the profile's own selected.
-void load(const std::string &call, const std::string &serial) {
-    ch.folder = uploads::tqslFolder();
-    ch.certs.clear();
-    if (!ch.folder.empty())
-        if (NSData *data = [NSData dataWithContentsOfFile:ADIFString(ch.folder + "/certs/user")])
-            ch.certs = adif::parseTqslCertificates(std::string_view((const char *)data.bytes, data.length));
-    std::stable_sort(ch.certs.begin(), ch.certs.end(), [](const adif::TqslCertificate &a, const adif::TqslCertificate &b) {
-        return a.call != b.call ? a.call < b.call : a.expires > b.expires;
-    });
-    std::string today = utcNow("%Y-%m-%d");
-    std::vector<std::vector<std::string>> rows;
-    std::vector<int> severities;
-    std::vector<std::string> keys;
-    NSInteger pick = -1;
-    for (size_t i = 0; i < ch.certs.size(); ++i) {
-        const adif::TqslCertificate &c = ch.certs[i];
-        bool expired = !c.expires.empty() && c.expires < today;
-        rows.push_back({c.call, entity(c.dxcc), c.qsoFrom, c.qsoTo, expired ? trf("{date} (expired)", {{"date", c.expires}}) : c.expires, c.serial});
-        severities.push_back(expired ? 1 : -1);
-        keys.push_back(c.call + "#" + c.serial);
-        if (c.call == call && (pick < 0 || c.serial == serial)) pick = (NSInteger)i;
-    }
-    [ch.w setRows:rows severities:severities keys:keys ticks:std::vector<bool>() keepTicks:NO];
-    if (pick >= 0) [ch.w selectRow:pick];
-    [ch.w setTarget:TF(@"Profile: {name}", @{@"name" : ADIFString(ch.profile)})];
-    if (ch.certs.empty())
-        [ch.w setStatus:ADIFString(ch.folder.empty() ? tr("TQSL has no callsign certificates on this Mac. Request one in TQSL, or load a certificate file "
-                                                          "(.p12 or .tq6) there, then press Refresh.")
-                                                     : trf("TQSL's folder ({folder}) holds no callsign certificates. Request one in TQSL, or load a "
-                                                           "certificate file (.p12 or .tq6) there, then press Refresh.",
-                                                           {{"folder", ADIFStd(ADIFString(ch.folder).stringByAbbreviatingWithTildeInPath)}}))
-                severity:1];
-    else
-        [ch.w setStatus:ADIFString(tr("Choose the certificate this profile's LoTW uploads sign with, enter its passphrase if it has one, and "
-                                      "press Test, then Save. The passphrase is kept in your Keychain."))
-                severity:-1];
-    showPassphrase();
-}
-
-// The passphrase typed, else the one saved, tested against the certificate's own key.
-adif::TqslKeyCheck check(const adif::TqslCertificate &c, NSString *typed) {
-    NSString *pass = typed.length ? typed : ADIFTqslPassphrase(ADIFString(c.call)) ?: @"";
-    NSData *keys = [NSData dataWithContentsOfFile:ADIFString(ch.folder + "/keys/" + adif::tqslKeyFileName(c.call))];
-    std::string_view file = keys ? std::string_view((const char *)keys.bytes, keys.length) : std::string_view();
-    return adif::checkTqslPassphrase(file, c.publicKey, pass.UTF8String);
-}
-
-// What a check means, and its colour.
-std::string meaning(adif::TqslKeyCheck r, const adif::TqslCertificate &c, bool typed, int *severity) {
-    switch (r) {
-        case adif::TqslKeyCheck::Unlocked:
-            *severity = 3;
-            return trf("The passphrase unlocks the {call} certificate (serial {serial}).", {{"call", c.call}, {"serial", c.serial}});
-        case adif::TqslKeyCheck::NoPassphrase:
-            *severity = 3;
-            return trf("The {call} certificate has no passphrase: TQSL signs with it without asking.", {{"call", c.call}});
-        case adif::TqslKeyCheck::Wrong:
-            *severity = 2;
-            return typed || ADIFTqslPassphrase(ADIFString(c.call)) ? tr("That passphrase does not unlock this certificate.")
-                                                                   : trf("The {call} certificate has a passphrase: enter it.", {{"call", c.call}});
-        case adif::TqslKeyCheck::NoKey:
-            *severity = 1;
-            return trf("This Mac has no key for the {call} certificate (serial {serial}), so the passphrase cannot be tested: TQSL signs with it "
-                       "only where it was requested, or once its .p12 file is loaded in TQSL.",
-                       {{"call", c.call}, {"serial", c.serial}});
-        case adif::TqslKeyCheck::Unreadable:
-            *severity = 1;
-            return tr("The certificate's key is in a form ADIF Lint cannot test; if the passphrase is wrong, TQSL will ask for it.");
-    }
-    return "";
-}
-
-void test() {
-    const adif::TqslCertificate *c = selected();
-    if (!c) {
-        [ch.w setStatus:T(@"Choose a certificate first.") severity:1];
-        return;
-    }
-    int severity = -1;
-    std::string m = meaning(check(*c, ch.passphrase.stringValue), *c, ch.passphrase.stringValue.length > 0, &severity);
-    [ch.w setStatus:ADIFString(m) severity:severity];
-}
-
-void save() {
-    const adif::TqslCertificate *c = selected();
-    if (!c) {
-        [ch.w setStatus:T(@"Choose a certificate, or press No Certificate to sign with the Station Location's own.") severity:1];
-        return;
-    }
-    NSString *typed = ch.passphrase.stringValue;
-    if (typed.length) {
-        adif::TqslKeyCheck r = check(*c, typed);
-        int severity = -1;
-        if (r == adif::TqslKeyCheck::Wrong) {
-            [ch.w setStatus:ADIFString(meaning(r, *c, true, &severity) + " " + tr("Nothing was saved.")) severity:2];
-            return;
-        }
-        if (r == adif::TqslKeyCheck::NoPassphrase) {
-            ADIFForgetTqslPassphrase(ADIFString(c->call));  // none needed: nothing to pass with -p
-        } else {
-            NSString *error = nil;
-            if (!ADIFSaveTqslPassphrase(ADIFString(c->call), typed, &error)) {
-                [ch.w setStatus:TF(@"The passphrase could not be saved in your Keychain: {why}", @{@"why" : error ?: @""}) severity:2];
+void ask(NSWindow *parent, const adif::TqslCertificate &c) {
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 460, 200) styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered
+                                                      defer:NO];
+    sheet.identifier = @"tqslcert.prompt";
+    sheet.title = T(@"Certificate Passphrase");
+    sheet.releasedWhenClosed = NO;
+    NSTextField *title = [NSTextField labelWithString:TF(@"Passphrase for {call}", @{@"call" : ADIFString(c.call)})];
+    title.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
+    NSTextField *help = [NSTextField wrappingLabelWithString:TF(@"The {call} certificate (serial {serial}) has a passphrase. Enter it: ADIF Lint "
+                                                                @"tests it against the certificate's key, keeps it in your Keychain and gives it to "
+                                                                @"TQSL when you upload to LoTW.",
+                                                                @{@"call" : ADIFString(c.call), @"serial" : ADIFString(c.serial)})];
+    help.font = theme::small();
+    help.textColor = theme::faint();
+    NSSecureTextField *field = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
+    field.identifier = @"tqslcert.passphrase";
+    field.placeholderString = T(@"Passphrase");
+    NSTextField *problem = [NSTextField wrappingLabelWithString:@""];
+    problem.font = theme::small();
+    problem.textColor = theme::error();
+    problem.identifier = @"tqslcert.problem";
+    NSButton *cancel = [NSButton buttonWithTitle:T(@"Cancel") target:nil action:nil];
+    cancel.keyEquivalent = @"\033";
+    cancel.identifier = @"tqslcert.cancel";
+    NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:nil action:nil];
+    save.keyEquivalent = @"\r";
+    save.identifier = @"tqslcert.save";
+    ADIFOnAction(cancel, ^{ finish(false); });
+    adif::TqslCertificate cert = c;
+    ADIFOnAction(save, ^{
+        NSString *typed = field.stringValue;
+        switch (check(cert, typed)) {
+            case adif::TqslKeyCheck::Wrong:
+                problem.stringValue = typed.length ? T(@"That passphrase does not unlock this certificate.")
+                                                   : TF(@"The {call} certificate has a passphrase: enter it.", @{@"call" : ADIFString(cert.call)});
+                [field selectText:nil];
                 return;
+            case adif::TqslKeyCheck::NoPassphrase:
+                ADIFForgetTqslPassphrase(ADIFString(cert.call));  // none needed: nothing to pass with -p
+                break;
+            case adif::TqslKeyCheck::Unlocked:
+            case adif::TqslKeyCheck::NoKey:  // not testable here: kept as typed, as TQSL will check it
+            case adif::TqslKeyCheck::Unreadable: {
+                NSString *error = nil;
+                if (!ADIFSaveTqslPassphrase(ADIFString(cert.call), typed, &error)) {
+                    problem.stringValue = TF(@"The passphrase could not be saved in your Keychain: {why}", @{@"why" : error ?: @""});
+                    return;
+                }
+                break;
             }
         }
+        finish(true);
+    });
+    NSView *gap = [NSView new];  // the buttons at the lower right, as a sheet's are
+    [gap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[ gap, cancel, save ]];
+    buttons.spacing = kADIFSpacing;
+    NSStackView *stack = [NSStackView stackViewWithViews:@[ title, help, field, problem, buttons ]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 10;
+    stack.detachesHiddenViews = YES;
+    stack.edgeInsets = NSEdgeInsetsMake(18, 20, 16, 20);
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet.contentView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:sheet.contentView.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:sheet.contentView.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:sheet.contentView.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:sheet.contentView.bottomAnchor],
+        [sheet.contentView.widthAnchor constraintEqualToConstant:460],
+        [help.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
+        [field.widthAnchor constraintEqualToAnchor:help.widthAnchor],
+        [problem.widthAnchor constraintEqualToAnchor:help.widthAnchor],
+        [buttons.widthAnchor constraintEqualToAnchor:help.widthAnchor],
+    ]];
+    sheet.initialFirstResponder = field;
+    theme::host(sheet);
+    prompt.sheet = sheet;
+    if (parent.visible) {
+        [parent beginSheet:sheet completionHandler:nil];
+    } else {
+        [sheet center];
+        [sheet makeKeyAndOrderFront:nil];
     }
-    ch.passphrase.stringValue = @"";
-    std::string call = c->call, serial = c->serial;
-    auto done = ch.done;
-    dismiss();
-    if (done) done(call, serial);
+    [sheet makeFirstResponder:field];
 }
 
 }  // namespace
 
-void choose(NSWindow *parent, const std::string &profile, const std::string &call, const std::string &serial,
-            void (^done)(const std::string &call, const std::string &serial)) {
-    if (!ch.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"TQSL Certificate" size:NSMakeSize(900, 360) headline:NO normal:YES];
-        ch.w = w;
-        [w setColumns:std::vector<ADIFToolColumn>{{"call", "Callsign", 90},
-                                                  {"dxcc", "DXCC Entity", 260},
-                                                  {"from", "QSOs From", 90},
-                                                  {"to", "QSOs To", 90},
-                                                  {"expires", "Expires", 170},
-                                                  {"serial", "Serial", 90}}
-            checkboxes:NO
-              sortable:NO];
-        ch.passphrase = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
-        ch.passphrase.identifier = @"tqslcert.passphrase";
-        [ch.passphrase.widthAnchor constraintEqualToConstant:240].active = YES;
-        NSButton *testButton = [NSButton buttonWithTitle:T(@"Test") target:nil action:nil];
-        ADIFOnAction(testButton, ^{ test(); });
-        [w addOptionRow:@[ ADIFLabel(@"Passphrase:"), ch.passphrase, testButton ]];
-        w.onSelectionChanged = ^{
-            ch.passphrase.stringValue = @"";
-            showPassphrase();
-        };
-        [w addButton:@"Open TQSL" trailing:NO action:^{
-            std::string app = uploads::tqslApplication();
-            size_t at = app.find(".app/");
-            if (app.empty() || at == std::string::npos) {
-                [ch.w setStatus:T(@"TQSL is not installed. Get it from lotw.arrl.org, or name it in Settings.") severity:2];
-                return;
-            }
-            NSURL *url = [NSURL fileURLWithPath:ADIFString(app.substr(0, at + 4))];
-            [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:[NSWorkspaceOpenConfiguration configuration] completionHandler:nil];
-            [ch.w setStatus:T(@"In TQSL, load a certificate file (.p12 or .tq6) or request a certificate, then press Refresh here.") severity:-1];
-        }];
-        [w addButton:@"Refresh" trailing:NO action:^{
-            const adif::TqslCertificate *c = selected();
-            std::string call = c ? c->call : "", serial = c ? c->serial : "";
-            load(call, serial);
-        }];
-        [w addButton:@"Forget Passphrase" trailing:NO action:^{
-            const adif::TqslCertificate *c = selected();
-            if (!c) return;
-            ADIFForgetTqslPassphrase(ADIFString(c->call));
-            showPassphrase();
-            [ch.w setStatus:ADIFString(trf("The {call} certificate's passphrase was removed from your Keychain.", {{"call", c->call}})) severity:-1];
-        }];
-        [w addButton:@"No Certificate" trailing:NO action:^{
-            auto done = ch.done;
-            ch.passphrase.stringValue = @"";
-            dismiss();
-            if (done) done("", "");
-        }];
-        NSButton *saveButton = [w addButton:@"Save" trailing:YES action:^{ save(); }];
-        [w setDefaultButton:saveButton];
+std::vector<adif::TqslCertificate> certificates() {
+    std::vector<adif::TqslCertificate> certs;
+    std::string folder = uploads::tqslFolder();
+    if (!folder.empty())
+        if (NSData *data = [NSData dataWithContentsOfFile:ADIFString(folder + "/certs/user")])
+            certs = adif::parseTqslCertificates(std::string_view((const char *)data.bytes, data.length));
+    std::stable_sort(certs.begin(), certs.end(), [](const adif::TqslCertificate &a, const adif::TqslCertificate &b) {
+        return a.call != b.call ? a.call < b.call : a.expires > b.expires;
+    });
+    return certs;
+}
+
+bool expired(const adif::TqslCertificate &c) { return !c.expires.empty() && c.expires < utcNow("%Y-%m-%d"); }
+
+std::string title(const adif::TqslCertificate &c) {
+    return trf(expired(c) ? "{call} (serial {serial}, expired)" : "{call} (serial {serial})", {{"call", c.call}, {"serial", c.serial}});
+}
+
+std::string details(const adif::TqslCertificate &c) {
+    const char *entity = c.dxcc ? adif::dxccEntityName(std::to_string(c.dxcc)) : nullptr;
+    std::string out = entity ? std::to_string(c.dxcc) + " " + entity : c.dxcc ? std::to_string(c.dxcc) : std::string();
+    std::string qsos = !c.qsoFrom.empty() && !c.qsoTo.empty() ? trf("QSOs {from} to {to}", {{"from", c.qsoFrom}, {"to", c.qsoTo}})
+                       : !c.qsoFrom.empty()                  ? trf("QSOs from {date}", {{"date", c.qsoFrom}})
+                       : !c.qsoTo.empty()                    ? trf("QSOs to {date}", {{"date", c.qsoTo}})
+                                                             : std::string();
+    if (!qsos.empty()) out += (out.empty() ? "" : ", ") + qsos;
+    if (!c.expires.empty()) out += (out.empty() ? "" : ", ") + trf(expired(c) ? "expired {date}" : "valid until {date}", {{"date", c.expires}});
+    return out;
+}
+
+State state(const adif::TqslCertificate &c) {
+    NSString *saved = ADIFTqslPassphrase(ADIFString(c.call));
+    switch (check(c, saved)) {
+        case adif::TqslKeyCheck::Unlocked: return saved.length ? State::Ready : State::NoPassphrase;
+        case adif::TqslKeyCheck::NoPassphrase: return State::NoPassphrase;
+        case adif::TqslKeyCheck::Wrong: return State::NeedsPassphrase;
+        case adif::TqslKeyCheck::NoKey: return State::NoKey;
+        case adif::TqslKeyCheck::Unreadable: return State::Untestable;
     }
-    ch.profile = profile;
-    ch.done = done;
-    ch.passphrase.stringValue = @"";
-    load(call, serial);
-    NSWindow *win = ch.w.window;
-    if (win.sheetParent) return;  // open already
-    if (parent.visible) {
-        [win orderOut:nil];
-        [parent beginSheet:win completionHandler:nil];
-    } else {
-        [ch.w show];
+    return State::Untestable;
+}
+
+std::string describe(State s, const adif::TqslCertificate &c) {
+    adif::i18n::Args args = {{"call", c.call}, {"serial", c.serial}};
+    switch (s) {
+        case State::Ready: return trf("The passphrase unlocks the {call} certificate (serial {serial}).", args) + " " + tr("It is kept in your Keychain.");
+        case State::NoPassphrase: return trf("The {call} certificate has no passphrase: TQSL signs with it without asking.", args);
+        case State::NeedsPassphrase: return trf("The {call} certificate has a passphrase: enter it.", args);
+        case State::NoKey:
+            return trf("This Mac has no key for the {call} certificate (serial {serial}), so the passphrase cannot be tested: TQSL signs with it "
+                       "only where it was requested, or once its .p12 file is loaded in TQSL.",
+                       args);
+        case State::Untestable: return tr("The certificate's key is in a form ADIF Lint cannot test; if the passphrase is wrong, TQSL will ask for it.");
     }
+    return {};
+}
+
+void ensurePassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool askAnyway, void (^done)(bool ready)) {
+    if (prompt.sheet) finish(false);  // one asking already: it is given up
+    State s = state(c);
+    if (!askAnyway && s != State::NeedsPassphrase) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(true); });
+        return;
+    }
+    // The TQSL password Settings kept before certificates had their own: it becomes this one's when it unlocks it.
+    if (s == State::NeedsPassphrase)
+        if (NSString *old = ADIFTqslPassword(); old.length && check(c, old) == adif::TqslKeyCheck::Unlocked &&
+                                                 ADIFSaveTqslPassphrase(ADIFString(c.call), old, nil)) {
+            dispatch_async(dispatch_get_main_queue(), ^{ done(true); });
+            return;
+        }
+    prompt.done = done;
+    ask(parent, c);
+}
+
+bool tqslInstalled() {
+    std::string app = uploads::tqslApplication();
+    return !app.empty() && app.find(".app/") != std::string::npos;
+}
+
+void openTqsl() {
+    std::string app = uploads::tqslApplication();
+    size_t at = app.find(".app/");
+    if (app.empty() || at == std::string::npos) return;
+    NSURL *url = [NSURL fileURLWithPath:ADIFString(app.substr(0, at + 4))];
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:[NSWorkspaceOpenConfiguration configuration] completionHandler:nil];
 }
 
 }  // namespace tqslcert

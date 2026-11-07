@@ -24,6 +24,8 @@ const Member kImports[] = {
     {N(@"LoTW"), N(@"Import from LoTW"), imports::cmdImportLotw},
     {N(@"QRZ.com Logbook"), N(@"Import from QRZ.com Logbook"), imports::cmdImportQrzLogbook},
     {N(@"eQSL"), N(@"Import from eQSL"), imports::cmdImportEqsl},
+    {@"eQSL.info", @"Import from eQSL.info", imports::cmdImportEqslInfo},
+    {@"DxQSO", @"Import from DxQSO", imports::cmdImportDxqso},
     {N(@"CSV file"), N(@"Import CSV"), logtools::cmdImportCsv},
     {N(@"WSJT-X log file"), N(@"Compare and Merge Logs"), logtools::cmdImportWsjtxLog, false},
 };
@@ -41,6 +43,11 @@ const Member kUploads[] = {
     {@"World Radio League", @"Upload to World Radio League", uploads::cmdUploadWrl},
     {@"HRDLog.net", @"Upload to HRDLog.net", uploads::cmdUploadHrdlog},
     {@"HamQTH", @"Upload to HamQTH", uploads::cmdUploadHamqth},
+    {@"eQSL.info", @"Upload to eQSL.info", uploads::cmdUploadEqslInfo},
+    {@"ClubsOTA", @"Upload to ClubsOTA", uploads::cmdUploadClubsota},
+    {@"Wavelog", @"Upload to Wavelog", uploads::cmdUploadWavelog},
+    {@"DxQSO", @"Upload to DxQSO", uploads::cmdUploadDxqso},
+    {@"QRZCQ", @"Upload to QRZCQ", uploads::cmdUploadQrzcq},
 };
 
 const Member *members(Family f, size_t *n) {

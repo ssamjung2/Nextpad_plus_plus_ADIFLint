@@ -75,15 +75,26 @@ struct ADIFAidRow {
 - (void)setStations:(NSArray<NSString *> *)names selected:(NSInteger)index;
 // Beside the Station popup: what the station writes, its key fields ("KW9D · EN52wa · 5 W · KX2").
 - (void)setStationSummary:(NSString *)text;
-// Spot when logging: the station worked on the DX cluster, yourself on pota.app. The boxes stay as
-// you leave them; onSpotChanged when either is ticked or unticked.
+// Spot when logging: the station worked on the DX cluster, yourself on pota.app; and, while their accounts are set up
+// and on, yourself on ClubsOTA, your frequency on HRDLog.net On Air, the QSO on OpenHamClock's map. The boxes stay as
+// you leave them; onSpotChanged when one is ticked or unticked.
 @property(nonatomic) BOOL spotCluster;
 @property(nonatomic) BOOL spotPota;
+@property(nonatomic) BOOL spotClubsota;
+@property(nonatomic) BOOL spotHrdlog;
+@property(nonatomic) BOOL spotOpenHamClock;
 @property(nonatomic, copy) void (^onSpotChanged)(void);
 // Whether each box can spot now, and what its tooltip says. Unavailable boxes remain editable.
 - (void)setSpotReady:(BOOL)cluster clusterTip:(NSString *)clusterTip pota:(BOOL)pota potaTip:(NSString *)potaTip;
+// The account boxes: shown (their account is set up and on), whether each can now, and its tooltip.
+- (void)setSpotClubsotaShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip;
+- (void)setSpotHrdlogShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip;
+- (void)setSpotOpenHamClockShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip;
 @property(nonatomic, readonly) BOOL spotClusterReady;
 @property(nonatomic, readonly) BOOL spotPotaReady;
+@property(nonatomic, readonly) BOOL spotClubsotaReady;
+@property(nonatomic, readonly) BOOL spotHrdlogReady;
+@property(nonatomic, readonly) BOOL spotOpenHamClockReady;
 - (void)setSpotStatus:(NSString *)text;  // what spotting the last QSO did; "" hides the line
 @property(nonatomic, readonly) BOOL useCurrentTime; // fill QSO_DATE/TIME_ON at the moment of logging
 @property(nonatomic) NSInteger timeDigits;          // 4 (HHMM) or 6 (HHMMSS)

@@ -94,9 +94,11 @@ Also run, before a pull request that touches the plugin or the core:
 | `src/plugin/*Panel.mm`, `ToolWindow.mm` | The AppKit windows; `ToolWindow` is the general window the log tools are built from |
 | `src/plugin/LogTools.mm`, `Uploads.mm`, `Imports.mm` | The log tools, the upload windows (with the TQSL runner) and the import windows |
 | `src/plugin/CheckLog.mm`, `Families.mm` | Check Log; the Import…, Export… and upload families and the popup that switches between their windows |
-| `src/plugin/Station.mm`, `Monitor.mm` | Station profiles and Start Activation; the Monitor (sockets, file watching, the queue and its window) |
+| `src/plugin/Station.mm`, `Monitor.mm` | Station profiles' file and Start Activation (Settings' Profiles page edits the profiles); the Monitor (sockets, file watching, the queue and its window) |
 | `src/plugin/Contest.mm`, `Labels.mm`, `Map.mm`, `LotwUsers.mm`, `PotaParks.mm`, `IotaGroups.mm` | The Contest window, Print QSL Labels, the Interactive Map, the LoTW user list, POTA's park list and IOTA's group list (both downloaded on request, never shipped) |
-| `src/plugin/Lookup.mm`, `Country.mm` | Network clients and Keychain storage, the country file |
+| `src/plugin/Lookup.mm`, `Country.mm` | Network clients (the built-in integrations' providers), the country file |
+| `src/plugin/Integrations.mm`, `src/core/adif_integrations.*` | Online-service integrations: the provider registry, the accounts file (`ADIFLint-integrations.json`) and Keychain storage; the catalog's and the accounts file's reading, checking and moving from `ADIFLint.ini`, and which account a lookup or logbook uses (see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)) |
+| `data/integrations/` | The integration catalog (`catalog.json`, compiled in) and the JSON Schemas of the catalog and the accounts file |
 | `src/plugin/Spots.mm` | The Map's spot feeds: Spothole, the DX cluster connection (Network.framework) and PSKReporter, each started only while the Map's Spots layer shows, and posting a spot on the cluster |
 | `src/plugin/ParkOutlines.mm` | Park Outlines: the downloads per POTA location (Overpass, pota-map.info, PAD-US) and the cache the Map reads |
 | `src/plugin/MapView.mm`, `MapLayers.mm`, `MapRelief.mm`, `MapPropagation.mm`, `MapOsm.mm`, `MapDetail.mm` | The Map's view (`MapView.h` says what they share): the plane, pointer and legend; the layers, one method each, in drawing order; the terrain; the aurora, the spots' heat map and the NCDXF beacons; Map Detail's drawing and its downloads |
@@ -131,8 +133,11 @@ Also run, before a pull request that touches the plugin or the core:
   an enabled lookup, an open Spots window, or a Map layer or switch the user turned on (spots,
   space weather, the aurora), and only while the Map is open. Every request goes through
   Offline Mode (`Network.h`), and every host is listed in the README.
-- **Credentials only in the Keychain**, never in `ADIFLint.ini`, logs, test fixtures or
+- **Credentials only in the Keychain**, never in `ADIFLint.ini`, `ADIFLint-integrations.json`, logs, test fixtures or
   the repository. Never commit an API key (Club Log deletes keys it finds published).
+- **A new online service is an integration**: an entry in `data/integrations/catalog.json` and a
+  provider registered for it; Settings offers it from those, and its accounts are kept in
+  `ADIFLint-integrations.json`. See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 - **Settings** go in `ADIFLint.ini` in the plugin config folder that Nextpad++ gives
   plugins (`plugins/Config/`), not in the plugin's own folder, which an update replaces.
 - **Host limits:** Nextpad++ ignores plugin default shortcuts, `NPPM_SETSTATUSBAR` does

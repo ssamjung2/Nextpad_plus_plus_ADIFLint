@@ -5,10 +5,12 @@ macOS, and adds logging, activations, spots, a map and QSL sync around them. Thi
 describes every window and option; the [README](../README.md) covers installing.
 
 Every command is on the **Plugins → ADIF Lint** menu, grouped under **Logging & Operating**
-(Start Logging, Start Activation, Start Contest, New QSO), **Map & Spots** (Map & Explorer, Live
+(Start Logging, Start Activation, Start Contest), **Map & Spots** (Map & Explorer, Live
 Map, Spots & Hunting), **Validate & Repair**, **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze**,
-**QSL & Integrations**, **Preferences & Appearance** and **Help & About**. **Reformat Log**, under
-Edit & Transform, opens the two layout commands in a submenu. New QSO, Log Table, Check Log and Spots also have toolbar buttons. **Import…**,
+**QSL & Integrations**, **Preferences & Appearance** and **Help & About** (Settings, then About).
+**Reformat Log**, under Edit & Transform, opens the two layout commands in a submenu. New QSO, Log
+Table, Check Log and Spots also have toolbar buttons; New QSO is not in the menu (Start Logging and
+its toolbar button open it). **Import…**,
 **Export…** and **Enrich Log…** open the window you used last, and the pop-up at the top of
 each switches to the others; **QSL Sync…** opens each upload window. Every change a command
 makes to your log is one undo step, and nothing is saved to disk until you save the file.
@@ -160,7 +162,11 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 1. On the Map, in **Live**, open **More Filters…** and find the **Spots** group.
 2. Tick **Show who hears** (leave the callsign empty for yours). The map turns the spots around:
-   every station that heard you, where it is, with a line to you, as on PSKReporter's map.
+   every station that heard you, where it is, with a line to you, as on PSKReporter's map. The
+   markers are the stations that heard you, and say so: hover over one and the status bar reads
+   "W1AW heard KW9D on 14074 kHz FT8…", its details list **It heard**, the list's spotter column
+   **heard KW9D**, and the legend's triangle is "the station they heard". Only reports of you
+   sending count; what your station heard is left out.
 3. To see only what one listener hears, put its call in **Heard by** (a DX cluster spotter, a
    Reverse Beacon skimmer such as W3LPL, a PSKReporter receiver).
 4. To follow particular stations, put their calls in **Stations spotted**. With **Heard by** too,
@@ -679,11 +685,12 @@ Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
 
 ### Spotting a QSO
 
-**Spot when logging**, above the QSO panel's buttons, has two boxes. Both are off at first, and
-each stays as you leave it: while one is ticked, every QSO you log is spotted that way when
-you press **Log QSO**. The line under them says what was done.
+**Spot when logging**, above the QSO panel's buttons, has two boxes, and three more while their
+accounts are set up and on (Settings → Accounts). All are off at first, and each stays as you
+leave it: while one is ticked, every QSO you log is spotted that way when you press **Log QSO**.
+The line under them says what was done, and what each service answered.
 
-- **The station, on the DX cluster**, when ADIF Lint is connected to one (Settings → Spots,
+- **The station, on the DX cluster**, when ADIF Lint is connected to one (Settings → Spot Sources,
   while the Map shows spots): `dx 14074.0 K1ABC FT8`, with the QSO's program and reference
   and its mode as the comment (such as `POTA US-1234 USB`; at most 30 characters). The line
   then says whether the node took it (it echoes the spot back) or refused it. Many nodes
@@ -694,12 +701,23 @@ you press **Log QSO**. The line under them says what was done.
   guide](https://docs.pota.app/docs/activator_reference/activator_guide-english.html), read
   2026-10-20), and the line gives your call, park, frequency and mode to enter. POTA
   documents no way for programs to post spots, so the spot is yours to make there.
+- **Myself, on ClubsOTA**, while activating a park: a spot of you at the park (the first of a
+  two-fer, the others in its comment), with the QSO's frequency and mode, through ClubsOTA's API.
+  Its token needs the `spots:write` scope. Not again for the same park, band and mode within 10
+  minutes.
+- **My frequency, on HRDLog.net On Air**: the QSO's frequency, mode and rig (MY_RIG), which
+  HRDLog.net shows as your on-air status. Not again for the same frequency and mode within 5 minutes.
+- **The QSO, on OpenHamClock's map**: the QSO's call, grid (GRIDSQUARE), frequency, band, mode,
+  date and time, on the "Logged QSOs (API)" layer of the OpenHamClock you run (turn the layer on
+  in its Settings → Map Layers). OpenHamClock keeps them for a day; it is a display, not a log. It
+  works during a contest too, since it is your own display.
 
 A box is dimmed when it can't spot, and its tooltip says why: no cluster connected, no
 activation. It never spots your own callsign on a cluster: DXSpider's user manual asks for
 "the station you have worked or heard, (ie not your own callsign!)" ([dxcluster.org user
 manual](https://dxcluster.org/usermanual_en-4.html), read 2026-10-20). Nothing is spotted
-during a contest (contests limit spotting) or in Offline Mode, nor a station you already
+during a contest (contests limit spotting; OpenHamClock's map, being yours, is the exception) or
+in Offline Mode, nor a station you already
 spotted on that band in the last 10 minutes. pota.app opens when you start an activation's
 QSOs, and again when the band or mode changes or 10 minutes have passed.
 
@@ -882,32 +900,51 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
 ## Station profiles and activations
 
 **Station profiles** are named sets of your station's own fields: callsign, operator,
-grid, state, county, rig, antenna, power, and the TQSL Station Location and certificate its
-LoTW uploads use. Open them from Settings (Your Station → **Station Profiles…**), the QSO panel's
-**Station** popup, or Start Activation. Double-click a cell to edit it; the grid must be
-a Maidenhead locator, the power a number of watts and the certificate a callsign. Leave
-**TQSL Certificate** empty to sign with the Station Location's own callsign; fill it in when
-one location serves several calls (a club call, a special-event call, your old call). They are kept in
+grid, state, county, rig, antenna, power; its Station Facts; the TQSL Station Location and
+certificate its LoTW uploads use; and the QRZ.com Logbook and LoTW accounts its QSOs use. They
+are a page of Settings, **Profiles**: open it from the sidebar, from Your Station's
+**Station Profiles…**, the QSO panel's **Station** popup (**Edit Profiles…**) or Start
+Activation's **Profiles…**. Each profile is a card: click its heading to open it, change its
+fields, and press **Save** (**Revert** puts back what is saved). The grid must be a Maidenhead
+locator and the power a number of watts; callsigns are upper-cased and the grid written as ADIF
+writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and grid,
+**Duplicate** copies one, **Use for New QSO** makes it the QSO panel's, and **Remove** deletes it.
+A card's pills say which is New QSO's and which sign for LoTW. They are kept in
 `ADIFLint-profiles.adi` in the plugin config folder.
 
-**TQSL Certificate…** (select a profile first) lists the callsign certificates TQSL holds on
-this Mac, with their DXCC entity, QSO date range, expiry and serial; an expired one is shown in
-orange. Choose one, type its passphrase if it has one, and press **Test**: ADIF Lint opens
-that certificate's private key with it, as TQSL does, and says whether it unlocks it, whether
-the key has no passphrase, or whether this Mac has no key for it (TQSL signs only where the
-certificate was requested, or after its `.p12` file is loaded in TQSL). **Save** keeps the
-certificate in the profile and the passphrase in your Keychain (never in the profiles file),
-and refuses a passphrase that does not unlock the key. Upload to LoTW then passes it to TQSL
-with `-p`, in place of the one in Settings. **Open TQSL** opens TQSL to request a certificate or
-load a certificate file; **Refresh** lists them again. **No Certificate** goes back to the
-Station Location's own; **Forget Passphrase** removes the saved one.
+**LoTW Uploads** in a profile: the **TQSL Location** its uploads sign with (TQSL's Station
+Locations are listed, or type one), and its **TQSL Certificate**: the Station Location's own
+callsign unless you choose another, when one location serves several calls (a club call, a
+special-event call, your old call).
 
-**Station Facts…** (select a profile first, or **Station Facts…** in Operating Aids' Scripts
-menu, for the QSO panel's profile) fills in what Operating Aids' scripts say of your station: your
-name and QTH as you give them on the air, the rig, antenna and power (the profile's MY_RIG,
-MY_ANTENNA and TX_PWR, which are written with each QSO), the year you were licensed, your age,
-the weather, your club, and a line about your station. All but the rig, antenna and power stay
-with the profile and are never written into a QSO; leave any of them empty.
+**Logbook Accounts** in a profile: for QRZ.com Logbook and LoTW, which take an account for
+each logbook, the account this profile's QSOs use. **By the log's callsign** (the default)
+uses the account named with the log's station callsign, else the first.
+
+The **TQSL Certificate** popup lists the callsign certificates TQSL holds on this Mac, by
+callsign and serial (an expired one says so; hover over one for its DXCC entity, QSO dates and
+validity). Choosing one keeps it in the profile at once. **If its key has a passphrase, ADIF Lint
+asks for it**: it opens the certificate's private key with what you type, as TQSL does, refuses a
+passphrase that does not unlock it, and keeps the right one in your Keychain (never in the
+profiles file); **Cancel** leaves the profile's certificate as it was. A certificate whose key has
+no passphrase, or whose key this Mac doesn't have (TQSL signs only where the certificate was
+requested, or after its `.p12` file is loaded in TQSL), is kept without asking. The line under
+the popup says which, and **Forget Passphrase** (or **Enter Passphrase…**) is beside it. Upload
+to LoTW passes the passphrase to TQSL with `-p`. **Refresh List** reads TQSL's certificates again;
+**Open TQSL…** opens TQSL to request a certificate or load a certificate file. **The Station
+Location's own** signs with the location's callsign.
+
+The single TQSL certificate password that ADIF Lint 1.10 and earlier kept in Settings is no
+longer shown: when a profile chooses a certificate it unlocks, it becomes that certificate's
+passphrase without asking, and Upload to LoTW still tries it for a certificate not chosen again
+since.
+
+**Station Facts**, in each profile's card (**Station Facts…** in Operating Aids' Scripts menu
+opens the QSO panel's profile there), are what Operating Aids' scripts say of your station: your
+name and QTH as you give them on the air, the year you were licensed, your age, the weather,
+your club, and a line about your station, with the profile's rig, antenna and power (MY_RIG,
+MY_ANTENNA and TX_PWR, which are written with each QSO). The facts stay with the profile and are
+never written into a QSO; leave any of them empty.
 
 The QSO panel's first row, **Station**, chooses what it writes for your station: **From the log**
 (the log's last record, as before) or a profile, whose fields fill their rows and are written
@@ -969,6 +1006,7 @@ programs use):
 | ADIF over UDP | 2333 | An ADIF record per QSO: JS8Call's N1MM option, GridTracker logging to N1MM or Log4OM, and other programs that send ADIF |
 | N1MM Logger+ contacts (XML) | 12060 | N1MM Logger+'s contacts as they're added, and its edits and deletions of them (off at first) |
 | Logger commands over TCP | 52001 | What GridTracker sends to DXKeeper or HRD Logbook (off at first) |
+| MacLoggerDX reports (UDP Broadcast) | 9932 | MacLoggerDX's Log Report when you log a QSO, and its Radio Report for the radio below (off at first). It hears the reports MacLoggerDX broadcasts to your network, sharing the port with fldigi or another listener |
 
 **Watch files**: **Watch WSJT-X's Log** watches `~/Library/Application Support/WSJT-X/wsjtx_log.adi`,
 the log WSJT-X keeps on a Mac (WSJT-X User Guide v3.2.0-rc1, pages 45 and 120), and **Add
@@ -1008,6 +1046,39 @@ copies the selected ones.
   computers**. HRD doesn't publish the message's format and the Monitor reads ADIF records,
   so check that your first QSO arrives.
 
+- **MacLoggerDX**: Preferences → Station: tick **UDP Broadcast**, and tick the MacLoggerDX
+  source here. MacLoggerDX sends its reports to your network's broadcast address every 5
+  seconds and when you log a QSO
+  ([MacLoggerDX Help: Scripting and UDP](https://dogparksoftware.com/MacLoggerDX%20Help/mldxfc_script.html),
+  read 2026-11-07). A Log Report becomes a QSO: CALL, FREQ, BAND, MODE (FSK as RTTY, since
+  ADIF has no FSK mode), TX_PWR, DXCC, COUNTRY, QTH, STATE, NAME, and the date and time it was
+  logged, in UTC. Its own N1MM option (port 12060) works with the N1MM source too.
+- **POTACAT**: Settings → Logging → **Send Data to Logbook**: choose **Ham Radio Deluxe**
+  (ADIF over UDP to 127.0.0.1, port `2333`) and keep the ADIF source on, or **DXKeeper** (TCP
+  port `52001`) and tick the TCP source. Avoid its WSJT-X option on 2237, which POTACAT
+  itself listens on ([POTACAT documentation](https://docs.potacat.com), read 2026-11-07).
+- **Wavelog** (through WaveLogGate): WaveLogGate's **UDP Emit** sends the ADIF of each QSO
+  logged in your Wavelog to 127.0.0.1:2334; set the ADIF source's port to `2334`. WaveLogGate
+  itself listens on 2333, so the two can't share that port. To send QSOs the other way, use
+  Upload to Wavelog (QSL Sync).
+
+### The radio
+
+**Radio** has New QSO follow your radio: when the radio's frequency or mode changes, New QSO's
+FREQ, BAND (and FREQ_RX when you work split), MODE and SUBMODE take the new ones. A value you
+type stays until the radio changes again. It reads the radio and never sets anything on it.
+Choose where it comes from:
+
+- **Hamlib rigctld**: give its host and port (`127.0.0.1:4532` unless rigctld was started with
+  `-t`). ADIF Lint asks it once a second for the frequency, mode and PTT, with rigctld's
+  `\get_freq`, `\get_mode` and `\get_ptt` commands (Hamlib 4.7.2 rigctld man page,
+  21 June 2026). Many programs run a rigctld you can share; POTACAT runs its own on 4532.
+- **MacLoggerDX**: its Radio Report, heard by the MacLoggerDX source above.
+- **N1MM Logger+**: its RadioInfo, heard by the N1MM source (its frequency is in 10 Hz units).
+
+A data mode the radio can't name (PKTUSB, DIGU) leaves MODE as it is. The line beside the
+Radio choice shows the radio now, or why there is nothing.
+
 **Accept from other computers** lets programs on other computers, or in a Windows virtual
 machine, reach the Monitor: it then listens on every network interface. Anyone on your
 network could then add QSOs to the chosen log, so use it only on a network you trust.
@@ -1030,6 +1101,13 @@ top chooses where from:
   data without approval. It asks once every 2 minutes, as Spothole asks of the programs
   that use it, identifies itself, and never sends a login. Spothole is a volunteer's free
   service, so it may sometimes be down.
+- **ClubsOTA**: the spot board of [ClubsOTA](https://clubsota.app/), an independent club
+  awards programme, refreshed every minute while the window shows it. It holds ClubsOTA's
+  own spots (with the club, when one is named), the RBN's and POTA's, one of each activation
+  ([its API](https://clubsota.app/api/docs), read 2026-11-07). It needs no token. The
+  Area column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
+  Its park references are POTA's, so **Use in New QSO** fills them as a POTA spot's. Park data
+  is provided by Parks on the Air®; ClubsOTA is not affiliated with it.
 
 ![POTA spots: activator, frequency, mode, park and its name, with NEW for parks not in your logs](images/spots.png)
 
@@ -1457,10 +1535,10 @@ The **Spots** layer marks the stations spotted now, live, beside your log:
   colour, with or without Labels, and a dashed line from your station to it, with the
   distance and bearing at its middle (a contact chosen gets the line too).
 
-Where the spots come from is set in **Settings → Spots** (see [Settings](#settings)):
-Spothole at first, and a DX cluster and PSKReporter when you turn them on. Nothing is
+Where the spots come from is set in **Settings → Spot Sources** (see [Settings](#settings)):
+Spothole and PSKReporter at first, the DX cluster nodes you add, and ClubsOTA. Nothing is
 fetched until you tick Show, and only while the Map is open: closing the Map, or unticking
-Show, stops the polling and closes the cluster's connection. Nothing at all is fetched in
+Show, stops the polling and closes the nodes' connections. Nothing at all is fetched in
 [Offline mode](#offline-mode).
 
 A station is placed where the spot says it is: Spothole's place for it, or a grid in the
@@ -1479,8 +1557,8 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
 **Sources and Filters…** chooses which spots show:
 
 - **Newer than:** 10 minutes, 30 minutes (at first) or 1 hour.
-- **From:** Spothole, DX cluster and PSKReporter; the ones turned off in Settings are
-  greyed out.
+- **From:** Spothole, DX cluster (every node), PSKReporter and ClubsOTA; the ones turned off
+  in Settings are greyed out.
 - **Program:** all programs, plain DX spots only (no program reference), or one program
   (POTA, WWFF, GMA…) among the spots now.
 - **Only DX: not** *your country* leaves out the stations in your own DXCC entity, from their
@@ -2249,7 +2327,7 @@ choices are remembered.
 
 ## Importing from LoTW, QRZ.com Logbook and eQSL
 
-**Import… → LoTW, QRZ.com Logbook or eQSL** download the QSOs a site holds for you
+**Import… → LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO** download the QSOs a site holds for you
 and compare them with the open log. Choose **QSOs on the log's dates** (all of them for an
 empty log) or **All your QSOs**, press **Download**, and review the list. Nothing changes
 until **Apply**, which is one undo step.
@@ -2293,6 +2371,11 @@ What each site gives:
   is offered with the call, date, time, band, mode, propagation mode, the report you
   received (their RST_SENT) and the confirmation, but not ticked: eQSL warns that the InBox
   is not your log, so check such a QSO before adding it.
+- **eQSL.info** and **DxQSO**: your own log there (see [QSL Sync and uploading](#qsl-sync-and-uploading)).
+  A new record is the QSO as the site exports it, without its own APP_ fields; a matched one is
+  marked as on the site. Neither documents which confirmations its export carries, so none is read.
+  DxQSO documents no QSO-date filter: ADIF Lint downloads your whole DxQSO log, a page at a time,
+  and keeps the log's dates when that is what you chose.
 - Club Log documents no way for programs to download QSOs or confirmations, so there is no
   Import from Club Log.
 
@@ -2302,20 +2385,46 @@ What each site gives:
 account is saved, the QSOs to upload (and how many changed since an upload), uploaded, that
 can't be sent, and confirmed (LOTW_QSL_RCVD or EQSL_QSL_RCVD Y or V, or QRZ.com Logbook's
 confirmed status as Import writes it), the newest upload date in the log, and when you last
-downloaded from it. Select a service, then **Upload…** (or double-click it) or **Download
-Confirmations…**, which opens its Import window. Only LoTW, QRZ.com Logbook and eQSL have
-confirmations to download.
+downloaded from it. Select a service, then **Upload…** (or double-click it) or
+**Download…**, which opens its Import window. LoTW, QRZ.com Logbook and eQSL have
+confirmations to download; eQSL.info and DxQSO have your QSOs.
 
 ![QSL Sync: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/qsl-sync.png)
 
 The upload windows (QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League,
-HRDLog.net, HamQTH) list the QSOs not yet sent, by the ADIF status field, with the ones that can't be sent (no MODE…)
+HRDLog.net, HamQTH, eQSL.info, ClubsOTA, Wavelog, DxQSO, QRZCQ) list the QSOs not yet sent, by the ADIF status field, with the ones that can't be sent (no MODE…)
 in red. **Nothing is sent until you press Upload.** Each QSO's result is shown, and the
 accepted ones get the status field Y and today's date: QRZCOM_QSO_UPLOAD_STATUS and _DATE,
 LOTW_QSL_SENT and LOTW_QSLSDATE, CLUBLOG_QSO_UPLOAD_STATUS and _DATE, EQSL_QSL_SENT and
 EQSL_QSLSDATE, HRDLOG_QSO_UPLOAD_STATUS and _DATE, HAMQTH_QSO_UPLOAD_STATUS and _DATE. ADIF has no fields for World Radio League, so ADIF Lint writes its own:
 APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS and APP_ADIFLINT_WRL_QSO_UPLOAD_DATE (N there means "do
-not upload", as for the others). **Copy ADIF** copies exactly what would be sent, and QSOs you untick stay
+not upload", as for the others), and likewise APP_ADIFLINT_EQSLINFO_, APP_ADIFLINT_CLUBSOTA_, APP_ADIFLINT_WAVELOG_,
+APP_ADIFLINT_DXQSO_ and APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS and _DATE.
+
+- **eQSL.info** (not eQSL.cc) takes the QSOs in imports of 100 and skips the ones it has. It
+  counts what it imported, skipped and found invalid without naming them, so the QSOs of an
+  import with an invalid one aren't marked. Its key needs `qso:write`. **Import from
+  eQSL.info** downloads your QSOs there (`qso:read`): the ones this log lacks are added, the
+  others marked as on eQSL.info. It has no confirmations ADIF Lint reads.
+- **ClubsOTA** lists only the QSOs from parks you activated (MY_POTA_REF, else MY_SIG_INFO)
+  and sends each park's QSOs as that park's log; a two-fer QSO goes in each park's log, as POTA
+  asks (ClubsOTA doesn't say how it takes them). clubsota.app lets you withdraw or replace a log
+  for 30 days, then locks it: the status line says when. Its token needs `logs:write`.
+- **Wavelog** asks your Wavelog for its station locations; choose the one the QSOs go to (its
+  active one at first). QSOs go one at a time, and one Wavelog already has counts as sent. The
+  key must be read-write. Wavelog doesn't then upload them to QRZ.com or look them up itself.
+- **DxQSO** takes the QSOs in files of up to 500 (it takes 2,000) and says of each whether it
+  added it, updated the copy it had, or rejected it; each is marked by what DxQSO said of it
+  ([DxQSO developers](https://dxqso.org/developers), read 2026-11-07). It needs your station
+  token and the vendor token DxQSO gives the program (both in Settings → Accounts), and may pass
+  the QSOs on to LoTW and QRZ.com Logbook as your DxQSO settings say. **Import from DxQSO**
+  downloads your DxQSO log.
+- **QRZCQ** takes the ticked QSOs as one file, through an upload its developer page calls
+  *alpha*, "use at your own risk" ([QRZCQ developers](https://www.qrzcq.com/page/developers),
+  read 2026-11-07): QRZCQ queues the file and doesn't say what it took, QSO by QSO, so the QSOs
+  sent are marked as sent; check your QRZCQ logbook. It asks for no more than one upload a
+  minute, and the window waits. It needs your callsign and the key QRZCQ gives for its log
+  upload (the **QRZCQ Logbook** account; QRZCQ doesn't document where an account finds it). **Copy ADIF** copies exactly what would be sent, and QSOs you untick stay
 unticked while you edit the log.
 
 ![Upload to QRZ.com Logbook: the QSOs to send, one that can't be sent in red, nothing sent until Upload](images/upload-qrz.png)
@@ -2339,7 +2448,7 @@ unticked while you edit the log.
   TQSL signs with that callsign's certificate for the location's DXCC entity in place of
   the location's own callsign (TQSL 2.1 and later; TQSL ends with exit code 4 when it has no
   valid certificate for that call and entity). The certificate's passphrase saved with
-  Station Profiles' **TQSL Certificate…**, else the certificate password saved in Settings, is
+  the profile's **TQSL Certificate** (Settings → Profiles), else the TQSL password saved by ADIF Lint 1.10 or earlier, is
   passed with `-p`; if it is wrong, TQSL asks for it in a window of its own (TQSL source,
   `apps/tqsl.cpp`, read 2026-11-02), so test it there first. Only exit code 0 marks records: for 8 or 9 TQSL doesn't say which QSOs it
   skipped, so nothing is marked and its report is shown. TQSL is stopped if it hasn't
@@ -2388,6 +2497,36 @@ unticked while you edit the log.
   Nickname for users with several accounts. A QSO eQSL already has counts as sent; a
   sign-in error stops the run.
 
+## Awards
+
+**Awards…** (QSL & Integrations) shows the award badges of the services that report them, one
+section a site, each badge with what it takes and where you stand: **earned** (and when, with
+its certificate when one was issued), how far you are (when the site says), or **not yet**.
+The popups show one site or all of them, and every award, only the earned ones, or only the
+ones still to earn. Hover over a badge for its rules. Nothing is fetched until the window opens
+(and again when it opens ten minutes later) or you press **Refresh**; **Open Awards Page**
+opens the chosen site's own page.
+
+- **ClubsOTA**: its award list is public, so it shows without a token, every badge in the
+  colour ClubsOTA gives it. The ones you have earned need a token with the `awards:read` and
+  `profile:read` scopes ([ClubsOTA API](https://clubsota.app/api/docs), read 2026-11-07).
+  These are ClubsOTA's own awards, an independent club programme, not Parks on the Air's.
+  ClubsOTA doesn't document what its list of your awards holds, nor your progress toward the
+  others, so a badge is only earned or not yet.
+- **eQSL.info** (not eQSL.cc): its award catalogue and your progress need a key with
+  `awards:read`; the certificates issued to you need `certificates:read` too ([eQSL.info
+  API](https://www.eqsl.info/), read 2026-11-07). An award is earned when eQSL.info says it is
+  complete. Its documentation lists the fields without examples, so how a site names an award
+  in its progress is matched as best it can be.
+- **eQSL.cc**'s eAwards are shown only on its website (My Awards): eQSL.cc documents no way for
+  programs to read them ([its programming page](https://www.eqsl.cc/QSLcard/Programming.cfm),
+  read 2026-11-07).
+
+Neither site serves badge images, so ADIF Lint draws them: a filled badge for an award you have,
+a dashed one with a lock for one you don't. Each site's awards are its own programme's, never
+ARRL's, CQ's or Parks on the Air's. The Map's History also counts your log toward DXCC, WAS,
+WAZ and VUCC (its **Awards** card: see [The selected panel and the situation](#the-selected-panel-and-the-situation)).
+
 ## Enrich
 
 **Enrich Log…**, from QRZ.com, HamQTH or Country Data (chosen in **Enrich from**), adds fields a record lacks: NAME, QTH,
@@ -2432,8 +2571,8 @@ Rules for every source:
 Settings is a window of its own, **ADIF Lint Settings** (it was a card in the Map's selected
 panel): **Settings…** in the ADIF Lint menu, the gear in the Map's header, and every "add one in
 Settings" open it, at the section that needs you. A sidebar, as in macOS System Settings, lists
-eight categories, each with its icon: **Station** (with your callsign and grid under it), **Editor**,
-**Accounts**, **Data**, **POTA**, **Map**, **Spot Sources** and **Application**. Select one to see
+nine categories, each with its icon: **Station** (with your callsign and grid under it),
+**Profiles**, **Editor**, **Accounts**, **Data**, **POTA**, **Map**, **Spot Sources** and **Application**. Select one to see
 its settings alone. Settings that can be turned on or off are cards with a switch in the heading
 (**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
 for data that is there and ready to use, **Downloading** only while a download runs, **Not
@@ -2447,22 +2586,38 @@ credentials are in **Accounts**. **Map** lists each region you have downloaded a
 the right of the section's heading (or **Panels → Show Spot Configuration**, **Show Your Station**)
 moves the section into its own window, which can sit as a tab in the Operating Console (beside
 the spots, say). Settings then says where it is, with **Show It**; close the panel and the
-section is back in Settings. **Spot Sources** lists SpotHole, DX Cluster and PSKReporter, each with
-a switch to turn it on or off. **Configure...** opens that provider's settings on a page of their
-own; **Back** returns to the list.
+section is back in Settings. **Spot Sources** lists each source as a card, as Accounts does, with a
+switch to turn it on or off and pills saying what it does. **Configure...**, on the sources with
+settings, opens them on a page of their own; **Back** returns to the list. **Add...** adds a DX
+cluster node or ClubsOTA.
 
 - **Your Station:** your callsign and grid, used where a log doesn't say: the QSO panel fills
   STATION_CALLSIGN and MY_GRIDSQUARE from them in a new log, distances are measured from the
   grid, and the activation and Cabrillo exports offer the callsign. Also the logs folder
   Worked Before searches.
+- **Profiles:** your station profiles, a card each (see
+  [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
+  signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
+  has one) and the logbook accounts its QSOs use.
 - **Accounts:** a card for each account you have set up. Its switch turns the account on or off:
   off keeps the saved sign-in but stops lookups, imports and uploads with it. Open a card to
   change its username or password; **Save** keeps the changes and **Test Sign-In** checks them.
-  **Add...** sets up another integration: choose it from the list, enter its credentials, and
-  **Save** waits for a successful **Test Sign-In** (a service with no sign-in test is saved as
-  **Not tested**). QRZ.com Logbook and LoTW take an account for each log, named by its callsign.
-  Drag a card's handle, or use its menu, to set the order; **Make Default** on QRZ.com or HamQTH
-  sets the account that Look up starts with. **Remove** is at the card's lower right.
+  **Add...** opens a sheet with a card for each service you can set up, grouped as Callsign
+  Lookup, Logbooks and QSL Services, each saying what it can do (Lookup, Upload, Download,
+  Confirmations); type in its search field to narrow them. Choose one, enter its credentials, and
+  **Add Account** waits for a successful **Test Sign-In** (a service with no sign-in test is
+  **Saved**, its tooltip saying the first upload checks it). QRZ.com Logbook and LoTW take an account for each logbook, named by
+  its callsign, so they are always offered. A new account goes to the end of the list.
+  **Drag a card by its heading to set the order**: it lifts off the list and the others make room
+  where it will drop (Control-click the heading to move it up, down or to the top instead).
+  Look up uses the first callbook account (QRZ.com or HamQTH) that is on, marked **Used for
+  lookup**: drag another above it to change that. **Remove** is at the card's lower right.
+  Under each account's name, a pill for each thing ADIF Lint does with it: **Lookup**, **Upload**,
+  **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting** and **Signing** for
+  services that offer them). A pill is green when it is in use (**Used for lookup**), orange when
+  something it needs is missing (Club Log's Upload needs both your Club Log account and the Club
+  Log API key; LoTW's Upload needs TQSL), and faint when the account is off. Hover over one to see
+  where ADIF Lint does it and what is missing.
 - **Editor:** a switch each for checking while typing, syntax colouring, autocomplete, counting
   lengths in characters instead of bytes, and **Check the log when a file opens** (off by
   default: an ADI file's Check Log opens the first time the file is opened). **ADX Files**, on
@@ -2523,18 +2678,33 @@ own; **Back** returns to the list.
 - **Spots:** where the Map's Spots layer gets its spots (see
   [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick Show on the Spots
   row of the Map's Layers card.
-  - **Spothole** (ticked at first): spothole.app's spots every 2 minutes, from POTA, WWFF,
-    GMA and other programs, and the DX clusters and Reverse Beacon Network it reads; SOTA
-    left out. It never sends a login.
-  - **A DX cluster (telnet)**: **Node** is the cluster's `host:port`; the list suggests
-    `dxc.hamserve.uk:7300` (a DXSpider node, G1FEF) and `spothole.app:7300` (Spothole's
-    DXSpider node). **Login** is the callsign to log in with, your callsign from Your
-    Station when empty. **Then send** takes commands to send after logging in, `;` between
-    them; they are the node's own (see its `help`), for example `set/skimmer` for Reverse
-    Beacon Network spots on a DXSpider node. ADIF Lint keeps one connection, reconnects
-    after 15 seconds, then 30, and so on up to 10 minutes, and stops if the node asks for a
-    password (it never logs in with one) or refuses the login. The connection is plain
-    telnet, unencrypted, as DX clusters are.
+  - **Spothole** (on at first; it can be switched off, not removed): spothole.app's spots every
+    2 minutes, from POTA, WWFF, GMA and other programs, and the DX clusters and Reverse Beacon
+    Network it reads; SOTA left out. It never sends a login. **Configure...** chooses what to ask
+    it for: the programs' spots, plain DX spots, or both.
+  - **DX cluster nodes** (none at first: **Add...** → **DX Cluster Node**, as many as you like,
+    each its own connection and card). **Node** is the cluster's `host:port`. The list offers
+    nodes from [NG3K's list](https://www.ng3k.com/Misc/cluster.html) (updated 31 July 2026: "a
+    representative selection of normally reliable and consistent nodes", all logging in with a
+    callsign) and [DXCluster.info's](https://www.dxcluster.info/telnet/index.php) (7 November
+    2026), and nodes' own pages: G1FEF's and G6NHU's (UK, with the RBN), K1TTT, N2WQ, WB3FFV,
+    W3LPL, W4MYA, K4ZR, W9PA, AE5E, NC7J, N6WS, VE4CDX, the Reverse Beacon Network's own
+    (`telnet.reversebeacon.net:7000`), F5LEN, IZ3MEZ and G5GDX; each one's tooltip says its
+    software and what its list says of it. Neither list says whether a node is up. **Name** is
+    what the card calls it (the node's call when empty). **Login** is the callsign to log in
+    with, your callsign from Your Station when empty. **Then send** takes commands to send after
+    logging in, `;` between them; they are the node's own (see its `help`). **Insert Command**
+    adds ones the node's software documents for choosing spots: CC Cluster's `set/skimmer`,
+    `set/noskimmer`, `set/ft8`, `set/noft8`, `set/ft4` and `set/noft4` (from NG3K's list),
+    DXSpider's `set/skimmer`, `accept/rbn`, `reject/rbn`, `enable/ftx`, `disable/ftx` and
+    `set/dxgrid` (its [command reference](https://wiki.dxcluster.org/wiki/DXSpider_User_Command_Reference),
+    edited 17 July 2025). **Leave out skimmer spots** drops the spots a skimmer made (a spotter
+    ending `-#`) whatever the node sends. Each node reconnects after 15 seconds, then 30, and so
+    on up to 10 minutes, and stops if it asks for a password (ADIF Lint never logs in with one)
+    or refuses the login: some nodes take a callsign alone for reading spots and want a password
+    or registration to post them (IZ3MEZ, G5GDX's DXSpider node). New QSO's Spot when logging
+    posts to the first node in the list that is connected. The connections are plain telnet,
+    unencrypted, as DX clusters are. **Remove Node** on its page removes it.
   - **PSKReporter**: reception reports of digital modes from `retrieve.pskreporter.info`,
     asked no more than every 5 minutes, as PSKReporter asks, and at most 1,000 at a time.
     **Reports** chooses which:
@@ -2553,6 +2723,12 @@ own; **Back** returns to the list.
     asks the programs that query it for a contact address (its `appcontact`), and ADIF Lint
     sends one only if you enter it.
   - **Save** applies the changes; the line under it says what each source is doing.
+  - **ClubsOTA** (with its account, or added with **Add...**): its spots of park activations, every
+    minute, without a token; **Configure...** chooses its own spots and the RBN's (at first) or its
+    whole board, which adds POTA's (Spothole has those too). With its account, its switch also
+    offers **Myself, on ClubsOTA** in New QSO's Spot when logging; **Account...** opens the account.
+  - **HRDLog.net On Air** (with its account): its switch offers **My frequency, on HRDLog.net On
+    Air** in Spot when logging. It has nothing to configure; **Account...** opens the account.
 - **IOTA Groups:** **Download** fetches IOTA's list of island groups (`iota-world.org`,
   about 290 KB) for the Map's IOTA overlay; download again to update it. The list is
   © RSGB and IOTA Ltd, who allow downloading it for personal non-commercial use, so it
@@ -2561,8 +2737,20 @@ own; **Back** returns to the list.
   and HamQTH (username and password, for Enrich and the QSO panel's lookup, and HamQTH's also
   for Upload to HamQTH); HRDLog.net (callsign and upload code); LoTW (your LoTW website login,
   for Import); QRZ.com Logbook (API key, one for each log); Club Log (email and Application
-  Password) and Club Log API key; eQSL (username and password); the TQSL certificate password;
-  and World Radio League (API key: Integrations → Developer API → Generate API key). Each card's
+  Password) and Club Log API key; eQSL (username and password); World Radio League (API
+  key: Integrations → Developer API → Generate API key); ClubsOTA (an API token, with the
+  `profile:read`, `spots:write`, `logs:write` and, for Awards, `awards:read` scopes); eQSL.info, a different
+  service from eQSL.cc (an API key; for Awards, with `awards:read` and `certificates:read`); DxQSO (your
+  station token, and a vendor token DxQSO issues to programs: request one from DxQSO support and add it
+  as the **DxQSO vendor token** account); QRZCQ (username and password, for lookups); QRZCQ Logbook
+  (your callsign and the key for QRZCQ's log upload, which can't be tested before an upload);
+  OpenHamClock (the address of the copy you run, such as `http://localhost:3000`, and its
+  write key if it has one); and Wavelog (the address of your Wavelog, without `/index.php`,
+  and a read-write API key from its API page). A card that says **Sign-in only in this version of ADIF Lint** can be
+  set up and tested now; its uploads, downloads or lookups come in a later version. ClubsOTA's
+  site names no operator, and eQSL.info's policies (28 August 2026) say the company behind it is
+  not yet established: each card's **i** says so. A TQSL certificate's passphrase is
+  asked for when a profile chooses the certificate (**Profiles**). Each card's
   **i** says what its credentials are and where to find them. **Save** stores them,
   **Test Sign-In** tries them where the service allows it (for QRZ.com it also shows the XML
   subscription end date; for World Radio League, your membership, daily import allowance and
@@ -2572,6 +2760,10 @@ Where things are kept:
 
 - **Credentials** only in your macOS Keychain, as items named "ADIF Lint: QRZ.com",
   "ADIF Lint: LoTW" and so on; never in a file. A saved password is never shown again.
+- **Accounts** (which services are set up, their order and switches, never a credential) in
+  `ADIFLint-integrations.json` beside `ADIFLint.ini`, a JSON file with a published schema
+  (`data/integrations/accounts.schema.json`). ADIF Lint 1.10 and earlier kept them in
+  `ADIFLint.ini`; they move to the new file, once, the first time it is needed.
 - **Settings** (menu toggles, the QSO panel's fields and lookup, folders, table columns and sort,
   the last time zone and program) in `ADIFLint.ini`, in Nextpad++'s plugin config folder
   (`~/Library/Application Support/Nextpad++/plugins/Config/`). Beside it: station profiles

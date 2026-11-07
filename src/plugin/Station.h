@@ -13,10 +13,17 @@
 namespace station {
 
 std::vector<adif::StationProfile> profiles();  // from ADIFLint-profiles.adi in the config folder
-void cmdStationProfiles();                     // the editor
+// The profiles as Settings' Profiles page edits them: written at once; New QSO and Operating Aids'
+// scripts follow. False when the file could not be written.
+bool saveProfiles(const std::vector<adif::StationProfile> &list);
+std::string profilesFile();  // its path ("" when Nextpad++ gives no config folder)
+void cmdStationProfiles();   // Settings, at its Profiles
 // Station Facts (what Operating Aids' scripts say of your station: name, QTH, rig, antenna, power,
-// licensed, age, weather, club, a line about it) for New QSO's profile, on a sheet over the editor.
+// licensed, age, weather, club, a line about it): Settings' Profiles, at New QSO's profile's facts.
 void cmdStationFacts();
+// The profile whose log `call` is (its STATION_CALLSIGN): New QSO's profile when it has that callsign
+// (or `call` is empty), else the first with it. False when none.
+bool profileForCall(const std::string &call, adif::StationProfile *out);
 void cmdStartActivation();                     // the Start Activation window
 
 // New QSO's Station popup: 0 the log's own fields, 1... the profiles.

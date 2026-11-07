@@ -33,10 +33,14 @@
 
 namespace adif {
 
-enum class UploadService { QRZ, LoTW, ClubLog, EQSL, WRL, HRDLog, HamQTH };
+// New services go at the end: the Upload popup's order and the windows' slots follow these numbers.
+enum class UploadService { QRZ, LoTW, ClubLog, EQSL, WRL, HRDLog, HamQTH, EqslInfo, ClubsOTA, Wavelog, DxQSO, QRZCQ };
+constexpr size_t kUploadServices = 12;
 
-// ADIF has no fields for World Radio League, so its are ADIF Lint's own (APP_ADIFLINT_WRL_...),
-// used as QSO_Upload_Status and its date are.
+// ADIF has no fields for World Radio League, eQSL.info, ClubsOTA, Wavelog, DxQSO or QRZCQ, so theirs are ADIF Lint's
+// own (APP_ADIFLINT_WRL_..., APP_ADIFLINT_EQSLINFO_..., APP_ADIFLINT_CLUBSOTA_..., APP_ADIFLINT_WAVELOG_...,
+// APP_ADIFLINT_DXQSO_..., APP_ADIFLINT_QRZCQ_...), used as
+// QSO_Upload_Status and its date are.
 struct UploadFields {
     const char *status;  // QRZCOM_QSO_UPLOAD_STATUS, LOTW_QSL_SENT, CLUBLOG_QSO_UPLOAD_STATUS, EQSL_QSL_SENT,
                          // APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS, HRDLOG_QSO_UPLOAD_STATUS, HAMQTH_QSO_UPLOAD_STATUS
@@ -146,6 +150,13 @@ struct HrdlogReply {
     std::string message;  // the error's text
 };
 HrdlogReply parseHrdlogReply(std::string_view xml);
+// HRDLog.net On Air (the operator's "HRDLOG.NET Preliminary Specification", revision 4, 12 March 2012, "Send frequency
+// and on-air status", read 2026-11-07): a POST to robot.hrdlog.net/OnAir.aspx of Callsign, Code, App, Frequency (in Hz),
+// Mode and Radio, with Station when the station's callsign differs from Callsign; the reply is
+// <HrdLog xmlns="http://xml.hrdlog.com"><OnAir><insert>OK</insert></OnAir></HrdLog>, or an error as NewEntry's.
+std::string hrdlogOnAirBody(std::string_view callsign, std::string_view code, std::string_view app, long long frequencyHz,
+                            std::string_view mode, std::string_view radio, std::string_view station = {});
+HrdlogReply parseHrdlogOnAirReply(std::string_view xml);
 
 // HamQTH API v2 (www.hamqth.com/developers.php and its OpenAPI document "HamQTH API 2", read
 // 2026-10-26): POST /api/v2/login {"callsign", "password"} gives a token for an hour (401 a wrong

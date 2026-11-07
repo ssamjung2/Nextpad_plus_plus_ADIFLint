@@ -1,6 +1,7 @@
 // ADIF Lint Settings: a persistent category sidebar, searchable settings, and
-// dedicated Station, Editor, Data & Awards, Map, Spot Sources and Application pages.
-// Online-service credentials remain in the macOS Keychain (see Lookup.h).
+// dedicated Station, Profiles, Editor, Accounts, Data, POTA, Map, Spot Sources and Application pages.
+// Accounts and TQSL's password come from the integration catalog and are kept by Integrations.h
+// (ADIFLint-integrations.json, credentials in the macOS Keychain); station profiles by Station.h.
 // AppKit and Foundation only.
 #pragma once
 
@@ -11,9 +12,10 @@
 @property(nonatomic, readonly) NSView *view;  // the category sidebar and the selected settings page
 // The search field: the window's title bar holds it (ADIFLint.mm), and it finds settings and navigates to them.
 @property(nonatomic, readonly) NSSearchField *searchField;
-// A credential was saved or removed for this source.
+// A credential was saved or removed for this source (an ADIFSource, Lookup.h).
 @property(nonatomic, copy) void (^onChanged)(NSInteger source);
-// The accounts' list, its order, their on/off switches or the default for lookup changed; lookupDefaultChanged when the default did.
+// The accounts' list, its order or their on/off switches changed; lookupDefaultChanged when that moved the account Look up
+// uses (the first callbook account that is on).
 @property(nonatomic, copy) void (^onAccountsChanged)(BOOL lookupDefaultChanged);
 
 // The country data section: Update downloads AD1C's newest country file.
@@ -36,7 +38,7 @@
 // and the folder of logs Worked Before searches.
 @property(nonatomic, copy) void (^onStationSave)(NSString *call, NSString *grid);
 @property(nonatomic, copy) void (^onChooseLogsFolder)(void);
-@property(nonatomic, copy) void (^onStationProfiles)(void);  // Station Profiles... pressed
+@property(nonatomic, copy) void (^onStationProfiles)(void);  // Station Profiles... pressed (Your Station may be in a panel of its own)
 - (void)setStationCall:(NSString *)call grid:(NSString *)grid logsFolder:(NSString *)folder;
 - (void)setStationStatus:(NSString *)text ok:(BOOL)ok;
 
@@ -79,7 +81,10 @@
 - (void)returnSection:(NSString *)ident;
 - (void)offerPanel:(NSString *)ident tip:(NSString *)tip;
 @property(nonatomic, copy) void (^onShowSection)(NSString *ident);
-- (void)showSource:(NSInteger)source;  // navigates to that setting and focuses its first field (-3: country data, -4: spots)
+- (void)showSource:(NSInteger)source;
+- (void)showIntegration:(NSString *)integration;  // the account card of a catalog id, as showSource does for a source  // navigates to that setting and focuses its first field (-3: country data, -4: spots)
+// The Profiles page, the profile named opened (nil: the list), at its Station Facts.
+- (void)showProfile:(NSString *)name facts:(BOOL)facts;
 - (void)openGroup:(NSString *)ident;   // navigates to the category containing "settings.station", "settings.accounts"...
 - (void)refresh;                       // reload what is saved
 

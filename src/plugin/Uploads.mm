@@ -12,6 +12,7 @@
 #include "adif_spec.h"
 #include "adif_tools.h"
 #include "adif_qsl.h"
+#include "adif_services.h"
 #include "adif_upload.h"
 
 #include <sys/stat.h>
@@ -28,7 +29,7 @@ using namespace adifhost;
 
 namespace {
 
-const size_t kServices = 7;
+const size_t kServices = adif::kUploadServices;
 // How long TQSL may take to sign and upload (ADIFLINT_TEST_TQSL_SECONDS overrides it for tests).
 double tqslSeconds() {
     const char *t = getenv("ADIFLINT_TEST_TQSL_SECONDS");
@@ -43,6 +44,8 @@ struct Upload {
     ADIFToolWindow *w = nil;
     NSTextField *account = nil, *callsign = nil, *nickname = nil, *tqsl = nil;
     NSComboBox *location = nil, *certificate = nil;
+    NSPopUpButton *station = nil;  // Wavelog: the station location QSOs go to (its station_id as representedObject)
+    bool stationsAsked = false;
     std::string locationFor;  // LoTW: the profile (lastLocationKey) the Station Location and certificate were offered for
     NSButton *includeDone = nil, *selectionOnly = nil, *upload = nil, *stop = nil;
     intptr_t buffer = 0;
@@ -59,6 +62,9 @@ struct Upload {
         bool ok = false;
     };
     std::vector<Sent> sent;
+    // eQSL.info: what its imports counted (imported, skipped as duplicates, invalid), and the QSOs left unmarked.
+    long long imported = 0, duplicates = 0, invalid = 0, unmarked = 0;
+    std::string lockedUntil;  // ClubsOTA: when the first log sent stops being changeable (mutable_until)
     size_t next = 0, inFlight = 0;
     unsigned run = 0;  // which upload an answer belongs to
     std::string fatal;
@@ -229,9 +235,44 @@ NSString *accountLine(adif::UploadService s) {
         case adif::UploadService::WRL:
             return saved(ADIFSourceWRL) ? T(@"World Radio League API key saved in your Keychain; QSOs go to your default logbook")
                                         : T(@"No World Radio League API key yet: add it in Settings.");
+        case adif::UploadService::EqslInfo:
+            return ADIFIntegrationAccount("eqsl-info") ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)")
+                                                       : T(@"No eQSL.info API key yet: add it in Settings.");
+        case adif::UploadService::ClubsOTA:
+            return ADIFIntegrationAccount("clubsota") ? T(@"ClubsOTA token saved in your Keychain")
+                                                      : T(@"No ClubsOTA token yet: add it in Settings.");
+        case adif::UploadService::Wavelog:
+            if (NSString *server = ADIFIntegrationAccount("wavelog"))
+                return TF(@"Wavelog at {address} (API key in your Keychain)", @{@"address" : server});
+            return T(@"No Wavelog server yet: add it in Settings.");
+        case adif::UploadService::DxQSO:
+            if (!ADIFIntegrationAccount("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
+            if (!ADIFIntegrationAccount("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
+            return T(@"DxQSO station and vendor tokens saved in your Keychain");
+        case adif::UploadService::QRZCQ:
+            if (NSString *call = ADIFIntegrationAccount("qrzcq-log")) return TF(@"{call} (QRZCQ logbook key in your Keychain)", @{@"call" : call});
+            return T(@"No QRZCQ logbook key yet: add it in Settings.");
         case adif::UploadService::LoTW: return @"";
     }
     return @"";
+}
+
+// The Settings card of a service's account.
+void openAccountSettings(adif::UploadService s) {
+    switch (s) {
+        case adif::UploadService::QRZ: openSettings(ADIFSourceQRZLogbook); break;
+        case adif::UploadService::LoTW: openSettings(ADIFSourceLoTW); break;
+        case adif::UploadService::ClubLog: openSettings(ADIFSourceClubLog); break;
+        case adif::UploadService::EQSL: openSettings(ADIFSourceEQSL); break;
+        case adif::UploadService::WRL: openSettings(ADIFSourceWRL); break;
+        case adif::UploadService::HRDLog: openSettings(ADIFSourceHRDLog); break;
+        case adif::UploadService::HamQTH: openSettings(ADIFSourceHamQTH); break;
+        case adif::UploadService::EqslInfo: openAccount("eqsl-info"); break;
+        case adif::UploadService::ClubsOTA: openAccount("clubsota"); break;
+        case adif::UploadService::Wavelog: openAccount("wavelog"); break;
+        case adif::UploadService::DxQSO: openAccount(ADIFIntegrationAccount("dxqso") ? "dxqso-vendor" : "dxqso"); break;
+        case adif::UploadService::QRZCQ: openAccount("qrzcq-log"); break;
+    }
 }
 
 // "Upload N QSOs" for the ticked rows that can be sent; returns N.
@@ -249,6 +290,7 @@ void setRunning(Upload &u, bool running) {
     u.upload.enabled = !running;
     u.stop.enabled = running;
     for (NSControl *c in @[ u.includeDone, u.selectionOnly ]) c.enabled = !running;
+    if (u.station && u.station.selectedItem.representedObject) u.station.enabled = !running;
 }
 
 // Fill the table with what would be sent.
@@ -441,6 +483,281 @@ void sendNext(Upload &u);
 
 void recordResult(Upload &u, size_t i, bool ok, const std::string &text, int severity);
 
+// Wavelog: its station locations in the popup, the one chosen before (else its active one) selected.
+void loadWavelogStations(Upload &u) {
+    Upload *pu = &u;
+    u.stationsAsked = true;
+    [u.station removeAllItems];
+    [u.station addItemWithTitle:T(@"Asking Wavelog...")];
+    u.station.enabled = NO;
+    ADIFWavelogStations(agent(), ^(NSArray<NSDictionary *> *stations, NSString *error) {
+        [pu->station removeAllItems];
+        if (error || !stations.count) {
+            [pu->station addItemWithTitle:error ? T(@"None: see below") : T(@"None in Wavelog")];
+            pu->station.enabled = NO;
+            if (error) [pu->w setStatus:error severity:2];
+            return;
+        }
+        std::string saved = setting("wavelogStation");
+        NSMenuItem *chosen = nil, *active = nil;
+        for (NSDictionary *s in stations) {
+            NSString *sid = [NSString stringWithFormat:@"%@", s[@"station_id"]];
+            NSString *name = [s[@"station_profile_name"] isKindOfClass:NSString.class] ? s[@"station_profile_name"] : sid;
+            NSString *call = [s[@"station_callsign"] isKindOfClass:NSString.class] ? s[@"station_callsign"] : @"";
+            [pu->station addItemWithTitle:call.length ? [NSString stringWithFormat:@"%@ (%@)", name, call] : name];
+            NSMenuItem *mi = pu->station.lastItem;
+            mi.representedObject = sid;
+            if (ADIFStd(sid) == saved) chosen = mi;
+            if (!active && [[NSString stringWithFormat:@"%@", s[@"station_active"]] isEqualToString:@"1"]) active = mi;
+        }
+        if (chosen ?: active) [pu->station selectItem:chosen ?: active];
+        pu->station.enabled = !pu->running;
+    });
+}
+
+// Wavelog: one QSO. A duplicate (Wavelog skips it) counts as sent: Wavelog has it.
+void wavelogSend(Upload &u, size_t i, void (^later)(void)) {
+    Upload *pu = &u;
+    NSString *station = u.station.selectedItem.representedObject ?: @"";
+    ADIFWavelogQso(agent(), station, ADIFString(u.sent[i].adi), ^(NSInteger status, NSString *reply, NSString *error) {
+        adif::services::WavelogReply r = adif::services::parseWavelogReply(ADIFStd(reply));
+        if (error) {
+            recordResult(*pu, i, false, trf("not sent: {why}", {{"why", ADIFStd(error)}}), 2);
+            pu->fatal = trf("Stopped: {why}.", {{"why", "Wavelog: " + ADIFStd(error)}});
+        } else if (status >= 200 && status < 300 && r.created) {
+            recordResult(*pu, i, true, tr("uploaded"), 3);
+        } else if (r.duplicate) {
+            recordResult(*pu, i, true, tr("already in Wavelog"), 3);
+        } else if (status == 401 || status == 403) {
+            recordResult(*pu, i, false, tr("refused"), 2);
+            pu->fatal = status == 403 ? tr("Wavelog: the API key is read-only; uploading needs a read-write key.")
+                                      : trf("Wavelog refused the upload: {why}. Check the API key, and that the station location is yours.",
+                                            {{"why", r.reason.empty() ? std::string("wrong key") : r.reason}});
+        } else {
+            recordResult(*pu, i, false, trf("rejected: {why}", {{"why", r.message.empty() ? "HTTP " + std::to_string(status) : r.message}}), 2);
+        }
+        later();
+    });
+}
+
+// eQSL.info: the QSOs in imports of up to kEqslInfoBatch, one after another (it takes 120 requests a minute). Its reply
+// counts them (parsed, imported, skipped_duplicates, invalid) without naming them, so a batch's QSOs are marked only
+// when none of them was invalid.
+void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
+    Upload *pu = &u;
+    unsigned run = u.run;
+    if (u.cancelled || !u.fatal.empty() || from >= u.sent.size()) {
+        size_t ok = 0;
+        for (const Upload::Sent &s : u.sent) ok += s.ok;
+        std::string summary =
+            u.fatal.empty()
+                ? (u.cancelled ? tr("Stopped.") + " " : "") +
+                      trf("eQSL.info imported {n} and skipped {d} it already had.", {{"n", std::to_string(u.imported)}, {"d", std::to_string(u.duplicates)}})
+                : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
+        if (u.invalid)
+            summary += " " + trf("It found {n} invalid: the {qsos} sent with them were not marked, since eQSL.info doesn't say which.",
+                                 {{"n", std::to_string(u.invalid)}, {"qsos", plural((size_t)u.unmarked, "QSO")}});
+        finish(u, summary, !u.fatal.empty() ? 2 : u.invalid || u.cancelled ? 1 : 3);
+        return;
+    }
+    size_t to = std::min(u.sent.size(), from + adif::services::kEqslInfoBatch);
+    std::string file = header;
+    for (size_t i = from; i < to; ++i) file += u.sent[i].adi + "\n";
+    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to eQSL.info...",
+                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+             severity:-1];
+    ADIFEqslInfoImport(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+        if (pu->run != run) return;
+        adif::services::EqslInfoReply e = adif::services::parseEqslInfoReply(ADIFStd(reply));
+        if (error || status < 200 || status >= 300 || !e.ok) {
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
+            pu->fatal = error ? "eQSL.info: " + ADIFStd(error) + "."
+                        : status == 401 ? tr("eQSL.info didn't accept the API key: check it in Settings.")
+                        : status == 403 ? tr("eQSL.info: the API key lacks the qso:write scope uploading needs.")
+                        : status == 429 ? tr("eQSL.info: too many requests (it takes 120 a minute). Upload again in a minute.")
+                                        : trf("eQSL.info refused the import: {why}.",
+                                              {{"why", e.message.empty() || e.message == "not an eQSL.info reply" ? "HTTP " + std::to_string(status) : e.message}});
+            eqslInfoBatch(*pu, header, to);
+            return;
+        }
+        bool all = e.invalid <= 0;
+        for (size_t i = from; i < to; ++i) recordResult(*pu, i, all, all ? tr("in eQSL.info") : tr("see below"), all ? 3 : 1);
+        pu->imported += std::max(0LL, e.imported);
+        pu->duplicates += std::max(0LL, e.skippedDuplicates);
+        if (!all) {
+            pu->invalid += e.invalid;
+            pu->unmarked += (long long)(to - from);
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (pu->run == run) eqslInfoBatch(*pu, header, to);
+        });
+    });
+}
+
+// ClubsOTA: one activation log per park (adif::services::clubsotaParkLogs), one after another. A QSO is marked when
+// every log it went in was taken without parse errors (ClubsOTA counts them without naming the QSOs).
+void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog>> logs, std::string header, size_t k,
+                  std::shared_ptr<std::map<int, int>> taken) {
+    Upload *pu = &u;
+    unsigned run = u.run;
+    if (u.cancelled || !u.fatal.empty() || k >= logs->size()) {
+        std::map<int, int> need;
+        for (const adif::services::ParkLog &l : *logs)
+            for (int g : l.groups) ++need[g];
+        size_t ok = 0;
+        for (size_t i = 0; i < u.sent.size(); ++i) {
+            int g = u.sent[i].group;
+            bool all = need[g] > 0 && (*taken)[g] == need[g];
+            if (all) ++ok;
+            recordResult(u, i, all, all ? tr("in ClubsOTA") : u.sent[i].ok ? tr("see below") : tr("not sent"), all ? 3 : u.fatal.empty() ? 1 : 2);
+        }
+        std::string summary = u.fatal.empty()
+                                  ? (u.cancelled ? tr("Stopped.") + " " : "") +
+                                        trf("Sent {logs} to ClubsOTA ({qsos} taken).", {{"logs", plural(std::min(k, logs->size()), "park log")}, {"qsos", plural(ok, "QSO")}})
+                                  : u.fatal + " " + trf("Sent {n} before that.", {{"n", plural(k, "park log")}});
+        if (!u.lockedUntil.empty())
+            summary += " " + trf("Each can be withdrawn or replaced on clubsota.app until it locks ({date} for the first).", {{"date", u.lockedUntil}});
+        finish(u, summary, !u.fatal.empty() ? 2 : ok == u.sent.size() ? 3 : 1);
+        return;
+    }
+    const adif::services::ParkLog &log = (*logs)[k];
+    std::string file = header;
+    for (int g : log.groups)
+        for (const Upload::Sent &s : u.sent)
+            if (s.group == g) file += s.adi + "\n";
+    std::string park = log.park;
+    std::vector<int> groups = log.groups;
+    [u.w setStatus:ADIFString(trf("Sending the log for {park} ({qsos}) to ClubsOTA...", {{"park", park}, {"qsos", plural(groups.size(), "QSO")}}))
+             severity:-1];
+    ADIFClubsotaLog(agent(), ADIFString(adif::services::clubsotaLogJson(file, park)), ^(NSInteger status, NSString *reply, NSString *error) {
+        if (pu->run != run) return;
+        adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(reply));
+        if (error || status < 200 || status >= 300 || !r.ok) {
+            pu->fatal = error ? "ClubsOTA: " + ADIFStd(error) + "."
+                        : status == 401 ? tr("ClubsOTA didn't accept the token: it is wrong, expired or revoked.")
+                        : status == 403 ? tr("ClubsOTA: the token lacks the logs:write scope uploading needs.")
+                                        : trf("ClubsOTA refused the log for {park}: {why}.",
+                                              {{"park", park}, {"why", r.error.empty() ? "HTTP " + std::to_string(status) : r.error}});
+        } else if (r.parseErrors > 0) {
+            for (int g : groups)
+                for (Upload::Sent &s : pu->sent)
+                    if (s.group == g) s.ok = true;  // sent, not all taken: "see below"
+            pu->fatal.clear();
+            [pu->w setStatus:ADIFString(trf("ClubsOTA found {n} problems in the log for {park}: see it on clubsota.app.",
+                                            {{"n", std::to_string(r.parseErrors)}, {"park", park}}))
+                     severity:1];
+        } else {
+            for (int g : groups) ++(*taken)[g];
+            if (pu->lockedUntil.empty()) pu->lockedUntil = r.mutableUntil;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (pu->run == run) clubsotaLogs(*pu, logs, header, k + 1, taken);
+        });
+    });
+}
+
+// DxQSO: the QSOs in uploads of up to kDxqsoBatch, one after another. Its reply lists a result for each QSO (inserted,
+// updated: it had it, or rejected), matched to the QSOs sent by call, date, time and band; when it lists none, a
+// batch is marked only when its counts say every QSO was taken.
+void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
+    Upload *pu = &u;
+    unsigned run = u.run;
+    if (u.cancelled || !u.fatal.empty() || from >= u.sent.size()) {
+        size_t ok = 0, rejected = 0;
+        for (const Upload::Sent &s : u.sent) ok += s.ok;
+        rejected = (size_t)u.invalid;
+        std::string summary =
+            u.fatal.empty()
+                ? (u.cancelled ? tr("Stopped.") + " " : "") +
+                      trf("DxQSO added {n} and updated {d} it already had.", {{"n", std::to_string(u.imported)}, {"d", std::to_string(u.duplicates)}})
+                : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
+        if (rejected) summary += " " + trf("It rejected {n}: see the list.", {{"n", std::to_string(rejected)}});
+        if (u.unmarked)
+            summary += " " + trf("{qsos} were not marked, since DxQSO's reply didn't say what became of them.", {{"qsos", plural((size_t)u.unmarked, "QSO")}});
+        finish(u, summary, !u.fatal.empty() ? 2 : rejected || u.unmarked || u.cancelled ? 1 : 3);
+        return;
+    }
+    size_t to = std::min(u.sent.size(), from + adif::services::kDxqsoBatch);
+    std::string file = header;
+    for (size_t i = from; i < to; ++i) file += u.sent[i].adi + "\n";
+    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to DxQSO...",
+                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+             severity:-1];
+    ADIFDxqsoUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+        if (pu->run != run) return;
+        adif::services::DxqsoReply r = adif::services::parseDxqsoReply(ADIFStd(reply), (long)status);
+        if (error || !r.ok) {
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
+            pu->fatal = error ? "DxQSO: " + ADIFStd(error) + "."
+                        : status == 401 || status == 403
+                            ? trf("DxQSO refused the tokens (HTTP {n}): check your station token, and the vendor token DxQSO gave you.", {{"n", std::to_string(status)}})
+                            : trf("DxQSO refused the upload: {why}.", {{"why", r.message}});
+            dxqsoBatch(*pu, header, to);
+            return;
+        }
+        if (!r.results.empty()) {
+            for (size_t i = from; i < to; ++i) {
+                const Upload::Sent &s = pu->sent[i];
+                std::string band = s.row < pu->items.size() ? pu->items[s.row].band : std::string();
+                const adif::services::DxqsoResult *x = adif::services::findDxqsoResult(r, s.call, s.date, s.time, band);
+                if (!x) {
+                    recordResult(*pu, i, false, tr("not in DxQSO's reply"), 1);
+                    ++pu->unmarked;
+                } else if (adif::equalsNoCase(x->action, "rejected")) {
+                    recordResult(*pu, i, false, tr("rejected"), 2);
+                    ++pu->invalid;
+                } else {
+                    bool had = adif::equalsNoCase(x->action, "updated");
+                    recordResult(*pu, i, true, had ? tr("already in DxQSO (updated)") : tr("uploaded"), 3);
+                    ++(had ? pu->duplicates : pu->imported);
+                }
+            }
+        } else {
+            long long n = (long long)(to - from);
+            bool all = r.rejected <= 0 && r.inserted >= 0 && r.inserted + std::max(0LL, r.updated) >= n;
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, all, all ? tr("in DxQSO") : tr("see below"), all ? 3 : 1);
+            pu->imported += std::max(0LL, r.inserted);
+            pu->duplicates += std::max(0LL, r.updated);
+            pu->invalid += std::max(0LL, r.rejected);
+            if (!all) pu->unmarked += n;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (pu->run == run) dxqsoBatch(*pu, header, to);
+        });
+    });
+}
+
+// QRZCQ (alpha): the ticked QSOs as one file, at most once a minute as it asks. Its reply only says the file was queued
+// (DATA_QUEUED); what QRZCQ then makes of each QSO isn't reported, so the QSOs are marked as sent to it.
+void qrzcqSend(Upload &u, const std::string &file) {
+    Upload *pu = &u;
+    unsigned run = u.run;
+    long long now = (long long)time(nullptr), last = std::atoll(setting("qrzcqLastUpload").c_str());
+    if (last > 0 && last <= now && now - last < adif::services::kQrzcqUploadEvery) {
+        setRunning(u, false);
+        [u.w setStatus:ADIFString(trf("QRZCQ asks for no more than one upload a minute: upload again in {n} seconds.",
+                                      {{"n", std::to_string(adif::services::kQrzcqUploadEvery - (now - last))}}))
+                 severity:1];
+        return;
+    }
+    setSetting("qrzcqLastUpload", std::to_string(now));
+    [u.w setStatus:ADIFString(trf("Sending {qsos} to QRZCQ...", {{"qsos", plural(u.sent.size(), "QSO")}})) severity:-1];
+    ADIFQrzcqLogUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+        if (pu->run != run) return;
+        adif::services::QrzcqReply r = adif::services::parseQrzcqReply(ADIFStd(reply));
+        bool ok = !error && status >= 200 && status < 300 && r.ok;
+        for (size_t i = 0; i < pu->sent.size(); ++i) recordResult(*pu, i, ok, ok ? tr("queued") : tr("not sent"), ok ? 3 : 2);
+        std::string summary =
+            ok ? trf("QRZCQ queued the {qsos} ({message}); it doesn't say QSO by QSO what it took.",
+                     {{"qsos", plural(pu->sent.size(), "QSO")}, {"message", r.message}})
+               : error ? "QRZCQ: " + ADIFStd(error) + "."
+               : adif::equalsNoCase(r.message, "AUTH_REQUIRED") || adif::equalsNoCase(r.message, "AUTH_FAILED")
+                   ? trf("QRZCQ didn't accept the callsign and logbook key ({message}): check them in Settings.", {{"message", r.message}})
+                   : trf("QRZCQ refused the upload: {why}.", {{"why", r.message.empty() ? "HTTP " + std::to_string(status) : r.message}});
+        finish(*pu, summary, ok ? 3 : 2);
+    });
+}
+
 // World Radio League: ask how the import goes every few seconds (honouring Retry-After) until it
 // is finished, Stop is pressed, or a quarter of an hour has passed.
 void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime started) {
@@ -600,6 +917,8 @@ void sendNext(Upload &u) {
         hrdlogSend(u, i, u.sent[i].replace, later);
     } else if (u.service == adif::UploadService::HamQTH) {
         hamqthSend(u, i, u.sent[i].replace, later);
+    } else if (u.service == adif::UploadService::Wavelog) {
+        wavelogSend(u, i, later);
     } else {
         std::string file = u.sent[i].adi;
         ADIFEqslUpload(agent(), ADIFString(file), @"adiflint.adi", ^(NSString *reply, NSString *error) {
@@ -641,6 +960,8 @@ void startUpload(Upload &u) {
         ++u.run;
         u.fatal.clear();
         u.cancelled = false;
+        u.imported = u.duplicates = u.invalid = u.unmarked = 0;
+        u.lockedUntil.clear();
         std::string nick = u.nickname ? ADIFStd(u.nickname.stringValue) : std::string();
         if (u.nickname) setSetting("eqslNickname", nick);
         std::string header = adif::uploadFile(text, r.model, {}, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
@@ -684,6 +1005,32 @@ void startUpload(Upload &u) {
             case adif::UploadService::EQSL:
             case adif::UploadService::HRDLog:
             case adif::UploadService::HamQTH: sendNext(u); break;
+            case adif::UploadService::Wavelog: {
+                NSString *station = u.station.selectedItem.representedObject;
+                if (!station.length) {
+                    setRunning(u, false);
+                    [u.w setStatus:@"Choose the Wavelog station location to add the QSOs to (Refresh asks Wavelog for them)." severity:2];
+                    return;
+                }
+                setSetting("wavelogStation", ADIFStd(station));
+                sendNext(u);
+                break;
+            }
+            case adif::UploadService::EqslInfo:
+                eqslInfoBatch(u, adif::uploadFile(text, r.model, {}, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S")), 0);
+                break;
+            case adif::UploadService::DxQSO:
+                dxqsoBatch(u, adif::uploadFile(text, r.model, {}, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S")), 0);
+                break;
+            case adif::UploadService::QRZCQ:
+                qrzcqSend(u, adif::uploadFile(text, r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S")));
+                break;
+            case adif::UploadService::ClubsOTA: {
+                auto logs = std::make_shared<std::vector<adif::services::ParkLog>>(adif::services::clubsotaParkLogs(text, r.model, groups));
+                clubsotaLogs(u, logs, adif::uploadFile(text, r.model, {}, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S")), 0,
+                             std::make_shared<std::map<int, int>>());
+                break;
+            }
             case adif::UploadService::ClubLog: {
                 std::string call = ADIFStd(u.callsign.stringValue);
                 for (char &c : call) c = (char)std::toupper((unsigned char)c);
@@ -783,7 +1130,8 @@ void startUpload(Upload &u) {
                 NSMutableArray *args = [@[ @"-x", @"-d", @"-u", @"-a", @"compliant", @"-l", ADIFString(loc) ] mutableCopy];
                 // -c: sign with this callsign's certificate (and the location's DXCC entity) in place of the location's callsign.
                 if (!call.empty()) [args addObjectsFromArray:@[ @"-c", ADIFString(call) ]];
-                // TQSL's documented -p: the certificate's own passphrase (Station Profiles), else the one in Settings.
+                // TQSL's documented -p: the certificate's own passphrase (asked for when a profile chose it), else the one TQSL
+                // password Settings kept before certificates had their own, for a certificate not chosen again since.
                 std::string signer = call;
                 if (signer.empty())
                     for (const adif::TqslLocation &l : tqslStationData())
@@ -828,15 +1176,37 @@ void openUpload(adif::UploadService s) {
             u.account = ADIFLabel(@"");
             u.account.lineBreakMode = NSLineBreakByTruncatingTail;
             NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
-            ADIFOnAction(settings, ^{
-                openSettings(s == adif::UploadService::QRZ       ? ADIFSourceQRZLogbook
-                             : s == adif::UploadService::ClubLog ? ADIFSourceClubLog
-                             : s == adif::UploadService::WRL     ? ADIFSourceWRL
-                             : s == adif::UploadService::HRDLog  ? ADIFSourceHRDLog
-                             : s == adif::UploadService::HamQTH  ? ADIFSourceHamQTH
-                                                                 : ADIFSourceEQSL);
-            });
+            ADIFOnAction(settings, ^{ openAccountSettings(s); });
             [w addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
+        }
+        if (s == adif::UploadService::ClubsOTA) {
+            NSTextField *note = ADIFLabel(@"Only QSOs from parks you activated are listed. Each park's QSOs go as one log; "
+                                          @"clubsota.app lets you withdraw or replace a log for 30 days, then locks it.");
+            note.textColor = NSColor.secondaryLabelColor;
+            [w addOptionRow:@[ note ]];
+        }
+        if (s == adif::UploadService::Wavelog) {
+            u.station = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+            u.station.identifier = @"wavelog.station";
+            u.station.toolTip = T(@"The station location in your Wavelog the QSOs are added to");
+            ADIFOnAction(u.station, ^{ setSetting("wavelogStation", ADIFStd(pu->station.selectedItem.representedObject ?: @"")); });
+            [w addOptionRow:@[ ADIFLabel(@"Station location:"), u.station ]];
+        }
+        if (s == adif::UploadService::QRZCQ) {
+            NSTextField *note = ADIFLabel(@"QRZCQ calls this upload alpha (\"use at your own risk\") and asks for no more than one upload "
+                                          @"a minute. It queues the file and doesn't say what it took, QSO by QSO.");
+            note.textColor = NSColor.secondaryLabelColor;
+            [w addOptionRow:@[ note ]];
+        }
+        if (s == adif::UploadService::DxQSO) {
+            NSTextField *note = ADIFLabel(@"DxQSO may pass the QSOs on to LoTW and QRZ.com Logbook, as your DxQSO settings say.");
+            note.textColor = NSColor.secondaryLabelColor;
+            [w addOptionRow:@[ note ]];
+        }
+        if (s == adif::UploadService::EqslInfo) {
+            NSTextField *note = ADIFLabel(@"eQSL.info is a different service from eQSL.cc: QSOs sent here don't reach eQSL.cc.");
+            note.textColor = NSColor.secondaryLabelColor;
+            [w addOptionRow:@[ note ]];
         }
         if (s == adif::UploadService::ClubLog) {
             u.callsign = ADIFTextField(@"e.g. K1ABC", 120);
@@ -895,7 +1265,10 @@ void openUpload(adif::UploadService s) {
                                                   {"status", "Status", 140}, {"result", "Result", 250}}
             checkboxes:YES
               sortable:NO];
-        [w addButton:@"Refresh" trailing:NO action:^{ plan(*pu); }];
+        [w addButton:@"Refresh" trailing:NO action:^{
+            if (pu->station) loadWavelogStations(*pu);
+            plan(*pu);
+        }];
         [w addButton:@"Tick All" trailing:NO action:^{ [pu->w setAllTicked:YES]; }];
         [w addButton:@"Untick All" trailing:NO action:^{ [pu->w setAllTicked:NO]; }];
         [w addButton:@"Copy ADIF" trailing:NO action:^{
@@ -939,6 +1312,7 @@ void openUpload(adif::UploadService s) {
         }
         u.callsign.stringValue = ADIFString(call);
     }
+    if (u.station && !u.stationsAsked && !u.running) loadWavelogStations(u);
     if (!u.running) plan(u);
     [u.w show];
 }
@@ -951,9 +1325,10 @@ struct QslSync {
 } qsl;
 
 // Rows in the families' popup order; the label as the Upload popup names it.
-const adif::UploadService kSyncOrder[] = {adif::UploadService::QRZ, adif::UploadService::LoTW, adif::UploadService::ClubLog,
-                                          adif::UploadService::EQSL, adif::UploadService::WRL, adif::UploadService::HRDLog,
-                                          adif::UploadService::HamQTH};
+const adif::UploadService kSyncOrder[] = {adif::UploadService::QRZ,      adif::UploadService::LoTW,     adif::UploadService::ClubLog,
+                                          adif::UploadService::EQSL,     adif::UploadService::WRL,      adif::UploadService::HRDLog,
+                                          adif::UploadService::HamQTH,   adif::UploadService::EqslInfo, adif::UploadService::ClubsOTA,
+                                          adif::UploadService::Wavelog,  adif::UploadService::DxQSO,    adif::UploadService::QRZCQ};
 const char *syncLabel(adif::UploadService s) {
     switch (s) {
         case adif::UploadService::QRZ: return "QRZ.com Logbook";
@@ -963,6 +1338,11 @@ const char *syncLabel(adif::UploadService s) {
         case adif::UploadService::WRL: return "World Radio League";
         case adif::UploadService::HRDLog: return "HRDLog.net";
         case adif::UploadService::HamQTH: return "HamQTH";
+        case adif::UploadService::EqslInfo: return "eQSL.info";
+        case adif::UploadService::ClubsOTA: return "ClubsOTA";
+        case adif::UploadService::Wavelog: return "Wavelog";
+        case adif::UploadService::DxQSO: return "DxQSO";
+        case adif::UploadService::QRZCQ: return "QRZCQ";
     }
     return "";
 }
@@ -970,8 +1350,19 @@ const char *syncLabel(adif::UploadService s) {
 bool noConfirmations(adif::UploadService s) {
     return s != adif::UploadService::QRZ && s != adif::UploadService::LoTW && s != adif::UploadService::EQSL;
 }
+// Services ADIF Lint downloads from: the three with confirmations, and eQSL.info's and DxQSO's QSOs.
+bool hasDownload(adif::UploadService s) {
+    return !noConfirmations(s) || s == adif::UploadService::EqslInfo || s == adif::UploadService::DxQSO;
+}
 const char *downloadKey(adif::UploadService s) {
-    return s == adif::UploadService::QRZ ? "lastDownloadQRZ" : s == adif::UploadService::LoTW ? "lastDownloadLoTW" : s == adif::UploadService::EQSL ? "lastDownloadEQSL" : "";
+    switch (s) {
+        case adif::UploadService::QRZ: return "lastDownloadQRZ";
+        case adif::UploadService::LoTW: return "lastDownloadLoTW";
+        case adif::UploadService::EQSL: return "lastDownloadEQSL";
+        case adif::UploadService::EqslInfo: return "lastDownloadEqslInfo";
+        case adif::UploadService::DxQSO: return "lastDownloadDxqso";
+        default: return "";
+    }
 }
 
 adif::UploadService syncSelected() {
@@ -984,7 +1375,7 @@ void syncButtons() {
     std::vector<NSInteger> sel = [qsl.w selectedRows];
     bool any = !sel.empty();
     qsl.upload.enabled = any;
-    qsl.download.enabled = any && !noConfirmations(syncSelected());
+    qsl.download.enabled = any && hasDownload(syncSelected());
 }
 
 void syncRefresh() {
@@ -1007,7 +1398,7 @@ void syncRefresh() {
                             sum.modified ? std::to_string(sum.modified) : "", std::to_string(sum.uploaded),
                             sum.problems ? std::to_string(sum.problems) : "",
                             noConfirmations(s) ? "—" : std::to_string(sum.confirmed), adif::displayDate(sum.lastUpload),
-                            noConfirmations(s) ? "—" : last.empty() ? tr("never") : last});
+                            !hasDownload(s) ? "—" : last.empty() ? tr("never") : last});
             sev.push_back(!hasAccount ? 0 : sum.toUpload ? 1 : 3);
             keys.push_back(syncLabel(s));
             if (sum.toUpload)
@@ -1017,8 +1408,8 @@ void syncRefresh() {
         std::string st = !adif::recordCount(r.model) ? tr("This document has no ADIF records.")
                          : waiting.empty()           ? tr("Everything is uploaded.")
                                                      : trf("QSOs waiting: {list}.", {{"list", waiting}});
-        st += " " + tr("Select a service, then Upload... (it lists what would be sent first) or Download Confirmations... (it lists what would "
-                       "change first). Only LoTW, QRZ.com Logbook and eQSL have confirmations to download.");
+        st += " " + tr("Select a service, then Upload... (it lists what would be sent first) or Download... (it lists what would "
+                       "change first). LoTW, QRZ.com Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.");
         [qsl.w setStatus:ADIFString(st) severity:-1];
         syncButtons();
     } catch (...) {
@@ -1035,10 +1426,9 @@ void syncOpen(bool download) {
         case adif::UploadService::QRZ: imports::cmdImportQrzLogbook(); break;
         case adif::UploadService::LoTW: imports::cmdImportLotw(); break;
         case adif::UploadService::EQSL: imports::cmdImportEqsl(); break;
-        case adif::UploadService::ClubLog:
-        case adif::UploadService::WRL:
-        case adif::UploadService::HRDLog:
-        case adif::UploadService::HamQTH: break;
+        case adif::UploadService::EqslInfo: imports::cmdImportEqslInfo(); break;
+        case adif::UploadService::DxQSO: imports::cmdImportDxqso(); break;
+        default: break;
     }
 }
 
@@ -1054,6 +1444,12 @@ std::string tqslFolder() {
 
 std::string tqslApplication() { return tqslPath(); }
 
+std::vector<std::string> tqslLocationNames() {
+    std::vector<std::string> out;
+    for (const adif::TqslLocation &l : tqslStationData()) out.push_back(l.name);
+    return out;
+}
+
 void cmdUploadQrz() { openUpload(adif::UploadService::QRZ); }
 void cmdUploadLotw() { openUpload(adif::UploadService::LoTW); }
 void cmdUploadClubLog() { openUpload(adif::UploadService::ClubLog); }
@@ -1061,6 +1457,11 @@ void cmdUploadEqsl() { openUpload(adif::UploadService::EQSL); }
 void cmdUploadWrl() { openUpload(adif::UploadService::WRL); }
 void cmdUploadHrdlog() { openUpload(adif::UploadService::HRDLog); }
 void cmdUploadHamqth() { openUpload(adif::UploadService::HamQTH); }
+void cmdUploadEqslInfo() { openUpload(adif::UploadService::EqslInfo); }
+void cmdUploadClubsota() { openUpload(adif::UploadService::ClubsOTA); }
+void cmdUploadWavelog() { openUpload(adif::UploadService::Wavelog); }
+void cmdUploadDxqso() { openUpload(adif::UploadService::DxQSO); }
+void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
 void cmdQslSync() {
     if (!qsl.w) {
@@ -1074,17 +1475,9 @@ void cmdQslSync() {
               sortable:NO];
         w.onSelectionChanged = ^{ syncButtons(); };
         w.onActivateRow = ^(NSInteger) { syncOpen(false); };
-        qsl.download = [w addButton:@"Download Confirmations..." trailing:NO action:^{ syncOpen(true); }];
-        [w addButton:@"Settings..." trailing:NO action:^{
-            adif::UploadService s = syncSelected();
-            openSettings(s == adif::UploadService::QRZ       ? ADIFSourceQRZLogbook
-                         : s == adif::UploadService::ClubLog ? ADIFSourceClubLog
-                         : s == adif::UploadService::EQSL    ? ADIFSourceEQSL
-                         : s == adif::UploadService::WRL     ? ADIFSourceWRL
-                         : s == adif::UploadService::HRDLog  ? ADIFSourceHRDLog
-                         : s == adif::UploadService::HamQTH  ? ADIFSourceHamQTH
-                                                             : ADIFSourceLoTW);
-        }];
+        qsl.download = [w addButton:@"Download..." trailing:NO action:^{ syncOpen(true); }];
+        qsl.download.toolTip = T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
+        [w addButton:@"Settings..." trailing:NO action:^{ openAccountSettings(syncSelected()); }];
         qsl.upload = [w addButton:@"Upload..." trailing:YES action:^{ syncOpen(false); }];
         [w setDefaultButton:qsl.upload];
     }
@@ -1093,7 +1486,11 @@ void cmdQslSync() {
 }
 
 void downloaded(int site) {
-    const char *key = site == 0 ? "lastDownloadLoTW" : site == 1 ? "lastDownloadQRZ" : "lastDownloadEQSL";
+    const char *key = site == 0   ? "lastDownloadLoTW"
+                      : site == 1 ? "lastDownloadQRZ"
+                      : site == 3 ? "lastDownloadEqslInfo"
+                      : site == 4 ? "lastDownloadDxqso"
+                                  : "lastDownloadEQSL";
     setSetting(key, utcNow("%Y-%m-%d %H:%M UTC"));
     if (qsl.w && qsl.w.window.visible) syncRefresh();
 }

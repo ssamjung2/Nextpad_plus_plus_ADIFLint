@@ -18,8 +18,8 @@
 
 namespace adif {
 
-enum class SpotSource { Pota, Wwff, Spothole, Cluster, PskReporter, Wsjtx };
-const char *spotSourceName(SpotSource s);  // "POTA", "WWFF", "Spothole", "DX cluster", "PSKReporter", "WSJT-X"
+enum class SpotSource { Pota, Wwff, Spothole, Cluster, PskReporter, Wsjtx, ClubsOTA };
+const char *spotSourceName(SpotSource s);  // "POTA", "WWFF", "Spothole", "DX cluster", "PSKReporter", "WSJT-X", "ClubsOTA"
 
 struct Spot {
     SpotSource source = SpotSource::Pota;
@@ -40,6 +40,9 @@ struct Spot {
     int snr = 0;               // dB, from a skimmer or PSKReporter
     bool hasSnr = false;
     bool heardMe = false;      // PSKReporter: your own signal (you are the activator), heard by the spotter
+    // Turned around for the Map's Who hears: `activator` is a station that heard `spotter` (the station chosen), on its
+    // frequency and mode; the report as it heard it. Shown as "X heard Y", never as "X spotted by Y".
+    bool hearer = false;
     // Where the source says the station and the spotter are (Spothole's dx_ and de_latitude and
     // longitude), when it does; `exact` when it is better than a country's centre.
     bool placeGiven = false, placeExact = false, spotterPlaceGiven = false;
@@ -174,6 +177,14 @@ ClusterPrompt clusterPrompt(std::string_view text);
 // signal, marked heardMe, and its receivers are the stations that heard you. At most `limit`.
 // False, with why, when the text isn't PSKReporter's answer.
 bool parsePskReports(std::string_view xml, std::vector<Spot> *out, std::string *why, size_t limit = 2000, std::string_view me = "");
+// ClubsOTA's spots (https://clubsota.app/api/docs and live GETs, read 2026-11-07): GET /api/v1/spots (its own and the
+// RBN's) or /spots/board (with POTA's, one each), public, {"ok": true, "data": {"spots": [...], "count"...}}, each with
+// id, activator_callsign, park_reference, park_name, location_desc ("US-NC"), latitude, longitude, frequency (MHz,
+// "14.074"), mode, comments, spotter_callsign, source_label ("POTA", "ClubsOTA"), is_qrt, first_spotted_at and
+// last_spotted_at ("2026-11-07 16:48:23": UTC, as its age_seconds against meta.updated_at shows) and club_name. Each a
+// spot of ClubsOTA (program POTA: its references are POTA's), at its park; QRT ones left out; newest first. False, with
+// why, when the text isn't ClubsOTA's answer.
+bool parseClubsotaSpots(std::string_view json, std::vector<Spot> *out, std::string *why);
 // What to ask PSKReporter for: the reports with a callsign on either side (who heard you, and
 // what your station reported hearing: `callsign=`), or with either station in a grid square
 // (`callsign=` with `modify=grid`), both documented on its developer page.
@@ -182,6 +193,12 @@ enum class PskQuery { Callsign, Grid };
 // (`rptlimit`: a square's hour can be 1,500 reports, 600 KB), with `appcontact` when given
 // (PSKReporter's author asks for an address to reach whoever queries). A grid is cut to its
 // 4-character square.
+// Re-read 2026-11-07 (pskreporter.info/pskdev, undated): unchanged for what is used here. The
+// page also offers `lastseqno` ("records with a sequence number greater than or equal to this";
+// "The last sequence number in the database is returned on each response"), but doesn't name the
+// element that returns it, so it isn't used until a real reply shows it. The author may "block or
+// rate limit anybody who imposes a significant load" and may ask frequent users to enable
+// compression (NSURLSession asks for gzip by default).
 std::string pskQueryUrl(std::string_view callOrGrid, PskQuery query, long long seconds, std::string_view appcontact);
 
 // PSKReporter's live feed, MQTT 3.1.1 over TCP (https://www.mqtt.pskreporter.info/, read

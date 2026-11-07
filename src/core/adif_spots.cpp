@@ -50,6 +50,7 @@ const char *spotSourceName(SpotSource s) {
         case SpotSource::Cluster: return N_("DX cluster");
         case SpotSource::PskReporter: return "PSKReporter";
         case SpotSource::Wsjtx: return "WSJT-X";
+        case SpotSource::ClubsOTA: return "ClubsOTA";
     }
     return "";
 }
@@ -218,7 +219,8 @@ void SpotList::trim() {
 
 std::vector<std::pair<std::string, std::string>> spotQsoFields(const Spot &s) {
     switch (s.source) {
-        case SpotSource::Pota: return spotFields(s.activator, s.khz, s.mode, s.reference);
+        case SpotSource::Pota:
+        case SpotSource::ClubsOTA: return spotFields(s.activator, s.khz, s.mode, s.reference);  // ClubsOTA's parks are POTA's
         case SpotSource::Wwff: return programSpotFields(Program::WWFF, s.activator, s.khz, s.mode, s.reference);
         case SpotSource::Spothole:
             if (!s.program.empty()) return spotholeSpotFields(s.program, s.activator, s.khz, s.mode, s.refs, s.grid);
@@ -883,6 +885,79 @@ void WsjtxHeard::feed(std::string_view bytes, long long now, std::vector<Spot> *
     if (!to.empty()) sp.comments = "working " + to;
     sp.key = sp.activator + "|" + sp.spotter + "|" + sp.khz + "|" + std::to_string(epoch);
     if (out) out->push_back(std::move(sp));
+}
+
+bool parseClubsotaSpots(std::string_view text, std::vector<Spot> *out, std::string *why) {
+    json::Value root;
+    std::string err;
+    if (!json::parse(text, &root, &err, 2'000'000) || !root.isObject()) {
+        if (why) *why = "not a ClubsOTA reply";
+        return false;
+    }
+    const json::Value *ok = root.get("ok");
+    if (!ok || ok->type != json::Value::Type::Bool || !ok->boolean) {
+        if (why) *why = root.str("error").empty() ? "not a ClubsOTA reply" : root.str("error");
+        return false;
+    }
+    const json::Value *data = root.get("data");
+    const json::Value *list = data && data->isObject() ? data->get("spots") : nullptr;
+    if (!list || !list->isArray()) {
+        if (why) *why = "no spots in the reply";
+        return false;
+    }
+    auto str = [](const json::Value &v, const char *name) {
+        const json::Value *m = v.get(name);
+        if (!m) return std::string();
+        if (m->isString()) return trimmed(m->text);
+        if (m->isNumber()) {
+            char b[32];
+            std::snprintf(b, sizeof b, "%.0f", m->number);
+            return std::string(b);
+        }
+        return std::string();
+    };
+    for (const json::Value &v : list->items) {
+        if (!v.isObject()) continue;
+        if (const json::Value *q = v.get("is_qrt"); q && q->type == json::Value::Type::Bool && q->boolean) continue;
+        Spot sp;
+        sp.source = SpotSource::ClubsOTA;
+        sp.program = "POTA";
+        sp.activator = upper(str(v, "activator_callsign"));
+        double mhz = std::atof(str(v, "frequency").c_str());
+        if (sp.activator.empty() || mhz <= 0) continue;
+        char khz[32];
+        std::snprintf(khz, sizeof khz, "%.3f", mhz * 1000);
+        sp.khz = khz;
+        while (!sp.khz.empty() && sp.khz.back() == '0') sp.khz.pop_back();
+        if (!sp.khz.empty() && sp.khz.back() == '.') sp.khz.pop_back();
+        if (khzToMHz(sp.khz).empty()) continue;
+        std::string t = str(v, "last_spotted_at");
+        if (t.empty()) t = str(v, "first_spotted_at");
+        sp.time = t.size() >= 16 ? t.substr(11, 5) : t;
+        sp.epoch = spotEpoch(t);
+        sp.mode = upper(str(v, "mode"));
+        sp.reference = upper(str(v, "park_reference"));
+        if (!sp.reference.empty()) sp.refs = {sp.reference};
+        sp.park = str(v, "park_name");
+        std::string where = str(v, "location_desc"), via = str(v, "source_label");
+        sp.location = where.empty() ? via : via.empty() ? where : where + " · " + via;
+        sp.spotter = str(v, "spotter_callsign");
+        sp.comments = str(v, "comments");
+        std::string club = str(v, "club_name");
+        if (!club.empty()) sp.comments += (sp.comments.empty() ? "" : " · ") + i18n::trf("club: {name}", {{"name", club}});
+        const json::Value *lat = v.get("latitude"), *lon = v.get("longitude");
+        if (lat && lon && lat->isNumber() && lon->isNumber() && std::fabs(lat->number) <= 90 && std::fabs(lon->number) <= 180 &&
+            (lat->number != 0 || lon->number != 0)) {
+            sp.lat = lat->number, sp.lon = lon->number;
+            sp.placeGiven = true, sp.placeExact = true;  // the park's own place
+        }
+        sp.band = bandForFrequency(khzToMHz(sp.khz));
+        std::string id = str(v, "id");
+        sp.key = !id.empty() ? "clubsota|" + id : "clubsota|" + sp.activator + "|" + sp.reference + "|" + sp.khz + "|" + sp.mode;
+        out->push_back(std::move(sp));
+    }
+    std::stable_sort(out->begin(), out->end(), [](const Spot &a, const Spot &b) { return a.epoch > b.epoch; });
+    return true;
 }
 
 std::string pskQueryUrl(std::string_view callOrGrid, PskQuery query, long long seconds, std::string_view appcontact) {

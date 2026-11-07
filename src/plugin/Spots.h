@@ -1,7 +1,8 @@
-// The spot feeds behind the Map's Spots layer: Spothole, a DX cluster (telnet, your callsign as
-// the login) and PSKReporter (who hears your callsign). Each runs only while the layer shows
-// and only if it is turned on in Settings → Spots; none runs in offline mode. Their spots go
-// into one list; ADIFSpotsChangedNotification says it changed.
+// The spot feeds behind the Map's Spots layer: Spothole, DX cluster nodes (telnet, your callsign as
+// the login; any number, each its own connection), PSKReporter (who hears your callsign) and
+// ClubsOTA's spots. Each runs only while the layer shows and only if it is turned on in Settings →
+// Spot Sources; none runs in offline mode. Their spots go into one list;
+// ADIFSpotsChangedNotification says it changed.
 // AppKit, Foundation and Network.framework.
 #pragma once
 
@@ -40,8 +41,8 @@ void setFocusCall(const std::string &call);
 // layer shows.
 void wsjtxDatagram(std::string_view bytes);
 
-// Posting a spot on the DX cluster (after New QSO logs a QSO, when you say Send). The node and
-// callsign of the connection when it is logged in, else "".
+// Posting a spot on the DX cluster (after New QSO logs a QSO, when you say Send): on the first node
+// in Settings' order that is logged in. Its node and callsign, else "".
 std::string clusterNode();
 std::string clusterCall();
 // Sends `command` (adif::clusterSpotCommand's) on the connection; `done` gets whether the node took
@@ -71,30 +72,79 @@ std::string refreshNow();
 bool lowPower();
 void policyChanged();
 
-// Settings → Spots, saved in ADIFLint.ini.
+// A DX cluster node in Settings → Spot Sources: any number, each connecting while it is on.
+struct ClusterNode {
+    std::string id;        // "c1": its settings' keys, kept while it exists
+    std::string name;      // what Settings calls it; "" its host and port
+    std::string host;
+    int port = 0;
+    std::string login;     // "" is Your Station's callsign
+    std::string commands;  // sent after logging in, ";" between (the node's own: its software's help)
+    bool on = true;
+    bool noSkimmer = false;  // leave out its skimmer spots (a spotter ending "-#", as the RBN's are)
+    std::string label() const;  // its name, else host:port
+};
+
+// Settings → Spot Sources, saved in ADIFLint.ini. Spothole and PSKReporter are always there (on at
+// first; switched off, not removed); the nodes are added and removed; ClubsOTA shows when its
+// account is set up (or it is added), HRDLog.net when its account is.
 struct Config {
     bool spothole = true;
-    bool cluster = false;
-    std::string host, login, commands;  // login: "" is Your Station's callsign; commands: sent after it, ";" between
+    bool spotholePrograms = true;  // Spothole: the programs' spots (POTA, WWFF, GMA...)
+    bool spotholeDx = true;        // Spothole: plain DX spots (the clusters and the RBN it reads)
+    std::vector<ClusterNode> clusters;
+    bool cluster() const;          // a node is on
+    // The old single node's fields, read only to move it into `clusters` (Settings before 1.11).
+    std::string host, login, commands;
     int port = 0;
-    bool psk = false;
+    bool psk = true;
     // PSKReporter: 0 a callsign on either side (who heard it, what it heard), 1 around your grid square,
     // 2 an ARRL section's region (its division), 3 a state; either station in it.
     int pskQuery = 0;
     std::string pskCall;  // PSKReporter's callsign: "" is Your Station's
     std::string pskArea;  // the section (2) or state (3): "" is where Your Station's grid is
     std::string email;  // PSKReporter's appcontact, when given
+    // ClubsOTA (https://clubsota.app/api/docs): its spots on the Map (public, every minute), and Myself, on ClubsOTA in
+    // New QSO's Spot when logging (its account's). Shown in Settings when its account is set up or it was added.
+    bool clubsotaShown = false;    // worked out: an account, or added
+    bool clubsotaAdded = false;    // added in Spot Sources (no account needed to read its spots)
+    bool clubsota = true;          // its switch
+    bool clubsotaBoard = false;    // its whole board (with POTA's, which Spothole also has), not only its own and the RBN's
+    // HRDLog.net On Air (its account's): My frequency, on HRDLog.net On Air offered in Spot when logging.
+    bool hrdlogShown = false;      // worked out: its account is set up
+    bool hrdlog = true;            // its switch
 };
 Config config();
 void setConfig(const Config &c);  // saved, then the feeds restart as needed
+// A new node's id ("c1", "c2"...): one no node has.
+std::string newClusterId(const Config &c);
+// What a node, or ClubsOTA's spots, is doing now (Settings' card); "" before it starts.
+std::string clusterStatus(const std::string &id);
+std::string clubsotaStatus();
+// An account was added, removed or switched: whether ClubsOTA's and HRDLog.net's are set up is asked again (config() keeps
+// the answer for 2 seconds, as New QSO asks for the configuration as you type).
+void accountsChanged();
 
-// The cluster nodes Settings suggests: host, port and a note.
+// The cluster nodes Settings suggests: node call, host, port, software and a note, as the lists name them (NG3K's,
+// updated 31 July 2026; DXCluster.info's, 7 November 2026; the nodes' own pages), all logging in with a callsign.
+// Every list says a node can be down: none is checked here.
 struct Node {
+    const char *call;
     const char *host;
     int port;
+    const char *software;
     const char *note;
 };
 extern const Node kNodes[];
 extern const size_t kNodeCount;
+// Commands a node's software documents for choosing its spots, to send after logging in: software, command, what it
+// does, and where it is documented.
+struct NodeCommand {
+    const char *software;
+    const char *command;
+    const char *what;
+};
+extern const NodeCommand kNodeCommands[];
+extern const size_t kNodeCommandCount;
 
 }  // namespace spotfeeds

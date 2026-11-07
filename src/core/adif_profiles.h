@@ -28,11 +28,31 @@ struct StationProfile {
     // Station Facts: what Operating Aids' scripts say of the station (adif_scripts.h) that ADIF has
     // no field for, so never written with a QSO: kStationFacts' keys ("NAME", "QTH"...), upper case.
     FieldList facts;
+    // The account its QSOs use with an integration that has one account per logbook (QRZ.com
+    // Logbook, LoTW: adif_integrations.h): the integration's id and the account's label, or "*" for
+    // the integration's unlabelled first account. None: chosen by the log's callsign. Kept in the
+    // profiles file as APP_ADIFLINT_LINK_<ID> (the id upper case, '-' as '_').
+    FieldList links;
     std::string get(std::string_view field) const;
     void set(std::string_view field, std::string value);  // an empty value removes the field
     std::string fact(std::string_view key) const;
     void setFact(std::string_view key, std::string value);  // an empty value removes it
+    std::string link(std::string_view integration) const;
+    void setLink(std::string_view integration, std::string account);  // empty: chosen by the callsign
 };
+
+// The station fields a profile is edited with, in the order Settings shows them.
+inline constexpr const char *kProfileFields[] = {"STATION_CALLSIGN", "OPERATOR", "MY_GRIDSQUARE", "MY_STATE", "MY_CNTY",
+                                                 "MY_RIG",           "MY_ANTENNA", "TX_PWR"};
+
+// A profile field as typed: trimmed; callsigns and the state upper case; a grid as ADIF writes it
+// (EN52wa). *problem says why it can't be kept (a grid that isn't a Maidenhead locator, power that
+// isn't a number of watts), or is left empty.
+std::string normalizeProfileField(std::string_view field, std::string_view typed, std::string *problem);
+// Why `name` can't name profiles[index] (empty, or another profile's), or "".
+std::string profileNameProblem(const std::vector<StationProfile> &profiles, size_t index, std::string_view name);
+// A new profile's name: "Profile 2", the first number no profile has.
+std::string newProfileName(const std::vector<StationProfile> &profiles);
 
 // The Station Facts a profile can have, in the order they are asked for: the name and QTH as you
 // give them on the air, the year licensed, age, weather, club, and a line about the station.

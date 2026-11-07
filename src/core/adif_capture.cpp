@@ -1,4 +1,5 @@
 #include "adif_capture.h"
+#include "adif_apps.h"
 #include "adif_i18n.h"
 
 #include "adif_edit.h"
@@ -504,6 +505,10 @@ std::vector<CapturedQso> parseCapture(std::string_view bytes, std::string_view s
         head.find("<contactreplace>") != std::string::npos || head.find("<contactdelete>") != std::string::npos)
         return parseN1mmXml(bytes);
     if (head.find("<command:") != std::string::npos || head.find("db add") != std::string::npos) return parseLoggerCommand(bytes);
+    // MacLoggerDX's text reports ("[Log Report:Call:...", adif_apps.h): only a Log Report is a QSO.
+    if (head.rfind("[log report", 0) == 0 || head.rfind("log report:", 0) == 0) return parseMacLoggerDx(bytes);
+    if (head.find('<') == std::string::npos && (head.find(" report:") != std::string::npos || head.find("spottune:") != std::string::npos))
+        return {};
     return parseAdifPayload(bytes, sourceHint);
 }
 

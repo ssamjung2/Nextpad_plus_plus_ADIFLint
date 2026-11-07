@@ -342,14 +342,14 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     NSGridView *_grid;
     NSLayoutConstraint *_scrollHeight;
     NSButton *_currentTime, *_log, *_close, *_fields, *_spots, *_contest;
-    NSButton *_spotCluster, *_spotPota;
+    NSButton *_spotCluster, *_spotPota, *_spotClubsota, *_spotHrdlog, *_spotOpenHamClock;
     NSTextField *_spotStatus;
     NSGridView *_spotGrid;
     NSLayoutConstraint *_logAfterGrid, *_logAfterStatus;  // one is active: the status line shown or not
     NSGridView *_facts;  // what the lookup says of itself (found, failed); its facts are in QSO Details
     NSButton *_detailsButton;  // View Contact Details, while the lookup has facts and QSO Details is closed
     BOOL _hasFacts;
-    BOOL _spotClusterReady, _spotPotaReady;
+    BOOL _spotClusterReady, _spotPotaReady, _spotClubsotaReady, _spotHrdlogReady, _spotOpenHamClockReady;
     NSStackView *_lookupRow, *_stationRow;
     NSTextField *_stationSummary;
     NSPopUpButton *_lookup, *_station;
@@ -486,9 +486,18 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     _spotCluster.identifier = @"qso.spot.cluster";
     _spotPota = [NSButton checkboxWithTitle:T(@"Myself, on pota.app") target:self action:@selector(spotChanged:)];
     _spotPota.identifier = @"qso.spot.pota";
+    _spotClubsota = [NSButton checkboxWithTitle:T(@"Myself, on ClubsOTA") target:self action:@selector(spotChanged:)];
+    _spotClubsota.identifier = @"qso.spot.clubsota";
+    _spotHrdlog = [NSButton checkboxWithTitle:T(@"My frequency, on HRDLog.net On Air") target:self action:@selector(spotChanged:)];
+    _spotHrdlog.identifier = @"qso.spot.hrdlog";
+    _spotOpenHamClock = [NSButton checkboxWithTitle:T(@"The QSO, on OpenHamClock's map") target:self action:@selector(spotChanged:)];
+    _spotOpenHamClock.identifier = @"qso.spot.openhamclock";
     _spotGrid = [NSGridView gridViewWithViews:@[
-        @[ [NSTextField labelWithString:T(@"Spot when logging:")], _spotCluster ], @[ [NSGridCell emptyContentView], _spotPota ]
+        @[ [NSTextField labelWithString:T(@"Spot when logging:")], _spotCluster ], @[ [NSGridCell emptyContentView], _spotPota ],
+        @[ [NSGridCell emptyContentView], _spotClubsota ], @[ [NSGridCell emptyContentView], _spotHrdlog ],
+        @[ [NSGridCell emptyContentView], _spotOpenHamClock ]
     ]];
+    for (NSInteger row = 2; row < _spotGrid.numberOfRows; ++row) [_spotGrid rowAtIndex:row].hidden = YES;  // until their account is on
     _spotGrid.rowSpacing = 4;
     _spotGrid.columnSpacing = 8;
     _spotGrid.rowAlignment = NSGridRowAlignmentFirstBaseline;
@@ -725,6 +734,52 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     _spotCluster.toolTip = clusterTip;
     _spotPota.enabled = YES;
     _spotPota.toolTip = potaTip;
+}
+
+- (BOOL)spotClubsota {
+    return _spotClubsota.state == NSControlStateValueOn;
+}
+- (void)setSpotClubsota:(BOOL)on {
+    _spotClubsota.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+}
+- (BOOL)spotHrdlog {
+    return _spotHrdlog.state == NSControlStateValueOn;
+}
+- (void)setSpotHrdlog:(BOOL)on {
+    _spotHrdlog.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+}
+- (BOOL)spotOpenHamClock {
+    return _spotOpenHamClock.state == NSControlStateValueOn;
+}
+- (void)setSpotOpenHamClock:(BOOL)on {
+    _spotOpenHamClock.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+// An account's box: its row shows while the account is set up and on.
+- (void)showSpotBox:(NSButton *)box row:(NSInteger)row shown:(BOOL)shown tip:(NSString *)tip {
+    [_spotGrid rowAtIndex:row].hidden = !shown;
+    box.toolTip = tip;
+}
+- (void)setSpotClubsotaShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip {
+    _spotClubsotaReady = ready;
+    [self showSpotBox:_spotClubsota row:2 shown:shown tip:tip];
+}
+- (void)setSpotHrdlogShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip {
+    _spotHrdlogReady = ready;
+    [self showSpotBox:_spotHrdlog row:3 shown:shown tip:tip];
+}
+- (void)setSpotOpenHamClockShown:(BOOL)shown ready:(BOOL)ready tip:(NSString *)tip {
+    _spotOpenHamClockReady = ready;
+    [self showSpotBox:_spotOpenHamClock row:4 shown:shown tip:tip];
+}
+- (BOOL)spotClubsotaReady {
+    return _spotClubsotaReady;
+}
+- (BOOL)spotHrdlogReady {
+    return _spotHrdlogReady;
+}
+- (BOOL)spotOpenHamClockReady {
+    return _spotOpenHamClockReady;
 }
 
 - (BOOL)spotClusterReady {

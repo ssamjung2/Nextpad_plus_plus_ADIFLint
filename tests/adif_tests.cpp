@@ -8,7 +8,10 @@
 #include "adif_lint.h"
 #include "adif_spec.h"
 #include "adif_profiles.h"
+#include "adif_integrations.h"
+#include "adif_services.h"
 #include "adif_capture.h"
+#include "adif_apps.h"
 #include "adif_compare.h"
 #include "adif_qsl.h"
 #include "adif_contest.h"
@@ -49,6 +52,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 #include <cstdio>
 #include <cstring>
@@ -2261,6 +2265,446 @@ static void testProfiles() {
     CHECK(overlay({{"STATION_CALLSIGN", "KW9D"}, {"MY_GRIDSQUARE", "EN52"}}, {{"my_gridsquare", "EN52wa"}, {"MY_SIG", "POTA"}}) ==
               FieldList({{"STATION_CALLSIGN", "KW9D"}, {"MY_GRIDSQUARE", "EN52wa"}, {"MY_SIG", "POTA"}}),
           "overlay: the profile wins, new fields follow");
+
+    // A profile's logbook accounts: kept as APP_ADIFLINT_LINK_<ID>, never written with a QSO.
+    portable.setLink("qrz-logbook", "W1AW");
+    portable.setLink("lotw", "*");
+    text = profilesText({portable}, "0.10", "20261009 120000");
+    back = parseProfiles(text);
+    CHECK(text.find("<APP_ADIFLINT_LINK_QRZ_LOGBOOK:4>W1AW") != std::string::npos && lint(text).errors == 0 && back.size() == 1 &&
+              back[0].link("qrz-logbook") == "W1AW" && back[0].link("lotw") == "*" && back[0].get("APP_ADIFLINT_LINK_LOTW").empty(),
+          "profile links round trip:\n%s", text.c_str());
+    portable.setLink("lotw", "");
+    CHECK(portable.link("lotw").empty() && portable.links.size() == 1, "an empty link is chosen by the callsign again");
+
+    // Fields as typed in Settings.
+    std::string problem;
+    CHECK(normalizeProfileField("MY_GRIDSQUARE", " en52WA ", &problem) == "EN52wa" && problem.empty(), "grid case");
+    CHECK(normalizeProfileField("STATION_CALLSIGN", "kw9d/p", &problem) == "KW9D/P" && problem.empty(), "callsign upper case");
+    normalizeProfileField("MY_GRIDSQUARE", "EN5", &problem);
+    CHECK(problem.find("Maidenhead") != std::string::npos, "a bad grid: %s", problem.c_str());
+    normalizeProfileField("TX_PWR", "five", &problem);
+    CHECK(problem.find("number of watts") != std::string::npos, "power not a number: %s", problem.c_str());
+    CHECK(normalizeProfileField("MY_RIG", " QMX ", &problem) == "QMX" && problem.empty(), "rig kept as typed, trimmed");
+    std::vector<StationProfile> two{home, portable};
+    CHECK(profileNameProblem(two, 0, "Portable, T1").find("Another profile") == 0 && profileNameProblem(two, 1, "Portable, T1").empty() &&
+              profileNameProblem(two, 0, "  ").find("needs a name") != std::string::npos,
+          "profile names: unique, not empty");
+    CHECK(newProfileName(two) == "Profile 3", "new profile name: %s", newProfileName(two).c_str());
+}
+
+static void testServices() {
+    using namespace adif::services;
+    // ClubsOTA: the envelope its docs give (clubsota.app/api/docs, 2026-11-07).
+    ClubsotaReply c = parseClubsotaReply(R"({"ok":true,"data":{"callsign":"KW9D"},"meta":{}})");
+    CHECK(c.ok && c.callsign == "KW9D" && c.error.empty(), "ClubsOTA success");
+    c = parseClubsotaReply(R"({"ok":false,"error":"Token lacks scope","code":"FORBIDDEN","details":{}})");
+    CHECK(!c.ok && c.error == "Token lacks scope" && c.code == "FORBIDDEN", "ClubsOTA error: %s", c.error.c_str());
+    CHECK(!parseClubsotaReply("<html>").ok, "ClubsOTA: not JSON");
+    CHECK(clubsotaSpotJson("KW9D", "US-0016", "14.062", "CW", "") ==
+              R"({"activator_callsign":"KW9D","park_reference":"US-0016","frequency":"14.062","mode":"CW"})",
+          "ClubsOTA spot as its docs' example: %s", clubsotaSpotJson("KW9D", "US-0016", "14.062", "CW", "").c_str());
+    CHECK(clubsotaSpotJson("KW9D", "US-0016", "7.040", "CW", "also US-1234").find(R"("comments":"also US-1234")") != std::string::npos,
+          "ClubsOTA spot comments");
+    // eQSL.info: its envelope and fields (www.eqsl.info, eQSL Public API, 2026-11-07).
+    EqslInfoReply e = parseEqslInfoReply(R"({"data":{"id":"u1","callsign":"KW9D","display_name":"Andy"},"error":null,"meta":{"request_id":"req_1"}})");
+    CHECK(e.ok && e.callsign == "KW9D", "eQSL.info /me");
+    e = parseEqslInfoReply(R"({"data":{"parsed":3,"imported":2,"skipped_duplicates":1,"invalid":0},"error":null,"meta":{}})");
+    CHECK(e.ok && e.parsed == 3 && e.imported == 2 && e.skippedDuplicates == 1 && e.invalid == 0, "eQSL.info import counts");
+    e = parseEqslInfoReply(R"({"data":null,"error":{"code":"unauthorized","message":"Invalid API key"},"meta":{}})");
+    CHECK(!e.ok && e.code == "unauthorized" && e.message == "Invalid API key", "eQSL.info error: %s", e.message.c_str());
+    // DxQSO: the upload reply its demo shows (demo.dxqso.net, 2026-11-07).
+    DxqsoReply d = parseDxqsoReply(R"({"message":"QSOs processed","inserted":1,"updated":0,"rejected":0,"results":[{"action":"inserted"}]})", 200);
+    CHECK(d.ok && d.inserted == 1 && d.updated == 0 && d.rejected == 0 && d.message == "QSOs processed", "DxQSO upload reply");
+    d = parseDxqsoReply("", 403);
+    CHECK(!d.ok && d.message == "HTTP 403", "DxQSO refusal without a body");
+    // HRDLog.net On Air: the specification's request and reply (revision 4, 2012-03-13).
+    CHECK(hrdlogOnAirBody("KW9D", "0000000000", "ADIF Lint", 7100000, "USB", "QMX") ==
+              "Callsign=KW9D&Code=0000000000&App=ADIF%20Lint&Frequency=7100000&Mode=USB&Radio=QMX",
+          "On Air body: %s", hrdlogOnAirBody("KW9D", "0000000000", "ADIF Lint", 7100000, "USB", "QMX").c_str());
+    CHECK(hrdlogOnAirBody("KW9D", "c", "a", 14074000, "FT8", "", "KW9D/P").find("&Station=KW9D%2FP") != std::string::npos,
+          "On Air: another station callsign goes as Station");
+    HrdlogReply on = parseHrdlogOnAirReply(R"(<?xml version="1.0" ?><HrdLog xmlns="http://xml.hrdlog.com"><OnAir><insert>OK</insert></OnAir></HrdLog>)");
+    CHECK(on.ok && !on.duplicate, "On Air accepted");
+    on = parseHrdlogOnAirReply(R"(<HrdLog xmlns="http://xml.hrdlog.com"><OnAir><error>Unknown user</error></OnAir></HrdLog>)");
+    CHECK(!on.ok && on.unknownUser, "On Air: a wrong callsign or code");
+    // OpenHamClock's QSO layer (docs/API.md, 2026-11-07).
+    std::string q = openHamClockQsoJson("JA1ABC", "PM95", "14.074", "20m", "FT8", "20261107", "1234");
+    CHECK(q == R"({"call":"JA1ABC","grid":"PM95","freq":14.074,"band":"20m","mode":"FT8","timestamp":"2026-11-07T12:34:00Z"})",
+          "OpenHamClock QSO: %s", q.c_str());
+    CHECK(openHamClockQsoJson("JA1ABC", "", "14.074", "20m", "FT8", "20261107", "1234").empty(), "no grid, no QSO for the map");
+    OpenHamClockReply o = parseOpenHamClockReply(R"({ "ok": true, "accepted": 2, "rejected": 0, "stored": 2 })", 200);
+    CHECK(o.ok && o.accepted == 2 && o.stored == 2, "OpenHamClock accepted");
+    o = parseOpenHamClockReply("", 401);
+    CHECK(!o.ok && o.message == "it needs its write key", "OpenHamClock without its key: %s", o.message.c_str());
+
+    // ClubsOTA's activation logs: one per park, a two-fer in each of its parks, the @location dropped.
+    std::string parks = "h\n<EOH>\n"
+                        "<CALL:4>K1AB <QSO_DATE:8>20261107 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <MY_POTA_REF:7>US-1234 <EOR>\n"
+                        "<CALL:4>K1AC <QSO_DATE:8>20261107 <TIME_ON:4>1201 <BAND:3>20m <MODE:2>CW <MY_POTA_REF:27>US-1234@US-ME,US-5678@US-ME <EOR>\n"
+                        "<CALL:4>K1AD <QSO_DATE:8>20261107 <TIME_ON:4>1202 <BAND:3>20m <MODE:2>CW <EOR>\n"
+                        "<CALL:4>K1AE <QSO_DATE:8>20261107 <TIME_ON:4>1203 <BAND:3>20m <MODE:2>CW <MY_SIG:4>POTA <MY_SIG_INFO:7>US-5678 <EOR>\n";
+    adif::LintResult pr = lintModel(parks);
+    std::vector<int> all;
+    for (size_t gi = 0; gi < pr.model.groups.size(); ++gi)
+        if (!pr.model.groups[gi].header) all.push_back((int)gi);
+    std::vector<ParkLog> logs = clubsotaParkLogs(parks, pr.model, all);
+    CHECK(logs.size() == 2 && logs[0].park == "US-1234" && logs[0].groups.size() == 2 && logs[1].park == "US-5678" && logs[1].groups.size() == 2,
+          "ClubsOTA park logs: %zu", logs.size());
+    std::vector<adif::UploadItem> cotaItems = adif::uploadItems(parks, pr.model, adif::UploadService::ClubsOTA);
+    CHECK(cotaItems.size() == 3, "ClubsOTA lists only the QSOs from parks you activated: %zu", cotaItems.size());
+    CHECK(clubsotaLogJson("<EOH>\n", "US-1234") == R"({"adif":"<EOH>\n","park_reference":"US-1234"})", "ClubsOTA log JSON");
+    c = parseClubsotaReply(R"({"ok":true,"data":{"id":42,"mutable_until":"2026-12-07T12:00:00Z","parse_errors":[{"line":3}]},"meta":{}})");
+    CHECK(c.ok && c.logId == "42" && c.mutableUntil == "2026-12-07T12:00:00Z" && c.parseErrors == 1, "ClubsOTA log reply");
+    CHECK(std::string(adif::uploadFields(adif::UploadService::EqslInfo).status) == "APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS" &&
+              std::string(adif::uploadFields(adif::UploadService::Wavelog).date) == "APP_ADIFLINT_WAVELOG_QSO_UPLOAD_DATE" &&
+              std::string(adif::uploadServiceName(adif::UploadService::ClubsOTA)) == "ClubsOTA",
+          "the new services' status fields and names");
+    // The status fields aren't sent to the services.
+    std::string withStatus = "h\n<EOH>\n<CALL:4>K1AB <QSO_DATE:8>20261107 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW "
+                             "<APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS:1>Y <EOR>\n";
+    adif::LintResult wr = lintModel(withStatus);
+    CHECK(adif::recordAdi(withStatus, wr.model, 1).find("EQSLINFO") == std::string::npos, "status fields stay out of uploads");
+
+    // Wavelog: the v1 API's requests and replies (docs.wavelog.org and its Api.php, 2026-11-07).
+    CHECK(wavelogQsoJson("wl0123456789abc", "1", "<call:4>K1AB <eor>") ==
+              R"({"key":"wl0123456789abc","station_profile_id":"1","type":"adif","string":"<call:4>K1AB <eor>"})",
+          "Wavelog QSO JSON");
+    WavelogReply w = parseWavelogReply(R"({"status":"created","type":"adif","string":"","adif_count":1,"adif_errors":0,"messages":[]})");
+    CHECK(w.created && !w.duplicate && w.count == 1, "Wavelog created");
+    w = parseWavelogReply(R"({"status":"abort","type":"adif","string":"","adif_count":1,"adif_errors":1,"messages":["Date/Time: 2026-10-06 22:50 Callsign: K1AB Band: 20m Duplicate for K1AB<br>"]})");
+    CHECK(!w.created && w.duplicate && w.message.find("Duplicate for K1AB") != std::string::npos, "Wavelog duplicate: %s", w.message.c_str());
+    w = parseWavelogReply(R"({"status":"failed","reason":"missing or wrong api key"})");
+    CHECK(!w.created && !w.duplicate && w.message == "missing or wrong api key", "Wavelog key refused: %s", w.message.c_str());
+    bool valid = false;
+    std::string rights, why;
+    CHECK(parseWavelogAuth("<auth><status>Valid</status><rights>rw</rights></auth>", &valid, &rights, &why) && valid && rights == "rw",
+          "Wavelog auth valid");
+    CHECK(parseWavelogAuth("<auth><message>Key Invalid - either not found or disabled</message></auth>", &valid, &rights, &why) && !valid &&
+              why == "Key Invalid - either not found or disabled",
+          "Wavelog auth invalid");
+    CHECK(!parseWavelogAuth("<html></html>", &valid, &rights, &why), "Wavelog auth: not Wavelog");
+
+    // eQSL.info's export: your QSOs; one the log has is marked as on eQSL.info.
+    std::string exportAdi = "eQSL.info export\n<EOH>\n<CALL:4>K1AB <QSO_DATE:8>20261107 <TIME_ON:4>1200 <BAND:3>20m <MODE:3>FT8 <EOR>\n";
+    adif::LintResult er = lintModel(exportAdi);
+    std::vector<adif::SiteQso> eq = adif::siteQsos(adif::ImportSite::EqslInfo, exportAdi, er.model, "20261107");
+    CHECK(eq.size() == 1 && eq[0].call == "K1AB" && !eq[0].confirmed && eq[0].update["APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS"] == "Y" &&
+              eq[0].mode == "FT8",
+          "eQSL.info export QSO (mode %s)", eq.empty() ? "" : eq[0].mode.c_str());
+
+    // DxQSO's download: pages joined (a later page's header dropped); a QSO is marked as in DxQSO, its own APP_ fields left out.
+    std::string page1 = "DxQSO\n<ADIF_VER:5>3.1.4 <EOH>\n<CALL:5>K1DXQ <QSO_DATE:8>20261006 <TIME_ON:4>2205 <BAND:3>20m <MODE:3>SSB "
+                        "<APP_DXQSO_ID:4>9001 <EOR>\n";
+    std::string page2 = "DxQSO\n<ADIF_VER:5>3.1.4 <EOH>\n<CALL:5>W2DXQ <QSO_DATE:8>20261006 <TIME_ON:4>2230 <BAND:3>40m <MODE:2>CW <EOR>\n";
+    std::string joined = dxqsoPageRecords(page1, true) + dxqsoPageRecords(page2, false);
+    CHECK(joined.find("<EOH>") == joined.rfind("<EOH>") && joined.find("W2DXQ") != std::string::npos, "DxQSO pages joined: %s", joined.c_str());
+    std::string bare = "<CALL:4>K1AB <EOR>\n";
+    CHECK(dxqsoPageRecords(bare, false) == bare, "a page of records only is kept whole");
+    adif::LintResult dr = lintModel(joined);
+    std::vector<adif::SiteQso> dq = adif::siteQsos(adif::ImportSite::DxQSO, joined, dr.model, "20261107");
+    bool noApp = true;
+    for (const adif::SiteQso &q : dq)
+        for (const auto &kv : q.fields) noApp &= kv.first.rfind("APP_DXQSO", 0) != 0;
+    CHECK(dq.size() == 2 && dq[1].call == "W2DXQ" && dq[0].update["APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS"] == "Y" && noApp && !dq[0].confirmed,
+          "DxQSO download QSOs (%zu)", dq.size());
+    CHECK(std::string(adif::importSiteName(adif::ImportSite::DxQSO)) == "DxQSO" && adif::kImportSites == 5, "DxQSO import site");
+}
+
+static void testServiceAwards() {
+    {  // ClubsOTA's spots (GET /spots/board, observed 2026-11-07): MHz to kHz, UTC times, the park's place, QRT left out.
+        std::vector<adif::Spot> cs;
+        std::string why;
+        bool ok = adif::parseClubsotaSpots(
+            R"({"ok":true,"data":{"spots":[)"
+            R"({"id":-60302078,"activator_callsign":"aa4ss","park_reference":"us-0682","park_name":"Cape Hatteras National Seashore","location_desc":"US-NC","latitude":35.584,"longitude":-75.4595,"frequency":"14.074","mode":"FT8","comments":"RBN 12 dB","spotter_callsign":"KC2DAC-#","source_label":"POTA","is_qrt":false,"first_spotted_at":"2026-11-07 16:40:01","last_spotted_at":"2026-11-07 16:48:23","club_name":null},)"
+            R"({"id":5123,"activator_callsign":"K9COT","park_reference":"US-1234","park_name":"Kettle Moraine","location_desc":"US-WI","frequency":"7.0385","mode":"CW","comments":"QRV","spotter_callsign":"K9COT","source_label":"ClubsOTA","is_qrt":false,"last_spotted_at":"2026-11-07 16:45:00","club_name":"Badger Parks Club"},)"
+            R"({"id":5124,"activator_callsign":"N0QRT","park_reference":"US-0001","frequency":"14.285","mode":"SSB","is_qrt":true,"last_spotted_at":"2026-11-07 16:10:00"}]}})",
+            &cs, &why);
+        CHECK(ok && cs.size() == 2 && cs[0].activator == "AA4SS" && cs[0].khz == "14074" && cs[0].band == "20m" && cs[0].time == "16:48" &&
+                  cs[0].reference == "US-0682" && cs[0].placeGiven && std::fabs(cs[0].lat - 35.584) < 1e-9 && cs[0].location == "US-NC \u00B7 POTA" &&
+                  cs[0].source == adif::SpotSource::ClubsOTA && cs[0].program == "POTA" && cs[1].khz == "7038.5" &&
+                  cs[1].comments == "QRV \u00B7 club: Badger Parks Club" && !cs[1].placeGiven,
+              "ClubsOTA spots (%zu; %s)", cs.size(), why.c_str());
+        cs.clear();
+        CHECK(!adif::parseClubsotaSpots(R"({"ok":false,"error":"Not found"})", &cs, &why) && why == "Not found" &&
+                  !adif::parseClubsotaSpots("<html>", &cs, &why),
+              "ClubsOTA spots: a refusal, not JSON");
+    }
+    using namespace adif::services;
+    // DxQSO's per-QSO results (demo.dxqso.net, 2026-11-07), found by call, date, time to the minute and band.
+    DxqsoReply d = parseDxqsoReply(R"({"message":"QSOs processed","inserted":1,"updated":1,"rejected":1,"results":[)"
+                                   R"({"action":"inserted","qso_id":5001,"call":"VK2ABC","qso_date":"20240802","time_on":"015115","band":"40m"},)"
+                                   R"({"action":"updated","qso_id":"5002","call":"K1AB","qso_date":"2024-08-02","time_on":"0200","band":"20M"},)"
+                                   R"({"action":"rejected","call":"N0BAD","qso_date":"20240802","time_on":"0300","band":"20m"}]})",
+                                   200);
+    const DxqsoResult *x = findDxqsoResult(d, "vk2abc", "20240802", "0151", "40m");
+    CHECK(d.ok && d.results.size() == 3 && x && x->action == "inserted" && x->qsoId == "5001", "DxQSO result by call, date, time, band");
+    x = findDxqsoResult(d, "K1AB", "20240802", "020000", "20m");
+    CHECK(x && x->action == "updated" && x->qsoId == "5002", "DxQSO result: dashes in the date, seconds and case ignored");
+    CHECK(!findDxqsoResult(d, "K1AB", "20240802", "0201", "20m") && !findDxqsoResult(d, "K1AB", "20240802", "0200", "40m"),
+          "DxQSO result: another minute or band is another QSO");
+    CHECK(findDxqsoResult(d, "N0BAD", "20240802", "0300", "20m")->action == "rejected", "DxQSO rejected");
+    CHECK(parseDxqsoReply(R"({"error":"Invalid station token"})", 401).message == "Invalid station token", "DxQSO error text");
+
+    // QRZCQ's log upload (www.qrzcq.com/page/developers, 2026-11-07): auth and data, the ADIF as one string.
+    CHECK(qrzcqLogUploadJson(" KW9D ", "BBB", "<CALL:4>K1AB <EOR>\n") ==
+              R"({"auth":{"call":"KW9D","key":"BBB"},"data":{"adif":"<CALL:4>K1AB <EOR>\n"}})",
+          "QRZCQ upload JSON: %s", qrzcqLogUploadJson(" KW9D ", "BBB", "<CALL:4>K1AB <EOR>\n").c_str());
+    QrzcqReply q = parseQrzcqReply(R"({"status":"OK","message":"DATA_QUEUED","method":"logupload","postdata":{"auth":{"key":"********"}},"cpu":"0.01"})");
+    CHECK(q.ok && q.queued, "QRZCQ queued");
+    q = parseQrzcqReply(R"({"status":"ERROR","message":"AUTH_REQUIRED","request":{"method":"logupload"}})");
+    CHECK(!q.ok && !q.queued && q.message == "AUTH_REQUIRED", "QRZCQ refusal");
+    CHECK(!parseQrzcqReply("<html>").ok, "QRZCQ: not JSON");
+
+    // ClubsOTA's definitions (GET /awards/definitions, observed 2026-11-07): flat, unsorted, a colour each.
+    std::string why;
+    std::vector<Award> a = parseClubsotaAwardDefinitions(
+        R"({"ok":true,"data":{"definitions":[)"
+        R"({"id":22,"code":"activator_locations_5","name":"Activator Explorer","description":"5 locations","category":"activator","metric":"locations","threshold":5,"tier_rank":1,"badge_color":"#4A90D9"},)"
+        R"({"id":2,"code":"activator_silver25","name":"Activator Silver","category":"activator","metric":"unique_parks","threshold":25,"tier_rank":2,"badge_color":"#C0C0C0"},)"
+        R"({"id":30,"code":"hunter_bronze10","name":"Hunter Bronze","category":"hunter","metric":"unique_parks","threshold":10,"tier_rank":1,"badge_color":"red"},)"
+        R"({"id":1,"code":"activator_bronze10","name":"Activator Bronze","category":"activator","metric":"unique_parks","threshold":10,"tier_rank":1,"badge_color":"#CD7F32"}]}})",
+        &why);
+    CHECK(a.size() == 4 && a[0].id == "22" && a[0].threshold == 5 && a[0].tier == 1 && a[0].colour == "#4A90D9" && a[2].colour.empty() &&
+              a[3].metric == "unique_parks",
+          "ClubsOTA definitions (%zu; %s)", a.size(), why.c_str());
+    sortAwards(&a);
+    CHECK(a[0].code == "activator_locations_5" && a[1].code == "activator_bronze10" && a[2].code == "activator_silver25" && a[3].category == "hunter",
+          "awards sorted by category, series, tier: %s %s %s", a[0].code.c_str(), a[1].code.c_str(), a[2].code.c_str());
+    // /me/awards isn't documented: its awards found by award_id, a nested award's code, or a bare id.
+    long long n = applyClubsotaEarned(R"({"ok":true,"data":{"awards":[{"id":901,"award_id":1,"earned_at":"2026-10-01T15:04:00Z"},)"
+                                      R"({"id":902,"award":{"code":"hunter_bronze10"}},{"id":903,"name":"Club Founder"}]}})",
+                                      &a, &why);
+    auto find = [&](const std::string &code) -> const Award * {
+        for (const Award &x : a)
+            if (x.code == code) return &x;
+        return nullptr;
+    };
+    CHECK(n == 3 && find("activator_bronze10")->earned && find("activator_bronze10")->earnedOn == "2026-10-01T15:04:00Z" &&
+              find("hunter_bronze10")->earned && !find("activator_silver25")->earned && a.size() == 5 && a.back().name == "Club Founder",
+          "ClubsOTA earned awards (%lld)", n);
+    std::vector<Award> b = a;
+    CHECK(applyClubsotaEarned(R"({"ok":true,"data":[22]})", &b, &why) == 1 && b[0].earned, "ClubsOTA: a bare id");
+    CHECK(applyClubsotaEarned(R"({"ok":false,"error":"Missing scope","code":"FORBIDDEN"})", &b, &why) < 0 && why == "Missing scope",
+          "ClubsOTA: a refusal");
+    CHECK(parseClubsotaAwardDefinitions("<html>", &why).empty() && why == "not a ClubsOTA reply", "ClubsOTA: not JSON");
+
+    // eQSL.info: the catalogue, progress (awards[] with progress, percent, status, eligible) and certificates.
+    std::vector<Award> e = parseEqslInfoAwards(R"({"data":[{"id":"dxcc-100","name":"DXCC 100","category":"DXCC","required_count":100,"rules":"100 entities"},)"
+                                               R"({"id":"was","name":"Worked All States","category":"States","required_count":50}],"error":null,"meta":{}})",
+                                               &why);
+    CHECK(e.size() == 2 && e[0].threshold == 100 && e[0].description == "100 entities" && e[1].id == "was", "eQSL.info catalogue");
+    n = applyEqslInfoProgress(R"({"data":{"earned":1,"in_progress":1,"awards":[{"award_id":"dxcc-100","progress":42,"percent":42,"status":"IN_PROGRESS","eligible":false},)"
+                              R"({"name":"Worked All States","progress":50,"percent":100,"status":"COMPLETE","eligible":true},)"
+                              R"({"award_id":"iota-25","name":"IOTA 25","progress":3,"percent":12}]},"error":null})",
+                              &e, &why);
+    CHECK(n == 3 && !e[0].earned && e[0].progress == 42 && e[0].percent == 42 && e[1].earned && e[1].status == "COMPLETE" && e.size() == 3 &&
+              e[2].name == "IOTA 25" && e[2].percent == 12,
+          "eQSL.info progress (%lld)", n);
+    n = applyEqslInfoCertificates(R"({"data":[{"id":7,"serial":"EQI-1","award_id":"was","award_name":"Worked All States","issued_at":"2026-10-30T10:00:00Z","revoked":false},)"
+                                  R"({"id":8,"serial":"EQI-2","award_id":"dxcc-100","revoked":true}]})",
+                                  &e, &why);
+    CHECK(n == 1 && e[1].certificate == "EQI-1" && e[1].earnedOn == "2026-10-30T10:00:00Z" && e[0].certificate.empty() && !e[0].earned,
+          "eQSL.info certificates: a revoked one left out");
+    CHECK(applyEqslInfoProgress(R"({"data":null,"error":{"code":"forbidden","message":"Missing scope awards:read"}})", &e, &why) < 0 &&
+              why == "Missing scope awards:read",
+          "eQSL.info refusal: %s", why.c_str());
+}
+
+static void testApps() {
+    using namespace adif;
+    // MacLoggerDX: its help page's examples (dogparksoftware.com, 2026-11-07), with and without brackets.
+    MacLoggerReport r;
+    CHECK(parseMacLoggerReport("[Radio Report:RxMHz:18.15400, TxMHz:18.15400, Band:17M, Mode:USB, Power:5]", &r) && r.kind == "Radio Report" &&
+              r.get("RxMHz") == "18.15400" && r.get("power") == "5",
+          "MacLoggerDX Radio Report");
+    RadioState rs;
+    CHECK(macLoggerRadio(r, &rs) && rs.hz == 18154000 && rs.mode == "SSB" && rs.submode == "USB", "its radio: %lld %s", rs.hz, rs.mode.c_str());
+    CHECK(parseMacLoggerReport("Spot Report:RxMHz:3.50300, TxMHz:3.50300, Band:80M, Mode:CW, Call:EP6T, dxcc_string:Iran, Comment:UP , TNX CARLO , GL", &r) &&
+              r.get("Comment") == "UP , TNX CARLO , GL" && r.get("Call") == "EP6T",
+          "a comment keeps its commas: [%s]", r.get("Comment").c_str());
+    CHECK(parseMacLoggerReport("[Lookup Report:Call:YC8RBI, RxMHz:21.32500, state:(null), first_name:RICHARD]", &r) && r.get("state").empty(),
+          "(null) is empty");
+    CHECK(!parseMacLoggerReport("<call:4>K1AB <eor>", &r), "ADIF isn't a report");
+    std::vector<CapturedQso> got = parseCapture(
+        "[Log Report:Call:N2BJ, RxMHz:21.08580, TxMHz:21.08580, Band:15M, Mode:FSK, Power:5, dxcc_num:291, "
+        "logged_time:2014-12-30 17:33:57 +0000, dxcc_string:United States, city:NEW LENOX, state:IL, first_name:Barry, last_name:COHEN]",
+        "MacLoggerDX");
+    auto field = [](const CapturedQso &q, const char *n) {
+        for (const auto &f : q.fields)
+            if (f.first == n) return f.second;
+        return std::string();
+    };
+    CHECK(got.size() == 1 && got[0].source == "MacLoggerDX" && got[0].problem.empty() && field(got[0], "CALL") == "N2BJ" &&
+              field(got[0], "FREQ") == "21.085800" && field(got[0], "BAND") == "15m" && field(got[0], "MODE") == "RTTY" &&
+              field(got[0], "QSO_DATE") == "20141230" && field(got[0], "TIME_ON") == "173357" && field(got[0], "DXCC") == "291" &&
+              field(got[0], "STATE") == "IL" && field(got[0], "NAME") == "Barry COHEN" && field(got[0], "TX_PWR") == "5" &&
+              field(got[0], "FREQ_RX").empty(),
+          "MacLoggerDX Log Report as a QSO: %s", got.empty() ? "none" : got[0].problem.c_str());
+    got = parseCapture("Log Report:Call:K1AB, RxMHz:14.07600, TxMHz:14.07400, Band:20M, Mode:FT8, logged_time:2026-11-07 00:30:00 +0100", "MacLoggerDX");
+    CHECK(got.size() == 1 && field(got[0], "QSO_DATE") == "20261106" && field(got[0], "TIME_ON") == "233000" && field(got[0], "MODE") == "FT8" &&
+              field(got[0], "FREQ_RX") == "14.076000",
+          "a local logged_time becomes UTC; split gives FREQ_RX: %s %s", got.empty() ? "" : field(got[0], "QSO_DATE").c_str(),
+          got.empty() ? "" : field(got[0], "TIME_ON").c_str());
+    CHECK(parseCapture("[Radio Report:RxMHz:24.96400, TxMHz:24.96400, Band:12M, Mode:USB, Power:5]", "MacLoggerDX").empty() &&
+              parseCapture("Rotor Report:Bearing:304.7, LongPath:0, Distance:0.0", "MacLoggerDX").empty(),
+          "other reports aren't QSOs");
+
+    // Modes as ADIF.
+    CHECK(radioMode("LSB") == std::make_pair(std::string("SSB"), std::string("LSB")) && radioMode("CWR").first == "CW" &&
+              radioMode("RTTYR").first == "RTTY" && radioMode("PKTUSB").first.empty() && radioMode("FT8").first == "FT8" &&
+              radioMode("JS8") == std::make_pair(std::string("MFSK"), std::string("JS8")) && radioMode("WFM").first == "FM",
+          "radio modes");
+    CHECK(mhzText(14074000) == "14.074000" && mhzText(7000) == "0.007000", "MHz text");
+
+    // N1MM Logger+'s RadioInfo (n1mmwp.hamdocs.com): Freq in 10 Hz.
+    CHECK(parseN1mmRadioInfo("<?xml version=\"1.0\" encoding=\"utf-8\"?><RadioInfo><app>N1MM</app><StationName>CW-80m</StationName><RadioNr>1</RadioNr>"
+                             "<Freq>352211</Freq><TXFreq>352211</TXFreq><Mode>CW</Mode><IsTransmitting>False</IsTransmitting><RadioName>K3</RadioName></RadioInfo>",
+                             &rs) &&
+              rs.hz == 3522110 && rs.mode == "CW" && rs.ptt == 0 && rs.radio == "K3",
+          "N1MM RadioInfo: %lld", rs.hz);
+    CHECK(!parseN1mmRadioInfo("<contactinfo></contactinfo>", &rs), "contactinfo isn't RadioInfo");
+
+    // rigctld's Extended Response Protocol (Hamlib 4.7.2 rigctld(1)).
+    CHECK(rigctldRequest() == "+\\get_freq\n+\\get_mode\n+\\get_ptt\n", "rigctld asks only get commands");
+    RadioState rig;
+    CHECK(parseRigctldReply("get_freq:\nFrequency: 14250000\nRPRT 0\nget_mode:\nMode: USB\nPassband: 2400\nRPRT 0\nget_ptt:\nPTT: 0\nRPRT 0\n", &rig) == 3 &&
+              rig.hz == 14250000 && rig.mode == "SSB" && rig.submode == "USB" && rig.ptt == 0,
+          "rigctld reply: %lld %s", rig.hz, rig.mode.c_str());
+    RadioState partial;
+    CHECK(parseRigctldReply("get_freq:\nFrequency: 7030000\nRPRT 0\nget_mode:\nMode: CW\nPass", &partial) == 1 && partial.hz == 7030000 &&
+              partial.mode.empty(),
+          "a block still arriving isn't read");
+    RadioState noPtt;
+    CHECK(parseRigctldReply("get_freq:\nFrequency: 7030000\nRPRT 0\nget_mode:\nMode: CW\nPassband: 500\nRPRT 0\nget_ptt:\nRPRT -11\n", &noPtt) == 3 &&
+              noPtt.ptt == -1 && noPtt.mode == "CW",
+          "a get the backend can't do is skipped");
+}
+
+static void testIntegrations() {
+    using namespace adif::integrations;
+    // The shipped catalog follows its schema: no entry left out.
+    Catalog cat;
+    std::vector<std::string> problems;
+    CHECK(parseCatalog(builtinCatalogJson(), &cat, &problems) && problems.empty() && cat.integrations.size() == 18 &&
+              builtinCatalog().integrations.size() == cat.integrations.size(),
+          "built-in catalog: %zu integrations, problems: %s", cat.integrations.size(), problems.empty() ? "none" : problems[0].c_str());
+    const Integration *qrz = cat.find("qrz-xml"), *log = cat.find("qrz-logbook"), *tqsl = cat.find("tqsl");
+    CHECK(qrz && qrz->has(kCallbookLookup) && qrz->credential == CredentialKind::Password && qrz->userLabel == "Username" && qrz->canTest &&
+              qrz->keychainService == "ADIF Lint: QRZ.com" && qrz->hosts == std::vector<std::string>{"xmldata.qrz.com"},
+          "QRZ.com XML in the catalog");
+    CHECK(log && log->manyAccounts() && log->credential == CredentialKind::ApiKey && log->userLabel.empty() && log->has(kLogbookUpload) &&
+              log->has(kLogbookImport) && cat.findLegacy(3) == log,
+          "QRZ.com Logbook: one API key per logbook");
+    CHECK(tqsl && tqsl->scope == Scope::Internal && tqsl->has(kQslSigning), "TQSL's old password is never offered in Settings");
+    // What each does in ADIF Lint: QSL Sync downloads QRZ.com Logbook's, LoTW's and eQSL's confirmations; LoTW's upload is TQSL's.
+    const Integration *lotw = cat.find("lotw"), *eqsl = cat.find("eqsl");
+    CHECK(log->has(kQslConfirmations) && lotw && lotw->has(kQslConfirmations) && eqsl && eqsl->has(kQslConfirmations) && eqsl->has(kLogbookImport) &&
+              !cat.find("clublog")->has(kQslConfirmations) && lotw->use(kLogbookUpload).find("TQSL") != std::string::npos && lotw->use(kLogbookImport).empty(),
+          "capabilities as ADIF Lint uses them");
+    for (Capability c : kCapabilities) CHECK(capabilityBit(capabilityName(c)) == c, "capability %s named both ways", capabilityName(c));
+    // Every Keychain name the plugin used before the catalog is kept, so saved credentials stay found.
+    const char *services[] = {"QRZ.com", "HamQTH", "LoTW", "QRZ.com Logbook", "Club Log", "Club Log API key",
+                              "eQSL", "TQSL certificate", "World Radio League", "HRDLog.net"};
+    for (int s = 0; s < 10; ++s) {
+        const Integration *in = cat.findLegacy(s);
+        CHECK(in && in->keychainService == std::string("ADIF Lint: ") + services[s], "legacy source %d's Keychain name", s);
+    }
+
+    // The schema's rules: an entry that breaks one is left out, with the reason.
+    const char *bad = R"({"catalogVersion": 1, "integrations": [
+        {"id": "Bad_Id", "provider": "x", "name": "X", "category": "callbook", "scope": "account", "capabilities": ["callbook.lookup"],
+         "accounts": "single", "credential": {"kind": "password", "secret": "Password"}, "test": false, "protocol": "https-xml",
+         "hosts": ["x.example"], "website": "http://x.example", "keychainService": "X", "checked": "2026-11-06", "symbol": "key",
+         "purpose": "p", "help": "h", "colour": "red"},
+        {"id": "good", "provider": "good", "name": "Good", "category": "logbook", "scope": "account", "capabilities": ["logbook.upload"],
+         "accounts": "perLogbook", "credential": {"kind": "apiKey", "secret": "API key"}, "test": true, "protocol": "https-rest-json",
+         "hosts": ["api.good.example"], "website": "https://good.example", "keychainService": "ADIF Lint: Good", "checked": "2026-11-06",
+         "symbol": "globe", "purpose": "Uploads.", "help": "A key.", "companionOf": "nowhere", "uses": {"logbook.upload": "Upload to Good."}},
+        {"id": "good", "provider": "good", "name": "Again", "category": "logbook", "scope": "account", "capabilities": ["sync.everything"],
+         "accounts": "single", "credential": {"kind": "apiKey", "secret": "API key"}, "test": true, "protocol": "https-rest-json",
+         "hosts": [], "website": "https://good.example", "keychainService": "ADIF Lint: Good 2", "checked": "2026-11-06",
+         "symbol": "globe", "purpose": "Uploads.", "help": "A key."},
+        {"id": "noted", "provider": "noted", "name": "Noted", "category": "logbook", "scope": "account", "capabilities": ["logbook.upload"],
+         "uses": {"spots.post": "Posts spots."}, "accounts": "single", "credential": {"kind": "apiKey", "secret": "API key"}, "test": false,
+         "protocol": "https-rest-json", "hosts": [], "website": "https://noted.example", "keychainService": "ADIF Lint: Noted", "checked": "2026-11-06",
+         "symbol": "globe", "purpose": "Uploads.", "help": "A key."}]})";
+    problems.clear();
+    CHECK(parseCatalog(bad, &cat, &problems) && cat.integrations.size() == 1 && cat.integrations[0].id == "good" &&
+              cat.integrations[0].use(kLogbookUpload) == "Upload to Good.",
+          "only the good entry is kept, with its note");
+    auto said = [&](const char *what) {
+        return std::any_of(problems.begin(), problems.end(), [&](const std::string &p) { return p.find(what) != std::string::npos; });
+    };
+    CHECK(said("Bad_Id") && said("unknown member \"colour\"") && said("needs credential.user") && said("https://") && said("ADIF Lint: ") &&
+              said("sync.everything") && said("companionOf names \"nowhere\"") && said("\"spots.post\" is not one of its capabilities"),
+          "each broken rule named (%zu problems)", problems.size());
+    CHECK(!parseCatalog("[1, 2]", &cat, &problems) && !parseCatalog(R"({"catalogVersion": 2, "integrations": []})", &cat, &problems),
+          "not a catalog, or a newer one");
+
+    // The accounts file: written, read back, in order.
+    Config c;
+    c.accounts = {{"qrz-xml", "", true}, {"qrz-logbook", "", true}, {"qrz-logbook", "W1AW", false}, {"future-service", "", true}};
+    std::string text = configJson(c);
+    Config back;
+    problems.clear();
+    CHECK(parseConfig(text, &back, &problems) && problems.empty() && back.accounts.size() == 4 && back.accounts[2].label == "W1AW" &&
+              !back.accounts[2].enabled && back.accounts[3].integration == "future-service",
+          "accounts file round trip:\n%s", text.c_str());
+    CHECK(text.find("\"schemaVersion\": 1") != std::string::npos && text.find("accounts.schema.json") != std::string::npos &&
+              text.find("password") == std::string::npos && text.back() == '\n',
+          "the file names its schema and holds no credential");
+    Config empty;
+    CHECK(parseConfig(configJson(empty), &back, &problems) && back.accounts.empty(), "no accounts: an empty list");
+    problems.clear();
+    CHECK(parseConfig(R"({"schemaVersion": 1, "accounts": [{"integration": "qrz-xml"}, {"integration": "qrz-xml"},
+                          {"integration": "lotw", "label": "kw9d"}, {"label": "W1AW"}, {"integration": "eqsl", "enabled": "yes"},
+                          {"integration": "hamqth", "enabled": false, "colour": "red"}], "theme": 1})",
+                      &back, &problems) &&
+              back.accounts.size() == 2 && back.accounts[0].enabled && !back.accounts[1].enabled && problems.size() == 6,
+          "a broken account is left out, the others kept (%zu accounts, %zu problems)", back.accounts.size(), problems.size());
+    CHECK(!parseConfig(R"({"schemaVersion": 2, "accounts": []})", &back, &problems) && !parseConfig("{oops", &back, &problems),
+          "a newer file or a broken one is not read (so never overwritten)");
+
+    // From ADIFLint.ini: the order, the switches, and the lookup default ahead of the other callbooks.
+    const Catalog &builtin = builtinCatalog();
+    std::map<std::string, std::string> ini = {{"accounts", "1,2,3:W1AW,0,99,x"}, {"accountOn2", "0"}, {"accountOn3:W1AW", "0"},
+                                              {"lookupDefault", "0"}};
+    std::set<std::string> saved = {"hamqth", "lotw", "qrz-logbook:W1AW", "qrz-xml", "eqsl"};
+    Config moved = migrate(
+        builtin, [&](const std::string &k) { return ini.count(k) ? ini[k] : std::string(); },
+        [&](const Integration &in, const std::string &label) { return saved.count(label.empty() ? in.id : in.id + ":" + label) > 0; });
+    std::string order;
+    for (const Account &a : moved.accounts) order += a.integration + (a.label.empty() ? "" : ":" + a.label) + (a.enabled ? "" : "(off)") + " ";
+    CHECK(order == "qrz-xml hamqth lotw(off) qrz-logbook:W1AW(off) eqsl ", "migrated: %s", order.c_str());
+    CHECK(isLegacyKey("accounts") && isLegacyKey("accountOn3:W1AW") && isLegacyKey("lookupDefault") && !isLegacyKey("stationCall"),
+          "the ini keys that move");
+
+    // Look up: the first callbook account that is on; the order decides.
+    Usable all = [](const Account &a) { return a.enabled; };
+    const Account *lookup = lookupAccount(moved, builtin, all);
+    CHECK(lookup && lookup->integration == "qrz-xml", "Look up uses the first callbook");
+    moved.accounts[0].enabled = false;
+    lookup = lookupAccount(moved, builtin, all);
+    CHECK(lookup && lookup->integration == "hamqth", "switched off: the next callbook");
+    moved.accounts[1].enabled = false;
+    CHECK(!lookupAccount(moved, builtin, all), "no callbook on: none");
+
+    // A logbook's account: the profile's choice, else the one labelled with the log's callsign, else the first.
+    Config logs;
+    logs.accounts = {{"qrz-logbook", "", true}, {"qrz-logbook", "W1AW", true}, {"qrz-logbook", "K9XX", false}, {"lotw", "KW9D", true}};
+    auto label = [&](std::string_view integration, std::string_view call, std::string_view link) {
+        const Account *a = logbookAccount(logs, integration, call, link, all);
+        return a ? (a->label.empty() ? std::string("*") : a->label) : std::string("none");
+    };
+    CHECK(label("qrz-logbook", "w1aw", "") == "W1AW" && label("qrz-logbook", "KW9D", "") == "*" && label("qrz-logbook", "KW9D", "W1AW") == "W1AW" &&
+              label("qrz-logbook", "W1AW", "*") == "*" && label("qrz-logbook", "K9XX", "K9XX") == "*" && label("lotw", "W1AW", "") == "KW9D" &&
+              label("wrl", "KW9D", "") == "none",
+          "logbook accounts: %s %s %s %s %s %s", label("qrz-logbook", "w1aw", "").c_str(), label("qrz-logbook", "KW9D", "").c_str(),
+          label("qrz-logbook", "KW9D", "W1AW").c_str(), label("qrz-logbook", "W1AW", "*").c_str(), label("qrz-logbook", "K9XX", "K9XX").c_str(),
+          label("lotw", "W1AW", "").c_str());
+    CHECK(validLabel("KW9D/P") && !validLabel("kw9d") && !validLabel("") && !validLabel("ABCDEFGHIJKLMNOPQ"), "labels are callsigns");
 }
 
 static std::string capturedGet(const CapturedQso &q, const char *name) {
@@ -5238,6 +5682,10 @@ int main(int argc, char **argv) {
     testGridEdits();
     testQuickFixes();
     testProfiles();
+    testIntegrations();
+    testServices();
+    testServiceAwards();
+    testApps();
     testCapture();
     testCompareAndQsl();
     testContestAndSpothole();

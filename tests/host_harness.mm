@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <functional>
+#include <tuple>
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 
@@ -562,11 +563,12 @@ static NSWindow *settingsWindow() {
 }
 static void doneWithSettings() { [settingsWindow() orderOut:nil]; }
 static void closeSettings() { doneWithSettings(); }
-// Select the sidebar category containing a settings group ("settings.station", "settings.source.7"...).
+// Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...).
 static void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
+                         : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"profiles"
                          : [ident hasPrefix:@"settings.editor"] ? @"editor"
-                         : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.source."] ? @"accounts"
+                         : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.account."] ? @"accounts"
                          : [ident hasPrefix:@"settings.country"] || [ident hasPrefix:@"settings.lotwusers"] || [ident hasPrefix:@"settings.iota"] ? @"data"
                          : [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] ? @"pota"
                          : [ident hasPrefix:@"settings.mapdetail"] ? @"map"
@@ -576,7 +578,8 @@ static void openSettingsGroup(NSWindow *w, NSString *ident) {
     [button performClick:nil];
     [w.contentView layoutSubtreeIfNeeded];
 }
-// An account's card in the Accounts list, by its identifier ("settings.source.N", or "settings.source.N.LABEL" for a log's).
+// An account's card, by its identifier ("settings.account.qrz-xml", or "settings.account.qrz-logbook.W1AW" for a log's): in
+// Settings' lists, or in Add Account's sheet (".new" for the one being set up).
 static SettingsRow accountRow(NSWindow *w, NSString *ident) {
     SettingsRow r;
     r.box = viewWithIdentifier(w.contentView, ident);
@@ -587,8 +590,24 @@ static SettingsRow accountRow(NSWindow *w, NSString *ident) {
     r.title = (NSTextField *)viewWithIdentifier(r.box, @"account.title");
     return r;
 }
+// The integration catalog's id for each of the plugin's sources (Lookup.h's ADIFSource; data/integrations/catalog.json).
+static NSString *integrationId(NSInteger source) {
+    switch (source) {
+        case 0: return @"qrz-xml";
+        case 1: return @"hamqth";
+        case 2: return @"lotw";
+        case 3: return @"qrz-logbook";
+        case 4: return @"clublog";
+        case 5: return @"clublog-apikey";
+        case 6: return @"eqsl";
+        case 7: return @"tqsl";
+        case 8: return @"wrl";
+        case 9: return @"hrdlog";
+    }
+    return @"";
+}
 static SettingsRow settingsRow(NSWindow *w, NSInteger source) {
-    return accountRow(w, [NSString stringWithFormat:@"settings.source.%ld", (long)source]);
+    return accountRow(w, [@"settings.account." stringByAppendingString:integrationId(source)]);
 }
 // Opens a card as a click on its chevron does, if it is closed.
 static void openAccount(const SettingsRow &r) {
@@ -820,7 +839,7 @@ int main(int argc, char **argv) {
         CHECK(std::strcmp(getName(), "ADIF Lint") == 0, "plugin name: %s", getName());
         int n = 0;
         FuncItem *items = getFuncsArray(&n);
-        CHECK(n == 39, "39 menu entries (33 commands, 6 separators), got %d", n);
+        CHECK(n == 40, "40 menu entries (34 commands, 6 separators), got %d", n);
         std::map<std::string, FuncItem *> byName;
         int nextId = 22000;
         for (int i = 0; i < n; ++i) {
@@ -861,6 +880,13 @@ int main(int argc, char **argv) {
             {"Upload to World Radio League...", "QSL Sync...", @"World Radio League"},
             {"Upload to HRDLog.net...", "QSL Sync...", @"HRDLog.net"},
             {"Upload to HamQTH...", "QSL Sync...", @"HamQTH"},
+            {"Upload to eQSL.info...", "QSL Sync...", @"eQSL.info"},
+            {"Upload to ClubsOTA...", "QSL Sync...", @"ClubsOTA"},
+            {"Upload to Wavelog...", "QSL Sync...", @"Wavelog"},
+            {"Upload to DxQSO...", "QSL Sync...", @"DxQSO"},
+            {"Upload to QRZCQ...", "QSL Sync...", @"QRZCQ"},
+            {"Import from eQSL.info...", "Import...", @"eQSL.info"},
+            {"Import from DxQSO...", "Import...", @"DxQSO"},
             {"Enrich from QRZ.com...", "Enrich Log...", @"QRZ.com"},
             {"Enrich from HamQTH...", "Enrich Log...", @"HamQTH"},
             {"Enrich from Country Data...", "Enrich Log...", @"Country Data (offline)"},
@@ -938,7 +964,7 @@ int main(int argc, char **argv) {
                                      "Previous Problem", "Bulk Edit...", "Shift QSO Times...", "Sort & Organize...", "Remove Duplicates...",
                                      "Compare and Merge Logs...", "Log Summary...", "Activation Tracker...", "Worked Before...", "Map & Explorer...",
                                      "Import...", "Export...", "QSL Sync...", "Enrich Log...", "Monitor External Applications...", "Record Panel", "Reformat: One Record per Line",
-                                     "Live Map...", "Start Contest...",
+                                     "Live Map...", "Start Contest...", "Awards...",
                                      "Reformat: One Field per Line", "Check ADI Files While Typing", "Offline Mode", "Settings...", "About ADIF Lint..."})
                 CHECK(byName.count(name), "menu item %s", name);
             CHECK(byName.count("Check ADI Files While Typing") && byName["Check ADI Files While Typing"]->_init2Check &&
@@ -1016,11 +1042,27 @@ int main(int argc, char **argv) {
             NSString *operating = @"org.nextpad.adiflint.section.operating", *map = @"org.nextpad.adiflint.section.map",
                      *validate = @"org.nextpad.adiflint.section.validate";
             CHECK(between(@"Start Logging", operating, map) && between(@"Start Activation...", operating, map) &&
-                      between(@"Start Contest...", operating, map) && between(@"New QSO...", operating, map) &&
-                      between(@"Map & Explorer...", map, validate) && between(@"Live Map...", map, validate) &&
-                      between(@"Spots & Hunting...", map, validate) &&
-                      [pluginMenu indexOfItemWithTitle:@"Start Logging"] < [pluginMenu indexOfItemWithTitle:@"New QSO..."],
+                      between(@"Start Contest...", operating, map) && between(@"Map & Explorer...", map, validate) &&
+                      between(@"Live Map...", map, validate) && between(@"Spots & Hunting...", map, validate),
                   "Logging & Operating starts each way of logging; Map & Spots opens the Map, Live and the spots");
+            // New QSO isn't listed (Start Logging and the toolbar open it): hidden, kept for the toolbar and shortcuts.
+            NSMenuItem *newQsoItem = [pluginMenu itemWithTitle:@"New QSO..."];
+            CHECK(newQsoItem && newQsoItem.hidden, "New QSO is not in the menu (hidden: %d)", newQsoItem ? (int)newQsoItem.hidden : -1);
+            // Settings sits right above About; Preferences & Appearance no longer has it.
+            NSInteger settingsAt = [pluginMenu indexOfItemWithTitle:@"Settings..."], aboutAt = [pluginMenu indexOfItemWithTitle:@"About ADIF Lint..."];
+            NSInteger prefsAt = menuIndexWithIdentifier(@"org.nextpad.adiflint.section.preferences");
+            NSMenu *prefsMenu = prefsAt >= 0 ? [pluginMenu itemAtIndex:prefsAt].submenu : nil;
+            CHECK(settingsAt >= 0 && aboutAt == settingsAt + 1 && settingsAt > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.help") &&
+                      prefsMenu && ![prefsMenu itemWithTitle:@"Settings..."] && [prefsMenu itemWithTitle:@"Night Mode"],
+                  "Settings is right above About (%ld, %ld), not in Preferences & Appearance", (long)settingsAt, (long)aboutAt);
+            // Integrations & Sync: QSL Sync, then Awards, Enrich and the Monitor.
+            NSInteger integAt = menuIndexWithIdentifier(@"org.nextpad.adiflint.section.integrations");
+            NSMenu *integMenu = integAt >= 0 ? [pluginMenu itemAtIndex:integAt].submenu : nil;
+            NSMutableArray *integTitles = [NSMutableArray array];
+            for (NSMenuItem *mi in integMenu.itemArray)
+                if (!mi.separatorItem && !mi.hidden) [integTitles addObject:mi.title];
+            CHECK([[integTitles componentsJoinedByString:@"|"] isEqualToString:@"QSL Sync...|Awards...|Enrich Log...|Monitor External Applications..."],
+                  "Integrations & Sync: %s", [integTitles componentsJoinedByString:@"|"].UTF8String);
             // The Panels menu: Show or Hide each panel, its title saying what it will do (HIG), through one controller.
             NSInteger panelsAt = menuIndexWithIdentifier(@"org.nextpad.adiflint.menu.panels");
             NSMenu *panelsMenu = panelsAt >= 0 ? [pluginMenu itemAtIndex:panelsAt].submenu : nil;
@@ -1089,7 +1131,7 @@ int main(int argc, char **argv) {
                 [search sendAction:search.action to:search.target];
                 NSView *spotsPage = viewWithIdentifier(setW.contentView, @"settings.page.spot-sources");
                 bool spotsFound = !spotsPage.hidden && viewWithIdentifier(spotsPage, @"settings.spots.psk") != nil;
-                NSArray<NSString *> *categories = @[ @"station", @"editor", @"accounts", @"data", @"pota", @"map", @"spot-sources", @"application" ];
+                NSArray<NSString *> *categories = @[ @"station", @"profiles", @"editor", @"accounts", @"data", @"pota", @"map", @"spot-sources", @"application" ];
                 bool sidebarComplete = true;
                 bool sidebarSized = true;
                 for (NSString *category in categories) {
@@ -1980,11 +2022,123 @@ int main(int argc, char **argv) {
             NSString *(^iniText)(void) = ^{
                 return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
             };
+            NSString *accountsPath = [tmp stringByAppendingPathComponent:@"ADIFLint-integrations.json"];
+            // The accounts file, as "id[:LABEL][(off)]" in its order.
+            NSString *(^accountsOrder)(void) = ^NSString * {
+                NSData *d = [NSData dataWithContentsOfFile:accountsPath];
+                id json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+                NSMutableArray *out = [NSMutableArray array];
+                for (NSDictionary *a in [json isKindOfClass:NSDictionary.class] ? json[@"accounts"] : @[])
+                    [out addObject:[NSString stringWithFormat:@"%@%@%@", a[@"integration"], a[@"label"] ? [@":" stringByAppendingString:a[@"label"]] : @"",
+                                                              [a[@"enabled"] boolValue] ? @"" : @"(off)"]];
+                return [out componentsJoinedByString:@" "];
+            };
+            NSString *accountsFile = [NSString stringWithContentsOfFile:accountsPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            CHECK([accountsOrder() isEqualToString:@"qrz-xml hamqth lotw qrz-logbook clublog clublog-apikey eqsl tqsl wrl hrdlog qrzcq clubsota eqsl-info "
+                                                   @"dxqso dxqso-vendor openhamclock wavelog qrzcq-log"] &&
+                      [accountsFile containsString:@"\"schemaVersion\": 1"] && [accountsFile containsString:@"accounts.schema.json"] &&
+                      ![accountsFile containsString:@"TEST"] && ![iniText() containsString:@"accounts="],
+                  "the accounts are kept in ADIFLint-integrations.json, in order, with no credential, not in ADIFLint.ini: %s",
+                  accountsOrder().UTF8String);
             SettingsRow qrz = settingsRow(sw, 0), lotw = settingsRow(sw, 2);
             CHECK(qrz.user && qrz.secret && qrz.pill && lotw.secret, "a card per account, with username, password and status pill");
             CHECK([qrz.title.stringValue isEqualToString:@"QRZ.com"] && [settingsRow(sw, 1).title.stringValue isEqualToString:@"HamQTH"] &&
                       [lotw.title.stringValue isEqualToString:@"LoTW"],
                   "cards titled by account, in the list's order");
+            NSStackView *list = (NSStackView *)viewWithIdentifier(sw.contentView, @"settings.accounts.list");
+            CHECK(list && !viewWithIdentifier(sw.contentView, @"settings.account.tqsl"),
+                  "TQSL's old password is not an account: each profile's certificate keeps its passphrase");
+            // Each card's pills: what the service does in ADIF Lint, each ready (0), in use (1), needing something (2) or off (3).
+            auto capability = [&](NSInteger source, NSString *name) -> NSView * {
+                NSView *box = settingsRow(sw, source).box;
+                return box ? viewWithIdentifier(box, [@"account.capability." stringByAppendingString:name]) : nil;
+            };
+            auto stateOf = [&](NSView *pill) { return pill ? [[pill valueForKey:@"state"] integerValue] : -1L; };
+            auto titleOf = [&](NSView *pill) { return pill ? (NSString *)[pill valueForKey:@"title"] : @""; };
+            auto pillsOf = [&](NSInteger source) {
+                NSMutableArray *names = [NSMutableArray array];
+                NSView *row = settingsRow(sw, source).box ? viewWithIdentifier(settingsRow(sw, source).box, @"account.capabilities") : nil;
+                for (NSView *v in row.subviews) [names addObject:titleOf(v)];
+                return [names componentsJoinedByString:@" "];
+            };
+            // "Used for lookup": the Lookup pill of the first callbook account that is on, in green.
+            auto lookupShown = [&](NSInteger source) {
+                NSView *pill = capability(source, @"callbook.lookup");
+                return pill && stateOf(pill) == 1 && [titleOf(pill) isEqualToString:@"Used for lookup"];
+            };
+            CHECK(lookupShown(0) && !lookupShown(1) && [titleOf(capability(1, @"callbook.lookup")) isEqualToString:@"Lookup"] &&
+                      [capability(1, @"callbook.lookup").toolTip containsString:@"Look up uses QRZ.com, above it"],
+                  "Used for lookup: QRZ.com, the first callbook account; HamQTH's Lookup says so (%s)",
+                  capability(1, @"callbook.lookup").toolTip.UTF8String);
+            CHECK([pillsOf(0) isEqualToString:@"Used for lookup"] && [pillsOf(1) isEqualToString:@"Lookup Upload"] &&
+                      [pillsOf(3) isEqualToString:@"Upload Download Confirmations"] && [pillsOf(6) isEqualToString:@"Upload Download Confirmations"] &&
+                      [pillsOf(2) isEqualToString:@"Upload Download Confirmations"] && [pillsOf(4) isEqualToString:@"Upload"],
+                  "each card's pills say what it does: QRZ.com %s; HamQTH %s; QRZ.com Logbook %s; eQSL %s; LoTW %s; Club Log %s", pillsOf(0).UTF8String,
+                  pillsOf(1).UTF8String, pillsOf(3).UTF8String, pillsOf(6).UTF8String, pillsOf(2).UTF8String, pillsOf(4).UTF8String);
+            CHECK(stateOf(capability(3, @"logbook.upload")) == 0 && [capability(3, @"logbook.import").toolTip hasPrefix:@"Import from QRZ.com Logbook downloads"] &&
+                      [capability(2, @"logbook.upload").toolTip containsString:@"TQSL"],
+                  "ready, each saying where ADIF Lint does it (LoTW's upload is TQSL's: %s)", capability(2, @"logbook.upload").toolTip.UTF8String);
+            // The services added with the catalog: what each does in this version, or that it signs in only for now.
+            auto pillsOfId = [&](NSString *ident) {
+                NSMutableArray *names = [NSMutableArray array];
+                NSView *box = accountRow(sw, [@"settings.account." stringByAppendingString:ident]).box;
+                NSView *row = box ? viewWithIdentifier(box, @"account.capabilities") : nil;
+                for (NSView *v in row.subviews)
+                    [names addObject:[v respondsToSelector:@selector(title)] && [v valueForKey:@"title"] ? (NSString *)[v valueForKey:@"title"]
+                                                                                                         : ((NSTextField *)v).stringValue];
+                return [names componentsJoinedByString:@" "];
+            };
+            CHECK([pillsOfId(@"clubsota") isEqualToString:@"Upload Awards Spots Spotting"] && [pillsOfId(@"hrdlog") isEqualToString:@"Upload Spotting"] &&
+                      [pillsOfId(@"openhamclock") isEqualToString:@"Map"] && [pillsOfId(@"wavelog") isEqualToString:@"Upload"] &&
+                      [pillsOfId(@"eqsl-info") isEqualToString:@"Upload Download Awards"] && [pillsOfId(@"dxqso") isEqualToString:@"Upload Download"] &&
+                      [pillsOfId(@"qrzcq-log") isEqualToString:@"Upload"] &&
+                      [pillsOfId(@"qrzcq") isEqualToString:@"Sign-in only in this version of ADIF Lint"],
+                  "new services' pills: ClubsOTA %s; HRDLog.net %s; OpenHamClock %s; eQSL.info %s; DxQSO %s; QRZCQ Logbook %s; QRZCQ %s",
+                  pillsOfId(@"clubsota").UTF8String, pillsOfId(@"hrdlog").UTF8String, pillsOfId(@"openhamclock").UTF8String,
+                  pillsOfId(@"eqsl-info").UTF8String, pillsOfId(@"dxqso").UTF8String, pillsOfId(@"qrzcq-log").UTF8String, pillsOfId(@"qrzcq").UTF8String);
+            // Their sign-in tests, from test data: each says what its service answered.
+            auto testSignIn = [&](NSString *ident) -> std::string {
+                SettingsRow row = accountRow(sw, [@"settings.account." stringByAppendingString:ident]);
+                openAccount(row);
+                [findButton(row.box, @"Test Sign-In") performClick:nil];
+                for (int i = 0; i < 40 && [row.pill.stringValue isEqualToString:@"Signing in..."]; ++i) pump(0.05);
+                return std::string(row.pill.stringValue.UTF8String ?: "") + ": " + (row.pill.toolTip.UTF8String ?: "");
+            };
+            std::string club = testSignIn(@"clubsota"), info = testSignIn(@"eqsl-info"), dx = testSignIn(@"dxqso"), cq = testSignIn(@"qrzcq"),
+                        ohc = testSignIn(@"openhamclock"), wl = testSignIn(@"wavelog");
+            CHECK(club == "Signed in: ClubsOTA accepted the token (TEST)." && info == "Signed in: eQSL.info accepted the key (TEST)." &&
+                      dx == "Signed in: DxQSO accepted the vendor and station tokens." && cq.find("Signed in: Signed in. QRZCQ subscription until") == 0 &&
+                      ohc == "Signed in: OpenHamClock answered (test data)." && wl == "Signed in: Wavelog accepted the key; it can add QSOs.",
+                  "Test Sign-In: %s | %s | %s | %s | %s | %s", club.c_str(), info.c_str(), dx.c_str(), cq.c_str(), ohc.c_str(), wl.c_str());
+            // DxQSO needs its vendor token: switched off, the station token's test says so.
+            NSSwitch *vendorOn = (NSSwitch *)viewWithIdentifier(accountRow(sw, @"settings.account.dxqso-vendor").box, @"account.switch");
+            [vendorOn performClick:nil];
+            std::string noVendor = testSignIn(@"dxqso");
+            [vendorOn performClick:nil];
+            CHECK(noVendor.find("Sign-in failed: Add the DxQSO vendor token first") == 0, "DxQSO without its vendor token: %s", noVendor.c_str());
+            // Club Log and its program key work together: with the key off, Club Log's Upload needs it.
+            NSSwitch *keyOn = (NSSwitch *)viewWithIdentifier(settingsRow(sw, 5).box, @"account.switch");
+            [keyOn performClick:nil];
+            CHECK(stateOf(capability(4, @"logbook.upload")) == 2 && [capability(4, @"logbook.upload").toolTip hasPrefix:@"It needs your Club Log API key account too"] &&
+                      stateOf(capability(5, @"logbook.upload")) == 3,
+                  "Club Log API key off: Club Log's Upload needs it (%s), the key's own is off", capability(4, @"logbook.upload").toolTip.UTF8String);
+            [keyOn performClick:nil];
+            CHECK(stateOf(capability(4, @"logbook.upload")) == 0, "on again: ready");
+            // The spot sources say what they do too: Spothole and PSKReporter always there; ClubsOTA and HRDLog.net with their
+            // accounts (spotting); Configure only where a source has settings; no DX cluster node until one is added.
+            NSView *spotting = viewWithIdentifier(sw.contentView, @"settings.spots.capability.clubsota.spotting");
+            CHECK(spotting && [spotting.toolTip containsString:@"Spot when logging"] &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.capability.spothole.spots") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.capability.psk.reports") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.capability.clubsota.spots") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.capability.hrdlog.spotting") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.configure.spothole") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.configure.psk") &&
+                      !viewWithIdentifier(sw.contentView, @"settings.spots.configure.hrdlog") &&
+                      viewWithIdentifier(sw.contentView, @"settings.spots.account.hrdlog") &&
+                      !viewWithIdentifier(sw.contentView, @"settings.spots.card.node.c1"),
+                  "Spot Sources: Spothole's Spots, PSKReporter's Reports, ClubsOTA's Spots and Spotting, HRDLog.net's Spotting (%s)",
+                  spotting.toolTip.UTF8String);
             snapshot(sw, "settings-accounts");
             [sw.contentView layoutSubtreeIfNeeded];
             CHECK(overlaps(sw.contentView) == 0, "Settings controls do not overlap (%d overlaps)", overlaps(sw.contentView));
@@ -2007,16 +2161,18 @@ int main(int argc, char **argv) {
                       [qrz.secret.placeholderString hasPrefix:@"Saved (type to replace)"],
                   "saved username shown, saved password never shown");
             CHECK([qrz.pill.stringValue isEqualToString:@"Saved"], "a saved account's pill says Saved: %s", qrz.pill.stringValue.UTF8String);
-            // Off keeps the credential and says so; On brings it back.
+            // Off keeps the credential and says so, and Look up moves on to the next callbook; On brings both back.
             NSSwitch *qrzOn = (NSSwitch *)viewWithIdentifier(qrz.box, @"account.switch");
             [qrzOn performClick:nil];
-            CHECK([qrz.pill.stringValue isEqualToString:@"Off"] && [iniText() containsString:@"accountOn0=0"],
-                  "switched off: the pill says Off, and the setting is kept: %s", qrz.pill.stringValue.UTF8String);
+            CHECK([qrz.pill.stringValue isEqualToString:@"Off"] && [accountsOrder() hasPrefix:@"qrz-xml(off) hamqth"] && lookupShown(1) && !lookupShown(0) &&
+                      stateOf(capability(0, @"callbook.lookup")) == 3,
+                  "switched off: the pill says Off, its Lookup is off too, the file keeps it, and Look up uses HamQTH: %s", qrz.pill.stringValue.UTF8String);
             [qrzOn performClick:nil];
-            CHECK([qrz.pill.stringValue isEqualToString:@"Saved"], "switched on again: %s", qrz.pill.stringValue.UTF8String);
+            CHECK([qrz.pill.stringValue isEqualToString:@"Saved"] && lookupShown(0), "switched on again: %s", qrz.pill.stringValue.UTF8String);
             openAccount(qrz);
             [findButton(qrz.box, @"Remove") performClick:nil];
-            CHECK(!accountRow(sw, @"settings.source.0").box, "removed: its card leaves the list");
+            CHECK(!accountRow(sw, @"settings.account.qrz-xml").box && ![accountsOrder() containsString:@"qrz-xml"] && lookupShown(1),
+                  "removed: its card leaves the list and the file, and Look up moves on to HamQTH");
 
             // Without an account, Find Data says where to add one.
             choose(0);
@@ -2026,49 +2182,116 @@ int main(int argc, char **argv) {
                   "no account: %s", labelWithLines(ew.contentView, 3).UTF8String);
 
             sw = settingsWindow();
-            [sw orderFront:nil];  // a popover opens from a button in a window that is in front
-            // Add offers the integrations not set up yet, and a log's own account for QRZ.com Logbook and LoTW.
+            [sw makeKeyAndOrderFront:nil];
+            // Add: a sheet of the services that can be set up, as cards: those with no account, and those with one for each logbook.
             NSButton *add = (NSButton *)viewWithIdentifier(sw.contentView, @"settings.accounts.add");
-            [add scrollRectToVisible:add.bounds];  // a popover needs its button in view: the list was scrolled to its last card
             [add performClick:nil];
             pump(0.1);
-            auto addRow = [&](NSInteger s) -> NSButton * {
-                for (NSWindow *pw in NSApp.windows)
-                    if (NSButton *b = (NSButton *)viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"accounts.add.%ld", (long)s]))
-                        return b;
-                return nil;
+            NSWindow *sheet = sw.attachedSheet;
+            auto addRow = [&](NSString *ident) -> NSButton * {
+                return sw.attachedSheet ? (NSButton *)viewWithIdentifier(sw.attachedSheet.contentView, [@"accounts.add." stringByAppendingString:ident]) : nil;
             };
-            CHECK(addRow(0) && addRow(2) && addRow(3) && !addRow(4) && !addRow(9),
-                  "Add offers the removed QRZ.com, and the logs of QRZ.com Logbook and LoTW, but not the set-up ones");
-            if (addRow(0)) snapshot(addRow(0).window, "accounts-add");
-            [addRow(0) performClick:nil];
+            CHECK(sheet && [sheet.identifier isEqualToString:@"settings.accounts.add.window"] && addRow(@"qrz-xml") && addRow(@"lotw") &&
+                      addRow(@"qrz-logbook") && !addRow(@"clublog") && !addRow(@"hrdlog") && !addRow(@"tqsl"),
+                  "Add opens a sheet offering the removed QRZ.com, and the logs of QRZ.com Logbook and LoTW, not the set-up ones");
+            if (sheet) {
+                [sheet.contentView layoutSubtreeIfNeeded];
+                snapshot(sheet, "accounts-add");
+                CHECK(overlaps(sheet.contentView) == 0, "Add Account does not overlap (%d)", overlaps(sheet.contentView));
+            }
+            NSSearchField *search = sheet ? (NSSearchField *)viewWithIdentifier(sheet.contentView, @"settings.accounts.add.search") : nil;
+            search.stringValue = @"logbook";
+            [search sendAction:search.action to:search.target];
+            CHECK(addRow(@"qrz-xml").hidden && !addRow(@"qrz-logbook").hidden &&
+                      viewWithIdentifier(sheet.contentView, @"settings.accounts.add.group.callbook").hidden,
+                  "the search leaves the services that match, and hides a group left empty");
+            search.stringValue = @"";
+            [search sendAction:search.action to:search.target];
+            [addRow(@"qrz-xml") performClick:nil];
             pump(0.1);
-            SettingsRow fresh = accountRow(sw, @"settings.source.0.new");
+            SettingsRow fresh = accountRow(sheet, @"settings.account.qrz-xml.new");
             CHECK(fresh.box && [fresh.pill.stringValue isEqualToString:@"Not signed in"] && [fresh.title.stringValue isEqualToString:@"QRZ.com"],
-                  "a new account opens as a card: %s", fresh.pill.stringValue.UTF8String);
-            snapshot(sw, "accounts-new");
-            NSButton *saveNew = findButton(fresh.box, @"Save");
-            CHECK(saveNew && !saveNew.enabled, "Save stays off until a sign-in works");
+                  "a service chosen: its credentials, in the sheet: %s", fresh.pill.stringValue.UTF8String);
+            if (sheet) snapshot(sheet, "accounts-new");
+            NSButton *saveNew = fresh.box ? findButton(fresh.box, @"Add Account") : nil;
+            CHECK(saveNew && !saveNew.enabled, "Add Account stays off until a sign-in works");
             fresh.user.stringValue = @"KW9D";
             fresh.secret.stringValue = @"not-a-real-password";
             [findButton(fresh.box, @"Test Sign-In") performClick:nil];
             pump(0.1);
             CHECK([fresh.pill.stringValue isEqualToString:@"Signed in"] && [fresh.pill.toolTip hasPrefix:@"Signed in. QRZ.com XML subscription until"] &&
                       saveNew.enabled,
-                  "test sign-in: the pill follows, its detail in the tooltip, and Save is on: %s", fresh.pill.stringValue.UTF8String);
+                  "test sign-in: the pill follows, its detail in the tooltip, and Add Account is on: %s", fresh.pill.stringValue.UTF8String);
             [saveNew performClick:nil];
-            pump(0.05);
+            pump(0.3);
             SettingsRow qrzAgain = settingsRow(sw, 0);
-            CHECK(qrzAgain.box && !accountRow(sw, @"settings.source.0.new").box && [qrzAgain.pill.stringValue isEqualToString:@"Saved"] &&
-                      qrzAgain.secret.stringValue.length == 0,
-                  "saved after the sign-in: listed, password cleared: %s", qrzAgain.pill.stringValue.UTF8String);
+            CHECK(!sw.attachedSheet && qrzAgain.box && [qrzAgain.pill.stringValue isEqualToString:@"Signed in"] && qrzAgain.secret.stringValue.length == 0 &&
+                      [accountsOrder() hasSuffix:@"openhamclock wavelog qrzcq-log qrz-xml"] && list.arrangedSubviews.lastObject == qrzAgain.box,
+                  "added after the sign-in: the sheet closes, the account at the end of the list, password cleared: %s",
+                  qrzAgain.pill.stringValue.UTF8String);
+            CHECK(lookupShown(1) && !lookupShown(0), "at the end, QRZ.com is not Look up's: HamQTH, above it, still is");
 
-            openAccount(qrzAgain);
-            [findButton(qrzAgain.box, @"Make Default") performClick:nil];
-            pump(0.05);
-            NSView *defaultPill = viewWithIdentifier(qrzAgain.box, @"account.default");
-            CHECK(!defaultPill.hidden && findButton(qrzAgain.box, @"Make Default").hidden && [iniText() containsString:@"lookupDefault=0"],
-                  "Make Default: the card says so, and the setting is kept");
+            // Dragged by its heading to the top: lifted, the cards make room, and dropped there it is Look up's. The events go
+            // through the window, as a real drag's do (the window sends them on to the view the press was in).
+            if (qrzAgain.box) {
+                NSRect was = sw.frame;
+                [sw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), NSWidth(was), 1700) display:NO];  // every card in view: no scrolling
+                [sw makeKeyAndOrderFront:nil];
+                [sw.contentView layoutSubtreeIfNeeded];
+                auto mouse = [&](NSEventType type, NSPoint p) {
+                    return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                          windowNumber:sw.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+                };
+                // A press on a card's title, then moves toward the top of `target` until `card` is first (or `steps` run out), and a release.
+                auto drag = [&](NSView *card, NSView *target, bool *lifted, bool *gap, bool *followed) {
+                    NSView *title = viewWithIdentifier(card, @"account.title");
+                    NSRect t = [title convertRect:title.bounds toView:nil];
+                    NSPoint p = NSMakePoint(NSMidX(t), NSMidY(t));
+                    [sw sendEvent:mouse(NSEventTypeLeftMouseDown, p)];
+                    for (int i = 0; i < 60 && list.arrangedSubviews.firstObject != card; ++i) {
+                        NSRect top = [target convertRect:target.bounds toView:nil];
+                        p.y = MIN(p.y + 24, NSMaxY(top) + 8);  // up toward the target's top edge (window coordinates rise upward)
+                        [sw sendEvent:mouse(NSEventTypeLeftMouseDragged, p)];
+                        if (lifted) *lifted |= viewWithIdentifier(list, @"settings.accounts.dragging") != nil;
+                        if (gap) *gap |= [[card valueForKey:@"placeholder"] boolValue];
+                        pump(0.02);
+                    }
+                    if (followed) *followed = lookupShown(0) && !lookupShown(1);
+                    [sw sendEvent:mouse(NSEventTypeLeftMouseUp, p)];
+                    pump(0.4);
+                };
+                bool lifted = false, gap = false, pillFollowed = false;
+                drag(qrzAgain.box, list.arrangedSubviews.firstObject, &lifted, &gap, &pillFollowed);
+                CHECK(lifted && gap && pillFollowed && list.arrangedSubviews.firstObject == qrzAgain.box &&
+                          [accountsOrder() hasPrefix:@"qrz-xml hamqth"] && !viewWithIdentifier(list, @"settings.accounts.dragging") &&
+                          ![[qrzAgain.box valueForKey:@"placeholder"] boolValue] && lookupShown(0) && !lookupShown(1) &&
+                          ![iniText() containsString:@"lookupDefault"],
+                      "dragged to the top: key window (%d), lifted (%d), its place a gap (%d), the pill following (%d), dropped first and Look up's: %s",
+                      sw.isKeyWindow, lifted, gap, pillFollowed, accountsOrder().UTF8String);
+                // After a drop the list works as before: a click on a heading opens its card, and another card can be dragged.
+                NSView *hamqthBox = settingsRow(sw, 1).box;
+                [qrzAgain.box scrollRectToVisible:qrzAgain.box.bounds];  // the top of the list, should the drop have left it scrolled down
+                [hamqthBox scrollRectToVisible:hamqthBox.bounds];
+                [sw.contentView layoutSubtreeIfNeeded];
+                pump(0.05);
+                NSView *hamqthBody = viewWithIdentifier(hamqthBox, @"account.body");
+                NSView *hamqthTitle = viewWithIdentifier(hamqthBox, @"account.title");
+                NSRect ht = [hamqthTitle convertRect:hamqthTitle.bounds toView:nil];
+                bool wasOpen = !hamqthBody.hidden;
+                [sw sendEvent:mouse(NSEventTypeLeftMouseDown, NSMakePoint(NSMidX(ht), NSMidY(ht)))];
+                [sw sendEvent:mouse(NSEventTypeLeftMouseUp, NSMakePoint(NSMidX(ht), NSMidY(ht)))];
+                pump(0.1);
+                bool clicked = !hamqthBody.hidden != wasOpen;  // opened (or closed) by the click
+                if (!wasOpen && !hamqthBody.hidden) [(NSButton *)viewWithIdentifier(hamqthBox, @"account.chevron") performClick:nil];
+                drag(hamqthBox, qrzAgain.box, nullptr, nullptr, nullptr);
+                bool second = list.arrangedSubviews.firstObject == hamqthBox && [accountsOrder() hasPrefix:@"hamqth qrz-xml"];
+                drag(qrzAgain.box, hamqthBox, nullptr, nullptr, nullptr);  // and back, as the tests after expect
+                CHECK(clicked && second && list.arrangedSubviews.firstObject == qrzAgain.box && [accountsOrder() hasPrefix:@"qrz-xml hamqth"] &&
+                          !viewWithIdentifier(list, @"settings.accounts.dragging"),
+                      "after a drop, a click opens a card (%d) and cards drag again (%d): %s", clicked, second, accountsOrder().UTF8String);
+                [sw setFrame:was display:NO];
+                [sw.contentView layoutSubtreeIfNeeded];
+            }
 
             SettingsRow lotwNow = settingsRow(sw, 2);
             openAccount(lotwNow);
@@ -2077,44 +2300,43 @@ int main(int argc, char **argv) {
             CHECK([lotwNow.pill.stringValue isEqualToString:@"Signed in"] && [lotwNow.pill.toolTip hasPrefix:@"LoTW accepted the login"],
                   "LoTW test: %s", lotwNow.pill.toolTip.UTF8String);
 
-            // A second QRZ.com Logbook key is for one log: its callsign is asked for, and Save waits for it.
-            [add scrollRectToVisible:add.bounds];
+            // A second QRZ.com Logbook key is for one log: its callsign is asked for, and Add Account waits for it.
             [add performClick:nil];
             pump(0.1);
-            [addRow(3) performClick:nil];
+            [addRow(@"qrz-logbook") performClick:nil];
             pump(0.1);
-            SettingsRow logKey = accountRow(sw, @"settings.source.3.new");
+            sheet = sw.attachedSheet;
+            SettingsRow logKey = accountRow(sheet, @"settings.account.qrz-logbook.new");
             NSView *logRow = viewWithIdentifier(logKey.box, @"account.logrow");
             CHECK(logKey.box && logRow && !logRow.hidden, "a second QRZ.com Logbook key asks for its log's callsign");
             logKey.secret.stringValue = @"not-a-real-key";
             [findButton(logKey.box, @"Test Sign-In") performClick:nil];
             pump(0.1);
-            [findButton(logKey.box, @"Save") performClick:nil];
+            [findButton(logKey.box, @"Add Account") performClick:nil];
             pump(0.05);
-            SettingsRow logKeyNow = accountRow(sw, @"settings.source.3.new");
+            SettingsRow logKeyNow = accountRow(sheet, @"settings.account.qrz-logbook.new");
             CHECK([logKeyNow.pill.stringValue isEqualToString:@"Not saved"] && [logKeyNow.pill.toolTip isEqualToString:@"Enter the callsign of the log this key is for."],
                   "no callsign, no save: %s", logKeyNow.pill.toolTip.UTF8String);
             ((NSTextField *)viewWithIdentifier(logKeyNow.box, @"account.log")).stringValue = @"w1aw";
-            [findButton(logKeyNow.box, @"Save") performClick:nil];
-            pump(0.05);
-            SettingsRow w1aw = accountRow(sw, @"settings.source.3.W1AW");
-            CHECK(w1aw.box && [w1aw.pill.stringValue isEqualToString:@"Saved"] && !accountRow(sw, @"settings.source.3.new").box,
+            [findButton(logKeyNow.box, @"Add Account") performClick:nil];
+            pump(0.3);
+            SettingsRow w1aw = accountRow(sw, @"settings.account.qrz-logbook.W1AW");
+            CHECK(!sw.attachedSheet && w1aw.box && [w1aw.pill.stringValue isEqualToString:@"Saved"] && [accountsOrder() hasSuffix:@"qrz-logbook:W1AW"],
                   "listed as the log W1AW's account: %s", w1aw.pill.stringValue.UTF8String);
 
-            // The handle's menu moves a card a step, and the list keeps the order.
-            NSStackView *list = (NSStackView *)viewWithIdentifier(sw.contentView, @"settings.accounts.list");
+            // The heading's menu moves a card a step, and the list keeps the order.
             NSString *firstId = ((NSView *)list.arrangedSubviews[0]).identifier;
             NSString *secondId = ((NSView *)list.arrangedSubviews[1]).identifier;
             NSMutableArray *handles = [NSMutableArray array];
             collect(viewWithIdentifier(list, firstId), NSClassFromString(@"ADIFAccountGrip"), handles);
             [handles.firstObject performSelector:@selector(moveDown:) withObject:nil];
-            pump(0.05);
+            pump(0.3);
             CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:secondId] &&
-                      [((NSView *)list.arrangedSubviews[1]).identifier isEqualToString:firstId],
+                      [((NSView *)list.arrangedSubviews[1]).identifier isEqualToString:firstId] && [accountsOrder() hasPrefix:@"hamqth qrz-xml"],
                   "Move Down: %s steps down below %s", firstId.UTF8String, secondId.UTF8String);
             [handles.firstObject performSelector:@selector(moveUp:) withObject:nil];
-            pump(0.05);
-            CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:firstId],
+            pump(0.3);
+            CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:firstId] && [accountsOrder() hasPrefix:@"qrz-xml hamqth"],
                   "Move Up: %s is first again", firstId.UTF8String);
             closeSettings();
 
@@ -2737,6 +2959,41 @@ int main(int argc, char **argv) {
                         [qw6 orderOut:nil];
                     }
                 }
+                // ClubsOTA's board (fixture): its own spots and POTA's, a QRT one left out; MHz shown as kHz, the club in the comments.
+                [programPop selectItemWithTitle:@"ClubsOTA"];
+                [programPop sendAction:programPop.action to:programPop.target];
+                for (int i = 0; i < 40 && [spt.dataSource numberOfRowsInTableView:spt] != 2; ++i) pump(0.05);
+                NSInteger club = -1, pota = -1;
+                for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r) {
+                    if ([cell(spt, r, @"1") isEqualToString:@"K9COT"]) club = r;
+                    if ([cell(spt, r, @"1") isEqualToString:@"AA4SS"]) pota = r;
+                }
+                CHECK([spt.dataSource numberOfRowsInTableView:spt] == 2 && club >= 0 && pota >= 0 && [cell(spt, club, @"2") isEqualToString:@"7038.5"] &&
+                          [cell(spt, club, @"4") isEqualToString:@"US-1234"] && [cell(spt, club, @"6") isEqualToString:@"US-WI · ClubsOTA"] &&
+                          [cell(spt, club, @"9") isEqualToString:@"QRV for the club · club: Badger Parks Club"] &&
+                          [cell(spt, pota, @"2") isEqualToString:@"14074"] && [cell(spt, pota, @"0") isEqualToString:@"16:48"] &&
+                          [labelWithLines(spw.contentView, 4) containsString:@"from ClubsOTA's board"] &&
+                          [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] && [[NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] containsString:@"spotsProgram=CLUBSOTA"],
+                      "ClubsOTA spots: %ld rows; %s", (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
+                if (club >= 0) {
+                    [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)club] byExtendingSelection:NO];
+                    [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
+                    pump(0.3);
+                    NSWindow *qw7 = qsoWindow();
+                    CHECK(qw7 && [qsoControl(qw7, @"CALL").stringValue isEqualToString:@"K9COT"] && [qsoControl(qw7, @"FREQ").stringValue isEqualToString:@"7.0385"],
+                          "a ClubsOTA spot copied to New QSO");
+                    if (qw7) {
+                        qsoControl(qw7, @"CALL").stringValue = @"";
+                        qsoControl(qw7, @"SIG").stringValue = @"";
+                        qsoControl(qw7, @"SIG_INFO").stringValue = @"";
+                        qsoControl(qw7, @"POTA_REF").stringValue = @"";
+                        [qw7 orderOut:nil];
+                    }
+                }
+                if (spw) {
+                    [spw.contentView layoutSubtreeIfNeeded];
+                    snapshot(spw, "spots-clubsota");
+                }
                 [programPop selectItemWithTitle:@"POTA"];
                 [programPop sendAction:programPop.action to:programPop.target];
                 pump(0.2);
@@ -2783,10 +3040,10 @@ int main(int argc, char **argv) {
                 CHECK(club.title && [club.title.stringValue isEqualToString:@"Club Log"] &&
                           [club.user.placeholderString isEqualToString:@"Email"],
                       "Club Log section asks for an email");
-                NSView *eq = viewWithIdentifier(setw.contentView, @"settings.source.6");
+                NSView *eq = viewWithIdentifier(setw.contentView, @"settings.account.eqsl");
                 NSButton *test = eq ? findButton(eq, @"Test Sign-In") : nil;
                 CHECK(eq && test && test.hidden, "eQSL has no sign-in test button");
-                NSView *ql = viewWithIdentifier(setw.contentView, @"settings.source.3");
+                NSView *ql = viewWithIdentifier(setw.contentView, @"settings.account.qrz-logbook");
                 CHECK(ql && !findButton(ql, @"Test Sign-In").hidden, "QRZ Logbook key can be tested");
                 SettingsRow hrd = settingsRow(setw, 9);
                 CHECK(hrd.title && [hrd.title.stringValue isEqualToString:@"HRDLog.net"] && [hrd.user.placeholderString isEqualToString:@"Callsign"],
@@ -3012,6 +3269,114 @@ int main(int argc, char **argv) {
                 }
             }
 
+            // eQSL.info: one import, duplicates skipped (it counts them, so all are marked).
+            run("Upload to eQSL.info...");
+            if (NSWindow *ew = windowTitled(@"Upload to eQSL.info")) {
+                [findButton(ew.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+                waitDone(ew);
+                CHECK(count(uploadsLog(), "EQSLINFO IMPORT ") == 1 && count(H.doc, "<APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
+                          status(ew).find("eQSL.info imported ") == 0 && uploadsLog().find("APP_ADIFLINT_EQSLINFO") == std::string::npos,
+                      "eQSL.info: %s", status(ew).c_str());
+                [ew.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(ew.contentView) == 0, "eQSL.info upload controls do not overlap");
+                [ew orderOut:nil];
+            }
+            // Wavelog: its station locations offered (the active one chosen), then one QSO at a time; the duplicate counts as there.
+            run("Upload to Wavelog...");
+            if (NSWindow *ww = windowTitled(@"Upload to Wavelog")) {
+                NSPopUpButton *station = (NSPopUpButton *)viewWithIdentifier(ww.contentView, @"wavelog.station");
+                for (int i = 0; i < 40 && station.numberOfItems < 2; ++i) pump(0.05);
+                CHECK(station.numberOfItems == 2 && [station.titleOfSelectedItem isEqualToString:@"Home (TEST)"] && station.enabled,
+                      "Wavelog's station locations: %ld, %s", (long)station.numberOfItems, station.titleOfSelectedItem.UTF8String);
+                [findButton(ww.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+                waitDone(ww);
+                CHECK(count(uploadsLog(), "WAVELOG QSO station=1 <CALL:") == records - 1 && count(H.doc, "<APP_ADIFLINT_WAVELOG_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
+                          status(ww).find("Sent " + std::to_string(records - 1) + " of " + std::to_string(records - 1) + " to Wavelog") == 0 &&
+                          uploadsLog().find("wl") == std::string::npos,
+                      "Wavelog: %s", status(ww).c_str());
+                [ww.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(ww.contentView) == 0, "Wavelog upload controls do not overlap");
+                snapshot(ww, "upload-wavelog");
+                [ww orderOut:nil];
+            }
+            // DxQSO: the QSOs as one ADIF file, each marked by the result DxQSO gives for it (inserted, or updated: it had it).
+            {
+                std::string kept = H.doc;
+                run("Upload to DxQSO...");
+                if (NSWindow *dw = windowTitled(@"Upload to DxQSO")) {
+                    [findButton(dw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+                    waitDone(dw);
+                    std::string dl = uploadsLog();
+                    CHECK(count(dl, "DXQSO UPLOAD ") == 1 && count(H.doc, "<APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
+                              status(dw).find("DxQSO added " + std::to_string(records - 2) + " and updated 1 it already had.") == 0 &&
+                              dl.find("APP_ADIFLINT_DXQSO") == std::string::npos,
+                          "DxQSO: %s", status(dw).c_str());
+                    [dw.contentView layoutSubtreeIfNeeded];
+                    CHECK(overlaps(dw.contentView) == 0, "DxQSO upload controls do not overlap");
+                    [dw orderOut:nil];
+                }
+                // QRZCQ (alpha): one file, queued; a second upload within the minute waits, as QRZCQ asks.
+                H.doc = kept;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+                run("Upload to QRZCQ...");
+                if (NSWindow *qw = windowTitled(@"Upload to QRZCQ")) {
+                    [findButton(qw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+                    waitDone(qw);
+                    std::string ql = uploadsLog();
+                    CHECK(count(ql, "QRZCQ LOGUPLOAD call=TEST ") == 1 && ql.find("\"key\"") == std::string::npos &&
+                              count(H.doc, "<APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
+                              status(qw).find("QRZCQ queued the " + std::to_string(records - 1) + " QSOs (DATA_QUEUED)") == 0 &&
+                              labelContaining(qw.contentView, @"alpha"),
+                          "QRZCQ: %s", status(qw).c_str());
+                    H.doc = kept;
+                    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                    pump(1.0);  // the window's own re-listing after the edit, done before Refresh
+                    [findButton(qw.contentView, @"Refresh") performClick:nil];
+                    [findButton(qw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+                    pump(0.2);
+                    CHECK(count(uploadsLog(), "QRZCQ LOGUPLOAD") == 1 && status(qw).find("QRZCQ asks for no more than one upload a minute") == 0,
+                          "QRZCQ: once a minute (%s)", status(qw).c_str());
+                    [qw.contentView layoutSubtreeIfNeeded];
+                    CHECK(overlaps(qw.contentView) == 0, "QRZCQ upload controls do not overlap");
+                    snapshot(qw, "upload-qrzcq");
+                    [qw orderOut:nil];
+                }
+                H.doc = kept;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+            }
+            // ClubsOTA: only the QSOs from parks activated, as one log per park (a two-fer in both).
+            {
+                std::string kept = H.doc;
+                H.doc = "parks\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+                        "<CALL:4>K1AB <QSO_DATE:8>20261107 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <MY_POTA_REF:7>US-1234 <EOR>\n"
+                        "<CALL:4>K1AC <QSO_DATE:8>20261107 <TIME_ON:4>1201 <BAND:3>20m <MODE:2>CW <MY_POTA_REF:15>US-1234,US-5678 <EOR>\n"
+                        "<CALL:4>K1AD <QSO_DATE:8>20261107 <TIME_ON:4>1202 <BAND:3>20m <MODE:2>CW <EOR>\n";
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.4);
+                run("Upload to ClubsOTA...");
+                if (NSWindow *cw = windowTitled(@"Upload to ClubsOTA")) {
+                    [findButton(cw.contentView, @"Refresh") performClick:nil];
+                    NSTableView *ct = findTable(cw.contentView);
+                    CHECK(ct && [ct.dataSource numberOfRowsInTableView:ct] == 2, "ClubsOTA lists the 2 park QSOs");
+                    [findButton(cw.contentView, @"Upload 2 QSOs") performClick:nil];
+                    for (int i = 0; i < 60 && status(cw).find("Sent 2 park logs") != 0; ++i) pump(0.05);
+                    std::string cl = uploadsLog();
+                    CHECK(count(cl, "CLUBSOTA LOG {\"adif\":") == 2 && cl.find("\"park_reference\":\"US-1234\"}") != std::string::npos &&
+                              cl.find("\"park_reference\":\"US-5678\"}") != std::string::npos &&
+                              count(H.doc, "<APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_STATUS:1>Y") == 2 && status(cw).find("Sent 2 park logs to ClubsOTA (2 QSOs taken).") == 0 &&
+                              status(cw).find("2026-12-07") != std::string::npos,
+                          "ClubsOTA: %s", status(cw).c_str());
+                    [cw.contentView layoutSubtreeIfNeeded];
+                    CHECK(overlaps(cw.contentView) == 0, "ClubsOTA upload controls do not overlap");
+                    [cw orderOut:nil];
+                }
+                H.doc = kept;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+            }
+
             // LoTW through a stand-in TQSL that records its arguments.
             NSString *script = [tmp stringByAppendingPathComponent:@"tqsl"];
             NSString *argsFile = [tmp stringByAppendingPathComponent:@"tqsl-args.txt"];
@@ -3159,13 +3524,13 @@ int main(int argc, char **argv) {
             runItem("QSL Sync...");
             NSWindow *sync = windowTitled(@"QSL Sync");
             NSTableView *syncTable = sync ? findTable(sync.contentView) : nil;
-            CHECK(syncTable && [syncTable.dataSource numberOfRowsInTableView:syncTable] == 7 && [cell(syncTable, 3, @"0") isEqualToString:@"eQSL"] &&
+            CHECK(syncTable && [syncTable.dataSource numberOfRowsInTableView:syncTable] == 12 && [cell(syncTable, 3, @"0") isEqualToString:@"eQSL"] &&
                       [cell(syncTable, 3, @"4") isEqualToString:@(std::to_string(records - 1).c_str())] && [cell(syncTable, 2, @"6") isEqualToString:@"—"] &&
                       [cell(syncTable, 1, @"8") isEqualToString:@"never"],
                   "QSL Sync: eQSL uploaded %s, Club Log confirmations %s, LoTW last download %s", cell(syncTable, 3, @"4").UTF8String,
                   cell(syncTable, 2, @"6").UTF8String, cell(syncTable, 1, @"8").UTF8String);
             [syncTable selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
-            CHECK(findButton(sync.contentView, @"Upload...").enabled && !findButton(sync.contentView, @"Download Confirmations...").enabled,
+            CHECK(findButton(sync.contentView, @"Upload...").enabled && !findButton(sync.contentView, @"Download...").enabled,
                   "Club Log: Upload, but no confirmations to download");
             if (sync) {
                 [sync.contentView layoutSubtreeIfNeeded];
@@ -3173,6 +3538,47 @@ int main(int argc, char **argv) {
                 snapshot(sync, "qsl-sync");
             }
             [sync orderOut:nil];
+
+            // Awards: each site's badges, drawn (no site serves images): ClubsOTA's definitions and the ones earned,
+            // eQSL.info's catalogue, progress and certificates; filtered by site and by earned.
+            runItem("Awards...");
+            NSWindow *aw = windowTitled(@"Awards");
+            NSView *awardsView = aw ? viewWithIdentifier(aw.contentView, @"awards.view") : nil;
+            for (int i = 0; i < 80 && !([awardsView.accessibilityLabel containsString:@"ClubsOTA: 2 of 5 awards earned"] &&
+                                        [awardsView.accessibilityLabel containsString:@"eQSL.info: 1 of 3 awards earned"]);
+                 ++i)
+                pump(0.05);
+            NSString *spokenAwards = awardsView.accessibilityLabel ?: @"";
+            CHECK(awardsView && [spokenAwards containsString:@"ClubsOTA: 2 of 5 awards earned"] && [spokenAwards containsString:@"not affiliated with Parks on the Air"] &&
+                      [spokenAwards containsString:@"eQSL.info: 1 of 3 awards earned"] && awardsView.accessibilityChildren.count == 8 && NSHeight(awardsView.frame) > 300,
+                  "Awards: %s (%lu badges, %.0f points tall)", spokenAwards.UTF8String, (unsigned long)awardsView.accessibilityChildren.count,
+                  NSHeight(awardsView.frame));
+            NSString *badges = [[awardsView.accessibilityChildren valueForKey:@"accessibilityLabel"] componentsJoinedByString:@" | "];
+            CHECK([badges containsString:@"Activator Bronze. Activator · 10 unique parks. Earned 2026-10-01"] &&
+                      [badges containsString:@"Worked All States. Zones & states · 50. Earned 2026-10-30 · certificate EQI-2026-000123"] &&
+                      [badges containsString:@"DXCC 100. DXCC & geography · 100. 42 of 100 · 42%"] && [badges containsString:@"Activator Silver. Activator · 25 unique parks. Not yet"],
+                  "each badge says what it takes and where you stand: %s", badges.UTF8String);
+            NSPopUpButton *awardsShow = (NSPopUpButton *)viewWithIdentifier(aw.contentView, @"awards.show"),
+                          *awardsSite = (NSPopUpButton *)viewWithIdentifier(aw.contentView, @"awards.site");
+            [awardsShow selectItemWithTitle:@"Earned"];
+            [awardsShow sendAction:awardsShow.action to:awardsShow.target];
+            size_t earnedShown = awardsView.accessibilityChildren.count;
+            [awardsSite selectItemWithTitle:@"ClubsOTA"];
+            [awardsSite sendAction:awardsSite.action to:awardsSite.target];
+            CHECK(earnedShown == 3 && awardsView.accessibilityChildren.count == 2 && findButton(aw.contentView, @"Open Awards Page").enabled &&
+                      ![awardsView.accessibilityLabel containsString:@"eQSL.info"],
+                  "Awards filtered: %zu earned, %lu of ClubsOTA's", earnedShown, (unsigned long)awardsView.accessibilityChildren.count);
+            if (aw) {
+                [awardsShow selectItemAtIndex:0];
+                [awardsShow sendAction:awardsShow.action to:awardsShow.target];
+                [aw.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(aw.contentView) == 0, "Awards does not overlap");
+                snapshot(aw, "awards");
+                [awardsSite selectItemAtIndex:0];
+                [awardsSite sendAction:awardsSite.action to:awardsSite.target];
+                CHECK(!findButton(aw.contentView, @"Open Awards Page").enabled, "all sites: no one awards page to open");
+                [aw orderOut:nil];
+            }
             [[NSFileManager defaultManager] removeItemAtPath:logPath error:nil];
         }
 
@@ -3305,6 +3711,40 @@ int main(int argc, char **argv) {
                 CHECK(!has("AA7BQ") && has("<STATE:2>MA") && has("<LOTW_QSL_RCVD:1>Y") && has("<QRZCOM_QSO_UPLOAD_STATUS:1>M"),
                       "LoTW applied without AA7BQ; K1AD's new STATE makes its QRZ upload out of date (M):\n%s", H.doc.c_str());
                 [li orderOut:nil];
+            }
+            // eQSL.info: your QSOs there; the one the log has is marked as on eQSL.info, the other added. The log is put
+            // back afterwards, for the checks below.
+            std::string beforeEqslInfo = H.doc;
+            NSWindow *eiw = download("Import from eQSL.info...", @"Import from eQSL.info");
+            if (eiw) {
+                std::vector<std::string> rows = importRows(eiw);
+                CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS=Y") && hasRow(rows, "[x] add W0NEW new record") &&
+                          fileText(std::string(argv[2]) + "/uploads.log").find("EQSLINFO EXPORT since=2026-10-06 until=2026-10-06") != std::string::npos,
+                      "eQSL.info rows:%s", dumpRows(rows).c_str());
+                applyAll(eiw, 2);
+                CHECK(has("<CALL:5>W0NEW") && has("<APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS:1>Y"), "eQSL.info applied");
+                [eiw orderOut:nil];
+                H.doc = beforeEqslInfo;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+            }
+            // DxQSO: every page of the log (each page's token sent back), only the log's dates kept; marked as in DxQSO.
+            NSWindow *dxw = download("Import from DxQSO...", @"Import from DxQSO");
+            if (dxw) {
+                std::vector<std::string> rows = importRows(dxw);
+                std::string dl = fileText(std::string(argv[2]) + "/uploads.log");
+                CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS=Y") && hasRow(rows, "[x] add K1DXQ new record") &&
+                          dl.find("DXQSO DOWNLOAD page 1") != std::string::npos && dl.find("DXQSO DOWNLOAD page 2 token page2") != std::string::npos &&
+                          !hasRow(rows, "JA1OLD"),
+                      "DxQSO rows:%s", dumpRows(rows).c_str());
+                applyAll(dxw, 2);
+                CHECK(has("<CALL:5>K1DXQ") && has("<APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS:1>Y") && !has("APP_DXQSO_ID"), "DxQSO applied, without its own fields");
+                [dxw.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(dxw.contentView) == 0, "DxQSO import controls do not overlap");
+                [dxw orderOut:nil];
+                H.doc = beforeEqslInfo;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
             }
 
             // Log Table: readable dates and times, edits written back, columns chosen, sort remembered.
@@ -3985,114 +4425,167 @@ int main(int argc, char **argv) {
             run("Settings...");
             NSWindow *sw = settingsWindow();
             [findButton(sw.contentView, @"Station Profiles...") performClick:nil];
-            closeSettings();
-            NSWindow *pw = windowTitled(@"Station Profiles");
-            NSTableView *pt = pw ? findTable(pw.contentView) : nil;
-            [findButton(pw.contentView, @"Add") performClick:nil];
             pump(0.1);
-            [pw makeFirstResponder:nil];  // Add starts editing the name; the test types through onEditCell
-            id ptw = pt.delegate;
-            void (^editCell)(NSInteger, size_t, NSString *) = [ptw valueForKey:@"onEditCell"];
-            CHECK(pw && editCell && [pt.dataSource numberOfRowsInTableView:pt] == 1, "Station Profiles: a profile added");
-            if (editCell) {
-                editCell(0, 0, @"Portable");
-                editCell(0, 1, @"kw9d");
-                editCell(0, 3, @"en52WA");
-                editCell(0, 8, @"5W");
-                CHECK([labelWithLines(pw.contentView, 4) containsString:@"number of watts"], "a power with its unit is refused");
-                editCell(0, 8, @"5");
-                editCell(0, 6, @"Elecraft T1");
-                editCell(0, 9, @"Portable");  // its TQSL Station Location
-                editCell(0, 10, @"kw9d/p!");
-                CHECK([labelWithLines(pw.contentView, 4) containsString:@"named by its callsign"], "a certificate that is no callsign is refused");
-                editCell(0, 10, @"w9clb");  // and the certificate it signs with
-            }
+            NSView *profilesPage = viewWithIdentifier(sw.contentView, @"settings.page.profiles");
+            CHECK(profilesPage && !profilesPage.hidden, "Station Profiles... opens Settings at its Profiles");
+            [(NSButton *)viewWithIdentifier(sw.contentView, @"settings.profiles.add") performClick:nil];
+            pump(0.1);
+            NSStackView *plist = (NSStackView *)viewWithIdentifier(sw.contentView, @"settings.profiles.list");
+            NSView *card = plist.arrangedSubviews.firstObject;
+            auto box = [&](NSString *ident) { return card ? (NSTextField *)viewWithIdentifier(card, ident) : nil; };
+            NSTextField *nameBox = box(@"profile.name");
+            bool nameFocused = [sw.firstResponder isKindOfClass:NSTextView.class] && ((NSTextView *)sw.firstResponder).delegate == (id)nameBox;
+            CHECK(plist.arrangedSubviews.count == 1 && card && !viewWithIdentifier(card, @"profile.body").hidden &&
+                      [nameBox.stringValue isEqualToString:@"Profile 1"] && nameFocused,
+                  "Station Profiles: a profile added, open, its name ready to type (%lu cards)", (unsigned long)plist.arrangedSubviews.count);
+            auto saveProfile = [&] {
+                [findButton(card, @"Save") performClick:nil];
+                pump(0.1);
+            };
+            nameBox.stringValue = @"Portable";
+            box(@"profile.field.STATION_CALLSIGN").stringValue = @"kw9d";
+            box(@"profile.field.MY_GRIDSQUARE").stringValue = @"en52WA";
+            box(@"profile.field.TX_PWR").stringValue = @"5W";
+            saveProfile();
+            CHECK([box(@"profile.status").stringValue containsString:@"number of watts"] && [findButton(card, @"Revert") isEnabled],
+                  "a power with its unit is refused, and the edits kept to fix: %s", box(@"profile.status").stringValue.UTF8String);
+            box(@"profile.field.TX_PWR").stringValue = @"5";
+            box(@"profile.field.MY_RIG").stringValue = @"Elecraft T1";
+            ((NSComboBox *)viewWithIdentifier(card, @"profile.tqslLocation")).stringValue = @"Portable";  // its TQSL Station Location
+            // Its QSOs go to the W1AW logbook (Accounts set that account up above).
+            NSPopUpButton *qrzLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.qrz-logbook");
+            NSPopUpButton *lotwLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.lotw");
+            CHECK(qrzLink && lotwLink && [qrzLink indexOfItemWithTitle:@"W1AW"] >= 0 && [qrzLink.titleOfSelectedItem isEqualToString:@"By the log's callsign"],
+                  "the profile chooses among the logbook accounts (%ld items)", (long)qrzLink.numberOfItems);
+            [qrzLink selectItemWithTitle:@"W1AW"];
+            saveProfile();
             NSString *saved = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"]
                                                         encoding:NSUTF8StringEncoding
                                                            error:nil];
             CHECK([saved containsString:@"<APP_ADIFLINT_PROFILE:8>Portable <STATION_CALLSIGN:4>KW9D <MY_GRIDSQUARE:6>EN52wa"] &&
-                      [saved containsString:@"<TX_PWR:1>5"] && [saved containsString:@"<MY_RIG:11>Elecraft T1"],
-                  "the profile saved: %s", saved.UTF8String);
-            CHECK([saved containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"], "the profile's TQSL certificate saved");
-            if (pw) {
-                [pw.contentView layoutSubtreeIfNeeded];
-                snapshot(pw, "station-profiles");
-                CHECK(overlaps(pw.contentView) == 0, "Station Profiles does not overlap");
-            }
+                      [saved containsString:@"<TX_PWR:1>5"] && [saved containsString:@"<MY_RIG:11>Elecraft T1"] &&
+                      [saved containsString:@"<APP_ADIFLINT_TQSL:8>Portable"] && [saved containsString:@"<APP_ADIFLINT_LINK_QRZ_LOGBOOK:4>W1AW"] &&
+                      ![saved containsString:@"APP_ADIFLINT_LINK_LOTW"],
+                  "the profile saved, with its TQSL Station Location and QRZ.com Logbook: %s", saved.UTF8String);
+            NSTextField *title = box(@"profile.title");
+            CHECK([card.identifier isEqualToString:@"settings.profile.Portable"] && [title.stringValue isEqualToString:@"Portable"] &&
+                      !viewWithIdentifier(card, @"profile.lotw").hidden && ![findButton(card, @"Revert") isEnabled] &&
+                      [box(@"profile.status").stringValue isEqualToString:@"Saved Portable."],
+                  "its card renamed, the LoTW pill shown, nothing left to revert: %s", box(@"profile.status").stringValue.UTF8String);
+            [sw.contentView layoutSubtreeIfNeeded];
+            snapshot(sw, "settings-profiles");
+            CHECK(overlaps(sw.contentView) == 0, "Settings' Profiles does not overlap (%d)", overlaps(sw.contentView));
 
-            // TQSL Certificate...: TQSL's certificates listed, a passphrase tested against the chosen one's key, kept in the Keychain.
+            // The TQSL certificate, in the profile's popup: TQSL's certificates listed; one whose key has a passphrase asks for it,
+            // tests it against the key and keeps it in the Keychain; one whose key this Mac lacks, or one the old TQSL password
+            // unlocks, is kept without asking.
             {
                 using namespace tqslfixture;
-                Key club = makeKey(), mine = makeKey();
+                Key club = makeKey(), mine = makeKey(), old = makeKey();
                 NSFileManager *fm = NSFileManager.defaultManager;
                 for (NSString *d in @[ @"certs", @"keys" ])
                     [fm createDirectoryAtPath:[tqslDir stringByAppendingPathComponent:d] withIntermediateDirectories:YES attributes:nil error:nil];
                 std::string user = pem("CERTIFICATE", certificate(club, "W9CLB", 4242, "2015-01-01", "", 291)) +
-                                   pem("CERTIFICATE", certificate(mine, "KW9D", 77, "2010-01-01", "", 291));
-                std::string keyFile = keyRecord(club, "W9CLB", privateKeyPem(club, "pkcs8", @"club pass"));  // KW9D's is not on this Mac
+                                   pem("CERTIFICATE", certificate(mine, "KW9D", 77, "2010-01-01", "", 291)) +
+                                   pem("CERTIFICATE", certificate(old, "K9OLD", 55, "2010-01-01", "", 291));
                 [[NSData dataWithBytes:user.data() length:user.size()] writeToFile:[tqslDir stringByAppendingPathComponent:@"certs/user"] atomically:YES];
-                [[NSData dataWithBytes:keyFile.data() length:keyFile.size()] writeToFile:[tqslDir stringByAppendingPathComponent:@"keys/W9CLB"]
-                                                                              atomically:YES];
-                [pt selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-                [findButton(pw.contentView, @"TQSL Certificate...") performClick:nil];
-                pump(0.1);
-                NSWindow *cw = windowTitled(@"TQSL Certificate");
-                NSTableView *ct = cw ? findTable(cw.contentView) : nil;
-                NSSecureTextField *pf = cw ? (NSSecureTextField *)viewWithIdentifier(cw.contentView, @"tqslcert.passphrase") : nil;
-                auto said = [&] { return std::string(cw ? labelWithLines(cw.contentView, 4).UTF8String : ""); };
-                // A sheet on Station Profiles: a window would open behind that floating panel.
-                CHECK(cw && cw.sheetParent == pw && pw.attachedSheet == cw, "TQSL Certificate opens as a sheet on Station Profiles (parent %s)",
-                      cw.sheetParent.title.UTF8String ?: "none");
-                CHECK(ct &&[ct.dataSource numberOfRowsInTableView:ct] == 2 && [cell(ct, 0, @"0") isEqualToString:@"KW9D"] &&
-                          [cell(ct, 1, @"5") isEqualToString:@"4242"] && ct.selectedRow == 1 && [cell(ct, 1, @"1") isEqualToString:@"291 UNITED STATES OF AMERICA"],
-                      "TQSL's certificates listed, the profile's W9CLB chosen (%ld rows, row %ld, %s)",
-                      ct ? (long)[ct.dataSource numberOfRowsInTableView:ct] : -1L, ct ? (long)ct.selectedRow : -1L,
-                      ct ? cell(ct, 1, @"1").UTF8String : "");
+                // KW9D's key is not on this Mac; K9OLD's passphrase is the TQSL password Settings kept before ("test" in the tests).
+                for (auto [key, call, pass] : {std::tuple{&club, "W9CLB", @"club pass"}, std::tuple{&old, "K9OLD", @"test"}}) {
+                    std::string file = keyRecord(*key, call, privateKeyPem(*key, "pkcs8", pass));
+                    [[NSData dataWithBytes:file.data() length:file.size()] writeToFile:[tqslDir stringByAppendingPathComponent:[@"keys/" stringByAppendingString:@(call)]]
+                                                                         atomically:YES];
+                }
+                NSPopUpButton *certs = (NSPopUpButton *)viewWithIdentifier(card, @"profile.certificate");
+                auto note = [&] { return std::string(box(@"profile.certificateNote").stringValue.UTF8String ?: ""); };
+                auto choose = [&](NSString *prefix) {
+                    for (NSMenuItem *item in certs.itemArray)
+                        if ([item.title hasPrefix:prefix]) {
+                            [certs selectItem:item];
+                            [certs sendAction:certs.action to:certs.target];
+                            pump(0.1);
+                            return;
+                        }
+                };
+                auto profilesFile = [&] {
+                    return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"] encoding:NSUTF8StringEncoding
+                                                        error:nil] ?: @"";
+                };
+                CHECK([certs.titleOfSelectedItem isEqualToString:@"The Station Location's own"], "no certificate chosen yet: %s",
+                      certs.titleOfSelectedItem.UTF8String);
+                choose(@"Refresh List");
+                NSString *titles = [certs.itemTitles componentsJoinedByString:@" | "];
+                CHECK([titles containsString:@"K9OLD (serial 55)"] && [titles containsString:@"KW9D (serial 77)"] && [titles containsString:@"W9CLB (serial 4242)"] &&
+                          [certs itemWithTitle:@"W9CLB (serial 4242)"].toolTip.length > 0,
+                      "Refresh List: TQSL's certificates listed (%s)", titles.UTF8String);
+                choose(@"W9CLB");
+                NSWindow *prompt = sw.attachedSheet;
+                NSSecureTextField *pf = prompt ? (NSSecureTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.passphrase") : nil;
+                auto said = [&] { return std::string(prompt ? ((NSTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.problem")).stringValue.UTF8String : ""); };
+                CHECK(prompt && [prompt.identifier isEqualToString:@"tqslcert.prompt"] && pf, "W9CLB has a passphrase: choosing it asks for it");
+                if (prompt) {
+                    [prompt.contentView layoutSubtreeIfNeeded];
+                    snapshot(prompt, "tqsl-passphrase");
+                    CHECK(overlaps(prompt.contentView) == 0, "the passphrase sheet does not overlap (%d)", overlaps(prompt.contentView));
+                }
                 pf.stringValue = @"wrong";
-                [findButton(cw.contentView, @"Test") performClick:nil];
-                CHECK(said().find("does not unlock") != std::string::npos, "a wrong passphrase: %s", said().c_str());
-                [findButton(cw.contentView, @"Save") performClick:nil];
-                CHECK(cw.visible && said().find("Nothing was saved") != std::string::npos, "and Save refuses it: %s", said().c_str());
+                [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.save") performClick:nil];
+                pump(0.1);
+                CHECK(sw.attachedSheet == prompt && said().find("does not unlock") != std::string::npos && ![profilesFile() containsString:@"W9CLB"],
+                      "a wrong passphrase is refused, and nothing kept: %s", said().c_str());
                 pf.stringValue = @"club pass";
-                [findButton(cw.contentView, @"Test") performClick:nil];
-                CHECK(said().find("The passphrase unlocks the W9CLB certificate (serial 4242).") == 0, "the right one: %s", said().c_str());
-                [cw.contentView layoutSubtreeIfNeeded];
-                CHECK(overlaps(cw.contentView) == 0, "TQSL Certificate does not overlap (%d)", overlaps(cw.contentView));
-                snapshot(cw, "tqsl-certificate");
-                [findButton(cw.contentView, @"Save") performClick:nil];
+                [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.save") performClick:nil];
+                pump(0.2);
+                CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] &&
+                          [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_SERIAL:4>4242"] && ![profilesFile() containsString:@"club pass"] &&
+                          [certs.titleOfSelectedItem hasPrefix:@"W9CLB"] && note().find("The passphrase unlocks the W9CLB certificate (serial 4242).") != std::string::npos &&
+                          [findButton(card, @"Forget Passphrase") isHidden] == NO,
+                      "the right one: the certificate kept in the profile, never its passphrase (%s)", note().c_str());
+                CHECK([box(@"profile.status").stringValue containsString:@"its passphrase in your Keychain"], "the profile says where the passphrase is: %s",
+                      box(@"profile.status").stringValue.UTF8String);
+                // KW9D, whose key this Mac lacks: kept without asking, and said so.
+                choose(@"KW9D");
+                CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] &&
+                          note().find("This Mac has no key for the KW9D certificate (serial 77)") != std::string::npos,
+                      "no key on this Mac: kept without asking (%s)", note().c_str());
+                // K9OLD: the old TQSL password unlocks it, so it becomes its passphrase without asking.
+                choose(@"K9OLD");
+                CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>K9OLD"] &&
+                          note().find("The passphrase unlocks the K9OLD certificate (serial 55).") != std::string::npos,
+                      "the old TQSL password moves to the certificate it unlocks (%s)", note().c_str());
+                // Forget Passphrase, then W9CLB again: asked again; Cancel leaves the profile's certificate as it was.
+                choose(@"W9CLB");
                 pump(0.1);
-                NSString *profilesFile = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"]
-                                                                   encoding:NSUTF8StringEncoding
-                                                                      error:nil];
-                CHECK(!cw.visible && !pw.attachedSheet && [profilesFile containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] &&
-                          [profilesFile containsString:@"<APP_ADIFLINT_TQSL_SERIAL:4>4242"] && ![profilesFile containsString:@"club pass"],
-                      "saved: the certificate in the profile, never its passphrase: %s", profilesFile.UTF8String);
-                CHECK([labelWithLines(pw.contentView, 4) containsString:@"its passphrase in your Keychain"], "the profile says where the passphrase is: %s",
-                      labelWithLines(pw.contentView, 4).UTF8String);
-                // Again: the saved passphrase, tested without typing it; KW9D, whose key this Mac lacks; Forget.
-                [findButton(pw.contentView, @"TQSL Certificate...") performClick:nil];
+                CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"], "W9CLB again: its saved passphrase unlocks it");
+                [findButton(card, @"Forget Passphrase") performClick:nil];
                 pump(0.1);
-                CHECK(pw.attachedSheet == cw, "a sheet again");
-                CHECK([pf.placeholderString isEqualToString:@"Saved in your Keychain"] && pf.stringValue.length == 0, "the passphrase is saved: %s",
-                      pf.placeholderString.UTF8String);
-                [findButton(cw.contentView, @"Test") performClick:nil];
-                CHECK(said().find("The passphrase unlocks the W9CLB certificate") == 0, "the saved passphrase tested: %s", said().c_str());
-                [ct selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-                pf.stringValue = @"anything";
-                [findButton(cw.contentView, @"Test") performClick:nil];
-                CHECK(said().find("This Mac has no key for the KW9D certificate (serial 77)") == 0, "no key on this Mac: %s", said().c_str());
-                [ct selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
-                [findButton(cw.contentView, @"Forget Passphrase") performClick:nil];
-                CHECK([pf.placeholderString isEqualToString:@"Its passphrase, if it has one"], "forgotten");
-                [findButton(cw.contentView, @"Test") performClick:nil];
-                CHECK(said().find("The W9CLB certificate has a passphrase: enter it.") == 0, "and needed: %s", said().c_str());
-                [findButton(cw.contentView, @"Close") performClick:nil];
-                pump(0.1);
-                CHECK(!cw.visible && !pw.attachedSheet, "Close ends the sheet");
+                CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase...") isHidden],
+                      "forgotten: %s", note().c_str());
+                choose(@"KW9D");
+                choose(@"W9CLB");
+                prompt = sw.attachedSheet;
+                [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.cancel") performClick:nil];
+                pump(0.2);
+                CHECK(prompt && !sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] && [certs.titleOfSelectedItem hasPrefix:@"KW9D"],
+                      "Cancel: the profile keeps KW9D (%s)", certs.titleOfSelectedItem.UTF8String);
+                // Enter Passphrase... asks for the chosen one's; W9CLB is the profile's again, as the tests after expect.
+                choose(@"W9CLB");
+                prompt = sw.attachedSheet;
+                ((NSSecureTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.passphrase")).stringValue = @"club pass";
+                [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.save") performClick:nil];
+                pump(0.2);
+                CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"], "W9CLB kept again");
+                [sw.contentView layoutSubtreeIfNeeded];
+                NSView *footer = findButton(card, @"Remove");
+                [footer scrollRectToVisible:footer.bounds];
+                snapshot(sw, "settings-profiles-lower");
+                CHECK(overlaps(sw.contentView) == 0, "the profile's LoTW and logbook choices do not overlap (%d)", overlaps(sw.contentView));
                 CFRelease(club.secKey);
                 CFRelease(mine.secKey);
+                CFRelease(old.secKey);
             }
-            [pw orderOut:nil];
+            CHECK(!viewWithIdentifier(sw.contentView, @"settings.tqsl") && !viewWithIdentifier(sw.contentView, @"settings.account.tqsl"),
+                  "no TQSL password of its own in Settings: each certificate keeps its passphrase");
+            closeSettings();
 
             // Start Activation: a two-fer into a new log, New QSO opening on it.
             H.doc = "old\n<ADIF_VER:5>3.1.7\n<EOH>\n";
@@ -4178,8 +4671,23 @@ int main(int argc, char **argv) {
                 CHECK(logBtn && vis.size.height >= logBtn.bounds.size.height - 0.5, "the activation layout at its least: Log QSO in sight");
                 [console setFrame:was display:YES];
             }
+            // ClubsOTA: yourself at the first park, the other in the comment.
+            NSButton *spotClub = (NSButton *)viewWithIdentifier(qw5.contentView, @"qso.spot.clubsota");
+            if (spotClub && spotClub.state != NSControlStateValueOn) [spotClub performClick:nil];
+            qsoControl(qw5, @"FREQ").stringValue = @"14.062";
             [findButton(qw5.contentView, @"Log QSO") performClick:nil];
             pump(0.3);
+            {
+                NSString *fakeLog = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR")) stringByAppendingPathComponent:@"uploads.log"];
+                std::string sent = ([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String;
+                NSTextField *line = (NSTextField *)viewWithIdentifier(qw5.contentView, @"qso.spot.status");
+                CHECK(spotClub && !spotClub.hiddenOrHasHiddenAncestor &&
+                          sent.find(R"(CLUBSOTA SPOT {"activator_callsign":)") != std::string::npos &&
+                          sent.find(R"("park_reference":"US-7929","frequency":"14.062","mode":"CW","comments":"also US-1234"})") != std::string::npos &&
+                          [line.stringValue containsString:@"ClubsOTA: spotted at US-7929."],
+                      "ClubsOTA: spotted at the activation's first park, the other in the comment (%s)", line.stringValue.UTF8String);
+                if (spotClub.state == NSControlStateValueOn) [spotClub performClick:nil];
+            }
             CHECK(H.doc.find("<CALL:5>K1PRK") != std::string::npos && H.doc.find("<MY_POTA_REF:15>US-7929,US-1234") != std::string::npos &&
                       H.doc.find("<MY_SIG:4>POTA") != std::string::npos && H.doc.find("<STATION_CALLSIGN:4>KW9D") != std::string::npos &&
                       H.doc.find("<MY_GRIDSQUARE:6>EN52wa") != std::string::npos && H.doc.find("<TX_PWR:1>5") != std::string::npos,
@@ -4215,7 +4723,7 @@ int main(int argc, char **argv) {
         {
             NSString *work = [tmp stringByAppendingPathComponent:@"monitor"];
             [[NSFileManager defaultManager] createDirectoryAtPath:work withIntermediateDirectories:YES attributes:nil error:nil];
-            const int base = 47000 + (int)(getpid() % 500) * 4;  // WSJT-X, ADIF, N1MM, TCP: away from the real ports
+            const int base = 47000 + (int)(getpid() % 500) * 5;  // WSJT-X, ADIF, N1MM, TCP, MacLoggerDX: away from the real ports
             setenv("ADIFLINT_TEST_PORTS", std::to_string(base).c_str(), 1);
             const std::string logPath = std::string(work.UTF8String) + "/station.adi";
             const std::string otherPath = std::string(work.UTF8String) + "/other.adi";
@@ -4239,7 +4747,8 @@ int main(int argc, char **argv) {
             NSTableView *mt = mw ? findTable(mw.contentView) : nil;
             CHECK(mw.visible && mt, "Monitor opens");
             [findButton(mw.contentView, @"Use the Open Log") performClick:nil];
-            for (NSString *t in @[ @"N1MM Logger+ contacts (XML) port", @"Logger commands over TCP (DXKeeper, HRD form) port" ]) {
+            for (NSString *t in @[ @"N1MM Logger+ contacts (XML) port", @"Logger commands over TCP (DXKeeper, HRD form) port",
+                                   @"MacLoggerDX reports (UDP Broadcast) port" ]) {
                 NSButton *b = findButton(mw.contentView, t);
                 CHECK(b && b.state == NSControlStateValueOff, "%s is off at first", t.UTF8String);
                 [b performClick:nil];
@@ -4364,6 +4873,31 @@ int main(int argc, char **argv) {
                       ![labelWithLines(mw.contentView, 4) containsString:@"in use"],
                   "after a restart the ports are listened to again: %s", head.UTF8String);
 
+            // MacLoggerDX: a Log Report is a QSO; a Radio Report is the radio New QSO follows, once it is the chosen source.
+            sendUdp(base + 4, "[Log Report:Call:N2BJ, RxMHz:21.08580, TxMHz:21.08580, Band:15M, Mode:FSK, Power:5, dxcc_num:291, "
+                              "logged_time:2026-10-09 12:40:00 +0000, dxcc_string:United States, city:NEW LENOX, state:IL, first_name:Barry, last_name:COHEN]");
+            pump(0.4);
+            for (int i = 0; i < 20 && (H.doc + fileText(logPath)).find("N2BJ") == std::string::npos; ++i) pump(0.1);
+            std::string mldx = H.doc + fileText(logPath);
+            CHECK(count(mldx, "<CALL:4>N2BJ") == 1 && mldx.find("<MODE:4>RTTY") != std::string::npos && mldx.find("<FREQ:9>21.085800") != std::string::npos,
+                  "MacLoggerDX Log Report logged:\n%s", mldx.c_str());
+            NSPopUpButton *radioSource = (NSPopUpButton *)viewWithIdentifier(mw.contentView, @"monitor.radio");
+            [radioSource selectItemWithTitle:@"MacLoggerDX"];
+            [radioSource sendAction:radioSource.action to:radioSource.target];
+            sendUdp(base + 4, "[Radio Report:RxMHz:14.07400, TxMHz:14.07400, Band:20M, Mode:USB, Power:5]");
+            pump(0.3);
+            NSTextField *radioStatus = (NSTextField *)viewWithIdentifier(mw.contentView, @"monitor.radioStatus");
+            CHECK([radioStatus.stringValue isEqualToString:@"14.074000 MHz USB (MacLoggerDX)"], "the radio from MacLoggerDX: %s",
+                  radioStatus.stringValue.UTF8String);
+            if (NSWindow *rq = qsoWindow()) {
+                sendUdp(base + 4, "[Radio Report:RxMHz:7.03000, TxMHz:7.03000, Band:40M, Mode:CW, Power:5]");
+                pump(0.3);
+                CHECK([qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"] && [qsoControl(rq, @"BAND").stringValue isEqualToString:@"40m"] &&
+                          [qsoControl(rq, @"MODE").stringValue isEqualToString:@"CW"],
+                      "New QSO follows the radio: %s %s", qsoControl(rq, @"FREQ").stringValue.UTF8String, qsoControl(rq, @"MODE").stringValue.UTF8String);
+            }
+            [radioSource selectItemWithTitle:@"Off"];
+            [radioSource sendAction:radioSource.action to:radioSource.target];
             if (mw) {
                 [mw.contentView layoutSubtreeIfNeeded];
                 snapshot(mw, "monitor");
@@ -6851,13 +7385,55 @@ int main(int argc, char **argv) {
                 };
                 CHECK(viewWithIdentifier(setw.contentView, @"settings.spots") != nil &&
                           ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.spothole")).state == NSControlStateValueOn &&
-                          ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.cluster")).state == NSControlStateValueOff,
-                      "Settings has Spots: Spothole on, the cluster off at first");
-                ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.cluster")).state = NSControlStateValueOn;
-                ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.psk")).state = NSControlStateValueOn;
-                setField(@"settings.spots.node", [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort]);
-                setField(@"settings.spots.login", @"k9tst");
-                setField(@"settings.spots.commands", @"set/skimmer; sh/dx 5");
+                          ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.psk")).state == NSControlStateValueOn &&
+                          !viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c1"),
+                      "Settings has Spot Sources: Spothole and PSKReporter on at first, no DX cluster node");
+                // A node, added as an account is: Add..., DX Cluster Node, its form (the known nodes offered), Add Node.
+                [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.add") performClick:nil];
+                pump(0.2);
+                NSWindow *addSheet = setw.attachedSheet;
+                NSView *addContent = addSheet.contentView;
+                NSView *clusterChoice = viewWithIdentifier(addContent, @"spots.add.cluster");
+                CHECK(addSheet && clusterChoice && !viewWithIdentifier(addContent, @"spots.add.clubsota"),
+                      "Add Spot Source: a DX cluster node (ClubsOTA is in the list already, with its account)");
+                [(NSButton *)clusterChoice performClick:nil];
+                NSComboBox *nodeBox = (NSComboBox *)viewWithIdentifier(addContent, @"settings.spots.add.node");
+                NSPopUpButton *insert = (NSPopUpButton *)viewWithIdentifier(addContent, @"settings.spots.add.insert");
+                CHECK(nodeBox && !viewWithIdentifier(addContent, @"settings.spots.add.form").hidden && nodeBox.numberOfItems >= 15 &&
+                          [insert indexOfItemWithTitle:@"CC Cluster: set/skimmer (skimmer (RBN) spots on)"] > 0,
+                      "the node's form: %ld known nodes, the commands each software documents", (long)nodeBox.numberOfItems);
+                [(NSButton *)viewWithIdentifier(addContent, @"settings.spots.add.save") performClick:nil];
+                CHECK(setw.attachedSheet == addSheet &&
+                          [((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.problem")).stringValue hasPrefix:@"Choose a node"],
+                      "no node chosen: Add Node says so");
+                nodeBox.stringValue = [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort];
+                ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.nodeName")).stringValue = @"Test node";
+                ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.login")).stringValue = @"k9tst";
+                ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.commands")).stringValue = @"set/skimmer; sh/dx 5";
+                [addSheet.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(addSheet.contentView) == 0, "Add Spot Source does not overlap");
+                snapshot(addSheet, "settings-spots-add");
+                [(NSButton *)viewWithIdentifier(addContent, @"settings.spots.add.save") performClick:nil];
+                pump(0.3);
+                NSString *iniNow = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                                                error:nil];
+                CHECK(!setw.attachedSheet && viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c1") &&
+                          ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.switch.c1")).state == NSControlStateValueOn &&
+                          [iniNow containsString:@"spotsCluster.c1.host=127.0.0.1"] && [iniNow containsString:@"spotsCluster.c1.login=k9tst"] &&
+                          viewWithIdentifier(setw.contentView, @"settings.spots.capability.cluster.spotting"),
+                      "the node added, on: its card in the list, its Spots and Spotting pills");
+                openSettingsGroup(setw, @"settings.spots");
+                [setw.contentView layoutSubtreeIfNeeded];
+                CHECK(overlaps(setw.contentView) == 0, "Spot Sources' cards do not overlap");
+                snapshot(setw, "settings-spot-sources");
+                // Its Configure opens its page with the form filled in.
+                [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.configure.node.c1") performClick:nil];
+                NSString *expectedNode = [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort];
+                CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.page.node").hidden &&
+                          [((NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.nodeName")).stringValue isEqualToString:@"Test node"] &&
+                          [((NSComboBox *)viewWithIdentifier(setw.contentView, @"settings.spots.node")).stringValue isEqualToString:expectedNode],
+                      "a node's Configure: its own settings");
+                [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.back.node") performClick:nil];
                 setField(@"settings.spots.email", @"test@example.org");
                 setField(@"settings.spots.pskCall", @"k9tst");  // PSKReporter's callsign (no Your Station callsign here)
                 [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.save") performClick:nil];
@@ -7188,7 +7764,7 @@ int main(int argc, char **argv) {
                 NSString *refreshed = labelContaining(mapw.contentView, @"Spothole: asked");
                 req = requests();
                 CHECK([refreshed containsString:@"Spothole: asked less than a minute ago."] &&
-                          [refreshed containsString:@"DX cluster: connected; spots arrive as the node sends them."] &&
+                          [refreshed containsString:@"DX cluster: connected to Test node; spots arrive as the node sends them."] &&
                           [refreshed containsString:@"PSKReporter: asked at most once in 5 minutes; next at "] && count(req, "SPOTHOLE ") == 1 &&
                           count(req, "PSKREPORTER ") == 1,
                       "Refresh keeps to the feeds' limits: %s", refreshed.UTF8String);
@@ -7299,6 +7875,27 @@ int main(int argc, char **argv) {
                 CHECK(onlyBox.state == NSControlStateValueOn && [onlyCall.stringValue isEqualToString:@"DL1ABC"] &&
                           [spotStatus.stringValue hasPrefix:@"1 station on the map"],
                       "a callsign typed: who hears it (%s)", spotStatus.stringValue.UTF8String);
+                {  // The markers are the stations that heard it: each said as "heard DL1ABC", never as a spot made by DL1ABC.
+                    NSTableView *listTable = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+                    NSSegmentedControl *listKind = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+                    NSInteger kindWas = listKind.selectedSegment;
+                    listKind.selectedSegment = 3;  // Spots
+                    [listKind sendAction:listKind.action to:listKind.target];
+                    pump(0.2);
+                    std::string cells;
+                    bool heardSaid = false, spottedBy = false;
+                    for (NSInteger r = 0; listTable && r < [listTable.dataSource numberOfRowsInTableView:listTable]; ++r)
+                        for (NSTableColumn *col in listTable.tableColumns) {
+                            NSString *t = cell(listTable, r, col.identifier);
+                            heardSaid |= [t isEqualToString:@"heard DL1ABC"];
+                            spottedBy |= [col.identifier isEqualToString:@"spotter"] && [t isEqualToString:@"DL1ABC"];
+                            if (t.length) cells += std::string(t.UTF8String) + "|";
+                        }
+                    CHECK(heardSaid && !spottedBy, "Who hears: the list says each station heard DL1ABC (%s)", cells.c_str());
+                    listKind.selectedSegment = kindWas;
+                    [listKind sendAction:listKind.action to:listKind.target];
+                    pump(0.2);
+                }
                 setBox(onlyBox, false);
                 CHECK(![spotStatus.stringValue hasPrefix:@"1 station on the map"], "Who hears off: every station again (%s)",
                       spotStatus.stringValue.UTF8String);
@@ -7402,6 +7999,25 @@ int main(int argc, char **argv) {
                       "the box stays ticked; the same station on the same band again within 10 minutes isn't spotted (%s)",
                       spotLine.stringValue.UTF8String);
                 setBox(spotCluster, false);
+                // HRDLog.net On Air: the box shows with its account; ticked, the QSO's frequency, mode and rig go there.
+                NSButton *spotHrdlog = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.hrdlog");
+                NSButton *spotOhc = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.openhamclock");
+                NSString *fakeLog = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR")) stringByAppendingPathComponent:@"uploads.log"];
+                auto sentLog = [&] { return std::string(([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String); };
+                CHECK(spotHrdlog && !spotHrdlog.hiddenOrHasHiddenAncestor && spotOhc && !spotOhc.hiddenOrHasHiddenAncestor &&
+                          [spotOhc.toolTip containsString:@"grid (GRIDSQUARE)"],
+                      "the account boxes show with their accounts: HRDLog.net On Air, and OpenHamClock (it needs the grid: %s)",
+                      spotOhc.toolTip.UTF8String);
+                setBox(spotHrdlog, true);
+                qsoControl(qwLog, @"CALL").stringValue = @"DL2XYZ";
+                qsoControl(qwLog, @"FREQ").stringValue = @"7.012";
+                qsoControl(qwLog, @"MODE").stringValue = @"CW";
+                [findButton(qwLog.contentView, @"Log QSO") performClick:nil];
+                for (int k = 0; k < 30 && ![spotLine.stringValue containsString:@"On Air: 7012"]; ++k) pump(0.1);
+                CHECK(sentLog().find("HRDLOG ONAIR TEST 7012000 CW") != std::string::npos && [spotLine.stringValue containsString:@"HRDLog.net On Air: 7012"] &&
+                          sentLog().find("HRDLOG ONAIR") != std::string::npos && sentLog().find("Code=") == std::string::npos,
+                      "On Air: the frequency in Hz and the mode sent, never the upload code in the log (%s)", spotLine.stringValue.UTF8String);
+                setBox(spotHrdlog, false);
                 [qwLog orderOut:nil];
                 {  // Start Logging restores the Map, Log Table and New QSO frames
                     for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
@@ -8274,7 +8890,7 @@ int main(int argc, char **argv) {
                         NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age");
                         NSPopUpButton *source = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.source");
                         NSString *scopeNow = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue;
-                        bool shownInLive = !age.hidden && !source.hidden && source.numberOfItems == 4;
+                        bool shownInLive = !age.hidden && !source.hidden && source.numberOfItems == 5;  // All, and Spothole, DX cluster, PSKReporter, ClubsOTA
                         [source selectItemAtIndex:1];  // Spothole only
                         [source sendAction:source.action to:source.target];
                         pump(0.2);
@@ -9133,26 +9749,30 @@ int main(int argc, char **argv) {
                                   said.find("K1ABC DE KW9D R TNX FER CALL RST ") == 0 && said.find("NAME {MYNAME} {MYNAME}") != std::string::npos &&
                                   [viewWithIdentifier(pw.contentView, row(report)).toolTip containsString:@"{MYNAME}"],
                               "Scripts: CW's, K1ABC and KW9D written out; {MYNAME} not known yet, and said so (%s)", said.c_str());
-                        // Station Facts, from the menu: on a sheet over Station Profiles, for New QSO's profile.
+                        // Station Facts, from the menu: Settings' Profiles, at New QSO's profile's facts.
                         option(@"Station Facts");
-                        NSWindow *sheet = windowIdentified(@"facts.sheet");
-                        auto fact = [&](NSString *key, NSString *value) {
-                            if (NSTextField *f = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, [@"facts." stringByAppendingString:key]) : nil)
-                                f.stringValue = value;
-                        };
+                        pump(0.2);
+                        NSWindow *setWin = settingsWindow();
+                        NSView *pcard = setWin ? viewWithIdentifier(setWin.contentView, @"settings.profile.Portable") : nil;
+                        auto factBox = [&](NSString *ident) { return pcard ? (NSTextField *)viewWithIdentifier(pcard, ident) : nil; };
+                        auto fact = [&](NSString *ident, NSString *value) { factBox(ident).stringValue = value; };
                         auto saveFacts = [&]() {
-                            [(NSButton *)viewWithIdentifier(sheet.contentView, @"facts.save") performClick:nil];
+                            [findButton(pcard, @"Save") performClick:nil];
                             pump(0.3);
                         };
-                        bool forPortable = sheet && sheet.sheetParent && [sheet.sheetParent.title isEqualToString:@"Station Profiles"] &&
-                                           [((NSTextField *)viewWithIdentifier(sheet.contentView, @"facts.MY_RIG")).stringValue isEqualToString:@"Elecraft T1"];
-                        fact(@"NAME", @"Andy");
-                        fact(@"QTH", @"Indianapolis");
-                        fact(@"WEATHER", @"sunny");
-                        fact(@"TX_PWR", @"lots");
+                        NSView *profilesPage = setWin ? viewWithIdentifier(setWin.contentView, @"settings.page.profiles") : nil;
+                        bool forPortable = setWin.visible && profilesPage && !profilesPage.hidden && pcard &&
+                                           !viewWithIdentifier(pcard, @"profile.body").hidden &&
+                                           [factBox(@"profile.field.MY_RIG").stringValue isEqualToString:@"Elecraft T1"] &&
+                                           [setWin.firstResponder isKindOfClass:NSTextView.class] &&
+                                           ((NSTextView *)setWin.firstResponder).delegate == (id)factBox(@"profile.fact.NAME");
+                        fact(@"profile.fact.NAME", @"Andy");
+                        fact(@"profile.fact.QTH", @"Indianapolis");
+                        fact(@"profile.fact.WEATHER", @"sunny");
+                        fact(@"profile.field.TX_PWR", @"lots");
                         saveFacts();
-                        bool refused = sheet.sheetParent && [((NSTextField *)viewWithIdentifier(sheet.contentView, @"facts.problem")).stringValue hasPrefix:@"Power is a number"];
-                        fact(@"TX_PWR", @"5");
+                        bool refused = [factBox(@"profile.status").stringValue hasPrefix:@"Power is a number"];
+                        fact(@"profile.field.TX_PWR", @"5");
                         saveFacts();
                         NSString *profilesFile = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"]
                                                                            encoding:NSUTF8StringEncoding
@@ -9160,13 +9780,14 @@ int main(int argc, char **argv) {
                         report = scriptRow(@"Report, name and QTH");
                         said = report >= 0 ? text(row(report)) : "";
                         NSInteger weather = scriptRow(@"Your weather");
-                        CHECK(forPortable && refused && !sheet.sheetParent && [profilesFile containsString:@"<APP_ADIFLINT_FACT_NAME:4>Andy"] &&
+                        CHECK(forPortable && refused && [profilesFile containsString:@"<APP_ADIFLINT_FACT_NAME:4>Andy"] &&
                                   [profilesFile containsString:@"<APP_ADIFLINT_FACT_WEATHER:5>sunny"] && ![profilesFile containsString:@"<MY_NAME"] &&
                                   said.find("NAME Andy Andy QTH Indianapolis Indianapolis HW CPY? K1ABC DE KW9D KN") != std::string::npos &&
                                   weather >= 0 && text(row(weather)) == "WEATHER sunny",
-                              "Station Facts: a power that isn't a number refused; kept with the profile, never as a QSO's field; the scripts say them (%s)",
+                              "Station Facts: in Settings at the profile's facts; a power that isn't a number refused; kept with the profile, never as "
+                              "a QSO's field; the scripts say them (%s)",
                               said.c_str());
-                        if (NSWindow *profiles = windowTitled(@"Station Profiles")) [profiles orderOut:nil];
+                        closeSettings();
                         // Copy: the script as written out (the clipboard as it was afterwards).
                         NSString *savedClipboard = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
                         press(named(@"copy", report));

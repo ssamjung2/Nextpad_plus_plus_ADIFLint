@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ssamjung2/Nextpad_plus_plus_ADIFLint/main/data/integrations/catalog.schema.json",
+  "title": "ADIF Lint integration catalog",
+  "description": "The online services ADIF Lint can sign in to: what each one is, how it signs in, what it can do and which hosts it talks to. Compiled into the plugin (CMake embeds catalog.json); src/core/adif_integrations.cpp enforces the same rules when it reads it, and adif_tests checks the shipped catalog. An entry is offered in Settings only when the plugin registers a provider for it (src/plugin/Integrations.mm).",
+  "type": "object",
+  "required": ["catalogVersion", "integrations"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "catalogVersion": { "const": 1, "description": "The version of this schema the catalog follows." },
+    "integrations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/integration" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 40,
+      "description": "Lower case letters and digits, words joined by hyphens. Never changed once released: the accounts file and station profiles refer to it."
+    },
+    "capability": {
+      "enum": ["callbook.lookup", "logbook.upload", "logbook.import", "qsl.confirmations", "qsl.signing", "awards.status", "spots.read", "spots.post",
+               "map.qsos"],
+      "description": "What ADIF Lint does, or is designed to do, with the service: callbook.lookup (a callsign's name, QTH, grid: Enrich, New QSO's Look up), logbook.upload (QSOs sent to its log), logbook.import (QSOs downloaded from it), qsl.confirmations (confirmations read from it), qsl.signing (signs QSOs for another service: TQSL for LoTW), awards.status (award progress read from it), spots.read (its spots shown), spots.post (spots posted to it), map.qsos (the QSOs you log shown on its map, a live display rather than a log). An account's card shows a pill for each one its provider implements in the build; the rest wait for it. Not everything the service offers: what ADIF Lint does with it."
+    },
+    "integration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "provider", "name", "category", "scope", "capabilities", "accounts", "credential", "test", "protocol", "hosts",
+                   "website", "keychainService", "checked", "symbol", "purpose", "help"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "provider": {
+          "$ref": "#/$defs/id",
+          "description": "The implementation the plugin registers for it. Several integrations may share one provider."
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "As Settings shows it (translated where a table has it)." },
+        "category": {
+          "enum": ["callbook", "logbook", "qsl", "activity", "display", "signing"],
+          "description": "The group Add Account lists it under (activity: an activity or awards program, such as ClubsOTA; display: a station display, such as OpenHamClock)."
+        },
+        "scope": {
+          "enum": ["account", "internal"],
+          "description": "account: set up in Settings, Accounts. internal: never offered in Settings; a credential the plugin still reads (TQSL's password from before each certificate had its own passphrase, tried when a profile chooses a certificate)."
+        },
+        "capabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/capability" } },
+        "uses": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/capability" },
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "description": "Where ADIF Lint uses a capability, when the plugin's own wording ('Upload to <name> sends your QSOs to it.') doesn't fit: the pill's tooltip. Each key must be one of its capabilities."
+        },
+        "companionOf": {
+          "$ref": "#/$defs/id",
+          "description": "Another integration this one's credential works with (Club Log's program key): the capabilities both list need both accounts, and their pills say so when one is missing or off."
+        },
+        "accounts": {
+          "enum": ["single", "perLogbook"],
+          "description": "single: one account. perLogbook: one account for each logbook, labelled with the logbook's callsign; a station profile can choose which one its QSOs use."
+        },
+        "credential": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "secret"],
+          "properties": {
+            "kind": {
+              "enum": ["password", "apiKey", "server"],
+              "description": "password: a user name and a secret. apiKey: a secret alone. server: the address of a server the user runs (http or https), as the user field, and a key that may be left empty."
+            },
+            "user": { "type": "string", "minLength": 1, "description": "The user field's name (Username, Email, Callsign); required for password." },
+            "secret": { "type": "string", "minLength": 1, "description": "The secret field's name (Password, API key, Upload code)." }
+          },
+          "if": { "properties": { "kind": { "enum": ["password", "server"] } } },
+          "then": { "required": ["user"] }
+        },
+        "test": { "type": "boolean", "description": "The provider can test a credential before it is saved (Test Sign-In)." },
+        "protocol": {
+          "enum": ["https-xml", "https-form", "https-adif", "https-rest-json", "tqsl-cli"],
+          "description": "How the provider talks to the service: informational, for the documentation and the Add Account card."
+        },
+        "hosts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9.-]+$" },
+          "description": "Every host the provider sends requests to (all HTTPS). Each must also be listed in the README. A server credential's host is the user's own, so it isn't listed."
+        },
+        "website": { "type": "string", "pattern": "^https://" },
+        "keychainService": {
+          "type": "string",
+          "pattern": "^ADIF Lint: ",
+          "description": "The Keychain item's service name (a logbook's account adds a space and its callsign). Never changed once released, or saved credentials are lost."
+        },
+        "legacySource": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its number in ADIFLint.ini before the accounts file (accounts=, accountOn<n>=, lookupDefault=), for the one-time move."
+        },
+        "checked": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "When the facts here were last checked against the service's documentation." },
+        "symbol": { "type": "string", "minLength": 1, "description": "An SF Symbol standing in for the service's logo." },
+        "purpose": { "type": "string", "minLength": 1, "description": "One line: what it does in ADIF Lint." },
+        "help": { "type": "string", "minLength": 1, "description": "What to enter and where to get it (the i beside the purpose)." }
+      }
+    }
+  }
+}

@@ -22,8 +22,9 @@
 
 namespace adif {
 
-enum class ImportSite { LoTW, QRZLogbook, EQSL };
-const char *importSiteName(ImportSite s);  // "LoTW", "QRZ.com Logbook", "eQSL"
+enum class ImportSite { LoTW, QRZLogbook, EQSL, EqslInfo, DxQSO };
+constexpr size_t kImportSites = 5;
+const char *importSiteName(ImportSite s);  // "LoTW", "QRZ.com Logbook", "eQSL", "eQSL.info", "DxQSO"
 
 // One QSO from a site's download, from your side of the contact.
 struct SiteQso {
@@ -55,6 +56,20 @@ struct SiteQso {
 //     the sender, RST_SENT their report to you; EQSL_QSL_RCVD Y, EQSL_QSLRDATE,
 //     GRIDSQUARE when 4 or more characters. eQSL warns that the InBox is not
 //     your station log.
+//   eQSL.info GET /adif/export (www.eqsl.info, "eQSL Public API", read 2026-11-07):
+//     your QSOs as a .adi file, filtered by band, mode, since and until
+//     (YYYY-MM-DD). Which fields it writes, and whether confirmations are among
+//     them, isn't documented: a new record is the QSO as exported (without
+//     eQSL.info's own APP_ fields), and a QSO the log has is marked as on
+//     eQSL.info (APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS Y); no confirmation
+//     is read from it.
+//   DxQSO GET /logbook/download?format=adif (dxqso.org/developers, read
+//     2026-11-07): your DxQSO log, its pages joined (adif::services::
+//     dxqsoPageRecords). Its fields, and whether the LoTW and QRZ.com
+//     confirmations DxQSO collects come with them, aren't documented: a new
+//     record is the QSO as exported (without any APP_DXQSO_ fields), and a QSO
+//     the log has is marked as in DxQSO (APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS
+//     Y); no confirmation is read from it.
 std::vector<SiteQso> siteQsos(ImportSite site, std::string_view text, const DocModel &m, std::string_view today);
 
 struct ImportItem {

@@ -1,15 +1,22 @@
 #import "LogSpot.h"
 
 #import "L10n.h"
+#import "Integrations.h"
+#import "Lookup.h"
 #import "Network.h"
 #import "Spots.h"
+#import "ToolWindow.h"
 
 #include "PluginHost.h"
+#include "adif_services.h"
 #include "adif_spots.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <map>
+#include <memory>
+#include <vector>
 
 using adifhost::setting;
 using adif::i18n::tr;
@@ -20,8 +27,8 @@ namespace logspot {
 namespace {
 
 // When each was last spotted, so it isn't again within 10 minutes: call|band on the cluster,
-// park|band|mode on pota.app.
-std::map<std::string, long long> clusterSpotted, potaSpotted;
+// park|band|mode on pota.app and ClubsOTA.
+std::map<std::string, long long> clusterSpotted, potaSpotted, clubsotaSpotted;
 
 constexpr long long kRespot = 600;
 
@@ -49,13 +56,46 @@ bool recent(const std::map<std::string, long long> &spotted, const std::string &
 
 }  // namespace
 
-bool clusterWanted() { return setting("spotClusterOnLog") == "1"; }
-bool potaWanted() { return setting("spotPotaOnLog") == "1"; }
-
-void setWanted(bool cluster, bool pota) {
-    adifhost::setSetting("spotClusterOnLog", cluster ? "1" : "0");
-    adifhost::setSetting("spotPotaOnLog", pota ? "1" : "0");
+Wanted wanted() {
+    Wanted w;
+    w.cluster = setting("spotClusterOnLog") == "1";
+    w.pota = setting("spotPotaOnLog") == "1";
+    w.clubsota = setting("spotClubsotaOnLog") == "1";
+    w.hrdlog = setting("spotHrdlogOnLog") == "1";
+    w.openhamclock = setting("spotOpenHamClockOnLog") == "1";
+    return w;
 }
+
+void setWanted(const Wanted &w) {
+    adifhost::setSetting("spotClusterOnLog", w.cluster ? "1" : "0");
+    adifhost::setSetting("spotPotaOnLog", w.pota ? "1" : "0");
+    adifhost::setSetting("spotClubsotaOnLog", w.clubsota ? "1" : "0");
+    adifhost::setSetting("spotHrdlogOnLog", w.hrdlog ? "1" : "0");
+    adifhost::setSetting("spotOpenHamClockOnLog", w.openhamclock ? "1" : "0");
+}
+
+namespace {
+
+// An account of this integration is set up, on, and its provider does `capability` (Integrations.h).
+bool accountReady(const char *id, adif::integrations::Capability capability) {
+    const integrations::Integration *in = integrations::find(id);
+    if (!in || !(integrations::capabilities(*in) & capability)) return false;
+    for (const adif::integrations::Account &a : integrations::config().accounts)
+        if (a.integration == id && integrations::usable(a)) return true;
+    return false;
+}
+
+// The QSO's mode as spots give it: its SUBMODE (FT8), else its MODE.
+std::string spotMode(const adif::FieldList &fields) {
+    std::string sub = field(fields, "SUBMODE");
+    return upperText(sub.empty() ? field(fields, "MODE") : sub);
+}
+
+// When On Air last said each frequency (kHz) and mode, so it isn't said again within 5 minutes.
+std::map<std::string, long long> onAirSent;
+constexpr long long kOnAirAgain = 300;
+
+}  // namespace
 
 Ready ready(const adif::FieldList &fields, bool contest) {
     Ready r;
@@ -66,7 +106,7 @@ Ready ready(const adif::FieldList &fields, bool contest) {
     r.cluster = why.empty() && !node.empty();
     r.clusterTip = !why.empty() ? why
                    : node.empty()
-                       ? tr("Spot each station you log on the DX cluster, once the Map's Spots layer is connected to one (Settings, Spots).")
+                       ? tr("Spot each station you log on the DX cluster, once the Map's Spots layer is connected to one (Settings, Spot Sources).")
                        : trf("Spot each station you log on the DX cluster ({node}), with the QSO's program, reference and mode as its "
                              "comment: never your own callsign, nor a station spotted on that band in the last 10 minutes.",
                              {{"node", node}});
@@ -77,56 +117,134 @@ Ready ready(const adif::FieldList &fields, bool contest) {
                               : trf("Open pota.app in your browser to spot yourself at {ref}: when you start, and again when the band or "
                                     "mode changes or 10 minutes have passed.",
                                     {{"ref", ref}});
+    // ClubsOTA: yourself, at the park you activate.
+    spotfeeds::Config sources = spotfeeds::config();  // each switched on or off in Settings, Spot Sources
+    r.clubsotaShown = accountReady("clubsota", adif::integrations::kSpotsPost) && sources.clubsota;
+    r.clubsota = r.clubsotaShown && why.empty() && !ref.empty();
+    r.clubsotaTip = !why.empty() ? why
+                    : ref.empty() ? tr("Spot yourself on ClubsOTA while you activate a park (Start Activation, or MY_POTA_REF).")
+                                  : trf("Spot yourself on ClubsOTA at {ref}: when you start, and again when the band or mode changes or 10 "
+                                        "minutes have passed.",
+                                        {{"ref", ref}});
+    // HRDLog.net On Air: your frequency, mode and rig.
+    r.hrdlogShown = accountReady("hrdlog", adif::integrations::kSpotsPost) && sources.hrdlog;
+    r.hrdlog = r.hrdlogShown && why.empty();
+    r.hrdlogTip = !why.empty() ? why
+                               : tr("Put the frequency, mode and rig you log on HRDLog.net On Air, where others see you're on the air: again when "
+                                    "they change or 5 minutes have passed.");
+    // OpenHamClock: the QSO on its map. Your own display, so not a spot: a contest doesn't stop it.
+    r.openhamclockShown = accountReady("openhamclock", adif::integrations::kMapQsos);
+    bool place = !field(fields, "GRIDSQUARE").empty();
+    r.openhamclock = r.openhamclockShown && !ADIFOffline() && place;
+    r.openhamclockTip = ADIFOffline() ? tr("Not in Offline Mode.")
+                        : place       ? tr("Show each QSO you log on your OpenHamClock's map (its Logged QSOs layer).")
+                                      : tr("Show each QSO you log on your OpenHamClock's map: it needs the station's grid (GRIDSQUARE).");
     return r;
 }
 
-void afterLog(const adif::FieldList &fields, bool contest, bool cluster, bool pota, void (^said)(const std::string &text)) {
-    if (contest || ADIFOffline() || (!cluster && !pota)) return;
+void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted, void (^said)(const std::string &text)) {
+    if (ADIFOffline()) return;
+    if (contest && !wanted.openhamclock) return;
     std::string call = upperText(field(fields, "CALL")), band = field(fields, "BAND");
-    std::string sub = field(fields, "SUBMODE");
-    std::string mode = upperText(sub.empty() ? field(fields, "MODE") : sub);
+    std::string mode = spotMode(fields);
     double khz = std::atof(field(fields, "FREQ").c_str()) * 1000;
     std::string station = upperText(field(fields, "STATION_CALLSIGN"));
     std::string node = spotfeeds::clusterNode();
     std::string myCall = !node.empty() ? spotfeeds::clusterCall() : !station.empty() ? station : upperText(setting("stationCall"));
     long long now = (long long)time(nullptr);
-    std::string text;
-    auto add = [&](const std::string &part) { text += (text.empty() ? "" : " ") + part; };
-    // Yourself on pota.app: its spots page, whose Spot button takes your call, park, frequency and mode.
-    if (std::string ref = potaRef(fields); pota && !ref.empty()) {
-        std::string key = ref + "|" + band + "|" + mode;
-        if (recent(potaSpotted, key, now))
-            add(tr("pota.app: opened for this park, band and mode in the last 10 minutes."));
-        else if (ADIFOpenURL(@"https://pota.app/")) {
-            potaSpotted[key] = now;
-            add(trf("pota.app opened: spot {call} at {ref}, {khz} kHz {mode}.",
-                    {{"call", myCall}, {"ref", ref}, {"khz", adif::spotKhz(khz * 1000)}, {"mode", mode}}));
+    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
+    // The line under the boxes: each target's part in this order, said again as each answers.
+    enum Slot { kPota, kClubsota, kCluster, kHrdlog, kOpenHamClock, kSlots };
+    auto parts = std::make_shared<std::vector<std::string>>(kSlots);
+    auto put = [parts, said](Slot slot, const std::string &text) {
+        (*parts)[slot] = text;
+        std::string line;
+        for (const std::string &p : *parts)
+            if (!p.empty()) line += (line.empty() ? "" : " ") + p;
+        if (!line.empty()) said(line);
+    };
+    std::string ref = potaRef(fields);
+    if (!contest) {
+        // Yourself on pota.app: its spots page, whose Spot button takes your call, park, frequency and mode.
+        if (wanted.pota && !ref.empty()) {
+            std::string key = ref + "|" + band + "|" + mode;
+            if (recent(potaSpotted, key, now))
+                put(kPota, tr("pota.app: opened for this park, band and mode in the last 10 minutes."));
+            else if (ADIFOpenURL(@"https://pota.app/")) {
+                potaSpotted[key] = now;
+                put(kPota, trf("pota.app opened: spot {call} at {ref}, {khz} kHz {mode}.",
+                               {{"call", myCall}, {"ref", ref}, {"khz", adif::spotKhz(khz * 1000)}, {"mode", mode}}));
+            }
+        }
+        // Yourself on ClubsOTA, at the park (the first of a two-fer, the others in its comment).
+        if (wanted.clubsota && !ref.empty()) {
+            std::string first = ref.substr(0, ref.find(',')), others = ref.find(',') == std::string::npos ? "" : ref.substr(ref.find(',') + 1);
+            std::string key = first + "|" + band + "|" + mode;
+            if (recent(clubsotaSpotted, key, now))
+                put(kClubsota, tr("ClubsOTA: spotted for this park, band and mode in the last 10 minutes."));
+            else if (field(fields, "FREQ").empty())
+                put(kClubsota, tr("ClubsOTA: not spotted (no frequency)."));
+            else {
+                std::string json = adif::services::clubsotaSpotJson(myCall, first, field(fields, "FREQ"), mode,
+                                                                    others.empty() ? "" : trf("also {refs}", {{"refs", others}}));
+                put(kClubsota, tr("ClubsOTA: sending..."));
+                ADIFClubsotaSpot(agent, ADIFString(json), ^(BOOL ok, NSString *message) {
+                    if (ok) clubsotaSpotted[key] = (long long)time(nullptr);
+                    put(kClubsota, ok ? trf("ClubsOTA: spotted at {ref}.", {{"ref", first}})
+                                      : trf("ClubsOTA: not spotted: {why}", {{"why", ADIFStd(message ?: @"")}}));
+                });
+            }
+        }
+        // The station worked, on the cluster: connected, a callsign that isn't yours, not spotted on this band in 10 minutes.
+        if (wanted.cluster) {
+            std::string key = call + "|" + band;
+            std::string command = adif::clusterSpotCommand(call, khz, adif::qsoSpotComment(fields), myCall);
+            if (node.empty())
+                put(kCluster, tr("DX cluster: not connected, so not spotted."));
+            else if (recent(clusterSpotted, key, now))
+                put(kCluster, trf("DX cluster: {call} was spotted on {band} in the last 10 minutes.", {{"call", call}, {"band", band}}));
+            else if (command.empty())
+                put(kCluster, tr("DX cluster: not sent (that callsign or frequency can't be spotted)."));
+            else {
+                put(kCluster, tr("DX cluster: sending..."));  // first: clusterPost answers at once when the connection is down
+                spotfeeds::clusterPost(command, call, ^(bool ok, const std::string &answer) {
+                    if (ok) clusterSpotted[key] = (long long)time(nullptr);
+                    put(kCluster, ok ? trf("DX cluster: spotted ({answer}).", {{"answer", answer}})
+                                     : trf("DX cluster: not spotted: {answer}", {{"answer", answer}}));
+                });
+            }
+        }
+        // Your frequency, mode and rig, on HRDLog.net On Air.
+        if (wanted.hrdlog) {
+            std::string key = adif::spotKhz(khz * 1000) + "|" + mode;
+            auto last = onAirSent.find(key);
+            bool saidLately = last != onAirSent.end() && now - last->second < kOnAirAgain;  // nothing new to say
+            if (khz <= 0)
+                put(kHrdlog, tr("HRDLog.net On Air: not sent (no frequency)."));
+            else if (!saidLately) {
+                put(kHrdlog, tr("HRDLog.net On Air: sending..."));
+                long long hz = (long long)std::llround(khz * 1000);
+                ADIFHrdlogOnAir(agent, hz, ADIFString(mode), ADIFString(field(fields, "MY_RIG")), ADIFString(station), ^(BOOL ok, NSString *message) {
+                    if (ok) onAirSent[key] = (long long)time(nullptr);
+                    put(kHrdlog, ok ? trf("HRDLog.net On Air: {khz} kHz {mode}.", {{"khz", adif::spotKhz(khz * 1000)}, {"mode", mode}})
+                                    : trf("HRDLog.net On Air: not sent: {why}", {{"why", ADIFStd(message ?: @"")}}));
+                });
+            }
         }
     }
-    // The station worked, on the cluster: connected, a callsign that isn't yours, not spotted on this band in 10 minutes.
-    if (cluster) {
-        std::string key = call + "|" + band;
-        std::string command = adif::clusterSpotCommand(call, khz, adif::qsoSpotComment(fields), myCall);
-        if (node.empty())
-            add(tr("DX cluster: not connected, so not spotted."));
-        else if (recent(clusterSpotted, key, now))
-            add(trf("DX cluster: {call} was spotted on {band} in the last 10 minutes.", {{"call", call}, {"band", band}}));
-        else if (command.empty())
-            add(tr("DX cluster: not sent (that callsign or frequency can't be spotted)."));
+    // The QSO, on OpenHamClock's map.
+    if (wanted.openhamclock) {
+        std::string json = adif::services::openHamClockQsoJson(call, field(fields, "GRIDSQUARE"), field(fields, "FREQ"), band, mode,
+                                                               field(fields, "QSO_DATE"), field(fields, "TIME_ON"));
+        if (json.empty())
+            put(kOpenHamClock, tr("OpenHamClock: not shown (it needs the station's grid)."));
         else {
-            std::string before = text;
-            add(tr("DX cluster: sending..."));
-            said(text);  // first: clusterPost answers at once when the connection is down
-            text.clear();
-            spotfeeds::clusterPost(command, call, ^(bool ok, const std::string &answer) {
-                if (ok) clusterSpotted[key] = (long long)time(nullptr);
-                said(before + (before.empty() ? "" : " ") +
-                     (ok ? trf("DX cluster: spotted ({answer}).", {{"answer", answer}})
-                         : trf("DX cluster: not spotted: {answer}", {{"answer", answer}})));
+            put(kOpenHamClock, tr("OpenHamClock: sending..."));
+            ADIFOpenHamClockQso(agent, ADIFString(json), ^(BOOL ok, NSString *message) {
+                put(kOpenHamClock, ok ? tr("OpenHamClock: on its map.") : trf("OpenHamClock: not shown: {why}", {{"why", ADIFStd(message ?: @"")}}));
             });
         }
     }
-    if (!text.empty()) said(text);
 }
 
 }  // namespace logspot

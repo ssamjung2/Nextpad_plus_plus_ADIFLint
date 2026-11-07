@@ -37,7 +37,12 @@ std::string trim(std::string_view s) {
 bool isStatusField(std::string_view name) {
     for (const char *f : {"QRZCOM_QSO_UPLOAD_STATUS", "QRZCOM_QSO_UPLOAD_DATE", "CLUBLOG_QSO_UPLOAD_STATUS",
                           "CLUBLOG_QSO_UPLOAD_DATE", "LOTW_QSL_SENT", "LOTW_QSLSDATE", "EQSL_QSL_SENT", "EQSL_QSLSDATE",
-                          "APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS", "APP_ADIFLINT_WRL_QSO_UPLOAD_DATE", "HRDLOG_QSO_UPLOAD_STATUS",
+                          "APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS", "APP_ADIFLINT_WRL_QSO_UPLOAD_DATE",
+                          "APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS", "APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_DATE",
+                          "APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_STATUS", "APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_DATE",
+                          "APP_ADIFLINT_WAVELOG_QSO_UPLOAD_STATUS", "APP_ADIFLINT_WAVELOG_QSO_UPLOAD_DATE",
+                          "APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS", "APP_ADIFLINT_DXQSO_QSO_UPLOAD_DATE",
+                          "APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS", "APP_ADIFLINT_QRZCQ_QSO_UPLOAD_DATE", "HRDLOG_QSO_UPLOAD_STATUS",
                           "HRDLOG_QSO_UPLOAD_DATE", "HAMQTH_QSO_UPLOAD_STATUS", "HAMQTH_QSO_UPLOAD_DATE"})
         if (equalsNoCase(name, f)) return true;
     return false;
@@ -62,6 +67,11 @@ UploadFields uploadFields(UploadService s) {
         case UploadService::WRL: return {"APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS", "APP_ADIFLINT_WRL_QSO_UPLOAD_DATE"};
         case UploadService::HRDLog: return {"HRDLOG_QSO_UPLOAD_STATUS", "HRDLOG_QSO_UPLOAD_DATE"};
         case UploadService::HamQTH: return {"HAMQTH_QSO_UPLOAD_STATUS", "HAMQTH_QSO_UPLOAD_DATE"};
+        case UploadService::EqslInfo: return {"APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS", "APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_DATE"};
+        case UploadService::ClubsOTA: return {"APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_STATUS", "APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_DATE"};
+        case UploadService::Wavelog: return {"APP_ADIFLINT_WAVELOG_QSO_UPLOAD_STATUS", "APP_ADIFLINT_WAVELOG_QSO_UPLOAD_DATE"};
+        case UploadService::DxQSO: return {"APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS", "APP_ADIFLINT_DXQSO_QSO_UPLOAD_DATE"};
+        case UploadService::QRZCQ: return {"APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS", "APP_ADIFLINT_QRZCQ_QSO_UPLOAD_DATE"};
     }
     return {"", ""};
 }
@@ -75,6 +85,11 @@ const char *uploadServiceName(UploadService s) {
         case UploadService::WRL: return "World Radio League";
         case UploadService::HRDLog: return "HRDLog.net";
         case UploadService::HamQTH: return "HamQTH";
+        case UploadService::EqslInfo: return "eQSL.info";
+        case UploadService::ClubsOTA: return "ClubsOTA";
+        case UploadService::Wavelog: return "Wavelog";
+        case UploadService::DxQSO: return "DxQSO";
+        case UploadService::QRZCQ: return "QRZCQ";
     }
     return "";
 }
@@ -84,6 +99,9 @@ std::vector<UploadItem> uploadItems(std::string_view text, const DocModel &m, Up
     UploadFields f = uploadFields(s);
     bool qslService = s == UploadService::LoTW || s == UploadService::EQSL;
     for (const Record &r : records(text, m)) {
+        // ClubsOTA takes activation logs only (its help page): QSOs from no park of yours (MY_POTA_REF, else
+        // MY_SIG_INFO) aren't its business, so they aren't listed at all.
+        if (s == UploadService::ClubsOTA && myParks(r).empty()) continue;
         UploadItem i;
         i.group = r.group;
         i.record = r.number;
@@ -354,6 +372,25 @@ std::string qsoKeyAdi(std::string_view text, const DocModel &m, int group) {
         if (!v.empty()) out += makeSpecifier(f, v, LengthUnit::Bytes, true) + " ";
     }
     return out + "<EOR>";
+}
+
+std::string hrdlogOnAirBody(std::string_view callsign, std::string_view code, std::string_view app, long long frequencyHz,
+                            std::string_view mode, std::string_view radio, std::string_view station) {
+    std::string out = "Callsign=" + formEncode(callsign) + "&Code=" + formEncode(code) + "&App=" + formEncode(app) +
+                      "&Frequency=" + std::to_string(frequencyHz) + "&Mode=" + formEncode(mode) + "&Radio=" + formEncode(radio);
+    if (!station.empty() && station != callsign) out += "&Station=" + formEncode(station);
+    return out;
+}
+
+HrdlogReply parseHrdlogOnAirReply(std::string_view xml) {
+    HrdlogReply r = parseHrdlogReply(xml);  // its error, as NewEntry's
+    if (!r.message.empty() || r.unknownUser) return r;
+    // <OnAir><insert>OK</insert></OnAir>: OnAir's insert is a word, not a count.
+    size_t onAir = xml.find("OnAir"), insert = xml.find("insert");
+    r.ok = onAir != std::string_view::npos && insert != std::string_view::npos && insert > onAir;
+    r.duplicate = false;
+    if (!r.ok) r.message = "unexpected reply";
+    return r;
 }
 
 HrdlogReply parseHrdlogReply(std::string_view xml) {

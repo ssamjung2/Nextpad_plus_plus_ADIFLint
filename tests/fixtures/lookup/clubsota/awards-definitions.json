@@ -1,0 +1,7 @@
+{"ok":true,"data":{"definitions":[
+{"id":22,"code":"activator_locations_5","name":"Activator Explorer","description":"Earned by activating parks in 5 different locations","category":"activator","metric":"locations","threshold":5,"tier_rank":1,"badge_color":"#4A90D9"},
+{"id":1,"code":"activator_bronze10","name":"Activator Bronze","description":"Earned by achieving 10 unique parks as a activator","category":"activator","metric":"unique_parks","threshold":10,"tier_rank":1,"badge_color":"#CD7F32"},
+{"id":2,"code":"activator_silver25","name":"Activator Silver","description":"Earned by achieving 25 unique parks as a activator","category":"activator","metric":"unique_parks","threshold":25,"tier_rank":2,"badge_color":"#C0C0C0"},
+{"id":30,"code":"hunter_bronze10","name":"Hunter Bronze","description":"Earned by hunting 10 unique parks","category":"hunter","metric":"unique_parks","threshold":10,"tier_rank":1,"badge_color":"#CD7F32"},
+{"id":40,"code":"club_activations_10","name":"Club Activations","description":"Earned by a club's members activating 10 times","category":"club","metric":"activations","threshold":10,"tier_rank":1,"badge_color":"#2E8B57"}
+]}}

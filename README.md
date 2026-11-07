@@ -128,7 +128,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   exchange asked for, duplicates warned by the contest's rule, and Cabrillo.
 - **Start Activation** and the **Activation Tracker** for POTA, WWFF and SOTA, each with
   its own rule, and **Export Activation Logs** with each program's file names.
-- **Spots** from POTA, WWFF and, through [Spothole](https://spothole.app), GMA, WWBOTA,
+- **Spots** from POTA, WWFF, ClubsOTA's board and, through [Spothole](https://spothole.app), GMA, WWBOTA,
   IOTA, castles, lighthouses and dozens more.
 - **Monitor**: QSOs from WSJT-X, JTDX, JS8Call, N1MM Logger+, GridTracker (to DXKeeper,
   HRD, N1MM or Log4OM) or any program that sends ADIF over UDP go to the log you choose:
@@ -182,8 +182,8 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   park, how fresh, where to point), **Next Opportunity** (⌘G) through Chasing's ranked
   opportunities, and a **watch list** of calls, references and entities that puts them first
   and counts them under a bell.
-- **Spots**: the stations spotted now, from Spothole, a DX cluster (telnet, logged in with
-  your callsign) and PSKReporter (who heard you and what you heard, or what's heard around
+- **Spots**: the stations spotted now, from Spothole, DX cluster nodes (telnet, logged in with
+  your callsign; as many as you add), ClubsOTA and PSKReporter (who heard you and what you heard, or what's heard around
   your grid square), in their band's colours and
   fading with age, with the stations that heard them and lines from them; labels with the
   mode, age and signal report; filtered by age, source and program as well as the Map's
@@ -203,13 +203,15 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   alone.
 
 **Online services**
-- **Import** your QSOs and confirmations from LoTW, QRZ.com Logbook or eQSL, after you
-  review every change.
+- **Import** your QSOs and confirmations from LoTW, QRZ.com Logbook or eQSL, and your QSOs
+  from eQSL.info or DxQSO, after you review every change.
 - **Enrich** missing fields from QRZ.com, HamQTH or offline country data.
 - **QSL Sync** and **Upload** to QRZ.com Logbook, LoTW (through TQSL, with a pre-flight
   check against your Station Location, and the certificate each station profile signs
-  with), Club Log, eQSL, World Radio League, HRDLog.net and HamQTH, keeping the ADIF upload-status
-  fields up to date.
+  with), Club Log, eQSL, World Radio League, HRDLog.net, HamQTH, eQSL.info, ClubsOTA, Wavelog,
+  DxQSO and QRZCQ, keeping the upload-status fields up to date.
+- **Awards**: the award badges ClubsOTA and eQSL.info report for you, earned or not yet, each
+  with what it takes and how far you are.
 
 **Languages**
 - Menus, windows and messages in English, Korean, French, German, Spanish and Japanese,
@@ -295,12 +297,11 @@ management, analysis, integrations and preferences open from compact submenus.
 | Start Logging | Open the Operating Console: QSO (with UTC and local clocks), the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) and the Log Table (with New File and Open File) |
 | Start Activation… | Opens the activation layout, then its setup panel for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
 | Start Contest… | Opens the logging layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
-| New QSO… | Log one QSO in its own window, without the layout |
 | Console Layout Options | Choose the Operating Console's arrangement and which frames it shows |
 | **Map & Spots** | |
 | Map & Explorer… | The interactive world map, with history, live spots, awards, filters, projections, overlays and export |
 | Live Map… | The Map showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
-| Spots & Hunting… | The spots as a list: POTA, WWFF and other programs' activators, to hunt and log |
+| Spots & Hunting… | The spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
 | **Validate & Repair** | |
 | Check Log… | Every problem in one list, with its repair; repair the ticked ones in one step |
 | Next Problem / Previous Problem | Move between marks |
@@ -313,7 +314,7 @@ management, analysis, integrations and preferences open from compact submenus.
 | Sort & Organize… | Sort the records (by date and time in one click, or by any fields), and put every record's fields in one order |
 | Remove Duplicates… | Find QSOs logged twice and remove them after review |
 | Compare and Merge Logs… | Compare with another log: add the QSOs only it has, copy the fields this log lacks |
-| Import… | From LoTW, QRZ.com Logbook or eQSL (your QSOs and confirmations), a CSV file, or WSJT-X's log |
+| Import… | From LoTW, QRZ.com Logbook or eQSL (your QSOs and confirmations), eQSL.info or DxQSO (your QSOs), a CSV file, or WSJT-X's log |
 | Export… | Activation logs for POTA, WWFF or SOTA, CSV, a Cabrillo contest log, or QSL labels (PDF) |
 | **Explore & Analyze** *(submenu)* | |
 | Log Table… | The log as a spreadsheet: sort, filter, edit, copy and paste, add and delete rows and columns |
@@ -321,21 +322,23 @@ management, analysis, integrations and preferences open from compact submenus.
 | Worked Before… | Search a folder of logs for a call |
 | Activation Tracker… | Activations counted by each program's rule |
 | **QSL & Integrations** *(submenu)* | |
-| QSL Sync… | Each service at a glance; upload to QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League, HRDLog.net or HamQTH (list what would be sent, upload when you say so, mark it uploaded) and download confirmations |
+| QSL Sync… | Each service at a glance; upload to QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League, HRDLog.net, HamQTH, eQSL.info, ClubsOTA (activation logs), your Wavelog, DxQSO or QRZCQ (list what would be sent, upload when you say so, mark it uploaded) and download confirmations or your QSOs |
+| Awards… | The award badges ClubsOTA and eQSL.info report: each site's awards, the ones you have earned, and how far you are toward the rest |
 | Enrich Log… | Fill missing station details from QRZ.com or HamQTH, or DXCC, zones and continent from country data (offline) |
-| Monitor External Applications… | Add the QSOs WSJT-X, JS8Call, N1MM Logger+, GridTracker and other programs log to a log you choose, as they log them |
+| Monitor External Applications… | Add the QSOs WSJT-X, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT, GridTracker and other programs log to a log you choose, as they log them; and the radio New QSO follows (Hamlib rigctld, MacLoggerDX or N1MM Logger+, read-only) |
 | **Preferences & Appearance** *(submenu)* | |
-| Settings… | Your station, editor options, language, offline mode, keyboard shortcuts, country data, LoTW users, POTA parks and their outlines, IOTA groups, Map Detail, spot sources, and accounts for the online services |
 | Record Panel | Show or hide the docked record table |
 | Check ADI Files While Typing | Problem marks as you type (on by default) |
 | Offline Mode | No network requests at all, for off-grid operating (off by default) |
 | Night Mode | Every ADIF Lint window red on black and the Map in its Night palette, to keep night vision (off by default) |
 | **Help & About** | |
+| Settings… | Your station, profiles, editor options, language, offline mode, keyboard shortcuts, country data, LoTW users, POTA parks and their outlines, IOTA groups, Map Detail, spot sources, and accounts for the online services |
 | About ADIF Lint… | Version, licence and links |
 
 Import…, Export… and Enrich Log… open the window you used last; the popup at its top switches to
 the others. QSL Sync opens each upload window. The toolbar gets buttons for New QSO, Log Table, Check Log and
-Spots.
+Spots. New QSO, which logs one QSO in its own window, is not in the menu: Start Logging and its
+toolbar button open it (a shortcut assigned to it in the Shortcut Mapper still works).
 
 Every command that changes the log is one undo step, and nothing is saved until you save
 the file.
@@ -343,7 +346,9 @@ the file.
 ## Privacy and network
 
 ADIF Lint only goes online when you use a command that needs it, and every request uses
-HTTPS, except a DX cluster's telnet connection (below). **Offline Mode** (in the menu, or Settings) stops every request below, TQSL and
+HTTPS, except a DX cluster's telnet connection and an OpenHamClock or Wavelog you run at an `http://` address (below).
+The Monitor's radio link to Hamlib's rigctld (the Monitor window, off at first) asks it only for the frequency, mode
+and PTT, at the host and port you give (127.0.0.1:4532), and sets nothing on the radio. **Offline Mode** (in the menu, or Settings) stops every request below, TQSL and
 links to web pages too, until you turn it off; Monitor still listens to the programs on
 your Mac.
 
@@ -351,7 +356,14 @@ your Mac.
 |---|---|---|---|
 | QRZ.com XML | `xmldata.qrz.com` | Enrich (QRZ.com); the QSO panel's lookup set to QRZ.com; Test Sign-In | Your username and password (POST), then the calls looked up |
 | HamQTH | `www.hamqth.com` | Enrich (HamQTH); the QSO panel's lookup set to HamQTH; Upload (HamQTH); Test Sign-In | Your username and password, then the calls looked up or the QSOs you upload |
-| HRDLog.net | `robot.hrdlog.net` | Upload (HRDLog.net) | Your callsign, upload code and the QSOs you upload |
+| HRDLog.net | `robot.hrdlog.net` | Upload (HRDLog.net); and, only when you log a QSO with the QSO panel's "My frequency, on HRDLog.net On Air" box ticked (off at first), On Air | Your callsign, upload code and the QSOs you upload; for On Air, the QSO's frequency, mode and rig (MY_RIG) |
+| QRZCQ | `ssl.qrzcq.com` | Test Sign-In | Your username and password, in the request's address (QRZCQ takes only GET requests) |
+| QRZCQ Logbook | `ssl.qrzcq.com` (`/api/logupload`) | Upload to QRZCQ, at most once a minute | Your callsign and logbook key, and the QSOs you tick, in the request's body |
+| ClubsOTA | `clubsota.app` | Test Sign-In; Upload to ClubsOTA; Awards; Spots & Hunting with ClubsOTA chosen, and the Map's Spots layer with ClubsOTA on in Settings → Spot Sources (every minute while either shows); and, only when you log a QSO during a POTA activation with the QSO panel's "Myself, on ClubsOTA" box ticked (off at first), a spot of yourself | Your API token (not for its spots or its award list, which are public); for an upload, each park's QSOs from the log; for a spot, your callsign, the park, the QSO's frequency and mode |
+| eQSL.info (not eQSL.cc) | `www.eqsl.info` | Test Sign-In; Upload to eQSL.info; Import from eQSL.info; Awards | Your API key; for an upload, the QSOs you tick; for an import, the log's date range |
+| DxQSO | `api.dxqso.net` | Test Sign-In; Upload to DxQSO; Import from DxQSO | Your station token and the vendor token you add; for an upload, the QSOs you tick (an import asks for your whole log: DxQSO has no date filter documented) |
+| OpenHamClock | The address you give in Settings → Accounts (your own copy, such as `http://localhost:3000`) | Test Sign-In; and, only when you log a QSO with the QSO panel's "The QSO, on OpenHamClock's map" box ticked (off at first), that QSO | Your write key, if you gave one; for a QSO, its call, grid, frequency, band, mode, date and time |
+| Wavelog | The address you give in Settings → Accounts (your own Wavelog) | Test Sign-In; Upload to Wavelog (its station locations, then the QSOs you tick, one at a time) | Your API key; the QSOs you tick |
 | LoTW | `lotw.arrl.org` | Import (LoTW); Test Sign-In | Your username and password and the log's date range |
 | QRZ.com Logbook | `logbook.qrz.com` | Upload and Import (QRZ.com Logbook); Test Sign-In | Your API key, the log's date range and the QSOs you upload |
 | Club Log | `clublog.org` | Upload (Club Log) | Your email, Application Password, API key and the QSOs you upload |
@@ -361,8 +373,8 @@ your Mac.
 | WWFF | `spots.wwff.co` | The Spots window (WWFF), every minute while it is open | Nothing but the request |
 | Spothole | `spothole.app` | The Spots window (More programs), every 2 minutes while it is open | The programs asked for (never a login) |
 | Spothole, for the Map | `spothole.app` | Map → Spots → Show, with Spothole ticked in Settings → Spots (it is at first): every 2 minutes while the Map is open | The programs asked for and the time of the last spot received (never a login) |
-| A DX cluster | The node you choose in Settings → Spots (none at first) | Map → Spots → Show, with DX cluster ticked: one telnet connection while the Map is open | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
-| PSKReporter | `retrieve.pskreporter.info` | Map → Spots → Show, with PSKReporter ticked: no more than every 5 minutes while the Map is open | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
+| DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | Map → Spots → Show, with DX cluster ticked: a telnet connection to each node that is on, while the Map is open | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
+| PSKReporter | `retrieve.pskreporter.info` | Map → Spots → Show, with PSKReporter on (it is at first) and ticked: no more than every 5 minutes while the Map is open | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
 | Country files | `www.country-files.com` | Settings → Country Data → Update | Nothing but the request |
 | LoTW user list | `lotw.arrl.org` | Settings → LoTW Users → Update, and weekly while it is on | Nothing but the request |
 | POTA park list | `pota.app` | Settings → POTA Parks → Download | Nothing but the request |
@@ -381,10 +393,11 @@ your Mac.
 - **TQSL** runs on your Mac for LoTW uploads. A certificate passphrase you save is kept in
   your Keychain and passed on TQSL's command line, where other programs on your Mac could see
   it while TQSL runs. To offer your certificates, ADIF Lint reads TQSL's certificate file
-  (`certs/user`, public certificates only). It reads a private key only when you press
-  **Test** or **Save** for a passphrase in Station Profiles' TQSL Certificate: that one
-  certificate's key, from TQSL's `keys/` folder, decrypted in memory to check the passphrase,
-  then erased; it is never stored, copied or sent.
+  (`certs/user`, public certificates only). It reads a private key only to check a passphrase:
+  when a station profile chooses a certificate, when you save the passphrase it asks for, and
+  when Settings shows a profile, to say whether the saved passphrase still unlocks its
+  certificate. That one certificate's key, from TQSL's `keys/` folder, is decrypted in memory to
+  check the passphrase, then erased; it is never stored, copied or sent.
 - **A DX cluster** is plain telnet, as DX clusters are: your callsign and everything the
   node sends travel unencrypted. ADIF Lint never logs in to one with a password, and closes
   the connection when the Map is closed or Show is unticked.

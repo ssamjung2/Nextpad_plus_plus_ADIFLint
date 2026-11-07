@@ -1,10 +1,13 @@
 // Network work: QRZ.com XML and HamQTH callbook clients, the LoTW confirmation
 // report, POTA spots, uploads to QRZ.com Logbook, Club Log, eQSL, World Radio League, HRDLog.net
-// and HamQTH, and
-// Keychain storage for every service's credentials.
+// and HamQTH: the code behind the integration catalog's providers (registerBuiltinProviders,
+// Integrations.h).
 //
-// Credentials are kept in the login Keychain (generic password items named
-// "ADIF Lint: <source>"), never in ADIFLint.ini. All requests use HTTPS.
+// What each service is (its name, credential, help, whether it can be tested) is its catalog entry
+// (data/integrations/catalog.json); ADIFSource is how this code names the ones it implements (each
+// entry's legacySource). Credentials are kept in the login Keychain and the accounts' order and
+// switches in ADIFLint-integrations.json, both by Integrations.h; the functions below are this
+// code's names for them. All requests use HTTPS.
 //
 // Tests set ADIFLINT_FAKE_LOOKUP_DIR: responses are then read from
 // <dir>/qrz/<CALL>.xml, <dir>/hamqth/<CALL>.xml and <dir>/lotw/lotwreport.adi
@@ -34,7 +37,6 @@ typedef NS_ENUM(NSInteger, ADIFSource) {
     ADIFSourceHRDLog = 9,       // upload: HRDLog.net callsign and upload code
     ADIFSourceCountryData = 10, // Enrich only: AD1C's country file, offline (no account); 8 before 1.7
 };
-static const NSInteger ADIFSourceCount = 10;  // the sources with an account in Settings
 
 // What a source signs in with.
 typedef NS_ENUM(NSInteger, ADIFCredentialKind) {
@@ -42,6 +44,7 @@ typedef NS_ENUM(NSInteger, ADIFCredentialKind) {
     ADIFCredentialAPIKey,   // a single key
 };
 
+// From the integration catalog (Integrations.h).
 NSString *ADIFSourceName(ADIFSource source);         // "QRZ.com", "HamQTH", "LoTW"
 ADIFCredentialKind ADIFSourceCredentialKind(ADIFSource source);
 NSString *ADIFSourceCredentialHelp(ADIFSource source);  // what to enter, for the Settings window
@@ -62,17 +65,16 @@ NSString *ADIFSavedSecret(ADIFSource source, NSString *label = nil);  // the sav
 BOOL ADIFHasSavedSecret(ADIFSource source, NSString *label = nil);  // a credential is saved (for the label, or any of the source's when nil)
 BOOL ADIFHasSecret(ADIFSource source, NSString *label = nil);  // a saved credential whose account is on: lookups, imports and uploads use it
 BOOL ADIFSourceOn(ADIFSource source, NSString *label = nil);  // the account is on (Settings, Accounts); off keeps its credential
-void ADIFSetSourceOn(ADIFSource source, BOOL on, NSString *label = nil);
 BOOL ADIFSaveCredential(ADIFSource source, NSString *user, NSString *secret, NSString **error, NSString *label = nil);
 BOOL ADIFDeleteCredential(ADIFSource source, NSString *label = nil);
 std::vector<ADIFAccountRef> ADIFAccounts();  // the saved accounts, in the order Settings lists them
-void ADIFSetAccountOrder(const std::vector<ADIFAccountRef> &accounts);
-// The account a log with this callsign uses (QRZ.com Logbook, LoTW): the enabled one labelled with the callsign, else the
-// integration's first enabled one. @"" for the first account, otherwise its label; nil when none is on.
+// The account a log with this callsign uses (QRZ.com Logbook, LoTW): the one its station profile chose, else the enabled
+// one labelled with the callsign, else the integration's first enabled one (integrations::logbookLabel). @"" for the first
+// account, otherwise its label; nil when none is on.
 NSString *ADIFAccountLabelFor(ADIFSource source, NSString *call);
-// The callbook that Look up starts with and Station lookup uses (ADIFSource: QRZ.com or HamQTH); -1 for none.
+// The callbook that Look up starts with and Station lookup uses (ADIFSource: QRZ.com or HamQTH): the first callbook account
+// that is on, in the order Settings lists them; -1 for none.
 int ADIFLookupDefault(void);
-void ADIFSetLookupDefault(int source);
 
 // Test a typed credential before it is saved: it stands in for the saved one for the test only. Completion on the main queue.
 void ADIFTestCredential(ADIFSource source, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message));
@@ -130,12 +132,59 @@ void ADIFHrdlogSend(NSString *agent, NSString *adi, NSString *key, void (^done)(
 // a POST of CALL DUPE is 409.
 void ADIFHamqthSendQso(NSString *agent, NSString *json, BOOL replace, void (^done)(NSInteger status, NSString *detail, NSString *error));
 
+// ── Spots and the QSO you log, to the services added with the catalog (completion on the main queue) ──
+// adif_services.h and adif_upload.h say what each documents. `message` is why it failed (nil on success).
+
+// HRDLog.net On Air (adif::hrdlogOnAirBody): your frequency (Hz), mode and rig, with the saved callsign and upload code;
+// `station` when the log's station callsign isn't the account's. Test mode: noted in uploads.log, without the code.
+void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message));
+// ClubsOTA: a spot (adif::services::clubsotaSpotJson) with the saved token. Test mode: noted in uploads.log.
+void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message));
+// OpenHamClock: one QSO (adif::services::openHamClockQsoJson) to the QSO layer of the server the account names, with
+// its write key when it has one. Test mode: noted in uploads.log.
+void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message));
+
+// ── Uploads to the services added with the catalog (completion on the main queue) ──
+// An integration's first usable account (its credential saved and on): the name or address it signs in with (an API
+// key's "API key"), or nil when it has none.
+NSString *ADIFIntegrationAccount(const char *integrationId);
+// eQSL.info: an ADIF file to POST /adif/import?mode=skip (duplicates skipped), with the saved key. `reply` is the JSON
+// answer (adif::services::parseEqslInfoReply). Test mode: noted in uploads.log; a QSO with CALL DUPE is a duplicate.
+void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+// ClubsOTA: one activation log (adif::services::clubsotaLogJson) to POST /logs, with the saved token. Test mode: noted
+// in uploads.log.
+void ADIFClubsotaLog(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error));
+// Wavelog: the station locations of the saved server and key (GET /index.php/api/station_info/{key}), each a dictionary
+// with station_id, station_profile_name, station_callsign, station_active... Test mode: wavelog/station_info.json.
+void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *stations, NSString *error));
+// Wavelog: one QSO (an ADIF record) to a station location (POST /index.php/api/qso). `reply` is the JSON answer
+// (adif::services::parseWavelogReply). Test mode: noted in uploads.log, without the key; CALL DUPE is a duplicate.
+void ADIFWavelogQso(NSString *agent, NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error));
+// DxQSO: an ADIF file (at most adif::services::kDxqsoBatch QSOs) to POST /upload as text/plain, with the vendor and
+// station tokens. `reply` is the JSON answer (adif::services::parseDxqsoReply). Test mode: noted in uploads.log; a
+// result for each QSO, CALL DUPE "updated".
+void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+// QRZCQ's log upload (alpha; adif::services::qrzcqLogUploadJson): an ADIF file, with the saved callsign and logbook key.
+// `reply` is the JSON answer (adif::services::parseQrzcqReply). Test mode: noted in uploads.log, without the key.
+void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+
+// ── Awards and spots read from the services added with the catalog (completion on the main queue) ──
+// ClubsOTA: GET https://clubsota.app/api/v1<path> ("/awards/definitions", "/me/awards", "/spots/board"); `signedIn`
+// sends the saved token (fails at once when there is none). eQSL.info: GET https://www.eqsl.info/api/v1<path>
+// ("/awards", "/awards/progress", "/certificates") with the saved key. `body` is the reply as it came.
+// Test mode: <fake dir>/clubsota/<path with - for />.json and eqslinfo/..., else 404 (ClubsOTA) or 403 (eQSL.info).
+void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error));
+void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error));
+
 // ── Imports, spots and data downloads (completion on the main queue) ────────
 
 // Your QSOs from a site, as one ADIF text, for QSO dates `from` to `to`
 // (YYYYMMDD; empty for all): LoTW (uploaded QSOs, confirmed or not), QRZ.com
-// Logbook (every record) or the eQSL InBox (eQSLs others sent you). Test mode:
-// <fake dir>/lotw/lotwreport.adi, qrzlog/fetch.txt, eqsl/inbox.adi.
+// Logbook (every record), the eQSL InBox (eQSLs others sent you), eQSL.info
+// (GET /adif/export: your QSOs) or DxQSO (GET /logbook/download, every page:
+// it has no QSO-date filter, so the caller keeps the dates it wants). Test
+// mode: <fake dir>/lotw/lotwreport.adi, qrzlog/fetch.txt, eqsl/inbox.adi,
+// eqslinfo/export.adi, dxqso/download-1.adi (-2...).
 void ADIFDownloadSiteQsos(adif::ImportSite site, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error));
 // WWFF spots from https://spots.wwff.co/static/spots.json (WWFF asks for no more than
 // one fetch every 30 seconds). Test mode: <fake dir>/wwff/spots.json.

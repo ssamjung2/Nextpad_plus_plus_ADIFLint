@@ -584,7 +584,7 @@ struct {
     NSTextField *spotsOnlyCall = nil;
     NSPopover *spotsPopover = nil;
     NSPopUpButton *spotAge = nil, *spotProgram = nil;
-    NSButton *spotSource[3] = {};
+    NSButton *spotSource[4] = {};  // as kSpotSources
     NSButton *spotDxOnly = nil;  // Only DX: your own country's stations left out
     NSTextField *spotStatus = nil;
     id spotsObserver = nil, closeObserver = nil;
@@ -1066,7 +1066,7 @@ void showChosenFacts(const ADIFMapHit &h) {
             const ADIFMapSpot &ms = mw.view.spots[h.index];
             const adif::Spot &sp = ms.spot;
             const adif::SpotStatus &st = ms.status;
-            kind = {sp.heardMe ? N_("Your signal") : N_("Live spot"), NSColor.systemGreenColor};
+            kind = {sp.heardMe ? N_("Your signal") : sp.hearer ? N_("Heard the station") : N_("Live spot"), NSColor.systemGreenColor};
             std::string where = st.entity;
             if (!sp.grid.empty()) where += (where.empty() ? "" : "  \u00B7  ") + sp.grid;
             if (std::string d = homeDistance(ms.lat, ms.lon); !d.empty()) where += (where.empty() ? "" : "  \u00B7  ") + std::string(ms.rough ? "\u2248 " : "") + d;
@@ -1090,7 +1090,7 @@ void showChosenFacts(const ADIFMapHit &h) {
             if (!sp.spotter.empty()) {
                 std::string by = sp.spotter + (sp.epoch > 0 ? "  \u00B7  " + adif::spotAge(sp.epoch, (long long)time(nullptr)) : "");
                 if (ms.heard.size() > 1) by += "  " + trf("(+{n} more)", {{"n", std::to_string(ms.heard.size() - 1)}});
-                facts.push_back({@"person", tr("Spotter"), by});
+                facts.push_back({@"person", sp.hearer ? tr("It heard") : tr("Spotter"), by});
             }
             facts.push_back({@"globe", tr("DXCC"), st.entity.empty() ? "" : st.entity + (st.dxcc > 0 ? " (" + std::to_string(st.dxcc) + ")" : "")});
             facts.push_back({@"square.grid.3x3", tr("Grid"), sp.grid.empty() && ms.rough ? tr("none in the spot: on the map at its country's centre") : sp.grid});
@@ -1520,6 +1520,13 @@ std::string describe(const ADIFMapHit &h) {
             std::string by = sp.spotter.empty() ? tr(adif::spotSourceName(sp.source))
                                                 : trf("by {spotter} ({source})", {{"spotter", sp.spotter}, {"source", tr(adif::spotSourceName(sp.source))}});
             std::string log = inLog(sp);
+            if (sp.hearer) {  // Who hears: this station heard the one chosen (the spotter, turned around)
+                std::string text = trf("{call} heard {station} on {what}, {when} ({source}); {log}.",
+                                       {{"call", sp.activator}, {"station", sp.spotter}, {"what", what}, {"when", when},
+                                        {"source", tr(adif::spotSourceName(sp.source))}, {"log", log}});
+                if (sp.hasSnr) text += " " + trf("Its report: {snr}.", {{"snr", adif::spotSnr(sp)}});
+                return text + fromHome(ms.lat, ms.lon);
+            }
             if (sp.heardMe)  // PSKReporter: your own signal, and the stations that heard it
                 return trp("Your signal ({call}) on {what}, {when}: heard by {n} station (PSKReporter).",
                            "Your signal ({call}) on {what}, {when}: heard by {n} stations (PSKReporter).", (long long)ms.heard.size(),
@@ -1543,6 +1550,11 @@ std::string describe(const ADIFMapHit &h) {
                 list += (list.empty() ? "" : ", ") + sp.activator + " " + sp.band;
             }
             if (st.spots.size() > 6) list += ", +" + std::to_string(st.spots.size() - 6);
+            // Who hears: the station chosen, and the stations that heard it (the reports turned around).
+            if (!st.spots.empty() && mw.view.spots[st.spots[0]].spot.hearer)
+                return trp("{call}: heard by {n} station: {list}.", "{call}: heard by {n} stations: {list}.", (long long)st.spots.size(),
+                           {{"call", st.call}, {"list", list}}) +
+                       fromHome(st.lat, st.lon);
             std::string text = trp("{call}, a spotter: heard {n} station: {list}.", "{call}, a spotter: heard {n} stations: {list}.",
                                    (long long)st.spots.size(), {{"call", st.call}, {"list", list}});
             if (st.call.size() > 2 && st.call.compare(st.call.size() - 2, 2, "-#") == 0)
@@ -1644,7 +1656,10 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         // In the order you work a station: what to tune, why it's worth it, what to log (its
         // park), how fresh the spot is, where to point; then whether you have it, the facts of
         // the place, and who heard it.
-        rows.push_back({sp.heardMe ? trf("{call}: your signal", {{"call", sp.activator}}) : sp.activator, "", true});
+        rows.push_back({sp.heardMe  ? trf("{call}: your signal", {{"call", sp.activator}})
+                        : sp.hearer ? trf("{call}: heard {station}", {{"call", sp.activator}, {"station", sp.spotter}})
+                                    : sp.activator,
+                        "", true});
         row(N_("Frequency"), sp.khz.empty() ? "" : sp.khz + " kHz");
         row(N_("Mode"), sp.mode);
         row(N_("Band"), sp.band);
@@ -1658,7 +1673,7 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         row(N_("Name"), sp.park);
         if (!via && sp.location != sp.program) row(N_("Location"), sp.location);
         std::string age = adif::spotAge(sp.epoch, now);
-        if (!sp.time.empty()) row(N_("Spotted"), sp.time + " UTC" + (age.empty() ? "" : " (" + age + ")"));
+        if (!sp.time.empty()) row(sp.hearer ? N_("Heard") : N_("Spotted"), sp.time + " UTC" + (age.empty() ? "" : " (" + age + ")"));
         row(N_("Comment"), sp.comments);
         row(N_("Signal report"), adif::spotSnr(sp));
         distance(ms.lat, ms.lon, ms.rough);
@@ -1669,7 +1684,7 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         row(N_("Source"), tr(adif::spotSourceName(sp.source)) + (via ? " (" + sp.location + ")" : ""));
         std::vector<std::string> by;
         for (const ADIFSpotHeard &hd : ms.heard) by.push_back(heard(hd.call, hd.hasSnr, hd.snr, hd.epoch));
-        list(N_("Heard by"), by);
+        list(sp.hearer ? N_("It heard") : N_("Heard by"), by);
     } else if (h.kind == ADIFMapHit::Spotter && h.index < mw.view.spotters.size()) {
         const ADIFMapSpotter &st = mw.view.spotters[h.index];
         rows.push_back({st.call, "", true});
@@ -3289,7 +3304,9 @@ constexpr int kSpotAgeCount = (int)(sizeof kSpotAges / sizeof kSpotAges[0]);
 constexpr int kSpotAgeDefault = 4;  // 30 minutes
 // The saved choice (its own key: the old one counted three choices).
 int spotAgeChoice() { return number("mapSpotsAgeAt", kSpotAgeDefault, kSpotAgeCount - 1); }
-const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter};
+const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter,
+                                         adif::SpotSource::ClubsOTA};
+constexpr size_t kSpotSourceCount = sizeof kSpotSources / sizeof kSpotSources[0];
 
 // The Spots filter: the Map's band, mode and places, and the popover's age, sources and program.
 adif::SpotFilter spotFilter() {
@@ -3322,9 +3339,9 @@ adif::SpotFilter spotFilter() {
 void fillSpotsPopover() {
     if (!mw.spotsPopover) return;
     spotfeeds::Config c = spotfeeds::config();
-    bool on[] = {c.spothole, c.cluster, c.psk};
+    bool on[] = {c.spothole, c.cluster(), c.psk, c.clubsota};
     std::string hidden = setting("mapSpotsHidden");
-    for (size_t i = 0; i < 3; ++i) {
+    for (size_t i = 0; i < kSpotSourceCount; ++i) {
         mw.spotSource[i].enabled = on[i];
         mw.spotSource[i].state = on[i] && hidden.find(adif::spotSourceName(kSpotSources[i])) == std::string::npos ? NSControlStateValueOn
                                                                                                                    : NSControlStateValueOff;
@@ -3355,7 +3372,7 @@ void fillSpotsPopover() {
                                      @"callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots")
                                  : T(@"Your grid or callsign first (Settings, Your Station): Only DX leaves out the stations in your own DXCC entity");
     std::string st = spotfeeds::status();
-    if (!c.spothole && !c.cluster && !c.psk) st = tr("No spot source is turned on: choose them in Settings (Spots).");
+    if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) st = tr("No spot source is turned on: choose them in Settings (Spot Sources).");
     else if (st.empty()) st = tr("Tick Show under Spots to fetch them.");
     else
         st = trp("{n} station on the map, from {all} spots.", "{n} stations on the map, from {all} spots.", (long long)mw.view.spots.size(),
@@ -3402,6 +3419,7 @@ void refreshSpots() {
                 std::swap(sp.lon, sp.spotterLon);
                 std::swap(sp.placeGiven, sp.spotterPlaceGiven);
                 sp.placeExact = false, sp.heardMe = false;
+                sp.hearer = true;  // said as "heard", never "spotted by"
                 sp.key += "|rx";
             }
         // Every spot of a station on a band, newest first: who heard it.
@@ -3507,14 +3525,15 @@ void refreshSpots() {
         {  // the source: all, one, or "2 sources"
             std::string hidden = setting("mapSpotsHidden");
             std::vector<NSInteger> shown;
-            for (size_t k = 0; k < 3; ++k)
+            for (size_t k = 0; k < kSpotSourceCount; ++k)
                 if (hidden.find(adif::spotSourceName(kSpotSources[k])) == std::string::npos) shown.push_back((NSInteger)k + 1);
-            while (mw.spotSourceBar.numberOfItems > 4) [mw.spotSourceBar removeItemAtIndex:4];
-            if (shown.size() == 3) [mw.spotSourceBar selectItemAtIndex:0];
+            const NSInteger summary = (NSInteger)kSpotSourceCount + 1;  // "2 sources", after All and each source
+            while (mw.spotSourceBar.numberOfItems > summary) [mw.spotSourceBar removeItemAtIndex:summary];
+            if (shown.size() == kSpotSourceCount) [mw.spotSourceBar selectItemAtIndex:0];
             else if (shown.size() == 1) [mw.spotSourceBar selectItemAtIndex:shown[0]];
             else {
                 [mw.spotSourceBar addItemWithTitle:TP(@"{n} source", @"{n} sources", (long long)shown.size())];
-                [mw.spotSourceBar selectItemAtIndex:4];
+                [mw.spotSourceBar selectItemAtIndex:summary];
             }
         }
         fillQuickViews();
@@ -3837,12 +3856,12 @@ void showSpotsPopover() {
             refreshSpots();
         });
         NSMutableArray *sources = [NSMutableArray array];
-        for (size_t i = 0; i < 3; ++i) {
+        for (size_t i = 0; i < kSpotSourceCount; ++i) {
             mw.spotSource[i] = ADIFCheckbox(@(adif::spotSourceName(kSpotSources[i])), true);
             mw.spotSource[i].identifier = [NSString stringWithFormat:@"map.spots.source.%zu", i];
             ADIFOnAction(mw.spotSource[i], ^{
                 std::string hidden;
-                for (size_t k = 0; k < 3; ++k)
+                for (size_t k = 0; k < kSpotSourceCount; ++k)
                     if (mw.spotSource[k].enabled && mw.spotSource[k].state != NSControlStateValueOn)
                         hidden += (hidden.empty() ? "" : ",") + std::string(adif::spotSourceName(kSpotSources[k]));
                 setSetting("mapSpotsHidden", hidden);
@@ -4783,7 +4802,7 @@ std::string cellText(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "program") return sp.program;
     if (id == "ref") return sp.reference;
     if (id == "park") return sp.park;
-    if (id == "spotter") return sp.spotter;
+    if (id == "spotter") return sp.hearer ? trf("heard {call}", {{"call", sp.spotter}}) : sp.spotter;
     if (id == "source") return tr(adif::spotSourceName(sp.source));
     if (id == "snr") return adif::spotSnr(sp);
     if (id == "grid") return sp.grid;
@@ -7155,9 +7174,9 @@ void cmdMap() {
         mw.spotSourceBar.toolTip = T(@"Which source's spots show: all, or one of them (Sources and Filters can choose two)");
         ADIFOnAction(mw.spotSourceBar, ^{
             NSInteger i = mw.spotSourceBar.indexOfSelectedItem;
-            if (i < 0 || i > 3) return;  // "2 sources": as Sources and Filters left them
+            if (i < 0 || i > (NSInteger)kSpotSourceCount) return;  // "2 sources": as Sources and Filters left them
             std::string hidden;
-            for (size_t k = 0; k < 3 && i > 0; ++k)
+            for (size_t k = 0; k < kSpotSourceCount && i > 0; ++k)
                 if ((NSInteger)k != i - 1) hidden += std::string(hidden.empty() ? "" : ",") + adif::spotSourceName(kSpotSources[k]);
             setSetting("mapSpotsHidden", hidden);
             fillSpotsPopover();

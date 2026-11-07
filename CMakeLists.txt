@@ -29,10 +29,25 @@ endif()
 
 set(WARNINGS -Wall -Wextra -Wno-unused-parameter)
 
+# ── Integration catalog: data/integrations/catalog.json, compiled in ─────────
+# Its schema is catalog.schema.json beside it; adif_integrations.cpp enforces the same rules and
+# adif_tests checks the shipped catalog. Editing the catalog reconfigures on the next build.
+set(ADIF_CATALOG_SOURCE ${CMAKE_SOURCE_DIR}/data/integrations/catalog.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ADIF_CATALOG_SOURCE})
+file(READ ${ADIF_CATALOG_SOURCE} ADIF_CATALOG_JSON)
+if(ADIF_CATALOG_JSON MATCHES "\\)ADIFLINTCATALOG\"")
+    message(FATAL_ERROR "catalog.json may not contain the raw string's closing delimiter")
+endif()
+configure_file(src/core/adif_integrations_catalog.cpp.in ${CMAKE_BINARY_DIR}/generated/adif_integrations_catalog.cpp @ONLY)
+
 # ── Core: ADIF tables, validator, length fixer (no platform dependencies) ────
 add_library(adif_core STATIC
     src/core/adif_spec.cpp
     src/core/adif_json.cpp
+    src/core/adif_integrations.cpp
+    src/core/adif_services.cpp
+    src/core/adif_apps.cpp
+    ${CMAKE_BINARY_DIR}/generated/adif_integrations_catalog.cpp
     src/core/adif_layout.cpp
     src/core/adif_chase.cpp
     src/core/adif_outlines.cpp
@@ -170,7 +185,7 @@ if(NOT ADIF_SANITIZE)
     add_library(ADIFLint SHARED src/plugin/ADIFLint.mm src/plugin/RecordPanel.mm src/plugin/NewQsoPanel.mm
         src/plugin/EnrichPanel.mm src/plugin/Lookup.mm src/plugin/SettingsPanel.mm src/plugin/QsoFieldsPanel.mm
         src/plugin/ToolWindow.mm src/plugin/LogTools.mm src/plugin/CheckLog.mm src/plugin/Families.mm src/plugin/Station.mm src/plugin/Monitor.mm src/plugin/Contest.mm src/plugin/Labels.mm src/plugin/LotwUsers.mm src/plugin/IotaGroups.mm src/plugin/PotaParks.mm src/plugin/Map.mm src/plugin/Panels.mm src/plugin/MapView.mm src/plugin/MapLayers.mm src/plugin/MapRelief.mm src/plugin/MapPropagation.mm src/plugin/MapOsm.mm src/plugin/MapDetail.mm src/plugin/Network.mm src/plugin/L10n.mm src/plugin/Spots.mm src/plugin/Solar.mm src/plugin/Night.mm src/plugin/Theme.mm src/plugin/Clocks.mm src/plugin/LogSpot.mm src/plugin/Accordion.mm src/plugin/Charts.mm src/plugin/ParkOutlines.mm
-        src/plugin/Uploads.mm src/plugin/TqslCertificate.mm src/plugin/Scripts.mm src/plugin/Imports.mm src/plugin/Country.mm src/plugin/Workspace.mm)
+        src/plugin/Uploads.mm src/plugin/TqslCertificate.mm src/plugin/Integrations.mm src/plugin/Radio.mm src/plugin/Awards.mm src/plugin/Scripts.mm src/plugin/Imports.mm src/plugin/Country.mm src/plugin/Workspace.mm)
     target_include_directories(ADIFLint PRIVATE
         third_party/nextpad
         third_party/scintilla/include)
