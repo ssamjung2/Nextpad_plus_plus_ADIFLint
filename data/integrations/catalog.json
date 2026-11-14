@@ -68,7 +68,8 @@
       "capabilities": [
         "logbook.upload",
         "logbook.import",
-        "qsl.confirmations"
+        "qsl.confirmations",
+        "awards.status"
       ],
       "uses": {
         "logbook.upload": "Upload to LoTW (TQSL) signs your QSOs with TQSL and a profile's certificate; it doesn't need this account."
@@ -132,53 +133,21 @@
       ],
       "accounts": "single",
       "credential": {
-        "kind": "password",
-        "user": "Email",
-        "secret": "Password"
+        "kind": "apiKey",
+        "secret": "Token"
       },
-      "test": false,
-      "protocol": "https-form",
+      "test": true,
+      "protocol": "https-rest-json",
       "hosts": [
         "clublog.org"
       ],
       "website": "https://clublog.org/",
-      "keychainService": "ADIF Lint: Club Log",
+      "keychainService": "ADIF Lint: Club Log token",
       "legacySource": 4,
-      "checked": "2026-10-07",
+      "checked": "2026-11-08",
       "symbol": "list.bullet.rectangle",
-      "purpose": "Uploads your log to Club Log.",
-      "help": "The email address of your Club Log account and an Application Password (Club Log: Settings > App Passwords), not your normal password. Club Log blocks programs that keep sending a wrong password, so uploads stop at the first sign-in error."
-    },
-    {
-      "id": "clublog-apikey",
-      "provider": "clublog-apikey",
-      "name": "Club Log API key",
-      "category": "logbook",
-      "scope": "account",
-      "capabilities": [
-        "logbook.upload"
-      ],
-      "uses": {
-        "logbook.upload": "Upload to Club Log sends this program key with your Club Log account."
-      },
-      "companionOf": "clublog",
-      "accounts": "single",
-      "credential": {
-        "kind": "apiKey",
-        "secret": "API key"
-      },
-      "test": false,
-      "protocol": "https-form",
-      "hosts": [
-        "clublog.org"
-      ],
-      "website": "https://clublog.org/requestapikey.php",
-      "keychainService": "ADIF Lint: Club Log API key",
-      "legacySource": 5,
-      "checked": "2026-10-07",
-      "symbol": "key",
-      "purpose": "Lets ADIF Lint upload to Club Log as this program.",
-      "help": "Club Log gives each program that uploads its own API key. Request one at clublog.org/requestapikey.php for your copy of ADIF Lint and paste it here. Don't share or publish it: Club Log deletes keys found online."
+      "purpose": "Uploads your QSOs to Club Log, each with its own result.",
+      "help": "A token from Club Log (Settings > API > create a token; it starts cl_ and is shown only once). One token covers every callsign on your Club Log account. A token made in Test mode checks uploads without storing them. Club Log allows an account 60 requests a minute and 1,000 a day across all your programs; ADIF Lint sends up to 100 QSOs in each."
     },
     {
       "id": "eqsl",

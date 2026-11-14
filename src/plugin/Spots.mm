@@ -105,34 +105,36 @@ namespace spotfeeds {
 // Where the two lists disagree on a host, it is left out. Neither list says whether a node is up.
 const Node kNodes[] = {
     // DXSpider wiki, How to connect (edited 2025-02-11); NG3K: "Full RBN feed available... HamClocks welcome".
-    {"G1FEF-2", "dxc.hamserve.uk", 7300, "DXSpider", N_("UK; the full RBN feed (set/skimmer)")},
-    {"G6NHU-2", "dxspider.co.uk", 7300, "DXSpider", N_("UK (Essex); an RBN feed")},
+    {"G1FEF-2", "dxc.hamserve.uk", 7300, "DXSpider", N_("UK; the full RBN feed (set/skimmer)"), true},
+    {"G6NHU-2", "dxspider.co.uk", 7300, "DXSpider", N_("UK (Essex); an RBN feed"), true},
     // Spothole's telnet help (read 2026-10-19): its own DXSpider node.
-    {"SPOTHOLE", "spothole.app", 7300, "DXSpider", N_("Spothole's node; set/xota adds its programs' spots")},
-    {"K1TTT", "k1ttt.net", 7373, "AR-Cluster", N_("Peru MA; the Yankee Clipper Contest Club's network")},
-    {"N2WQ", "cluster.n2wq.com", 7373, "CC Cluster", N_("Westport CT")},
-    {"WB3FFV", "dxc.wb3ffv.us", 7300, "DXSpider", N_("Abingdon MD; RBN")},
-    {"W3LPL", "w3lpl.net", 7373, "AR-Cluster", N_("Glenwood MD; CW Skimmer")},
-    {"W4MYA", "dxc.w4mya.us", 7373, "CC Cluster", N_("Bumpass VA; set/skimmer, set/ft8 and set/ft4 turn those spots on")},
-    {"K4ZR", "k4zr.no-ip.org", 7300, "DXSpider", N_("Alabama")},
-    {"W9PA", "dxc.w9pa.net", 7373, "AR-Cluster", N_("Indiana; RBN, CW Skimmer")},
-    {"AE5E", "dxspots.com", 7300, "CC Cluster", N_("Thief River Falls MN")},
-    {"NC7J", "dxc.nc7j.com", 7373, "AR-Cluster", N_("Syracuse UT; CW and RTTY Skimmer")},
-    {"N6WS-6", "n6ws.no-ip.org", 7300, "DXSpider", N_("California; spots from everywhere")},
-    {"VE4CDX", "dx.radiosport.ca", 7373, "AR-Cluster", N_("CanAm Contest Club; RBN")},
-    {"WB5VZL-1", "telnet.reversebeacon.net", 7000, "CC Cluster", N_("the Reverse Beacon Network's own: skimmer spots")},
+    {"SPOTHOLE", "spothole.app", 7300, "DXSpider", N_("Spothole's node; set/xota adds its programs' spots"), true},
+    {"K1TTT", "k1ttt.net", 7373, "AR-Cluster", N_("Peru MA; the Yankee Clipper Contest Club's network"), true},
+    {"N2WQ", "cluster.n2wq.com", 7373, "CC Cluster", N_("Westport CT"), true},
+    {"WB3FFV", "dxc.wb3ffv.us", 7300, "DXSpider", N_("Abingdon MD; RBN"), true},
+    {"W3LPL", "w3lpl.net", 7373, "AR-Cluster", N_("Glenwood MD; CW Skimmer"), true},
+    {"W4MYA", "dxc.w4mya.us", 7373, "CC Cluster", N_("Bumpass VA; set/skimmer, set/ft8 and set/ft4 turn those spots on"), true},
+    {"K4ZR", "k4zr.no-ip.org", 7300, "DXSpider", N_("Alabama"), true},
+    {"W9PA", "dxc.w9pa.net", 7373, "AR-Cluster", N_("Indiana; RBN, CW Skimmer"), true},
+    {"AE5E", "dxspots.com", 7300, "CC Cluster", N_("Thief River Falls MN"), true},
+    {"NC7J", "dxc.nc7j.com", 7373, "AR-Cluster", N_("Syracuse UT; CW and RTTY Skimmer"), true},
+    {"N6WS-6", "n6ws.no-ip.org", 7300, "DXSpider", N_("California; spots from everywhere"), true},
+    {"VE4CDX", "dx.radiosport.ca", 7373, "AR-Cluster", N_("CanAm Contest Club; RBN"), true},
     // cluster.f5len.org/index.php?p=about (read 2026-11-07): "A telnet access is available at dxcluster.f5len.org on port 7373".
-    {"F5LEN-7", "dxcluster.f5len.org", 7373, "DXSpider", N_("France; down Mondays 04:00-04:10 CET")},
+    {"F5LEN-7", "dxcluster.f5len.org", 7373, "DXSpider", N_("France; down Mondays 04:00-04:10 CET"), true},
     // iz3mez.it, DXC accesso telnet (read 2026-11-07): a callsign alone reads spots; posting needs the sysop's password.
-    {"IZ3MEZ-8", "cluster.iz3mez.it", 8000, "DXSpider", N_("Italy; spots only: posting needs a password from its sysop")},
+    {"IZ3MEZ-8", "cluster.iz3mez.it", 8000, "DXSpider", N_("Italy; spots only: posting needs a password from its sysop"), false},
     // rustycluster.com (updated 27 November 2025): G5GDX Radio Club's nodes; registering on the site lets you spot.
-    {"G5GDX", "dx1.g5gdx.com", 7300, "DXSpider", N_("UK; register at rustycluster.com to post spots")},
+    {"G5GDX", "dx1.g5gdx.com", 7300, "DXSpider", N_("UK; register at rustycluster.com to post spots"), false},
 };
 const size_t kNodeCount = sizeof kNodes / sizeof kNodes[0];
 
 // What each software documents for choosing spots. CC Cluster: the W4MYA row of NG3K's list ("set/skimmer
 // set/noskimmer set/ft4 set/noft4 set/ft8 set/noft8"); DXSpider: its User Command Reference (wiki.dxcluster.org, edited
-// 17 July 2025). AR-Cluster's own filter commands couldn't be read, so none is offered for it.
+// 17 July 2025) and its RBN page (RBN.mojo, edited 8 February 2025: set/skimmer, unset/skimmer, accept/rbn, reject/rbn).
+// The RBN's own servers (telnet.reversebeacon.net 7000, 7001) "have no filtering features" and are meant for clusters to
+// connect to, end users connecting to those (its Telnet servers page, read 2026-11-07): so it isn't in the list, and
+// skimmer spots come through a node.
 const NodeCommand kNodeCommands[] = {
     {"CC Cluster", "set/skimmer", N_("skimmer (RBN) spots on")},
     {"CC Cluster", "set/noskimmer", N_("skimmer (RBN) spots off")},
@@ -141,11 +143,14 @@ const NodeCommand kNodeCommands[] = {
     {"CC Cluster", "set/ft4", N_("FT4 spots on")},
     {"CC Cluster", "set/noft4", N_("FT4 spots off")},
     {"DXSpider", "set/skimmer", N_("skimmer (RBN) spots on, where the node offers them")},
+    {"DXSpider", "unset/skimmer", N_("skimmer (RBN) spots off")},
     {"DXSpider", "accept/rbn", N_("RBN spots: accept (its filter)")},
     {"DXSpider", "reject/rbn", N_("RBN spots: reject (its filter)")},
     {"DXSpider", "enable/ftx", N_("FT8 and FT4 spots on")},
     {"DXSpider", "disable/ftx", N_("FT8 and FT4 spots off")},
     {"DXSpider", "set/dxgrid", N_("the spotted station's grid in each spot")},
+    // AR-Cluster 6, as DXLab's wiki gives it (Collecting Spots from the RBN, edited 2025-01-19): its own manual couldn't be read.
+    {"AR-Cluster", "set dx filter not skimmer", N_("skimmer (RBN) spots off")},
 };
 const size_t kNodeCommandCount = sizeof kNodeCommands / sizeof kNodeCommands[0];
 
@@ -157,6 +162,14 @@ std::string ClusterNode::label() const {
 bool Config::cluster() const {
     return std::any_of(clusters.begin(), clusters.end(), [](const ClusterNode &n) { return n.on; });
 }
+
+int Config::postingNode() const {
+    for (size_t k = 0; k < clusters.size(); ++k)
+        if (clusters[k].on && clusters[k].post) return (int)k;
+    return -1;
+}
+
+const char *const kPostUnconfirmed = N_("sent, not confirmed: the node didn't echo it within 10 seconds");
 
 namespace {
 
@@ -195,7 +208,7 @@ struct {
     adif::SpotList list{5000};
     NSTimer *prune = nil;
     bool notifyQueued = false;
-    id offlineObserver = nil;
+    id offlineObserver = nil, slowObserver = nil;
     // Spothole
     NSTimer *spotholeTimer = nil;
     bool spotholeBusy = false;
@@ -499,10 +512,14 @@ void clusterConnect(const LinkRef &L) {
     nw_connection_start(conn);
 }
 
-// The node New QSO's Spot when logging posts to: the first, in Settings' order, that is logged in.
+// The node New QSO's Spot when logging posts to: the first, in Settings' order, that takes your spots (Used for spotting
+// in Settings), while it is logged in; none while it isn't (the next isn't tried: you chose this one).
 LinkRef postingLink() {
+    Config c = config();  // the order as Settings has it now (dragging doesn't reconnect the nodes)
+    int k = c.postingNode();
+    if (k < 0) return nullptr;
     for (const LinkRef &L : f.links)
-        if (L->conn && L->loginSent && !L->stopped) return L;
+        if (L->node.id == c.clusters[(size_t)k].id) return L->conn && L->loginSent && !L->stopped ? L : nullptr;
     return nullptr;
 }
 
@@ -784,6 +801,11 @@ void restart() {
                                                                               object:nil
                                                                                queue:nil
                                                                           usingBlock:^(NSNotification *) { restart(); }];
+    if (!f.slowObserver)
+        f.slowObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSlowNetworkChangedNotification
+                                                                           object:nil
+                                                                            queue:nil
+                                                                       usingBlock:^(NSNotification *) { restart(); }];
     Config c = config();
     // What Spothole, PSKReporter and ClubsOTA said last still holds (their lists are kept); the nodes start again.
     f.lastStatus.clear();
@@ -805,10 +827,13 @@ void restart() {
         auto L = std::make_shared<Link>();
         L->node = n;
         f.links.push_back(L);
-        if (lowPower()) setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
+        if (ADIFSlowNetwork()) setLinkStatus(*L, trf("DX cluster: off on a slow connection (Slow Network Connection, {node}).", {{"node", nodeName(*L)}}), false);
+        else if (lowPower()) setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
         else clusterConnect(L);  // Portable: no connection kept open
     }
-    if (c.psk) {
+    if (c.psk && ADIFSlowNetwork()) {
+        f.pskStatus = tr("PSKReporter: off on a slow connection (Slow Network Connection, in Preferences).");
+    } else if (c.psk) {
         pskFetch();
         if (!lowPower()) mqttStart();
         f.pskTimer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *) { pskFetch(); }];  // asks only every five minutes
@@ -852,7 +877,9 @@ void moveOldNode() {
 
 }  // namespace
 
-bool lowPower() { return setting("mapOperatingStyle") == "portable"; }
+// Portable (to save power and data) or a slow connection (Settings → Preferences): no connection kept open, Spothole and
+// ClubsOTA asked every five minutes, PSKReporter's reports left out.
+bool lowPower() { return setting("mapOperatingStyle") == "portable" || ADIFSlowNetwork(); }
 
 void policyChanged() {
     if (f.wanted) restart();
@@ -910,7 +937,7 @@ void clusterPost(const std::string &command, const std::string &call, void (^don
         if (!keep->postDone) return;
         auto d = keep->postDone;
         keep->postDone = nil;
-        d(true, tr("sent; the node didn't echo it"));
+        d(true, tr(kPostUnconfirmed));
     }];
 }
 
@@ -1020,6 +1047,31 @@ std::string clusterStatus(const std::string &id) {
 
 std::string clubsotaStatus() { return f.clubsotaStatus; }
 
+int sourceState(const std::string &key) {
+    if (!f.wanted || ADIFOffline()) return 0;
+    Config c = config();
+    if (key == "spothole") return !c.spothole ? 0 : f.spotholeTrouble ? 3 : f.spotholeBusy && f.spotholeStatus.empty() ? 1 : !f.spotholeStatus.empty() ? 2 : 1;
+    if (key == "psk") return !c.psk ? 0 : f.pskTrouble ? 3 : f.mqttUp || !f.pskStatus.empty() ? 2 : 1;
+    if (key == "clubsota") return !c.clubsota ? 0 : f.clubsotaTrouble ? 3 : !f.clubsotaStatus.empty() ? 2 : 1;
+    if (key.rfind("node.", 0) == 0)
+        for (const LinkRef &L : f.links)
+            if (L->node.id == key.substr(5)) return L->stopped || L->trouble ? 3 : L->conn && L->loginSent ? 2 : 1;
+    return 0;
+}
+
+std::string sourceStatus(const std::string &key) {
+    if (key == "spothole") return f.spotholeStatus;
+    if (key == "psk") {
+        std::string live = f.mqttUp ? trp("PSKReporter live: {n} report received so far.", "PSKReporter live: {n} reports received so far.",
+                                         (long long)f.mqttReports, {})
+                                    : f.mqttStatus;
+        return f.pskStatus + (f.pskStatus.empty() || live.empty() ? "" : "\n") + live;
+    }
+    if (key == "clubsota") return f.clubsotaStatus;
+    if (key.rfind("node.", 0) == 0) return clusterStatus(key.substr(5));
+    return "";
+}
+
 namespace {
 double accountsAsked = 0;  // when config() last asked whether ClubsOTA's and HRDLog.net's accounts are set up
 bool clubsotaAccount = false, hrdlogAccount = false;
@@ -1050,6 +1102,7 @@ Config config() {
         n.commands = setting(k + "commands");
         n.on = flagSetting(k + "on", true);
         n.noSkimmer = flagSetting(k + "noSkimmer", false);
+        n.post = flagSetting(k + "post", true);
         c.clusters.push_back(std::move(n));
     }
     c.psk = flagSetting("spotsPsk", true);
@@ -1097,6 +1150,7 @@ void setConfig(const Config &c) {
         setSetting(k + "commands", n.commands);
         setSetting(k + "on", n.on ? "1" : "0");
         setSetting(k + "noSkimmer", n.noSkimmer ? "1" : "0");
+        setSetting(k + "post", n.post ? "1" : "0");
     }
     setSetting("spotsClusterIds", ids);
     for (const ClusterNode &n : was.clusters)  // a node removed: its settings go too
@@ -1120,16 +1174,20 @@ void setConfig(const Config &c) {
     if (c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea) f.pskStatus.clear();
     // A feed turned off takes its spots with it.
     if (!c.spothole && was.spothole) f.list.clear(adif::SpotSource::Spothole), f.receivedSince = 0;
+    // A node added, removed or changed (not only moved, nor its "may post" box): its connection starts again.
     bool nodesChanged = c.clusters.size() != was.clusters.size();
-    for (size_t k = 0; !nodesChanged && k < c.clusters.size(); ++k) {
-        const ClusterNode &a = c.clusters[k], &b = was.clusters[k];
-        nodesChanged = a.id != b.id || a.host != b.host || a.port != b.port || a.login != b.login || a.on != b.on || a.noSkimmer != b.noSkimmer ||
-                       a.commands != b.commands;
+    for (const ClusterNode &a : c.clusters) {
+        auto b = std::find_if(was.clusters.begin(), was.clusters.end(), [&](const ClusterNode &w) { return w.id == a.id; });
+        nodesChanged = nodesChanged || b == was.clusters.end() || a.host != b->host || a.port != b->port || a.login != b->login ||
+                       a.on != b->on || a.noSkimmer != b->noSkimmer || a.commands != b->commands;
     }
     if (nodesChanged) f.list.clear(adif::SpotSource::Cluster);
+    bool feedsChanged = nodesChanged || c.spothole != was.spothole || c.spotholePrograms != was.spotholePrograms || c.spotholeDx != was.spotholeDx ||
+                        c.psk != was.psk || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea ||
+                        c.email != was.email || c.clubsota != was.clubsota || c.clubsotaBoard != was.clubsotaBoard;
     if ((!c.psk && was.psk) || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea) f.list.clear(adif::SpotSource::PskReporter);
     if (!c.clubsota || c.clubsotaBoard != was.clubsotaBoard) f.list.clear(adif::SpotSource::ClubsOTA);
-    if (f.wanted) restart();
+    if (f.wanted && feedsChanged) restart();  // the order, or a "may post" box, needs no new connections
     else changed();
 }
 

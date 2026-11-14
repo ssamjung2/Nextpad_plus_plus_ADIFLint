@@ -1,5 +1,7 @@
 #import "Awards.h"
 
+#import "BadgeArt.h"
+#import "Country.h"
 #import "L10n.h"
 #import "Lookup.h"
 #import "PluginHost.h"
@@ -33,15 +35,6 @@ NSColor *colourOf(const std::string &hex) {
     if (hex.size() != 7 || hex[0] != '#') return NSColor.controlAccentColor;
     unsigned long v = std::strtoul(hex.c_str() + 1, nullptr, 16);
     return [NSColor colorWithSRGBRed:((v >> 16) & 255) / 255.0 green:((v >> 8) & 255) / 255.0 blue:(v & 255) / 255.0 alpha:1];
-}
-
-// Dark ink on a light badge, white on a dark one (relative luminance, sRGB).
-NSColor *inkOn(NSColor *c) {
-    NSColor *s = [c colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    if (!s) return NSColor.whiteColor;
-    auto lin = [](CGFloat v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
-    double l = 0.2126 * lin(s.redComponent) + 0.7152 * lin(s.greenComponent) + 0.0722 * lin(s.blueComponent);
-    return l > 0.45 ? [NSColor colorWithWhite:0 alpha:0.78] : NSColor.whiteColor;
 }
 
 // "Activator · 10 unique parks": what the award takes, in the site's own words.
@@ -86,7 +79,7 @@ std::string standing(const Award &a) {
 
 }  // namespace
 
-@interface ADIFAwardsView : NSView
+@interface ADIFAwardsView : NSView <NSViewToolTipOwner>
 - (void)setSections:(std::vector<Section>)sections;
 @end
 
@@ -126,7 +119,9 @@ std::string standing(const Award &a) {
     CGFloat height = [self paint:NO];
     if (std::fabs(NSHeight(self.frame) - height) > 0.5) [super setFrameSize:NSMakeSize(width, height)];
     [self removeAllToolTips];
-    for (const Tip &t : _tips) [self addToolTipRect:t.rect owner:ADIFString(t.text) userData:nil];
+    // The view is the tips' owner, and gives each its text by number: AppKit doesn't keep the owner it is given, so a string
+    // made here would be gone when the tip shows (a crash in NSToolTipManager).
+    for (size_t i = 0; i < _tips.size(); ++i) [self addToolTipRect:_tips[i].rect owner:self userData:(void *)(intptr_t)i];
     // VoiceOver: a summary, and each badge as a line it can read.
     std::string spoken;
     for (const Section &s : _sections) {
@@ -148,6 +143,11 @@ std::string standing(const Award &a) {
     self.needsDisplay = YES;
 }
 
+- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
+    size_t i = (size_t)(intptr_t)data;
+    return i < _tips.size() ? ADIFString(_tips[i].text) : @"";
+}
+
 - (void)drawRect:(NSRect)dirty {
     [NSColor.windowBackgroundColor setFill];
     NSRectFill(self.bounds);
@@ -165,17 +165,20 @@ std::string standing(const Award &a) {
 
 // Lays the sections out top to bottom, drawing them when `draw`; their height.
 - (CGFloat)paint:(BOOL)draw {
-    const CGFloat margin = 20, gap = 12, cardMin = 236, cardH = 104, badge = 46;
+    // A tile an award: its badge, then its name, what it takes and where you stand, centred under it.
+    const CGFloat margin = 20, gap = 14, cardMin = 168, cardH = 246, badge = 136;
     const CGFloat width = _laidOutWidth > 0 ? _laidOutWidth : NSWidth(self.bounds), inner = std::max<CGFloat>(120, width - 2 * margin);
     const int cols = std::max(1, (int)std::floor((inner + gap) / (cardMin + gap)));
     const CGFloat cardW = (inner - gap * (cols - 1)) / cols;
     NSColor *ink = NSColor.labelColor, *quiet = theme::faint();
     CGFloat y = margin;
     // Text in a box `w` wide, at most `lines` lines; its height.
-    auto text = [&](const std::string &s, CGFloat x, CGFloat top, CGFloat w, NSFont *font, NSColor *colour, int lines) {
+    auto text = [&](const std::string &s, CGFloat x, CGFloat top, CGFloat w, NSFont *font, NSColor *colour, int lines,
+                    NSTextAlignment align = NSTextAlignmentNatural) {
         NSString *str = ADIFString(s);
         NSMutableParagraphStyle *p = [[NSMutableParagraphStyle alloc] init];
         p.lineBreakMode = lines == 1 ? NSLineBreakByTruncatingTail : NSLineBreakByWordWrapping;
+        p.alignment = align;
         NSDictionary *a = @{NSFontAttributeName : font, NSForegroundColorAttributeName : colour, NSParagraphStyleAttributeName : p};
         CGFloat lineH = std::ceil(font.ascender - font.descender + font.leading);
         CGFloat maxH = lines > 0 ? lineH * lines : 10000;
@@ -199,68 +202,33 @@ std::string standing(const Award &a) {
             const Award &a = sec.awards[i];
             CGFloat x = margin + (CGFloat)(i % (size_t)cols) * (cardW + gap), top = y + (CGFloat)(i / (size_t)cols) * (cardH + gap);
             NSRect card = NSMakeRect(x, top, cardW, cardH);
-            NSColor *c = colourOf(a.colour);
             std::string need = requirement(a), stand = standing(a);
             double f = awardFraction(a);
             if (draw) {
-                NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 0.5, 0.5) xRadius:10 yRadius:10];
+                NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 0.5, 0.5) xRadius:12 yRadius:12];
                 [NSColor.controlBackgroundColor setFill];
                 [box fill];
-                [(a.earned ? [c colorWithAlphaComponent:0.7] : NSColor.separatorColor) setStroke];
+                [(a.earned ? [colourOf("#C9A227") colorWithAlphaComponent:0.65] : NSColor.separatorColor) setStroke];
                 box.lineWidth = a.earned ? 1.5 : 1;
                 [box stroke];
-                // The badge: filled when earned; a dashed outline, faintly tinted, when not.
-                NSRect b = NSMakeRect(x + 14, top + 14, badge, badge);
-                NSBezierPath *disc = [NSBezierPath bezierPathWithOvalInRect:b];
-                [(a.earned ? c : [c colorWithAlphaComponent:0.12]) setFill];
-                [disc fill];
-                if (!a.earned) {
-                    const CGFloat dash[] = {3, 3};
-                    NSBezierPath *ring = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(b, 0.75, 0.75)];
-                    [ring setLineDash:dash count:2 phase:0];
-                    ring.lineWidth = 1.5;
-                    [[c colorWithAlphaComponent:0.6] setStroke];
-                    [ring stroke];
-                }
-                NSImage *symbol = [NSImage imageWithSystemSymbolName:a.earned ? @"rosette" : @"lock" accessibilityDescription:nil];
-                symbol = [symbol imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:a.earned ? 22 : 16
-                                                                                                             weight:NSFontWeightSemibold]];
-                if (symbol) {
-                    NSColor *tint = a.earned ? inkOn(c) : [c colorWithAlphaComponent:0.7];
-                    NSSize sz = symbol.size;
-                    NSImage *tinted = [NSImage imageWithSize:sz flipped:NO drawingHandler:^BOOL(NSRect r) {
-                        [symbol drawInRect:r];
-                        [tint set];
-                        NSRectFillUsingOperation(r, NSCompositingOperationSourceAtop);
-                        return YES;
-                    }];
-                    [tinted drawInRect:NSMakeRect(NSMidX(b) - sz.width / 2, NSMidY(b) - sz.height / 2, sz.width, sz.height)
-                              fromRect:NSZeroRect
-                             operation:NSCompositingOperationSourceOver
-                              fraction:1
-                        respectFlipped:YES
-                                 hints:nil];
-                }
-                if (a.tier > 0) {  // its place in its series, under the badge
-                    NSString *t = ADIFString(trf("tier {n}", {{"n", std::to_string(a.tier)}}));
-                    NSDictionary *ta = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : quiet};
-                    NSSize ts = [t sizeWithAttributes:ta];
-                    [t drawAtPoint:NSMakePoint(NSMidX(b) - ts.width / 2, NSMaxY(b) + 6) withAttributes:ta];
-                }
+                ADIFDrawBadge(adif::services::badgeLook(a), a.colour, a.earned, NSMakeRect(x, top + 12, cardW, badge));
             }
-            CGFloat tx = x + 14 + badge + 12, tw = std::max<CGFloat>(40, cardW - (tx - x) - 12), ty = top + 12;
-            ty += text(a.name, tx, ty, tw, [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold], ink, 2) + 2;
-            if (!need.empty()) text(need, tx, ty, tw, theme::small(), quiet, 1);
-            CGFloat barY = top + cardH - 16, standY = barY - 6 - std::ceil(theme::small().ascender - theme::small().descender);
-            text(stand, tx, standY, tw, theme::small(a.earned ? NSFontWeightSemibold : NSFontWeightRegular), a.earned ? theme::fine() : quiet, 1);
+            const CGFloat tx = x + 10, tw = cardW - 20;
+            CGFloat ty = top + 12 + badge + 10;
+            ty += text(a.name, tx, ty, tw, [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold], ink, 2, NSTextAlignmentCenter) + 2;
+            if (!need.empty()) text(need, tx, ty, tw, theme::small(), quiet, 1, NSTextAlignmentCenter);
+            CGFloat barY = top + cardH - 14, standY = barY - 6 - std::ceil(theme::small().ascender - theme::small().descender);
+            text(stand, tx, standY, tw, theme::small(a.earned ? NSFontWeightSemibold : NSFontWeightRegular), a.earned ? theme::fine() : quiet, 1,
+                 NSTextAlignmentCenter);
             if (draw && (f >= 0 || a.earned)) {  // how far: a thin bar, full when earned
                 double v = a.earned ? 1 : f;
-                NSRect track = NSMakeRect(tx, barY, tw, 4);
+                NSRect track = NSMakeRect(x + 18, barY, cardW - 36, 4);
                 [NSColor.separatorColor setFill];
                 [[NSBezierPath bezierPathWithRoundedRect:track xRadius:2 yRadius:2] fill];
                 if (v > 0) {
-                    [(a.earned ? theme::fine() : c) setFill];
-                    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(tx, barY, std::max<CGFloat>(4, tw * v), 4) xRadius:2 yRadius:2] fill];
+                    [(a.earned ? theme::fine() : NSColor.controlAccentColor) setFill];
+                    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(track), barY, std::max<CGFloat>(4, NSWidth(track) * v), 4) xRadius:2 yRadius:2]
+                        fill];
                 }
             }
             std::string tip = a.name;
@@ -283,10 +251,10 @@ namespace {
 
 // The sites with awards, in the order shown.
 struct Site {
-    const char *id = "";       // the catalog's integration
+    const char *id = "";       // the catalog's integration ("pota": none, Your Station's callsign is enough)
     const char *name = "";
     const char *note = "";     // whose awards they are
-    const char *website = "";  // its awards page
+    std::string website;       // its awards page
     std::vector<Award> awards;
     std::string message;  // what is missing, or what went wrong ("" fine)
     int severity = -1;
@@ -303,9 +271,15 @@ Site sites[] = {
     site("clubsota", "ClubsOTA", N_("ClubsOTA's own awards: an independent club programme, not affiliated with Parks on the Air."),
          "https://clubsota.app/awards"),
     site("eqsl-info", "eQSL.info", N_("eQSL.info's own awards: not ARRL's, CQ's or eQSL.cc's."), "https://www.eqsl.info/awards"),
+    site("lotw", "LoTW", N_("ARRL's DXCC awards, from the credits LoTW has granted to your DXCC record."),
+         "https://lotw.arrl.org/"),
+    site("pota", "POTA", N_("Parks on the Air's awards for Your Station's callsign: those earned, then the next tiers."),
+         "https://pota.app/user/achievements/earned"),
+    site("qrz-logbook", "QRZ.com", N_("QRZ.com's own awards, counted from the open log's QSOs that QRZ.com confirmed: an estimate."),
+         "https://www.qrz.com/"),
 };
 constexpr size_t kSites = sizeof sites / sizeof sites[0];
-enum { kClubsota, kEqslInfo };
+enum { kClubsota, kEqslInfo, kLotw, kPota, kQrz };
 
 struct {
     ADIFToolWindow *w = nil;
@@ -475,10 +449,109 @@ void fetchEqslInfo() {
     });
 }
 
+// LoTW: the DXCC credits on your DXCC record (qslcards.php), with the LoTW account of Your Station's log.
+void fetchLotw() {
+    Site &s = sites[kLotw];
+    unsigned run = ++s.run;
+    s.asked = true;
+    NSString *label = ADIFAccountLabelFor(ADIFSourceLoTW, ADIFString(setting("stationCall")));
+    if (!ADIFSavedAccount(ADIFSourceLoTW, label) || !ADIFHasSecret(ADIFSourceLoTW, label)) {
+        s.awards.clear();
+        s.loading = false;
+        s.message = tr("Add your LoTW account in Settings to see your DXCC credits.");
+        s.severity = 1;
+        s.fetched.clear();
+        return refreshView();
+    }
+    s.loading = true;
+    refreshView();
+    ADIFLotwDxccCredits(agent(), ^(NSInteger status, NSString *body, NSString *error) {
+        if (run != s.run) return;
+        if (error || status != 200) return failed(s, trf("LoTW's DXCC credits didn't come: {why}", {{"why", httpWhy(status, error, "")}}));
+        std::string why;
+        adif::services::LotwDxccRecord rec;
+        std::vector<Award> got = adif::services::parseLotwDxccCredits(ADIFStd(body), &rec, &why);
+        if (got.empty()) return failed(s, trf("LoTW didn't send your DXCC credits: {why}", {{"why", why}}));
+        std::string msg = trf("DXCC record {call}, {credits}", {{"call", rec.call.empty() ? "?" : rec.call}, {"credits", plural(rec.records, "credit")}});
+        if (!rec.updated.empty()) msg += ", " + trf("updated {date}", {{"date", rec.updated}});
+        msg += ". " + tr("Honor Roll isn't shown: its mark moves with the current DXCC list.");
+        int sev = 0;
+        if (!rec.complete) msg = tr("The reply was cut short, so some credits may be missing; Refresh to ask again.") + " " + msg, sev = 1;
+        finish(s, std::move(got), msg, sev);
+    });
+}
+
+// POTA: Your Station's public profile (no sign-in).
+void fetchPota() {
+    Site &s = sites[kPota];
+    unsigned run = ++s.run;
+    s.asked = true;
+    std::string call = setting("stationCall");
+    if (call.find_first_not_of(" \t") == std::string::npos) {
+        s.awards.clear();
+        s.loading = false;
+        s.message = tr("Set Your Station's callsign in Settings to see its POTA awards.");
+        s.severity = 1;
+        s.fetched.clear();
+        return refreshView();
+    }
+    s.loading = true;
+    refreshView();
+    ADIFPotaProfileGet(agent(), ADIFString(call), ^(NSInteger status, NSString *body, NSString *error) {
+        if (run != s.run) return;
+        if (!error && status == 404) return failed(s, trf("POTA has no profile for {call}.", {{"call", call}}));
+        std::string why;
+        adif::services::PotaStats stats;
+        std::vector<Award> got;
+        if (!error && status == 200) got = adif::services::parsePotaProfile(ADIFStd(body), &stats, &why);
+        if (error || status != 200 || !why.empty())
+            return failed(s, trf("POTA's profile didn't come: {why}", {{"why", httpWhy(status, error, why)}}));
+        std::string msg = trf("{call}: {parks} activated, {hunted} hunted.",
+                              {{"call", stats.callsign}, {"parks", plural(stats.activatedParks < 0 ? 0 : (size_t)stats.activatedParks, "park")},
+                               {"hunted", plural(stats.huntedParks < 0 ? 0 : (size_t)stats.huntedParks, "park")}}) +
+                          " " + tr("POTA documents no interface for programs: this is the profile pota.app's own pages read, and it may change.");
+        finish(s, std::move(got), msg, 0);
+    });
+}
+
+// QRZ.com: its four awards counted from the open log's QSOs QRZ.com confirmed (no interface reads QRZ.com's own count).
+void countQrz() {
+    Site &s = sites[kQrz];
+    s.asked = true;
+    std::string call = setting("stationCall");
+    s.website = call.empty() ? "https://www.qrz.com/" : "https://www.qrz.com/db/" + call;  // the Awards tab of your page
+    size_t confirmed = 0;
+    std::vector<Award> got;
+    try {
+        NppHandle h = scintilla();
+        const adif::LintResult &r = lint(h);
+        got = adif::services::qrzLogAwards(text(h), r.model, &ADIFCountries(), &confirmed);
+    } catch (...) {
+    }
+    if (!confirmed) {
+        s.awards.clear();
+        s.message = trf("No QSOs in {log} are confirmed on QRZ.com (APP_QRZLOG_STATUS C). Import from QRZ.com Logbook writes it.",
+                        {{"log", documentName()}});
+        s.severity = 1;
+    } else {
+        s.awards = std::move(got);
+        s.message = trf("Counted from the {qsos} in {log} that QRZ.com confirmed. QRZ.com has no interface for programs to read your "
+                        "awards, so its own Awards tab decides.",
+                        {{"qsos", plural(confirmed, "QSO")}, {"log", documentName()}});
+        s.severity = 0;
+    }
+    s.loading = false;
+    s.fetched = utcNow("%H:%M");
+}
+
 void fetchAll() {
     win.asked = CFAbsoluteTimeGetCurrent();
     fetchClubsota();
     fetchEqslInfo();
+    fetchLotw();
+    fetchPota();
+    countQrz();
+    refreshView();
 }
 
 }  // namespace
@@ -489,7 +562,9 @@ void cmdAwards() {
     if (!win.w) {
         ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Awards" size:NSMakeSize(860, 620) headline:NO];
         win.w = w;
-        win.site = ADIFPopup(@[ @"All sites", @"ClubsOTA", @"eQSL.info" ]);
+        NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"All sites"];
+        for (size_t k = 0; k < kSites; ++k) [names addObject:@(sites[k].name)];
+        win.site = ADIFPopup(names);
         win.site.identifier = @"awards.site";
         win.site.toolTip = T(@"Show one site's awards, or all of them");
         std::string saved = setting("awardsSite");
@@ -514,21 +589,35 @@ void cmdAwards() {
         [w addButton:@"Refresh" trailing:NO action:^{ fetchAll(); }];
         win.settings = [w addButton:@"Settings..." trailing:NO action:^{
             int k = chosenSite();
-            if (k < 0)  // all: the first site without an account, else the first
+            if (k < 0)  // all: the first site with something to set up, else the first
                 for (size_t i = 0; i < kSites && k < 0; ++i)
-                    if (!ADIFIntegrationAccount(sites[i].id)) k = (int)i;
+                    if (sites[i].severity == 1 && !sites[i].message.empty()) k = (int)i;
+            if (k == kPota) return openSettings(-1);  // Your Station's callsign is all it needs
             openAccount(sites[k < 0 ? 0 : k].id);
         }];
-        win.settings.toolTip = T(@"The site's account in Settings: its token or key, and the scopes Awards needs");
+        win.settings.toolTip = T(@"The site's account in Settings (its token, key or sign-in), or Your Station for POTA");
         win.website = [w addButton:@"Open Awards Page" trailing:YES action:^{
             int k = chosenSite();
-            if (k >= 0) [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:ADIFString(sites[k].website)]];
+            if (k >= 0)
+                if (NSURL *u = [NSURL URLWithString:ADIFString(sites[k].website)]) [NSWorkspace.sharedWorkspace openURL:u];
         }];
     }
     [win.w show];
-    // Asked when it first opens, and again when it opens after ten minutes; Refresh asks at once.
+    // Asked when it first opens, and again when it opens after ten minutes; Refresh asks at once. QRZ.com's count is the
+    // open log's, made again each time.
     if (!win.asked || CFAbsoluteTimeGetCurrent() - win.asked > 600) fetchAll();
-    else refreshView();
+    else countQrz(), refreshView();
+}
+
+void documentChanged() {
+    if (!win.w || !win.w.window.visible) return;
+    static int64_t token = 0;
+    int64_t mine = ++token;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (mine != token || !win.w.window.visible) return;
+        countQrz();
+        refreshView();
+    });
 }
 
 }  // namespace awards

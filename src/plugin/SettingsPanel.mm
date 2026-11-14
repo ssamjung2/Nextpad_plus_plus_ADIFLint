@@ -7,6 +7,15 @@
 #import "Integrations.h"
 #import "Lookup.h"
 #import "Spots.h"
+#import "Night.h"
+#import "Shortcuts.h"
+#import "LocalDB.h"
+#import "Applications.h"
+#import "Monitor.h"
+#import "Sync.h"
+#import "Network.h"
+#import "SpecUpdate.h"
+#import "Radio.h"
 #import "Station.h"
 #import "TqslCertificate.h"
 #import "Uploads.h"
@@ -22,6 +31,7 @@
 #include "adif_spec.h"
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 #import "ToolWindow.h"
@@ -120,6 +130,14 @@ static NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSi
 
 // A group of settings: a rounded card with a faint fill and a hairline edge, as System Settings groups its rows.
 @interface ADIFSettingsCard : NSView
+@end
+
+// A card that can be dragged into place in its list (Accounts', Spot Sources'): drawn as a gap while it is dragged, and
+// lifted closed.
+@protocol ADIFDraggableCard <NSObject>
+@property(nonatomic) BOOL placeholder;
+@property(nonatomic, readonly) BOOL expanded;
+- (void)setExpanded:(BOOL)expanded;
 @end
 @implementation ADIFSettingsCard
 - (void)viewDidChangeEffectiveAppearance {
@@ -557,10 +575,13 @@ static NSString *colon(NSString *label);
 // A DX cluster node's settings, in Settings (Configure) and in Add Spot Source: its name, its host and port (a list of known
 // nodes, or typed), the login, the commands sent after logging in (with ones its software documents to insert), and
 // whether to leave out skimmer spots. Identifiers: <prefix>.nodeName, .node, .login, .commands, .insert, .noSkimmer.
-@interface ADIFNodeForm : NSObject
+@interface ADIFNodeForm : NSObject <NSComboBoxDelegate>
 - (instancetype)initWithPrefix:(NSString *)prefix;
 @property(nonatomic, readonly) NSView *view;
 @property(nonatomic, readonly) NSComboBox *nodeBox;
+// A node chosen from the list: whether its list says a callsign login may post spots (false: a password, registration,
+// or a skimmer feed).
+@property(nonatomic, copy) void (^onNodeChosen)(bool takesSpots);
 - (void)load:(const spotfeeds::ClusterNode &)node;
 - (spotfeeds::ClusterNode)node;  // id and switch left for the caller
 @end
@@ -589,6 +610,7 @@ static NSString *colon(NSString *label);
         [tips addObject:[NSString stringWithFormat:@"%@ (%s, %s): %@", node, n.call, n.software, T(@(n.note))]];
     }
     _nodeBox.toolTip = [tips componentsJoinedByString:@"\n"];
+    _nodeBox.delegate = self;
     _login = [NSTextField textFieldWithString:@""];
     _login.placeholderString = T(@"your callsign (Your Station)");
     _login.identifier = [prefix stringByAppendingString:@".login"];
@@ -630,6 +652,11 @@ static NSString *colon(NSString *label);
     return _view;
 }
 
+- (void)comboBoxSelectionDidChange:(NSNotification *)note {
+    NSInteger i = _nodeBox.indexOfSelectedItem;
+    if (i >= 0 && (size_t)i < spotfeeds::kNodeCount && self.onNodeChosen) self.onNodeChosen(spotfeeds::kNodes[i].takesSpots);
+}
+
 - (void)insertCommand:(NSPopUpButton *)sender {
     NSString *cmd = sender.selectedItem.representedObject;
     if (!cmd.length) return;
@@ -667,9 +694,93 @@ static NSString *colon(NSString *label);
 
 @end
 
+// ── Keyboard Shortcuts: the table's rows, and the field that takes the keys pressed ──
+
+// The commands with a shortcut, in the menu's order.
+@interface ADIFShortcutRows : NSObject <NSTableViewDataSource, NSTableViewDelegate> {
+@public
+    std::vector<std::string> ids;
+}
+- (void)reload;
+@end
+
+@implementation ADIFShortcutRows
+- (void)reload {
+    ids.clear();
+    for (const shortcuts::Command &c : shortcuts::commands())
+        if (!shortcuts::shortcutOf(c).empty()) ids.push_back(c.id);
+}
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    return (NSInteger)ids.size();
+}
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    NSTextField *f = [tableView makeViewWithIdentifier:column.identifier owner:self];
+    if (!f) {
+        f = [NSTextField labelWithString:@""];
+        f.identifier = column.identifier;
+        f.lineBreakMode = NSLineBreakByTruncatingTail;
+    }
+    const shortcuts::Command *c = row >= 0 && (size_t)row < ids.size() ? shortcuts::find(ids[(size_t)row]) : nullptr;
+    BOOL keys = [column.identifier isEqualToString:@"shortcut"];
+    f.stringValue = !c ? @"" : keys ? ADIFString(shortcuts::shortcutOf(*c)) : c->item.title;
+    f.font = keys ? [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular] : [NSFont systemFontOfSize:NSFont.systemFontSize];
+    return f;
+}
+@end
+
+// Takes the next keys pressed (Escape cancels), whatever they are: the menus don't see them while it is focused.
+@interface ADIFKeyRecorder : NSView
+@property(nonatomic, copy) void (^onKeys)(NSString *key, NSEventModifierFlags modifiers);
+@property(nonatomic, copy) void (^onCancel)(void);
+@property(nonatomic, copy) void (^onRefused)(void);
+@end
+
+@implementation ADIFKeyRecorder
+- (BOOL)acceptsFirstResponder {
+    return YES;
+}
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if (self.window.firstResponder != self) return NO;
+    [self take:event];
+    return YES;
+}
+- (void)keyDown:(NSEvent *)event {
+    [self take:event];
+}
+- (void)take:(NSEvent *)event {
+    if ([event.charactersIgnoringModifiers isEqualToString:@"\x1b"]) {
+        if (self.onCancel) self.onCancel();
+        return;
+    }
+    NSString *key = nil;
+    NSEventModifierFlags modifiers = 0;
+    if (shortcuts::fromEvent(event, &key, &modifiers)) {
+        if (self.onKeys) self.onKeys(key, modifiers);
+    } else if (self.onRefused) {
+        self.onRefused();
+    }
+}
+- (BOOL)becomeFirstResponder {
+    self.needsDisplay = YES;
+    return YES;
+}
+- (void)drawRect:(NSRect)dirty {
+    NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1, 1) xRadius:6 yRadius:6];
+    [NSColor.textBackgroundColor setFill];
+    [box fill];
+    [(self.window.firstResponder == self ? NSColor.keyboardFocusIndicatorColor : NSColor.separatorColor) setStroke];
+    box.lineWidth = self.window.firstResponder == self ? 2 : 1;
+    [box stroke];
+}
+@end
+
 @interface ADIFSettingsPanel () <NSTextFieldDelegate, NSSearchFieldDelegate>
 // Accounts: the cards' actions, and dragging one into place (points in the list's coordinates).
-- (NSStackView *)listForCard:(ADIFAccountCard *)card;
+- (NSStackView *)listForCard:(NSView *)card;
+- (void)beginDragOf:(NSView<ADIFDraggableCard> *)card at:(NSPoint)point;
+- (void)dragOf:(NSView<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event;
+- (void)endDragOf:(NSView<ADIFDraggableCard> *)card;
+- (void)moveCard:(NSView<ADIFDraggableCard> *)card by:(NSInteger)steps;
 - (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point;
 - (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event;
 - (void)accountCardEndDrag:(ADIFAccountCard *)card;
@@ -685,6 +796,7 @@ static NSString *colon(NSString *label);
 - (void)profileCardSave:(ADIFProfileCard *)card;
 - (void)profileCardRevert:(ADIFProfileCard *)card;
 - (void)profileCardUse:(ADIFProfileCard *)card;
+- (void)profileCardDefault:(ADIFProfileCard *)card;
 - (void)profileCardDuplicate:(ADIFProfileCard *)card;
 - (void)profileCardRemove:(ADIFProfileCard *)card;
 - (void)profileCard:(ADIFProfileCard *)card choseCertificate:(const adif::TqslCertificate *)chosen ask:(BOOL)ask;
@@ -704,7 +816,7 @@ static NSString *colon(NSString *label);
 // An account's card: a summary (its service, the account's name, its pills and switch) that opens to its credentials and
 // actions. Dragging its heading moves it in the list. An account being set up is a card of its own in Add Account, open,
 // until it is saved.
-@interface ADIFAccountCard : ADIFSettingsCard <NSTextFieldDelegate>
+@interface ADIFAccountCard : ADIFSettingsCard <NSTextFieldDelegate, ADIFDraggableCard>
 @property(nonatomic, readonly) const integrations::Integration *integration;
 @property(nonatomic, copy) NSString *label;  // a logbook's callsign for a per-logbook integration; empty for the first account
 @property(nonatomic) BOOL isNew;             // an account being set up, not saved yet
@@ -730,6 +842,30 @@ static NSString *colon(NSString *label);
 - (NSString *)typedUser;
 - (NSString *)typedSecret;
 - (NSString *)typedLabel;   // a new account's logbook callsign, uppercased; empty when none is asked for
+@end
+
+// A spot source's card on Spot Sources, made as an account's is: a heading (the handle to drag it by, its symbol, name and a
+// line about it, its state, its switch and the chevron) with its pills under it, opening to what it does, in plain words,
+// and its settings. Dragging the cards sets their order: New QSO posts its spots to the first DX cluster node that takes
+// them (Used for spotting), as Look up uses the first callbook account.
+@interface ADIFSourceCard : ADIFSettingsCard <ADIFDraggableCard>
+@property(nonatomic, readonly) NSString *key;  // spothole, psk, node.<id>, clubsota, hrdlog
+@property(nonatomic) BOOL placeholder;
+@property(nonatomic, readonly) BOOL expanded;
+@property(nonatomic, readonly) NSSwitch *toggle;
+@property(nonatomic, readonly) ADIFStatusPill *statePill;
+@property(nonatomic, readonly) NSTextField *statusLine;  // what it is doing now (opened)
+- (instancetype)initWithKey:(NSString *)key
+                      title:(NSString *)title
+                   subtitle:(NSString *)subtitle
+                     symbol:(NSString *)symbol
+                     toggle:(NSSwitch *)toggle
+                      pills:(NSArray<ADIFCapabilityPill *> *)pills
+                      about:(NSString *)about
+                    details:(NSString *)details
+                       body:(NSArray<NSView *> *)body
+                      owner:(ADIFSettingsPanel *)owner;
+- (void)setExpanded:(BOOL)expanded;
 @end
 
 // A station profile's card on the Profiles page: its name and callsign, pills for what it is used for, and, opened, its
@@ -783,7 +919,7 @@ static NSString *colon(NSString *label);
     NSMutableArray<NSView *> *_addHeadings;  // a heading per group of services, hidden when the search leaves it empty
     BOOL _addDirect;                         // opened at one service's form (Settings opened for it): Back closes it
     // An account card being dragged: its picture above the list, where it was grabbed, and whether it was open.
-    ADIFAccountCard *_dragCard;
+    NSView<ADIFDraggableCard> *_dragCard;  // the card being dragged: an account's or a spot source's
     ADIFDragGhost *_dragGhost;
     NSPoint _dragGrab;
     BOOL _dragWasExpanded;
@@ -811,20 +947,17 @@ static NSString *colon(NSString *label);
     NSStackView *_spotsView;
     NSSwitch *_spotsSpothole, *_spotsPsk, *_spotsClubsota, *_spotsHrdlog;  // the sources' switches (the nodes' are below)
     NSMutableDictionary<NSString *, NSSwitch *> *_spotsNodeSwitches;    // each node's, by its id
-    NSStackView *_spotsListPage;                                    // the help and the cards
     NSStackView *_spotsCards;                                       // a card a source, rebuilt by rebuildSpotCards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_spotCards;   // the cards, by key
     NSButton *_spotsAdd;                                            // Add... in the heading
-    NSMutableDictionary<NSString *, NSStackView *> *_spotsPages;   // one source's settings, by key
     NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_spotsPills;  // what each source does, and whether it can now
-    NSMutableDictionary<NSString *, NSTextField *> *_spotsCardStatus;  // each card's line: what it is doing
-    NSButton *_spotsSpotholePrograms, *_spotsSpotholeDx;
-    ADIFNodeForm *_spotsNodeForm;                                   // the node page's form (Configure loads it)
-    NSString *_spotsEditing;                                        // the id of the node on that page
-    NSTextField *_spotsNodeStatus;
+    NSButton *_spotsSpotholePrograms, *_spotsSpotholeDx, *_spotsPskSave;
+    NSMutableDictionary<NSString *, ADIFNodeForm *> *_spotsNodeForms;  // each node card's form, by node id
+    NSMutableDictionary<NSString *, NSButton *> *_spotsNodePost;       // each node card's "may post" box
     NSPopUpButton *_spotsClubsotaWhich;
-    NSButton *_spotsClubsotaRemove;
     NSWindow *_spotsAddSheet;                                       // Add Spot Source
     ADIFNodeForm *_spotsAddForm;
+    NSButton *_spotsAddPost;
     NSView *_spotsAddChooser, *_spotsAddFormView;
     NSTextField *_spotsAddProblem;
     NSTextField *_spotsEmail, *_spotsStatus;
@@ -837,6 +970,47 @@ static NSString *colon(NSString *label);
     NSTextField *_outlinesNone, *_outlinesStatus, *_outlinesSummary;
     NSTextField *_spotsPskCall;
     id _spotsObserver;
+    NSStackView *_appsView, *_appsCards;                                      // Applications: its group, its cards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_appCards;              // by key, "app.<id>"
+    NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_appPills;
+    NSMutableDictionary<NSString *, NSDictionary<NSString *, NSControl *> *> *_appFields;  // each card's fields, by instance id
+    NSButton *_appsAdd, *_appsRemote, *_appsFollow;
+    NSWindow *_appsAddSheet;                                                  // Add Application
+    id _appsObserver, _appsRadioObserver;
+    NSSwitch *_night, *_recordPanel;                // Preferences' Night Mode; Editor's Record Panel
+    id _nightObserver, _shortcutsObserver;
+    NSTableView *_shortcutsTable;                    // Preferences → Keyboard Shortcuts
+    id _shortcutRows;                                // its rows (ADIFShortcutRows)
+    NSTextField *_shortcutsStatus;
+    NSWindow *_shortcutSheet;                        // Add or Change a shortcut
+    NSPopUpButton *_shortcutCommand;                 // Add: the command
+    NSTextField *_shortcutKeys, *_shortcutProblem;
+    NSButton *_shortcutSet;
+    NSString *_shortcutEditing;                      // Change: the command's id
+    NSString *_shortcutPendingKey;
+    NSEventModifierFlags _shortcutPendingModifiers;
+    NSStackView *_dbBooks, *_dbCards;                          // Database: the logbooks' cards; Recorded Spots and Backup & Restore
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_dbBookCards;
+    NSMutableDictionary<NSString *, NSTextField *> *_dbBookNames;
+    NSButton *_dbAdd;
+    NSStackView *_dbDataGroup;
+    NSSwitch *_dbSpotsSwitch, *_dbAutoBackup;
+    NSPopUpButton *_dbKeep;
+    NSTextField *_dbProblem, *_dbFile;
+    ADIFSourceCard *_dbSpotsCard, *_dbBackupCard;
+    id _dbObserver;
+    NSStackView *_syncView, *_syncCards;                       // Sync: the pipelines' cards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_syncCardsByKey;  // "sync.<id>"
+    NSMutableDictionary<NSString *, NSString *> *_syncLogs;    // each pipeline's log as chosen, until Save
+    NSButton *_syncStart, *_syncAuto, *_syncAdd;
+    NSTextField *_syncState;
+    NSArray *_syncObserver;
+    NSStackView *_stationProfileRow;  // Your Station: the profile in use
+    NSSwitch *_slowNetwork;
+    NSTextField *_adifUpdate;  // ADIF Version: what is known of newer versions
+    NSButton *_adifWeekly, *_adifCheck;
+    id _adifUpdateObserver;
+    id _stationProfileObserver;
     NSPopUpButton *_detailRegion;
     NSStackView *_detailRegionCards, *_outlinesGroup, *_adifVersionGroup;  // the region cards; the POTA outlines and ADIF version cards
     NSSegmentedControl *_detailLevel;
@@ -1081,9 +1255,10 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     _welcome.hidden = YES;
     _welcome.identifier = @"settings.welcome";
 
-    NSArray<NSStackView *> *primaryGroups = @[ [self stationSection], [self editorSection], [self languageSection], [self offlineSection],
+    NSArray<NSStackView *> *primaryGroups = @[ [self stationSection], [self editorSection], [self languageSection], [self offlineSection], [self slowNetworkSection], [self nightSection],
                                                 [self keyboardSection], [self countrySection], [self lotwSection], [self potaSection],
-                                                [self iotaSection], [self mapDetailSection], [self spotsSection] ];
+                                                [self iotaSection], [self mapDetailSection], [self spotsSection], [self applicationsSection],
+                                                [self syncSection], [self databaseSection], _dbDataGroup ];
     for (NSStackView *group in primaryGroups) [self registerGroup:group];
     [self registerGroup:_outlinesGroup];
     [self registerGroup:_adifVersionGroup];
@@ -1094,34 +1269,56 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     NSStackView *profilesGroup = [self profilesSection];
     [self registerGroup:profilesGroup];
 
-    _categoryKeys = @[ @"station", @"profiles", @"editor", @"accounts", @"data", @"pota", @"map", @"spot-sources", @"application" ];
-    _categoryTitles = @[ N(@"Station"), N(@"Profiles"), N(@"Editor"), N(@"Accounts"), N(@"Data"), N(@"POTA"), N(@"Map"), N(@"Spot Sources"),
-                         N(@"Application") ];
+    // The pages, in the sidebar's order: each one's key, title, description, symbol and content, together so they stay in
+    // step. POTA Parks shows on Data too: its card moves to whichever of the two is open (selectCategory).
+    struct Page {
+        NSString *key, *title, *description, *symbol;
+        NSArray<NSView *> *content;
+    };
+    const Page pageTable[] = {
+        {@"station", N(@"Station"), N(@"Station identity, callsign, grid square and logs folder."), @"antenna.radiowaves.left.and.right",
+         @[ _welcome, _groups[@"settings.station"] ]},
+        {@"profiles", N(@"Profiles"),
+         N(@"Station profiles for the places, rigs and callsigns you operate from, with each one's LoTW signing and logbook accounts."),
+         @"rectangle.stack.person.crop", @[ profilesGroup ]},
+        {@"editor", N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete, the Record Panel and ADIF compatibility."), @"square.and.pencil",
+         @[ _groups[@"settings.editor"], _adxGroup, _adifVersionGroup ]},
+        {@"application", N(@"Preferences"), N(@"Night Mode, Offline Mode, a slow connection, language and keyboard shortcuts."), @"slider.horizontal.3",
+         @[ _groups[@"settings.night"], _groups[@"settings.offline"], _groups[@"settings.slownet"], _groups[@"settings.language"], _groups[@"settings.keyboard"] ]},
+        {@"accounts", N(@"Online Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key", @[ accountsGroup ]},
+        {@"applications", N(@"Applications"),
+         N(@"Programs on this Mac that ADIF Lint listens to: WSJT-X, N1MM Logger+, MacLoggerDX, rigctld and others, and the log files they write."),
+         @"macwindow.on.rectangle", @[ _groups[@"settings.applications"] ]},
+        {@"sync", N(@"Sync"),
+         N(@"What happens to the QSOs your applications log: the log they go into, a local logbook, and the online logbooks that get "
+           @"them, each when you choose."),
+         @"arrow.triangle.2.circlepath", @[ _groups[@"settings.sync"] ]},
+        {@"database", N(@"Database"), N(@"ADIF Lint's own database on this Mac: local logbooks, the spots it records, and backups of them."),
+         @"externaldrive", @[ _groups[@"settings.database"], _groups[@"settings.database.data"] ]},
+        {@"map", N(@"Map"),
+         N(@"Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or "
+           @"activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; "
+           @"more detail means a bigger download."),
+         @"map", @[ _groups[@"settings.mapdetail"], _detailRegionCards ]},
+        {@"data", N(@"QSO Data"), N(@"What QSOs are checked and filled in from: country data, LoTW users, IOTA groups and POTA parks."), @"cylinder.split.1x2",
+         @[ _groups[@"settings.country"], _groups[@"settings.lotwusers"], _groups[@"settings.iota"] ]},
+        {@"pota", N(@"POTA"), N(@"POTA parks and their outlines for the Map."), @"leaf", @[ _groups[@"settings.pota"], _outlinesGroup ]},
+        {@"spot-sources", N(@"Spot Sources"), N(@"Where spots come from: SpotHole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
+         @"dot.radiowaves.left.and.right", @[ _groups[@"settings.spots"] ]},
+    };
+    NSMutableArray<NSString *> *pageKeys = [NSMutableArray array], *pageTitles = [NSMutableArray array], *descriptions = [NSMutableArray array],
+                               *symbols = [NSMutableArray array];
+    NSMutableArray<NSArray<NSView *> *> *content = [NSMutableArray array];
+    for (const Page &p : pageTable) {
+        [pageKeys addObject:p.key];
+        [pageTitles addObject:p.title];
+        [descriptions addObject:p.description];
+        [symbols addObject:p.symbol];
+        [content addObject:p.content];
+    }
+    _categoryKeys = pageKeys;
+    _categoryTitles = pageTitles;
     NSMutableArray<NSView *> *pagesInOrder = [NSMutableArray array];
-    NSArray<NSString *> *descriptions = @[
-        N(@"Station identity, callsign, grid square and logs folder."),
-        N(@"Station profiles for the places, rigs and callsigns you operate from, with each one's LoTW signing and logbook accounts."),
-        N(@"Validation, syntax highlighting, autocomplete and ADIF compatibility."),
-        N(@"Accounts for the online services ADIF Lint looks up and uploads to."),
-        N(@"Country data, LoTW users and IOTA groups."),
-        N(@"POTA parks and their outlines for the Map."),
-        N(@"Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or "
-          @"activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; "
-          @"more detail means a bigger download."),
-        N(@"Where spots come from: SpotHole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
-        N(@"Language, Offline Mode and keyboard shortcuts.")
-    ];
-    NSArray<NSArray<NSView *> *> *content = @[
-        @[ _welcome, _groups[@"settings.station"] ],
-        @[ profilesGroup ],
-        @[ _groups[@"settings.editor"], _adxGroup, _adifVersionGroup ],
-        @[ accountsGroup ],
-        @[ _groups[@"settings.country"], _groups[@"settings.lotwusers"], _groups[@"settings.iota"] ],
-        @[ _groups[@"settings.pota"], _outlinesGroup ],
-        @[ _groups[@"settings.mapdetail"], _detailRegionCards ],
-        @[ _groups[@"settings.spots"] ],
-        @[ _groups[@"settings.offline"], _groups[@"settings.language"], _groups[@"settings.keyboard"] ]
-    ];
 
     NSView *root = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
     root.identifier = @"settings";
@@ -1150,11 +1347,8 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     _searchFeedback.translatesAutoresizingMaskIntoConstraints = NO;
     _searchFeedback.identifier = @"settings.search.feedback";
 
-    // Each category's symbol, as in System Settings' sidebar; its page heading shows it large in the accent colour.
-    NSArray<NSString *> *symbols = @[
-        @"antenna.radiowaves.left.and.right", @"rectangle.stack.person.crop", @"square.and.pencil", @"key", @"cylinder.split.1x2", @"leaf",
-        @"map", @"dot.radiowaves.left.and.right", @"slider.horizontal.3"
-    ];
+    // Each category's symbol (the table above), as in System Settings' sidebar; its page heading shows it large in the accent
+    // colour.
     NSMutableArray<NSImage *> *icons = [NSMutableArray array];
     for (NSUInteger i = 0; i < symbols.count; ++i) [icons addObject:settingsGlyph(symbols[i], NSColor.controlAccentColor, 30)];
     _categoryIcons = icons;
@@ -1225,6 +1419,12 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     [main addArrangedSubview:heading];
     _categoryDescription.hidden = NO;
     [_categoryDescription.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-(36 + 58)].active = YES;
+    // A quiet line between the page's heading and its settings: the system separator, as between a page's sections, so it
+    // bounds the content without drawing the eye (it follows the appearance, Night Mode's too).
+    NSBox *headingRule = settingsRule();
+    headingRule.identifier = @"settings.headingRule";
+    [main addArrangedSubview:headingRule];
+    [headingRule.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-36].active = YES;
 
     _settingsScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     _settingsScroll.hasVerticalScroller = YES;
@@ -1335,20 +1535,74 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     NSStackView *folder = [NSStackView stackViewWithViews:@[ _logsFolder, choose ]];
     folder.spacing = 8;
     NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(saveStation:)];
-    NSButton *profiles = [NSButton buttonWithTitle:T(@"Station Profiles...") target:self action:@selector(stationProfiles:)];
-    profiles.toolTip = T(@"Named sets of your station's fields (home, portable, a club station) for New QSO and activations");
-    ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ save, profiles ]];
+    ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ save ]];
+    // The profile in use, as the Map's workflows are chosen: a segment each (a popup when there are many).
+    _stationProfileRow = [NSStackView stackViewWithViews:@[]];
+    _stationProfileRow.identifier = @"settings.station.profilerow";
+    if (!_stationProfileObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _stationProfileObserver = [NSNotificationCenter.defaultCenter addObserverForName:ADIFStationProfileChangedNotification object:nil
+                                                                                   queue:NSOperationQueue.mainQueue
+                                                                              usingBlock:^(NSNotification *) {
+                                                                                  [weakSelf fillStationProfiles];
+                                                                                  [weakSelf rebuildProfiles];
+                                                                              }];
+    }
+    [self fillStationProfiles];
     _stationStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _stationStatus.identifier = @"settings.station.status";
     NSTextField *help = wrapping(@"Used when a log doesn't say: New QSO fills STATION_CALLSIGN and MY_GRIDSQUARE from them "
                                  @"in a new log, and the exports use the callsign. Worked Before searches the logs folder.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    return sectionStack(N(@"Your Station"), @"person.crop.circle", @[ help, field(T(@"Callsign:"), _stationCall), field(T(@"Grid:"), _stationGrid), field(T(@"Logs folder:"), folder), buttons,
-                                               _stationStatus ],
+    return sectionStack(N(@"Your Station"), @"person.crop.circle", @[ help, field(T(@"Callsign:"), _stationCall), field(T(@"Grid:"), _stationGrid), field(T(@"Logs folder:"), folder),
+                                               field(T(@"Profile in use:"), _stationProfileRow), buttons, _stationStatus ],
                         @"settings.station");
 }
 
-// Station Profiles... is on Your Station, which can be a panel of its own: the host shows Settings at its Profiles.
+// The profile in use: "Log's Own" (the log's own station fields), then each profile; a segment each, as the Map's
+// workflows, or a popup when there are more than five. Choosing one makes it active (station::chooseProfile).
+- (void)fillStationProfiles {
+    if (!_stationProfileRow) return;
+    for (NSView *v in [_stationProfileRow.arrangedSubviews copy]) [v removeFromSuperview];
+    std::vector<adif::StationProfile> list = station::profiles();
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:T(@"Log's Own")];
+    for (const adif::StationProfile &p : list) [names addObject:ADIFString(p.name)];
+    NSInteger chosen = station::chosenProfile();
+    std::string fallback = station::defaultProfile();
+    NSString *tip = T(@"The station fields New QSO writes: the log's own (its last QSO's), or a profile's. The default profile (Profiles) is the "
+                      @"one in use when Nextpad++ starts.");
+    if (list.size() <= 5) {
+        NSSegmentedControl *seg = [NSSegmentedControl segmentedControlWithLabels:names trackingMode:NSSegmentSwitchTrackingSelectOne target:self
+                                                                          action:@selector(stationProfileChosen:)];
+        seg.selectedSegment = chosen;
+        seg.identifier = @"settings.station.profile";
+        seg.toolTip = tip;
+        for (NSInteger i = 1; i < seg.segmentCount; ++i)
+            if (ADIFStd(names[(NSUInteger)i]) == fallback) [seg setToolTip:T(@"The default profile") forSegment:i];
+        [_stationProfileRow addArrangedSubview:seg];
+    } else {
+        NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        [popup addItemsWithTitles:names];
+        [popup selectItemAtIndex:chosen];
+        popup.target = self;
+        popup.action = @selector(stationProfileChosen:);
+        popup.identifier = @"settings.station.profile";
+        popup.toolTip = tip;
+        [_stationProfileRow addArrangedSubview:popup];
+    }
+}
+
+- (void)stationProfileChosen:(NSControl *)sender {
+    NSInteger index = [sender isKindOfClass:NSSegmentedControl.class] ? ((NSSegmentedControl *)sender).selectedSegment
+                                                                       : ((NSPopUpButton *)sender).indexOfSelectedItem;
+    station::chooseProfile(index);
+    std::vector<adif::StationProfile> list = station::profiles();
+    _stationStatus.stringValue = index >= 1 && (size_t)index <= list.size()
+                                     ? TF(@"{name} is active: New QSO writes its station fields.", @{@"name" : ADIFString(list[(size_t)index - 1].name)})
+                                     : T(@"New QSO writes the log's own station fields.");
+}
+
+// Station Profiles (Your Station can be a panel of its own): the host shows Settings at its Profiles.
 - (void)stationProfiles:(id)sender {
     if (self.onStationProfiles) self.onStationProfiles();
     else [self showProfile:nil facts:NO];
@@ -1403,7 +1657,25 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
                                  @"values that came later are marked, with the version that brought them. The version each log "
                                  @"declares checks every log against its own ADIF_VER. Check Log offers the same choice.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    _adifVersionGroup = sectionGroup(N(@"ADIF Version"), @"doc.text", @[ field(T(@"Check against:"), _adifVersion), help ], @"settings.adifversion", YES, nil);
+    // Newer versions: adif.org.uk looked at each week (or now); one published is read into the checks (SpecUpdate.h).
+    _adifUpdate = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _adifUpdate.identifier = @"settings.adifversion.update";
+    _adifWeekly = [NSButton checkboxWithTitle:T(@"Look for new ADIF versions each week (adif.org.uk)") target:self action:@selector(adifWeeklyChanged:)];
+    _adifWeekly.identifier = @"settings.adifversion.weekly";
+    _adifWeekly.toolTip = T(@"Reads adif.org.uk's latest release number once a week; a new version's files are downloaded, read into the checks "
+                            @"and tried on its own test QSOs. Not offline or on a slow connection.");
+    _adifCheck = [NSButton buttonWithTitle:T(@"Check Now") target:self action:@selector(adifCheckNow:)];
+    _adifCheck.identifier = @"settings.adifversion.check";
+    NSStackView *updateRow = [NSStackView stackViewWithViews:@[ _adifWeekly, _adifCheck ]];
+    updateRow.spacing = 12;
+    if (!_adifUpdateObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _adifUpdateObserver = [NSNotificationCenter.defaultCenter addObserverForName:ADIFSpecUpdateChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                                           usingBlock:^(NSNotification *) { [weakSelf fillAdifUpdate]; }];
+    }
+    _adifVersionGroup = sectionGroup(N(@"ADIF Version"), @"doc.text", @[ field(T(@"Check against:"), _adifVersion), help, updateRow, _adifUpdate ],
+                                     @"settings.adifversion", YES, nil);
+    [self fillAdifUpdate];
     _adxSwitch = [self toggleWithAction:@selector(editorOption:)];
     _adxSwitch.tag = 4;
     _adxSwitch.identifier = @"settings.adx.switch";
@@ -1416,12 +1688,51 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     _checkOnOpen.tag = 5;
     _checkOnOpen.identifier = @"settings.checkonopen.switch";
     [rows addObject:toggleRow(T(@"Check the log when a file opens"), _checkOnOpen)];
+    _recordPanel = [self toggleWithAction:@selector(editorOption:)];
+    _recordPanel.tag = 6;
+    _recordPanel.identifier = @"settings.recordpanel.switch";
+    [rows addObject:toggleRow(T(@"Record Panel: the record at the caret as a table beside the editor"), _recordPanel)];
     return sectionGroup(N(@"Editing"), @"pencil", rows, @"settings.editor", YES, nil);
 }
 
 - (void)adifVersionChosen:(id)sender {
     if (self.onAdifVersion) self.onAdifVersion(_adifVersion.selectedItem.representedObject ?: @"");
     [self summarize];
+}
+
+- (void)refreshAdifVersions {
+    NSString *chosen = _adifVersion.selectedItem.representedObject ?: @"";
+    [_adifVersion removeAllItems];
+    for (const auto &[value, title] : adifhost::adifVersionChoices()) {
+        [_adifVersion addItemWithTitle:ADIFString(title)];
+        _adifVersion.lastItem.representedObject = ADIFString(value);
+    }
+    NSInteger at = [_adifVersion indexOfItemWithRepresentedObject:chosen];
+    [_adifVersion selectItemAtIndex:at < 0 ? 0 : at];
+    [self fillAdifUpdate];
+    [self summarize];
+}
+
+- (void)fillAdifUpdate {
+    if (!_adifUpdate) return;
+    _adifUpdate.stringValue = adifupdates::checking() ? T(@"Looking at adif.org.uk...") : ADIFString(adifupdates::status());
+    _adifWeekly.state = adifupdates::weekly() ? NSControlStateValueOn : NSControlStateValueOff;
+    _adifCheck.enabled = !adifupdates::checking();
+}
+
+- (void)adifWeeklyChanged:(NSButton *)sender {
+    adifupdates::setWeekly(sender.state == NSControlStateValueOn);
+}
+
+- (void)adifCheckNow:(id)sender {
+    __weak ADIFSettingsPanel *weakSelf = self;
+    adifupdates::checkNow(^(BOOL, NSString *message) {
+        ADIFSettingsPanel *me = weakSelf;
+        if (!me) return;
+        [me fillAdifUpdate];
+        if (message.length && !adifupdates::checking()) me->_adifUpdate.stringValue = message;
+    });
+    [self fillAdifUpdate];
 }
 
 - (void)setAdifVersion:(NSString *)version {
@@ -1433,6 +1744,10 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
 - (void)editorOption:(NSSwitch *)sender {
     if (self.onEditorOption) self.onEditorOption(sender.tag, sender.state == NSControlStateValueOn);
     [self summarize];
+}
+
+- (void)setRecordPanel:(BOOL)on {
+    _recordPanel.state = on ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 - (void)setCheckLogOnOpen:(BOOL)on {
@@ -1490,10 +1805,29 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     _offline.accessibilityLabel = T(@"Work offline: make no network requests");
     NSTextField *help = wrapping(@"For off-grid operating, or to be sure nothing is sent. Callbook lookups, spots, uploads (TQSL "
                                  @"too), imports from the online services, downloads and web pages are refused while it is on; "
-                                 @"everything that works on this Mac's files goes on, and Monitor still hears the programs on "
-                                 @"this Mac. Also in the ADIF Lint menu: Offline Mode.",
+                                 @"everything that works on this Mac's files goes on, and Sync Activity still hears the programs on "
+                                 @"this Mac.",
                                  NSFont.smallSystemFontSize, theme::faint());
     return sectionGroup(N(@"Offline Mode"), @"wifi.slash", @[ help ], @"settings.offline", YES, _offline);
+}
+
+// Slow Network Connection: the small requests operating needs, none of the heavy ones (Network.h).
+- (NSStackView *)slowNetworkSection {
+    _slowNetwork = [self toggleWithAction:@selector(slowNetworkToggled:)];
+    _slowNetwork.identifier = @"settings.slownet.switch";
+    _slowNetwork.accessibilityLabel = T(@"Slow network connection: only the requests operating needs");
+    _slowNetwork.state = ADIFSlowNetwork() ? NSControlStateValueOn : NSControlStateValueOff;
+    NSView *help = explained(@"For a slow or metered link (a phone's hotspot, a satellite link): callbook lookups, uploads and Sync, imports you "
+                             @"ask for, and the spot list from Spothole and ClubsOTA every five minutes go on; the heavy downloads wait.",
+                             @"Left out while it is on: DX cluster connections and PSKReporter's reports, Map Detail and park-outline "
+                             @"downloads, space weather, and the LoTW user list's weekly update. Turn it off when you're on a faster "
+                             @"connection, and they pick up where they left off.");
+    return sectionGroup(N(@"Slow Network Connection"), @"tortoise", @[ help ], @"settings.slownet", YES, _slowNetwork);
+}
+
+- (void)slowNetworkToggled:(NSSwitch *)sender {
+    ADIFSetSlowNetwork(sender.state == NSControlStateValueOn);
+    [self summarize];
 }
 
 - (NSStackView *)mapDetailSection {
@@ -1649,19 +1983,241 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     [self summarize];
 }
 
+- (NSStackView *)nightSection {
+    _night = [self toggleWithAction:@selector(nightToggled:)];
+    _night.identifier = @"settings.night.switch";
+    _night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
+    if (!_nightObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _nightObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFNightModeChangedNotification object:nil queue:nil
+                                                                       usingBlock:^(NSNotification *) {
+                                                                           ADIFSettingsPanel *me = weakSelf;
+                                                                           if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
+                                                                       }];
+    }
+    NSView *help = explained(@"Red on black, to keep your night vision: the Map in its Night palette, and every window drawn red: ADIF Lint's, "
+                             @"Nextpad++'s editor and its other windows, and each one opened while it is on.",
+                             @"Title bars and the menu bar are drawn by macOS, outside any app: for the whole screen, add macOS's Color Filters "
+                             @"(System Settings, Accessibility, Display, Color Filters: Color Tint, red).");
+    return sectionGroup(N(@"Night Mode"), @"moon.stars", @[ help ], @"settings.night", YES, _night);
+}
+
+- (void)nightToggled:(NSSwitch *)sender {
+    ADIFSetNightMode(sender.state == NSControlStateValueOn);
+}
+
 - (NSStackView *)keyboardSection {
-    NSTextField *help = wrapping(
-        @"Nextpad++ binds plugin commands in its own Shortcut Mapper: Edit > Shortcut Mapper..., the Plugin commands tab. "
-        @"Suggestions: New QSO Control-Option-N, Log Table Control-Option-T, Check Log Control-Option-C, Next Problem "
-        @"Control-Option-Down, Previous Problem Control-Option-Up, Spots Control-Option-S (pick others if Nextpad++ "
-        @"already uses one).",
-        NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"Keyboard Shortcuts"), @"keyboard", @[ help ], @"settings.keyboard", YES, nil);
+    NSView *help = explained(@"ADIF Lint's commands that have a shortcut. Add gives one to another command; Change and Remove act on the "
+                             @"one chosen.",
+                             @"A shortcut is its menu item's: one set in Nextpad++'s Shortcut Mapper (Edit, Shortcut Mapper, the Plugin "
+                             @"commands tab) shows here too, and Nextpad++ puts its own back when it starts. The ones set here are kept in "
+                             @"ADIFLint.ini and put back on commands that have none. A shortcut needs Command, Control or Option (a function "
+                             @"key will do alone); one another menu item already uses is refused, naming it.");
+    ADIFShortcutRows *rows = [[ADIFShortcutRows alloc] init];
+    [rows reload];
+    _shortcutRows = rows;
+    _shortcutsTable = [[NSTableView alloc] initWithFrame:NSZeroRect];
+    _shortcutsTable.identifier = @"settings.keyboard.table";
+    _shortcutsTable.usesAlternatingRowBackgroundColors = YES;
+    _shortcutsTable.allowsMultipleSelection = NO;
+    _shortcutsTable.target = self;
+    _shortcutsTable.doubleAction = @selector(shortcutChange:);
+    NSTableColumn *command = [[NSTableColumn alloc] initWithIdentifier:@"command"];
+    command.title = T(@"Command");
+    command.resizingMask = NSTableColumnAutoresizingMask;
+    command.width = 280;
+    NSTableColumn *keys = [[NSTableColumn alloc] initWithIdentifier:@"shortcut"];
+    keys.title = T(@"Shortcut");
+    keys.width = 110;
+    [_shortcutsTable addTableColumn:command];
+    [_shortcutsTable addTableColumn:keys];
+    _shortcutsTable.columnAutoresizingStyle = NSTableViewFirstColumnOnlyAutoresizingStyle;
+    _shortcutsTable.dataSource = rows;
+    _shortcutsTable.delegate = rows;
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.documentView = _shortcutsTable;
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.borderType = NSBezelBorder;
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [scroll.heightAnchor constraintEqualToConstant:170].active = YES;
+    NSButton *add = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(shortcutAdd:)];
+    add.identifier = @"settings.keyboard.add";
+    NSButton *change = [NSButton buttonWithTitle:T(@"Change...") target:self action:@selector(shortcutChange:)];
+    change.identifier = @"settings.keyboard.change";
+    NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(shortcutRemove:)];
+    remove.identifier = @"settings.keyboard.remove";
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[ add, change, remove ]];
+    buttons.spacing = 8;
+    _shortcutsStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _shortcutsStatus.identifier = @"settings.keyboard.status";
+    if (!_shortcutsObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _shortcutsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFShortcutsChangedNotification object:nil queue:nil
+                                                                           usingBlock:^(NSNotification *) { [weakSelf reloadShortcuts]; }];
+    }
+    NSStackView *group = sectionGroup(N(@"Keyboard Shortcuts"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ], @"settings.keyboard", YES, nil);
+    [scroll.widthAnchor constraintEqualToAnchor:help.widthAnchor].active = YES;
+    return group;
+}
+
+- (void)reloadShortcuts {
+    [(ADIFShortcutRows *)_shortcutRows reload];
+    [_shortcutsTable reloadData];
+}
+
+// The chosen row's command, "" none.
+- (std::string)chosenShortcut {
+    ADIFShortcutRows *rows = (ADIFShortcutRows *)_shortcutRows;
+    NSInteger r = _shortcutsTable.selectedRow;
+    return r >= 0 && (size_t)r < rows->ids.size() ? rows->ids[(size_t)r] : std::string();
+}
+
+- (void)shortcutRemove:(id)sender {
+    std::string id = [self chosenShortcut];
+    if (id.empty()) {
+        _shortcutsStatus.stringValue = T(@"Choose the shortcut to remove.");
+        return;
+    }
+    shortcuts::remove(id);
+    _shortcutsStatus.stringValue = @"";
+}
+
+- (void)shortcutAdd:(id)sender {
+    [self showShortcutSheet:nil];
+}
+
+- (void)shortcutChange:(id)sender {
+    std::string id = [self chosenShortcut];
+    if (id.empty()) {
+        _shortcutsStatus.stringValue = T(@"Choose the shortcut to change.");
+        return;
+    }
+    [self showShortcutSheet:ADIFString(id)];
+}
+
+// Add or Change: the command (Add: chosen from those with no shortcut), the keys pressed, Set.
+- (void)showShortcutSheet:(NSString *)commandId {
+    if (_shortcutSheet) return;
+    _shortcutEditing = commandId;
+    _shortcutPendingKey = nil;
+    _shortcutPendingModifiers = 0;
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 230) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    sheet.identifier = @"settings.keyboard.sheet";
+    sheet.releasedWhenClosed = NO;
+    _shortcutSheet = sheet;
+    NSTextField *title = [NSTextField labelWithString:commandId ? T(@"Change Shortcut") : T(@"Add Shortcut")];
+    title.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    NSView *which = nil;
+    if (commandId) {
+        const shortcuts::Command *c = shortcuts::find(ADIFStd(commandId));
+        which = [NSTextField labelWithString:c ? c->item.title : commandId];
+    } else {
+        _shortcutCommand = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        _shortcutCommand.identifier = @"settings.keyboard.command";
+        for (const shortcuts::Command &c : shortcuts::commands())
+            if (shortcuts::shortcutOf(c).empty()) {
+                [_shortcutCommand addItemWithTitle:c.item.title];
+                _shortcutCommand.lastItem.representedObject = ADIFString(c.id);
+            }
+        which = _shortcutCommand;
+    }
+    ADIFKeyRecorder *recorder = [[ADIFKeyRecorder alloc] initWithFrame:NSZeroRect];
+    recorder.identifier = @"settings.keyboard.recorder";
+    recorder.translatesAutoresizingMaskIntoConstraints = NO;
+    [recorder.heightAnchor constraintEqualToConstant:34].active = YES;
+    _shortcutKeys = [NSTextField labelWithString:T(@"Type the shortcut")];
+    _shortcutKeys.identifier = @"settings.keyboard.keys";
+    _shortcutKeys.font = [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightMedium];
+    _shortcutKeys.translatesAutoresizingMaskIntoConstraints = NO;
+    [recorder addSubview:_shortcutKeys];
+    [NSLayoutConstraint activateConstraints:@[
+        [_shortcutKeys.centerYAnchor constraintEqualToAnchor:recorder.centerYAnchor],
+        [_shortcutKeys.leadingAnchor constraintEqualToAnchor:recorder.leadingAnchor constant:10]
+    ]];
+    _shortcutProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _shortcutProblem.identifier = @"settings.keyboard.problem";
+    __weak ADIFSettingsPanel *weakSelf = self;
+    recorder.onKeys = ^(NSString *key, NSEventModifierFlags modifiers) {
+        ADIFSettingsPanel *me = weakSelf;
+        if (!me) return;
+        me->_shortcutPendingKey = key;
+        me->_shortcutPendingModifiers = modifiers;
+        me->_shortcutKeys.stringValue = ADIFString(shortcuts::describe(key, modifiers));
+        me->_shortcutProblem.stringValue = @"";
+        me->_shortcutSet.enabled = YES;
+    };
+    recorder.onRefused = ^{
+        ADIFSettingsPanel *me = weakSelf;
+        if (me) me->_shortcutProblem.stringValue = T(@"A shortcut needs Command, Control or Option (a function key will do alone).");
+    };
+    recorder.onCancel = ^{ [weakSelf closeShortcutSheet:nil]; };
+    NSButton *cancel = [NSButton buttonWithTitle:T(@"Cancel") target:self action:@selector(closeShortcutSheet:)];
+    cancel.identifier = @"settings.keyboard.cancel";
+    _shortcutSet = [NSButton buttonWithTitle:T(@"Set") target:self action:@selector(shortcutSetPressed:)];
+    _shortcutSet.identifier = @"settings.keyboard.set";
+    _shortcutSet.enabled = NO;
+    NSView *gap = [NSView new];
+    [gap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[ gap, cancel, _shortcutSet ]];
+    NSStackView *stack = [NSStackView stackViewWithViews:@[ title, which, recorder, _shortcutProblem, buttons ]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 10;
+    stack.edgeInsets = NSEdgeInsetsMake(18, 20, 16, 20);
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet.contentView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:sheet.contentView.topAnchor], [stack.leadingAnchor constraintEqualToAnchor:sheet.contentView.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:sheet.contentView.trailingAnchor],
+        [stack.bottomAnchor constraintLessThanOrEqualToAnchor:sheet.contentView.bottomAnchor],
+        [recorder.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40], [buttons.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
+        [_shortcutProblem.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40]
+    ]];
+    theme::host(sheet);
+    NSWindow *parent = self.view.window;
+    if (parent) [parent beginSheet:sheet completionHandler:nil];
+    else [sheet makeKeyAndOrderFront:nil];
+    [sheet makeFirstResponder:recorder];
+}
+
+- (void)closeShortcutSheet:(id)sender {
+    NSWindow *sheet = _shortcutSheet;
+    _shortcutSheet = nil;
+    if (!sheet) return;
+    if (sheet.sheetParent) [sheet.sheetParent endSheet:sheet];
+    [sheet orderOut:nil];
+}
+
+- (void)shortcutSetPressed:(id)sender {
+    std::string id = _shortcutEditing ? ADIFStd(_shortcutEditing) : ADIFStd(_shortcutCommand.selectedItem.representedObject);
+    if (id.empty() || !_shortcutPendingKey) return;
+    std::string conflict;
+    if (!shortcuts::assign(id, _shortcutPendingKey, _shortcutPendingModifiers, &conflict)) {
+        _shortcutProblem.stringValue = conflict.empty() ? T(@"That shortcut can't be used.")
+                                                        : TF(@"{item} uses it already: choose another, or remove it there first.",
+                                                             @{@"item" : ADIFString(conflict)});
+        return;
+    }
+    [self closeShortcutSheet:nil];
+    _shortcutsStatus.stringValue = @"";
 }
 
 - (void)selectCategory:(NSString *)key {
     NSUInteger index = [_categoryKeys indexOfObject:key];
     if (index == NSNotFound) return;
+    // POTA Parks belongs to both Data and POTA: its one card goes to the page shown (Data's last, POTA's first).
+    if ([key isEqualToString:@"data"] || [key isEqualToString:@"pota"]) {
+        NSView *parks = _groups[@"settings.pota"];
+        NSStackView *page = _categoryPages[key];
+        if (parks && page && parks.superview != page) {
+            if ([parks.superview isKindOfClass:NSStackView.class]) [(NSStackView *)parks.superview removeArrangedSubview:parks];
+            [parks removeFromSuperview];
+            if ([key isEqualToString:@"data"]) [page addArrangedSubview:parks];
+            else [page insertArrangedSubview:parks atIndex:0];
+            [parks.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
+        }
+    }
     _selectedCategory = key;
     for (NSString *candidate in _categoryKeys) {
         _categoryPages[candidate].hidden = ![candidate isEqualToString:key];
@@ -1737,12 +2293,9 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
         return;
     }
     [self selectCategory:matchedCategory];
-    if ([matchedCategory isEqualToString:@"spot-sources"]) {  // a provider's setting shows its page; anything else, the list
-        NSString *page = nil;
-        for (NSString *key in _spotsPages)
-            if (match && [match isDescendantOf:_spotsPages[key]]) page = key;
-        [self showSpotsPage:page];
-    }
+    if ([matchedCategory isEqualToString:@"spot-sources"])  // a source's setting opens its card
+        for (NSString *key in _spotCards)
+            if (match && [match isDescendantOf:_spotCards[key]]) [_spotCards[key] setExpanded:YES];
     _searchFeedback.stringValue = T(@"Showing matching setting.");
     _searchFeedback.hidden = NO;
     if (match) {
@@ -1760,8 +2313,11 @@ static ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positiv
     if ([ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"]) return @"pota";
     if ([ident hasPrefix:@"settings.mapdetail"]) return @"map";
     if ([ident hasPrefix:@"settings.spots"]) return @"spot-sources";
-    if ([ident hasPrefix:@"settings.language"] || [ident hasPrefix:@"settings.offline"] ||
-        [ident hasPrefix:@"settings.keyboard"]) return @"application";
+    if ([ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."]) return @"applications";
+    if ([ident hasPrefix:@"settings.database"] || [ident hasPrefix:@"settings.db."]) return @"database";
+    if ([ident hasPrefix:@"settings.sync"]) return @"sync";
+    if ([ident hasPrefix:@"settings.language"] || [ident hasPrefix:@"settings.offline"] || [ident hasPrefix:@"settings.night"] ||
+        [ident hasPrefix:@"settings.keyboard"] || [ident hasPrefix:@"settings.slownet"]) return @"application";
     return nil;
 }
 
@@ -2087,7 +2643,7 @@ static const CapabilityLook kCapabilityLooks[] = {
     {ai::kCallbookLookup, N(@"Lookup"), @"magnifyingglass", N(@"Look up in New QSO and Enrich Log find callsigns with it.")},
     {ai::kLogbookUpload, N(@"Upload"), @"arrow.up.circle", N(@"Upload to {name} sends your QSOs to it.")},
     {ai::kLogbookImport, N(@"Download"), @"arrow.down.circle", N(@"Import from {name} downloads your QSOs from it.")},
-    {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"QSL Sync's Download... brings its confirmations into your log.")},
+    {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"Uploads & Confirmations' Download... brings its confirmations into your log.")},
     {ai::kAwardsStatus, N(@"Awards"), @"rosette", N(@"Your award progress, from it.")},
     {ai::kSpotsRead, N(@"Spots"), @"dot.radiowaves.left.and.right", N(@"Its spots, on the Map and in Spots.")},
     {ai::kSpotsPost, N(@"Spotting"), @"megaphone", N(@"Your spots, posted to it.")},
@@ -2577,18 +3133,46 @@ static NSStackView *cardList(NSString *identifier) {
     }
 }
 
-- (NSStackView *)listForCard:(ADIFAccountCard *)card {
-    return _accountList;
+- (NSStackView *)listForCard:(NSView *)card {
+    if ([card.identifier hasPrefix:@"settings.db."] || [card.identifier hasPrefix:@"settings.sync."]) return nil;  // not dragged
+    if (card.superview == _appsCards) return _appsCards;
+    return [card isKindOfClass:ADIFAccountCard.class] ? _accountList : _spotsCards;
 }
 
-// ── Dragging a card into place ──
+// ── Dragging a card into place (Accounts and Spot Sources) ──
+
+- (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point {
+    if (!card.isNew) [self beginDragOf:card at:point];
+}
+- (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event {
+    [self dragOf:card to:point event:event];
+}
+- (void)accountCardEndDrag:(ADIFAccountCard *)card {
+    [self endDragOf:card];
+}
+- (void)accountCard:(ADIFAccountCard *)card movedBy:(NSInteger)steps {
+    if (!card.isNew) [self moveCard:card by:steps];
+}
+
+// The order changed while dragging: the pills that follow the order (Used for lookup, Used for spotting) follow it.
+- (void)orderChangedIn:(NSStackView *)list {
+    if (list == _accountList) [self refreshLookupPills];
+    else if (list == _appsCards) return;  // kept when dropped
+    else [self refreshSpotPostingPills];
+}
+
+// A card was dropped or moved: its list's order is kept.
+- (void)cardDropped:(NSView *)card {
+    if ([card isKindOfClass:ADIFAccountCard.class]) [self accountCardDropped:(ADIFAccountCard *)card];
+    else if (card.superview == _appsCards) [self appCardsReordered];
+    else [self spotCardsReordered];
+}
 
 // Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap.
-- (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point {
-    if (_dragCard) [self accountCardEndDrag:_dragCard];  // one left unfinished (its release never came): dropped where it is
+- (void)beginDragOf:(NSView<ADIFDraggableCard> *)card at:(NSPoint)point {
+    if (_dragCard) [self endDragOf:_dragCard];  // one left unfinished (its release never came): dropped where it is
     NSStackView *list = [self listForCard:card];
-    if (card.isNew || list != _accountList || list.arrangedSubviews.count < 2 || [list.arrangedSubviews indexOfObject:card] == NSNotFound)
-        return;
+    if (!list || list.arrangedSubviews.count < 2 || [list.arrangedSubviews indexOfObject:card] == NSNotFound) return;
     _dragCard = card;
     _dragWasExpanded = card.expanded;
     if (card.expanded) [card setExpanded:NO];  // lifted closed, its heading under the pointer
@@ -2611,9 +3195,9 @@ static NSStackView *cardList(NSString *identifier) {
 
 // The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
 // would drop.
-- (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event {
+- (void)dragOf:(NSView<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event {
     if (card != _dragCard) return;
-    NSStackView *list = _accountList;
+    NSStackView *list = [self listForCard:card];
     if (event && [_settingsScroll.contentView autoscroll:event]) point = [list convertPoint:event.locationInWindow fromView:nil];
     NSRect f = _dragGhost.frame;
     f.origin.y = MAX(-NSHeight(f) / 2, MIN(NSHeight(list.bounds) - NSHeight(f) / 2, point.y - _dragGrab.y));
@@ -2635,18 +3219,18 @@ static NSStackView *cardList(NSString *identifier) {
             },
             nil);
     [list addSubview:_dragGhost positioned:NSWindowAbove relativeTo:nil];  // still above the cards
-    [self refreshLookupPills];
+    [self orderChangedIn:list];
 }
 
 // Dropped: the picture settles into the gap, the card shows again, and the order is kept.
-- (void)accountCardEndDrag:(ADIFAccountCard *)card {
+- (void)endDragOf:(NSView<ADIFDraggableCard> *)card {
     if (card != _dragCard) return;
     [NSCursor pop];
     ADIFDragGhost *ghost = _dragGhost;
     BOOL reopen = _dragWasExpanded;
     _dragCard = nil;
     _dragGhost = nil;
-    NSStackView *list = _accountList;
+    NSStackView *list = [self listForCard:card];
     [list layoutSubtreeIfNeeded];
     NSRect target = card.frame;
     animate(list, 0.15, ^{ ghost.frame = target; },
@@ -2655,14 +3239,14 @@ static NSStackView *cardList(NSString *identifier) {
                 card.placeholder = NO;
                 if (reopen) [card setExpanded:YES];
             });
-    [self accountCardDropped:card];
+    [self cardDropped:card];
 }
 
 // The heading's menu (and VoiceOver's actions): a step up or down, or to the top.
-- (void)accountCard:(ADIFAccountCard *)card movedBy:(NSInteger)steps {
+- (void)moveCard:(NSView<ADIFDraggableCard> *)card by:(NSInteger)steps {
     NSStackView *list = [self listForCard:card];
     NSInteger from = (NSInteger)[list.arrangedSubviews indexOfObject:card];
-    if (from == NSNotFound || card.isNew || _dragCard) return;
+    if (from == NSNotFound || _dragCard) return;
     NSInteger to = MAX(0, MIN((NSInteger)list.arrangedSubviews.count - 1, from + steps));
     if (to == from) return;
     animate(list, 0.18,
@@ -2672,7 +3256,7 @@ static NSStackView *cardList(NSString *identifier) {
                 [list layoutSubtreeIfNeeded];
             },
             nil);
-    [self accountCardDropped:card];
+    [self cardDropped:card];
 }
 
 // The order on screen is kept (the accounts not on this page keep theirs, after them).
@@ -2941,12 +3525,14 @@ static NSStackView *cardList(NSString *identifier) {
     }
     BOOL chosen = station::chosenProfile() == (NSInteger)index + 1;
     BOOL renamed = p.name != list[index].name;
+    std::string old = list[index].name;
     list[index] = p;
     if (!station::saveProfiles(list)) {
         [card setStatus:T(@"The profiles file could not be written.") failed:YES];
         return;
     }
     if (chosen && renamed) station::chooseProfile((NSInteger)index + 1);  // New QSO keeps it under its new name
+    if (renamed && station::defaultProfile() == old) station::setDefaultProfile(p.name);  // and the default, too
     card.profileName = ADIFString(p.name);
     [self rebuildProfiles];
     [card setStatus:TF(@"Saved {name}.", @{@"name" : card.profileName}) failed:NO];
@@ -2961,14 +3547,21 @@ static NSStackView *cardList(NSString *identifier) {
     [card setStatus:@"" failed:NO];
 }
 
-// Use for New QSO: New QSO's Station popup chooses it (and Operating Aids' scripts follow).
+// Activate: the profile in use now (New QSO's Station popup chooses it; Operating Aids' scripts and Sync follow).
 - (void)profileCardUse:(ADIFProfileCard *)card {
     std::vector<adif::StationProfile> list = station::profiles();
     NSUInteger index = [self profileIndex:card in:list];
     if (index == NSNotFound) return;
     station::chooseProfile((NSInteger)index + 1);
     [self rebuildProfiles];
-    [card setStatus:TF(@"New QSO now writes {name}'s fields.", @{@"name" : card.profileName}) failed:NO];
+    [card setStatus:TF(@"{name} is active: New QSO now writes its fields.", @{@"name" : card.profileName}) failed:NO];
+}
+
+// Default: the profile made active each time the plugin starts.
+- (void)profileCardDefault:(ADIFProfileCard *)card {
+    station::setDefaultProfile(ADIFStd(card.profileName));
+    [self rebuildProfiles];
+    [card setStatus:TF(@"{name} is the default: it is the one in use each time Nextpad++ starts.", @{@"name" : card.profileName}) failed:NO];
 }
 
 - (void)profileCardDuplicate:(ADIFProfileCard *)card {
@@ -3004,6 +3597,7 @@ static NSStackView *cardList(NSString *identifier) {
         [card setStatus:T(@"The profiles file could not be written.") failed:YES];
         return;
     }
+    if (station::defaultProfile() == ADIFStd(name)) station::setDefaultProfile("");
     [self rebuildProfiles];
     [self summarize];
     [self setProfilesStatus:TF(@"Removed {name}.", @{@"name" : name}) failed:NO];
@@ -3071,50 +3665,50 @@ static NSStackView *cardList(NSString *identifier) {
 }
 
 - (NSStackView *)spotsSection {
-    NSView *help = explained(@"Where the Map's Spots layer gets its spots, and where New QSO's Spot when logging posts. Switch a source off to keep "
-                             @"it without using it.",
-                             @"Nothing is fetched until you tick Show under Spots on the Map, and only while the Map is open; nothing at all in "
-                             @"Offline Mode. Spothole and PSKReporter are always here; add DX cluster nodes (as many as you like, each its own "
-                             @"connection) and ClubsOTA with Add.... ClubsOTA and HRDLog.net show here when their accounts are set up.");
-    _spotsSpothole = [self toggleWithAction:@selector(spotsChanged:)];
+    // What spotting is, for someone new to it; the i says more. From DXSpider's user manual (v1.51) and its RBN page
+    // (2025-02-08), the RBN's Telnet servers page, WSJT-X's user guide, CQ WW's 2026 rules and POTA's rules (2026-10-04).
+    NSView *help = explained(
+        @"A spot says a station is on the air now: its call and frequency, posted by someone who heard it. Spot sources bring "
+        @"spots to the Map and to Spots & Hunting; some also take the spots you post. Drag the cards into the order you want: "
+        @"New QSO posts your spots to the first DX cluster node that takes them (Used for spotting).",
+        @"DX cluster spots are posted by operators to a DX cluster node; each node passes them on to the nodes it is linked to, so "
+        @"a spot posted to one reaches the network. Skimmer spots come from the Reverse Beacon Network (RBN): receivers that decode "
+        @"CW, RTTY and FT8 and spot every station calling CQ. They are decoded by machine (their spotter's call ends in -#), and "
+        @"there are tens of thousands an hour, so turn them on at a node (its set/skimmer command) rather than from the RBN itself, "
+        @"whose servers are meant for clusters. Program spots are activators at parks, summits and other places (POTA, WWFF, "
+        @"SOTA...), which Spothole and ClubsOTA gather. Reception reports (PSKReporter) are what digital-mode programs decoded, "
+        @"sent by themselves: who hears whom, not spots.\n\nPosting: spot other stations, not yourself, on a DX cluster; contests "
+        @"have their own rules (CQ WW's forbid self-spotting, and skimmer spots are for assisted entries). POTA asks activators "
+        @"to spot themselves on its own site, which ClubsOTA does for its programme.");
+    help.identifier = @"settings.spots.help";
+    _spotsSpothole = [self cardToggle];
     _spotsSpothole.identifier = @"settings.spots.spothole";
-    _spotsPsk = [self toggleWithAction:@selector(spotsChanged:)];
+    _spotsPsk = [self cardToggle];
     _spotsPsk.identifier = @"settings.spots.psk";
-    _spotsClubsota = [self toggleWithAction:@selector(spotsChanged:)];
+    _spotsClubsota = [self cardToggle];
     _spotsClubsota.identifier = @"settings.spots.clubsota";
-    _spotsHrdlog = [self toggleWithAction:@selector(spotsChanged:)];
+    _spotsHrdlog = [self cardToggle];
     _spotsHrdlog.identifier = @"settings.spots.hrdlog";
     _spotsNodeSwitches = [NSMutableDictionary dictionary];
+    _spotsNodeForms = [NSMutableDictionary dictionary];
+    _spotsNodePost = [NSMutableDictionary dictionary];
+    _spotCards = [NSMutableDictionary dictionary];
     _spotsCards = cardList(@"settings.spots.cards");
     _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
-    _spotsListPage = [NSStackView stackViewWithViews:@[ help, _spotsCards ]];
-    _spotsListPage.orientation = NSUserInterfaceLayoutOrientationVertical;
-    _spotsListPage.alignment = NSLayoutAttributeLeading;
-    _spotsListPage.spacing = 10;
-    _spotsListPage.detachesHiddenViews = YES;
-    _spotsListPage.identifier = @"settings.spots.list";
-    for (NSView *row in _spotsListPage.arrangedSubviews) [row.widthAnchor constraintEqualToAnchor:_spotsListPage.widthAnchor].active = YES;
     if (!_spotsObserver)
         _spotsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
                                                                            object:nil
                                                                             queue:nil
                                                                        usingBlock:^(NSNotification *) { [self fillSpotsStatus]; }];
-    _spotsPages = [NSMutableDictionary dictionary];
-    // Spothole: which of its spots to ask for.
+    // Spothole's settings: which of its spots to ask for.
     _spotsSpotholePrograms = [ADIFWrappingCheckbox boxWithTitle:@"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)"
                                                          target:self
                                                          action:@selector(spotsChanged:)];
     _spotsSpotholePrograms.identifier = @"settings.spots.spotholePrograms";
-    _spotsSpotholeDx = [ADIFWrappingCheckbox boxWithTitle:@"Plain DX spots: the DX clusters and the Reverse Beacon Network it reads"
-                                                   target:self
-                                                   action:@selector(spotsChanged:)];
+    _spotsSpotholeDx = [ADIFWrappingCheckbox boxWithTitle:@"Plain DX spots: the DX clusters it reads" target:self action:@selector(spotsChanged:)];
     _spotsSpotholeDx.identifier = @"settings.spots.spotholeDx";
-    _spotsPages[@"spothole"] = [self providerPageKey:@"spothole" title:N(@"SpotHole")
-                                                note:N(@"Spothole (spothole.app) gathers spots from dozens of programs, the DX clusters and the RBN; "
-                                                       @"ADIF Lint asks it every 2 minutes, as it asks of programs. Choose what to ask for.")
-                                               views:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
-    // PSKReporter: whose reports.
+    // PSKReporter's: whose reports.
     _spotsPskQuery = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     [_spotsPskQuery addItemsWithTitles:@[ T(@"My callsign"), T(@"Around my grid square"), T(@"My ARRL section's region"), T(@"My state") ]];
     _spotsPskQuery.target = self, _spotsPskQuery.action = @selector(spotsChanged:);
@@ -3139,229 +3733,213 @@ static NSStackView *cardList(NSString *identifier) {
     _spotsEmail.toolTip = T(@"PSKReporter asks the programs that query it often for a contact email address (appcontact), in case of a problem. "
                             @"Leave it empty to send none.");
     _spotsEmail.identifier = @"settings.spots.email";
-    NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(spotsChanged:)];
-    save.identifier = @"settings.spots.save";
-    _spotsStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    _spotsPages[@"psk"] = [self providerPageKey:@"psk" title:N(@"PSKReporter")
-                                           note:N(@"PSKReporter: the digital-mode reception reports of your callsign, grid square, ARRL section or state (every 5 minutes)")
-                                          views:@[ field(colon(T(@"Reports")), _spotsPskQuery), field(T(@"Callsign:"), _spotsPskCall),
-                                                   field(colon(T(@"State or section")), _spotsPskArea), field(colon(T(@"Your email")), _spotsEmail),
-                                                   save, _spotsStatus ]];
-    // A DX cluster node: its form (shared by every node; Configure loads it), Save and Remove.
-    _spotsNodeForm = [[ADIFNodeForm alloc] initWithPrefix:@"settings.spots"];
-    NSButton *nodeSave = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(spotsNodeSave:)];
-    nodeSave.identifier = @"settings.spots.node.save";
-    NSButton *nodeRemove = [NSButton buttonWithTitle:T(@"Remove Node") target:self action:@selector(spotsNodeRemove:)];
-    nodeRemove.identifier = @"settings.spots.node.remove";
-    _spotsNodeStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    _spotsNodeStatus.identifier = @"settings.spots.node.status";
-    NSStackView *nodeButtons = [NSStackView stackViewWithViews:@[ nodeSave, nodeRemove ]];
-    nodeButtons.spacing = 8;
-    _spotsPages[@"node"] = [self providerPageKey:@"node" title:N(@"DX Cluster Node")
-                                            note:N(@"A DX cluster node (telnet), logged in with your callsign. New QSO's Spot when logging posts to the "
-                                                   @"first node in the list that is connected.")
-                                           views:@[ _spotsNodeForm.view, nodeButtons, _spotsNodeStatus ]];
-    // ClubsOTA: which of its spots.
+    _spotsPskSave = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(spotsChanged:)];
+    _spotsPskSave.identifier = @"settings.spots.save";
+    // ClubsOTA's: which of its spots.
     _spotsClubsotaWhich = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     [_spotsClubsotaWhich addItemsWithTitles:@[ T(@"Its own spots and the RBN's"), T(@"Its whole board, with POTA's") ]];
     _spotsClubsotaWhich.target = self, _spotsClubsotaWhich.action = @selector(spotsChanged:);
     _spotsClubsotaWhich.identifier = @"settings.spots.clubsotaWhich";
     _spotsClubsotaWhich.toolTip = T(@"ClubsOTA's own spots (with their clubs) and the RBN's, or its whole board, which adds POTA's spots: Spothole "
                                     @"brings those too, so the Map would have them twice");
-    NSButton *clubsotaRemove = [NSButton buttonWithTitle:T(@"Remove ClubsOTA") target:self action:@selector(spotsClubsotaRemove:)];
-    clubsotaRemove.identifier = @"settings.spots.clubsota.remove";
-    _spotsClubsotaRemove = clubsotaRemove;
-    _spotsPages[@"clubsota"] = [self providerPageKey:@"clubsota" title:N(@"ClubsOTA")
-                                                note:N(@"ClubsOTA (clubsota.app), an independent club awards programme: its spots of park activations, "
-                                                       @"every minute, without a token. Park data is provided by Parks on the Air®; ClubsOTA is not "
-                                                       @"affiliated with it.")
-                                               views:@[ field(colon(T(@"Spots")), _spotsClubsotaWhich), clubsotaRemove ]];
-    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:_spotsListPage];
-    for (NSString *key in @[ @"spothole", @"psk", @"node", @"clubsota" ]) [parts addObject:_spotsPages[key]];
-    _spotsView = sectionGroup(N(@"Spot Sources"), @"antenna.radiowaves.left.and.right", parts, @"settings.spots", NO, _spotsAdd);
+    _spotsView = sectionGroup(N(@"Configured Sources"), @"antenna.radiowaves.left.and.right", @[ help, _spotsCards ], @"settings.spots", NO, _spotsAdd);
     [self fillSpots];
     return _spotsView;
 }
 
-// A medium switch, as the cards' toggles and the spot sources' use: its action is called when it changes.
+// Every switch in Settings: the mini size, in proportion to the cards' headings, so that a row's switch (Editor,
+// Preferences, Database) and a card's (accounts, applications, spot sources) are the same size. Its action is called
+// when it changes.
 - (NSSwitch *)toggleWithAction:(SEL)action {
     NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
-    toggle.controlSize = NSControlSizeSmall;  // a medium toggle, not the large one
+    toggle.controlSize = NSControlSizeMini;
     toggle.target = self;
     toggle.action = action;
     return toggle;
 }
 
-// A spot source's card: its symbol, name and a line about it, its switch; its pills; Configure when it has settings, and
-// Account... when its credentials are an account's; and a line saying what it is doing.
-- (NSView *)spotCardKey:(NSString *)key name:(NSString *)name detail:(NSString *)detail symbol:(NSString *)symbol toggle:(NSSwitch *)toggle
-              configure:(BOOL)configure account:(NSString *)account {
-    ADIFSettingsCard *card = [[ADIFSettingsCard alloc] initWithFrame:NSZeroRect];
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.identifier = [@"settings.spots.card." stringByAppendingString:key];
-    NSImageView *icon = [NSImageView imageViewWithImage:settingsGlyph(symbol, NSColor.labelColor, 20)];
-    NSTextField *title = [NSTextField labelWithString:name];
-    title.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
-    title.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSTextField *line = wrapping(detail, NSFont.smallSystemFontSize, theme::faint());
-    NSStackView *text = [NSStackView stackViewWithViews:@[ title, line ]];
-    text.orientation = NSUserInterfaceLayoutOrientationVertical;
-    text.alignment = NSLayoutAttributeLeading;
-    text.spacing = 2;
-    toggle.accessibilityLabel = name;
-    NSView *toggleGap = [NSView new];  // pushes the switch to the card's trailing edge
-    [toggleGap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *top = [NSStackView stackViewWithViews:@[ icon, text, toggleGap, toggle ]];
-    top.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    top.alignment = NSLayoutAttributeCenterY;
-    top.spacing = 12;
-    NSStackView *pills = [NSStackView stackViewWithViews:_spotsPills[key] ?: @[]];
-    pills.spacing = 5;
-    pills.identifier = [@"settings.spots.capabilities." stringByAppendingString:key];
-    NSView *spacer = [NSView new];
-    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSMutableArray<NSView *> *bottomViews = [NSMutableArray arrayWithObjects:pills, spacer, nil];
-    if (account.length) {
-        NSButton *b = [NSButton buttonWithTitle:T(@"Account...") target:self action:@selector(spotsAccount:)];
-        b.identifier = [@"settings.spots.account." stringByAppendingString:account];
-        [bottomViews addObject:b];
-    }
-    if (configure) {
-        NSButton *b = [NSButton buttonWithTitle:T(@"Configure...") target:self action:@selector(spotsConfigure:)];
-        b.identifier = [@"settings.spots.configure." stringByAppendingString:key];
-        [bottomViews addObject:b];
-    }
-    NSStackView *bottom = [NSStackView stackViewWithViews:bottomViews];
-    bottom.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    bottom.alignment = NSLayoutAttributeCenterY;
-    NSTextField *status = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    status.identifier = [@"settings.spots.status." stringByAppendingString:key];
-    status.hidden = YES;
-    _spotsCardStatus[key] = status;
-    NSStackView *inner = [NSStackView stackViewWithViews:@[ top, bottom, status ]];
-    inner.orientation = NSUserInterfaceLayoutOrientationVertical;
-    inner.alignment = NSLayoutAttributeLeading;
-    inner.spacing = 10;
-    inner.detachesHiddenViews = YES;
-    inner.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:inner];
-    [NSLayoutConstraint activateConstraints:@[
-        [inner.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
-        [inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
-        [inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
-        [inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
-        [top.widthAnchor constraintEqualToAnchor:inner.widthAnchor],
-        [bottom.widthAnchor constraintEqualToAnchor:inner.widthAnchor],
-        [status.widthAnchor constraintEqualToAnchor:inner.widthAnchor],
-    ]];
-    return card;
+// A spot source card's switch (the size every switch here is).
+- (NSSwitch *)cardToggle {
+    return [self toggleWithAction:@selector(spotsChanged:)];
 }
 
-// One source's page, opened by its card's Configure: a Back button to the list, its name, a line about it, and its settings.
-- (NSStackView *)providerPageKey:(NSString *)key title:(NSString *)title note:(NSString *)note views:(NSArray<NSView *> *)views {
-    NSButton *back = [NSButton buttonWithTitle:T(@"Spot Sources") target:self action:@selector(spotsBack:)];
-    back.bordered = NO;
-    back.image = [NSImage imageWithSystemSymbolName:@"chevron.left" accessibilityDescription:nil];
-    back.imagePosition = NSImageLeading;
-    back.identifier = [@"settings.spots.back." stringByAppendingString:key];
-    NSTextField *heading = [NSTextField labelWithString:T(title)];
-    heading.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightSemibold];
-    heading.identifier = [@"settings.spots.heading." stringByAppendingString:key];
-    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObjects:back, heading, nil];
-    if (note.length) [parts addObject:wrapping(note, NSFont.systemFontSize, theme::faint())];
-    [parts addObjectsFromArray:views];
-    NSStackView *page = [NSStackView stackViewWithViews:parts];
-    page.orientation = NSUserInterfaceLayoutOrientationVertical;
-    page.alignment = NSLayoutAttributeLeading;
-    page.spacing = 10;
-    page.detachesHiddenViews = YES;
-    page.translatesAutoresizingMaskIntoConstraints = NO;
-    page.identifier = [@"settings.spots.page." stringByAppendingString:key];
-    for (NSView *part in parts)
-        if (part != back && ![part isKindOfClass:NSButton.class]) [part.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
-    page.hidden = YES;
-    return page;
+// A pill of what a source does; its state and tooltip are fillSpotsPills'.
+static ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *ident) {
+    ADIFCapabilityPill *p = [ADIFCapabilityPill pillWithTitle:T(title) symbol:symbol];
+    p.identifier = ident;
+    return p;
 }
 
-// The cards, afresh: Spothole and PSKReporter, the nodes, then ClubsOTA and HRDLog.net when they are there.
+// The cards' order, as dragged ("spothole,psk,node.c1,..."): the keys in that order, and any not in it (a new node, an
+// account set up) after them, in their own order.
+- (NSArray<NSString *> *)spotOrder:(NSArray<NSString *> *)keys {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (NSString *k in [ADIFString(adifhost::setting("spotsOrder")) componentsSeparatedByString:@","])
+        if ([keys containsObject:k] && ![out containsObject:k]) [out addObject:k];
+    for (NSString *k in keys)
+        if (![out containsObject:k]) [out addObject:k];
+    return out;
+}
+
+// The cards, afresh, in their order; a card that was open stays open.
 - (void)rebuildSpotCards {
     spotfeeds::Config c = spotfeeds::config();
+    NSMutableSet<NSString *> *open = [NSMutableSet set];
+    for (NSString *k in _spotCards)
+        if (_spotCards[k].expanded) [open addObject:k];
     for (NSView *v in [_spotsCards.arrangedSubviews copy]) [v removeFromSuperview];
+    [_spotCards removeAllObjects];
     _spotsPills = [NSMutableDictionary dictionary];
-    _spotsCardStatus = [NSMutableDictionary dictionary];
     [_spotsNodeSwitches removeAllObjects];
-    auto pill = ^(NSString *title, NSString *symbol, NSString *ident) {
-        ADIFCapabilityPill *p = [ADIFCapabilityPill pillWithTitle:T(title) symbol:symbol];
-        p.identifier = ident;
-        return p;
-    };
-    NSString *spots = N(@"Spots"), *spotting = N(@"Spotting");
-    _spotsPills[@"spothole"] = @[ pill(spots, @"dot.radiowaves.left.and.right", @"settings.spots.capability.spothole.spots") ];
-    _spotsPills[@"psk"] = @[ pill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
-    NSMutableArray<NSView *> *cards = [NSMutableArray array];
-    [cards addObject:[self spotCardKey:@"spothole" name:@"SpotHole" detail:T(@"POTA, WWFF, GMA and other programs, DX clusters and the RBN")
-                                symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole configure:YES account:nil]];
-    [cards addObject:[self spotCardKey:@"psk" name:@"PSKReporter" detail:T(@"Digital-mode reception reports: who hears whom")
-                                symbol:@"waveform.path.ecg" toggle:_spotsPsk configure:YES account:nil]];
+    [_spotsNodeForms removeAllObjects];
+    [_spotsNodePost removeAllObjects];
+    NSString *spots = N(@"Spots"), *spotting = N(@"Spotting"), *spotsSymbol = @"dot.radiowaves.left.and.right";
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *made = [NSMutableDictionary dictionary];
+
+    _spotsPills[@"spothole"] = @[ sourcePill(spots, spotsSymbol, @"settings.spots.capability.spothole.spots") ];
+    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:@"SpotHole"
+        subtitle:T(@"POTA, WWFF, GMA and other programs, and DX clusters")
+        symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole pills:_spotsPills[@"spothole"]
+        about:T(@"Spothole gathers spots from the DX clusters and from outdoor programs (POTA, WWFF, GMA, WWBOTA, IOTA and many more) in one "
+                @"place. ADIF Lint reads them every 2 minutes, as Spothole asks of programs, and never posts to it.")
+        details:T(@"spothole.app, by M0TRT and contributors. SOTA's spots are left out: SOTA's terms don't allow software like this to use "
+                  @"them without approval.")
+        body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ] owner:self];
+
+    _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
+    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:@"PSKReporter" subtitle:T(@"Who hears whom, on the digital modes")
+        symbol:@"waveform.path.ecg" toggle:_spotsPsk pills:_spotsPills[@"psk"]
+        about:T(@"Reception reports, not spots: programs such as WSJT-X send what they decode, by themselves (in WSJT-X, Settings, Reporting, "
+                @"Enable PSK Reporter Spotting). They show who hears whom, your own signal included, and how well. ADIF Lint asks at most "
+                @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
+        details:nil
+        body:@[ field(colon(T(@"Reports")), _spotsPskQuery), field(T(@"Callsign:"), _spotsPskCall), field(colon(T(@"State or section")), _spotsPskArea),
+                field(colon(T(@"Your email")), _spotsEmail), _spotsPskSave ]
+        owner:self];
+
     for (const spotfeeds::ClusterNode &n : c.clusters) {
-        NSString *key = [@"node." stringByAppendingString:ADIFString(n.id)];
-        // The first node keeps the old identifiers of the one node there was.
-        bool first = &n == &c.clusters.front();
-        _spotsPills[key] = @[ pill(spots, @"dot.radiowaves.left.and.right",
-                                   first ? @"settings.spots.capability.cluster.spots" : [key stringByAppendingString:@".spots"]),
-                              pill(spotting, @"megaphone", first ? @"settings.spots.capability.cluster.spotting" : [key stringByAppendingString:@".spotting"]) ];
-        NSSwitch *toggle = [self toggleWithAction:@selector(spotsChanged:)];
-        toggle.identifier = [@"settings.spots.switch." stringByAppendingString:ADIFString(n.id)];
+        NSString *idStr = ADIFString(n.id), *key = [@"node." stringByAppendingString:idStr];
+        bool first = &n == &c.clusters.front();  // the first node keeps the old identifiers of the one node there was
+        _spotsPills[key] = @[ sourcePill(spots, spotsSymbol, first ? @"settings.spots.capability.cluster.spots" : [key stringByAppendingString:@".spots"]),
+                              sourcePill(spotting, @"megaphone",
+                                         first ? @"settings.spots.capability.cluster.spotting" : [key stringByAppendingString:@".spotting"]) ];
+        NSSwitch *toggle = [self cardToggle];
+        toggle.identifier = [@"settings.spots.switch." stringByAppendingString:idStr];
         toggle.state = n.on ? NSControlStateValueOn : NSControlStateValueOff;
-        _spotsNodeSwitches[ADIFString(n.id)] = toggle;
+        _spotsNodeSwitches[idStr] = toggle;
+        ADIFNodeForm *form = [[ADIFNodeForm alloc] initWithPrefix:[@"settings.spots." stringByAppendingString:idStr]];
+        [form load:n];
+        _spotsNodeForms[idStr] = form;
+        NSButton *post = [ADIFWrappingCheckbox boxWithTitle:@"New QSO may post my spots to this node" target:nil action:nil];
+        post.identifier = [NSString stringWithFormat:@"settings.spots.%@.post", idStr];
+        post.state = n.post ? NSControlStateValueOn : NSControlStateValueOff;
+        post.toolTip = T(@"Some nodes take spots only from users with a password or a registration on their site: leave this off for them. "
+                         @"Spots go to the first node in the list that has it on.");
+        _spotsNodePost[idStr] = post;
+        NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(spotsNodeSave:)];
+        save.identifier = [NSString stringWithFormat:@"settings.spots.%@.save", idStr];
+        NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(spotsNodeRemove:)];
+        remove.identifier = [NSString stringWithFormat:@"settings.spots.%@.remove", idStr];
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        [buttons addView:save inGravity:NSStackViewGravityLeading];
+        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
         std::string where = n.host + ":" + std::to_string(n.port);
-        NSString *detail = n.name.empty() ? T(@"DX cluster node (telnet)") : TF(@"DX cluster node (telnet), {node}", @{@"node" : ADIFString(where)});
-        [cards addObject:[self spotCardKey:key name:ADIFString(n.label()) detail:detail symbol:@"network" toggle:toggle configure:YES account:nil]];
+        std::string software;
+        for (size_t i = 0; i < spotfeeds::kNodeCount; ++i)
+            if (adif::equalsNoCase(n.host, spotfeeds::kNodes[i].host) && n.port == spotfeeds::kNodes[i].port) software = spotfeeds::kNodes[i].software;
+        NSString *subtitle = software.empty() ? TF(@"DX cluster node, {node}", @{@"node" : ADIFString(where)})
+                                              : TF(@"DX cluster node, {node} ({software})", @{@"node" : ADIFString(where), @"software" : ADIFString(software)});
+        made[key] = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(n.label()) subtitle:subtitle symbol:@"network" toggle:toggle
+            pills:_spotsPills[key]
+            about:T(@"A DX cluster node: you log in with your callsign, and it sends you the spots its users post and those of the nodes it is "
+                    @"linked to. A spot you post goes to every linked node. Its software's commands choose what it sends you, such as skimmer "
+                    @"(RBN) spots: Insert Command has them.")
+            details:T(@"ADIF Lint never logs in with a password: a node that asks for one is stopped. Spots arrive as the node sends them, "
+                      @"while the Map shows spots. The connection is plain telnet, as DX clusters are.")
+            body:@[ form.view, post, buttons ] owner:self];
+        form.onNodeChosen = ^(bool takesSpots) { post.state = takesSpots ? NSControlStateValueOn : NSControlStateValueOff; };
     }
+
     if (c.clubsotaShown) {
         bool account = ADIFIntegrationAccount("clubsota") != nil;
-        _spotsPills[@"clubsota"] = account ? @[ pill(spots, @"dot.radiowaves.left.and.right", @"settings.spots.capability.clubsota.spots"),
-                                                pill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting") ]
-                                           : @[ pill(spots, @"dot.radiowaves.left.and.right", @"settings.spots.capability.clubsota.spots") ];
-        [cards addObject:[self spotCardKey:@"clubsota" name:@"ClubsOTA" detail:T(@"Park activations, from an independent club awards programme")
-                                    symbol:@"leaf" toggle:_spotsClubsota configure:YES account:account ? @"clubsota" : nil]];
+        NSMutableArray *pills = [NSMutableArray arrayWithObject:sourcePill(spots, spotsSymbol, @"settings.spots.capability.clubsota.spots")];
+        if (account) [pills addObject:sourcePill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting")];
+        _spotsPills[@"clubsota"] = pills;
+        NSMutableArray<NSView *> *body = [NSMutableArray arrayWithObject:field(colon(T(@"Spots")), _spotsClubsotaWhich)];
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        if (account) {
+            NSButton *b = [NSButton buttonWithTitle:T(@"Account...") target:self action:@selector(spotsAccount:)];
+            b.identifier = @"settings.spots.account.clubsota";
+            [buttons addView:b inGravity:NSStackViewGravityLeading];
+        }
+        if (c.clubsotaAdded && !account) {
+            NSButton *b = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(spotsClubsotaRemove:)];
+            b.identifier = @"settings.spots.clubsota.remove";
+            [buttons addView:b inGravity:NSStackViewGravityTrailing];
+        }
+        if (buttons.views.count) [body addObject:buttons];
+        made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:@"ClubsOTA" subtitle:T(@"Park activations, from an independent club programme")
+            symbol:@"leaf" toggle:_spotsClubsota pills:pills
+            about:account ? T(@"Spots of park activations from ClubsOTA, an independent club awards programme, every minute. With its account, "
+                              @"New QSO can spot you on it while you activate a park (Myself, on ClubsOTA).")
+                          : T(@"Spots of park activations from ClubsOTA, an independent club awards programme, every minute; no token needed. "
+                              @"Its account (Accounts) adds spotting yourself while you activate.")
+            details:T(@"clubsota.app; park data is provided by Parks on the Air®, and ClubsOTA is not affiliated with it.")
+            body:body owner:self];
     }
+
     if (c.hrdlogShown) {
-        _spotsPills[@"hrdlog"] = @[ pill(spotting, @"megaphone", @"settings.spots.capability.hrdlog.spotting") ];
-        [cards addObject:[self spotCardKey:@"hrdlog" name:@"HRDLog.net On Air" detail:T(@"Your frequency, mode and rig, as you log")
-                                    symbol:@"dot.radiowaves.up.forward" toggle:_spotsHrdlog configure:NO account:@"hrdlog"]];
+        _spotsPills[@"hrdlog"] = @[ sourcePill(N(@"On Air"), @"megaphone", @"settings.spots.capability.hrdlog.spotting") ];
+        NSButton *b = [NSButton buttonWithTitle:T(@"Account...") target:self action:@selector(spotsAccount:)];
+        b.identifier = @"settings.spots.account.hrdlog";
+        made[@"hrdlog"] = [[ADIFSourceCard alloc] initWithKey:@"hrdlog" title:@"HRDLog.net On Air" subtitle:T(@"Your frequency, mode and rig, as you log")
+            symbol:@"dot.radiowaves.up.forward" toggle:_spotsHrdlog pills:_spotsPills[@"hrdlog"]
+            about:T(@"Not spots: HRDLog.net On Air shows your frequency, mode and rig on hrdlog.net while you operate. New QSO offers it in Spot "
+                    @"when logging (My frequency, on HRDLog.net On Air). It has nothing to set here; its callsign and upload code are its account's.")
+            details:nil body:@[ b ] owner:self];
     }
-    for (NSView *card in cards) {
+
+    for (NSString *key in [self spotOrder:made.allKeys.count ? [self naturalSpotKeys:c] : @[]]) {
+        ADIFSourceCard *card = made[key];
+        if (!card) continue;
+        _spotCards[key] = card;
         [_spotsCards addArrangedSubview:card];
         [card.widthAnchor constraintEqualToAnchor:_spotsCards.widthAnchor].active = YES;
+        if ([open containsObject:key]) [card setExpanded:YES];
     }
 }
 
-// The Spot Sources list (key nil), or one source's page (spothole, psk, node, clubsota).
-- (void)showSpotsPage:(NSString *)key {
-    _spotsListPage.hidden = key != nil;
-    for (NSString *page in _spotsPages) _spotsPages[page].hidden = ![page isEqualToString:key];
-    _spotsAdd.enabled = key == nil;
+// The cards' keys in their natural order: the two always there, the nodes, then ClubsOTA and HRDLog.net.
+- (NSArray<NSString *> *)naturalSpotKeys:(const spotfeeds::Config &)c {
+    NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithObjects:@"spothole", @"psk", nil];
+    for (const spotfeeds::ClusterNode &n : c.clusters) [keys addObject:[@"node." stringByAppendingString:ADIFString(n.id)]];
+    if (c.clubsotaShown) [keys addObject:@"clubsota"];
+    if (c.hrdlogShown) [keys addObject:@"hrdlog"];
+    return keys;
 }
 
-- (void)spotsConfigure:(NSButton *)sender {
-    NSString *prefix = @"settings.spots.configure.";
-    if (![sender.identifier hasPrefix:prefix]) return;
-    NSString *key = [sender.identifier substringFromIndex:prefix.length];
-    if ([key hasPrefix:@"node."]) {
-        std::string id = ADIFStd([key substringFromIndex:5]);
-        for (const spotfeeds::ClusterNode &n : spotfeeds::config().clusters)
-            if (n.id == id) [_spotsNodeForm load:n];
-        _spotsEditing = ADIFString(id);
-        [self fillNodeStatus];
-        key = @"node";
+// The cards were dragged or moved: their order is kept, and the nodes take it (the first that takes spots is Used for
+// spotting).
+- (void)spotCardsReordered {
+    NSMutableArray<NSString *> *keys = [NSMutableArray array];
+    for (NSView *v in _spotsCards.arrangedSubviews)
+        if ([v isKindOfClass:ADIFSourceCard.class]) [keys addObject:((ADIFSourceCard *)v).key];
+    adifhost::setSetting("spotsOrder", ADIFStd([keys componentsJoinedByString:@","]));
+    spotfeeds::Config c = spotfeeds::config();
+    std::vector<spotfeeds::ClusterNode> ordered;
+    for (NSString *k in keys)
+        if ([k hasPrefix:@"node."])
+            for (const spotfeeds::ClusterNode &n : c.clusters)
+                if (n.id == ADIFStd([k substringFromIndex:5])) ordered.push_back(n);
+    if (ordered.size() == c.clusters.size()) {
+        c.clusters = ordered;
+        spotfeeds::setConfig(c);
     }
-    if ([key isEqualToString:@"clubsota"]) _spotsClubsotaRemove.hidden = !spotfeeds::config().clubsotaAdded || ADIFIntegrationAccount("clubsota") != nil;
-    [self showSpotsPage:key];
+    [self fillSpotsPills];
 }
 
-- (void)spotsBack:(NSButton *)sender {
-    [self showSpotsPage:nil];
+- (void)refreshSpotPostingPills {
+    [self spotCardsReordered];
 }
 
 - (void)spotsAccount:(NSButton *)sender {
@@ -3387,27 +3965,35 @@ static NSStackView *cardList(NSString *identifier) {
     [self summarize];
 }
 
-- (void)fillNodeStatus {
-    std::string st = spotfeeds::clusterStatus(ADIFStd(_spotsEditing ?: @""));
-    _spotsNodeStatus.stringValue = st.empty() ? T(@"It connects while the Map shows spots, when it is on.") : ADIFString(st);
-}
-
+// Each card's state pill (Ready, Connected, Receiving, Not answering, Off) and its status line.
 - (void)fillSpotsStatus {
-    std::string st = spotfeeds::status();
-    _spotsStatus.stringValue = st.empty() ? T(@"Tick Show under Spots on the Map to fetch them.") : @(st.c_str());
-    // Each card's line: what it is doing now (the nodes and ClubsOTA; the others' are in their pages and on the Map).
-    for (NSString *key in _spotsCardStatus) {
-        std::string s = [key hasPrefix:@"node."] ? spotfeeds::clusterStatus(ADIFStd([key substringFromIndex:5]))
-                        : [key isEqualToString:@"clubsota"] ? spotfeeds::clubsotaStatus()
-                                                             : std::string();
-        _spotsCardStatus[key].stringValue = ADIFString(s);
-        _spotsCardStatus[key].hidden = s.empty();
+    spotfeeds::Config c = spotfeeds::config();
+    for (NSString *key in _spotCards) {
+        ADIFSourceCard *card = _spotCards[key];
+        BOOL on = card.toggle.state == NSControlStateValueOn;
+        std::string k = ADIFStd(key);
+        int state = on ? spotfeeds::sourceState(k) : 0;
+        bool node = [key hasPrefix:@"node."];
+        NSString *text = !on ? T(@"Off")
+                         : state == 1 ? (node ? T(@"Connecting") : T(@"Asking"))
+                         : state == 2 ? (node ? T(@"Connected") : T(@"Receiving"))
+                         : state == 3 ? (node ? T(@"Not answering") : T(@"Not answering"))
+                                      : T(@"Ready");
+        card.statePill.stringValue = text;
+        card.statePill.positive = state == 2;
+        card.statePill.failed = state == 3;
+        card.statePill.toolTip = !on ? T(@"Switched off: switch it on to use it.")
+                                 : state == 0 && ![key isEqualToString:@"hrdlog"] ? T(@"It starts when the Map shows spots (Map, Spots, Show).")
+                                                                                 : nil;
+        std::string st = spotfeeds::sourceStatus(k);
+        card.statusLine.stringValue = ADIFString(st);
     }
-    if (_spotsEditing && !_spotsPages[@"node"].hidden) [self fillNodeStatus];
+    _spotsStatus = _spotCards[@"psk"].statusLine;
     [self fillSpotsPills];
 }
 
-// Each source's pills: off with its switch; waiting for what it needs (a node, a callsign, a grid); else ready.
+// Each source's pills: off with its switch; waiting for what it needs; else ready. The node New QSO posts to says Used
+// for spotting, as Look up's callbook says Used for lookup.
 - (void)fillSpotsPills {
     spotfeeds::Config c = spotfeeds::config();
     NSString *call = ADIFString(adifhost::setting("stationCall")), *grid = ADIFString(adifhost::setting("stationGrid"));
@@ -3418,20 +4004,42 @@ static NSStackView *cardList(NSString *identifier) {
         p.state = !on ? ADIFCapabilityOff : needs ? ADIFCapabilityNeeds : ADIFCapabilityReady;
         p.toolTip = !on ? [T(@"Off: switch it on to use it.") stringByAppendingFormat:@" %@", use] : needs ? [needs stringByAppendingFormat:@" %@", use] : use;
     };
-    NSString *spotholeNeeds = !c.spotholePrograms && !c.spotholeDx ? T(@"It needs its programs' spots or plain DX spots chosen (Configure...).") : nil;
-    set(@"spothole", 0, c.spothole, spotholeNeeds, T(@"Its spots (POTA, WWFF, GMA, DX clusters and RBN) on the Map's Spots layer, while it shows them."));
-    for (const spotfeeds::ClusterNode &n : c.clusters) {
+    NSString *spotholeNeeds = !c.spotholePrograms && !c.spotholeDx ? T(@"It needs its programs' spots or plain DX spots chosen (open its card).") : nil;
+    set(@"spothole", 0, c.spothole, spotholeNeeds, T(@"Its spots on the Map's Spots layer, while it shows them."));
+    int posting = c.postingNode();
+    std::string postingName = posting >= 0 ? c.clusters[(size_t)posting].label() : "";
+    for (size_t k = 0; k < c.clusters.size(); ++k) {
+        const spotfeeds::ClusterNode &n = c.clusters[k];
         NSString *key = [@"node." stringByAppendingString:ADIFString(n.id)];
-        NSString *needs = n.host.empty() ? T(@"It needs a node: choose one with Configure....")
+        NSString *needs = n.host.empty() ? T(@"It needs a node: open its card.")
                           : !n.login.empty() || call.length ? nil
-                                                            : T(@"It logs in with your callsign: add it in Your Station, or a login with Configure....");
+                                                            : T(@"It logs in with your callsign: add it in Your Station, or a login in its card.");
         set(key, 0, n.on, needs, T(@"The node's spots on the Map's Spots layer, while it shows them."));
-        set(key, 1, n.on, needs,
-            T(@"New QSO's Spot when logging posts the station you logged to the first node connected (the Map's Spots layer connects them)."));
+        NSArray<ADIFCapabilityPill *> *pills = _spotsPills[key];
+        if (pills.count < 2) continue;
+        ADIFCapabilityPill *p = pills[1];
+        if ((int)k == posting && !needs) {  // the one New QSO posts to
+            p.title = T(@"Used for spotting");
+            p.state = ADIFCapabilityActive;
+            p.toolTip = T(@"New QSO's Spot when logging posts the station you worked to this node, while it is connected: the first node "
+                          @"in the list that takes your spots. A spot posted to one node reaches the nodes it is linked to.");
+        } else {
+            p.title = T(@"Spotting");
+            if (!n.post) {
+                p.state = ADIFCapabilityOff;
+                p.toolTip = T(@"This node doesn't get your spots: New QSO may post to it is off in its card (some nodes take spots only "
+                              @"with a password or a registration).");
+            } else {
+                set(key, 1, n.on, needs,
+                    posting >= 0 ? TF(@"Your spots go to {node}, the first node in the list that takes them: drag this one above it to use it.",
+                                      @{@"node" : ADIFString(postingName)})
+                                 : T(@"New QSO's Spot when logging posts to the first node in the list that takes your spots."));
+            }
+        }
     }
-    NSString *pskNeeds = c.pskQuery == 0 ? (c.pskCall.empty() && !call.length ? T(@"It needs a callsign: add it in Your Station, or with Configure....") : nil)
+    NSString *pskNeeds = c.pskQuery == 0 ? (c.pskCall.empty() && !call.length ? T(@"It needs a callsign: add it in Your Station, or in its card.") : nil)
                          : c.pskQuery == 1 ? (!grid.length ? T(@"It needs your grid square: add it in Your Station.") : nil)
-                         : c.pskArea.empty() && !grid.length ? T(@"It needs a state or section (Configure...), or your grid square in Your Station.")
+                         : c.pskArea.empty() && !grid.length ? T(@"It needs a state or section (in its card), or your grid square in Your Station.")
                                                              : nil;
     set(@"psk", 0, c.psk, pskNeeds,
         T(@"Reception reports from PSKReporter on the Map's Spots layer: who heard whom, not spots or QSOs, fetched at most every five minutes."));
@@ -3457,40 +4065,46 @@ static NSStackView *cardList(NSString *identifier) {
     c.clubsotaBoard = _spotsClubsotaWhich.indexOfSelectedItem == 1;
     if (c.hrdlogShown) c.hrdlog = _spotsHrdlog.state == NSControlStateValueOn;
     spotfeeds::setConfig(c);
-    [self fillSpots];
+    [self fillSpotsStatus];
+    [self summarize];
 }
 
-// Save on a node's page: the node as its form says (a new one when Add opened the page).
-- (void)spotsNodeSave:(id)sender {
-    spotfeeds::Config c = spotfeeds::config();
-    spotfeeds::ClusterNode n = [_spotsNodeForm node];
-    n.id = ADIFStd(_spotsEditing ?: @"");
-    if (n.host.empty()) {
-        _spotsNodeStatus.stringValue = T(@"Choose a node from the list, or type its host and port (host:port).");
+// The node's id from a button of its card ("settings.spots.c1.save").
+static std::string nodeIdOf(NSButton *b) {
+    NSArray<NSString *> *parts = [b.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 4 ? ADIFStd(parts[2]) : std::string();
+}
+
+// Save in a node's card: the node as its form says.
+- (void)spotsNodeSave:(NSButton *)sender {
+    std::string id = nodeIdOf(sender);
+    ADIFNodeForm *form = _spotsNodeForms[ADIFString(id)];
+    ADIFSourceCard *card = _spotCards[[@"node." stringByAppendingString:ADIFString(id)]];
+    if (!form) return;
+    spotfeeds::ClusterNode n = [form node];
+    if (n.host.empty() || n.port <= 0) {
+        card.statusLine.stringValue = T(@"Choose a node from the list, or type its host and port (host:port).");
         return;
     }
-    bool found = false;
+    spotfeeds::Config c = spotfeeds::config();
     for (spotfeeds::ClusterNode &m : c.clusters)
-        if (m.id == n.id) n.on = m.on, m = n, found = true;
-    if (!found) {
-        n.id = spotfeeds::newClusterId(c);
-        c.clusters.push_back(n);
-        _spotsEditing = ADIFString(n.id);
-    }
+        if (m.id == id) {
+            n.id = id;
+            n.on = m.on;
+            n.post = _spotsNodePost[ADIFString(id)].state == NSControlStateValueOn;
+            m = n;
+        }
     spotfeeds::setConfig(c);
     [self fillSpots];
-    [self showSpotsPage:nil];
 }
 
-- (void)spotsNodeRemove:(id)sender {
+- (void)spotsNodeRemove:(NSButton *)sender {
+    std::string id = nodeIdOf(sender);
     spotfeeds::Config c = spotfeeds::config();
-    std::string id = ADIFStd(_spotsEditing ?: @"");
     c.clusters.erase(std::remove_if(c.clusters.begin(), c.clusters.end(), [&](const spotfeeds::ClusterNode &n) { return n.id == id; }),
                      c.clusters.end());
-    _spotsEditing = nil;
     spotfeeds::setConfig(c);
     [self fillSpots];
-    [self showSpotsPage:nil];
 }
 
 - (void)spotsClubsotaRemove:(id)sender {
@@ -3498,7 +4112,1520 @@ static NSStackView *cardList(NSString *identifier) {
     c.clubsotaAdded = false;
     spotfeeds::setConfig(c);
     [self fillSpots];
-    [self showSpotsPage:nil];
+}
+
+// ── Database: local logbooks (a card each), recorded spots and backups ──
+
+- (NSStackView *)databaseSection {
+    NSView *help = explained(@"ADIF Lint's own database, on this Mac: local logbooks, the spots it records, and backups of them. A local "
+                             @"logbook keeps each QSO once, and Sync can send QSOs to it as it does to a log file.",
+                             @"One SQLite file, ADIFLint.sqlite in the plugin's settings folder. A QSO is the same one when its call, date, "
+                             @"minute, band and mode are: added again, it is left as it was. A logbook can be exported as an ADIF file at "
+                             @"any time. A backup is a copy of the whole file; Restore puts one back, saving the database as it was first.");
+    help.identifier = @"settings.database.help";
+    _dbBookCards = [NSMutableDictionary dictionary];
+    _dbBookNames = [NSMutableDictionary dictionary];
+    _dbBooks = cardList(@"settings.db.books");
+    _dbAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(dbAddLogbook:)];
+    _dbAdd.identifier = @"settings.database.add";
+    _dbProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _dbProblem.identifier = @"settings.database.problem";
+    NSStackView *books = sectionGroup(N(@"Local Logbooks"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
+
+    // Recorded Spots: on or off, how long they are kept, how many there are.
+    _dbSpotsSwitch = [self toggleWithAction:@selector(dbSpotsToggled:)];
+    _dbSpotsSwitch.identifier = @"settings.db.spots.switch";
+    _dbKeep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    _dbKeep.identifier = @"settings.db.spots.keep";
+    for (NSNumber *days in @[ @1, @7, @30, @90, @365, @0 ]) {
+        int d = days.intValue;
+        [_dbKeep addItemWithTitle:d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : days})];
+        _dbKeep.lastItem.representedObject = days;
+    }
+    _dbKeep.target = self;
+    _dbKeep.action = @selector(dbKeepChosen:);
+    NSButton *clear = [NSButton buttonWithTitle:T(@"Clear Recorded Spots") target:self action:@selector(dbClearSpots:)];
+    clear.identifier = @"settings.db.spots.clear";
+    _dbSpotsCard = [[ADIFSourceCard alloc] initWithKey:@"db.spots" title:T(@"Recorded Spots") subtitle:@"" symbol:@"dot.radiowaves.left.and.right"
+        toggle:_dbSpotsSwitch pills:@[]
+        about:T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's decodes), kept for your "
+                @"own analysis while this is on.")
+        details:T(@"Recorded while the Map shows spots, at most every 10 seconds, each spot once; the ones older than the time chosen go each hour.")
+        body:@[ field(colon(T(@"Keep them")), _dbKeep), clear ] owner:self];
+
+    // Backup & Restore.
+    _dbAutoBackup = [self toggleWithAction:@selector(dbAutoBackupToggled:)];
+    _dbAutoBackup.identifier = @"settings.db.backup.switch";
+    NSButton *backup = [NSButton buttonWithTitle:T(@"Back Up Now...") target:self action:@selector(dbBackUp:)];
+    backup.identifier = @"settings.db.backup.now";
+    NSButton *restore = [NSButton buttonWithTitle:T(@"Restore...") target:self action:@selector(dbRestore:)];
+    restore.identifier = @"settings.db.backup.restore";
+    NSButton *show = [NSButton buttonWithTitle:T(@"Show in Finder") target:self action:@selector(dbShowInFinder:)];
+    show.identifier = @"settings.db.backup.show";
+    NSButton *check = [NSButton buttonWithTitle:T(@"Check and Compact") target:self action:@selector(dbCheck:)];
+    check.identifier = @"settings.db.backup.check";
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[ backup, restore, show, check ]];
+    buttons.spacing = 8;
+    _dbBackupCard = [[ADIFSourceCard alloc] initWithKey:@"db.backup" title:T(@"Backup & Restore") subtitle:@"" symbol:@"externaldrive"
+        toggle:_dbAutoBackup pills:@[]
+        about:T(@"A backup is a copy of the whole database. Its switch backs it up each day by itself, keeping the newest seven in the Backups "
+                @"folder beside it.")
+        details:T(@"Back Up Now saves a copy where you choose. Restore puts a backup back, after saving the database as it is now among the "
+                  @"backups, so a restore can itself be undone. Check and Compact checks the file's integrity and frees unused space.")
+        body:@[ buttons ] owner:self];
+    _dbFile = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _dbFile.identifier = @"settings.database.file";
+    _dbCards = cardList(@"settings.db.cards");
+    for (ADIFSourceCard *c in @[ _dbSpotsCard, _dbBackupCard ]) {
+        [_dbCards addArrangedSubview:c];
+        [c.widthAnchor constraintEqualToAnchor:_dbCards.widthAnchor].active = YES;
+    }
+    _dbDataGroup = sectionGroup(N(@"Spots and Backups"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
+    if (!_dbObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _dbObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFDatabaseChangedNotification object:nil queue:nil
+                                                                    usingBlock:^(NSNotification *) { [weakSelf fillDatabase]; }];
+    }
+    [self fillDatabase];
+    return books;
+}
+
+static NSString *byteText(long long bytes) {
+    return [NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleFile];
+}
+
+// The logbooks' cards afresh (an open one stays open), the spots' and backups' lines.
+- (void)fillDatabase {
+    std::vector<adif::db::Logbook> books;
+    long long spots = 0, oldest = 0, bytes = 0;
+    bool open = false;
+    localdb::with([&](adif::db::Database &d) {
+        open = d.isOpen();
+        if (!open) return;
+        books = d.logbooks();
+        spots = d.spotCount();
+        oldest = d.oldestSpot();
+        bytes = d.fileBytes();
+    });
+    std::string problem = open ? std::string() : localdb::problem();
+    _dbProblem.stringValue = problem.empty() ? @"" : TF(@"The database couldn't be opened: {why}", @{@"why" : ADIFString(problem)});
+    _dbProblem.hidden = problem.empty();
+    _dbAdd.enabled = open;
+    NSMutableSet<NSString *> *wasOpen = [NSMutableSet set];
+    for (NSString *k in _dbBookCards)
+        if (_dbBookCards[k].expanded) [wasOpen addObject:k];
+    for (NSView *v in [_dbBooks.arrangedSubviews copy]) [v removeFromSuperview];
+    [_dbBookCards removeAllObjects];
+    [_dbBookNames removeAllObjects];
+    if (books.empty()) {
+        NSTextField *none = wrapping(@"No logbooks yet: Add... makes one.", NSFont.smallSystemFontSize, theme::faint());
+        none.identifier = @"settings.database.none";
+        [_dbBooks addArrangedSubview:none];
+        [none.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
+    }
+    for (const adif::db::Logbook &b : books) {
+        NSString *idStr = [NSString stringWithFormat:@"%lld", b.id], *key = [@"db.book." stringByAppendingString:idStr];
+        NSString *prefix = [@"settings.db.book." stringByAppendingString:idStr];
+        NSTextField *name = [NSTextField textFieldWithString:ADIFString(b.name)];
+        name.identifier = [prefix stringByAppendingString:@".name"];
+        _dbBookNames[idStr] = name;
+        auto button = ^(NSString *title, SEL action, NSString *suffix) {
+            NSButton *btn = [NSButton buttonWithTitle:T(title) target:self action:action];
+            btn.identifier = [prefix stringByAppendingString:suffix];
+            return btn;
+        };
+        NSStackView *row = [NSStackView stackViewWithViews:@[ button(@"Rename", @selector(dbRename:), @".rename"),
+                                                              button(@"Export as ADIF...", @selector(dbExport:), @".export"),
+                                                              button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]];
+        row.spacing = 8;
+        NSStackView *danger = [NSStackView stackViewWithViews:@[]];
+        [danger addView:button(@"Delete...", @selector(dbDelete:), @".delete") inGravity:NSStackViewGravityTrailing];
+        std::string when = b.lastQso.size() == 8 ? b.lastQso.substr(0, 4) + "-" + b.lastQso.substr(4, 2) + "-" + b.lastQso.substr(6, 2) : "";
+        // Its count is in its pill; the line under its name says when it was last added to, and whose it is.
+        NSString *subtitle = [(when.empty() ? T(@"No QSOs yet") : TF(@"Last QSO {date}", @{@"date" : ADIFString(when)}))
+            stringByAppendingString:b.callsign.empty() ? @"" : ADIFString(" · " + b.callsign)];
+        ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(b.name) subtitle:subtitle symbol:@"book.closed" toggle:nil
+            pills:@[] about:TF(@"Made {date}. Sync can keep QSOs here as it does in a log file.", @{@"date" : ADIFString(b.created.substr(0, 10))})
+            details:nil body:@[ field(colon(T(@"Name")), name), row, danger ] owner:self];
+        card.statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
+        _dbBookCards[key] = card;
+        [_dbBooks addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
+        if ([wasOpen containsObject:key]) [card setExpanded:YES];
+    }
+    // Recorded Spots.
+    BOOL record = localdb::recordSpots();
+    _dbSpotsSwitch.state = record ? NSControlStateValueOn : NSControlStateValueOff;
+    NSInteger keepAt = [_dbKeep indexOfItemWithRepresentedObject:@(localdb::keepDays())];
+    [_dbKeep selectItemAtIndex:keepAt < 0 ? 2 : keepAt];
+    NSString *spotsLine = !spots ? T(@"None recorded yet.")
+                                 : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
+                                                            @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
+                                                                                                     dateStyle:NSDateFormatterMediumStyle
+                                                                                                     timeStyle:NSDateFormatterNoStyle]});
+    _dbSpotsCard.statePill.stringValue = record ? T(@"Recording") : T(@"Off");
+    _dbSpotsCard.statePill.positive = record;
+    _dbSpotsCard.statusLine.stringValue = spotsLine;
+    // Backup & Restore.
+    BOOL autoOn = localdb::autoBackup();
+    _dbAutoBackup.state = autoOn ? NSControlStateValueOn : NSControlStateValueOff;
+    std::string last = localdb::lastBackup();
+    _dbBackupCard.statePill.stringValue = autoOn ? T(@"Daily") : T(@"Off");
+    _dbBackupCard.statePill.positive = autoOn;
+    _dbBackupCard.statusLine.stringValue = last.empty() ? T(@"Not backed up yet.") : TF(@"Last backed up {when}.", @{@"when" : ADIFString(last)});
+    _dbFile.stringValue = open ? TF(@"{file}, {size}", @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
+                               : @"";
+    [self summarize];
+}
+
+// The logbook a card's control belongs to ("settings.db.book.3.export" -> 3).
+static long long dbBookOf(NSView *v) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 5 ? parts[3].longLongValue : 0;
+}
+
+- (void)dbAddLogbook:(id)sender {
+    // A new logbook, named so it is unique; its card opens with its name to change.
+    long long id_ = -1;
+    std::string error;
+    std::string call = adifhost::setting("stationCall"), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
+    localdb::with([&](adif::db::Database &d) {
+        for (int n = 1; n < 100 && id_ < 0; ++n)
+            id_ = d.createLogbook(n == 1 ? tr("New Logbook") : trf("New Logbook {n}", {{"n", std::to_string(n)}}), call, now, &error);
+    });
+    [self fillDatabase];
+    ADIFSourceCard *card = _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]];
+    [card setExpanded:YES];
+    [card scrollRectToVisible:card.bounds];
+    NSTextField *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]];
+    if (name) [self.view.window makeFirstResponder:name];
+}
+
+- (void)dbRename:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSTextField *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]];
+    std::string error;
+    bool ok = false;
+    std::string newName = ADIFStd(name.stringValue);
+    localdb::with([&](adif::db::Database &d) { ok = d.renameLogbook(id_, newName, &error); });
+    if (!ok) _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue = ADIFString(error);
+    else [self fillDatabase];
+}
+
+- (void)dbExport:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"Logbook";
+    NSString *suggested = [name stringByAppendingPathExtension:@"adi"];
+    std::string path;
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
+    else {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = suggested;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    std::string text;
+    std::string now = adifhost::utcNow("%Y%m%d %H%M%S");
+    localdb::with([&](adif::db::Database &d) { text = d.exportAdif(id_, ADIFLINT_VERSION, now); });
+    NSError *error = nil;
+    BOOL ok = [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error];
+    _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
+        ok ? TF(@"Exported to {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : (error.localizedDescription ?: T(@"Not exported."));
+}
+
+- (void)dbAddOpenLog:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    std::vector<adif::FieldList> records;
+    try {
+        NppHandle h = adifhost::scintilla();
+        const adif::LintResult &r = adifhost::lint(h);
+        for (const adif::Record &rec : adif::records(adifhost::text(h), r.model)) records.push_back(rec.fields);
+    } catch (...) {
+    }
+    adif::db::AddResult added;
+    std::string error;
+    std::string source = adifhost::documentName(), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
+    localdb::with([&](adif::db::Database &d) { added = d.addQsos(id_, records, source, now, &error); });
+    [self fillDatabase];
+    _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
+        !error.empty() ? ADIFString(error)
+                       : TF(@"{added} from {log}; {again} it had already.", @{@"added" : ADIFString(adifhost::plural(added.added, "QSO")),
+                                                                              @"log" : ADIFString(source), @"again" : @(added.duplicates)});
+}
+
+- (void)dbDelete:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"";
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = TF(@"Delete the logbook {name}?", @{@"name" : name});
+        alert.informativeText = T(@"Its QSOs go with it. Export it as ADIF first if you want to keep them; a backup also has it.");
+        [alert addButtonWithTitle:T(@"Delete")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        alert.buttons[0].hasDestructiveAction = YES;
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    std::string error;
+    localdb::with([&](adif::db::Database &d) { d.deleteLogbook(id_, &error); });
+    [self fillDatabase];
+}
+
+- (void)dbSpotsToggled:(NSSwitch *)sender {
+    localdb::setRecordSpots(sender.state == NSControlStateValueOn);
+}
+
+- (void)dbKeepChosen:(NSPopUpButton *)sender {
+    localdb::setKeepDays(((NSNumber *)sender.selectedItem.representedObject).intValue);
+    [self fillDatabase];
+}
+
+- (void)dbClearSpots:(id)sender {
+    localdb::with([](adif::db::Database &d) { d.clearSpots(); });
+    [self fillDatabase];
+}
+
+- (void)dbAutoBackupToggled:(NSSwitch *)sender {
+    localdb::setAutoBackup(sender.state == NSControlStateValueOn);
+}
+
+- (void)dbBackUp:(id)sender {
+    NSString *suggested = ADIFString("ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite");
+    std::string path;
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
+    else {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = suggested;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    std::string error;
+    bool ok = localdb::backupTo(path, &error);
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? TF(@"Backed up to {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                              : TF(@"Not backed up: {why}", @{@"why" : ADIFString(error)});
+}
+
+- (void)dbRestore:(id)sender {
+    std::string path;
+    if (const char *file = getenv("ADIFLINT_TEST_OPEN_FILE")) path = file;
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.canChooseDirectories = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:ADIFString(localdb::backupFolder())];
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    adif::db::BackupInfo info;
+    std::string error;
+    if (!adif::db::Database::readBackup(path, &info, &error)) {
+        _dbBackupCard.statusLine.stringValue = TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
+        return;
+    }
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = T(@"Restore this backup?");
+        alert.informativeText = TF(@"It has {books}, {qsos} and {spots}{when}. Everything in the database now is replaced; it is saved among the "
+                                   @"backups first.",
+                                   @{@"books" : ADIFString(adifhost::plural((size_t)info.logbooks, "logbook")),
+                                     @"qsos" : ADIFString(adifhost::plural((size_t)info.qsos, "QSO")),
+                                     @"spots" : ADIFString(adifhost::plural((size_t)info.spots, "spot")),
+                                     @"when" : info.created.empty() ? @"" : TF(@", from {when}", @{@"when" : ADIFString(info.created)})});
+        [alert addButtonWithTitle:T(@"Restore")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    bool ok = localdb::restoreFrom(path, &error);
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? TF(@"Restored from {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                              : TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
+}
+
+- (void)dbShowInFinder:(id)sender {
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:ADIFString(localdb::path())] ]];
+}
+
+- (void)dbCheck:(id)sender {
+    std::string problem, error;
+    bool ok = false;
+    localdb::with([&](adif::db::Database &d) { ok = d.isOpen() && d.integrityOk(&problem) && d.compact(&error); });
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? T(@"The database is sound, and compacted.")
+                                              : TF(@"A problem: {why}", @{@"why" : ADIFString(problem.empty() ? error : problem)});
+}
+
+// ── Sync: the Logs pipelines (Sync.h): from the applications, through the steps, into a log, a local logbook and online
+// logbooks, each when chosen ──
+
+- (NSStackView *)syncSection {
+    NSView *help = explained(
+        @"Sync takes the QSOs your applications log and puts them where you want them: into a log (always: it keeps the record "
+        @"of what was sent), a local logbook, and your online logbooks, each when you choose. It runs while Nextpad++ runs, "
+        @"whether or not this window is open; Sync Activity shows what it is doing.",
+        @"An online logbook is sent only the QSOs Sync itself put into the log, never the log's older ones, at the rate its "
+        @"service allows; a QSO the log says was sent (Y) or must not be (N) isn't sent. A busy service is tried again later, and "
+        @"one that refuses your account stops until you fix it. QSOs that went up are marked in the log, as Uploads & "
+        @"Confirmations marks them (when the log is open in another tab, when you next switch to it). QRZ.com is only ever sent "
+        @"a new QSO, never a replacement. QSOs no pipeline takes go into Sync Activity's own log.");
+    help.identifier = @"settings.sync.help";
+    _syncStart = [NSButton buttonWithTitle:T(@"Start Sync") target:self action:@selector(syncStartStop:)];
+    _syncStart.identifier = @"settings.sync.startstop";
+    _syncAuto = [NSButton checkboxWithTitle:T(@"Start when Nextpad++ starts") target:self action:@selector(syncAutoChanged:)];
+    _syncAuto.identifier = @"settings.sync.autostart";
+    NSButton *activity = [NSButton buttonWithTitle:T(@"Sync Activity...") target:self action:@selector(syncShowActivity:)];
+    activity.identifier = @"settings.sync.activity";
+    NSStackView *controls = [NSStackView stackViewWithViews:@[ _syncStart, _syncAuto, activity ]];
+    controls.spacing = 14;
+    _syncState = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _syncState.identifier = @"settings.sync.state";
+    _syncCards = cardList(@"settings.sync.cards");
+    _syncCardsByKey = [NSMutableDictionary dictionary];
+    _syncLogs = [NSMutableDictionary dictionary];
+    _syncAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(syncAdd:)];
+    _syncAdd.identifier = @"settings.sync.add";
+    _syncAdd.toolTip = T(@"A new Logs pipeline: QSOs from your applications into a log, with their station fields and country data");
+    if (!_syncObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        void (^update)(NSNotification *) = ^(NSNotification *) { [weakSelf fillSyncStatus]; };
+        _syncObserver = @[
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFSyncChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:update],
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFApplicationsChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                        usingBlock:update],
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFAccountsChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                        usingBlock:update],
+        ];
+    }
+    _syncView = sectionGroup(N(@"Pipelines"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+    return _syncView;
+}
+
+// The view under `root` (or root itself) with this identifier, or nil.
+static NSView *viewWithIdentifier(NSView *root, NSString *identifier) {
+    if (!root) return nil;
+    if ([root.identifier isEqualToString:identifier]) return root;
+    for (NSView *v in root.subviews)
+        if (NSView *found = viewWithIdentifier(v, identifier)) return found;
+    return nil;
+}
+
+// A pipeline's control's id ("settings.sync.p1.save" -> "p1").
+static std::string syncIdOf(NSView *v) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 4 ? ADIFStd(parts[2]) : std::string();
+}
+
+static NSString *syncTimingTitle(adif::sync::Timing t) {
+    switch (t) {
+        case adif::sync::Timing::AsLogged: return T(@"As logged");
+        case adif::sync::Timing::EndOfSession: return T(@"At the end of a session");
+        case adif::sync::Timing::EveryMinutes: return T(@"Every 30 minutes");
+        case adif::sync::Timing::Daily: return T(@"Daily at 23:00");
+        case adif::sync::Timing::OnRequest: return T(@"Only when I ask");
+    }
+    return @"";
+}
+
+static NSTextField *syncHeading(NSString *text) {
+    NSTextField *l = [NSTextField labelWithString:T(text).uppercaseString];
+    l.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
+    l.textColor = theme::faint();
+    return l;
+}
+
+// ── A pipeline's card: sub-cards for where its QSOs come from, each step, and each place they go ──
+
+namespace {
+const char *const kStepKinds[] = {"station", "country", "park", "program", "add", "remove"};
+NSString *stepKindTitle(const std::string &kind) {
+    return kind == "station" ? T(@"Station fields") : kind == "country" ? T(@"Country data") : kind == "park" ? T(@"Park data")
+           : kind == "program" ? T(@"Program data") : kind == "add" ? T(@"Add a field") : kind == "remove" ? T(@"Remove a field") : @"";
+}
+NSString *stepTitle(const adif::sync::Step &st) {
+    if (st.kind == "add") return st.field.empty() ? T(@"Add a field") : TF(st.replace ? @"Set {field}" : @"Add {field}", @{@"field" : ADIFString(st.field)});
+    if (st.kind == "remove") return st.field.empty() ? T(@"Remove a field") : TF(@"Remove {field}", @{@"field" : ADIFString(st.field)});
+    return stepKindTitle(st.kind);
+}
+NSString *stepAbout(const adif::sync::Step &st) {
+    if (st.kind == "station") return T(@"The fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG...) from the station profile for its STATION_CALLSIGN, else the active profile.");
+    if (st.kind == "country") return T(@"DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix (Country Data), where the QSO has none.");
+    if (st.kind == "park")
+        return T(@"The POTA or WWFF park the other station is activating: from its newest spot on the band, up to an hour before the QSO "
+                 @"(POTA_REF or WWFF_REF, SIG and SIG_INFO), or from SIG and SIG_INFO. A POTA park's grid square and state are added "
+                 @"where the QSO has none (POTA Parks, in QSO Data).");
+    if (st.kind == "program")
+        return T(@"SOTA, IOTA, GMA and the other programs: the summit, island or reference the other station is activating, from its "
+                 @"newest spot on the band (SOTA_REF, IOTA, SIG and SIG_INFO), or from SIG and SIG_INFO.");
+    if (st.kind == "add") return st.replace ? T(@"Sets the field to this value, replacing one the QSO has.") : T(@"Adds the field with this value when the QSO has none.");
+    if (st.kind == "remove") return T(@"Takes the field out of each QSO (a program's own APP_ field, say).");
+    return @"";
+}
+NSString *stepSymbol(const std::string &kind) {
+    return kind == "station" ? @"person.crop.circle" : kind == "country" ? @"globe" : kind == "park" ? @"leaf" : kind == "program" ? @"mountain.2"
+           : kind == "add" ? @"plus.rectangle" : @"minus.rectangle";
+}
+// The n-th part of a control's identifier ("settings.sync.p1.step.3.up": 4 is "3").
+std::string idPart(NSView *v, NSUInteger n) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count > n ? ADIFStd(parts[n]) : std::string();
+}
+}  // namespace
+
+// Change a pipeline and keep it: Sync follows at once, and the cards are made again (those open stay open).
+- (void)syncChange:(const std::string &)pid with:(void (^)(adif::sync::Pipeline &p))change {
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    for (adif::sync::Pipeline &p : list)
+        if (p.id == pid) change(p);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+}
+
+- (ADIFSourceCard *)syncSubCard:(NSString *)key title:(NSString *)title subtitle:(NSString *)subtitle symbol:(NSString *)symbol toggle:(NSSwitch *)toggle
+                          about:(NSString *)about body:(NSArray<NSView *> *)body {
+    ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:subtitle symbol:symbol toggle:toggle pills:@[] about:about
+                                                       details:nil body:body owner:self];
+    card.statePill.hidden = YES;  // only the log's and the online logbooks' say something (fillSyncStatus)
+    _syncCardsByKey[key] = card;
+    return card;
+}
+
+// The cards afresh, in the pipelines' order; the cards (and sub-cards) that were open stay open.
+- (void)rebuildSyncCards {
+    using adif::sync::Timing;
+    NSMutableSet<NSString *> *open = [NSMutableSet set];
+    for (NSString *k in _syncCardsByKey)
+        if (_syncCardsByKey[k].expanded) [open addObject:k];
+    for (NSView *v in [_syncCards.arrangedSubviews copy]) [v removeFromSuperview];
+    [_syncCardsByKey removeAllObjects];
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    if (list.empty()) {
+        NSTextField *none = wrapping(@"No pipelines yet: Add... makes one that takes your applications' QSOs into a log.", NSFont.smallSystemFontSize,
+                                     theme::faint());
+        none.identifier = @"settings.sync.none";
+        [_syncCards addArrangedSubview:none];
+        [none.widthAnchor constraintEqualToAnchor:_syncCards.widthAnchor].active = YES;
+        return;
+    }
+    std::vector<std::string> accounts = syncengine::accountsSupported();
+    for (const adif::sync::Pipeline &p : list) {
+        NSString *pid = ADIFString(p.id), *key = [@"sync." stringByAppendingString:pid], *prefix = [@"settings.sync." stringByAppendingString:pid];
+        auto ident = ^(NSString *rest) { return [NSString stringWithFormat:@"%@.%@", prefix, rest]; };
+        const adif::sync::Destination *log = nullptr, *book = nullptr;
+        for (const adif::sync::Destination &d : p.destinations) {
+            if (d.kind == "log" && !log) log = &d;
+            if (d.kind == "logbook" && !book) book = &d;
+        }
+        NSMutableArray<NSView *> *body = [NSMutableArray array];
+        NSMutableArray<ADIFSourceCard *> *subs = [NSMutableArray array];
+        auto add = ^(NSView *v) {
+            [body addObject:v];
+            if ([v isKindOfClass:ADIFSourceCard.class]) [subs addObject:(ADIFSourceCard *)v];
+        };
+
+        NSTextField *name = [NSTextField textFieldWithString:ADIFString(p.name)];
+        name.placeholderString = T(@"Logs");
+        name.identifier = ident(@"name");
+        name.target = self, name.action = @selector(syncRenamed:);
+        ((NSTextFieldCell *)name.cell).sendsActionOnEndEditing = YES;
+        [name.widthAnchor constraintEqualToConstant:240].active = YES;
+        add(field(colon(T(@"Name")), name));
+
+        // ── From ──
+        add(syncHeading(@"From"));
+        NSMutableArray<NSView *> *fromBody = [NSMutableArray array];
+        NSMutableArray<NSString *> *fromNames = [NSMutableArray array];
+        std::map<std::string, int> seen;
+        for (const adif::apps::Instance &i : applications::instances()) {
+            const adif::apps::App *a = adif::apps::find(i.app);
+            if (!a || !(a->gives & adif::apps::kQsos)) continue;
+            int nth = ++seen[i.app];
+            NSString *title = a->protocol == adif::apps::Protocol::FileWatch && !i.path.empty() ? ADIFString(i.path).lastPathComponent
+                              : nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name);
+            NSButton *box = [NSButton checkboxWithTitle:title target:self action:@selector(syncSourceToggled:)];
+            box.identifier = ident([@"from." stringByAppendingString:ADIFString(i.id)]);
+            bool on = std::find(p.sources.begin(), p.sources.end(), i.id) != p.sources.end();
+            box.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+            if (on) [fromNames addObject:title];
+            [fromBody addObject:box];
+        }
+        if (!fromBody.count)
+            [fromBody addObject:wrapping(@"No application that logs QSOs yet: add one under Applications.", NSFont.smallSystemFontSize, theme::faint())];
+        size_t fileIndex = 0;
+        for (const std::string &src : p.sources) {
+            if (!adif::sync::isFileSource(src)) continue;
+            NSString *path = ADIFString(adif::sync::fileOf(src));
+            NSTextField *where = wrapping(path.stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize, NSColor.labelColor);
+            NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(syncRemoveFile:)];
+            remove.identifier = ident([NSString stringWithFormat:@"file.%zu.remove", fileIndex++]);
+            NSStackView *row = [NSStackView stackViewWithViews:@[ [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"doc.text" accessibilityDescription:nil]],
+                                                                  where, remove ]];
+            row.spacing = 8;
+            [fromBody addObject:row];
+            [fromNames addObject:path.lastPathComponent];
+        }
+        NSButton *addFile = [NSButton buttonWithTitle:T(@"Add Log File...") target:self action:@selector(syncAddFile:)];
+        addFile.identifier = ident(@"files.add");
+        addFile.toolTip = T(@"A log on this Mac: each QSO added to it from now on (by New QSO, or typed) goes through this pipeline. Those in it "
+                            @"already are left as they are.");
+        [fromBody addObject:addFile];
+        add([self syncSubCard:[key stringByAppendingString:@".from"] title:T(@"Sources")
+                     subtitle:fromNames.count ? [fromNames componentsJoinedByString:@", "] : T(@"None yet")
+                       symbol:@"tray.and.arrow.down" toggle:nil
+                        about:T(@"The applications whose QSOs it takes as they log them, and local log files whose new QSOs it takes.")
+                         body:fromBody]);
+
+        // ── Then: each step, in order ──
+        add(syncHeading(@"Then"));
+        for (size_t i = 0; i < p.steps.size(); ++i) {
+            adif::sync::Step st = adif::sync::parseStep(p.steps[i]);
+            NSString *stepPrefix = [NSString stringWithFormat:@"step.%zu", i];
+            NSMutableArray<NSView *> *stepBody = [NSMutableArray array];
+            if (st.kind == "add" || st.kind == "remove") {
+                NSTextField *fieldName = [NSTextField textFieldWithString:ADIFString(st.field)];
+                fieldName.placeholderString = T(@"e.g. MY_RIG");
+                fieldName.identifier = ident([stepPrefix stringByAppendingString:@".name"]);
+                fieldName.target = self, fieldName.action = @selector(syncStepEdited:);
+                ((NSTextFieldCell *)fieldName.cell).sendsActionOnEndEditing = YES;
+                [fieldName.widthAnchor constraintEqualToConstant:200].active = YES;
+                [stepBody addObject:field(colon(T(@"Field")), fieldName)];
+                if (st.kind == "add") {
+                    NSTextField *value = [NSTextField textFieldWithString:ADIFString(st.value)];
+                    value.identifier = ident([stepPrefix stringByAppendingString:@".value"]);
+                    value.target = self, value.action = @selector(syncStepEdited:);
+                    ((NSTextFieldCell *)value.cell).sendsActionOnEndEditing = YES;
+                    [value.widthAnchor constraintEqualToConstant:200].active = YES;
+                    [stepBody addObject:field(colon(T(@"Value")), value)];
+                    NSButton *replace = [NSButton checkboxWithTitle:T(@"Replace a value the QSO has") target:self action:@selector(syncStepEdited:)];
+                    replace.identifier = ident([stepPrefix stringByAppendingString:@".replace"]);
+                    replace.state = st.replace ? NSControlStateValueOn : NSControlStateValueOff;
+                    [stepBody addObject:replace];
+                }
+            }
+            NSStackView *moves = [NSStackView stackViewWithViews:@[]];
+            NSButton *up = [NSButton buttonWithTitle:T(@"Move Up") target:self action:@selector(syncMoveStep:)];
+            up.identifier = ident([stepPrefix stringByAppendingString:@".up"]);
+            up.enabled = i > 0;
+            NSButton *down = [NSButton buttonWithTitle:T(@"Move Down") target:self action:@selector(syncMoveStep:)];
+            down.identifier = ident([stepPrefix stringByAppendingString:@".down"]);
+            down.enabled = i + 1 < p.steps.size();
+            NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Step") target:self action:@selector(syncRemoveStep:)];
+            remove.identifier = ident([stepPrefix stringByAppendingString:@".remove"]);
+            [moves addView:up inGravity:NSStackViewGravityLeading];
+            [moves addView:down inGravity:NSStackViewGravityLeading];
+            [moves addView:remove inGravity:NSStackViewGravityTrailing];
+            [stepBody addObject:moves];
+            add([self syncSubCard:[NSString stringWithFormat:@"%@.step.%zu", key, i]
+                            title:[NSString stringWithFormat:@"%zu. %@", i + 1, stepTitle(st)]
+                         subtitle:st.kind == "add" && !st.value.empty() ? [@"= " stringByAppendingString:ADIFString(st.value)] : nil
+                           symbol:stepSymbol(st.kind) toggle:nil about:stepAbout(st) body:stepBody]);
+        }
+        if (p.steps.empty())
+            add(wrapping(@"No steps: the QSOs go in as they came (one the log has already is still skipped).", NSFont.smallSystemFontSize, theme::faint()));
+        NSPopUpButton *addStep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+        addStep.identifier = ident(@"steps.add");
+        [addStep addItemWithTitle:T(@"Add Step")];
+        for (const char *kind : kStepKinds) {
+            [addStep addItemWithTitle:stepKindTitle(kind)];
+            addStep.lastItem.representedObject = @(kind);
+        }
+        addStep.target = self, addStep.action = @selector(syncAddStep:);
+        addStep.toolTip = T(@"Steps run in order on each QSO before it goes into the log. A kind may come more than once (several fields added, say).");
+        add(addStep);
+
+        // ── To: the log, a local logbook, the online logbooks ──
+        add(syncHeading(@"To"));
+        NSString *logPath = log ? ADIFString(log->target) : @"";
+        NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), NSFont.smallSystemFontSize,
+                                          NSColor.labelColor);
+        pathLabel.identifier = ident(@"log.path");
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(syncChooseLog:)];
+        choose.identifier = ident(@"log.choose");
+        NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:self action:@selector(syncUseOpenLog:)];
+        useOpen.identifier = ident(@"log.useopen");
+        NSStackView *logButtons = [NSStackView stackViewWithViews:@[ choose, useOpen ]];
+        logButtons.spacing = 8;
+        add([self syncSubCard:[key stringByAppendingString:@".to.log"] title:T(@"Log") subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
+                       symbol:@"doc.text" toggle:nil
+                        about:T(@"The log its QSOs go into, always: it keeps the record of what was sent. A local log file it takes QSOs from can be its "
+                                @"log too; they are in it already.")
+                         body:@[ pathLabel, logButtons ]]);
+        NSPopUpButton *books = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        books.identifier = ident(@"logbook");
+        [books addItemWithTitle:T(@"None")];
+        books.lastItem.tag = 0;
+        NSString *bookName = T(@"None");
+        localdb::with([&](adif::db::Database &d) {
+            for (const adif::db::Logbook &l : d.logbooks()) {
+                [books addItemWithTitle:ADIFString(l.name)];
+                books.lastItem.tag = (NSInteger)l.id;
+            }
+        });
+        [books selectItemWithTag:book ? (NSInteger)std::atoll(book->target.c_str()) : 0];
+        if (book) bookName = books.titleOfSelectedItem ?: bookName;
+        books.target = self, books.action = @selector(syncLogbookChosen:);
+        add([self syncSubCard:[key stringByAppendingString:@".to.logbook"] title:T(@"Local logbook") subtitle:bookName symbol:@"books.vertical" toggle:nil
+                        about:T(@"A logbook in ADIF Lint's own database (Settings, Database) that gets each QSO too.")
+                         body:@[ field(colon(T(@"Logbook")), books) ]]);
+        for (const std::string &acct : accounts) {
+            const adif::sync::Destination *dest = nullptr;
+            for (const adif::sync::Destination &d : p.destinations)
+                if (d.kind == "account" && d.target == acct) dest = &d;
+            const integrations::Integration *in = integrations::find(acct);
+            NSString *a = ADIFString(acct);
+            NSSwitch *toggle = [self toggleWithAction:@selector(syncAccountToggled:)];
+            toggle.identifier = ident([@"to." stringByAppendingString:a]);
+            toggle.state = dest && dest->on ? NSControlStateValueOn : NSControlStateValueOff;
+            NSPopUpButton *timing = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+            timing.identifier = ident([@"timing." stringByAppendingString:a]);
+            for (Timing t : {Timing::AsLogged, Timing::EndOfSession, Timing::EveryMinutes, Timing::Daily, Timing::OnRequest}) {
+                [timing addItemWithTitle:syncTimingTitle(t)];
+                timing.lastItem.tag = (NSInteger)t;
+            }
+            Timing chosen = dest ? dest->schedule.timing : adif::sync::limitsFor(acct).defaultTiming;
+            [timing selectItemWithTag:(NSInteger)chosen];
+            timing.target = self, timing.action = @selector(syncTimingChosen:);
+            timing.toolTip = T(@"When it is sent the QSOs waiting: as each is logged, when Sync stops or after a quiet spell, every 30 minutes, "
+                               @"once a day, or only when you press Send Now (or upload in Uploads & Confirmations)");
+            NSTextField *hold = [NSTextField textFieldWithString:[NSString stringWithFormat:@"%d", dest ? dest->schedule.holdMinutes : 0]];
+            hold.identifier = ident([@"hold." stringByAppendingString:a]);
+            hold.target = self, hold.action = @selector(syncHoldChanged:);
+            ((NSTextFieldCell *)hold.cell).sendsActionOnEndEditing = YES;
+            hold.toolTip = T(@"Minutes to wait after a QSO before sending it, so that a correction made in the program reaches the log first");
+            [hold.widthAnchor constraintEqualToConstant:48].active = YES;
+            NSStackView *holdRow = [NSStackView stackViewWithViews:@[ ADIFLabel(@"Wait"), hold, ADIFLabel(@"minutes after a QSO before sending it") ]];
+            holdRow.spacing = 6;
+            NSTextField *line = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+            line.identifier = ident([@"status." stringByAppendingString:a]);
+            add([self syncSubCard:[NSString stringWithFormat:@"%@.to.%@", key, a] title:ADIFString(in ? in->name : acct)
+                         subtitle:dest && dest->on ? syncTimingTitle(chosen) : T(@"Off") symbol:@"icloud.and.arrow.up" toggle:toggle
+                            about:ADIFString(adif::sync::limitsFor(acct).source)
+                             body:@[ field(colon(T(@"When")), timing), holdRow, line ]]);
+        }
+
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        NSButton *now = [NSButton buttonWithTitle:T(@"Send Now") target:self action:@selector(syncSendNow:)];
+        now.identifier = ident(@"sendnow");
+        now.toolTip = T(@"Send every online logbook its waiting QSOs now, whatever their timing, within each service's limits");
+        NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Pipeline") target:self action:@selector(syncRemove:)];
+        remove.identifier = ident(@"remove");
+        [buttons addView:now inGravity:NSStackViewGravityLeading];
+        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
+        add(buttons);
+
+        NSSwitch *toggle = [self toggleWithAction:@selector(syncToggled:)];
+        toggle.identifier = ident(@"switch");
+        toggle.state = p.on ? NSControlStateValueOn : NSControlStateValueOff;
+        NSMutableArray<ADIFCapabilityPill *> *pills = [NSMutableArray array];
+        for (const adif::sync::Destination &d : p.destinations) {
+            if (d.kind != "account" || !d.on) continue;
+            const integrations::Integration *in = integrations::find(d.target);
+            [pills addObject:sourcePill(ADIFString(in ? in->name : d.target), @"icloud.and.arrow.up", ident([@"pill." stringByAppendingString:ADIFString(d.target)]))];
+        }
+        ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(syncengine::pipelineName(p))
+                                                          subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
+                                                            symbol:@"arrow.triangle.2.circlepath" toggle:toggle pills:pills
+                                                             about:ADIFString(syncengine::summary(p)) details:nil body:body owner:self];
+        _syncCardsByKey[key] = card;
+        [_syncCards addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:_syncCards.widthAnchor].active = YES;
+        for (ADIFSourceCard *sub in subs)
+            if ([open containsObject:sub.key]) [sub setExpanded:YES];
+        if ([open containsObject:key]) [card setExpanded:YES];
+    }
+}
+
+// Start/Stop, each card's state, and each online logbook's sub-card and line.
+- (void)fillSyncStatus {
+    if (!_syncView) return;
+    bool running = monitor::running();
+    _syncStart.title = running ? T(@"Stop Sync") : T(@"Start Sync");
+    _syncAuto.state = adifhost::setting("monitorAutoStart") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
+    _syncState.stringValue = running ? T(@"Running: listening to your applications. Stop ends the session: what waits for \"At the end of a session\" is sent.")
+                                     : T(@"Stopped: not listening. QSOs already taken in are still sent as their timing says.");
+    std::vector<syncengine::Status> status = syncengine::status();
+    for (const adif::sync::Pipeline &p : syncengine::pipelines()) {
+        NSString *key = [@"sync." stringByAppendingString:ADIFString(p.id)];
+        ADIFSourceCard *card = _syncCardsByKey[key];
+        if (!card) continue;
+        bool hasLog = std::any_of(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "log" && !d.target.empty(); });
+        long long waiting = 0;
+        bool stopped = false;
+        std::string firstStop;
+        NSString *prefix = [@"settings.sync." stringByAppendingString:ADIFString(p.id)];
+        for (const syncengine::Status &st : status) {
+            if (st.pipeline != p.id) continue;
+            waiting += st.state == syncengine::State::Off ? 0 : st.waiting;
+            if (st.state == syncengine::State::Stopped && !stopped) stopped = true, firstStop = st.line;
+            if (NSTextField *line = (NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".status.%s", st.account.c_str()])) {
+                line.stringValue = ADIFString(st.line);
+                line.textColor = st.state == syncengine::State::Stopped ? NSColor.systemOrangeColor : theme::faint();
+            }
+            if (ADIFCapabilityPill *pill = (ADIFCapabilityPill *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".pill.%s", st.account.c_str()])) {
+                pill.state = st.state == syncengine::State::Off ? ADIFCapabilityOff : st.state == syncengine::State::Stopped ? ADIFCapabilityNeeds
+                             : st.sent > 0 ? ADIFCapabilityActive : ADIFCapabilityReady;
+                pill.toolTip = ADIFString(st.line);
+            }
+            if (ADIFSourceCard *sub = _syncCardsByKey[[key stringByAppendingFormat:@".to.%s", st.account.c_str()]]) {
+                sub.statePill.hidden = NO;
+                sub.statePill.stringValue = st.state == syncengine::State::Off ? T(@"Off") : st.state == syncengine::State::Stopped ? T(@"Needs attention")
+                                            : st.state == syncengine::State::Sending ? T(@"Sending") : st.waiting ? TP(@"{n} waiting", @"{n} waiting", st.waiting)
+                                            : st.sent ? TP(@"{n} sent", @"{n} sent", st.sent) : T(@"Ready");
+                sub.statePill.positive = st.state != syncengine::State::Off && st.state != syncengine::State::Stopped && st.sent > 0;
+                sub.statePill.failed = st.state == syncengine::State::Stopped;
+                sub.statePill.toolTip = ADIFString(st.line);
+            }
+        }
+        NSString *pill = !p.on ? T(@"Off") : !hasLog ? T(@"No log") : stopped ? T(@"Needs attention") : !running ? T(@"Ready")
+                         : waiting ? TP(@"{n} waiting", @"{n} waiting", waiting) : T(@"Running");
+        card.statePill.stringValue = pill;
+        card.statePill.positive = p.on && hasLog && !stopped && running;
+        card.statePill.failed = p.on && (!hasLog || stopped);
+        card.statePill.toolTip = !hasLog ? T(@"Choose the log its QSOs go into: it keeps the record of what was sent.")
+                                 : stopped ? ADIFString(firstStop) : !running ? T(@"Sync is stopped: Start Sync to take QSOs.") : nil;
+        if (ADIFSourceCard *logCard = _syncCardsByKey[[key stringByAppendingString:@".to.log"]]) {
+            logCard.statePill.hidden = NO;
+            logCard.statePill.stringValue = hasLog ? T(@"Always") : T(@"Choose");
+            logCard.statePill.failed = !hasLog;
+            logCard.statePill.positive = NO;
+        }
+    }
+    [self summarize];
+}
+
+- (void)syncStartStop:(id)sender {
+    if (monitor::running()) monitor::stop();
+    else monitor::start();
+    [self fillSyncStatus];
+}
+
+- (void)syncAutoChanged:(NSButton *)sender {
+    adifhost::setSetting("monitorAutoStart", sender.state == NSControlStateValueOn ? "1" : "0");
+}
+
+- (void)syncShowActivity:(id)sender {
+    monitor::cmdMonitor();
+}
+
+// Add: a Logs pipeline from every application that logs QSOs, with station fields and country data, into Sync Activity's
+// log when it has one. No online logbook is on: nothing is sent until you choose one.
+- (void)syncAdd:(id)sender {
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    adif::sync::Pipeline p;
+    p.id = adif::sync::newId(list);
+    p.name = list.empty() ? tr("Logs") : trf("Logs {n}", {{"n", std::to_string(list.size() + 1)}});
+    for (const adif::apps::Instance &i : applications::instances())
+        if (const adif::apps::App *a = adif::apps::find(i.app); a && (a->gives & adif::apps::kQsos)) p.sources.push_back(i.id);
+    p.steps = {"station", "country"};
+    std::string log = adifhost::setting("monitorTarget");
+    if (!log.empty()) {
+        adif::sync::Destination d;
+        d.kind = "log", d.target = log;
+        p.destinations.push_back(d);
+    }
+    list.push_back(p);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [_syncCardsByKey[[@"sync." stringByAppendingString:ADIFString(p.id)]] setExpanded:YES];
+    [self fillSyncStatus];
+}
+
+- (void)syncToggled:(NSSwitch *)sender {
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) { p.on = on; }];
+}
+
+- (void)syncRenamed:(NSTextField *)sender {
+    std::string name = ADIFStd([sender.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
+    std::string pid = syncIdOf(sender);
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid && p.name == name) return;
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) { p.name = name; }];
+}
+
+- (void)syncSourceToggled:(NSButton *)sender {
+    std::string instance = idPart(sender, 4);
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        auto it = std::find(p.sources.begin(), p.sources.end(), instance);
+        if (on && it == p.sources.end()) p.sources.push_back(instance);
+        if (!on && it != p.sources.end()) p.sources.erase(it);
+    }];
+}
+
+// A local log file it takes QSOs from: not one an application writes (its QSOs come through the application already).
+- (void)syncAddFile:(NSButton *)sender {
+    NSString *chosen = nil;
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_SOURCE")) chosen = @(test);
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = T(@"Choose a log: each QSO added to it from now on goes through this pipeline");
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        chosen = panel.URL.path;
+    }
+    std::string file = ADIFStd(chosen), src = "file:" + file;
+    for (const adif::apps::Instance &i : applications::instances())
+        if (i.path == file) {
+            _syncState.stringValue = TF(@"{file} is a file Sync Activity watches already (Applications): its QSOs come through that application.",
+                                        @{@"file" : chosen.lastPathComponent});
+            return;
+        }
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (std::find(p.sources.begin(), p.sources.end(), src) == p.sources.end()) p.sources.push_back(src);
+    }];
+}
+
+- (void)syncRemoveFile:(NSButton *)sender {
+    size_t n = (size_t)std::atoll(idPart(sender, 4).c_str());
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        size_t k = 0;
+        for (auto it = p.sources.begin(); it != p.sources.end(); ++it)
+            if (adif::sync::isFileSource(*it) && k++ == n) {
+                p.sources.erase(it);
+                break;
+            }
+    }];
+}
+
+- (void)syncAddStep:(NSPopUpButton *)sender {
+    NSString *kind = sender.selectedItem.representedObject;
+    if (!kind) return;
+    std::string k = ADIFStd(kind);
+    std::string pid = syncIdOf(sender);
+    size_t index = 0;
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        p.steps.push_back(k == "add" ? "add:=" : k == "remove" ? "remove:" : k);
+    }];
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid) index = p.steps.empty() ? 0 : p.steps.size() - 1;
+    [_syncCardsByKey[[NSString stringWithFormat:@"sync.%s.step.%zu", pid.c_str(), index]] setExpanded:YES];
+}
+
+- (void)syncMoveStep:(NSButton *)sender {
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    bool up = [sender.identifier hasSuffix:@".up"];
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (up && i > 0 && i < p.steps.size()) std::swap(p.steps[i], p.steps[i - 1]);
+        if (!up && i + 1 < p.steps.size()) std::swap(p.steps[i], p.steps[i + 1]);
+    }];
+}
+
+- (void)syncRemoveStep:(NSButton *)sender {
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (i < p.steps.size()) p.steps.erase(p.steps.begin() + (long)i);
+    }];
+}
+
+// An Add or Remove step's field, value or Replace: kept once it reads as a field name ("" until then: still to type).
+- (void)syncStepEdited:(NSControl *)sender {
+    std::string pid = syncIdOf(sender);
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    ADIFSourceCard *card = _syncCardsByKey[[NSString stringWithFormat:@"sync.%s.step.%zu", pid.c_str(), i]];
+    NSString *prefix = [NSString stringWithFormat:@"settings.sync.%s.step.%zu", pid.c_str(), i];
+    NSString *name = ((NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingString:@".name"])).stringValue ?: @"";
+    NSString *value = ((NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingString:@".value"])).stringValue ?: @"";
+    NSButton *replace = (NSButton *)viewWithIdentifier(card, [prefix stringByAppendingString:@".replace"]);
+    std::string field = ADIFStd([name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].uppercaseString), v = ADIFStd(value);
+    bool set = replace.state == NSControlStateValueOn;
+    std::string current;
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid && i < p.steps.size()) current = p.steps[i];
+    adif::sync::Step st = adif::sync::parseStep(current);
+    std::string text = st.kind == "remove" || current.rfind("remove:", 0) == 0 ? "remove:" + field : (set ? "set:" : "add:") + field + "=" + v;
+    if (text == current) return;
+    if (!field.empty() && adif::sync::parseStep(text).kind.empty()) {
+        card.statusLine.stringValue = T(@"A field's name is letters, digits and underscores (MY_RIG, APP_N1MM_ID).");
+        return;
+    }
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        if (i < p.steps.size()) p.steps[i] = text;
+    }];
+}
+
+- (void)syncSetLog:(NSString *)path for:(NSView *)sender {
+    std::string pid = syncIdOf(sender), file = ADIFStd(path);
+    // A file an application writes to can't also be where its QSOs go: they would come straight back.
+    for (const adif::apps::Instance &i : applications::instances())
+        if (i.path == file) {
+            _syncState.stringValue = TF(@"{file} is a file Sync Activity watches: QSOs added to it would come straight back. Choose another log.",
+                                        @{@"file" : path.lastPathComponent});
+            return;
+        }
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        auto log = std::find_if(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "log"; });
+        if (log != p.destinations.end()) log->target = file;
+        else {
+            adif::sync::Destination d;
+            d.kind = "log", d.target = file;
+            p.destinations.insert(p.destinations.begin(), d);
+        }
+    }];
+}
+
+- (void)syncChooseLog:(NSButton *)sender {
+    NSString *chosen = nil;
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_LOG")) chosen = @(test);
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = T(@"Choose the log this pipeline's QSOs go into");
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        chosen = panel.URL.path;
+    }
+    [self syncSetLog:chosen for:sender];
+}
+
+- (void)syncUseOpenLog:(NSButton *)sender {
+    std::string open = adifhost::path();
+    if (open.empty()) {
+        _syncState.stringValue = T(@"Save this document as an .adi file first.");
+        return;
+    }
+    [self syncSetLog:ADIFString(open) for:sender];
+}
+
+- (void)syncLogbookChosen:(NSPopUpButton *)sender {
+    NSInteger book = sender.selectedTag;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        p.destinations.erase(std::remove_if(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "logbook"; }),
+                             p.destinations.end());
+        if (book > 0) {
+            adif::sync::Destination d;
+            d.kind = "logbook", d.target = std::to_string((long long)book);
+            p.destinations.push_back(d);
+        }
+    }];
+}
+
+// An online logbook's destination, made when first needed (off, at its service's own timing), then changed.
+- (void)syncAccount:(NSControl *)sender change:(void (^)(adif::sync::Destination &d))change {
+    std::string acct = idPart(sender, 4);
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        auto it = std::find_if(p.destinations.begin(), p.destinations.end(), [&](const adif::sync::Destination &d) { return d.kind == "account" && d.target == acct; });
+        if (it == p.destinations.end()) {
+            adif::sync::Destination d;
+            d.kind = "account", d.target = acct, d.on = false;
+            d.schedule.timing = adif::sync::limitsFor(acct).defaultTiming;
+            p.destinations.push_back(d);
+            it = p.destinations.end() - 1;
+        }
+        change(*it);
+    }];
+}
+
+- (void)syncAccountToggled:(NSSwitch *)sender {
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.on = on; }];
+}
+
+- (void)syncTimingChosen:(NSPopUpButton *)sender {
+    adif::sync::Timing t = (adif::sync::Timing)sender.selectedTag;
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.schedule.timing = t; }];
+}
+
+- (void)syncHoldChanged:(NSTextField *)sender {
+    int minutes = std::max(0, sender.intValue);
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.schedule.holdMinutes = minutes; }];
+}
+
+- (void)syncSendNow:(NSButton *)sender {
+    std::string pid = syncIdOf(sender);
+    for (const syncengine::Status &st : syncengine::status())
+        if (st.pipeline == pid && st.state == syncengine::State::Stopped) syncengine::retry(pid, st.account);
+    syncengine::sendNow(pid, "");
+    [self fillSyncStatus];
+}
+
+- (void)syncRemove:(NSButton *)sender {
+    std::string pid = syncIdOf(sender);
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    auto it = std::find_if(list.begin(), list.end(), [&](const adif::sync::Pipeline &p) { return p.id == pid; });
+    if (it == list.end()) return;
+    long long waiting = 0;
+    for (const syncengine::Status &st : syncengine::status())
+        if (st.pipeline == pid) waiting += st.waiting;
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = TF(@"Remove the pipeline {name}?", @{@"name" : ADIFString(syncengine::pipelineName(*it))});
+        alert.informativeText = waiting ? TP(@"{n} QSO waits to be sent: it won't be. The QSOs stay in the log.",
+                                             @"{n} QSOs wait to be sent: they won't be. The QSOs stay in the log.", waiting)
+                                        : T(@"The QSOs it took in stay in the log.");
+        [alert addButtonWithTitle:T(@"Remove")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        alert.buttons[0].hasDestructiveAction = YES;
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    list.erase(it);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+}
+
+// ── Applications: the programs ADIF Lint hears, a card each, added from the ones it knows ──
+
+- (NSStackView *)applicationsSection {
+    NSView *help = explained(
+        @"Programs on this Mac that ADIF Lint listens to while Sync Activity runs: the QSOs they log go into the log it writes to, their "
+        @"radio can be the one New QSO follows, and WSJT-X's decodes show on the Map. Add each program, then set it up as its card says.",
+        @"Programs on the same port share it: WSJT-X and JTDX can both send to 2237, each message told apart by its sender. To let another "
+        @"program (GridTracker, JTAlert) hear WSJT-X too, give WSJT-X a multicast group and the same group here. ADIF Lint listens only on "
+        @"this Mac unless Accept from other computers is ticked, and it never sends anything to these programs; rigctld is only asked for "
+        @"the radio's frequency, mode and PTT. A program switched off keeps its settings.");
+    help.identifier = @"settings.applications.help";
+    _appCards = [NSMutableDictionary dictionary];
+    _appPills = [NSMutableDictionary dictionary];
+    _appFields = [NSMutableDictionary dictionary];
+    _appsCards = cardList(@"settings.applications.cards");
+    _appsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddApplication:)];
+    _appsAdd.identifier = @"settings.applications.add";
+    // Plain checkboxes, side by side: a wrapping one needs a width a row doesn't give it (its height follows its width).
+    _appsRemote = [NSButton checkboxWithTitle:T(@"Accept from other computers") target:self action:@selector(appsOptionChanged:)];
+    _appsRemote.identifier = @"settings.applications.remote";
+    _appsRemote.toolTip = T(@"Listen on every network address, not only this Mac's: for a program on another computer. Anyone on the network "
+                            @"could then send QSOs to the log.");
+    _appsFollow = [NSButton checkboxWithTitle:T(@"New QSO follows the radio") target:self action:@selector(appsOptionChanged:)];
+    _appsFollow.identifier = @"settings.applications.follow";
+    _appsFollow.toolTip = T(@"When the radio's frequency or mode changes, New QSO's FREQ, BAND, MODE and SUBMODE take the new ones. The radio is "
+                            @"rigctld's when it is on, else N1MM Logger+'s or MacLoggerDX's with New QSO follows its radio ticked.");
+    NSStackView *options = [NSStackView stackViewWithViews:@[ _appsRemote, _appsFollow ]];
+    options.spacing = 18;
+    if (!_appsObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _appsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFApplicationsChangedNotification object:nil queue:nil
+                                                                      usingBlock:^(NSNotification *) { [weakSelf fillAppsStatus]; }];
+        _appsRadioObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFRadioChangedNotification object:nil queue:nil
+                                                                           usingBlock:^(NSNotification *) { [weakSelf fillAppsStatus]; }];
+    }
+    _appsView = sectionGroup(N(@"Configured Applications"), @"macwindow.on.rectangle", @[ help, options, _appsCards ], @"settings.applications", NO,
+                             _appsAdd);
+    [self fillApps];
+    return _appsView;
+}
+
+// The card's key for an instance, and back.
+static NSString *appKey(const std::string &id) { return [@"app." stringByAppendingString:ADIFString(id)]; }
+
+// Where an instance listens or what it reads, for its card's subtitle.
+static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &a) {
+    using adif::apps::Protocol;
+    if (a.protocol == Protocol::FileWatch)
+        return i.path.empty() ? T(@"No file chosen") : ADIFString(i.path).lastPathComponent;
+    if (a.protocol == Protocol::Rigctld) return TF(@"rigctld at {address}", @{@"address" : ADIFString(i.address.empty() ? "127.0.0.1:4532" : i.address)});
+    int port = adif::apps::portOf(i, applications::testBase());
+    NSString *where = i.multicast.empty() ? [NSString stringWithFormat:@"%d", port] : [NSString stringWithFormat:@"%s:%d", i.multicast.c_str(), port];
+    return [NSString stringWithFormat:@"%s %@", adif::apps::protocolName(a.protocol), where];
+}
+
+- (void)fillApps {
+    _appsRemote.state = adifhost::setting("monitorRemote") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
+    _appsFollow.state = radio::follow() ? NSControlStateValueOn : NSControlStateValueOff;
+    [self rebuildAppCards];
+    [self fillAppsStatus];
+    [self summarize];
+}
+
+// The cards afresh, in the instances' order; a card that was open stays open.
+- (void)rebuildAppCards {
+    using adif::apps::Protocol;
+    NSMutableSet<NSString *> *open = [NSMutableSet set];
+    for (NSString *k in _appCards)
+        if (_appCards[k].expanded) [open addObject:k];
+    for (NSView *v in [_appsCards.arrangedSubviews copy]) [v removeFromSuperview];
+    [_appCards removeAllObjects];
+    [_appPills removeAllObjects];
+    [_appFields removeAllObjects];
+    const std::vector<adif::apps::Instance> &list = applications::instances();
+    if (list.empty()) {
+        NSTextField *none = wrapping(@"No applications yet: Add... lists the programs ADIF Lint can hear.", NSFont.smallSystemFontSize, theme::faint());
+        none.identifier = @"settings.applications.none";
+        [_appsCards addArrangedSubview:none];
+        [none.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;
+        return;
+    }
+    std::map<std::string, int> seen;
+    for (const adif::apps::Instance &i : list) {
+        const adif::apps::App *a = adif::apps::find(i.app);
+        if (!a) continue;
+        NSString *idStr = ADIFString(i.id), *key = appKey(i.id), *prefix = [@"settings.apps." stringByAppendingString:idStr];
+        int nth = ++seen[i.app];
+        NSString *title = nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name);
+        // Its pills: what it gives.
+        NSMutableArray<ADIFCapabilityPill *> *pills = [NSMutableArray array];
+        if (a->gives & adif::apps::kQsos) [pills addObject:sourcePill(N(@"QSOs"), @"tray.and.arrow.down", [prefix stringByAppendingString:@".qsos"])];
+        if (a->gives & adif::apps::kRadio) [pills addObject:sourcePill(N(@"Radio"), @"slider.horizontal.3", [prefix stringByAppendingString:@".radio"])];
+        if (a->gives & adif::apps::kDecodes) [pills addObject:sourcePill(N(@"Decodes"), @"waveform", [prefix stringByAppendingString:@".decodes"])];
+        if (a->gives & adif::apps::kSpots) [pills addObject:sourcePill(N(@"Spots"), @"dot.radiowaves.left.and.right", [prefix stringByAppendingString:@".spots"])];
+        _appPills[key] = pills;
+        NSSwitch *toggle = [self toggleWithAction:@selector(appToggled:)];
+        toggle.identifier = [prefix stringByAppendingString:@".switch"];
+        toggle.state = i.on ? NSControlStateValueOn : NSControlStateValueOff;
+        // Its fields.
+        NSMutableArray<NSView *> *body = [NSMutableArray array];
+        NSMutableDictionary<NSString *, NSControl *> *fields = [NSMutableDictionary dictionary];
+        auto text = ^(NSString *name, NSString *value, NSString *placeholder, NSString *tip) {
+            NSTextField *f = [NSTextField textFieldWithString:value];
+            f.placeholderString = placeholder;
+            f.toolTip = tip;
+            f.identifier = [NSString stringWithFormat:@"%@.%@", prefix, name];
+            fields[name] = f;
+            return f;
+        };
+        if (a->protocol != Protocol::FileWatch && a->protocol != Protocol::Rigctld) {
+            NSTextField *port = text(@"port", i.port > 0 ? [NSString stringWithFormat:@"%d", i.port] : @"", [NSString stringWithFormat:@"%d", a->port],
+                                     T(@"The port it sends to; empty is its usual one"));
+            [port.widthAnchor constraintEqualToConstant:80].active = YES;
+            [body addObject:field(colon(T(@"Port")), port)];
+        }
+        if (a->protocol == Protocol::WsjtxUdp)
+            [body addObject:field(colon(T(@"Multicast group")),
+                                  text(@"multicast", ADIFString(i.multicast), T(@"none: this Mac only"),
+                                       T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs hear it too; "
+                                         @"the same group as in its UDP Server setting")))];
+        if (a->protocol == Protocol::Rigctld)
+            [body addObject:field(colon(T(@"Address")), text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
+                                                            T(@"rigctld's host and port (4532 unless started with -t)")))];
+        if (a->protocol == Protocol::FileWatch) {
+            NSTextField *path = wrapping(i.path.empty() ? @"" : ADIFString(i.path).stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize,
+                                         NSColor.labelColor);
+            path.identifier = [prefix stringByAppendingString:@".path"];
+            NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(appChooseFile:)];
+            choose.identifier = [prefix stringByAppendingString:@".choose"];
+            NSStackView *row = [NSStackView stackViewWithViews:@[ path, choose ]];
+            row.spacing = 8;
+            [body addObject:field(colon(T(@"File")), row)];
+        }
+        if (a->protocol == Protocol::N1mmUdp || a->protocol == Protocol::MacLoggerUdp) {
+            NSButton *radio = [ADIFWrappingCheckbox boxWithTitle:@"New QSO follows its radio" target:nil action:nil];
+            radio.identifier = [prefix stringByAppendingString:@".followRadio"];
+            radio.state = i.radio ? NSControlStateValueOn : NSControlStateValueOff;
+            radio.toolTip = T(@"Its radio reports set New QSO's frequency and mode (Hamlib rigctld comes first when it is on)");
+            fields[@"radio"] = radio;
+            [body addObject:radio];
+        }
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        if (a->protocol != Protocol::FileWatch) {
+            NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(appSave:)];
+            save.identifier = [prefix stringByAppendingString:@".save"];
+            [buttons addView:save inGravity:NSStackViewGravityLeading];
+        }
+        NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(appRemove:)];
+        remove.identifier = [prefix stringByAppendingString:@".remove"];
+        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
+        [body addObject:buttons];
+        _appFields[idStr] = fields;
+        ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:appWhere(i, *a) symbol:@(a->symbol) toggle:toggle
+                                                             pills:pills about:T(@(a->summary)) details:T(@(a->setup)) body:body owner:self];
+        _appCards[key] = card;
+        [_appsCards addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;
+        if ([open containsObject:key]) [card setExpanded:YES];
+    }
+}
+
+// Each card's state pill and status line, and its pills: Hearing when a message came in the last minute; rigctld as
+// the radio says.
+- (void)fillAppsStatus {
+    using adif::apps::Protocol;
+    radio::Source radioFrom = radio::source();
+    for (const adif::apps::Instance &i : applications::instances()) {
+        ADIFSourceCard *card = _appCards[appKey(i.id)];
+        const adif::apps::App *a = adif::apps::find(i.app);
+        if (!card || !a) continue;
+        NSString *pill = nil, *tip = nil;
+        BOOL positive = NO, failed = NO;
+        std::string line;
+        if (a->protocol == Protocol::Rigctld) {
+            int sev = radio::statusSeverity();
+            bool asked = i.on && radioFrom == radio::kRigctld;
+            pill = !i.on ? T(@"Off") : !asked ? T(@"Ready") : sev == 2 ? T(@"Not answering") : sev == 1 ? T(@"Connecting") : T(@"Connected");
+            positive = asked && sev < 1, failed = asked && sev == 2;
+            line = asked ? radio::status() : i.on ? tr("Not asked: another radio is chosen.") : tr("Switched off.");
+        } else {
+            applications::Status st = applications::status(i.id);
+            switch (st.state) {
+                case applications::kOff: pill = T(@"Off"); break;
+                case applications::kStopped: pill = T(@"Ready"), tip = T(@"Sync Activity is stopped: press Start there to listen."); break;
+                case applications::kListening: pill = T(@"Listening"); break;
+                case applications::kHearing: pill = T(@"Hearing"), positive = YES; break;
+                case applications::kProblem: pill = T(@"Needs attention"), failed = YES; break;
+            }
+            if (!i.on) pill = T(@"Off"), positive = failed = NO;
+            line = st.line;
+            if (st.lastHeard > 0) {
+                long ago = (long)(CFAbsoluteTimeGetCurrent() - st.lastHeard);
+                line += (line.empty() ? "" : " ") + (ago < 60 ? trf("Last heard {n} s ago.", {{"n", std::to_string(std::max(0L, ago))}})
+                                                              : trf("Last heard {n} min ago.", {{"n", std::to_string(ago / 60)}}));
+            }
+        }
+        card.statePill.stringValue = pill;
+        card.statePill.positive = positive;
+        card.statePill.failed = failed;
+        card.statePill.toolTip = !i.on ? T(@"Switched off: switch it on to use it.") : tip;
+        card.statusLine.stringValue = ADIFString(line);
+        // Its pills: off with it; the radio's says Used for the radio when it is New QSO's.
+        bool isRadio = i.on && ((a->protocol == Protocol::Rigctld && radioFrom == radio::kRigctld) ||
+                                (i.app == "n1mm" && i.radio && radioFrom == radio::kN1mm) || (i.app == "maclogger" && i.radio && radioFrom == radio::kMacLogger));
+        for (ADIFCapabilityPill *p in _appPills[appKey(i.id)]) {
+            BOOL radioPill = [p.identifier hasSuffix:@".radio"];
+            p.title = radioPill && isRadio ? T(@"Used for the radio") : radioPill ? T(@"Radio") : p.title;
+            // A radio not chosen is simply not in use (grey), not something missing: following a program's radio is optional.
+            p.state = !i.on ? ADIFCapabilityOff : radioPill && isRadio ? ADIFCapabilityActive : radioPill && !i.radio && a->protocol != Protocol::Rigctld
+                                                                                                 ? ADIFCapabilityOff
+                                                                                                 : ADIFCapabilityReady;
+            p.toolTip = !i.on ? T(@"Off: switch it on to use it.")
+                        : radioPill && isRadio ? T(@"New QSO follows this radio (when New QSO follows the radio is ticked above).")
+                        : radioPill && a->protocol != Protocol::Rigctld && !i.radio ? T(@"Tick New QSO follows its radio in its card to use it.")
+                                                                                   : nil;
+        }
+    }
+}
+
+// The instance a card's control belongs to ("settings.apps.a1.save" -> "a1").
+static std::string appIdOf(NSView *v) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 4 ? ADIFStd(parts[2]) : std::string();
+}
+
+- (void)appToggled:(NSSwitch *)sender {
+    std::vector<adif::apps::Instance> list = applications::instances();
+    for (adif::apps::Instance &i : list)
+        if (i.id == appIdOf(sender)) i.on = sender.state == NSControlStateValueOn;
+    applications::setInstances(list);
+    [self fillAppsStatus];
+    [self summarize];
+}
+
+// Save in a card: its port, multicast group, address and radio choice, checked first.
+- (void)appSave:(NSButton *)sender {
+    std::string id = appIdOf(sender);
+    NSDictionary<NSString *, NSControl *> *f = _appFields[ADIFString(id)];
+    ADIFSourceCard *card = _appCards[appKey(id)];
+    std::vector<adif::apps::Instance> list = applications::instances();
+    for (adif::apps::Instance &i : list) {
+        if (i.id != id) continue;
+        adif::apps::Instance next = i;
+        auto value = ^(NSString *name) {
+            return ADIFStd([f[name].stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] ?: @"");
+        };
+        if (f[@"port"]) {
+            std::string p = value(@"port");
+            int n = p.empty() ? 0 : std::atoi(p.c_str());
+            if (!p.empty() && (n <= 0 || n > 65535 || p.find_first_not_of("0123456789") != std::string::npos)) {
+                card.statusLine.stringValue = T(@"A port is a number from 1 to 65535; empty is the program's usual one.");
+                return;
+            }
+            next.port = n;
+        }
+        if (f[@"multicast"]) next.multicast = value(@"multicast");
+        if (f[@"address"]) next.address = value(@"address");
+        if (f[@"radio"]) next.radio = ((NSButton *)f[@"radio"]).state == NSControlStateValueOn;
+        std::string problem = adif::apps::problem(next);
+        if (!problem.empty()) {
+            card.statusLine.stringValue = ADIFString(problem);
+            return;
+        }
+        if (next.radio)  // one program's radio at a time
+            for (adif::apps::Instance &o : list)
+                if (o.id != id) o.radio = false;
+        i = next;
+    }
+    applications::setInstances(list);
+    [self fillApps];
+}
+
+- (void)appRemove:(NSButton *)sender {
+    std::string id = appIdOf(sender);
+    std::vector<adif::apps::Instance> list = applications::instances();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const adif::apps::Instance &i) { return i.id == id; }), list.end());
+    applications::setInstances(list);
+    [self fillApps];
+}
+
+// A file to watch, chosen (the tests name it in ADIFLINT_TEST_WATCH).
+static std::string chooseWatchedFile() {
+    if (const char *test = getenv("ADIFLINT_TEST_WATCH")) return test;
+    NSOpenPanel *p = [NSOpenPanel openPanel];
+    p.message = T(@"Choose a log file another program adds QSOs to");
+    p.canChooseFiles = YES;
+    p.canChooseDirectories = NO;
+    p.allowsMultipleSelection = NO;
+    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
+    return ADIFStd(p.URL.path);
+}
+
+- (void)appChooseFile:(NSButton *)sender {
+    std::string id = appIdOf(sender), path = chooseWatchedFile();
+    if (path.empty()) return;
+    if (path == adifhost::setting("monitorTarget")) {
+        _appCards[appKey(id)].statusLine.stringValue = T(@"That is the log Sync Activity writes QSOs into; it can't also be watched. Choose another file.");
+        return;
+    }
+    std::vector<adif::apps::Instance> list = applications::instances();
+    for (adif::apps::Instance &i : list)
+        if (i.id == id) i.path = path;
+    applications::setInstances(list);
+    [self fillApps];
+}
+
+- (void)appsOptionChanged:(id)sender {
+    if (sender == _appsRemote) {
+        adifhost::setSetting("monitorRemote", _appsRemote.state == NSControlStateValueOn ? "1" : "0");
+        monitor::applicationsChanged();
+    }
+    if (sender == _appsFollow) radio::setFollow(_appsFollow.state == NSControlStateValueOn);
+}
+
+// Dragged into a new order: the applications take it.
+- (void)appCardsReordered {
+    std::vector<adif::apps::Instance> list = applications::instances(), ordered;
+    for (NSView *v in _appsCards.arrangedSubviews) {
+        if (![v isKindOfClass:ADIFSourceCard.class]) continue;
+        std::string id = ADIFStd([((ADIFSourceCard *)v).key substringFromIndex:4]);
+        for (const adif::apps::Instance &i : list)
+            if (i.id == id) ordered.push_back(i);
+    }
+    if (ordered.size() == list.size()) applications::setInstances(ordered);
+}
+
+// ── Add Application: the programs ADIF Lint can hear, by kind ──
+
+- (void)showAddApplication:(id)sender {
+    if (_appsAddSheet) {
+        [_appsAddSheet makeKeyAndOrderFront:nil];
+        return;
+    }
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 580, 600)
+                                                  styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered
+                                                      defer:NO];
+    sheet.title = T(@"Add Application");
+    sheet.identifier = @"settings.applications.add.window";
+    sheet.releasedWhenClosed = NO;
+    _appsAddSheet = sheet;
+    NSTextField *title = [NSTextField labelWithString:T(@"Add Application")];
+    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    NSTextField *intro = wrapping(@"Choose a program ADIF Lint should listen to. Its card then says how to set the program up to send here.",
+                                  NSFont.smallSystemFontSize, theme::faint());
+    NSStackView *choices = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    choices.orientation = NSUserInterfaceLayoutOrientationVertical;
+    choices.alignment = NSLayoutAttributeLeading;
+    choices.spacing = 8;
+    choices.identifier = @"settings.applications.add.list";
+    __weak ADIFSettingsPanel *weakSelf = self;
+    std::string group;
+    for (const adif::apps::App &a : adif::apps::catalog()) {
+        if (group != a.group) {
+            group = a.group;
+            NSTextField *heading = [NSTextField labelWithString:T(@(adif::apps::groupTitle(group)))];
+            heading.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
+            heading.textColor = theme::faint();
+            [choices addArrangedSubview:heading];
+        }
+        ADIFChoiceCard *card = [[ADIFChoiceCard alloc] initWithFrame:NSZeroRect];
+        card.translatesAutoresizingMaskIntoConstraints = NO;
+        card.identifier = [@"apps.add." stringByAppendingString:@(a.id)];
+        card.accessibilityLabel = @(a.name);
+        std::string appId = a.id;
+        card.onPress = ^{ [weakSelf addApplication:appId]; };
+        NSImageView *icon = [NSImageView imageViewWithImage:settingsGlyph(@(a.symbol), NSColor.labelColor, 20)];
+        [icon.widthAnchor constraintEqualToConstant:28].active = YES;
+        NSTextField *t = [NSTextField labelWithString:@(a.name)];
+        t.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+        NSString *how = a.port > 0 ? [NSString stringWithFormat:@"%@ (%s %d)", T(@(a.summary)), adif::apps::protocolName(a.protocol), a.port] : T(@(a.summary));
+        NSTextField *l = wrapping(how, NSFont.smallSystemFontSize, theme::faint());
+        NSStackView *text = [NSStackView stackViewWithViews:@[ t, l ]];
+        text.orientation = NSUserInterfaceLayoutOrientationVertical;
+        text.alignment = NSLayoutAttributeLeading;
+        text.spacing = 2;
+        NSImageView *chevron = [NSImageView imageViewWithImage:settingsGlyph(@"chevron.right", theme::faint(), 12)];
+        NSStackView *row = [NSStackView stackViewWithViews:@[ icon, text, chevron ]];
+        row.alignment = NSLayoutAttributeCenterY;
+        row.spacing = 12;
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:row];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.topAnchor constraintEqualToAnchor:card.topAnchor constant:10], [row.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+            [row.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
+            [row.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14]
+        ]];
+        [choices addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:choices.widthAnchor].active = YES;
+    }
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    ADIFSettingsDocument *document = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
+    document.translatesAutoresizingMaskIntoConstraints = NO;
+    choices.translatesAutoresizingMaskIntoConstraints = NO;
+    [document addSubview:choices];
+    scroll.documentView = document;
+    NSClipView *clip = scroll.contentView;
+    [NSLayoutConstraint activateConstraints:@[
+        [document.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor], [document.topAnchor constraintEqualToAnchor:clip.topAnchor],
+        [document.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
+        [choices.topAnchor constraintEqualToAnchor:document.topAnchor constant:4],
+        [choices.leadingAnchor constraintEqualToAnchor:document.leadingAnchor constant:4],
+        [choices.trailingAnchor constraintEqualToAnchor:document.trailingAnchor constant:-4],
+        [document.bottomAnchor constraintEqualToAnchor:choices.bottomAnchor constant:4],
+    ]];
+    NSButton *cancel = [NSButton buttonWithTitle:T(@"Cancel") target:self action:@selector(closeAddApplication:)];
+    cancel.keyEquivalent = @"\e";
+    cancel.identifier = @"settings.applications.add.cancel";
+    NSView *content = sheet.contentView;
+    for (NSView *v in @[ title, intro, scroll, cancel ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [content addSubview:v];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:20], [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:22],
+        [intro.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:4], [intro.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [intro.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-22],
+        [scroll.topAnchor constraintEqualToAnchor:intro.bottomAnchor constant:12], [scroll.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [scroll.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [cancel.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:12], [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
+        [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
+    ]];
+    theme::host(sheet);
+    NSWindow *parent = self.view.window;
+    if (parent) [parent beginSheet:sheet completionHandler:nil];
+    else {
+        [sheet center];
+        [sheet makeKeyAndOrderFront:nil];
+    }
+}
+
+- (void)closeAddApplication:(id)sender {
+    NSWindow *sheet = _appsAddSheet;
+    _appsAddSheet = nil;
+    if (!sheet) return;
+    if (sheet.sheetParent) [sheet.sheetParent endSheet:sheet];
+    [sheet orderOut:nil];
+}
+
+// A program chosen in the sheet: added at the end with its defaults (a file chosen first), its card opened.
+- (void)addApplication:(const std::string &)appId {
+    const adif::apps::App *a = adif::apps::find(appId);
+    if (!a) return;
+    std::vector<adif::apps::Instance> list = applications::instances();
+    adif::apps::Instance i = adif::apps::make(*a, list);
+    if (appId == "wsjtx-log") i.path = applications::wsjtxLogPath();
+    if (appId == "adif-file") {
+        i.path = chooseWatchedFile();
+        if (i.path.empty()) return;
+    }
+    // A second rigctld or radio-giving program doesn't take the radio from the first.
+    list.push_back(i);
+    applications::setInstances(list);
+    [self closeAddApplication:nil];
+    [self fillApps];
+    ADIFSourceCard *card = _appCards[appKey(i.id)];
+    [card setExpanded:YES];
+    [card scrollRectToVisible:card.bounds];
 }
 
 // ── Add a spot source: a sheet of the sources that can be added; a node's form in it ──
@@ -3508,8 +5635,7 @@ static NSStackView *cardList(NSString *identifier) {
         [_spotsAddSheet makeKeyAndOrderFront:nil];
         return;
     }
-    [self showSpotsPage:nil];
-    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 560, 500)
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 560, 520)
                                                   styleMask:NSWindowStyleMaskTitled
                                                     backing:NSBackingStoreBuffered
                                                       defer:NO];
@@ -3559,7 +5685,8 @@ static NSStackView *cardList(NSString *identifier) {
         [card.widthAnchor constraintEqualToAnchor:choices.widthAnchor].active = YES;
     };
     choice(@"spots.add.cluster", @"network", T(@"DX Cluster Node"),
-           T(@"A DX cluster node by telnet, logged in with your callsign: spots from it, and New QSO's spots posted to it. Add as many as you like."),
+           T(@"A DX cluster node by telnet, logged in with your callsign: the spots its users and the linked nodes post, skimmer (RBN) spots "
+             @"if you turn them on there, and the spots you post. Add as many as you like."),
            ^{ [weakSelf showAddNodeForm]; });
     if (!spotfeeds::config().clubsotaShown)
         choice(@"spots.add.clubsota", @"leaf", @"ClubsOTA",
@@ -3588,8 +5715,12 @@ static NSStackView *cardList(NSString *identifier) {
     NSTextField *formTitle = [NSTextField labelWithString:T(@"Add DX Cluster Node")];
     formTitle.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
     NSTextField *formIntro = wrapping(@"Choose a node from the list (NG3K's and DXCluster.info's, with each node's own notes) or type one, as host:port. "
-                                      @"It logs in with your callsign; a node that asks for a password isn't used.",
+                                      @"It logs in with your callsign; a node that asks for a password isn't used. For skimmer (RBN) spots, "
+                                      @"choose a node that relays them and turn them on with its command (Insert Command).",
                                       NSFont.smallSystemFontSize, theme::faint());
+    _spotsAddPost = [ADIFWrappingCheckbox boxWithTitle:@"New QSO may post my spots to this node" target:nil action:nil];
+    _spotsAddPost.identifier = @"settings.spots.add.post";
+    _spotsAddPost.state = NSControlStateValueOn;
     NSButton *back = [NSButton buttonWithTitle:T(@"Back") target:self action:@selector(addSpotSourceBack:)];
     back.identifier = @"settings.spots.add.back";
     NSButton *add = [NSButton buttonWithTitle:T(@"Add Node") target:self action:@selector(addSpotNode:)];
@@ -3601,16 +5732,19 @@ static NSStackView *cardList(NSString *identifier) {
     [gap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *formButtons = [NSStackView stackViewWithViews:@[ gap, back, add ]];
     formButtons.spacing = 8;
-    NSStackView *form = [NSStackView stackViewWithViews:@[ formTitle, formIntro, _spotsAddForm.view, _spotsAddProblem, formButtons ]];
+    NSStackView *form = [NSStackView stackViewWithViews:@[ formTitle, formIntro, _spotsAddForm.view, _spotsAddPost, _spotsAddProblem, formButtons ]];
     form.orientation = NSUserInterfaceLayoutOrientationVertical;
     form.alignment = NSLayoutAttributeLeading;
     form.spacing = 10;
     form.detachesHiddenViews = YES;
     form.identifier = @"settings.spots.add.form";
-    for (NSView *v in @[ formIntro, _spotsAddForm.view, _spotsAddProblem, formButtons ]) [v.widthAnchor constraintEqualToAnchor:form.widthAnchor].active = YES;
+    for (NSView *v in @[ formIntro, _spotsAddForm.view, _spotsAddPost, _spotsAddProblem, formButtons ])
+        [v.widthAnchor constraintEqualToAnchor:form.widthAnchor].active = YES;
     form.hidden = YES;
     _spotsAddChooser = chooser;
     _spotsAddFormView = form;
+    // A node from the list that takes spots only with a password or a registration: its box goes off.
+    _spotsAddForm.onNodeChosen = ^(bool takesSpots) { [weakSelf addPostBox].state = takesSpots ? NSControlStateValueOn : NSControlStateValueOff; };
     for (NSView *v in @[ chooser, form, cancel ]) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [content addSubview:v];
@@ -3634,9 +5768,14 @@ static NSStackView *cardList(NSString *identifier) {
     }
 }
 
+- (NSButton *)addPostBox {
+    return _spotsAddPost;
+}
+
 - (void)showAddNodeForm {
     spotfeeds::ClusterNode blank;
     [_spotsAddForm load:blank];
+    _spotsAddPost.state = NSControlStateValueOn;
     _spotsAddProblem.stringValue = @"";
     _spotsAddChooser.hidden = YES;
     _spotsAddFormView.hidden = NO;
@@ -3657,6 +5796,7 @@ static NSStackView *cardList(NSString *identifier) {
     spotfeeds::Config c = spotfeeds::config();
     n.id = spotfeeds::newClusterId(c);
     n.on = true;
+    n.post = _spotsAddPost.state == NSControlStateValueOn;
     c.clusters.push_back(n);
     spotfeeds::setConfig(c);
     [self closeAddSpotSource:nil];
@@ -3737,6 +5877,18 @@ static NSStackView *cardList(NSString *identifier) {
                            : sources.count <= 2 ? [sources componentsJoinedByString:@", "]
                                                 : TP(@"{n} source on", @"{n} sources on", (long long)sources.count));
     [self markGroup:@"settings.spots" positive:sources.count > 0];
+    {
+        const std::vector<adif::apps::Instance> &apps = applications::instances();
+        size_t appsOn = (size_t)std::count_if(apps.begin(), apps.end(), [](const adif::apps::Instance &i) { return i.on; });
+        say(@"settings.applications", apps.empty() ? T(@"none added") : TP(@"{n} application", @"{n} applications", (long long)apps.size()));
+        NSUInteger books = _dbBookCards.count;
+        say(@"settings.database", books ? TP(@"{n} logbook", @"{n} logbooks", (long long)books) : T(@"none yet"));
+        std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
+        size_t pipesOn = (size_t)std::count_if(pipes.begin(), pipes.end(), [](const adif::sync::Pipeline &p) { return p.on; });
+        say(@"settings.sync", pipes.empty() ? T(@"none yet") : TP(@"{n} pipeline", @"{n} pipelines", (long long)pipes.size()));
+        [self markGroup:@"settings.sync" positive:pipesOn > 0 && monitor::running()];
+        [self markGroup:@"settings.applications" positive:appsOn > 0];
+    }
     // The accounts: how many are set up; each card's pills follow its store and the order.
     std::vector<ai::Account> accounts = integrations::listed(Scope::Account);
     BOOL anyOn = NO;
@@ -3860,6 +6012,18 @@ static NSStackView *cardList(NSString *identifier) {
         [self focusSetting:_spotsView];
         return;
     }
+    if (source == -5) {  // applications
+        [self openGroup:@"settings.applications"];
+        [self focusSetting:_appsView];
+        return;
+    }
+    if (source == -6) {  // Sync
+        [self openGroup:@"settings.sync"];
+        [self rebuildSyncCards];
+        [self fillSyncStatus];
+        [self focusSetting:_syncView];
+        return;
+    }
     const Integration *in = source >= 0 ? integrations::forLegacySource((int)source) : nullptr;
     if (in) [self showIntegration:ADIFString(in->id)];
 }
@@ -3944,19 +6108,24 @@ static NSStackView *cardList(NSString *identifier) {
 // the heading's menu's, and VoiceOver's actions.
 @interface ADIFAccountGrip : NSImageView
 @property(nonatomic, weak) ADIFAccountCard *card;
+@property(nonatomic, copy) void (^onMove)(NSInteger steps);  // another kind of card's move (a spot source's)
 @end
 @implementation ADIFAccountGrip
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
 }
+- (void)moveBy:(NSInteger)steps {
+    if (self.onMove) self.onMove(steps);
+    else [self.card.owner accountCard:self.card movedBy:steps];
+}
 - (void)moveUp:(id)sender {
-    [self.card.owner accountCard:self.card movedBy:-1];
+    [self moveBy:-1];
 }
 - (void)moveDown:(id)sender {
-    [self.card.owner accountCard:self.card movedBy:1];
+    [self moveBy:1];
 }
 - (void)moveToTop:(id)sender {
-    [self.card.owner accountCard:self.card movedBy:-1000];
+    [self moveBy:-1000];
 }
 - (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
     __weak ADIFAccountGrip *grip = self;
@@ -4088,7 +6257,7 @@ static void setChevron(NSButton *chevron, BOOL expanded) {
     _capabilityRow.identifier = @"account.capabilities";
     _statePill = [ADIFStatusPill pill];
     _toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
-    _toggle.controlSize = NSControlSizeSmall;  // a medium toggle, as the other cards' toggles are
+    _toggle.controlSize = NSControlSizeMini;  // a card's switch: small, in proportion to its heading, as every card's is
     _toggle.target = self;
     _toggle.action = @selector(toggled:);
     _chevron = chevronButton(self, @selector(toggleExpanded:));
@@ -4436,6 +6605,209 @@ static void setChevron(NSButton *chevron, BOOL expanded) {
 
 @end
 
+// ── A spot source's card ──
+
+@implementation ADIFSourceCard {
+    ADIFAccountHeader *_header;
+    ADIFAccountGrip *_grip;
+    NSButton *_chevron;
+    NSStackView *_root, *_body;
+    BOOL _expanded;
+}
+
+- (instancetype)initWithKey:(NSString *)key
+                      title:(NSString *)title
+                   subtitle:(NSString *)subtitle
+                     symbol:(NSString *)symbol
+                     toggle:(NSSwitch *)toggle
+                      pills:(NSArray<ADIFCapabilityPill *> *)pills
+                      about:(NSString *)about
+                    details:(NSString *)details
+                       body:(NSArray<NSView *> *)bodyViews
+                      owner:(ADIFSettingsPanel *)owner {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _key = [key copy];
+    _toggle = toggle;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    // Its views' identifiers: an application's under settings.apps (its page), a spot source's under settings.spots.
+    NSString *base = [key hasPrefix:@"app."] ? @"settings.apps." : [key hasPrefix:@"db."] ? @"settings.db." : [key hasPrefix:@"sync."] ? @"settings.sync."
+                                                                                                                                  : @"settings.spots.";
+    self.identifier = [base stringByAppendingFormat:@"card.%@", key];
+    __weak ADIFSourceCard *card = self;
+    __weak ADIFSettingsPanel *panel = owner;
+
+    _grip = [[ADIFAccountGrip alloc] initWithFrame:NSZeroRect];
+    _grip.onMove = ^(NSInteger steps) { [panel moveCard:card by:steps]; };
+    _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
+    _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
+    _grip.contentTintColor = theme::faint();
+    _grip.toolTip = T(@"Drag to set the order");
+    _grip.accessibilityLabel = T(@"Drag to set the order");
+    [_grip.widthAnchor constraintEqualToConstant:12].active = YES;
+    NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
+    icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular];
+    icon.contentTintColor = theme::faint();
+    [icon.widthAnchor constraintEqualToConstant:22].active = YES;
+    NSTextField *titleLabel = [NSTextField labelWithString:title];
+    titleLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+    titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    titleLabel.identifier = @"source.title";
+    NSTextField *subtitleLabel = [NSTextField labelWithString:subtitle ?: @""];
+    subtitleLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    subtitleLabel.textColor = theme::faint();
+    subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    subtitleLabel.hidden = subtitle.length == 0;
+    NSStackView *titles = [NSStackView stackViewWithViews:@[ titleLabel, subtitleLabel ]];
+    titles.orientation = NSUserInterfaceLayoutOrientationVertical;
+    titles.alignment = NSLayoutAttributeLeading;
+    titles.spacing = 1;
+    titles.detachesHiddenViews = YES;
+    [titles setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _statePill = [ADIFStatusPill pill];
+    _statePill.identifier = [base stringByAppendingFormat:@"state.%@", key];
+    toggle.controlSize = NSControlSizeMini;  // in proportion to the heading, as an account card's switch is
+    toggle.accessibilityLabel = title;
+    _chevron = chevronButton(self, @selector(toggleExpanded:));
+    _chevron.identifier = [base stringByAppendingFormat:@"chevron.%@", key];
+
+    _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
+    _header.translatesAutoresizingMaskIntoConstraints = NO;
+    _header.grip = _grip;
+    _header.onClick = ^{ [card toggleExpanded:nil]; };
+    _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
+    _header.onDragBegin = ^(NSPoint windowPoint) {
+        ADIFSourceCard *c = card;
+        NSStackView *list = [panel listForCard:c];
+        [panel beginDragOf:c at:[list convertPoint:windowPoint fromView:nil]];
+    };
+    _header.onDragMove = ^(NSEvent *event) {
+        ADIFSourceCard *c = card;
+        NSStackView *list = [panel listForCard:c];
+        [panel dragOf:c to:[list convertPoint:event.locationInWindow fromView:nil] event:event];
+    };
+    _header.onDragEnd = ^{ [panel endDragOf:card]; };
+    NSStackView *head = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    head.translatesAutoresizingMaskIntoConstraints = NO;
+    head.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    head.alignment = NSLayoutAttributeCenterY;
+    head.spacing = 8;
+    head.detachesHiddenViews = YES;
+    [head addView:_grip inGravity:NSStackViewGravityLeading];
+    [head addView:icon inGravity:NSStackViewGravityLeading];
+    [head addView:titles inGravity:NSStackViewGravityLeading];
+    [head addView:_statePill inGravity:NSStackViewGravityTrailing];
+    if (toggle) [head addView:toggle inGravity:NSStackViewGravityTrailing];
+    [head addView:_chevron inGravity:NSStackViewGravityTrailing];
+    _grip.hidden = [key hasPrefix:@"db."] || [key hasPrefix:@"sync."];  // the database's and Sync's cards keep their own order
+    ADIFWrapRow *pillRow = [ADIFWrapRow rowWithViews:pills ?: @[]];
+    pillRow.spacing = 5;
+    pillRow.translatesAutoresizingMaskIntoConstraints = NO;
+    pillRow.identifier = [base stringByAppendingFormat:@"capabilities.%@", key];
+    [_header addSubview:head];
+    [_header addSubview:pillRow];
+    [NSLayoutConstraint activateConstraints:@[
+        [head.topAnchor constraintEqualToAnchor:_header.topAnchor], [head.leadingAnchor constraintEqualToAnchor:_header.leadingAnchor],
+        [head.trailingAnchor constraintEqualToAnchor:_header.trailingAnchor],
+        [pillRow.topAnchor constraintEqualToAnchor:head.bottomAnchor constant:6],
+        [pillRow.leadingAnchor constraintEqualToAnchor:titles.leadingAnchor],
+        [pillRow.trailingAnchor constraintEqualToAnchor:_header.trailingAnchor],
+        [pillRow.bottomAnchor constraintEqualToAnchor:_header.bottomAnchor],
+    ]];
+
+    // Opened: what it is and what it does, in plain words (the i for more), its settings, and what it is doing now.
+    NSTextField *aboutLabel = [NSTextField wrappingLabelWithString:about ?: @""];
+    aboutLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    aboutLabel.textColor = theme::faint();
+    [aboutLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSView *aboutView = details.length ? explainedLabel(aboutLabel, details) : aboutLabel;
+    _statusLine = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _statusLine.identifier = [base stringByAppendingFormat:@"status.%@", key];
+    _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _body.translatesAutoresizingMaskIntoConstraints = NO;
+    _body.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _body.alignment = NSLayoutAttributeLeading;
+    _body.spacing = 10;
+    _body.detachesHiddenViews = YES;
+    _body.identifier = [base stringByAppendingFormat:@"body.%@", key];
+    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:aboutView];
+    [parts addObjectsFromArray:bodyViews ?: @[]];
+    [parts addObject:_statusLine];
+    for (NSView *part in parts) {
+        // A push button keeps its own size; the rest fill the card.
+        bool push = [part isKindOfClass:NSButton.class] && ![part isKindOfClass:ADIFWrappingCheckbox.class] && ![part isKindOfClass:NSPopUpButton.class];
+        NSView *v = push ? [ADIFWrapRow rowWithViews:@[ part ]] : part;
+        [_body addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:_body.widthAnchor].active = YES;
+    }
+
+    _root = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _root.translatesAutoresizingMaskIntoConstraints = NO;
+    _root.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _root.alignment = NSLayoutAttributeLeading;
+    _root.spacing = 12;
+    _root.detachesHiddenViews = YES;
+    [_root addArrangedSubview:_header];
+    [_root addArrangedSubview:_body];
+    [_header.widthAnchor constraintEqualToAnchor:_root.widthAnchor].active = YES;
+    [_body.widthAnchor constraintEqualToAnchor:_root.widthAnchor].active = YES;
+    [self addSubview:_root];
+    [NSLayoutConstraint activateConstraints:@[
+        [_root.topAnchor constraintEqualToAnchor:self.topAnchor constant:12],
+        [_root.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-12],
+        [_root.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+        [_root.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+    ]];
+    [self setExpanded:NO];
+    return self;
+}
+
+- (BOOL)expanded {
+    return _expanded;
+}
+
+- (void)setExpanded:(BOOL)expanded {
+    _expanded = expanded;
+    _body.hidden = !expanded;
+    setChevron(_chevron, expanded);
+}
+
+- (void)toggleExpanded:(id)sender {
+    [self setExpanded:!_expanded];
+}
+
+- (NSMenu *)moveMenu {
+    NSMenu *menu = [[NSMenu alloc] init];
+    [[menu addItemWithTitle:T(@"Move Up") action:@selector(moveUp:) keyEquivalent:@""] setTarget:_grip];
+    [[menu addItemWithTitle:T(@"Move Down") action:@selector(moveDown:) keyEquivalent:@""] setTarget:_grip];
+    [[menu addItemWithTitle:T(@"Move to Top") action:@selector(moveToTop:) keyEquivalent:@""] setTarget:_grip];
+    return menu;
+}
+
+// While dragged, its place in the list: a gap with a dashed edge, as an account card's (see there).
+- (void)setPlaceholder:(BOOL)placeholder {
+    _placeholder = placeholder;
+    _root.alphaValue = placeholder ? 0 : 1;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    if (!self.placeholder) {
+        [super drawRect:dirtyRect];
+        return;
+    }
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1, 1) xRadius:10 yRadius:10];
+    [[NSColor.controlAccentColor colorWithAlphaComponent:0.08] setFill];
+    [path fill];
+    CGFloat dash[] = {5, 4};
+    [path setLineDash:dash count:2 phase:0];
+    path.lineWidth = 1.5;
+    [[NSColor.controlAccentColor colorWithAlphaComponent:0.6] setStroke];
+    [path stroke];
+}
+
+@end
+
 // ── A station profile's card ──
 
 // The station fields' names and hints, in adif::kProfileFields' order.
@@ -4463,7 +6835,7 @@ static std::string trimmedStd(NSString *s) {
     NSPopUpButton *_certificate;                       // TQSL's certificates; the profile's chosen
     NSButton *_passphrase;                             // Enter Passphrase... or Forget Passphrase, for the one chosen
     std::vector<adif::TqslCertificate> _certificates;  // in the popup's order, after The Station Location's own
-    ADIFStatusPill *_newQsoPill, *_lotwPill;
+    ADIFStatusPill *_newQsoPill, *_lotwPill, *_defaultPill;
     NSStackView *_body;
     NSView *_factsHeading;
     NSTextField *_name;
@@ -4471,7 +6843,7 @@ static std::string trimmedStd(NSString *s) {
     NSComboBox *_tqslLocation;
     NSMutableArray<NSPopUpButton *> *_linkPopups;
     std::vector<std::string> _linkIntegrations;
-    NSButton *_save, *_revert, *_use, *_duplicate, *_remove;
+    NSButton *_save, *_revert, *_use, *_makeDefault, *_duplicate, *_remove;
 }
 
 - (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFSettingsPanel *)owner {
@@ -4525,10 +6897,14 @@ static std::string trimmedStd(NSString *s) {
     _lotwPill.stringValue = @"LoTW";
     _lotwPill.identifier = @"profile.lotw";
     _newQsoPill = [ADIFStatusPill pill];
-    _newQsoPill.stringValue = T(@"New QSO");
+    _newQsoPill.stringValue = T(@"Active");
     _newQsoPill.positive = YES;
-    _newQsoPill.toolTip = T(@"New QSO writes this profile's fields into each QSO.");
+    _newQsoPill.toolTip = T(@"In use now: New QSO writes this profile's fields into each QSO, and Sync's Station fields step uses it.");
     _newQsoPill.identifier = @"profile.newqso";
+    _defaultPill = [ADIFStatusPill pill];
+    _defaultPill.stringValue = T(@"Default");
+    _defaultPill.toolTip = T(@"The default profile: the one in use each time Nextpad++ starts.");
+    _defaultPill.identifier = @"profile.default";
     _chevron = chevronButton(self, @selector(toggleExpanded:));
     _chevron.identifier = @"profile.chevron";
     _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
@@ -4544,6 +6920,7 @@ static std::string trimmedStd(NSString *s) {
     [head addView:icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
     [head addView:_lotwPill inGravity:NSStackViewGravityTrailing];
+    [head addView:_defaultPill inGravity:NSStackViewGravityTrailing];
     [head addView:_newQsoPill inGravity:NSStackViewGravityTrailing];
     [head addView:_chevron inGravity:NSStackViewGravityTrailing];
     [_header addSubview:head];
@@ -4629,7 +7006,12 @@ static std::string trimmedStd(NSString *s) {
     [parts addObject:_status];
     _save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(saveTapped:)];
     _revert = [NSButton buttonWithTitle:T(@"Revert") target:self action:@selector(revertTapped:)];
-    _use = [NSButton buttonWithTitle:T(@"Use for New QSO") target:self action:@selector(useTapped:)];
+    _use = [NSButton buttonWithTitle:T(@"Activate") target:self action:@selector(useTapped:)];
+    _use.identifier = @"profile.activate";
+    _use.toolTip = T(@"Use this profile now: New QSO and Sync write its station fields");
+    _makeDefault = [NSButton buttonWithTitle:T(@"Default") target:self action:@selector(defaultTapped:)];
+    _makeDefault.identifier = @"profile.makedefault";
+    _makeDefault.toolTip = T(@"Make this the default profile: the one in use each time Nextpad++ starts");
     _duplicate = [NSButton buttonWithTitle:T(@"Duplicate") target:self action:@selector(duplicateTapped:)];
     _remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(removeTapped:)];
     NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
@@ -4637,7 +7019,7 @@ static std::string trimmedStd(NSString *s) {
     footer.alignment = NSLayoutAttributeCenterY;
     footer.spacing = 8;
     footer.detachesHiddenViews = YES;
-    for (NSButton *b in @[ _save, _revert, _use, _duplicate ]) [footer addView:b inGravity:NSStackViewGravityLeading];
+    for (NSButton *b in @[ _save, _revert, _use, _makeDefault, _duplicate ]) [footer addView:b inGravity:NSStackViewGravityLeading];
     [footer addView:_remove inGravity:NSStackViewGravityTrailing];
     [parts addObject:footer];
 
@@ -4700,6 +7082,9 @@ static std::string trimmedStd(NSString *s) {
     _subtitle.stringValue = [line componentsJoinedByString:@" · "];
     _subtitle.hidden = line.count == 0;
     _newQsoPill.hidden = !_chosen;
+    BOOL isDefault = !_saved.name.empty() && station::defaultProfile() == _saved.name;
+    _defaultPill.hidden = !isDefault;
+    _makeDefault.hidden = isDefault;
     _lotwPill.hidden = _saved.tqslLocation.empty() && _saved.tqslCall.empty();
     _lotwPill.toolTip = _saved.tqslLocation.empty() ? nil : TF(@"LoTW uploads sign with the TQSL Station Location {name}.", @{@"name" : ADIFString(_saved.tqslLocation)});
     [self refreshCertificates];
@@ -4896,6 +7281,10 @@ static std::string trimmedStd(NSString *s) {
 
 - (void)useTapped:(id)sender {
     [self.owner profileCardUse:self];
+}
+
+- (void)defaultTapped:(id)sender {
+    [self.owner profileCardDefault:self];
 }
 
 - (void)duplicateTapped:(id)sender {

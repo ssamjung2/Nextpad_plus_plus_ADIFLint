@@ -46,6 +46,10 @@ add_library(adif_core STATIC
     src/core/adif_json.cpp
     src/core/adif_integrations.cpp
     src/core/adif_services.cpp
+    src/core/adif_applications.cpp
+    src/core/adif_db.cpp
+    src/core/adif_sync.cpp
+    src/core/adif_spec_update.cpp
     src/core/adif_apps.cpp
     ${CMAKE_BINARY_DIR}/generated/adif_integrations_catalog.cpp
     src/core/adif_layout.cpp
@@ -94,7 +98,7 @@ add_library(adif_core STATIC
     src/core/adif_spots.cpp)
 target_include_directories(adif_core PUBLIC src/core)
 find_package(ZLIB REQUIRED)  # macOS ships it; gzip in PMTiles map files
-target_link_libraries(adif_core PUBLIC ZLIB::ZLIB)
+target_link_libraries(adif_core PUBLIC ZLIB::ZLIB sqlite3)  # SQLite: the system library (the local database, adif_db.h)
 target_compile_options(adif_core PRIVATE ${WARNINGS})
 set_target_properties(adif_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -138,6 +142,7 @@ enable_testing()
 set(OFFICIAL_ADI ${CMAKE_SOURCE_DIR}/tests/fixtures/ADIF_318_test_QSOs_2026_10_12.adi)
 add_executable(adif_tests tests/adif_tests.cpp)
 target_link_libraries(adif_tests PRIVATE adif_core)
+target_compile_definitions(adif_tests PRIVATE ADIFLINT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_compile_options(adif_tests PRIVATE ${WARNINGS})
 add_test(NAME adif_tests COMMAND adif_tests ${OFFICIAL_ADI} ${CMAKE_SOURCE_DIR}/data/cty.csv ${CMAKE_SOURCE_DIR}/data/map-detail.bin)
 
@@ -185,7 +190,7 @@ if(NOT ADIF_SANITIZE)
     add_library(ADIFLint SHARED src/plugin/ADIFLint.mm src/plugin/RecordPanel.mm src/plugin/NewQsoPanel.mm
         src/plugin/EnrichPanel.mm src/plugin/Lookup.mm src/plugin/SettingsPanel.mm src/plugin/QsoFieldsPanel.mm
         src/plugin/ToolWindow.mm src/plugin/LogTools.mm src/plugin/CheckLog.mm src/plugin/Families.mm src/plugin/Station.mm src/plugin/Monitor.mm src/plugin/Contest.mm src/plugin/Labels.mm src/plugin/LotwUsers.mm src/plugin/IotaGroups.mm src/plugin/PotaParks.mm src/plugin/Map.mm src/plugin/Panels.mm src/plugin/MapView.mm src/plugin/MapLayers.mm src/plugin/MapRelief.mm src/plugin/MapPropagation.mm src/plugin/MapOsm.mm src/plugin/MapDetail.mm src/plugin/Network.mm src/plugin/L10n.mm src/plugin/Spots.mm src/plugin/Solar.mm src/plugin/Night.mm src/plugin/Theme.mm src/plugin/Clocks.mm src/plugin/LogSpot.mm src/plugin/Accordion.mm src/plugin/Charts.mm src/plugin/ParkOutlines.mm
-        src/plugin/Uploads.mm src/plugin/TqslCertificate.mm src/plugin/Integrations.mm src/plugin/Radio.mm src/plugin/Awards.mm src/plugin/Scripts.mm src/plugin/Imports.mm src/plugin/Country.mm src/plugin/Workspace.mm)
+        src/plugin/Uploads.mm src/plugin/TqslCertificate.mm src/plugin/Integrations.mm src/plugin/Radio.mm src/plugin/Awards.mm src/plugin/BadgeArt.mm src/plugin/Applications.mm src/plugin/Shortcuts.mm src/plugin/LocalDB.mm src/plugin/Sync.mm src/plugin/SpecUpdate.mm src/plugin/Scripts.mm src/plugin/Imports.mm src/plugin/Country.mm src/plugin/Workspace.mm)
     target_include_directories(ADIFLint PRIVATE
         third_party/nextpad
         third_party/scintilla/include)

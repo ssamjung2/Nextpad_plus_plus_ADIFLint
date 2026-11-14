@@ -7,3 +7,5 @@ dist/
 drafts/
 __pycache__/
 tests/fixtures/lookup/uploads.log
+# Saved copies of other sites' pages (read for research; may hold signed-in account details)
+docs/*.mhtml

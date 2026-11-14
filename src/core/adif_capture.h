@@ -43,6 +43,9 @@ struct CapturedQso {
     std::string problem;  // why it can't be logged (no CALL...), or ""
     int wsjtxType = 0;    // 5 or 12 for WSJT-X messages
     std::string client;   // WSJT-X: the sender's Id ("WSJT-X", "JTDX", a --rig-name...)
+    std::string app;      // the application it came from (Settings → Applications, its instance id); "" not known
+    std::string pipeline; // the Sync pipeline that took it (adif_sync.h), "" none: it goes to Sync Activity's own log
+    std::string log;      // the log it goes into, when a pipeline chose it; "" Sync Activity's own
 };
 
 // A WSJT-X message: QSO Logged (5) and Logged ADIF (12) become QSOs; any other type, or
@@ -98,7 +101,7 @@ bool applyCaptured(std::string &text, const std::vector<CapturedQso> &qsos, cons
 TextEdit minimalEdit(std::string_view before, std::string_view after);
 
 // The Monitor's queue (QSOs waiting for their log), kept as an ADIF file: APP_ADIFLINT_ACTION
-// (REPLACE, DELETE) and APP_ADIFLINT_SOURCE ride along and are taken off again.
+// (REPLACE, DELETE), APP_ADIFLINT_SOURCE, _APP, _PIPELINE and _LOG ride along and are taken off again.
 std::string queueText(const std::vector<CapturedQso> &qsos, std::string_view programVersion, std::string_view timestamp);
 std::vector<CapturedQso> parseQueue(std::string_view text);
 

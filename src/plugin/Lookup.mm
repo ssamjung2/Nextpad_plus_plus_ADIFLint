@@ -30,7 +30,7 @@ static NSString *const kHamQthBase = @"https://www.hamqth.com/xml.php";
 static NSString *const kLotwBase = @"https://lotw.arrl.org/lotwuser/lotwreport.adi";
 // Uploads (see src/core/adif_upload.h for the documents these follow):
 static NSString *const kQrzLogbookApi = @"https://logbook.qrz.com/api";
-static NSString *const kClubLogPutLogs = @"https://clublog.org/putlogs.php";
+static NSString *const kClubLogApi = @"https://clublog.org/api/v1";  // REST API v1 (adif_services.h)
 static NSString *const kEqslImport = @"https://www.eQSL.cc/qslcard/ImportADIF.cfm";
 static NSString *const kWrlApi = @"https://api.worldradioleague.com";
 
@@ -258,6 +258,37 @@ static NSXMLElement *parseRoot(NSData *data) {
     return doc.rootElement;
 }
 
+// QRZ.com's "Connection refused" (XML Interface Specification 1.34, "Error Conditions", page last updated 2024-04-01, read
+// 2026-11-08): "service is refused for the given user ... successful login will not be possible for at least 24 hours".
+// So lookups stop asking for a day (kept in the settings: a restart doesn't ask again). An account check in Settings, which
+// the user asks for, still tries; a sign-in that works ends the wait.
+static const long long kQrzRefusedWait = 24 * 60 * 60;
+
+static bool qrzRefusal(NSString *error) {
+    NSString *e = [error stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return e && [e rangeOfString:@"Connection refused" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound;
+}
+
+static long long qrzRefusedUntil() {  // 0: no wait
+    long long until = std::atoll(adifhost::setting("qrzRefusedUntil").c_str());
+    return until > (long long)time(nullptr) ? until : 0;
+}
+
+static NSString *qrzRefusedMessage(long long until) {
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    f.dateStyle = NSDateFormatterMediumStyle;
+    f.timeStyle = NSDateFormatterShortStyle;
+    return TF(@"QRZ.com refused service to this account (\"Connection refused\"). QRZ.com says signing in will not work for at "
+              @"least 24 hours, so lookups wait until {time}. Test the account in Settings, Online Accounts, to try sooner.",
+              @{@"time" : [f stringFromDate:[NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)until]]});
+}
+
+static NSString *noteQrzRefused() {
+    long long until = (long long)time(nullptr) + kQrzRefusedWait;
+    adifhost::setSetting("qrzRefusedUntil", std::to_string(until));
+    return qrzRefusedMessage(until);
+}
+
 // Sign in to a callbook. Completion: the session key, or an error; `notice`
 // carries a message the service wants shown (QRZ <Message>, non-subscriber).
 static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSString *session, NSString *notice, NSString *error)) {
@@ -286,8 +317,14 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
                 notice = T(@"QRZ.com returns only a few fields without an XML Logbook Data subscription.");
             else if (sub.length) notice = TF(@"QRZ.com XML subscription until {date}", @{@"date" : sub});
         }
-        if (key.length) done(key, notice, nil);
-        else done(nil, nil, [NSString stringWithFormat:T(@"%@ sign-in failed: %@"), ADIFSourceName(source), err.length ? err : T(@"no session")]);
+        if (key.length) {
+            if (source == ADIFSourceQRZ && !adifhost::setting("qrzRefusedUntil").empty()) adifhost::setSetting("qrzRefusedUntil", "");
+            done(key, notice, nil);
+        } else if (source == ADIFSourceQRZ && qrzRefusal(err)) {
+            done(nil, nil, noteQrzRefused());
+        } else {
+            done(nil, nil, [NSString stringWithFormat:T(@"%@ sign-in failed: %@"), ADIFSourceName(source), err.length ? err : T(@"no session")]);
+        }
     };
     if (fakeNet()) {
         NSString *xml = source == ADIFSourceQRZ
@@ -351,13 +388,20 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
              [NSString stringWithFormat:T(@"%@ sent a response that is not XML."), ADIFSourceName(_source)], YES);
         return;
     }
+    NSXMLElement *session = child(root, @"Session");
+    // The spec asks for Message to be shown with every response, not only at sign-in.
+    if (NSString *message = _source == ADIFSourceQRZ ? [child(session, @"Message") stringValue] : nil; message.length)
+        _notice = [@"QRZ.com: " stringByAppendingString:message];
     NSXMLElement *record = child(root, _source == ADIFSourceQRZ ? @"Callsign" : @"search");
     if (record) {
         [self finish:call found:YES raw:childrenMap(record) done:done];
         return;
     }
-    NSXMLElement *session = child(root, @"Session");
     NSString *err = [child(session, @"Error") stringValue] ?: @"";
+    if (_source == ADIFSourceQRZ && qrzRefusal(err)) {  // not a lost session: signing in again would be refused too
+        done(NO, std::map<std::string, std::string>(), noteQrzRefused(), YES);
+        return;
+    }
     if ([err rangeOfString:@"not found" options:NSCaseInsensitiveSearch].location != NSNotFound) {
         [self finish:call found:NO raw:std::map<std::string, std::string>() done:done];
         return;
@@ -413,6 +457,11 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
         bool found = cached->second.first;
         std::map<std::string, std::string> raw = cached->second.second;
         dispatch_async(dispatch_get_main_queue(), ^{ done(found, raw, nil, NO); });
+        return;
+    }
+    if (long long until = _source == ADIFSourceQRZ ? qrzRefusedUntil() : 0) {
+        NSString *why = qrzRefusedMessage(until);
+        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, std::map<std::string, std::string>(), why, YES); });
         return;
     }
     if (NSString *dir = fakeNet()) {
@@ -495,6 +544,7 @@ static void lotwDownload(NSString *from, NSString *to, void (^done)(NSString *ad
 
 static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error));
+static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message));
 static NSString *fakeText(NSString *relative);
 static NSString *utf8(const std::string &s) { return [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding] ?: @""; }
 
@@ -508,6 +558,9 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         void (^handle)(NSString *) = ^(NSString *body) {
             adif::QrzReply r = adif::parseQrzReply(body.UTF8String ?: "");
             if (r.result == "OK") done(YES, T(@"QRZ.com accepted the key."));
+            // AUTH: "API Access lacked sufficient privileges for the operation"; the guide marks STATUS, INSERT and FETCH
+            // "subscription required" (QRZ Logbook API Developer Guide, updated 2025-03-07).
+            else if (r.result == "AUTH") done(NO, T(@"QRZ.com knows the key, but its API access lacks the privileges (AUTH). QRZ.com's guide says the Logbook API needs a subscription."));
             else done(NO, [NSString stringWithFormat:T(@"QRZ.com: %s"), r.reason.empty() ? tr("the key was not accepted").c_str() : r.reason.c_str()]);
         };
         if (fakeNet()) {
@@ -517,12 +570,17 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kQrzLogbookApi]];
         r.HTTPMethod = @"POST";
         [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-        [r setValue:@"ADIFLint-test" forHTTPHeaderField:@"User-Agent"];
+        // "All applications ... *MUST* provide an identifiable user agent header" (ApplicationName/version): as uploads do.
+        [r setValue:[NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION] forHTTPHeaderField:@"User-Agent"];
         r.HTTPBody = [@(adif::qrzStatusBody(key.UTF8String ?: "").c_str()) dataUsingEncoding:NSUTF8StringEncoding];
         httpSend(r, ^(NSData *body, NSString *error) {
             if (error) done(NO, [@"QRZ.com: " stringByAppendingString:error]);
             else handle([[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding]);
         });
+        return;
+    }
+    if (source == ADIFSourceClubLog) {
+        clublogCheck(savedSecret(source, label), done);
         return;
     }
     if (source == ADIFSourceWRL) {
@@ -575,7 +633,8 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         });
         return;
     }
-    callbookLogin(source, @"ADIFLint-test", ^(NSString *session, NSString *notice, NSString *error) {
+    // agent: "the product name and version of the client program" (QRZ XML spec 1.34), as the lookups send it.
+    callbookLogin(source, @"ADIFLint-" ADIFLINT_VERSION, ^(NSString *session, NSString *notice, NSString *error) {
         if (error) done(NO, error);
         else done(YES, notice.length ? [T(@"Signed in.") stringByAppendingFormat:@" %@", notice] : T(@"Signed in."));
     });
@@ -619,10 +678,9 @@ void integrations::registerBuiltinProviders() {
     static const Builtin kBuiltin[] = {
         {"qrz-xml", ADIFSourceQRZ, kCallbookLookup},
         {"hamqth", ADIFSourceHamQTH, kCallbookLookup | kLogbookUpload},
-        {"lotw", ADIFSourceLoTW, kLogbookUpload | kLogbookImport | kQslConfirmations},
+        {"lotw", ADIFSourceLoTW, kLogbookUpload | kLogbookImport | kQslConfirmations | kAwardsStatus},
         {"qrz-logbook", ADIFSourceQRZLogbook, kLogbookUpload | kLogbookImport | kQslConfirmations},
         {"clublog", ADIFSourceClubLog, kLogbookUpload},
-        {"clublog-apikey", ADIFSourceClubLogKey, kLogbookUpload},
         {"eqsl", ADIFSourceEQSL, kLogbookUpload | kLogbookImport | kQslConfirmations},
         {"tqsl", ADIFSourceTqsl, kQslSigning},
         {"wrl", ADIFSourceWRL, kLogbookUpload},
@@ -755,30 +813,67 @@ void ADIFQrzLogbookInsert(NSString *agent, NSString *adi, BOOL replace, void (^d
     });
 }
 
-void ADIFClubLogUpload(NSString *agent, NSString *callsign, NSString *adiFile, NSString *fileName,
-                       void (^done)(NSInteger status, NSString *message, NSString *error)) {
-    NSString *email = ADIFSavedAccount(ADIFSourceClubLog), *password = savedSecret(ADIFSourceClubLog);
-    NSString *key = savedSecret(ADIFSourceClubLogKey);
-    if (!email.length || !password.length || !key.length) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            done(0, nil, T(@"Club Log needs your email, an Application Password and an API key. Add them in Settings."));
-        });
+// A Club Log REST request with the saved token: "Authorization: Bearer cl_…" and a User-Agent naming ADIF Lint.
+static NSMutableURLRequest *clublogRequest(NSString *agent, NSString *method, NSString *path, NSString *token) {
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[kClubLogApi stringByAppendingString:path]]];
+    r.HTTPMethod = method;
+    [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    return r;
+}
+
+// The account check: GET /me/usage?days=1, a read ("One row per UTC day ... plus the minute and daily allowance"), so
+// a 200 says the token works. It can't tell a test-mode token, nor which callsigns the account holds: an upload's 403
+// says when a callsign isn't on it.
+static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message)) {
+    if (fakeNet()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(YES, T(@"Club Log accepted the token (test data).")); });
+        return;
+    }
+    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
+    httpExchange(clublogRequest(agent, @"GET", @"/me/usage?days=1", token ?: @""), ^(NSInteger status, NSData *body, NSString *error) {
+        if (error) {
+            done(NO, [@"Club Log: " stringByAppendingString:error]);
+            return;
+        }
+        if (status == 200) {
+            done(YES, T(@"Club Log accepted the token."));
+            return;
+        }
+        adif::services::ClubLogReply r = adif::services::parseClubLogReply((int)status, ADIFStd(text(body)));
+        done(NO, status == 401 ? T(@"Club Log didn't accept the token. Check that it was copied whole; Club Log deletes a token unused for six months.")
+                               : [@"Club Log: " stringByAppendingString:ADIFString(r.message)]);
+    });
+}
+
+void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error)) {
+    NSString *token = savedSecret(ADIFSourceClubLog);
+    if (!token.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, 0, T(@"No Club Log token yet. Add it in Settings.")); });
         return;
     }
     if (fakeNet()) {
-        fakeUploadLog([NSString stringWithFormat:T(@"CLUBLOG %@ %@\n%@"), callsign, fileName, adiFile]);
-        dispatch_async(dispatch_get_main_queue(), ^{ done(200, @"OK", nil); });
+        // Club Log's answer as its pages describe it: each QSO created with an id, or a duplicate (a CALL of DUPE).
+        fakeUploadLog([@"CLUBLOG " stringByAppendingString:json]);
+        NSDictionary *sent = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+        NSMutableArray *results = [NSMutableArray array];
+        static long long qsoid = 80000;
+        for (NSDictionary *q in [sent isKindOfClass:NSDictionary.class] ? sent[@"qsos"] : @[])
+            [results addObject:[q[@"adif"] containsString:@"<CALL:4>DUPE"] ? @{@"status" : @"duplicate", @"qsoid" : @(1)}
+                                                                            : @{@"status" : @"created", @"qsoid" : @(++qsoid)}];
+        NSData *reply = [NSJSONSerialization dataWithJSONObject:@{@"results" : results} options:0 error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{ done(200, text(reply), 0, nil); });
         return;
     }
-    std::vector<adif::MultipartPart> parts = {{"email", email.UTF8String, ""},
-                                              {"password", password.UTF8String, ""},
-                                              {"callsign", callsign.UTF8String ?: "", ""},
-                                              {"api", key.UTF8String, ""},
-                                              {"file", adiFile.UTF8String ?: "", fileName.UTF8String ?: "log.adi"}};
-    httpExchange(multipartRequest(kClubLogPutLogs, agent, parts), ^(NSInteger status, NSData *data, NSString *error) {
-        NSString *msg = [text(data) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if (msg.length > 400) msg = [[msg substringToIndex:400] stringByAppendingString:@"..."];
-        done(status, msg, error);
+    NSMutableURLRequest *r = clublogRequest(agent, @"POST", @"/qso/batch", token);
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
+    httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
+        long long retry = 0;
+        for (NSString *h in headers)
+            if ([h caseInsensitiveCompare:@"Retry-After"] == NSOrderedSame) retry = [headers[h] longLongValue];
+        done(status, text(body), retry, error);
     });
 }
 
@@ -2208,6 +2303,49 @@ void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger sta
     NSMutableURLRequest *r = jsonRequest([kEqslInfoApi stringByAppendingString:path], @"GET", key);
     [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+void ADIFPotaProfileGet(NSString *agent, NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+    NSString *c = [call stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].uppercaseString;
+    if (!c.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No callsign yet: set Your Station in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        NSString *t = fakeText(@"pota/profile.json");
+        dispatch_async(dispatch_get_main_queue(), ^{ done(t ? 200 : 404, t ?: @"{\"message\":\"Not found\"}", nil); });
+        return;
+    }
+    NSString *path = [c stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
+    path = [path stringByReplacingOccurrencesOfString:@"/" withString:@"%2F"];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://api.pota.app/profile/" stringByAppendingString:path]]];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
+}
+
+void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+    NSString *label = ADIFAccountLabelFor(ADIFSourceLoTW, yourCall());  // the LoTW account for Your Station's log
+    NSString *user = ADIFSavedAccount(ADIFSourceLoTW, label), *pass = savedSecret(ADIFSourceLoTW, label);
+    if (!user.length || !pass.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No LoTW account. Add one in Settings.")); });
+        return;
+    }
+    if (fakeNet()) {
+        NSString *t = fakeText(@"lotw/qslcards.adi");
+        dispatch_async(dispatch_get_main_queue(), ^{ done(200, t ?: @"<html><body>No DXCC record.</body></html>", nil); });
+        return;
+    }
+    // Its documented form: the login as query parameters (over HTTPS), as lotwreport.adi takes it.
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://lotw.arrl.org/lotwuser/logbook/qslcards.php?login=%@&password=%@",
+                                                                 encode(user), encode(pass)]];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
+    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
+    httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
+        NSString *t = [[NSString alloc] initWithData:body ?: [NSData data] encoding:NSUTF8StringEncoding]
+                          ?: [[NSString alloc] initWithData:body ?: [NSData data] encoding:NSISOLatin1StringEncoding];
+        done(status, t, error);
+    });
 }
 
 // Their providers: what each does in this version, and its sign-in test.

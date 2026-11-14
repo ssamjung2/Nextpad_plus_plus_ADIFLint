@@ -15,7 +15,7 @@
 
 #include "adif_stats.h"
 
-@interface ADIFChartsView : NSView
+@interface ADIFChartsView : NSView <NSViewToolTipOwner>
 - (void)setStats:(const adif::SummaryStats &)stats;
 - (NSData *)pngData;  // the charts as they are drawn, for Export PNG
 @end

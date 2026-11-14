@@ -43,11 +43,12 @@
 - (void)setStationStatus:(NSString *)text ok:(BOOL)ok;
 
 // Editor options, by index: 0 validate while typing, 1 colour, 2 autocomplete, 3 count characters, 4 ADX files, 5 check the
-// log when a file opens.
+// log when a file opens, 6 the Record Panel shown.
 @property(nonatomic, copy) void (^onEditorOption)(NSInteger option, BOOL on);
 - (void)setEditorValidate:(BOOL)validate colour:(BOOL)colour autocomplete:(BOOL)autocomplete characters:(BOOL)characters;
 - (void)setAdxCheck:(BOOL)on;
 - (void)setCheckLogOnOpen:(BOOL)on;
+- (void)setRecordPanel:(BOOL)on;  // the Record Panel shows (it can also be closed from its own close button)
 
 // Map Detail (MapDetail.h): a region and how much detail, Check Size, Download and Stop; what
 // is downloaded, with Remove. Choices are [id, title]; levels are [zoom, title, word, what], from the most detail down.
@@ -66,6 +67,7 @@
 // The ADIF version chosen: its name ("3.0.9"), or "" for the newest.
 @property(nonatomic, copy) void (^onAdifVersion)(NSString *version);
 - (void)setAdifVersion:(NSString *)version;
+- (void)refreshAdifVersions;  // the versions the tables know now (a newer one read at run time: SpecUpdate.h)
 - (void)setLanguage:(NSString *)code;
 
 // Offline Mode: no network requests (Network.h).

@@ -42,7 +42,7 @@ an entry that breaks one is left out (`adif_tests` fails if the shipped catalog 
 | `scope` | `account` (Settings → Accounts) or `internal`: never offered in Settings, a credential the plugin still reads (TQSL's one password from before each certificate had its own passphrase, tried when a profile chooses a certificate). |
 | `capabilities` | What ADIF Lint does with it (not everything the service offers): `callbook.lookup`, `logbook.upload`, `logbook.import`, `qsl.confirmations`, `qsl.signing`, `awards.status`, `spots.read`, `spots.post`, `map.qsos` (the QSOs you log, shown on its map). Each is a pill on the account's card (see [Function pills](#function-pills)). |
 | `uses` | Where ADIF Lint does a capability with this service, when the plugin's own wording ("Upload to {name} sends your QSOs to it.") doesn't fit: the pill's tooltip. Keys are its capabilities. |
-| `companionOf` | Another integration this one's credential works with (Club Log's program key): what both list needs both accounts, and the pills say so when one is missing or off. |
+| `companionOf` | Another integration this one's credential works with (DxQSO's vendor token): what both list needs both accounts, and the pills say so when one is missing or off. |
 | `accounts` | `single`, or `perLogbook`: one account for each logbook, labelled by its callsign, which a station profile can choose. |
 | `credential` | `kind` `password` (a `user` field and a `secret`), `apiKey` (a `secret` alone) or `server` (an address the user runs, in the `user` field, and an optional key in `secret`: OpenHamClock), and the fields' names. A server's account counts as saved once its address is. |
 | `test` | The provider can test a credential before it is saved (**Test Sign-In**). Without one, the card's pill says **Saved** once it is saved. |
@@ -145,9 +145,9 @@ work, in the order the services were added.
 |---|---|---|---|
 | QRZ.com XML | yes | Lookup | |
 | HamQTH | yes | Lookup, Upload | |
-| LoTW | yes | Upload (TQSL), Download, Confirmations | |
+| LoTW | yes | Upload (TQSL), Download, Confirmations, Awards (DXCC credits, `/lotwuser/logbook/qslcards.php`) | |
 | QRZ.com Logbook | yes | Upload, Download, Confirmations | |
-| Club Log (+ program key) | no | Upload | |
+| Club Log (REST token) | yes | Upload | |
 | eQSL.cc | no | Upload, Download, Confirmations | |
 | World Radio League | yes | Upload | |
 | HRDLog.net | no (none documented) | Upload, Spotting (On Air) | |

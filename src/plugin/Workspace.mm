@@ -45,6 +45,7 @@ const char *panelOf(int item) {
         case kDockSpotSources: return layout::kSpotSources;
         case kDockStation: return layout::kStation;
         case kDockClocks: return layout::kClocks;
+        case kDockActivity: return layout::kActivity;
         default: return "";
     }
 }
@@ -123,6 +124,7 @@ NSSize itemMinimum(int item) {
         case kDockSpotSources: return NSMakeSize(340, 300);
         case kDockStation: return NSMakeSize(320, 220);
         case kDockClocks: return NSMakeSize(220, 100);
+        case kDockActivity: return NSMakeSize(460, 240);  // its sources, its headline and a few rows
         default: return NSMakeSize(420, 300);
     }
 }
@@ -2005,7 +2007,8 @@ void openAuxWindow(int item) {
     NSMenuItem *visible = [_optionsMenu addItemWithTitle:T(@"VISIBLE PANELS") action:nil keyEquivalent:@""];
     visible.identifier = @"org.nextpad.adiflint.layouts.visible";
     visible.enabled = NO;
-    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockContactMap, kDockQsoInfo, kDockMap, kDockMapStyle, kDockAids, kDockClocks, kDockSpotSources, kDockStation}) {
+    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockContactMap, kDockQsoInfo, kDockMap, kDockMapStyle, kDockAids, kDockClocks,
+                     kDockSpotSources, kDockStation}) {
         if (item == kDockLog || item == kDockSpots || item == kDockContactMap || item == kDockMap || item == kDockMapStyle || item == kDockClocks)
             [_optionsMenu addItem:NSMenuItem.separatorItem];
         NSMenuItem *mi = [_optionsMenu addItemWithTitle:itemName(item) action:@selector(frameToggled:) keyEquivalent:@""];

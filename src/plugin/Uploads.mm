@@ -219,10 +219,8 @@ NSString *accountLine(adif::UploadService s) {
             return saved(ADIFSourceQRZLogbook) ? T(@"QRZ.com Logbook API key saved in your Keychain")
                                                : T(@"No QRZ.com Logbook API key yet: add it in Settings.");
         case adif::UploadService::ClubLog:
-            if (!saved(ADIFSourceClubLog)) return T(@"No Club Log account yet: add it in Settings.");
-            if (!saved(ADIFSourceClubLogKey)) return T(@"No Club Log API key yet: add it in Settings.");
-            return [NSString stringWithFormat:T(@"%@ (Application Password and API key in your Keychain)"),
-                                              ADIFSavedAccount(ADIFSourceClubLog)];
+            return saved(ADIFSourceClubLog) ? T(@"Club Log token saved in your Keychain")
+                                            : T(@"No Club Log token yet: add it in Settings.");
         case adif::UploadService::EQSL:
             return saved(ADIFSourceEQSL) ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), ADIFSavedAccount(ADIFSourceEQSL)]
                                          : T(@"No eQSL account yet: add it in Settings.");
@@ -594,6 +592,116 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
     });
 }
 
+// Club Log (REST API, adif_services.h): up to 100 QSOs a request (POST /qso/batch), each with its own result, a second
+// apart (an account may make 60 requests a minute, shared with the user's other programs). A 429 waits as long as Club
+// Log says when that is short; a refused token, callsign or request stops the run, as Club Log asks ("Do not retry a 401
+// in a loop"; after a 500, "Do not immediately repeat a write"). Counts: imported (created or updated), duplicates,
+// invalid (rejected), unmarked (checked by a test-mode token, so not stored).
+std::string clublogProblem(const adif::services::ClubLogReply &r, const std::string &call, long long wait) {
+    const std::string &why = r.message;
+    if (r.code == "unauthorized" || r.http == 401)
+        return tr("Club Log didn't accept the token. Check it in Settings; Club Log deletes a token unused for six months.");
+    if (r.code == "forbidden" || r.http == 403)
+        return trf("Club Log refused the upload into {call} ({why}). The callsign must be one on the Club Log account the token belongs to.",
+                   {{"call", call}, {"why", why}});
+    if (r.code == "not_found" || r.http == 404) return trf("Club Log doesn't know the callsign {call} ({why}).", {{"call", call}, {"why", why}});
+    if (r.code == "rate_limited" || r.http == 429) {
+        if (wait <= 0) return tr("Club Log asked ADIF Lint to slow down. Upload again later.");
+        long long minutes = (wait + 59) / 60;
+        std::string when = minutes < 120 ? plural((size_t)minutes, "minute") : plural((size_t)((minutes + 30) / 60), "hour");
+        return trf("Club Log's allowance for your account is used up for now (60 requests a minute and 1,000 a day, shared by all "
+                   "your programs). Upload again in {when}.",
+                   {{"when", when}});
+    }
+    if (r.http >= 500)
+        return tr("Club Log had a server error, and may or may not have stored these QSOs. Upload again later: any it has come back "
+                  "as duplicates.");
+    if (r.code == "unreadable") return tr("Club Log's reply could not be read, so nothing was marked.");
+    return trf("Club Log refused the request: {why}.", {{"why", why}});
+}
+
+void clublogBatch(Upload &u, const std::string &call, size_t from, int waits) {
+    Upload *pu = &u;
+    unsigned run = u.run;
+    if (u.cancelled || !u.fatal.empty() || from >= u.sent.size()) {
+        size_t ok = 0;
+        for (const Upload::Sent &s : u.sent) ok += s.ok;
+        std::string summary = u.fatal.empty() ? (u.cancelled ? tr("Stopped.") + " " : "") +
+                                                    trf("Club Log took {n} and already had {d}.", {{"n", std::to_string(u.imported)},
+                                                                                                  {"d", std::to_string(u.duplicates)}})
+                                              : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
+        if (u.invalid) summary += " " + trf("It rejected {n}: each says why.", {{"n", std::to_string(u.invalid)}});
+        if (u.unmarked)
+            summary += " " + trf("The token is a test-mode token: Club Log checked {qsos} and stored none, so they stay unmarked.",
+                                 {{"qsos", plural((size_t)u.unmarked, "QSO")}});
+        finish(u, summary, !u.fatal.empty() ? 2 : u.invalid || u.unmarked || u.cancelled ? 1 : 3);
+        return;
+    }
+    size_t to = std::min(u.sent.size(), from + adif::services::kClubLogBatch);
+    std::vector<adif::services::ClubLogQso> qsos;
+    for (size_t i = from; i < to; ++i) qsos.push_back({call, u.sent[i].adi});
+    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to Club Log...",
+                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+             severity:-1];
+    ADIFClubLogBatch(agent(), ADIFString(adif::services::clublogBatchJson(qsos)), ^(NSInteger status, NSString *body, long long retryAfter, NSString *error) {
+        if (pu->run != run) return;
+        if (error) {
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
+            pu->fatal = "Club Log: " + ADIFStd(error) + ".";
+            clublogBatch(*pu, call, to, waits);
+            return;
+        }
+        adif::services::ClubLogReply r = adif::services::parseClubLogReply((int)status, ADIFStd(body));
+        long long wait = r.retryAfter > 0 ? r.retryAfter : retryAfter;
+        if ((r.code == "rate_limited" || r.http == 429) && wait > 0 && wait <= 120 && waits < 3) {
+            [pu->w setStatus:ADIFString(trf("Club Log asks ADIF Lint to wait {n} seconds (its allowance is per account)...",
+                                            {{"n", std::to_string(wait)}}))
+                    severity:-1];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)wait * (int64_t)NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                if (pu->run == run) clublogBatch(*pu, call, from, waits + 1);
+            });
+            return;
+        }
+        if (!r.ok()) {
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
+            pu->fatal = clublogProblem(r, call, wait);
+            clublogBatch(*pu, call, to, waits);
+            return;
+        }
+        if (r.results.size() != to - from) {  // without one answer each, which is which can't be told
+            for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("see below"), 1);
+            pu->fatal = trf("Club Log answered for {n} of the {count} QSOs sent, so none of them were marked. Check the log at Club Log, "
+                            "then upload again: QSOs it has come back as duplicates.",
+                            {{"n", std::to_string(r.results.size())}, {"count", std::to_string(to - from)}});
+            clublogBatch(*pu, call, to, waits);
+            return;
+        }
+        for (size_t k = 0; k < r.results.size(); ++k) {
+            const adif::services::ClubLogResult &q = r.results[k];
+            size_t i = from + k;
+            if (q.testMode) {
+                recordResult(*pu, i, false, tr("checked (test-mode token)"), 1);
+                ++pu->unmarked;
+            } else if (q.status == "created" || q.status == "updated") {
+                std::string done = q.status == "created" ? tr("uploaded") : tr("updated at Club Log");
+                recordResult(*pu, i, true, q.message.empty() ? done : done + ": " + q.message, 3);
+                ++pu->imported;
+            } else if (q.status == "duplicate") {
+                recordResult(*pu, i, true, tr("already in Club Log"), 3);
+                ++pu->duplicates;
+            } else {
+                recordResult(*pu, i, false, q.message.empty() ? trf("rejected ({status})", {{"status", q.status.empty() ? "no reason given" : q.status}})
+                                                              : trf("rejected: {why}", {{"why", q.message}}),
+                             2);
+                ++pu->invalid;
+            }
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (pu->run == run) clublogBatch(*pu, call, to, 0);
+        });
+    });
+}
+
 // ClubsOTA: one activation log per park (adif::services::clubsotaParkLogs), one after another. A QSO is marked when
 // every log it went in was taken without parse errors (ClubsOTA counts them without naming the QSOs).
 void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog>> logs, std::string header, size_t k,
@@ -903,7 +1011,12 @@ void sendNext(Upload &u) {
                 if (q.ok())
                     recordResult(*pu, i, true, trf(q.result == "REPLACE" ? "replaced (LOGID {id})" : "uploaded (LOGID {id})", {{"id", q.logid}}), 3);
                 else if (q.duplicate()) recordResult(*pu, i, true, tr("already in the logbook"), 3);
-                else if (q.result == "AUTH" || q.result.empty()) {
+                else if (q.result == "AUTH") {
+                    // "API Access lacked sufficient privileges"; INSERT is "subscription required" (QRZ's guide, 2025-03-07).
+                    recordResult(*pu, i, false, tr("refused"), 2);
+                    pu->fatal = tr("QRZ.com refused the upload: the key's API access lacks the privileges (AUTH). QRZ.com's guide says "
+                                   "uploads through the Logbook API need a subscription.");
+                } else if (q.result.empty()) {
                     recordResult(*pu, i, false, tr("refused"), 2);
                     pu->fatal = (q.reason.empty() ? tr("QRZ.com refused the upload.") : trf("QRZ.com refused the upload: {why}.", {{"why", q.reason}})) + " " +
                                 tr("Check the API key in Settings.");
@@ -1040,28 +1153,7 @@ void startUpload(Upload &u) {
                     return;
                 }
                 setSetting("clublogCall", call);
-                std::string file = adif::uploadFile(text, r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
-                [u.w setStatus:ADIFString(trf("Sending {qsos} to Club Log...", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
-                ADIFClubLogUpload(agent(), ADIFString(call), ADIFString(file), @"adiflint.adi",
-                                  ^(NSInteger status, NSString *message, NSString *error) {
-                                      bool ok = !error && status == 200;
-                                      std::string msg = ADIFStd(message);
-                                      for (size_t i = 0; i < pu->sent.size(); ++i)
-                                          recordResult(*pu, i, ok, ok ? tr("queued at Club Log") : tr("not sent"), ok ? 3 : 2);
-                                      if (ok)
-                                          finish(*pu, trf("Club Log accepted {qsos}; it processes uploads within a minute or so.",
-                                                          {{"qsos", plural(pu->sent.size(), "QSO")}}),
-                                                 3);
-                                      else
-                                          finish(*pu, error ? "Club Log: " + ADIFStd(error) + "."
-                                                            : (msg.empty() ? trf("Club Log refused the upload (HTTP {status}).", {{"status", std::to_string(status)}})
-                                                                           : trf("Club Log refused the upload (HTTP {status}): {why}",
-                                                                                 {{"status", std::to_string(status)}, {"why", msg}})) +
-                                                                  (status == 403 ? " " + tr("Check the email, Application Password and API key in Settings before "
-                                                                                            "trying again.")
-                                                                                 : ""),
-                                                 2);
-                                  });
+                clublogBatch(u, call, 0, 0);
                 break;
             }
             case adif::UploadService::WRL: {
@@ -1317,7 +1409,7 @@ void openUpload(adif::UploadService s) {
     [u.w show];
 }
 
-// ── QSL Sync: every service at a glance ──
+// ── Uploads & Confirmations (was QSL Sync): every service at a glance ──
 
 struct QslSync {
     ADIFToolWindow *w = nil;
@@ -1465,7 +1557,7 @@ void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
 void cmdQslSync() {
     if (!qsl.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"QSL Sync" size:NSMakeSize(900, 330) headline:NO];
+        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Uploads & Confirmations" size:NSMakeSize(900, 330) headline:NO];
         qsl.w = w;
         [w setColumns:std::vector<ADIFToolColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
                                                   {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},

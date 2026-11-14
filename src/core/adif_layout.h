@@ -34,6 +34,7 @@ inline constexpr const char *kAids = "aids";
 inline constexpr const char *kSpotSources = "spotsources";  // Settings' Spots section as a panel
 inline constexpr const char *kStation = "station";          // Settings' Your Station section as a panel
 inline constexpr const char *kClocks = "clocks";            // the clocks, of the time zones you choose
+inline constexpr const char *kActivity = "activity";        // Sync Activity: what the applications sent, and where it went
 const std::vector<std::string> &knownPanels();
 
 struct Node {

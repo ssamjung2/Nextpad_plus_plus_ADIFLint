@@ -56,7 +56,7 @@
         },
         "companionOf": {
           "$ref": "#/$defs/id",
-          "description": "Another integration this one's credential works with (Club Log's program key): the capabilities both list need both accounts, and their pills say so when one is missing or off."
+          "description": "Another integration this one's credential works with (DxQSO's vendor token): the capabilities both list need both accounts, and their pills say so when one is missing or off."
         },
         "accounts": {
           "enum": ["single", "perLogbook"],

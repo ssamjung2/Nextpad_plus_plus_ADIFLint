@@ -279,7 +279,7 @@ Arrangement fill(const Node &tree, const std::array<int, 5> &items) {
 
 const std::vector<std::string> &knownPanels() {
     static const std::vector<std::string> all = {kMap,      kLogTable, kNewQso,      kSpots,   kContactMap, kQsoDetails,
-                                                 kMapStyle, kAids,     kSpotSources, kStation, kClocks};
+                                                 kMapStyle, kAids,     kSpotSources, kStation, kClocks,     kActivity};
     return all;
 }
 

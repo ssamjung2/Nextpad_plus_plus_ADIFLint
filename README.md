@@ -41,8 +41,9 @@ Log and eQSL.
   parks you haven't worked marked NEW; double-click one to log it. On the Map, the stations
   spotted now from Spothole, a DX cluster you log in to with your callsign, and
   PSKReporter's reception reports of your callsign or around your grid square.
-- **Captures QSOs from your other programs.** **Monitor** adds what WSJT-X, JTDX, JS8Call,
-  N1MM Logger+, GridTracker and other loggers log, as they log it. It only listens.
+- **Captures QSOs from your other programs.** **Sync Activity** adds what WSJT-X, JTDX, JS8Call,
+  N1MM Logger+, GridTracker and other loggers log, as they log it, from the programs set up in
+  Settings → Applications. It only listens.
 - **An operating map.** **History** maps what your log reached: the squares, countries, US
   states and counties, CQ and ITU zones, POTA parks and IOTA groups you worked, with your
   progress toward DXCC, WAS, WAZ and VUCC. **Live**, **DX Chase** and **POTA** show the
@@ -77,10 +78,10 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 | Check Log: every problem with its repair | Log Table: a spreadsheet over the log |
 |---|---|
 | ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable and editable](docs/images/log-table.png) |
-| **Spots: parks not in your logs in green** | **Monitor: QSOs from WSJT-X, N1MM and loggers** |
-| ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Monitor listening on its ports, listing the QSOs that arrived and where each went](docs/images/monitor.png) |
-| **QSO: the lookup fills the fields** | **QSL Sync, and the Activation Tracker** |
-| ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/new-qso-lookup.png) | ![QSL Sync listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/qsl-sync.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
+| **Spots: parks not in your logs in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
+| ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/monitor.png) |
+| **QSO: the lookup fills the fields** | **Uploads & Confirmations, and the Activation Tracker** |
+| ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/new-qso-lookup.png) | ![Uploads & Confirmations listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/qsl-sync.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
 | **Interactive Map: worked squares and CQ zones** | **Interactive Map: countries and contacts** |
 | ![Equal Earth world map with worked squares coloured by band and CQ zones numbered](docs/images/map-zones.png) | ![Europe with country outlines and names, and a pin at each contact](docs/images/map-europe.png) |
 | **QSO Details: who, and why it's worth it** | **Clocks: UTC, local time and the cities you choose** |
@@ -130,7 +131,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   its own rule, and **Export Activation Logs** with each program's file names.
 - **Spots** from POTA, WWFF, ClubsOTA's board and, through [Spothole](https://spothole.app), GMA, WWBOTA,
   IOTA, castles, lighthouses and dozens more.
-- **Monitor**: QSOs from WSJT-X, JTDX, JS8Call, N1MM Logger+, GridTracker (to DXKeeper,
+- **Sync Activity**: QSOs from WSJT-X, JTDX, JS8Call, N1MM Logger+, GridTracker (to DXKeeper,
   HRD, N1MM or Log4OM) or any program that sends ADIF over UDP go to the log you choose:
   into the open log, into the file when it's closed, or queued while it's in another tab.
   It can also watch WSJT-X's log file.
@@ -206,12 +207,13 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 - **Import** your QSOs and confirmations from LoTW, QRZ.com Logbook or eQSL, and your QSOs
   from eQSL.info or DxQSO, after you review every change.
 - **Enrich** missing fields from QRZ.com, HamQTH or offline country data.
-- **QSL Sync** and **Upload** to QRZ.com Logbook, LoTW (through TQSL, with a pre-flight
+- **Uploads & Confirmations** and **Upload** to QRZ.com Logbook, LoTW (through TQSL, with a pre-flight
   check against your Station Location, and the certificate each station profile signs
   with), Club Log, eQSL, World Radio League, HRDLog.net, HamQTH, eQSL.info, ClubsOTA, Wavelog,
   DxQSO and QRZCQ, keeping the upload-status fields up to date.
-- **Awards**: the award badges ClubsOTA and eQSL.info report for you, earned or not yet, each
-  with what it takes and how far you are.
+- **Awards**: the award badges ClubsOTA and eQSL.info report for you, ARRL's DXCC awards from
+  your LoTW credits, your POTA awards and next tiers, and QRZ.com's awards estimated from the
+  QSOs QRZ.com confirmed: earned or not yet, each with what it takes and how far you are.
 
 **Languages**
 - Menus, windows and messages in English, Korean, French, German, Spanish and Japanese,
@@ -322,21 +324,16 @@ management, analysis, integrations and preferences open from compact submenus.
 | Worked Before… | Search a folder of logs for a call |
 | Activation Tracker… | Activations counted by each program's rule |
 | **QSL & Integrations** *(submenu)* | |
-| QSL Sync… | Each service at a glance; upload to QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League, HRDLog.net, HamQTH, eQSL.info, ClubsOTA (activation logs), your Wavelog, DxQSO or QRZCQ (list what would be sent, upload when you say so, mark it uploaded) and download confirmations or your QSOs |
-| Awards… | The award badges ClubsOTA and eQSL.info report: each site's awards, the ones you have earned, and how far you are toward the rest |
+| Uploads & Confirmations… | Each service at a glance; upload to QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League, HRDLog.net, HamQTH, eQSL.info, ClubsOTA (activation logs), your Wavelog, DxQSO or QRZCQ (list what would be sent, upload when you say so, mark it uploaded) and download confirmations or your QSOs |
+| Awards… | The award badges of ClubsOTA, eQSL.info, LoTW (DXCC), POTA and QRZ.com: each site's awards, the ones you have earned, and how far you are toward the rest |
 | Enrich Log… | Fill missing station details from QRZ.com or HamQTH, or DXCC, zones and continent from country data (offline) |
-| Monitor External Applications… | Add the QSOs WSJT-X, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT, GridTracker and other programs log to a log you choose, as they log them; and the radio New QSO follows (Hamlib rigctld, MacLoggerDX or N1MM Logger+, read-only) |
-| **Preferences & Appearance** *(submenu)* | |
-| Record Panel | Show or hide the docked record table |
-| Check ADI Files While Typing | Problem marks as you type (on by default) |
-| Offline Mode | No network requests at all, for off-grid operating (off by default) |
-| Night Mode | Every ADIF Lint window red on black and the Map in its Night palette, to keep night vision (off by default) |
+| Sync Activity… | Add the QSOs WSJT-X, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT, GridTracker and other programs log to a log you choose, as they log them, and see what arrived from each; the programs, and the radio New QSO follows (Hamlib rigctld, MacLoggerDX or N1MM Logger+, read-only), are in Settings → Applications |
 | **Help & About** | |
 | Settings… | Your station, profiles, editor options, language, offline mode, keyboard shortcuts, country data, LoTW users, POTA parks and their outlines, IOTA groups, Map Detail, spot sources, and accounts for the online services |
 | About ADIF Lint… | Version, licence and links |
 
 Import…, Export… and Enrich Log… open the window you used last; the popup at its top switches to
-the others. QSL Sync opens each upload window. The toolbar gets buttons for New QSO, Log Table, Check Log and
+the others. Uploads & Confirmations opens each upload window. The toolbar gets buttons for New QSO, Log Table, Check Log and
 Spots. New QSO, which logs one QSO in its own window, is not in the menu: Start Logging and its
 toolbar button open it (a shortcut assigned to it in the Shortcut Mapper still works).
 
@@ -347,9 +344,9 @@ the file.
 
 ADIF Lint only goes online when you use a command that needs it, and every request uses
 HTTPS, except a DX cluster's telnet connection and an OpenHamClock or Wavelog you run at an `http://` address (below).
-The Monitor's radio link to Hamlib's rigctld (the Monitor window, off at first) asks it only for the frequency, mode
+The radio link to Hamlib's rigctld (its card in Settings → Applications, none at first) asks it only for the frequency, mode
 and PTT, at the host and port you give (127.0.0.1:4532), and sets nothing on the radio. **Offline Mode** (in the menu, or Settings) stops every request below, TQSL and
-links to web pages too, until you turn it off; Monitor still listens to the programs on
+links to web pages too, until you turn it off; Sync Activity still listens to the programs on
 your Mac.
 
 | Service | Address | When | What is sent |
@@ -364,12 +361,13 @@ your Mac.
 | DxQSO | `api.dxqso.net` | Test Sign-In; Upload to DxQSO; Import from DxQSO | Your station token and the vendor token you add; for an upload, the QSOs you tick (an import asks for your whole log: DxQSO has no date filter documented) |
 | OpenHamClock | The address you give in Settings → Accounts (your own copy, such as `http://localhost:3000`) | Test Sign-In; and, only when you log a QSO with the QSO panel's "The QSO, on OpenHamClock's map" box ticked (off at first), that QSO | Your write key, if you gave one; for a QSO, its call, grid, frequency, band, mode, date and time |
 | Wavelog | The address you give in Settings → Accounts (your own Wavelog) | Test Sign-In; Upload to Wavelog (its station locations, then the QSOs you tick, one at a time) | Your API key; the QSOs you tick |
-| LoTW | `lotw.arrl.org` | Import (LoTW); Test Sign-In | Your username and password and the log's date range |
+| LoTW | `lotw.arrl.org` | Import (LoTW); Test Sign-In; Awards (your DXCC credits) | Your username and password; for an import, the log's date range |
 | QRZ.com Logbook | `logbook.qrz.com` | Upload and Import (QRZ.com Logbook); Test Sign-In | Your API key, the log's date range and the QSOs you upload |
-| Club Log | `clublog.org` | Upload (Club Log) | Your email, Application Password, API key and the QSOs you upload |
+| Club Log | `clublog.org` | Upload (Club Log) | Your Club Log token and the QSOs you upload |
+| ADIF | `adif.org.uk` | Newer ADIF versions (Settings → Editor → ADIF Version): its latest release number once a week, and that release's files when a newer one is out | Nothing but the request |
 | eQSL | `www.eqsl.cc` | Upload and Import (eQSL) | Your username and password, the log's date range and the QSOs you upload |
 | World Radio League | `api.worldradioleague.com`, then the upload address it gives | Upload (World Radio League); Test Sign-In | Your API key (not to the upload address) and the QSOs you upload |
-| POTA | `api.pota.app` | The Spots window (POTA), every minute while it is open | Nothing but the request |
+| POTA | `api.pota.app` | The Spots window (POTA), every minute while it is open; Awards, when it opens or you press Refresh | For spots, nothing but the request; for Awards, Your Station's callsign |
 | WWFF | `spots.wwff.co` | The Spots window (WWFF), every minute while it is open | Nothing but the request |
 | Spothole | `spothole.app` | The Spots window (More programs), every 2 minutes while it is open | The programs asked for (never a login) |
 | Spothole, for the Map | `spothole.app` | Map → Spots → Show, with Spothole ticked in Settings → Spots (it is at first): every 2 minutes while the Map is open | The programs asked for and the time of the last spot received (never a login) |
@@ -403,7 +401,7 @@ your Mac.
   the connection when the Map is closed or Show is unticked.
 - **PSKReporter** asks the programs that query it for a contact email (its `appcontact`);
   ADIF Lint sends one only if you enter it in Settings → Spots.
-- **Monitor** listens and never sends: on the UDP and TCP ports you tick, on `127.0.0.1`
+- **Sync Activity** listens and never sends: on the UDP and TCP ports of the applications you add, on `127.0.0.1`
   only unless you tick Accept from other computers. It writes only to the log you chose and
   to its queue file in the plugin config folder.
 - **Station Facts** (your name, QTH, age, weather and the rest, for Operating Aids' scripts)
@@ -454,8 +452,9 @@ and the release steps.
   the country data's place for its call, often the middle of the country.
 - No SOTA spots: the SOTA API's terms don't allow software written with AI tools without
   the SOTA team's approval. SOTA tracking and export work offline.
-- Club Log, World Radio League, HRDLog.net and HamQTH offer no documented way to download
-  QSOs or confirmations, so there is no Import from them. HAMLOG.online publishes no API for
+- World Radio League, HRDLog.net and HamQTH offer no documented way to download QSOs or
+  confirmations, so there is no Import from them. Club Log's REST API can export a log, but
+  ADIF Lint doesn't import from Club Log yet. HAMLOG.online publishes no API for
   other programs, so ADIF Lint doesn't upload to it. eQSL documents only its InBox (the eQSLs others sent you), so Import
   from eQSL offers the QSOs your log lacks without ticking them: they are the other
   station's records.

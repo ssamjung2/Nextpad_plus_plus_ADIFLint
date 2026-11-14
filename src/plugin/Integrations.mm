@@ -388,7 +388,7 @@ NSString *unmet(const Account &a, Capability c) {
     if (usesAccount(*in, c)) {
         if (!hasSecret(*in, a.label)) return T(@"Its credentials aren't saved.");
         if (!a.enabled) return T(@"The account is off: switch it on to use it.");
-        // A companion (Club Log and its program key): what both do needs both.
+        // A companion (DxQSO's station token and its vendor token): what both do needs both.
         for (const Integration &other : catalog().integrations) {
             bool partner = other.companionOf == in->id || in->companionOf == other.id;
             if (!partner || !other.has(c) || !supported(other)) continue;

@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+extern NSString *const ADIFStationProfileChangedNotification;  // the active or default profile changed (main queue)
+
 namespace station {
 
 std::vector<adif::StationProfile> profiles();  // from ADIFLint-profiles.adi in the config folder
@@ -26,9 +28,14 @@ void cmdStationFacts();
 bool profileForCall(const std::string &call, adif::StationProfile *out);
 void cmdStartActivation();                     // the Start Activation window
 
-// New QSO's Station popup: 0 the log's own fields, 1... the profiles.
+// The active profile, the one in use for operating now: New QSO's Station popup, the Settings Station page's control,
+// and a profile's Activate. 0 the log's own fields, 1... the profiles. ADIFStationProfileChangedNotification follows.
 NSInteger chosenProfile();
 void chooseProfile(NSInteger index);
+// The default profile: the one made active each time the plugin starts ("profileDefault": its name; "" none).
+std::string defaultProfile();
+void setDefaultProfile(const std::string &name);
+void applyDefaultProfile();  // NPPN_READY
 
 // The fields New QSO writes for your station: the chosen profile, then the running
 // activation's (MY_SIG, MY_POTA_REF...). Empty when the log's own carry over.

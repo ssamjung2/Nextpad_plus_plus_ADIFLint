@@ -19,6 +19,20 @@ NSString *ADIFOfflineReason(void) {
     return T(@"Offline mode is on, so ADIF Lint makes no network requests (ADIF Lint menu: Offline Mode).");
 }
 
+NSString *const ADIFSlowNetworkChangedNotification = @"ADIFSlowNetworkChanged";
+
+BOOL ADIFSlowNetwork(void) { return adifhost::setting("slowNetwork") == "1"; }
+
+void ADIFSetSlowNetwork(BOOL on) {
+    if (ADIFSlowNetwork() == on) return;
+    adifhost::setSetting("slowNetwork", on ? "1" : "");
+    [[NSNotificationCenter defaultCenter] postNotificationName:ADIFSlowNetworkChangedNotification object:nil];
+}
+
+NSString *ADIFSlowNetworkReason(void) {
+    return T(@"Slow Network Connection is on, so this waits for a faster connection (Settings, Preferences).");
+}
+
 BOOL ADIFOpenURL(NSString *url) {
     NSURL *u = [NSURL URLWithString:url ?: @""];
     if (!u) return NO;
@@ -76,8 +90,8 @@ void later(void (^block)(void)) { dispatch_async(dispatch_get_main_queue(), bloc
 }  // namespace
 
 NSURLSessionTask *ADIFOutlineRequest(NSURL *url, NSString *form, void (^done)(NSData *body, NSInteger status, NSString *error)) {
-    if (ADIFOffline()) {
-        NSString *why = ADIFOfflineReason();
+    if (ADIFOffline() || ADIFSlowNetwork()) {  // park outlines are big: not on a slow connection
+        NSString *why = ADIFOffline() ? ADIFOfflineReason() : ADIFSlowNetworkReason();
         later(^{ done(nil, 0, why); });
         return nil;
     }
@@ -130,8 +144,8 @@ NSURLSessionTask *ADIFOutlineRequest(NSURL *url, NSString *form, void (^done)(NS
 NSURLSessionTask *ADIFFetchFile(NSURL *url, void (^done)(NSData *body, NSString *error)) { return ADIFFetchData(url, @"mapdetail", done); }
 
 NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSData *body, NSString *error)) {
-    if (ADIFOffline()) {
-        NSString *why = ADIFOfflineReason();
+    if (ADIFOffline() || ADIFSlowNetwork()) {  // Map Detail's files and space weather: not on a slow connection
+        NSString *why = ADIFOffline() ? ADIFOfflineReason() : ADIFSlowNetworkReason();
         later(^{ done(nil, why); });
         return nil;
     }
@@ -159,8 +173,8 @@ NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSD
 
 NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, NSString *etag,
                                  void (^done)(NSData *bytes, NSString *etag, NSString *error)) {
-    if (ADIFOffline()) {
-        NSString *why = ADIFOfflineReason();
+    if (ADIFOffline() || ADIFSlowNetwork()) {
+        NSString *why = ADIFOffline() ? ADIFOfflineReason() : ADIFSlowNetworkReason();
         later(^{ done(nil, nil, why); });
         return nil;
     }

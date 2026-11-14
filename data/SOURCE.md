@@ -18,14 +18,16 @@ repository does not say where the lines were drawn from, so treat them as approx
 lines across the sea are not exact in any source, and sources disagree in places.
 
 **US states** and **Countries** come from Natural Earth's
-`ne_50m_admin_1_states_provinces.geojson` and `ne_50m_admin_0_countries.geojson` (public
-domain), from https://github.com/nvkelso/natural-earth-vector commit ca96624 (downloaded
-2026-10-10).
+`ne_50m_admin_1_states_provinces_lakes.geojson` and `ne_50m_admin_0_countries.geojson` (public
+domain), from https://github.com/nvkelso/natural-earth-vector commit ca96624 (states downloaded
+2026-11-08, countries 2026-10-10). The `_lakes` file has the large lakes cut out, so each state
+is its land only: Illinois ends at Lake Michigan's shore, not at its line with Michigan in the
+water.
 
 **US counties** and the **map subunits** the DXCC layer shades (England apart from Scotland,
-Alaska apart from the lower 48) come from Natural Earth's `ne_10m_admin_2_counties.geojson`
-and `ne_50m_admin_0_map_subunits.geojson` (public domain), same commit ca96624 (downloaded
-2026-10-13).
+Alaska apart from the lower 48) come from Natural Earth's `ne_10m_admin_2_counties_lakes.geojson`
+(land only, as the states; downloaded 2026-11-08) and `ne_50m_admin_0_map_subunits.geojson`
+(public domain), same commit ca96624 (subunits downloaded 2026-10-13).
 
 `tools/gen_map_overlays.py` turns the six files into `src/core/adif_overlays_data.cpp`.
 

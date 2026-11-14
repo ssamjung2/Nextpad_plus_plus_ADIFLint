@@ -1,9 +1,10 @@
 // The requests and replies of the online services added with the integration catalog (data/integrations/catalog.json):
-// ClubsOTA, eQSL.info, DxQSO, QRZCQ's log upload, Wavelog and OpenHamClock, and the awards ClubsOTA and eQSL.info
-// report, as their own documentation describes them. Plain C++17; the plugin's
-// Lookup.mm sends them. Every fact below is from the page named beside it, read 2026-11-07.
+// ClubsOTA, eQSL.info, DxQSO, QRZCQ's log upload, Club Log's REST API, Wavelog and OpenHamClock, and the awards ClubsOTA
+// and eQSL.info report, as their own documentation describes them. Plain C++17; the plugin's
+// Lookup.mm sends them. Every fact below is from the page named beside it, read 2026-11-07 unless it says otherwise.
 #pragma once
 
+#include "adif_country.h"
 #include "adif_lint.h"
 
 #include <string>
@@ -118,6 +119,47 @@ struct QrzcqReply {
 QrzcqReply parseQrzcqReply(std::string_view json);
 constexpr long long kQrzcqUploadEvery = 60;  // seconds between uploads, as QRZCQ asks
 
+// ── Club Log REST API v1 (clublog.org/support/knowledgebase/rest-api/: getting-started, api-keys, excessive-api-usage,
+// how-to-upload-qsos-in-real-time and "Club Log API information for LLMs", updated 2026-10-30, read 2026-11-08) ──
+// Base https://clublog.org/api/v1. Its PHP endpoints (putlogs.php, realtime.php) are the "Legacy API ... not available for
+// new projects". Each user makes a token (Settings, API tab; shown once, starts "cl_"), sent as "Authorization: Bearer
+// cl_…"; a test-mode token checks writes without storing them. Every request needs "a HTTP agent which can be uniquely
+// mapped to the owner of the code by their product name or callsign". Allowance: "60 requests in a minute and 1,000
+// requests in a UTC day, for the account", whatever programs use it; a batch counts as one request.
+// POST /qso takes one contact: call (required: "a callsign on the account that owns the token") and either dxcall,
+// datetime, band and mode, or adif (one record). POST /qso/batch takes {"qsos": [...]}, "between one and a hundred", each
+// as /qso's, and answers 200 with "results", "one entry per item, each with its own status and qsoid"; one refused
+// ("rejected") doesn't undo the others. A /qso reply's status is "created" (201, with the qsoid to keep), "duplicate" or
+// "updated" (200); a test-mode token answers "created" with qsoid null and test_mode true. Successful replies have no
+// envelope; errors are {"error": {"code", "message", "details"}}: 401 unauthorized (don't retry), 403 forbidden (the
+// callsign isn't on the account), 404 not_found, 422 unprocessable (fix the request; don't resend it), 429 rate_limited
+// (wait Retry-After, also details.retry_after), 500 server_error (it may or may not have been applied; don't repeat a
+// write at once). The pages give these replies in prose only, with no JSON shown, so parseClubLogReply reads each key
+// where the prose puts it, at the top of a /qso reply and in each of a batch's results, and takes no answer as stored
+// that it can't read.
+constexpr size_t kClubLogBatch = 100;
+struct ClubLogQso {
+    std::string call;  // the account's callsign the QSO is logged under
+    std::string adif;  // one record, ending <EOR>
+};
+std::string clublogBatchJson(const std::vector<ClubLogQso> &qsos);  // {"qsos":[{"call":"K1AB","adif":"…"}, …]}
+struct ClubLogResult {
+    std::string status;   // created, updated, duplicate, rejected; "" when the reply doesn't say
+    std::string qsoid;    // created: Club Log's id for it
+    std::string message;  // why it was rejected, or what Club Log adds ("warning")
+    bool testMode = false;
+    // Club Log has it now: created, updated, or a duplicate of one it had, and not a test-mode answer.
+    bool stored() const { return !testMode && (status == "created" || status == "updated" || status == "duplicate"); }
+};
+struct ClubLogReply {
+    int http = 0;
+    std::string code, message;           // error.code and error.message; "" for a success
+    long long retryAfter = 0;            // error.details.retry_after (seconds), for 429
+    std::vector<ClubLogResult> results;  // a batch's results, in order; a /qso reply as one
+    bool ok() const { return http >= 200 && http < 300 && code.empty(); }
+};
+ClubLogReply parseClubLogReply(int httpStatus, std::string_view body);
+
 // ── Awards (the Awards window) ──
 // What a site says of one of its awards: what it takes, and whether you have it. Each site's are its own programme's,
 // never another's (ClubsOTA's are not POTA's; eQSL.info's not ARRL's or eQSL.cc's).
@@ -157,6 +199,70 @@ long long applyEqslInfoCertificates(std::string_view json, std::vector<Award> *a
 // The awards in the order the window shows them: by category (as the site first listed it), then series (metric),
 // then what it takes.
 void sortAwards(std::vector<Award> *awards);
+
+// How the Awards window draws an award's badge, worked out from its name, code and rules: no site serves badge images.
+// The shape says what kind of award it is (a shield for a count of places, an arch for an activity programme, a round
+// medal for a tier), the metal its tier (Bronze, Silver, Gold, Platinum, Diamond, Sapphire when the name says one, else
+// gold), the emblem what is counted, the title the award's short name ("DXCC", "WAS", "HUNTER") and the ribbon what it
+// takes or what sets it apart ("100 ENTITIES", "20 M", "SILVER").
+enum class BadgeShape { Shield, Arch, Medal };
+enum class BadgeMetal { Gold, Bronze, Silver, Platinum, Diamond, Sapphire };
+enum class BadgeEmblem { Radio, Globe, States, Continents, Zones, Grid, Prefixes, Bands, Satellite, Parks, Hunter, Activator, Rover,
+                         Summit, Island, Club };
+struct BadgeLook {
+    BadgeShape shape = BadgeShape::Shield;
+    BadgeMetal metal = BadgeMetal::Gold;
+    BadgeEmblem emblem = BadgeEmblem::Radio;
+    std::string title;   // upper case, at most 10 characters; "" none
+    std::string ribbon;  // upper case; "" none
+};
+BadgeLook badgeLook(const Award &a);
+
+// POTA (Parks on the Air): a callsign's public profile, GET https://api.pota.app/profile/{call} (no sign-in; observed live
+// 2026-11-07: POTA documents no API, and pota.app's own pages read this one, as Spots & Hunting's POTA spots are read):
+// awards[] (name, granted, endorsements[], lastEndorsed) and stats (activator: activations, parks, qsos; hunter: parks,
+// qsos; awards, endorsements). The tiers are docs.pota.app/docs/achievements.html's (modified 2026-10-04): Bronze 10,
+// Silver 20, Gold 30, Platinum 40, Diamond 50 and Sapphire 75 parks, then advanced tiers from 100.
+struct PotaStats {
+    std::string callsign;
+    long long activations = -1, activatedParks = -1, huntedParks = -1, awards = -1, endorsements = -1;
+};
+// The awards earned (each with its endorsements as its description), then, from the stats, the next Activator and Hunter
+// tiers to earn. Empty, with `error`, when the text isn't the profile.
+std::vector<Award> parsePotaProfile(std::string_view json, PotaStats *stats, std::string *error);
+// The next standard tier above `parks`: its name and how many parks it takes; false from Sapphire (75) on, where the
+// advanced tiers' steps aren't listed here.
+bool potaNextTier(long long parks, std::string *name, long long *need);
+
+// QRZ.com's own awards (its award pages, read through search summaries 2026-11-07 as qrz.com refused programs): World
+// Continents (a QSO with each of 6 continents), United States (the 50 states; DC counts as Maryland), Grid Squared (100
+// squares, 2 letters and 2 digits) and DX World (100 DXCC entities), counting only QSOs confirmed in the QRZ Logbook.
+// QRZ.com has no interface for programs to read your awards, so they are counted here from a log's QSOs QRZ.com
+// confirmed (APP_QRZLOG_STATUS C, as Import from QRZ.com Logbook writes it): an estimate, QRZ's own count deciding.
+// `confirmed` gets how many such QSOs there were. CONT and DXCC come from the country data where a QSO lacks them.
+std::vector<Award> qrzLogAwards(std::string_view text, const DocModel &m, const CountryTable *countries, size_t *confirmed);
+
+// LoTW: the DXCC credits ARRL granted to your DXCC record, GET https://lotw.arrl.org/lotwuser/logbook/qslcards.php
+// ?login=&password= (&entity= for one of several DXCC records): lotw.arrl.org/lotw-help/developer-query-dxcc-credits/,
+// read 2026-11-07. ADIF: the record in the header (APP_LoTW_DXCCRecord_Call, _Entity, _Country, _Updated;
+// APP_LoTW_NUMREC), then one record per credit: DXCC, BAND, APP_LoTW_MODEGROUP (CW, PHONE, DATA),
+// APP_LOTW_DELETED_ENTITY (Yes/No), CREDIT_GRANTED (ADIF's Credit enumeration: DXCC, DXCC_BAND, DXCC_MODE,
+// DXCC_SATELLITE) and APP_LoTW_CREDIT_GRANTED (LoTW's: DXCC-M Mixed, DXCC-PH, DXCC-CW, DXCC-RTTY Digital, DXCC-SAT,
+// DXCC-160 ... DXCC-2, DXCC-5B, DXCC-CHAL, and -HR Honor Roll); APP_LoTW_EOF ends it. A failed query is an HTML page,
+// without <EOH>. What each award takes is ARRL's DXCC rules' (arrl.org/dxcc-rules, Section I, Rule 1, read 2026-11-07):
+// 100 entities for each mode and band award; 5BDXCC 100 current entities on each of 80, 40, 20, 15 and 10 m; the
+// Challenge 1,000 band-entities on 160 to 6 m but 60 m; deleted entities don't count for those two. Honor Roll (the
+// top ten of the current list) isn't counted here: its mark moves with the list.
+struct LotwDxccRecord {
+    std::string call, country, updated;
+    int entity = 0;
+    long long credits = -1;  // APP_LoTW_NUMREC
+    size_t records = 0;      // the credit records read
+    bool complete = false;   // APP_LoTW_EOF came: nothing was cut off
+};
+// The awards with the entities credited toward each; empty with `error` (LoTW's own explanation from its HTML page,
+// when it gave one) when the text isn't a credit report.
+std::vector<Award> parseLotwDxccCredits(std::string_view adif, LotwDxccRecord *record, std::string *error);
 
 // ── Wavelog (docs.wavelog.org/developer/api, and its source on github.com/wavelog/wavelog master: Api.php,
 // Api_model.php, Logbook_model.php; read 2026-11-07, Wavelog 3.2.5) ──

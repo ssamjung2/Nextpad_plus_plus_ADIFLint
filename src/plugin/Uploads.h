@@ -23,7 +23,7 @@ void cmdUploadClubsota();
 void cmdUploadWavelog();
 void cmdUploadDxqso();
 void cmdUploadQrzcq();
-// QSL Sync: each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
+// Uploads & Confirmations (was QSL Sync): each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
 void cmdQslSync();
 // A download from a site finished (adif::ImportSite as int): QSL Sync shows when.
 void downloaded(int site);

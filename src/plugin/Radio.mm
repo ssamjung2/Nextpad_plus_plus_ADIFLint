@@ -184,10 +184,10 @@ void restart() {
             poll(r.generation);
             return;
         case kMacLogger:
-            setStatus(tr("Waiting for MacLoggerDX's Radio Report: turn on its UDP Broadcast, and its source in the Monitor."), 1);
+            setStatus(tr("Waiting for MacLoggerDX's Radio Report: turn on its UDP Broadcast, and press Start in Sync Activity."), 1);
             return;
         case kN1mm:
-            setStatus(tr("Waiting for N1MM Logger+'s RadioInfo: turn on its source in the Monitor."), 1);
+            setStatus(tr("Waiting for N1MM Logger+'s RadioInfo: tick Radio in its Broadcast Data, and press Start in Sync Activity."), 1);
             return;
     }
 }

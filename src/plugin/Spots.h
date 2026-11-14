@@ -82,6 +82,7 @@ struct ClusterNode {
     std::string commands;  // sent after logging in, ";" between (the node's own: its software's help)
     bool on = true;
     bool noSkimmer = false;  // leave out its skimmer spots (a spotter ending "-#", as the RBN's are)
+    bool post = true;        // New QSO may post your spots to it (some nodes take them only with a password or registration)
     std::string label() const;  // its name, else host:port
 };
 
@@ -92,8 +93,10 @@ struct Config {
     bool spothole = true;
     bool spotholePrograms = true;  // Spothole: the programs' spots (POTA, WWFF, GMA...)
     bool spotholeDx = true;        // Spothole: plain DX spots (the clusters and the RBN it reads)
-    std::vector<ClusterNode> clusters;
+    std::vector<ClusterNode> clusters;  // in Settings' order (the cards' order, dragged)
     bool cluster() const;          // a node is on
+    // The node New QSO's Spot when logging posts to: the first in the order that is on and takes your spots; -1 none.
+    int postingNode() const;
     // The old single node's fields, read only to move it into `clusters` (Settings before 1.11).
     std::string host, login, commands;
     int port = 0;
@@ -121,6 +124,13 @@ std::string newClusterId(const Config &c);
 // What a node, or ClubsOTA's spots, is doing now (Settings' card); "" before it starts.
 std::string clusterStatus(const std::string &id);
 std::string clubsotaStatus();
+// A source's state for its card, by Settings' key (spothole, psk, node.<id>, clubsota): 0 waiting (the Map isn't
+// showing spots, or it is off), 1 starting or asking, 2 working (connected, or its last answer came), 3 in trouble.
+// And its last line of status ("" none yet).
+int sourceState(const std::string &key);
+std::string sourceStatus(const std::string &key);
+// What clusterPost's done says when the node didn't echo the spot within 10 seconds: sent, not confirmed.
+extern const char *const kPostUnconfirmed;
 // An account was added, removed or switched: whether ClubsOTA's and HRDLog.net's are set up is asked again (config() keeps
 // the answer for 2 seconds, as New QSO asks for the configuration as you type).
 void accountsChanged();
@@ -134,6 +144,7 @@ struct Node {
     int port;
     const char *software;
     const char *note;
+    bool takesSpots;  // its page or list says a callsign login may post spots (false: a password, registration, or a skimmer feed)
 };
 extern const Node kNodes[];
 extern const size_t kNodeCount;

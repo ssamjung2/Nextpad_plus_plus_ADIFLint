@@ -11,6 +11,8 @@
 #import "Lookup.h"
 #import "Workspace.h"
 #include "adif_lint.h"
+
+NSString *const ADIFStationProfileChangedNotification = @"ADIFStationProfileChanged";
 #include "adif_programs.h"
 
 #include <sys/stat.h>
@@ -138,6 +140,22 @@ void chooseProfile(NSInteger index) {
     std::vector<adif::StationProfile> list = profiles();
     setSetting("qsoProfile", index >= 1 && (size_t)index <= list.size() ? list[(size_t)index - 1].name : std::string());
     stationChanged();
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
+}
+
+std::string defaultProfile() { return setting("profileDefault"); }
+
+void setDefaultProfile(const std::string &name) {
+    setSetting("profileDefault", name);
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
+}
+
+void applyDefaultProfile() {
+    std::string name = defaultProfile();
+    if (name.empty()) return;
+    std::vector<adif::StationProfile> list = profiles();
+    for (size_t i = 0; i < list.size(); ++i)
+        if (list[i].name == name) return chooseProfile((NSInteger)i + 1);
 }
 
 adif::FieldList stationFields() {

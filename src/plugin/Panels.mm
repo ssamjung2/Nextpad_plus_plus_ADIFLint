@@ -2,6 +2,7 @@
 #import "Panels.h"
 
 #import "Clocks.h"
+#import "Monitor.h"
 #import "L10n.h"
 #import "LogTools.h"
 #import "Map.h"
@@ -48,6 +49,7 @@ const Calls *callsFor(const std::string &id) {
         {adif::layout::kSpotSources, {adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources}},
         {adif::layout::kStation, {adifhost::stationShown, adifhost::openStation, adifhost::closeStation}},
         {adif::layout::kClocks, {clocks::shown, clocks::open, clocks::close}},
+        {adif::layout::kActivity, {monitor::shown, monitor::cmdMonitor, monitor::closePanel}},
     };
     for (const auto &[pid, calls] : kCalls)
         if (id == pid) return &calls;
@@ -93,6 +95,7 @@ const std::vector<Spec> &all() {
         {adif::layout::kAids, N(@"Operating Aids"), @"text.bubble",
          N(@"Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)"),
          @"map.aids", true},
+        {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
          N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true},
         {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, nil, false},  // Settings' sections

@@ -7,9 +7,8 @@
 //     2025-03-07): POST https://logbook.qrz.com/api, form fields KEY, ACTION=INSERT,
 //     ADIF (one QSO per INSERT), OPTION=REPLACE; reply RESULT=OK|FAIL|REPLACE|AUTH,
 //     LOGID, COUNT, REASON; an identifiable User-Agent is required.
-//   Club Log putlogs.php (clublog.org knowledge base, updated 2025-12-17):
-//     multipart POST of email, password (an Application Password), callsign,
-//     file, api; 200 means queued; on anything else show the message and stop.
+//   Club Log: its REST API (adif_services.h, read 2026-11-08); putlogs.php and the
+//     rest of its PHP API are "not available for new projects".
 //   eQSL ImportADIF (www.eqsl.cc/qslcard/ImportADIF.txt, revised 2026-03-01):
 //     multipart POST to https://www.eQSL.cc/qslcard/ImportADIF.cfm with
 //     Filename, EQSL_USER, EQSL_PSWD; reply lines "Result: x out of y records

@@ -1,117 +1,177 @@
 # Windowing and UI Architecture
 
-Status: **accepted direction** (2026-10-31), every decision made (see the end); phases A to F
-built (2026-11-01, see Progress). "Where we are" describes the starting point.
+Status: **accepted direction** (2026-10-31). Phases A to G are built (2026-10-31 to 2026-11-01, see
+Progress). Decisions 1 to 5 are made; 6 to 17 are proposals (see Decisions to make). Re-checked on
+2026-11-13 against the code, Apple's Human Interface Guidelines and AppKit's documentation: the
+principles, surfaces, counts and line references below are as found that day. New in this revision:
+principles 9 and 10, section 10 (the interface in code), gaps G18 to G31, and phases H to K, which
+replace the H to J proposed on 2026-11-09 (see Plan).
 
 ## Purpose
 
-ADIF Lint is growing into a set of purpose-built panels (QSO, Log Table, Interactive Map, Activations &
-Spots, Static Map, QSO Details, and more to come) that people arrange to suit how they operate.
-Some content will move between homes: the Map's Settings and Style Options cards, for example,
-may become Settings sections or panels of their own. Operating styles and layouts should be
-nothing more than **which panels show, where, and how they are set up**.
+ADIF Lint is a set of purpose-built panels (QSO, Log Table, Interactive Map, Activations & Spots,
+Static Map, QSO Details, Operating Aids, Clocks, Sync Activity and more to come) that people arrange
+to suit how they operate. Operating styles and layouts should be nothing more than **which panels
+show, where, and how they are set up**.
 
 This document defines one model for that: the kinds of surface, a panel registry, a saved
 arrangement, commands whose state every control reads from one place, styles as profiles over
-arrangements, and theming that every panel gets from its host. It ends with a phased plan that
-keeps the plugin working at each step.
+arrangements, and theming that every panel gets from its host. It also defines how the model is laid
+out in code (section 10), so that someone who knows the interface can find, read and change the code
+that makes it: each kind of surface is one type, made one way, kept in one place, under the name the
+interface gives it. The consistency comes from types, names, homes and checks, not from commentary. It
+ends with a phased plan that keeps the plugin working at each step.
 
 ## Principles
 
-Each is drawn from Apple's Human Interface Guidelines (HIG) and AppKit documentation, or from
-the multi-panel frameworks that solved the same problem (VS Code, JetBrains IDEs, Qt, Eclipse).
-Sources are listed at the end; all were read on 2026-10-31.
+Each is drawn from Apple's Human Interface Guidelines (HIG) and AppKit documentation, or from the
+multi-panel frameworks that solved the same problem (VS Code, JetBrains IDEs, Qt, Eclipse). Sources
+are listed at the end (read 2026-10-31, 2026-11-09 and 2026-11-13). Each principle ends with its
+status on 2026-11-13: **holds**, **partly** or **not yet**.
 
-1. **Every panel has a stable id.** VS Code views, Qt dock widgets (`objectName`) and JetBrains
-   tool windows are all addressed by id; layouts and commands refer to the id, never to a
-   window object.
+1. **Every panel has a stable id.** VS Code views, Qt dock widgets (`objectName`) and JetBrains tool
+   windows are all addressed by id; layouts and commands refer to the id, never to a window object.
+   *Partly.* The id is a string in `adif_layout.h`, but the same panel is also an `ADIFDockItem`
+   value, a `Spec`, a `callsFor` entry, a least size and, for two panels, a `gSectionPanels` entry:
+   seven places (G1).
 2. **The arrangement is data.** Which panels show, where, at what size, is one serializable,
    versioned value (Qt's `saveState(version)`; JetBrains "Save Current Layout as New"; Eclipse
-   perspectives, "the initial set and layout of views"). Presets are stored arrangements.
-3. **Showing and hiding are commands.** A command has one implementation; menus, toolbar
-   buttons, shortcuts and frame headers all invoke it (VS Code "View: Toggle …"; Qt
-   `toggleViewAction()`).
-4. **Controls reflect state; they don't hold it.** AppKit validates menu items and toolbar items
-   against their target (`validateMenuItem:`, `NSUserInterfaceValidations`, `NSToolbarItem
-   validate`); VS Code binds UI to context keys (`view.<id>.visible`). A button never decides
-   what is open.
-5. **Every toolbar item is also a menu command** (HIG Toolbars), and each show/hide command's
-   title "reflects the current state" (HIG Menu bar): **Show Log Table** / **Hide Log Table**.
-6. **Hidden panes are easy to bring back.** "Provide multiple ways to reveal hidden panes": a
-   toolbar button and a menu command with a shortcut (HIG Split views). Sidebars: "Avoid hiding
-   the sidebar by default" (HIG Sidebars).
-7. **Use the right kind of surface.** Panels float and carry supplementary controls, and should
-   avoid "controls that require typing"; a split-view pane "may be a better choice" for an
-   inspector (HIG Panels). Avoid opening new windows as default behaviour (HIG Windows).
+   perspectives). Presets are stored arrangements. *Holds for the console.*
+   `adif::layout::Arrangement` is versioned (`kVersion` = 1) and round-trips in `testLayouts`. Its
+   `windows` half (panels in windows of their own, with their frames) is modelled and tested but
+   never filled by the plugin (G22). Presets are compiled tables with positional references (G13,
+   G14).
+3. **Showing and hiding are commands.** A command has one implementation; menus, toolbar buttons,
+   shortcuts and frame headers all invoke it (VS Code "View: Toggle …"; Qt `toggleViewAction()`).
+   *Holds for panels.* `panels::toggle` and `setShown` drive the Panels menu, the Map's buttons and
+   the frame headers. Some modules keep their own show and close calls (G1).
+4. **Controls reflect state; they don't hold it.** AppKit validates menu and toolbar items against
+   their target (`validateMenuItem:`, `NSUserInterfaceValidations`, `NSToolbarItem validate`); VS Code
+   binds UI to context keys. A button never decides what is open. *Partly.* Panel menus set their
+   titles in `menuNeedsUpdate:` (seven delegates), and one class implements `validateMenuItem:`
+   (G11).
+5. **Every control can be reached from a menu, not only from a toolbar button.** HIG Toolbars: it
+   "doesn't make sense to provide a toolbar item for every menu item". The requirement is that
+   keyboard and VoiceOver users reach every action: each panel is in the Panels menu, and each frame's
+   ⋯ menu holds its actions. Each show/hide title reflects the state (HIG The menu bar: "Ensure that
+   each show/hide item title reflects the current state of the corresponding view"): **Show Log
+   Table** / **Hide Log Table**. *Partly.* Focus Map, Save View and Copy Map are buttons in the Map's
+   header with no menu item (G24).
+6. **Hidden panes are easy to bring back.** "Provide multiple ways to reveal hidden panes" (HIG Split
+   views): a toolbar button, the Panels menu and Focus Map. Sidebars: "Avoid hiding the sidebar by
+   default to ensure that it remains discoverable" (HIG Sidebars). *Holds.*
+7. **Use the right kind of surface.** A panel is for supplementary controls: "Prefer simple
+   adjustment controls in a panel", and "Consider using a panel to present inspector functionality"
+   (HIG Panels). An auxiliary window "presents a specific task or area in an app" (HIG Windows).
+   *Partly.* The typing-heavy panels are normal windows (QSO, Log Table, Activations & Spots), but 23
+   tool windows are floating panels, most of them tables or forms (G6), and the Record panel, Enrich
+   and QSO Fields are floating panels made outside the panel classes (G26).
 8. **Theme once, at the host.** Appearance, Night Mode, contrast and the style colours come from
-   shared definitions applied by whatever hosts a panel, not by each panel's own code.
+   shared definitions applied by whatever hosts a panel, not by each panel's own code. *Partly.*
+   Every ADIF Lint window and popover is hosted: `theme::host` and `theme::hostPopover`
+   (`Theme.mm:68-70`) are the only callers of `ADIFNightTrack`, and a dockable window is hosted when
+   it shows. Nextpad++'s own windows are tinted by a sweep (section 6). `theme::host` is still called
+   directly in six files (11 calls), 24 numeric font sizes (two below Apple's 10-point minimum) and 15
+   hard-coded colours bypass the tokens, and the Map's Night palette is a mechanism of its own (G5,
+   G8).
+9. **The code is shaped like the interface.** Each kind of surface (section 1) is one type in code,
+   made one way, in one place, under the name the interface uses; where a stored id differs, one table
+   maps it. AppKit draws the same lines: a view controller owns a view and its subviews, and a window
+   takes one as its `contentViewController` (macOS 10.10, verified 2026-11-13); VS Code declares each
+   view once, by id. *Not yet.* "Panel" names an `NSPanel` subclass, five controller objects, a view
+   and a menu delegate; windows are made seven ways; three classes wrap a row of controls; two card
+   systems each have their own drag-to-reorder (G25 to G28).
+10. **Dependencies point one way.** The core knows nothing of AppKit; services know nothing of
+    windows; the UI kit knows nothing of panels; hosts know nothing of what they host; panels know
+    nothing of each other. Each layer imports only the layers below it (section 10.3). *Partly.* The
+    core holds. Nine service modules import the tool window's header for two string converters; the
+    console's file holds two panels' views; the Sync Activity file is also the capture engine; the
+    plugin's entry file holds the Settings window, two section panels and the Operating Aids page (G29
+    to G31).
 
-## Where we are (2026-10-31)
+## Where we are (verified 2026-11-13)
 
 Pieces of this model exist, but each grew separately:
 
 | Concern | Today | Problem |
 |---|---|---|
-| Panel identity | `ADIFDockItem` enum (6 items), openers registered in `ADIFLint.mm`, `kPanels` table in `Map.mm`, item names in `Workspace.mm` | Four lists to keep in step for each new panel |
-| Hosting | `ADIF_DOCKABLE_WINDOW` macro: a window answers show/close/visible for its console frame | Works; the host is implicit, and only windows can be hosted |
-| Layout | 9 presets as hard-coded split trees with shares; split sizes in `NSSplitView Subview Frames adif.layoutN…`; frames chosen per preset | Presets are code, not data; no user-saved layouts; Map panes saved separately (`mapSidebar`, `mapList`, `mapSelected`) |
-| Show/hide | Map pane buttons, the new panel buttons, the console's Frames menu, the frame header's popup, menu commands, Focus Map | Five mechanisms; each control keeps its own state (the stale QSO button found today) |
-| State sync | `ADIFPanelShownNotification`, `ADIFOperatingStyleChangedNotification`, offline and night notifications, window-close observers | Added one at a time |
-| Styles | Map settings only (`adif_styles`); Start Logging / Activation / Contest choose a console preset in their own code | A style can't say which panels it wants |
-| Theming | Night Mode as a filter each window opts into (`ADIFNightTrack`, 8 windows); `kADIFMargin` (11 uses); small fonts set by hand (~75 places); colours per call site | Easy to miss a window; no shared type ramp or semantic colours |
+| Panel identity | 12 operating panels. One panel is named in seven places: its id in `adif_layout.h` and `knownPanels()`; an `ADIFDockItem` value (`Workspace.h:16`) with `panelOf`/`itemOf` (`Workspace.mm:35-57`); a least size (`itemMinimum`, `Workspace.mm:113`); a `Spec` in `panels::all()` and an entry in `callsFor()` (`Panels.mm:39-105`); `gSectionPanels` for Spot Configuration and Your Station (`ADIFLint.mm:3623`); and toolbar identifiers | Seven lists to keep in step; nothing checks that they agree (G1) |
+| Hosting | `ADIF_DOCKABLE_WINDOW` (in `ADIFDockPanel`, `ADIFDockWindow`, `ADIFMapWindow`) overrides eleven `NSWindow` methods. Docked, the window's content view moves into a frame and an empty view takes its place (`dock:`, `Workspace.mm:1485`); the console keeps unretained pointers to the windows (`Workspace.mm:1501`) | The window answers AppKit's questions with the console's answers (G2); every dock leaves two size constraints on the content (G18); a window freed while docked would leave a dangling pointer (G19) |
+| Layout | 13 presets: nine legacy and four operating-style layouts, as C++ tables (`adif_layout.cpp`); arrangement JSON, version 1; split shares; frames fitted to their least sizes on each rebuild (`fitFrames`), the frame scrolling when the window can't grow | Presets refer to panels by position; an unknown version reads as nothing (G13, G14); panels outside the console reopen centred (G22); no layout change can be undone (G23) |
+| Show/hide | Panels menu (`menuNeedsUpdate:`), the Map's panel and pane buttons, the frame's ⋯ menu, header popup and tabs, Focus Map | Several routes; the harness checks only the Panels menu's titles (G16) |
+| State sync | 19 `ADIF…Notification` names; `ADIFPanelShownNotification` coalesced onto the main queue (`ToolWindow.mm:106-113`); 64 block observers (ADIFLint.mm 14, SettingsPanel.mm 12, Map.mm 8, LogTools.mm 8, 14 other files 1 to 3 each), 49 of them run on the posting thread (`queue:nil`) and 15 on the main queue; one removal | Safe only while every post is on the main thread, which nothing enforces; observers are added as features arrive (G3, G17) |
+| Styles | Map settings (`adif_styles`); Start Logging, Start Activation and Start Contest are profiles (`openProfile`); styles arrange the panels (`styleChosen`, Arrange Panels) | Done (Phase D) |
+| Theming | `theme::host` and `hostPopover` for ADIF Lint's windows and popovers; Nextpad++'s windows found by a 1-second sweep and a become-key observer (`Night.mm:69-93`), their own appearance restored after. The tint is a `CIColorMatrix` in each window's `contentFilters`. The Map's own Night palette is a CPU loop over every pixel on each draw (`MapView.mm:1103-1135`). `kADIFMargin` (18 uses) is an alias of `theme::kMargin` (2 uses); `theme::small`, `body` and `digits` are used 100 times | Two Night mechanisms, the Map's the costliest draw in the plugin; some surfaces bypass the tokens (G4, G5, G8) |
+| Toolbars | Custom `ADIFFlowView` clusters; no `NSToolbar` (0 uses); the Map's second toolbar builds six clusters; the Settings button sits in the Map's header (`Map.mm:7834`) | HIG: aim for three groups, and no settings buttons in toolbars (G7, G9) |
+| Tool windows | 23 `ADIFToolWindow`s (13 in LogTools.mm, each made once and kept). The same class is the Log Table's and Activations & Spots' window and table | A task window and two operating panels share one class (G26); the filter is slow on large logs (G6) |
+| Settings | A window made in `ADIFLint.mm` (`settingsWindow()`, line 3553) around `ADIFSettingsPanel`'s view (`SettingsPanel.mm`, 7,299 lines), whose 12 pages are all built at first open and shown one at a time (`selectCategory:`, line 2206) | The window and its content in two files (G30); every page built at once (G20); the page isn't remembered and the title never names it (HIG Settings) |
+| Code structure | 55,127 lines in `src/plugin`, one folder of 52 modules. Four files hold 44%: Map.mm 8,828, SettingsPanel.mm 7,299, ADIFLint.mm 4,664, LogTools.mm 3,435 | One concept has several names, types and homes; dependencies run both ways (G25 to G31) |
 
-There are about 30 surfaces: 6 dockable panels; 20 tool windows (Bulk Edit, Sort, Contest,
-Monitor, Log Summary, QSL Sync…); the Interactive Map; Settings; the Record panel; Enrich; the upload,
-import and export windows; popovers and alerts.
+Surfaces (2026-11-13 count): 12 operating panels, all dockable (`panels::all()`, `ADIFDockItem`),
+seven with a Map toolbar button; 23 tool windows; the Interactive Map; Settings (a window with 12
+pages); the Record panel, Enrich and QSO Fields (floating panels made directly); the upload, import
+and export windows; 9 `NSPopover` allocations (8 in Map.mm), 7 `beginSheet` calls and alerts.
 
 ## The model
 
 ### 1. Kinds of surface
 
-Every surface is one of these kinds, each with its own rules:
+Every surface is one of these kinds, each with its own rules and its own type in code (section 10.2):
 
 | Kind | What it is | Hosts | Examples |
 |---|---|---|---|
-| **Operating panel** | Something you keep open while operating | A console frame, or its own window | QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, Contest, Activation Tracker, Monitor (future panels go here) |
-| **Pane** | A part of one panel that can be hidden | Inside its panel (sidebar, inspector, list) | The Map's sidebar, list, selected panel |
-| **Task window** | Does one job, then closes (HIG "auxiliary window … presents a specific task") | Its own window | Bulk Edit, Sort, Remove Duplicates, imports and exports, uploads |
-| **Settings** | Preferences that persist across the app | The Settings window, by section | Station, accounts, spot sources, Map data; and (moving) the Map's Settings card |
-| **Inspector** | Settings of the thing in view | A pane of its panel, or an operating panel of its own | The Map's Style Options (moving) |
+| **Operating panel** | Something you keep open while operating | A console frame, or its own window | The 12 in the registry: QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, Operating Aids, Clocks, Map Appearance, Sync Activity, Spot Configuration, Your Station |
+| **Pane** | A part of one panel that can be hidden | Inside its panel (sidebar, inspector, list) | The Map's sidebar, list and selected panel |
+| **Inspector** | Details or settings of the thing in view | A pane of its panel, or an operating panel of its own | The Record panel (the record at the editor's caret), a floating panel today. Map Appearance is an operating panel; no pane is an inspector yet |
+| **Task window** | Does one job, then closes (HIG: an auxiliary window "presents a specific task") | Its own window | Bulk Edit, Sort and Organize, Remove Duplicates, Enrich, imports, exports and uploads |
+| **Settings page** | Preferences that persist across the app | The Settings window; two can also be operating panels | Station, Profiles, Accounts, Applications, Sync, Database, Map, QSO Data, POTA, Spot Sources |
+| **Card** | A group of related settings or facts, with a header that discloses it | A page or a panel | Settings' cards; the Map's sidebar and selected-panel sections |
 | **Transient** | Quick choices next to a control | Popover or menu | Info, Watch List, Save View |
-| **Alert / sheet** | Needs an answer | Modal, attached to its window | About, confirmations |
+| **Alert / sheet** | Needs an answer | Modal, attached to its window | About, confirmations, Add Account |
 
 Rules that follow (HIG):
-- Typing-heavy panels (QSO, Log Table) are operating panels in a frame or a normal window,
-  not floating `NSPanel`s that hide when the app is inactive. **The QSO panel becomes a normal
-  window** (decided 2026-10-31).
+
+- Typing-heavy panels (QSO, Log Table) are operating panels in a frame or a normal window, not
+  floating `NSPanel`s that hide when the app is inactive. **The QSO panel is a normal window**
+  (decided 2026-10-31).
 - Settings that apply app-wide belong in Settings; settings of what is in view belong in an
   inspector; a quick one-off choice belongs in a popover.
 - Task windows are never docked and never part of a layout.
+- Each kind has one type in code, made one way (section 10).
 
 ### 2. Panel registry
 
-One table describes every operating panel and pane:
+Today's `Spec` (`src/plugin/Panels.h`) has six fields: `id`, `title`, `symbol`, `tip`, `identifier`
+(the toolbar button) and `mapToolbar`. Its least size is elsewhere (`itemMinimum`, `Workspace.mm`),
+its calls in `callsFor()`, its dock item in an enum. It has no kind, host or content factory: each
+module creates its own window and content (`openNewQso`, `cmdLogTable` and so on), wired in through
+`callsFor()`.
+
+The target (Phase H) is one table describing every operating panel and pane:
 
 ```text
-PanelSpec
-  id            "newqso", "logtable", "map", "spots", "contactmap", "qsodetails", "map.sidebar"…
+PanelSpec (target)
+  id            "newqso", "logtable", "map", "spots", "contactmap", "qsodetails", "mapstyle",
+                "aids", "spotsources", "station", "clocks", "activity"; panes "map.sidebar"…
   kind          operating panel | pane
   title         "QSO"                (translated; menu titles "Show QSO" / "Hide QSO")
   symbol        "square.and.pencil"  (toolbar and menu image)
-  hosts         console frame, window; or the panel it belongs to (panes)
+  tip, toolbar  its toolbar button's tooltip and whether the Map's toolbar shows it
   size          least and ideal, for frames and windows
   make          creates its content: an NSViewController, independent of where it is shown
+  calls         shown, open and close (today in callsFor())
   shortcut      optional
 ```
 
-The content is a view controller that never knows its host. A **host** puts it in a window, a
-console frame or (for panes) a slot of its panel, and applies the theme. Today's
-`ADIF_DOCKABLE_WINDOW` becomes the window host and the console frame host; the Map's sidebar,
-list and selected panel become panes with the same commands.
+The content is a view controller that never knows its host. A **host** puts it in a window, a console
+frame or (for panes) a slot of its panel, and applies the theme. Today's `ADIF_DOCKABLE_WINDOW`
+becomes the window host and the console frame host; the Map's sidebar, list and selected panel become
+panes with the same commands. Ids are stored in layouts and never renamed; titles and code names
+follow the interface (section 10.1).
 
-Adding a panel is then one registry entry and one view controller. Moving content (the Map's
-Style Options into an inspector panel, say) means giving it its own entry and controller; its
-callers don't change.
+Adding a panel is not yet one entry. Today it touches each list in G1. Phase H reduces that to one
+table. Moving content (the Map's Style Options into an inspector, say) still means giving it its own
+entry and controller; its callers don't change.
 
 ### 3. Arrangement
 
@@ -121,25 +181,30 @@ One versioned value describes what shows where:
 Arrangement (version 1)
   console     a split tree: rows and columns with shares; each leaf a stack: one or more panel
               ids shown as tabs, and which is in front
-  windows     panels in their own windows, with their frames
+  windows     panels in their own windows, with their frames (modelled; not yet used, G22)
   panes       each panel's panes shown or hidden (the Map's sidebar, list, selected panel)
-  sizes       divider positions by node
+  closed      where each panel closed from the console was, to reopen it there
 ```
 
-- **Stacks (tabs)**: a frame can hold several panels as tabs: the Map with its Map Appearance
-  panel, say, or Settings sections beside a panel. A panel moves between stacks by dragging
-  its tab (or its frame header, as today's swap). A stack of one shows no tab bar.
+- **Stacks (tabs)**: a frame can hold several panels as tabs: the Map with its Map Appearance panel,
+  say. A panel moves between stacks by dragging its tab (or its frame header). A stack of one shows no
+  tab bar.
 - It lives in the core (`src/core/adif_layout`) as plain data with parse, write, validate and
   migrate, so it is unit-tested without AppKit, like `adif_styles`.
-- The plugin restores it itself, from one setting. NSWindowRestoration may not suit a plugin the
-  host loads after launch, and frame autosaves write into the host's own defaults (the
-  researcher's inference, to test in Nextpad++). Like Qt's `restoreState`, a version it doesn't
-  know restores nothing and the defaults show instead.
-- **Presets are named arrangements**: the nine console layouts become data. People can **Save
-  Layout As…**, update and delete their own, and **Reset** a built-in one (JetBrains Window |
-  Layouts; Eclipse's reset perspective). The current one is ticked.
-- Migration reads today's settings (`layoutPreset`, the `adif.layout2`/`adif.layout3` split
-  sizes, `mapSidebar`/`mapList`/`mapSelected`) into the first arrangement, once.
+- The plugin restores it itself, from one setting. `NSWindowRestoration` may not suit a plugin the
+  host loads after launch, and frame autosaves write into the host's own defaults (the researcher's
+  inference, to test in Nextpad++). Like Qt's `restoreState`, a version it doesn't know restores
+  nothing and the defaults show instead.
+- **Presets are named arrangements**: 13 built-in layouts (nine legacy, four for the styles) are C++
+  tables in `adif_layout.cpp`, shaped as data (serializable and tested). People can **Save Layout
+  As…**, update and delete their own, and **Restore Default Layout** for a built-in one (JetBrains
+  Window | Layouts; Eclipse's reset perspective); the current one is ticked. Still open: the legacy
+  presets name panels by position (`P(0)`…`P(4)` with an `items` array), so reordering can break one
+  silently (G14).
+- Because the arrangement is a value, every change to it can be undone by keeping the value before it
+  (G23).
+- Migration read the earlier settings (`layoutPreset`, the `adif.layout2`/`adif.layout3` split sizes,
+  `mapSidebar`/`mapList`/`mapSelected`) into the first arrangement, once.
 
 ### 4. Commands and state
 
@@ -148,31 +213,32 @@ A **panel controller** is the one source of truth:
 ```text
 show(id)  hide(id)  toggle(id)  focus(id)
 apply(arrangement)  current() → arrangement
-saveLayout(name)  layouts()  applyLayout(name)
+saveLayout(name)  layouts()  applyLayout(name)  undo()
 → posts one notification, "arrangement changed", with what changed
 ```
 
 Every control is bound to it, not to the panels:
 - **Menu** (Plugins → ADIF Lint): a **Panels** submenu with **Show/Hide <Panel>** for each, and
-  a **Layouts** submenu with the presets, a tick on the current one, Save Layout As… and Reset.
-  Titles and ticks come from `validateMenuItem:` asking the controller. Nextpad++ owns the
-  app's View and Window menus; the plugin's menu is where its commands can live.
-- **Map toolbar**: the panel buttons call `toggle(id)` and take their state from the controller
-  on its notification, as they do now, without keeping their own.
-- **Console**: Console Layout Options groups its standard and operating layouts, provides panel
-  visibility toggles and saved-layout commands, and offers layout and panel-size resets. The
-  frame header's popup and drag-to-swap also call the
+  **Console Layout Options** (`Workspace.mm:1981`) with the built-in and your layouts, a tick on the
+  current one, Save Layout As..., Delete Layout, Restore Default Layout and Reset Panel Sizes. Titles
+  and ticks are set in `menuNeedsUpdate:` when a menu opens, not by `validateMenuItem:`, which one
+  class implements (`Accordion.mm`; G11). Nextpad++ owns the app's View, Window and Edit menus; the
+  plugin's menu is where its commands live.
+- **Map toolbar**: the panel buttons call `toggle(id)` and take their state from the controller on its
+  notification, without keeping their own.
+- **Console**: Console Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
   controller.
-- **Shortcuts**: assigned to the commands (Nextpad++'s Shortcut Mapper, as today).
+- **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
+  `shortcut.<command>` and applied at every start (`Shortcuts.mm:72`).
 
-One flow, in one direction: a command changes the controller's state; the controller tells the
-hosts and posts its notification; controls redraw from the state. No control reads another
-control, so none can go stale.
+One flow, in one direction: a command changes the controller's state; the controller tells the hosts
+and posts its notification; controls redraw from the state. No control reads another control, so none
+can go stale.
 
 ### 5. Operating styles as profiles
 
-A style is a **profile**: Map settings (today's `adif_styles`), Operating Aids settings, its
-colour, and optionally an **arrangement**:
+A style is a **profile**: Map settings (`adif_styles`), Operating Aids settings, its colour, and
+optionally an **arrangement**:
 
 ```text
 Profile
@@ -182,17 +248,15 @@ Profile
   layout     a named arrangement, or none ("keep my layout")
 ```
 
-- **Choosing a style arranges the panels by default** (decided 2026-10-31). A setting,
-  **Styles arrange the panels**, on at first, turns it off; each style can also keep your
-  layout instead of its own.
-- Choosing a style applies its profile through the controller, as one change: Info shows it,
-  Restore Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores
-  it. This is the plan's Stage 6 ("cross-window orchestration"), with the opt-out it requires:
-  a setting **Styles arrange the panels** (on or off), and per style "keep my layout".
-- **Start Logging**, **Start Activation** and **Start Contest** become a profile plus their own
-  set-up (an activation's references; the contest's exchange), not code paths of their own.
-- A style never moves focus while you type, never starts a contest or an activation, and never
-  changes the log (the plan's existing rules).
+- **Choosing a style arranges the panels by default** (decided 2026-10-31). A setting, **Arrange
+  Panels** (`stylesArrangePanels`), on at first, turns it off; each style can also keep your layout
+  instead of its own.
+- Choosing a style applies its profile through the controller, as one change: Info shows it, Restore
+  Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores it.
+- **Start Logging**, **Start Activation** and **Start Contest** are a profile plus their own set-up
+  (an activation's references; the contest's exchange), not code paths of their own.
+- A style never moves focus while you type, never starts a contest or an activation, and never changes
+  the log.
 
 ### 6. Theming
 
@@ -204,183 +268,544 @@ A small set of **tokens**, defined once (`src/plugin/Theme.{h,mm}`), used by eve
 | Type | title, heading, body, small, monospaced digits (the clocks, frequencies) |
 | Semantic colours | accent (per style), status (fine, note, warning, error), suggestion, link, faint |
 | Surfaces | panel, card, frame header; separators |
+| Accessibility | Reduce Motion, Increase Contrast, Reduce Transparency, read in one place (target; three files read Reduce Motion each for themselves today) |
 
-- The **appearance** (system light or dark, Increase Contrast, Night Mode's red) is applied by
-  the host to every window, frame, popover and sheet it hosts. No panel opts in on its own.
+- The **appearance** (system light or dark, Increase Contrast, Night Mode's red) is applied by the
+  hosts. Two paths today:
+  - ADIF Lint's windows and popovers are tinted when hosted: `theme::host` for windows and
+    `theme::hostPopover` for popovers, the dock macro for docked windows (docked, a window takes the
+    console's look through `theme::rehost`).
+  - Nextpad++'s own windows, and anything not hosted, are found by a sweep over `NSApp.windows`
+    every second while Night Mode is on, and whenever a window becomes key (`Night.mm:83-93`). Each
+    keeps its own appearance, restored when Night Mode goes off. Sheets are found this way too, and
+    treated as Nextpad++'s; hosting them with their window is the target (section 10.2).
+- The tint is a `CIColorMatrix` set as each window's `contentFilters`. Apple: setting
+  `layerUsesCoreImageFilters` is needed only for filters set "on the layer directly", and it moves
+  rendering of the layer tree into the app's process; `Night.mm:33` sets it anyway (G5).
+- The Map's Night palette is a separate mechanism: a CPU loop over every pixel at the backing scale on
+  each draw (`MapView.mm:1103-1135`). The window tint's mechanism, a colour matrix as the view's
+  content filter, does the same job on the GPU (G5).
 - The Map's palettes stay in the core (`adif_palette`) and draw from the same semantic colours.
 - A token change is one edit; a new panel is themed by being hosted.
 
 ### 7. Toolbars and menus (HIG)
 
-- The Map's toolbar keeps to **three groups** (HIG: "a maximum of three"): styles, workflows,
-  and the panel buttons. HIG puts the **sidebar** toggle at the leading edge and **inspector**
-  buttons at the trailing edge. So the plan moves the Map's sidebar button to the far left and
-  keeps the selected-panel (inspector) button at the far right, with the panel buttons between.
-- Every toolbar button has its menu command (Panels submenu); every show/hide title says what
-  it will do.
-- On macOS 11–13 there's no `toggleInspector:` (macOS 14), so the plugin's own commands toggle
-  panes. `NSToolbarItemGroup` with `selectAny` (10.15) fits a set of independent toggles if the
-  Map later moves to an `NSToolbar`.
+- The Map's toolbar is meant to keep to **three groups** (HIG Toolbars: "In general, aim for a maximum
+  of three"). It builds six today: the leading group (sidebar button, styles, the Operating Styles
+  menu), workflows, the panel buttons with the Map's panes, the filter popups, the chips and Clear,
+  and Save View, Copy Map and Focus Map (`map.toolbar` in `Map.mm`). The target is three groups, with
+  the rest in the Panels menu or a More menu (G9).
+- HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
+  The toolbar keeps that order (decision 5).
+- Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. Focus
+  Map, Save View and Copy Map have no menu item (G24).
+- No switches or checkboxes in a toolbar (HIG Toggles: "Use switches, checkboxes, and radio buttons in
+  the window body, not the window frame"). Holds: the Map's header has none.
+- `toggleInspector:` needs macOS 14, so the plugin's own commands toggle panes on macOS 11 to 13.
+  `NSToolbar` isn't used anywhere. `NSToolbarItemGroup` (class 10.5, `selectionMode` 10.15) fits
+  independent toggles, `NSTrackingSeparatorToolbarItem` (11.0) places the sidebar and inspector
+  splits, and `visibilityPriority` orders what overflows into the More menu (Native framework
+  opportunities).
 
 ### 8. Moving content
 
-| Content | Today | Proposed home | Why |
+| Content | Before (2026-10-31) | Now (2026-11-13) | Why |
 |---|---|---|---|
-| Map → Settings card | A card in the Map's selected panel | Settings window sections (Map data, spot sources, park data) | App-wide preferences |
-| Map → Style Options | A card in the selected panel | A **Map Appearance** panel (decided 2026-10-31), stackable with the Map as a tab | Settings of what's in view |
-| Spots → Sources and Filters popover | Popover from the Map's sidebar | Stays a popover; its settings also in Settings | Quick choice next to its control |
-| Operating Aids | A strip in the QSO panel | Stays in the QSO panel, and available as a panel of its own | Some will want it beside the map |
+| Map → Settings card | A card in the Map's selected panel | The Settings window's pages (Map, Spot Sources, POTA) | App-wide preferences |
+| Map → Style Options | A card in the selected panel | **Map Appearance**, an operating panel, stackable with the Map as a tab | Settings of what's in view |
+| Spots → Sources and Filters | Popover from the Map's sidebar | Spot Sources in Settings, also an operating panel (Spot Configuration) | App-wide, and wanted beside the map |
+| Your Station | Settings section | Also an operating panel (Your Station) | Wanted while operating |
+| Operating Aids | A strip in the QSO panel | An operating panel only | Some want it beside the map |
+| Clocks | In the QSO panel | An operating panel | The QSO panel keeps to logging |
 
-Each move is a registry entry and a view controller; the controller doesn't change hosts' code.
+Each move is a registry entry and a view controller; the controller doesn't change the hosts' code.
+Map Appearance is a panel rather than a Settings page, as decision 4 says (decision 8).
 
 ### 9. Focus and events
 
-- Opening a panel doesn't take focus from a field being typed in (the plan's rule); **Show**
-  brings it into view, **focus(id)** moves the keyboard there on request.
-- Return and Escape belong to the frame with the focus (as the console does now).
+- Opening a panel doesn't take focus from a field being typed in; **Show** brings it into view,
+  **focus(id)** moves the keyboard there on request (HIG Focus and selection: "Avoid changing focus
+  without people's interaction").
+- Return and Escape belong to the frame with the focus (`ADIFWorkspaceWindow`'s key routing,
+  `Workspace.mm:1320`).
 - The controller's notification is coalesced: a style applying many changes posts once.
+- A drag that changes the arrangement can be undone (HIG Drag and drop: "Prefer letting people undo a
+  drag-and-drop operation"; G23).
 
-## macOS notes (baseline macOS 11)
+### 10. The interface in code
+
+Sections 1 to 9 describe how ADIF Lint looks and behaves. This section describes how the code is laid
+out to match it, so the interface's own words lead to the code: someone looking at a panel, a page, a
+card or a frame can name the type that makes it, the file it lives in and the one way it is made.
+
+#### 10.1 One vocabulary
+
+A concept has the name the interface gives it, in its type, file, namespace and identifiers. Stored
+ids (layout ids, settings keys, the command identifiers shortcuts are kept under, the console's frame
+autosave name) never change; the panel table maps each id to its name.
+
+| Interface | In code today | Under the rule |
+|---|---|---|
+| Operating Console | `Workspace.{h,mm}`, `workspace::`, `ADIFWorkspace`, `ADIFWorkspaceWindow`; identifiers `loggingLayout.*`; "layout" in comments | `Console.{h,mm}`, `console::`, `ADIFConsole`; identifiers `console.*`. The `console…` settings keys and the `ADIFLoggingLayout` frame name stay |
+| Panel | dock item (`ADIFDockItem`, `kDock…`), "item", panel id | Panel and its id; `ADIFDockItem` retired (G1) |
+| Frame | `ADIFDockFrame`, `ADIFDockHeader`, `ADIFDockBody` | `ADIFConsoleFrame` and its parts |
+| QSO | `NewQsoPanel.{h,mm}`, `ADIFNewQsoPanel` (an `NSObject`), `kDockNewQso`; its logic in `ADIFLint.mm` | `Panels/Qso/`, `ADIFQsoPanel`; id `newqso` stays |
+| Static Map | `kDockContactMap`, `ADIFContactMapView` (in `Workspace.mm`), `toggleContactMap` | `Panels/StaticMap/`, `ADIFStaticMapPanel`; id `contactmap` stays |
+| QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `ADIFQsoDetailsPanel` |
+| Interactive Map | `Map.{h,mm}`, `worldmap::`, `ADIFMapWindow`; `MapView.{h,mm}`, `mapkit::` | `Panels/Map/`, `map::`; `mapview::` (not the name of Apple's framework) |
+| Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |
+| Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | `Panels/Aids/`, `ADIFAidsPanel` |
+| Settings | `ADIFSettingsPanel` (an `NSObject`, `SettingsPanel.mm`); its window made in `ADIFLint.mm`; `ADIFSettingsPage` (`ADIFLint.mm`) | `Settings/`: `ADIFSettingsWindow` and an `ADIF…Page` per page |
+| Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels` |
+| Log Table, Activations & Spots | `logtools::` in `LogTools.mm` beside 13 task windows; `ADIFToolWindow` | `Panels/LogTable/`, `Panels/Spots/`; the table as `ADIFRecordsTable` |
+| Task window | `ADIFToolWindow`; `NSPanel` made directly (Enrich, QSO Fields); `NSWindow` (TQSL) | `ADIFTaskWindow` |
+| Card | `ADIFAccordion` (level 0), `ADIFSettingsCard`, `ADIFChoiceCard`, `ADIFAccountCard`, `ADIFSourceCard`, `ADIFProfileCard` | `ADIFCard` and its kinds (G27) |
+| Wrapping row | `ADIFButtonRow` (`ToolWindow.h`), `ADIFWrapRow` (`Accordion.h`), `ADIFFlowView` (`Map.mm`) | `ADIFWrapRow` |
+
+Type names end in their kind: `…Panel` is an operating panel's content (a view controller); `…Page` a
+Settings page; `…Window` a window and what it holds (a task window, Settings); `…Card` a card; `…View`
+a custom view; `…Host` what shows content (a window or a console frame). `NSPanel` is a detail of a
+host, never part of a name. Namespaces are the file's name in lower case. Identifiers are
+`<surface>.<part>[.<detail>]`, lower case, as most already are (`map.toolbar.saveview`,
+`settings.sync.<id>.from`); menu command identifiers keep their reverse-DNS form
+(`org.nextpad.adiflint.…`), because shortcuts are stored under them.
+
+#### 10.2 One type for each kind of surface
+
+| Kind | One type | Made by | Hosted by | Today |
+|---|---|---|---|---|
+| Operating panel | `ADIF…Panel : NSViewController`, and its panel-table entry | The table's `make` | `ADIFWindowHost` (a window of its own) or `ADIFConsoleFrame` | Each module makes a window (`ADIFDockPanel`, `ADIFDockWindow`, `ADIFMapWindow` or `ADIFToolWindow`) and the console borrows its content view |
+| Pane | An `NSSplitViewItem` of its panel's `NSSplitViewController` | Its panel | Its panel | `NSSplitView` and `ADIFSplitKeeper` in `Map.mm` |
+| Inspector | A pane, or a panel of its own | As those | As those | The Record panel: an `NSPanel` made in `ADIFLint.mm` |
+| Task window | `ADIFTaskWindow` (never docks, never in a layout) | Its menu command | Itself | 23 `ADIFToolWindow`s; `NSPanel`s made directly (Enrich, QSO Fields); an `NSWindow` (TQSL) |
+| Settings page | `ADIF…Page : NSViewController`, and its page-table entry (key, title, symbol, make) | The Settings window, when first shown | The Settings window, or a section panel | Methods of `ADIFSettingsPanel`; all 12 built at first open |
+| Card | `ADIFCard`: header (chevron, title, summary, accessory), body; reorderable in an `ADIFCardColumn` | Its page or panel | Its page or panel | `ADIFAccordion` and `ADIFSettingsCard`, each with its own drag-to-reorder (G27) |
+| Transient | `NSPopover` through `ui::popover` (hosted, transient) | Its control | Itself | 9 allocations, 8 in `Map.mm`, each hosting itself |
+| Sheet, alert | `ui::sheet`, `ui::confirm` (hosted with their window) | Its window | Its window | 7 `beginSheet` calls; sheets tinted by the sweep as if Nextpad++'s |
+
+The window host and the console frame take the same view controller, so docking moves a view
+controller between two hosts (`addChildViewController:` and `contentViewController`, both macOS
+10.10, verified 2026-11-13) rather than a window answering for a frame (decisions 6 and 15).
+
+Windows are made seven ways today: `ADIFDockPanel` (5 sites), `ADIFDockWindow` (3), `ADIFMapWindow`,
+`ADIFWorkspaceWindow`, `ADIFToolWindow` (23), `NSPanel` directly (3: the Record panel, Enrich, QSO
+Fields) and `NSWindow` directly (7: the Settings window, TQSL, and sheets) (G26).
+
+#### 10.3 Layers
+
+```text
+  Shell        ADIFLint.mm: the plugin's exports, its menu and commands; it builds the tables
+  Content      Panels/, Settings/, Tools/, Editor/
+  Windowing    the panel table and controller, the window host, the console and its frames
+  UI kit       theme, Night Mode, controls, cards, the wrapping row, the records table,
+               popover and sheet helpers, charts, badge art
+  Services     network clients, lookups, spots, sync, capture, the database, the radio,
+               station profiles, the spec updater
+  Foundation   PluginHost.h, strings, L10n, the network layer
+  Core         src/core (C++17, no AppKit)
+```
+
+Each layer imports only the layers below it. Content modules don't import each other: they reach
+another panel through `panels::`, a command, a notification or a model in Services. Hosts never contain
+content.
+
+Where it doesn't hold today:
+
+- `ToolWindow.h` is imported by 37 files. Nine of them are services (Spots, Sync, LocalDB, Lookup,
+  Integrations, Solar, SpecUpdate, Shortcuts, ParkOutlines) that need only `ADIFString` and `ADIFStd`
+  (G29).
+- `Night.mm` (UI kit) imports `Workspace.h` (windowing) for the dockable protocol (G29).
+- `Monitor.mm` is both a service (sockets, file watching, the queue) and a panel (Sync Activity)
+  (G29).
+- `Workspace.mm` (windowing) holds the Static Map's and QSO Details' views, and `ADIFLint.mm` (the
+  shell) holds the Settings window, the section panels, the Operating Aids page, New QSO's logic and
+  the editor's lint, colouring and hover (G30).
+
+#### 10.4 Folders
+
+One folder per layer, and inside Content one per surface. Imports name the folder (`#import
+"UI/Theme.h"`), so a file's first lines show what it depends on and a script can check the rule
+(10.7). CMake lists the files by folder.
+
+| Folder | Files (from today's; → a new name or a split) |
+|---|---|
+| `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `L10n`, `Network` |
+| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts` |
+| `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `Charts`, `BadgeArt` |
+| `Windowing/` | `Panels` (table, controller, Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
+| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Aids/`, `Clocks/`, `SyncActivity/` |
+| `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `Pages/` (one file a page, from `SettingsPanel`), `SectionPanels` |
+| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `TqslCertificate`, `Enrich`, `QsoFields` |
+| `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |
+| (top) | `ADIFLint.mm`: the exports, the menu and the commands |
+
+The four large files already divide along these lines: each is split by section comments (`ADIFLint.mm`
+19, `SettingsPanel.mm` 15, `Map.mm` 15, `LogTools.mm` 15), so splitting them is moving text, not
+rewriting it.
+
+#### 10.5 One way to do each common thing
+
+| Need | One way | Today |
+|---|---|---|
+| Show, hide or toggle a panel | `panels::setShown(id, on)`, `toggle(id)` | Holds for the menus, the Map's buttons and the frames; some modules keep their own (G1) |
+| Theme a window or popover | Be hosted: `ADIFWindowHost`, `ADIFConsoleFrame`, `ui::popover`, `ui::sheet` | `theme::host` called by content in six files (11 calls) |
+| Make a control | `ui::` factories in `UI/Controls` | 22 factories in six files: `ToolWindow.h` 6, `SettingsPanel.mm` 11, `Map.mm` 2, and one each in `RecordPanel.mm`, `QsoFieldsPanel.mm` and `Families.mm` |
+| Group settings or facts | `ADIFCard` | Two card systems |
+| Reorder cards | One drag-to-reorder, with its menu, Option-Up and Option-Down and VoiceOver's actions | Two implementations (`ADIFCardColumn`; `ADIFDraggableCard` in Settings) |
+| Wrap a row of controls | `ADIFWrapRow` | Three classes |
+| Observe a notification | `ui::observe(name, owner, block)`: delivered as now (synchronously), the main thread asserted in debug builds, removed with its owner | 64 block observers, 49 on the posting thread and 15 on the main queue, most tokens dropped |
+| Repeat work | `ui::every(seconds, owner, block)`: a tolerance of at least 10% of the interval, paused while its window is hidden or covered; one shared tick on the second for every clock | 20 timers made four ways (G28) |
+| Do a chore (hourly, daily, weekly) | `NSBackgroundActivityScheduler` | A dispatch timer (LocalDB, hourly), an `NSTimer` (Solar) |
+| Read Reduce Motion, Increase Contrast, Reduce Transparency | `theme::` accessors and one observer on `NSWorkspace`'s notification centre | Read in four files |
+| Convert strings | `Foundation/Strings.h` | `ToolWindow.h` |
+| Keep UI state | The arrangement (panels, panes, frames, windows); a setting for an option; nothing kept in a view | The Map's pane sizes as separate settings (`mapListHeight`, `mapSidebarWidth`, `mapSelectedWidth`) |
+| Measure | `os_signpost` intervals, read in Instruments | None |
+
+#### 10.6 Adding a surface
+
+- **A panel**: an entry in the panel table (its id in `adif_layout.h`, title, symbol, tip, toolbar
+  flag, least size, `make`) and its `…Panel` view controller in `Panels/<Name>/`. The Panels menu,
+  the console's frame menus, the layouts, the Map's toolbar, theming and the harness's per-panel checks
+  follow from the entry. Today it takes seven places (G1).
+- **A Settings page**: an entry in the page table and its `…Page` in `Settings/Pages/`; the sidebar,
+  search and section panels follow.
+- **A task window**: an `ADIFTaskWindow` made by its menu command, in `Tools/`.
+- **A card**: an `ADIFCard` in its page or panel.
+
+#### 10.7 Keeping it so
+
+Checks that fail the suite, so the structure doesn't depend on review:
+
+- **Layers**: `tools/check_layers.py`, run by CTest, reads every `#import` of a plugin header and fails
+  on one that goes up a layer or across content folders.
+- **The panel table**: the harness opens, docks, undocks and closes every entry and checks the menu
+  title, the toolbar button and the frame agree (G16). An entry is then all a panel needs.
+- **No visual change from a structural step**: `host_harness`, `lang_check` and `lang_layout` pass,
+  and snapshots (`ADIFLINT_SNAPSHOT_DIR`) are unchanged.
+
+## macOS notes (deployment target macOS 11.0, `CMakeLists.txt:10`)
 
 | Need | API | Available |
 |---|---|---|
 | Sidebar pane with collapse | `NSSplitViewItem sidebarWithViewController:` | 10.11 |
-| Inspector pane | `NSSplitViewItem inspectorWithViewController:` | 11.0 (its default behaviours 14.0) |
-| `toggleSidebar:` | NSSplitViewController | 10.11 |
-| `toggleInspector:` | NSSplitViewController | **14.0**: use the plugin's own command |
-| Tracking separators in an NSToolbar | `NSTrackingSeparatorToolbarItem` | 11.0 |
-| Independent toggles group | `NSToolbarItemGroup.selectionMode = selectAny` | 10.15 |
+| Inspector pane | `NSSplitViewItem inspectorWithViewController:` | 11.0; from 14.0 collapsible at a fixed 270-point width by default (verified 2026-11-13) |
+| `toggleSidebar:` | `NSSplitViewController` | 10.11 |
+| `toggleInspector:` | `NSSplitViewController` | **14.0** (verified 2026-11-13): use the plugin's own command |
+| View controllers as content | `NSViewController addChildViewController:`, `NSWindow.contentViewController` | 10.10 (verified 2026-11-13) |
+| Toolbar | `NSToolbar`, `NSWindow.toolbarStyle` | toolbarStyle 11.0 (verified 2026-11-13) |
+| Toolbar items | `NSToolbarItemGroup`, `selectionMode`; `NSTrackingSeparatorToolbarItem`; `NSSearchToolbarItem`; `NSMenuToolbarItem` | 10.5, 10.15; 11.0; 11.0; 10.15 (verified 2026-11-13) |
+| Centred toolbar items | `NSToolbar.centeredItemIdentifiers` | **13.0**; the single `centeredItemIdentifier` (10.14) is deprecated in 27.0 (verified 2026-11-13) |
 | Menu and toolbar validation | `validateMenuItem:`, `NSUserInterfaceValidations`, `NSToolbarItem validate` | long-standing |
+| Occlusion-aware pauses | `NSWindow.occlusionState`, `NSWindowDidChangeOcclusionStateNotification` | 10.9 (verified 2026-11-13) |
+| Timer tolerance | `NSTimer.tolerance` | 10.9 (verified 2026-11-13) |
+| Deferrable chores | `NSBackgroundActivityScheduler` | 10.10 (verified 2026-11-13) |
+| Display-synchronised animation | `NSView displayLinkWithTarget:selector:` | **14.0** (verified 2026-11-13); before it, `CVDisplayLink` (deprecated in 15.0) or a timer |
+| Diffable table data | `NSTableViewDiffableDataSource` (Objective-C) | 11.0 (verified 2026-11-13) |
+| Text styles | `NSFont preferredFontForTextStyle:options:` | 11.0 (verified 2026-11-13); "macOS doesn't support Dynamic Type" (HIG Typography) |
+| Dynamic colours | `NSColor colorWithName:dynamicProvider:`; `NSAppearance performAsCurrentDrawingAppearance:` | 10.15; 11.0 (verified 2026-11-13) |
+| Translucent overlays | `NSVisualEffectView` | 10.10 (verified 2026-11-09) |
+| Liquid Glass (macOS 26) | `NSGlassEffectView` | 26.0; `effectIsInteractive` 27.0 (verified 2026-11-09) |
+| Reduce Transparency, Motion, Contrast | `NSWorkspace accessibilityDisplayShould…` | 10.10; Reduce Motion 10.12 (verified 2026-11-13) |
+| Performance intervals | `os_signpost` (C macros) | 10.14 (verified 2026-11-13); `OSSignposter` is Swift only |
 
-The console keeps its own split tree (it nests rows and columns that `NSSplitViewController`
-alone doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
+The console keeps its own split tree (it nests rows and columns that `NSSplitViewController` alone
+doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
 
 ## Testing
 
-- **Core** (`adif_layout`): arrangements round-trip; an unknown version restores nothing;
-  migration from today's settings; presets valid (every id known, shares sum to 1).
-- **One invariant in the harness**: for each panel, after each command (from the menu, the
-  toolbar, the frame header, Frames, a style, a layout), the controller, the window or frame,
-  the button and the menu title all agree. One loop replaces today's per-button checks.
-- **Every preset at its least size**: nothing cut off or overlapping (as today, generalized).
-- **Theming**: each panel snapshotted in light, dark, Night Mode and Increase Contrast; the
-  language layout check, as now.
+- **Core** (`adif_layout`): arrangements round-trip; an unknown version restores nothing; migration
+  from the earlier settings; presets valid (every id known, shares sum to 1). `testLayouts`
+  (`tests/adif_tests.cpp`) covers the 13 presets, round trips, the version check, tidying, closed
+  places, adjusted layouts and `showInWindow`.
+- **Host harness** (`host_harness`, a CTest test): the Panels menu titles, the console's least size,
+  the Apple order of the Map toolbar; Night Mode switched on and off, with a host window turning red
+  and getting its own appearance back (`host_harness.mm:1196-1211`); every Settings switch the mini
+  size (`host_harness.mm:1164-1170`); no two controls overlapping in any language (`lang_layout`).
+- **Not yet**: one invariant for every command. For each panel, after each command (menu, toolbar,
+  frame header, Console Layout Options, a style, a layout), the controller, the window or frame, the
+  button and the menu title should all agree (G16). Docking and undocking leave no constraints behind
+  (G18).
+- **Theming**: Night Mode is checked by behaviour, not by appearance. `snapshot()` writes a PNG only
+  when `ADIFLINT_SNAPSHOT_DIR` is set, in the dark appearance (`host_harness.mm:624-713`). Light,
+  Night Mode and Increase Contrast snapshots of each panel are still to do (G16).
+- **Structure**: the layer check and the panel-table loop of section 10.7 (Phase H).
+- **Performance**: `os_signpost` intervals around the console's rebuild, the Map's draw, a filter
+  keystroke and Settings' first open, measured in Instruments before and after each Phase I change.
 
 ## Progress
 
 - **Phase A** (2026-10-31): `src/core/adif_layout` with `testLayouts`.
-- **Phase B, first part** (2026-10-31): the registry and controller (`src/plugin/Panels`), the
-  Panels menu with Show/Hide titles, the Map's panel buttons through it, the QSO panel a normal window.
+- **Phase B, first part** (2026-10-31): the registry and controller (`src/plugin/Panels`), the Panels
+  menu with Show/Hide titles, the Map's panel buttons through it, the QSO panel a normal window.
 - **Phase B, second part** (2026-10-31): the Operating Console is built from the arrangement
-  (`consoleLayout`, with `consoleLayoutPreset`; the settings before it migrated once): a split
-  view per row or column, a frame per stack, tabs in the header when a stack holds more than
-  one panel. Dropping a frame on another's header makes it a tab there (`moveToTab`); on its
-  body the two swap. Divider drags are saved as shares; the old per-split autosaved sizes are
-  no longer read, so sizes start afresh once. The tree is rebuilt only when its shape changes.
-  Choosing a layout always applies it, the ticked one too.
-- **Phase B, complete** (2026-10-31): each frame's actions menu (Add Tab, Move to Its Own
-  Frame, Close), so every drag has a command for the keyboard and VoiceOver; the console's
-  frame menus, panel names and openers come from the registry (`setOpener` and the console's
-  own names retired), and QSO Details is worked out as it opens however it is opened.
-- **Phase C** (2026-10-31): your own layouts (`adif::layout::Named`; kept as `consoleLayouts`,
-  read entry by entry so one broken entry loses only itself): Save Layout As... (a sheet on the
-  console; the frame sizes recorded as shares; a name you have used is replaced) and Delete
-  Layout, in Console Layout Options after the built-in layouts. The Map's panes are kept in the
-  arrangement (`workspace::paneShown`/`setPane`); `mapSidebar`, `mapList` and `mapSelected` are
-  moved in once and cleared. A built-in layout keeps the panes as they are; yours brings its own.
+  (`consoleLayout`, with `consoleLayoutPreset`; the settings before it migrated once): a split view per
+  row or column, a frame per stack, tabs in the header when a stack holds more than one panel.
+  Dropping a frame on another's header makes it a tab there (`moveToTab`); on its body the two swap.
+  Divider drags are saved as shares; the old per-split autosaved sizes are no longer read. The tree is
+  rebuilt only when its shape changes. Choosing a layout always applies it, the ticked one too.
+- **Phase B, complete** (2026-10-31): each frame's actions menu (Add Tab, Move to Its Own Frame,
+  Close), so every drag has a command for the keyboard and VoiceOver; the console's frame menus, panel
+  names and openers come from the registry; QSO Details is worked out as it opens however it is
+  opened.
+- **Phase C** (2026-10-31): your own layouts (`adif::layout::Named`; kept as `consoleLayouts`, read
+  entry by entry so one broken entry loses only itself): Save Layout As... (a sheet on the console;
+  the frame sizes recorded as shares; a name you have used is replaced) and Delete Layout, in Console
+  Layout Options after the built-in layouts. The Map's panes are kept in the arrangement
+  (`workspace::paneShown`/`setPane`); `mapSidebar`, `mapList` and `mapSelected` are moved in once and
+  cleared. A built-in layout keeps the panes as they are; yours brings its own.
 - **Phase D** (2026-11-01): styles arrange the panels. Each style has a built-in layout (presets
   `social`, `chasing`, `contest`, `portable`) and, after Save, its own (`consoleStyleLayout<Style>`).
-  Choosing a style or Reset applies it through the console (opening it when closed), unless
-  **Arrange Panels** (`stylesArrangePanels`) is off; Restore Previous Layout re-applies the
-  console's arrangement from before (when it was open); Use Recommended Defaults forgets the
-  style's own. The field being typed in keeps the keyboard. Start Logging, Start Activation and
-  Start Contest are profiles (`openProfile`: a layout and their own set-up); Start Contest now
-  uses the Contest layout. The Map's list is hidden beside the spots' table as beside the Log
-  Table, and the Map's least height includes its list where it shows.
-- **Phase E** (2026-11-01): `src/plugin/Theme.{h,mm}`: spacing (`kMargin`, `kSpacing`; the
-  older `kADIFMargin` and `kADIFSpacing` are these), type (`small`, `body`, `digits`: the 91
-  hand-set small and monospaced-digit fonts now use them), colours (`styleAccent`, `fine`,
-  `warning`, `error`, `faint`) and hosting. A window that docks is hosted when it shows
-  (`orderWindow:relativeTo:` in `ADIF_DOCKABLE_WINDOW`), with no call of its own; docked, it takes
-  the console's look (`theme::rehost` on dock and undock). That fixed a double Night Mode tint
-  on every docked panel. Popovers are hosted through `theme::hostPopover` (two were missed
-  before). The older call sites followed (2026-11-01): statuses use `fine`, `warning`, `error`
-  and `severity`; secondary text `faint` and `fainter` (160 places); a reason's mark and colour
-  `interestSymbol` and `markColour`, so the Map and QSO Details agree. Colours that name a kind
-  of thing rather than a state (the map's markers, its badges, the Static Map's drawing) keep
-  their own.
-- **After Phase F** (2026-11-01): **Settings sections as panels**: Spot Configuration (`spotsources`,
-  Settings' Spots) and Your Station (`station`), normal windows that dock. Opened, the
-  section's controls move into the panel (`ADIFSettingsPanel takeSection:`), and Settings says
-  where they are; closed, `returnSection:` puts them back. Another section is one entry in
-  `gSectionPanels` and the registry.
-- **After Phase F** (2026-11-01): **Operating Aids** is also a panel (registry id `aids`, dock
-  item `kDockAids`; section 8): the strip is one view class, `ADIFAidsView`, that the QSO panel and the Operating Aids
+  Choosing a style or Reset applies it through the console (opening it when closed), unless **Arrange
+  Panels** (`stylesArrangePanels`) is off; Restore Previous Layout re-applies the console's
+  arrangement from before; Use Recommended Defaults forgets the style's own. The field being typed in
+  keeps the keyboard. Start Logging, Start Activation and Start Contest are profiles (`openProfile`).
+  The Map's list is hidden beside the spots' table as beside the Log Table, and the Map's least height
+  includes its list where it shows.
+- **Phase E** (2026-11-01): `src/plugin/Theme.{h,mm}`: spacing (`kMargin`, `kSpacing`; the older
+  `kADIFMargin` and `kADIFSpacing` are these), type (`small`, `body`, `digits`: the 91 hand-set small
+  and monospaced-digit fonts moved to them), colours (`styleAccent`, `fine`, `warning`, `error`,
+  `faint`) and hosting. A window that docks is hosted when it shows (`orderWindow:relativeTo:` in
+  `ADIF_DOCKABLE_WINDOW`), with no call of its own; docked, it takes the console's look
+  (`theme::rehost` on dock and undock). That fixed a double Night Mode tint on every docked panel.
+  Popovers are hosted through `theme::hostPopover`. The older call sites followed: statuses use
+  `fine`, `warning`, `error` and `severity`; secondary text `faint` and `fainter`; a reason's mark and
+  colour `interestSymbol` and `markColour`, so the Map and QSO Details agree. Colours that name a kind
+  of thing rather than a state (the map's markers, its badges, the Static Map's drawing) keep their
+  own.
+- **Phase F** (2026-11-01): Settings is a window of its own (`settings.window`, "ADIF Lint
+  Settings"), no longer a card in the Map; Settings... no longer opens the Map. **Map Appearance**
+  (the Style Options card) is an operating panel: registry id `mapstyle`, dock item `kDockMapStyle`,
+  an `ADIFDockPanel` made with the Map, opened by the Map's palette button and the Panels menu,
+  dockable as a tab beside the Map. Settings' sections and Operating Aids became panels after this
+  phase (next three entries).
+- **After Phase F** (2026-11-01): **Settings sections as panels**: Spot Configuration
+  (`spotsources`) and Your Station (`station`), normal windows that dock. Opened, the section's
+  controls move into the panel (`ADIFSettingsPanel takeSection:`), and Settings says where they are;
+  closed, `returnSection:` puts them back. Another section is one entry in `gSectionPanels` and the
+  registry.
+- **After Phase F** (2026-11-01): **Operating Aids** is also a panel (registry id `aids`, dock item
+  `kDockAids`): the strip is one view class, `ADIFAidsView`, that the QSO panel and the Operating Aids
   panel both use, and ADIFLint.mm fills whichever shows.
 - **After Phase F** (2026-11-01): the Log Table and Activations & Spots are normal windows
-  (`ADIFToolWindow initWithTitle:size:headline:normal:`), as section 1's rule for typing-heavy
-  panels has it; the task windows stay floating panels.
-- **Phase F** (2026-11-01): Settings is a window of its own (`settings.window`, "ADIF Lint
-  Settings"), no longer a card in the Map; Settings... no longer opens the Map. **Map Appearance** (the
-  Style Options card) is an operating panel: registry id `mapstyle`, dock item `kDockMapStyle`,
-  an `ADIFDockPanel` made with the Map, opened by the Map's palette button and the Panels menu,
-  dockable as a tab beside the Map. Not yet: Settings' sections as panels of their own, and
-  Operating Aids as a panel (section 8), for when they are wanted.
-- **Phase G** (2026-11-01): **layouts you adjust, and regions**. A panel closed from the console
-  keeps its place in the arrangement (`Arrangement::closed`, a `layout::Place`: a tab beside a
-  panel, or a frame beside the part of the console holding its neighbours, with its share;
-  written with the arrangement), and `reopenPanel` puts it back there; `dock:` docks a closed
-  panel there rather than leaving it a window. Each layout keeps your changes
-  (`consoleLayoutsAdjusted`, `readAdjusted`/`writeAdjusted`, by the console's id for it:
-  `logging`, `mine:<name>`, `style:<style>`), recorded with every save and forgotten when the
-  console is as the layout comes; choosing a layout, Start Logging and the styles use your
-  version, and **Restore Default Layout** forgets it (a style's Use Recommended Defaults forgets its
-  layouts' too). Regions: `splitBeside` (Split Right, Split Down: a region in two),
-  `moveFrame` (beside another frame's edge, or along the console's), `alignSplit` (Side by
-  Side, One Above the Other) and `splitOf`; a frame dropped near another's edge (its outer
-  quarter) goes beside it there. Frames are fitted to their panels' least sizes after every
-  rebuild (`fitFrames`: those short of it grown from the others' room, the window grown first
-  if it must), not only when the tree's shape changes, so a panel chosen into a small frame
-  gets the room it needs; the fitted sizes aren't saved as shares.
-- **After Phase G** (2026-11-01): The QSO panel keeps to logging. Its clocks are the **Clocks** panel
-  (`src/plugin/Clocks.{h,mm}`, registry id `clocks`, dock item `kDockClocks`; the zones chosen
-  kept as `clockZones`), Operating Aids are only ever their panel (the Social, Chasing and
-  Portable layouts hold it under the QSO panel; In Its Own Panel is gone), and the lookup's facts are
-  QSO Details' (the QSO panel links to it). The Aids and Clocks panels have buttons in the Map's
-  toolbar (`mapToolbar` in the registry).
+  (`ADIFToolWindow initWithTitle:size:headline:normal:`), as section 1's rule for typing-heavy panels
+  has it; the task windows stay floating panels.
+- **Phase G** (2026-11-01): **layouts you adjust, and regions**. A panel closed from the console keeps
+  its place in the arrangement (`Arrangement::closed`, a `layout::Place`), and `reopenPanel` puts it
+  back there; `dock:` docks a closed panel there rather than leaving it a window. Each layout keeps
+  your changes (`consoleLayoutsAdjusted`, by the console's id for it: `logging`, `mine:<name>`,
+  `style:<style>`), recorded with every save and forgotten when the console is as the layout comes;
+  **Restore Default Layout** forgets them. Regions: `splitBeside` (Split Right, Split Down),
+  `moveFrame` (beside another frame's edge, or along the console's), `alignSplit` (Side by Side, One
+  Above the Other) and `splitOf`; a frame dropped near another's edge goes beside it there. Frames are
+  fitted to their panels' least sizes after every rebuild (`fitFrames`), not only when the tree's
+  shape changes; the fitted sizes aren't saved as shares.
+- **After Phase G** (2026-11-01): the QSO panel keeps to logging. Its clocks are the **Clocks** panel
+  (`Clocks.{h,mm}`, registry id `clocks`, dock item `kDockClocks`), Operating Aids are only ever their
+  panel, and the lookup's facts are QSO Details'. The Aids and Clocks panels have buttons in the Map's
+  toolbar (`mapToolbar` in the registry). **Sync Activity** (`activity`, `kDockActivity`) followed as
+  the twelfth panel.
+- **After Phase G** (verified 2026-11-13): Night Mode covers Nextpad++'s own windows as well (the sweep
+  and become-key observer, each window's own appearance restored); every Settings switch is the mini
+  size (HIG Toggles: "Within a grouped form, consider using a mini switch"), checked by the harness;
+  Settings has twelve pages, among them Profiles, Applications, Sync (a card per pipeline, a sub-card
+  per step) and Database, and the Station page switches the profile in use.
 
 ## Plan
 
-Each phase leaves the plugin working and tested.
+Each phase leaves the plugin working and tested. Phases H to K replace the H to J proposed on
+2026-11-09: structure comes first, because every later phase touches the same files, and with one type
+and one home for each kind of surface each later change is made in one place instead of seven.
 
-| Phase | Builds | Retires |
-|---|---|---|
-| A. Model | `adif_layout`: panel ids, arrangement, presets as data, parse/write, migration; tests | — |
-| B. Controller | Registry and controller; hosts over `ADIF_DOCKABLE_WINDOW`; Map toolbar, Frames menu, frame headers and a Panels submenu bound to it | `kPanels`, openers, item names, the per-panel notifications |
-| C. Layouts | Layouts submenu: presets as data, Save Layout As…, Reset; the Map's panes in the arrangement | Hard-coded presets; separate pane settings |
-| D. Profiles | Styles carry an optional layout (with the opt-out); Start Logging / Activation / Contest as profiles | Their own layout code |
-| E. Theme | Tokens; hosts apply appearance and Night Mode; panels use tokens | `ADIFNightTrack` per window, ad hoc fonts and margins |
-| F. Content | Map Settings to Settings; Style Options to an inspector; new panels through the registry | The cards' bespoke hosting |
+| Phase | Builds | Retires | Done when |
+|---|---|---|---|
+| A. Model | `adif_layout`: panel ids, arrangement, presets as data, parse/write, migration; tests | — | Built 2026-10-31 |
+| B. Controller | Registry and controller; hosts over `ADIF_DOCKABLE_WINDOW`; Map toolbar, Console Layout Options, frame headers and a Panels submenu bound to it | `kPanels`, openers, item names, the per-panel notifications | Built 2026-10-31 |
+| C. Layouts | Your layouts: Save Layout As…, Delete, Restore Default Layout; the Map's panes in the arrangement | Hard-coded presets; separate pane settings | Built 2026-10-31 |
+| D. Profiles | Styles carry an optional layout (with the opt-out); Start Logging / Activation / Contest as profiles | Their own layout code | Built 2026-11-01 |
+| E. Theme | Tokens; hosts apply appearance and Night Mode; panels use tokens | Panels' own Night calls (only `theme::host` calls `ADIFNightTrack`); ad hoc fonts and margins | Built 2026-11-01 |
+| F. Content | Settings its own window; Style Options as Map Appearance; new panels through the registry | The cards' bespoke hosting | Built 2026-11-01 |
+| G. Adjusted layouts and regions | Closed places, each layout's adjustments, Split, Move and Align, `fitFrames` after every rebuild | Fitting only on a shape change | Built 2026-11-01 |
+| **H. Structure** (proposed) | In steps that each build and change nothing on screen: **H1** `Foundation/Strings.h` and a `Dockable.h` out of `ToolWindow.h` and `Workspace.h` (G29). **H2** one panel table, from which the dock items, `panelOf`, `itemOf`, `itemMinimum`, `callsFor` and the section panels come (G1). **H3** content out of hosts and the shell: the Static Map, QSO Details, the Aids page, the section panels, the Settings window, New QSO's logic, the editor's lint (G30). **H4** the UI kit: one wrapping row, one card family with one drag-to-reorder, the control factories, `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet` (G27, G28). **H5** the four large files split along their section comments (G31). **H6** the vocabulary of 10.1 (G25). **H7** the folders of 10.4, imports naming them, and the layer check (G29). **H8** content as view controllers in one window host and the console frame (G2, G18, G19; decisions 6 and 15) | `ADIFDockItem` and its maps; `ToolWindow.h` as a shared header; content in hosts and the shell; three wrap rows, two card systems, scattered factories; the one-folder layout; `ADIF_DOCKABLE_WINDOW` | Every kind of surface has one type (10.2); the layer check passes; adding a panel is one table entry and one view controller; the suite and snapshots are unchanged at every step |
+| **I. Reliability and performance** (proposed) | Measure first (`os_signpost`, Instruments). Then: no constraints left by docking (G18); weak window references and no posted close notifications (G19); observers and timers through the UI kit, with tolerance and occlusion pauses and one shared clock tick (G3, G4, G28); the Map's base layers cached, hover in its own layer, its Night palette as a content filter (G5); the tool tables' search index, debounce and row updates (G6); Settings pages built when first shown (G20); the rebuild's layout passes measured and cut (G21); panels' window frames in the arrangement (G22); undo for layout changes (G23); layout migration and named presets (G13, G14); the per-command invariant and appearance matrix (G16); a written main-thread rule (G17) | The 1-second Night sweep (become-key and window notifications instead, once measured); the CPU Night loop; per-keystroke rebuilds; positional presets | Each item's interval measured before and after and recorded here; no regression in the suite |
+| **J. HIG conformance** (proposed) | Settings out of the Map header (G7); toolbar groups down to three (G9); the Next Opportunity shortcut (G10); enablement validated per action (G11); map, legend and frame accessibility (G12); tokens for the remaining sizes and colours, none below 10 points (G8); a menu route for every header action (G24); the Settings window per HIG Settings (the page remembered, the title naming it, no minimise); the checklist's open rows | The Map header's Settings button; the shortcut conflict; `menuNeedsUpdate:`-only enablement | Every row of the checklist below holds or has a recorded reason |
+| **K. Native adoption** (proposed) | `NSToolbar` for the console and Map windows; `NSSplitViewController` for the Map's panes; `NSTableViewDiffableDataSource` for the records table; `NSBackgroundActivityScheduler` for chores; `NSVisualEffectView`, and `NSGlassEffectView` on macOS 26 behind an availability check, for floating map controls | `ADIFFlowView` as the window toolbar; `ADIFSplitKeeper` | Each adoption keeps macOS 11 working (availability checks) and passes the suite |
 
 ## Decisions
 
 Made 2026-10-31:
 
-1. **Styles arrange the panels by default**, with a setting to turn it off and "keep my layout"
-   per style.
+1. **Styles arrange the panels by default**, with a setting to turn it off and "keep my layout" per
+   style.
 2. **The QSO panel is a normal window** when it isn't in the console.
-3. **Tabs (stacked panels) are in scope now**: a console frame can hold several panels as tabs,
-   first for the Map Appearance panel and Settings sections. Phase A's arrangement includes stacks;
-   Phase B's console frame host shows a tab bar when a stack holds more than one panel.
+3. **Tabs (stacked panels) are in scope now**: a console frame can hold several panels as tabs, first
+   for the Map Appearance panel and Settings sections.
 4. **A Map Appearance panel** replaces the Style Options card.
+5. **Toolbar order follows Apple's**: the sidebar button at the far left, the panel buttons at the
+   right, the list and selected-panel (inspector) buttons at the far right.
 
-5. **Toolbar order follows Apple's**: the sidebar button at the far left, the panel buttons at
-   the right, the list and selected-panel (inspector) buttons at the far right.
+## Decisions to make
+
+The 2026-10-31 decisions above still stand. These are proposals for the owner to confirm; 6 to 12 date
+from 2026-11-09 (updated 2026-11-13), 13 to 17 are new.
+
+| # | Decision | Proposal | Gaps |
+|---|---|---|---|
+| 6 | **Window host.** Keep the `NSWindow` overrides with a written contract and tests, or move the frames to controller containment | Containment (decision 15), prototyped behind a flag, decided on the VoiceOver, key-window and restoration results | G2 |
+| 7 | **Toolbars.** Adopt `NSToolbar` for the console and Map windows, with three groups and a More menu | Yes. Frame headers stay custom | G9 |
+| 8 | **Map Appearance.** Decision 4 makes it a panel, but the backlog asks for it in Settings | Keep the panel, and add a Settings entry point that opens it | — |
+| 9 | **Night Mode.** The HIG says "Avoid offering an app-specific appearance setting", and Night Mode now tints Nextpad++'s windows too | Keep it, documented as the night-vision exception, with the system appearance as the default; status never shown by colour alone under it (HIG Toggles: "Avoid relying solely on different colors to communicate state") | — |
+| 10 | **Next Opportunity shortcut.** HIG Keyboards: Command-G is "Find the next occurrence of the selection" | A key that is not a standard shortcut (for example ⌥⌘G), checked for conflicts, with USER_GUIDE and the tooltips updated | G10 |
+| 11 | **Layout schema** | Keep version 1; write a migration before any bump; keep unknown versions as raw text | G13 |
+| 12 | **Liquid Glass** | Adopt on macOS 26 for the map's floating controls only, with fallbacks, after the toolbar work (K) | — |
+| 13 | **Folders and layers** | The folders of 10.4, imports naming the folder, and the layer check in CTest | G29 |
+| 14 | **Vocabulary** | The renames of 10.1 (Workspace to Console, Monitor to Sync Activity and Capture, `mapkit` to `mapview`, the `…Panel` controllers by their kind), one step each, with stored ids, settings keys and command identifiers unchanged | G25 |
+| 15 | **Content as view controllers** | Every operating panel's content an `NSViewController` that the window host and the console frame both take | G2, G18, G19 |
+| 16 | **The records table** | Split `ADIFToolWindow` into `ADIFRecordsTable` (the table, used by the Log Table, Activations & Spots and the task windows) and `ADIFTaskWindow` | G26 |
+| 17 | **Undo for layout changes** | The console window's undo manager keeps each arrangement before a change, so Undo after a drag, close, split or layout choice puts it back; to test whether Nextpad++'s Edit menu reaches it when the console is key | G23 |
+
+## Gaps and issues (2026-11-13)
+
+How this was checked: the code was read at the lines cited; counts come from `grep` over `src/plugin`
+and `src/core`; HIG text and API availability were read from Apple's documentation JSON (Sources). G18
+was confirmed by a separate 30-line AppKit program that repeats what `showItems:` does. No plugin code
+was changed and the test suite was not run in this pass. The last column names the phase that fixes
+each gap.
+
+| ID | Area | Evidence | Risk | Fix (phase) |
+|---|---|---|---|---|
+| G1 | Panel identity | One panel is named in seven places: `adif_layout.h` and `knownPanels()` (`adif_layout.cpp:280`); `ADIFDockItem` (`Workspace.h:16`); `panelOf`, `itemOf`, `itemName` and `itemMinimum` (`Workspace.mm:35-130`); `panels::all()` (`Panels.mm:80`); `callsFor()` (`Panels.mm:39`); `gSectionPanels` (`ADIFLint.mm:3623`); toolbar identifiers | A missing entry fails on one route only: the panel opens from the menu but not from the console | One table, the rest derived from it, and a harness check over it (H2) |
+| G2 | Window host | `ADIF_DOCKABLE_WINDOW` overrides eleven `NSWindow` methods (`Workspace.h:99-133`). `dock:` replaces the window's content view with an empty one and keeps the real view (`Workspace.mm:1496-1503`) | AppKit sees a window with an empty content view and a visibility the console decides; key-window, first-responder and VoiceOver paths may diverge | Content as view controllers in one window host and the console frame (H8; decisions 6 and 15) |
+| G3 | Observers | 64 block-based `addObserverForName:` and one notification removal (`Workspace.mm:1889`). 49 run on the posting thread (`queue:nil`; ADIFLint.mm 13, LogTools.mm 8, SettingsPanel.mm 7, Map.mm 6, 10 other files), among them `Workspace.mm:662`, which calls `setNeedsDisplay:`, and three per suggesting combo box (`ToolWindow.mm:264-275`); 15 on the main queue. The log tools' windows are made once and kept, so none piles up today | Safe only while every post is on the main thread (G17); a post from a background queue would touch views; a window recreated on each open would register again | `ui::observe`: synchronous delivery as now (moving all 49 to the main queue could change their order), the main thread asserted in debug builds, removed with its owner (H4, I) |
+| G4 | Timers and energy | 20 `NSTimer`s, none with `tolerance`: among them `Clocks.mm:639` (1 s, while in a window, hidden or not), `Workspace.mm:1416` (1 s status clock), `Night.mm:87` (1 s sweep), `Map.mm:1948` (1 s beacons), `Map.mm:8633` (60 s sun), `NewQsoPanel.mm:953` (1 s), eleven in `Spots.mm`. Four dispatch timers (`Sync.mm:742`, `LocalDB.mm:187`, `Monitor.mm:769`, `:983`) set a leeway | Wakeups while panels are hidden or covered. Apple: "set the tolerance to at least 10 percent of the interval for a repeating timer" (Energy Efficiency Guide) | Tolerance; pauses on occlusion (`occlusionState`, 10.9); one shared second tick (I) |
+| G5 | Map redraw and Night | A hover change sets `needsDisplay`, so every layer redraws (`MapView.mm:1726-1732`). With the Night palette, each draw renders the map into a bitmap at the backing scale and recolours every pixel in a CPU loop (`MapView.mm:1103-1135`). `Night.mm:33` sets `layerUsesCoreImageFilters`, which Apple says is needed only for filters set on the layer directly, and which moves rendering into the app's process | Hover lag on dense maps; the Night path is the costliest draw | Measure (Instruments). Cache the base layers, draw hover and selection in a layer of their own, apply the Night palette as the view's `contentFilters` (a `CIColorMatrix`, as the window tint does), and drop the flag after measuring (I) |
+| G6 | Tool-window filter | `setFilter:` rebuilds on each keystroke (`ToolWindow.mm:684-690`); `rebuildSelecting:` scans every cell (`ToolWindow.mm:697-720`); `containsNoCase` case-folds on every comparison (`ToolWindow.mm:176-185`); `reloadData` on each rebuild | Cost per keystroke grows with rows times columns times text length | A search key per row; a debounced field; row updates (`reloadDataForRowIndexes:columnIndexes:`, 10.6) or a diffable data source (11.0) (I, K) |
+| G7 | Settings in the toolbar | A `Settings...` button in the Map header (`Map.mm:7834`); the one in the sidebar's Spots section (`Map.mm:3891`) is in the window body | HIG Settings: "Avoid adding settings buttons to a window's toolbar" | Keep Settings in the menus; remove it from the header (J) |
+| G8 | Theme drift | 24 numeric font sizes, two of them 9 points (`MapLayers.mm:1443`, `:1782`; HIG Typography gives macOS a 10-point minimum); 15 `colorWith…Red` calls; the `kADIFMargin` alias (`ToolWindow.mm:278`) 18 uses, `theme::kMargin` 2 | Some text and colours miss the tokens and the checks | Tokens for the remaining sizes and colours (I, J) |
+| G9 | Toolbars | No `NSToolbar`. `map.toolbar` builds six clusters (`Map.mm`); `ADIFFlowView` wraps instead of overflowing | HIG: "aim for a maximum of three" groups; standard toolbars take the macOS 26 glass, custom ones do not | `NSToolbar`, three groups, overflow by `visibilityPriority` (J, K; decision 7) |
+| G10 | Shortcut | ⌘G is Next Opportunity and ⇧⌘G the previous one (`Map.mm:8298`) | HIG Keyboards: Command-G is "Find the next occurrence of the selection" | A non-standard key (J; decision 10) |
+| G11 | Menu enablement | Titles and enablement set in `menuNeedsUpdate:` (`Panels.mm:66`, `Workspace.mm:434`, `:1755`, `Map.mm:144`, `ToolWindow.mm:1111`, `Clocks.mm:1104`, `RecordPanel.mm:368`). `validateMenuItem:` appears once (`Accordion.mm:299`) | A disabled command can still run from its shortcut until its menu next opens | Validate in the controllers and test key equivalents (J) |
+| G12 | Accessibility | The map view exposes an `accessibilityValue` and custom actions (`MapView.mm:336`, `:1844`); its markers and legend are not elements. The console posts nothing to VoiceOver when its frames change | VoiceOver users may miss what only the map shows, or a rebuilt console (HIG VoiceOver: "Inform VoiceOver when visible content or layout changes occur") | The legend and selection as `NSAccessibilityElement`s (10.10); a custom rotor (10.13); a layout-changed notification after a rebuild (J) |
+| G13 | Layout schema | `read` rejects any version other than 1 (`adif_layout.cpp:641-642`) | The next version bump drops every saved layout | A v1-to-v2 migration before any bump; unknown versions kept as raw text (I; decision 11) |
+| G14 | Presets | Legacy presets refer to panels by position, `P(0)` to `P(4)` with an `items` array (`adif_layout.cpp:237`, `legacyPresets`) | Reordering the array moves panels in a preset silently | Name the panels by id (I) |
+| G15 | Frame sizing comment | **Resolved.** The frame is a scroll view (`ADIFDockBody` in an `NSScrollView`, `Workspace.mm:305-323`), so the comment that content scrolls rather than hides is true; `rebuild` grows the window first | — | — |
+| G16 | Test coverage | No per-command invariant in `host_harness.mm`. Night Mode is checked by behaviour; appearance snapshots need `ADIFLINT_SNAPSHOT_DIR` and cover the dark appearance (`host_harness.mm:624-713`) | Controller, frame and menu regressions go uncaught; light and Increase Contrast unchecked | The invariant loop over the panel table and an appearance matrix (H2, I) |
+| G17 | Threading contract | `ADIFPanelShownChanged` keeps a static flag (`ToolWindow.mm:106-113`). Spot state is confined to the main queue (`Spots.mm:494`, `:771`; `Network.mm:88` `later()`) | Correct today, but the rule isn't written down | "Main thread only" on the notifications and helpers, asserted in debug builds (I) |
+| G18 | Docking leaves constraints | `showItems:` activates a minimum width and height on the panel's own view each time it puts it in a frame (`Workspace.mm:410-414`); undocking removes the view but not those two. A program doing the same kept 2, 4 and 6 such constraints after one, two and three docks (2026-11-13) | An undocked window can't shrink below the console's least size for it; when a least size changes (the Map's 600 with its list, 460 without), the old one stays in force | Hold the two constraints in the frame and deactivate them when the content leaves, or set the least size on the frame's body (I; H8 removes the cause) |
+| G19 | Window references | The console keeps the docked windows as unretained pointers (`valueWithNonretainedObject:`, `Workspace.mm:1501`) and posts `NSWindowWillCloseNotification` for windows that are not closing (`Workspace.mm:1468`, `:1532`) | A window freed while docked leaves a dangling pointer; observers of the system notification act on a window that stays | Weak references (`NSMapTable` with weak values); a notification of the plugin's own for "left the console" (I) |
+| G20 | Settings' first open | All 12 pages are built when the window is first made; `selectCategory:` hides all but one (`SettingsPanel.mm:2206`) | A slow first open, growing with each page | Build a page when first shown (H3 with the page table, I) |
+| G21 | Rebuild cost | `rebuild` forces layout up to three times over the console (`layoutSubtreeIfNeeded`, `Workspace.mm:2214`, `:2237`, `:2239`) and once more for each split that `defaultSizes` or `fitFrames` resizes, on each change | Lag on each drag or close with the Map in a frame (to measure) | Measure with `os_signpost`; lay out once (I) |
+| G22 | Window frames | `Arrangement::windows` is modelled and tested but never filled; only the console keeps its frame (`setFrameAutosaveName`, `Workspace.mm:1272`). Every other window is centred when first made | Panels outside the console reopen centred after each launch (HIG Designing for macOS: "Let people resize, hide, show, and move your windows") | Record each panel window's frame in the arrangement (I) |
+| G23 | Undo | No layout change can be undone: drags, swaps, closes, splits, card moves (no `NSUndoManager` in `Workspace.mm`, `Map.mm` or `SettingsPanel.mm`) | HIG Drag and drop: "Prefer letting people undo a drag-and-drop operation" | The arrangement before each change kept for Undo (I; decision 17) |
+| G24 | Menu routes | Focus Map, Save View and Copy Map are header buttons (`Map.mm:7944-7956`, `:8017`) with no menu item | Keyboard and VoiceOver users have no menu route (principle 5) | Menu items in the plugin's menu and the frame's ⋯ menu (J) |
+| G25 | Vocabulary | One concept, several names (10.1): the Operating Console is `workspace`, `loggingLayout` and "layout"; Sync Activity is `monitor`; QSO Details is `QsoInfo`; the Static Map is `ContactMap`; `mapkit` is a module of the plugin | A reader can't get from the interface to the code by its name | The renames of 10.1, stored ids unchanged (H6; decision 14) |
+| G26 | Surface types | Windows made seven ways (10.2). "Panel" is an `NSPanel` subclass (`ADIFDockPanel`), five `NSObject` controllers (`ADIFSettingsPanel`, `ADIFNewQsoPanel`, `ADIFRecordPanel`, `ADIFEnrichPanel`, `ADIFQsoFieldsPanel`), a view (`ADIFMapPanel`) and a menu delegate (`ADIFPanelsMenu`). `ADIFToolWindow` is both a task window and two operating panels | The same kind of surface behaves differently by how it was made; a new one copies whichever it finds first | One type per kind (H3, H8; decisions 15, 16) |
+| G27 | Shared components | Three wrapping rows (`ADIFButtonRow`, `ADIFWrapRow`, `ADIFFlowView`); two card systems (`ADIFAccordion`, `ADIFSettingsCard`), each with its own drag-to-reorder and chevron (`Accordion.h`; `SettingsPanel.mm:3142`, `:6149`); 22 control factories in six files | A fix or a HIG change made in one copy misses the others | One of each in `UI/` (H4) |
+| G28 | Timer patterns | Timers made four ways: a block with a weak reference, a target that retains its panel (`NewQsoPanel.mm:953`), scheduled in the default mode or added in the common modes. Two 1-second UTC clocks: the console's status bar, not aligned to the second (`Workspace.mm:1416`), and the Clocks panel, aligned (`Clocks.mm:638-641`) | The two clocks can show different seconds; each timer is a wakeup | `ui::every` and one shared tick on the second (H4, I) |
+| G29 | Layering | `ToolWindow.h` (37 importers) mixes string conversion, control factories, a wrapping row, the panel-shown notification and the tool window; nine services import it for `ADIFString` and `ADIFStd`. `Night.mm` imports `Workspace.h`. `Monitor.mm` is a service and a panel | A change to a window header rebuilds the network code; a service can't be tested without AppKit's windows | `Strings.h`, `Dockable.h`, `Capture` apart from Sync Activity, and the layer check (H1, H7) |
+| G30 | Content in hosts and the shell | `Workspace.mm` holds `ADIFContactMapView` (`:636`) and `ADIFQsoDetailsView` (`:884`). `ADIFLint.mm` holds the Settings window (`:3553`), the section panels (`:3612`), the Operating Aids page (`:2697`), New QSO's logic (`:1708`) and the editor's lint and hover | The host and the shell change with every panel; a panel's code is in three files | Each panel's content in its own folder (H3) |
+| G31 | File size | Map.mm 8,828 lines, SettingsPanel.mm 7,299, ADIFLint.mm 4,664, LogTools.mm 3,435: 44% of the plugin in four files, each holding many surfaces | Hard to find, review and change; merge conflicts | Split along their section comments (H5) |
+
+Strengths to keep: the arrangement model and its tests (`testLayouts`); HTTP completions hopped to the
+main queue in one place (`Network.mm` `later()`); coalesced panel-shown notifications; the
+`detachesHiddenViews` setting in place for stacks that hide panes (38 occurrences); a per-panel least
+size that the harness checks; a menu route to every frame action; the Clocks panel's timer, aligned to
+the second and running in every mode; the dockable windows hosted with no call of their own; the four
+large files already divided by section comments.
+
+## Apple guidelines checklist (HIG, read 2026-11-09 and 2026-11-13)
+
+Each row is a guideline from the HIG page named, its status in ADIF Lint, and the action. Quotes were
+read from Apple's documentation JSON for each page; those added on 2026-11-13 came through an
+extraction step, so spot-check apostrophes and dashes before reusing them.
+
+| Guideline (HIG page) | Status in ADIF Lint | Action |
+|---|---|---|
+| Use a window for familiar tasks; avoid opening new windows by default (Windows) | Holds for typing-heavy panels; tables and forms are floating tool windows | Keep; record each window's reason (G6) |
+| "Make sure custom windows use the system-defined appearances" (Windows) | Holds, Night Mode aside | Decision 9 |
+| Panels like Colors or Fonts "become the key window only when people click the window's title bar or a component that requires keyboard input" (Windows) | `becomesKeyOnlyIfNeeded` is set nowhere | Set it on the floating panels with nothing to type (Clocks, Operating Aids) |
+| Avoid critical actions in a bottom bar (Windows) | The Map's footer and the console's status bar show status only | Holds |
+| "Let people resize, hide, show, and move your windows" (Designing for macOS) | The console keeps its frame; other windows reopen centred | G22 |
+| "Prefer simple adjustment controls in a panel" (Panels) | Map Appearance and Clocks fit; 23 tool windows are floating panels | Audit which should be task windows (G26) |
+| Name a panel in menus without the word "panel" (Panels) | "Show Interactive Map" and so on | Holds |
+| A HUD must not obscure the content it adjusts (Panels) | The map's zoom bar, legend and cards float over the map | Audit with the legend and card work (decision 12) |
+| "Provide multiple ways to reveal hidden panes" (Split views) | Pane buttons, Focus Map and the Panels menu | Holds |
+| Keep a divider visible when a pane gets small (Split views) | Least sizes for the map and its list | Holds |
+| "Avoid hiding the sidebar by default" (Sidebars) | The Map sidebar shows unless hidden (`paneShown`) | Holds |
+| "In general, aim for a maximum of three" toolbar groups (Toolbars) | Six groups; the toolbar wraps | G9 |
+| "Avoid adding settings buttons to a window's toolbar" (Settings) | The Map header has one | G7 |
+| "Use switches, checkboxes, and radio buttons in the window body, not the window frame" (Toggles) | None in a toolbar | Holds |
+| "Within a grouped form, consider using a mini switch" (Toggles) | Every Settings switch is mini, checked by the harness | Holds |
+| "Use a checkbox instead of a switch if you need to present a hierarchy of settings" (Toggles) | Not checked: cards whose header switch governs the settings under it | Audit the cards |
+| Disclosure triangles point inward when hidden and down when shown; "Provide a descriptive label" (Disclosure controls) | `ADIFAccordionHeader` holds (`Accordion.h:1-15`); Settings' cards have a second chevron (`SettingsPanel.mm:6149`) | One card family (G27) |
+| "Avoid changing focus without people's interaction" (Focus and selection) | A style keeps the field being typed in | Holds |
+| "Offer alternative ways to accomplish drag-and-drop actions" (Drag and drop) | Frame actions menu; cards' menus, Option-Up and Option-Down | Holds |
+| "Prefer letting people undo a drag-and-drop operation" (Drag and drop) | Not possible | G23 |
+| "Place undo and redo commands in the Edit menu" (Undo and redo) | Nextpad++ owns the Edit menu | Decision 17 |
+| macOS default text 13 points, minimum 10 (Typography) | Two 9-point fonts | G8 |
+| "Make motion optional" (Motion) | Reduce Motion honoured where read (three files) | One accessor (10.5) |
+| "Show people when a command can't be carried out and help them understand why" (Feedback) | Tool windows' status lines; menu items not validated | G11 |
+| "Always make context menu items available in the main interface, too"; "Hide unavailable menu items, don't dim them" (Context menus) | Not checked | Audit the Map's and the tables' context menus |
+| "Avoid putting all of a view's actions in one pull-down button" (Pull-down buttons) | The frame's ⋯ menu holds every frame action; Close has its own button | Also offer the frame's actions on its header's context menu |
+| "Make useful label text selectable" (Labels) | Not checked | QSO Details' and the selected panel's calls, grids and references selectable |
+| "Ensure that each show/hide item title reflects the current state of the corresponding view" (The menu bar) | Show and Hide titles in the Panels menu | Holds; add validation (G11) |
+| "Consider including menu items for showing and hiding panels" (The menu bar, Window menu) | Nextpad++ owns the Window menu; the plugin's Panels submenu is the route | Holds within the plugin's menu |
+| Avoid a pop-up button to switch tabs; at most six tabs (Tab views) | The frame header uses a popup for one panel and tabs for several | Audit the header popup |
+| "Show one popover at a time" (Popovers); no cascades; save work on automatic close | 8 of 9 popovers are transient | Check the application-defined one |
+| Use a panel instead of a sheet when people repeat input (Sheets) | Add Account and Add Application sheets are one-off forms | Holds |
+| "Restore the most recently viewed pane" (Settings) | Kept only while the window lives | Keep the page as a setting (J) |
+| "Update the window's title to reflect the currently visible pane" (Settings) | Always "ADIF Lint Settings" | Title the window by its page (J) |
+| "Dim a settings window's minimize and maximize buttons" (Settings) | Minimisable and resizable (`ADIFLint.mm:3557`) | Drop minimise; keep resizing for long pages, recorded as the reason (J) |
+| Command-Comma opens settings (Settings, Keyboards) | Nextpad++ owns ⌘, | The plugin's Settings stays in its menu |
+| "Don't repurpose standard keyboard shortcuts" (Keyboards) | ⌘G is Next Opportunity | G10 |
+| No more than two or three controls side by side (Layout) | The Map toolbar has many in a row | With G9 |
+| Alternating row colours and descriptive column headings (Lists and tables) | `usesAlternatingRowBackgroundColors` (`ToolWindow.mm:499`) | Holds |
+| Placeholder text; scope menus to filter (Search fields) | Placeholders; a find field in the header | A scope menu on the Log Table filter (G6) |
+| Use system colours; test light, dark and Increase Contrast (Color, Dark Mode) | Semantic tokens for most colours; 15 hard-coded | G8, G16 |
+| "Avoid offering an app-specific appearance setting" (Dark Mode) | Night Mode is an app setting by design | Decision 9 |
+| "Avoid relying solely on different colors to communicate state" (Toggles) | Status marks carry a symbol as well as a colour (`interestSymbol`) | Holds; keep under Night Mode's red |
+| Hit regions of at least 44 by 44 points (Buttons) | Small toolbar and frame buttons (16-point frame controls) | Measure and adjust |
+| Let people choose full screen (Going full screen) | The console allows it (`FullScreenPrimary`) | Check the Map window |
+| Avoid alerts for information or undoable actions (Alerts) | Not checked | Audit the alert calls |
+| Labels for custom elements; "Inform VoiceOver when visible content or layout changes occur" (VoiceOver) | Labels on frame controls; nothing posted on a rebuild | G12 |
+| "Cluster overlapping points of interest"; contrast between custom controls and the map (Maps) | Not checked here | With decision 12 |
+| No Liquid Glass in the content layer (Materials) | Not adopted | K |
+
+## Native framework opportunities
+
+Each row is an API the work could use. "Verified" means the availability was read from Apple's
+documentation JSON on the date given; the rest need checking before use.
+
+| Opportunity | Where it helps | API and availability | Gap |
+|---|---|---|---|
+| `NSViewController` containment and `contentViewController` | One content type for both hosts: docking moves a view controller, not a window's content view | 10.10 (verified 2026-11-13) | G2, G18, G26 |
+| `NSToolbar`, `NSToolbarItemGroup`, `NSTrackingSeparatorToolbarItem`, `NSSearchToolbarItem`, `NSMenuToolbarItem`, `visibilityPriority`, `NSWindow.toolbarStyle` | Console and Map windows: groups, overflow to a More menu in a set order, customisation, VoiceOver, the macOS 26 glass | Group 10.5, `selectionMode` 10.15, separator 11.0, search item 11.0, menu item 10.15, `toolbarStyle` 11.0 (verified 2026-11-13); `centeredItemIdentifiers` 13.0 only | G9 |
+| `NSSplitViewController` with sidebar and inspector items | The Map's sidebar, list and selected panel | Controller 10.10; inspector 11.0; `allowsFullHeightLayout` 11.0; `toggleInspector:` 14.0 (verified 2026-11-13) | G9 |
+| `NSWindow.occlusionState`, its notification | Pause clocks, beacons, the Night sweep and redraws for hidden or covered panels | 10.9 (verified 2026-11-13) | G4 |
+| `NSTimer.tolerance` | Every repeating timer, at least 10% of its interval (Energy Efficiency Guide, archived, updated 2016-09-13) | 10.9 (verified 2026-11-13) | G4, G28 |
+| `NSBackgroundActivityScheduler` | LocalDB's hourly backup, the space-weather fetch, the weekly ADIF check, the LoTW users list: work of "10 minutes or more" that the system times for energy and heat; it acts for the whole Nextpad++ process | 10.10 (verified 2026-11-13) | G28 |
+| A colour matrix as the view's `contentFilters` | The Map's Night palette on the GPU, as the window tint already is | `contentFilters` 10.5 (verified 2026-11-13); `CIColorMatrix` 10.4 (archived reference) | G5 |
+| `wantsUpdateLayer`, `layerContentsRedrawPolicy`, layers of their own | The Map's base layers drawn once and cached; hover and selection on a layer above | 10.8, 10.6 (verified 2026-11-13) | G5 |
+| `NSCache` | Cached map layer images and the tool tables' search keys, evicted under memory pressure | 10.6 (verified 2026-11-13) | G5, G6 |
+| `NSTableViewDiffableDataSource`; `reloadDataForRowIndexes:columnIndexes:` | The records table: update only the rows that changed | 11.0; 10.6 (verified 2026-11-13) | G6 |
+| `NSSearchField` `searchMenuTemplate`, `sendsSearchStringImmediately` off with a debounce | The Log Table and Spots filters, with a scope menu | `searchMenuTemplate` 10.10 (verified 2026-11-09) | G6 |
+| `NSFont preferredFontForTextStyle:options:` | Type tokens as text styles; macOS has no Dynamic Type, so the gain is the system's sizes, not scaling | 11.0 (verified 2026-11-13) | G8 |
+| `NSColor colorWithName:dynamicProvider:`; `performAsCurrentDrawingAppearance:` | Style colours and palettes that follow the appearance, also when taken as a `CGColor` while drawing | 10.15; 11.0 (verified 2026-11-13) | G8 |
+| `NSApplication.effectiveAppearance` observed | One observer of the system appearance for the UI kit | 10.14, key-value observable (AppKit release notes for 10.14) | G8 |
+| `NSWorkspace` accessibility options and their notification | Reduce Motion, Increase Contrast and Reduce Transparency read once; the notification comes only on `NSWorkspace`'s own notification centre (as `Map.mm:7483` already does) | 10.10; Reduce Motion 10.12 (verified 2026-11-13) | 10.5 |
+| `NSAccessibilityElement`, `NSAccessibilityCustomRotor` | The map's legend and selection as elements; a rotor over the spots | 10.10; 10.13 (verified 2026-11-13, 2026-11-09) | G12 |
+| `NSUndoManager` | Undo for arrangement changes | Long-standing; not re-verified | G23 |
+| `os_signpost` | Intervals for the rebuild, the Map's draw, a filter keystroke and Settings' first open, in Instruments' os_signpost instrument | 10.14 (verified 2026-11-13); `OSSignposter` is Swift only | I |
+| `NSView displayLinkWithTarget:selector:` | The cards' drag-scroll (a 60 Hz timer, `Accordion.mm:877`) on macOS 14 and later | 14.0 (verified 2026-11-13) | G28 |
+| `detachesHiddenViews` on `NSStackView` | Keep it on for every stack that hides panes (38 occurrences) | 10.11 (verified 2026-11-09) | Maintain |
+| `NSTitlebarAccessoryViewController` | Settings' search field in the title bar | 10.10 (verified 2026-11-13); already used (`ADIFLint.mm`) | Maintain |
+| `NSVisualEffectView`; `NSGlassEffectView` | Translucent overlays before macOS 26; floating map controls on 26, behind `@available(macOS 26.0, *)`, sparingly and not in the content layer | 10.10; 26.0, `effectIsInteractive` 27.0 (verified 2026-11-09) | K |
+| `NSWindow.tabbingMode` | Settings disallows window tabs; the console's own tabs stay (frames hold panels, not windows) | 10.12 (verified 2026-11-13) | Maintain |
+| Window restoration (`restorable`, `NSWindowRestoration`) | Probably unsuitable for a plugin the host loads late; the arrangement stays in settings | Not re-verified | Keep as is |
 
 ## Sources
 
-Read 2026-10-31 (Apple pages from Apple's own documentation; quotes summarized by the research
-tool, so spot-check exact wording):
+Read 2026-10-31 (Apple pages from Apple's own documentation; quotes summarized by the research tool,
+so spot-check exact wording):
 
 - Apple HIG: [Windows](https://developer.apple.com/design/human-interface-guidelines/windows),
   [Panels](https://developer.apple.com/design/human-interface-guidelines/panels),
@@ -411,5 +836,40 @@ tool, so spot-check exact wording):
   [Tool window layouts](https://www.jetbrains.com/help/idea/tool-window-layouts.html).
 - Eclipse: [Perspectives](https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.user/concepts/concepts-4.htm).
 
-The local library had no material on these (no HIG, AppKit, Qt dock widget or IDE layout
-entries).
+Re-read 2026-11-09:
+
+- Apple HIG, read as text from Apple's documentation JSON
+  (`developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json`): Windows,
+  Panels, Split views, Sidebars, Toolbars, The menu bar, Menus, Layout, Color, Dark Mode,
+  Accessibility, Keyboards, Materials (Liquid Glass), Tab views, Popovers, Sheets, Settings, Lists and
+  tables, Search fields, Going full screen, Segmented controls, Buttons, Alerts. The HTML pages are
+  scripts and return no text to a plain request, so the JSON is the source.
+- Apple API availability, from `developer.apple.com/tutorials/data/documentation/<path>.json`, and
+  Context7 (`/websites/developer_apple_appkit`): as marked "verified 2026-11-09" above.
+
+Read 2026-11-13:
+
+- Apple HIG JSON, the same way: Toggles, Disclosure controls, Focus and selection, Drag and drop, Undo
+  and redo, Typography (its guidance and platform sections), Motion, Loading, Feedback, Context menus,
+  VoiceOver, Pop-up buttons, Pull-down buttons, Outline views, Text fields, Labels, Maps, Designing for
+  macOS (change log 2026-10-28), Popovers; Windows, The menu bar and Settings for their macOS sections.
+  The quotes used since 2026-10-31 were re-checked: all are current, with two corrections made above.
+  The "reflects the current state" wording is now on The menu bar's View menu section, not on Menus,
+  which says "Consider using a changeable label that describes an item's current state". The Command-G
+  row reads in full "Find the next occurrence of the selection".
+- Apple API JSON (`metadata.platforms`): every availability marked "verified 2026-11-13", among them
+  `NSView.layerUsesCoreImageFilters` and `contentFilters`, `CALayer.filters`, `NSTimer.tolerance`,
+  `NSBackgroundActivityScheduler`, `NSWindow.toolbarStyle`, `NSToolbar.centeredItemIdentifiers`,
+  `NSSplitViewItem` and `toggleInspector:`, `NSTitlebarAccessoryViewController`, `NSFont` text
+  styles, `NSColor` dynamic colours, `NSView` display links, `NSTableViewDiffableDataSource`,
+  `NSWorkspace` accessibility options, `NSAccessibilityElement`, `os_signpost`, `NSViewController
+  addChildViewController:`, `NSWindow.contentViewController` and `NSCache`. The AppKit release notes
+  for macOS 10.14, for the appearance being key-value observable.
+- Apple's archived Energy Efficiency Guide for Mac Apps (updated 2016-09-13): timer tolerance, App
+  Nap, work when visible. Concepts and the 10% tolerance figure only.
+- The local library (booklib) has no HIG, AppKit, Qt dock widget or IDE layout material (checked
+  2026-10-31 and 2026-11-13).
+- The code: the counts and line references in "Where we are", section 10 and "Gaps and issues" come
+  from a grep and read pass on 2026-11-13 over `src/plugin`, `src/core`, `tests` and
+  `CMakeLists.txt`. G18 was confirmed with a standalone AppKit program on macOS (Darwin 27.2) the same
+  day.

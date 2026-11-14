@@ -28,7 +28,8 @@ struct Look {
     bool hours24 = true;
     bool seconds = true;
     bool analog = false;
-    int face = 0;  // analog: kFaces
+    int face = 0;     // analog: kFaces
+    int digital = 0;  // digital: kDigitals
 };
 
 // A status display's colours: the lit digits, the dim border and name, the dark block. Fixed,
@@ -46,11 +47,15 @@ const char *const kSizes[] = {"small", "medium", "large"};
 // Analog faces: Studio, a broadcast studio's ring of LEDs filling with the seconds; Dial, a
 // rig's dial, numbered; Minimal, bars and a dot for the seconds.
 const char *const kFaces[] = {"studio", "dial", "minimal"};
+// Digital faces: LED, seven-segment digits leaning a little; VFD, a vacuum fluorescent display's
+// upright 5×7 dot-matrix characters, every dot of each faintly there.
+const char *const kDigitals[] = {"led", "vfd"};
 const CGFloat kDigitHeights[] = {18, 26, 40}, kDiameters[] = {64, 96, 140}, kLabelSizes[] = {9, 11, 14}, kLights[] = {6, 7, 9};
 
 NSArray<NSString *> *colourNames() { return @[ T(@"Green"), T(@"Amber"), T(@"Blue"), T(@"Red"), T(@"Violet"), T(@"White") ]; }
 NSArray<NSString *> *sizeNames() { return @[ T(@"Small"), T(@"Medium##size"), T(@"Large") ]; }
 NSArray<NSString *> *faceNames() { return @[ T(@"Studio"), T(@"Dial"), T(@"Minimal") ]; }
+NSArray<NSString *> *digitalNames() { return @[ T(@"LED"), T(@"VFD") ]; }
 
 NSColor *rgb(int hex) {
     return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
@@ -95,12 +100,15 @@ static NSPasteboardType const kClockPasteboardType = @"io.github.ssamjung2.adifl
 @property(nonatomic, copy) NSString *text;      // digits, ':', '-' and ' '
 @property(nonatomic, copy) NSString *meridiem;  // "AM" or "PM", lit beside the digits over the other unlit; nil: neither
 @property(nonatomic, strong) NSColor *lit;
+@property(nonatomic, readonly) CGFloat digitHeight;
 - (instancetype)initWithDigitHeight:(CGFloat)height;
 @end
 
 @implementation ADIFSegmentDisplay {
     CGFloat _h;
 }
+
+- (CGFloat)digitHeight { return _h; }
 
 - (instancetype)initWithDigitHeight:(CGFloat)height {
     if (!(self = [super initWithFrame:NSZeroRect])) return nil;
@@ -231,6 +239,105 @@ static NSBezierPath *segment(CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGF
             [NSGraphicsContext saveGraphicsState];
             if (on) [glow set];
             [which drawAtPoint:NSMakePoint(left, y) withAttributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : on ? _lit : off}];
+            [NSGraphicsContext restoreGraphicsState];
+        }
+    }
+}
+@end
+
+// Digits as a vacuum fluorescent display shows them: upright 5×7 dot-matrix characters, as a
+// character VFD module's (the patterns of the familiar HD44780 character set, with its slashed
+// zero), the lit dots glowing a little whiter at their centre and every unlit dot faintly there,
+// as a VFD's grid is. The colon is two columns wide, as a clock tube's is, not a whole character.
+// AM over PM, at half the size, beside the digits. Drawn, so no font has to be installed.
+@interface ADIFDotMatrixDisplay : ADIFSegmentDisplay
+@end
+
+@implementation ADIFDotMatrixDisplay
+
+// Seven rows, top first, of five bits each (bit 4 the left column).
+static const unsigned char *glyph(unichar c) {
+    static const unsigned char kDigits[10][7] = {
+        {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},
+        {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
+        {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},
+        {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},
+    };
+    static const unsigned char kA[7] = {0x0E, 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11}, kM[7] = {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11},
+                               kP[7] = {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}, kDash[7] = {0, 0, 0, 0x1F, 0, 0, 0}, kNone[7] = {};
+    if (c >= '0' && c <= '9') return kDigits[c - '0'];
+    return c == 'A' ? kA : c == 'M' ? kM : c == 'P' ? kP : c == '-' ? kDash : kNone;
+}
+
+- (CGFloat)pitch { return self.digitHeight / 7; }               // from one dot to the next, across and down
+- (CGFloat)meridiemPitch { return self.digitHeight / 16; }      // AM over PM: 7 rows each and 2 between
+static int columnsOf(unichar c) { return c == ':' ? 2 : 5; }
+
+- (CGFloat)matrixWidth {
+    CGFloat columns = 0;
+    for (NSUInteger i = 0; i < self.text.length; ++i) columns += columnsOf([self.text characterAtIndex:i]) + (i ? 1 : 0);
+    return columns * self.pitch;
+}
+
+- (NSSize)intrinsicContentSize {
+    CGFloat w = self.matrixWidth + 6;  // room for the glow
+    if (self.meridiem) w += 2 * self.pitch + 11 * self.meridiemPitch;
+    return NSMakeSize(std::ceil(w), std::ceil(self.digitHeight + 6));
+}
+
+// One character's dots added to the paths: those of its pattern to `lit`, the others to `unlit` (none when nil); its
+// left edge at x, its top row's top at top.
+static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPath *lit, NSBezierPath *unlit) {
+    const CGFloat d = pitch * 0.86, round = pitch * 0.2, inset = (pitch - d) / 2;
+    const int columns = columnsOf(c);
+    for (int row = 0; row < 7; ++row) {
+        unsigned bits = c == ':' ? (row == 1 || row == 2 || row == 4 || row == 5 ? 0x3 : 0) : glyph(c)[row];
+        for (int col = 0; col < columns; ++col) {
+            bool on = (bits >> (columns - 1 - col)) & 1;
+            if (!on && !unlit) continue;
+            NSRect r = NSMakeRect(x + col * pitch + inset, top - (row + 1) * pitch + inset, d, d);
+            [(on ? lit : unlit) appendBezierPathWithRoundedRect:r xRadius:round yRadius:round];
+        }
+    }
+}
+
+- (void)drawRect:(NSRect)dirty {
+    const CGFloat p = self.pitch, top = 3 + self.digitHeight;
+    NSBezierPath *lit = [NSBezierPath bezierPath], *unlit = [NSBezierPath bezierPath];
+    CGFloat x = 3;
+    for (NSUInteger i = 0; i < self.text.length; ++i) {
+        unichar c = [self.text characterAtIndex:i];
+        if (i) x += p;
+        addDots(c, x, top, p, lit, unlit);
+        x += columnsOf(c) * p;
+    }
+    NSBezierPath *litSmall = [NSBezierPath bezierPath], *unlitSmall = [NSBezierPath bezierPath];
+    if (self.meridiem) {
+        const CGFloat q = self.meridiemPitch, left = x + 2 * p;
+        for (NSString *which in @[ @"AM", @"PM" ]) {
+            BOOL on = [which isEqualToString:self.meridiem];
+            CGFloat rowTop = [which isEqualToString:@"AM"] ? top : top - 9 * q;
+            for (NSUInteger k = 0; k < 2; ++k)  // the one that is now lit; the other's letters faint, with no grid behind them
+                addDots([which characterAtIndex:k], left + k * 6 * q, rowTop, q, on ? litSmall : unlitSmall, nil);
+        }
+    }
+    NSColor *core = [self.lit blendedColorWithFraction:0.35 ofColor:NSColor.whiteColor] ?: self.lit;
+    [[self.lit colorWithAlphaComponent:0.08] setFill];
+    [unlit fill];
+    [unlitSmall fill];
+    // The phosphor's glow: a wide faint bloom, then a close bright one, then the dots themselves.
+    for (NSBezierPath *path in @[ lit, litSmall ]) {
+        if (path.isEmpty) continue;
+        const CGFloat dotPitch = path == lit ? p : self.meridiemPitch;
+        for (int pass = 0; pass < 2; ++pass) {
+            NSShadow *glow = [[NSShadow alloc] init];
+            glow.shadowColor = [self.lit colorWithAlphaComponent:pass ? 0.95 : 0.6];
+            glow.shadowBlurRadius = std::max<CGFloat>(1.5, dotPitch * (pass ? 0.9 : 2.4));
+            glow.shadowOffset = NSZeroSize;
+            [NSGraphicsContext saveGraphicsState];
+            [glow set];
+            [(pass ? core : self.lit) setFill];
+            [path fill];
             [NSGraphicsContext restoreGraphicsState];
         }
     }
@@ -387,7 +494,7 @@ static NSBezierPath *segment(CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGF
 @end
 
 // A clock as an operating position's status display: a dark block with a status light, its name,
-// the time (LED digits or an analog face) and the date. UTC is the log's time (green); local time
+// the time (LED or VFD digits, or an analog face) and the date. UTC is the log's time (green); local time
 // is the operator's own (amber); a city's is blue; or the colour chosen. It ticks on the second
 // while it is in a window. Dragged, it moves among the others (ADIFClockShelf).
 @interface ADIFStatusClock : NSView <NSDraggingSource>
@@ -448,9 +555,10 @@ static NSBezierPath *segment(CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGF
         _face.identifier = @"clock.face";
         time = _face;
     } else {
-        _digits = [[ADIFSegmentDisplay alloc] initWithDigitHeight:kDigitHeights[size]];
+        bool vfd = look.digital == 1;
+        _digits = [[(vfd ? ADIFDotMatrixDisplay.class : ADIFSegmentDisplay.class) alloc] initWithDigitHeight:kDigitHeights[size]];
         _digits.lit = lit;
-        _digits.identifier = @"clock.digits";
+        _digits.identifier = vfd ? @"clock.vfd" : @"clock.digits";
         time = _digits;
     }
     NSStackView *top = [NSStackView stackViewWithViews:@[ light, _name ]];
@@ -841,6 +949,7 @@ std::map<std::string, Look> savedLooks() {
             std::string key = word.substr(0, eq), value = word.substr(eq + 1);
             if (key == "style") l.analog = value == "analog";
             else if (key == "face") l.face = indexOf(kFaces, 3, value, 0);
+            else if (key == "digital") l.digital = indexOf(kDigitals, 2, value, 0);
             else if (key == "colour") l.colour = indexOf(colourKeys, kColourCount, value, -1);
             else if (key == "size") l.size = indexOf(kSizes, 3, value, 1);
             else if (key == "label") l.label = indexOf(kSizes, 3, value, 1);
@@ -869,6 +978,7 @@ void saveLooks(const std::map<std::string, Look> &looks) {
         auto word = [&](const char *key, const std::string &value) { words += std::string(" ") + key + "=" + value; };
         if (l.analog) word("style", "analog");
         if (l.face > 0 && l.face < 3) word("face", kFaces[l.face]);
+        if (l.digital == 1) word("digital", kDigitals[1]);
         if (l.colour >= 0 && l.colour < kColourCount) word("colour", kColours[l.colour].key);
         if (l.size != 1) word("size", kSizes[std::clamp(l.size, 0, 2)]);
         if (l.label != 1) word("label", kSizes[std::clamp(l.label, 0, 2)]);
@@ -1040,6 +1150,10 @@ NSMenu *clockMenu(const std::string &zone) {
     NSMenu *style = submenu(menu, T(@"Style"));
     choice(style, T(@"Digital"), !l.analog, set([](Look &x) { x.analog = false; }));
     choice(style, T(@"Analog"), l.analog, set([](Look &x) { x.analog = true; }));
+    [style addItem:NSMenuItem.separatorItem];
+    header(style, T(@"Digital Face"));
+    NSArray<NSString *> *digitals = digitalNames();
+    for (int i = 0; i < 2; ++i) choice(style, digitals[i], !l.analog && l.digital == i, set([i](Look &x) { x.analog = false, x.digital = i; }));
     [style addItem:NSMenuItem.separatorItem];
     header(style, T(@"Analog Face"));
     NSArray<NSString *> *faces = faceNames();

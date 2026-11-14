@@ -645,6 +645,9 @@ std::string queueText(const std::vector<CapturedQso> &qsos, std::string_view pro
             if (!hasId && !q.id.empty()) fields.emplace_back("APP_N1MM_ID", q.id);
         }
         if (!q.source.empty()) fields.emplace_back("APP_ADIFLINT_SOURCE", q.source);
+        if (!q.app.empty()) fields.emplace_back("APP_ADIFLINT_APP", q.app);
+        if (!q.pipeline.empty()) fields.emplace_back("APP_ADIFLINT_PIPELINE", q.pipeline);
+        if (!q.log.empty()) fields.emplace_back("APP_ADIFLINT_LOG", q.log);
         out += buildRecord(fields, Layout::RecordPerLine, "\n", LengthUnit::Characters, true).text;
     }
     return out;
@@ -665,6 +668,9 @@ std::vector<CapturedQso> parseQueue(std::string_view text) {
                          : equalsNoCase(value, "REPLACE") ? CapturedQso::Kind::Replace
                                                           : CapturedQso::Kind::Add;
             else if (name == "APP_ADIFLINT_SOURCE") q.source = value;
+            else if (name == "APP_ADIFLINT_APP") q.app = value;
+            else if (name == "APP_ADIFLINT_PIPELINE") q.pipeline = value;
+            else if (name == "APP_ADIFLINT_LOG") q.log = value;
             else q.fields.emplace_back(name, value);
             if (name == "APP_N1MM_ID") q.id = value;
         }

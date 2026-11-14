@@ -6804,7 +6804,7 @@ void fillSynced() {
         tip += std::string(tip.empty() ? "" : "\n") + name + ": " + (at.empty() ? tr("never") : at);
     }
     mw.synced.title = latest.empty() ? T(@"QSL: never synced") : TF(@"QSL synced {when}", @{@"when" : ADIFString(latest.substr(0, 10))});
-    mw.synced.toolTip = ADIFString(tr("Confirmations last downloaded (QSL Sync); click to open it") + "\n" + tip);
+    mw.synced.toolTip = ADIFString(tr("Confirmations last downloaded (Uploads & Confirmations); click to open it") + "\n" + tip);
 }
 
 // Live's DXCC and POTA menus, as the Quick View and the spots' program are.

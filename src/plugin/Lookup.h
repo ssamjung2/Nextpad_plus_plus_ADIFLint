@@ -29,8 +29,7 @@ typedef NS_ENUM(NSInteger, ADIFSource) {
     ADIFSourceHamQTH = 1,      // callbook (Enrich)
     ADIFSourceLoTW = 2,        // your QSOs and confirmations (Import)
     ADIFSourceQRZLogbook = 3,  // upload: the logbook's API key
-    ADIFSourceClubLog = 4,     // upload: account email and Application Password
-    ADIFSourceClubLogKey = 5,  // upload: Club Log API key for this program
+    ADIFSourceClubLog = 4,     // upload: a Club Log REST API token (5 was its old program key)
     ADIFSourceEQSL = 6,        // upload: eQSL username and password
     ADIFSourceTqsl = 7,        // upload: the TQSL callsign certificate's password, if it has one
     ADIFSourceWRL = 8,          // upload: World Radio League API key
@@ -107,9 +106,10 @@ NSString *ADIFTqslPassphrase(NSString *call);
 BOOL ADIFSaveTqslPassphrase(NSString *call, NSString *passphrase, NSString **error);
 BOOL ADIFForgetTqslPassphrase(NSString *call);
 
-// Club Log putlogs.php: the saved email, Application Password and API key; `status` is the HTTP code.
-void ADIFClubLogUpload(NSString *agent, NSString *callsign, NSString *adiFile, NSString *fileName,
-                       void (^done)(NSInteger status, NSString *message, NSString *error));
+// Club Log's REST API (adif_services.h): POST /qso/batch with up to 100 QSOs ({"qsos": [...]}, from
+// adif::services::clublogBatchJson), with the saved token. `status` is the HTTP code (0 when nothing came back);
+// `retryAfter` the Retry-After header's seconds, 0 none.
+void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error));
 // eQSL ImportADIF.cfm: the saved username and password; `reply` is the returned page.
 void ADIFEqslUpload(NSString *agent, NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error));
 
@@ -175,6 +175,13 @@ void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger 
 // Test mode: <fake dir>/clubsota/<path with - for />.json and eqslinfo/..., else 404 (ClubsOTA) or 403 (eQSL.info).
 void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error));
 void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error));
+// POTA: a callsign's public profile, GET https://api.pota.app/profile/<call> (no sign-in; adif_services.h). Only the
+// callsign is sent. Test mode: <fake dir>/pota/profile.json, else 404.
+void ADIFPotaProfileGet(NSString *agent, NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error));
+// LoTW: the DXCC credits on your DXCC record, GET https://lotw.arrl.org/lotwuser/logbook/qslcards.php with the LoTW
+// account of Your Station's log (its documented form: login and password as query parameters, over HTTPS). `body` is
+// the reply as it came (ADIF, or LoTW's HTML page explaining a failure). Test mode: <fake dir>/lotw/qslcards.adi.
+void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSString *body, NSString *error));
 
 // ── Imports, spots and data downloads (completion on the main queue) ────────
 

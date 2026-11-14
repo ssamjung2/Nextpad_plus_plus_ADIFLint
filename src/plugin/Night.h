@@ -1,8 +1,10 @@
-// Night Mode (the ADIF Lint menu): the Map in its Night (red) palette and every ADIF Lint window
-// and popover red on black, to keep night vision. Each window's content is drawn dark and through
-// a red colour matrix (NSView contentFilters, Core Image's built-in CIColorMatrix); title bars,
-// menus and Nextpad++'s own windows are outside a plugin's reach: macOS's Color Filters (Color
-// Tint, red) cover the whole screen. Kept in the settings as "nightMode".
+// Night Mode (Settings → Preferences): the Map in its Night (red) palette and every window of the
+// application red on black, to keep night vision: ADIF Lint's windows and popovers, and Nextpad++'s
+// own editor windows and panels (a plugin runs in Nextpad++'s process), each one opened while it is
+// on too. Each window's content is drawn dark and through a red colour matrix (NSView
+// contentFilters, Core Image's built-in CIColorMatrix); its own appearance is put back when Night
+// Mode goes off. Title bars and the menu bar are drawn by macOS, outside any app's content: macOS's
+// Color Filters (Color Tint, red) cover the whole screen. Kept in the settings as "nightMode".
 // AppKit, Foundation and Core Image.
 #pragma once
 
@@ -19,3 +21,4 @@ extern NSString *const ADIFNightModeChangedNotification;
 void ADIFNightTrack(NSWindow *window);
 void ADIFNightTrackPopover(NSPopover *popover);
 void ADIFNightRetint(NSWindow *window);  // docked or undocked just now
+void ADIFNightStart(void);                // NPPN_READY: on since the last run, every window red

@@ -90,5 +90,6 @@ void closeStation();
 bool newQsoShown();     // New QSO is open (its window, or its frame in the Operating Console)
 void toggleNewQso();    // open it, or close it when it shows (the Map's toolbar button)
 void stationChanged();  // the station profile or activation changed: New QSO follows
+void specTablesChanged();  // a newer ADIF version joined the tables (SpecUpdate.h): the version chosen, the menus and the open log follow
 
 }  // namespace adifhost

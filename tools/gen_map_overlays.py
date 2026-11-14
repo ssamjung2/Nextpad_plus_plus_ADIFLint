@@ -4,12 +4,14 @@ place to write it.
 
     python3 tools/gen_map_overlays.py STATES CQZONES ITUZONES COUNTRIES COUNTIES SUBUNITS
 
-STATES is Natural Earth's ne_50m_admin_1_states_provinces.geojson (public domain,
+STATES is Natural Earth's ne_50m_admin_1_states_provinces_lakes.geojson (public domain,
 naturalearthdata.com/about/terms-of-use, read 2026-10-10; from
 github.com/nvkelso/natural-earth-vector commit ca96624, geojson/): the features whose adm0_a3
-is USA, named by their postal code, written at Natural Earth's label point. COUNTRIES is
+is USA, named by their postal code, written at Natural Earth's label point. The "_lakes" file has
+the large lakes cut out, so a state is its land: Illinois stops at Lake Michigan's shore rather
+than running out to the Michigan line in the water (since 2026-11-08; before, the file without). COUNTRIES is
 ne_50m_admin_0_countries.geojson from the same place: every country, named by its NAME,
-written at its LABEL_X, LABEL_Y. COUNTIES is ne_10m_admin_2_counties.geojson: each US
+written at its LABEL_X, LABEL_Y. COUNTIES is ne_10m_admin_2_counties_lakes.geojson (land only, as STATES): each US
 county named as ADIF's CNTY writes it ("WI,Dane": REGION, NAME), written at its latitude,
 longitude. SUBUNITS is ne_50m_admin_0_map_subunits.geojson, which splits England, Scotland
 and Wales, Alaska and Hawaii, European and Asiatic Russia, Sardinia and Sicily...: the land

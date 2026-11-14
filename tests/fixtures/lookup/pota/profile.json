@@ -1,0 +1,6 @@
+{"id":12345,"callsign":"W1AW","name":"Test Station","qth":"Newington, CT","grid":"FN31",
+ "stats":{"activator":{"activations":14,"parks":12,"qsos":512},"hunter":{"parks":36,"qsos":61},"awards":3,"endorsements":2},
+ "recent_activity":{},
+ "awards":[{"name":"Activator Bronze","granted":"2026-04-12T00:00:00","endorsements":["CW"],"lastEndorsed":"2026-06-01"},
+           {"name":"Hunter Bronze","granted":"2026-02-03T00:00:00","endorsements":[]},
+           {"name":"Hunter Gold","granted":"2026-09-20T00:00:00","endorsements":["Phone"]}]}

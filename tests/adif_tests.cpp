@@ -10,6 +10,12 @@
 #include "adif_profiles.h"
 #include "adif_integrations.h"
 #include "adif_services.h"
+#include "adif_applications.h"
+#include "adif_db.h"
+#include "adif_sync.h"
+#include "adif_spec_update.h"
+
+#include <sqlite3.h>
 #include "adif_capture.h"
 #include "adif_apps.h"
 #include "adif_compare.h"
@@ -2411,6 +2417,388 @@ static void testServices() {
     CHECK(std::string(adif::importSiteName(adif::ImportSite::DxQSO)) == "DxQSO" && adif::kImportSites == 5, "DxQSO import site");
 }
 
+// Sync's engine: limits, the token bucket, failures, backoff, the planner, and the pipelines kept in ADIFLint.ini.
+static void testSyncEngine() {
+    namespace sy = adif::sync;
+    CHECK(sy::limitsFor("wrl").perMinute == 60 && sy::limitsFor("wrl").perDay == 5000 && sy::limitsFor("qrzcq-log").minSeconds == 60 &&
+              sy::limitsFor("clublog").perMinute == 60 && sy::limitsFor("clublog").perDay == 1000 && sy::limitsFor("clublog").batchAt == 2 &&
+              sy::limitsFor("nobody").minSeconds == 1,
+          "each service's documented limits; one a second for one nobody documented");
+    sy::TokenBucket qrzcq = sy::bucketFor(sy::limitsFor("qrzcq-log"));
+    CHECK(qrzcq.take(0) && !qrzcq.take(10) && std::fabs(qrzcq.waitFor(10) - 50) < 0.01 && qrzcq.take(60), "QRZCQ: once a minute");
+    sy::TokenBucket eqi = sy::bucketFor(sy::limitsFor("eqsl-info"));
+    CHECK(eqi.take(0) && !eqi.take(0.2) && eqi.take(0.5), "eQSL.info: two a second (120 a minute)");
+    CHECK(sy::classify(200, false, false) == sy::Outcome::Sent && sy::classify(409, false, true) == sy::Outcome::Sent &&
+              sy::classify(403, false, false) == sy::Outcome::Stop && sy::classify(401, false, false) == sy::Outcome::Stop &&
+              sy::classify(429, false, false) == sy::Outcome::Retry && sy::classify(503, false, false) == sy::Outcome::Retry &&
+              sy::classify(0, true, false) == sy::Outcome::Retry && sy::classify(400, false, false) == sy::Outcome::Drop,
+          "failures: sent, stop (a refused credential), retry, drop");
+    CHECK(sy::backoffSeconds(1, 0) == 30 && sy::backoffSeconds(1, 1) == 60 && sy::backoffSeconds(2, 0.5) == 90 &&
+              sy::backoffSeconds(9, 1) == 3600 && sy::backoffSeconds(3, 0.2, 120) == 120,
+          "backoff: a minute doubling to an hour, half of it random; Retry-After wins");
+    // The planner.
+    sy::Schedule asLogged;
+    sy::DestinationState d;
+    d.waiting = 1, d.oldestWaiting = 1000, d.newestWaiting = 1000;
+    const sy::Limits &qrz = sy::limitsFor("qrz-logbook"), &clublog = sy::limitsFor("clublog");
+    sy::Plan pl = sy::plan(asLogged, qrz, d, 1000, 600);
+    CHECK(pl.due && !pl.batch && pl.why == "as logged", "as logged: due at once");
+    d.lastSent = 999.5;
+    pl = sy::plan(asLogged, qrz, d, 1000, 600);
+    CHECK(!pl.due && pl.at == 1000.5, "the service's rate first (%g)", pl.at);
+    d.lastSent = 0;
+    sy::Schedule held = asLogged;
+    held.holdMinutes = 2;
+    pl = sy::plan(held, qrz, d, 1060, 600);
+    CHECK(!pl.due && pl.at == 1120 && pl.why == "waiting for the 2-minute hold", "a hold: %s at %g", pl.why.c_str(), pl.at);
+    sy::Schedule session;
+    session.timing = sy::Timing::EndOfSession;
+    d.waiting = 3, d.newestWaiting = 1300;
+    pl = sy::plan(session, clublog, d, 1500, 600);
+    CHECK(!pl.due && pl.at == 1300 + 20 * 60 && pl.batch, "end of session: after a quiet 20 minutes, as one batch");
+    d.sessionEnded = true;
+    CHECK(sy::plan(session, clublog, d, 1500, 600).due, "end of session: Sync stopped");
+    d.sessionEnded = false;
+    sy::Schedule every;
+    every.timing = sy::Timing::EveryMinutes, every.everyMinutes = 5;  // 15 at least
+    d.lastSent = 2000;
+    pl = sy::plan(every, clublog, d, 2100, 600);
+    CHECK(!pl.due && pl.at == 2000 + 15 * 60 && pl.why == "every 15 minutes", "every N minutes, 15 at least");
+    sy::Schedule daily;
+    daily.timing = sy::Timing::Daily, daily.dailyAt = "23:00";
+    d.lastSent = 0;
+    pl = sy::plan(daily, clublog, d, 100000, 22 * 60);
+    CHECK(!pl.due && pl.at == 100000 + 3600, "daily: later today");
+    CHECK(sy::plan(daily, clublog, d, 100000, 23 * 60 + 10).due, "daily: its time came");
+    d.lastSent = 100000 - 600;
+    pl = sy::plan(daily, clublog, d, 100000, 23 * 60 + 10);
+    CHECK(!pl.due && pl.at == 100000 + (1440 - (23 * 60 + 10) + 23 * 60) * 60, "daily: done today, so tomorrow");
+    d.lastSent = 0, d.retryAt = 5000;
+    pl = sy::plan(asLogged, qrz, d, 3000, 600);
+    CHECK(!pl.due && pl.at == 5000 && pl.why == "retrying after a failure", "after a failure, not before its retry");
+    d.retryAt = 0, d.stopped = true;
+    CHECK(!sy::plan(asLogged, qrz, d, 3000, 600).due, "a refused credential: stopped");
+    d.stopped = false, d.waiting = 30;
+    CHECK(sy::plan(asLogged, clublog, d, 3000, 600).batch, "a backlog goes as one batch where the service takes them (Club Log: two or more)");
+    d.waiting = 1;
+    CHECK(!sy::plan(asLogged, clublog, d, 3000, 600).batch, "one QSO just made: one request");
+    sy::Schedule ask;
+    ask.timing = sy::Timing::OnRequest;
+    CHECK(!sy::plan(ask, qrz, d, 3000, 600).due, "only when asked");
+    // The pipelines, kept and read back; the summary.
+    std::map<std::string, std::string> ini;
+    sy::Pipeline p;
+    p.id = sy::newId({});
+    p.name = "FT8 log";
+    p.sources = {"a1", "a3"};
+    p.steps = {"station", "country"};
+    sy::Destination log, club, qrzDest, book;
+    log.kind = "log", log.target = "/logs/FT8.adi";
+    book.kind = "logbook", book.target = "1";
+    qrzDest.kind = "account", qrzDest.target = "qrz-logbook";
+    club.kind = "account", club.target = "clublog", club.schedule.timing = sy::Timing::EndOfSession;
+    p.destinations = {log, book, qrzDest, club};
+    sy::save({p}, [&](const std::string &k, const std::string &v) { ini[k] = v; });
+    std::vector<sy::Pipeline> back = sy::load([&](const std::string &k) { return ini.count(k) ? ini[k] : std::string(); });
+    CHECK(back.size() == 1 && back[0].id == "p1" && back[0].sources.size() == 2 && back[0].destinations.size() == 4 &&
+              back[0].destinations[3].schedule.timing == sy::Timing::EndOfSession && back[0].destinations[0].target == "/logs/FT8.adi",
+          "a pipeline kept and read back");
+    std::string said = sy::summary(back[0], [](const std::string &kind, const std::string &id) -> std::string {
+        if (kind == "source") return id == "a1" ? "WSJT-X" : "JTDX";
+        if (kind == "step") return id == "country" ? "their country data" : "station fields";
+        if (kind == "log") return "FT8.adi";
+        if (kind == "logbook") return "the Home logbook";
+        return id == "clublog" ? "Club Log" : "QRZ.com";
+    });
+    CHECK(said == "QSOs from WSJT-X and JTDX go into FT8.adi and the Home logbook with station fields and their country data; QRZ.com each as "
+                  "it's logged, Club Log at the end of the session.",
+          "its summary: %s", said.c_str());
+
+    // Sources and steps kept one key each: a file's path and a field's value may hold commas; the old comma lists still read.
+    sy::Pipeline q;
+    q.id = "p2";
+    q.sources = {"a1", "file:/Users/me/Logs/Home, portable.adi"};
+    q.steps = {"station", "add:COMMENT=FT8, via Sync", "remove:APP_N1MM_ID", "set:MY_RIG=IC-705", "park", "program"};
+    std::map<std::string, std::string> ini2;
+    sy::save({q}, [&](const std::string &k, const std::string &v) { ini2[k] = v; });
+    std::vector<sy::Pipeline> back2 = sy::load([&](const std::string &k) { return ini2.count(k) ? ini2[k] : std::string(); });
+    CHECK(back2.size() == 1 && back2[0].sources == q.sources && back2[0].steps == q.steps && ini2["sync.p2.sourceCount"] == "2" &&
+              sy::isFileSource(back2[0].sources[1]) && sy::fileOf(back2[0].sources[1]) == "/Users/me/Logs/Home, portable.adi" && !sy::isFileSource("a1"),
+          "sources and steps kept one key each, commas and all");
+    std::map<std::string, std::string> legacy = {{"syncPipelines", "p3"}, {"sync.p3.sources", "a1,a2"}, {"sync.p3.steps", "station,country"}};
+    std::vector<sy::Pipeline> old = sy::load([&](const std::string &k) { return legacy.count(k) ? legacy[k] : std::string(); });
+    CHECK(old.size() == 1 && old[0].sources.size() == 2 && old[0].steps.size() == 2, "the older comma lists still read");
+
+    // Steps: parsed and written back; adding (unless a value is there, or replacing), removing.
+    sy::Step add = sy::parseStep("add: my_rig =IC-705"), set = sy::parseStep("set:COMMENT=a=b"), rem = sy::parseStep("remove:app_x");
+    CHECK(add.kind == "add" && add.field == "MY_RIG" && add.value == "IC-705" && !add.replace && set.replace && set.value == "a=b" &&
+              rem.kind == "remove" && rem.field == "APP_X" && sy::parseStep("add:bad name=1").kind.empty() && sy::parseStep("nonsense").kind.empty() && sy::parseStep("add:=").kind == "add" &&
+              sy::parseStep("remove:").kind == "remove" &&
+              sy::stepText(add) == "add:MY_RIG=IC-705" && sy::stepText(set) == "set:COMMENT=a=b",
+          "steps parsed and written back");
+    adif::FieldList qso = {{"CALL", "K1AB"}, {"MY_RIG", "FT-891"}, {"APP_X", "1"}};
+    sy::applyFieldStep(add, qso);
+    sy::applyFieldStep(set, qso);
+    sy::applyFieldStep(rem, qso);
+    auto val = [&](const char *n) {
+        for (const auto &f : qso)
+            if (f.first == n) return f.second;
+        return std::string("(none)");
+    };
+    CHECK(val("MY_RIG") == "FT-891" && val("COMMENT") == "a=b" && val("APP_X") == "(none)", "add keeps a value there; set replaces; remove removes");
+
+    // Park and program data from the spots: the station's newest spot on its band, from an hour before the QSO.
+    auto spot = [](adif::SpotSource src, const char *call, const char *band, long long epoch, const char *program, const char *ref) {
+        adif::Spot sp;
+        sp.source = src, sp.activator = call, sp.band = band, sp.epoch = epoch, sp.program = program, sp.khz = "14062", sp.mode = "CW";
+        sp.reference = ref, sp.refs = {ref};
+        return sp;
+    };
+    long long at = 1793275200;  // 2026-10-29 12:00:00 UTC
+    std::vector<adif::Spot> spots = {spot(adif::SpotSource::Pota, "N0POT", "20m", at - 600, "POTA", "US-1234"),
+                                     spot(adif::SpotSource::Pota, "N0POT", "40m", at - 300, "POTA", "US-9999"),  // another band
+                                     spot(adif::SpotSource::Spothole, "G4SOT", "20m", at - 120, "SOTA", "G/LD-001"),
+                                     spot(adif::SpotSource::Pota, "W1OLD", "20m", at - 7200, "POTA", "US-0001")};  // two hours before
+    adif::FieldList hunted = {{"CALL", "N0POT/P"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1200"}, {"BAND", "20m"}};
+    sy::activationFromSpots(hunted, spots, true);
+    adif::FieldList summit = {{"CALL", "G4SOT"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1201"}, {"BAND", "20M"}};
+    sy::activationFromSpots(summit, spots, false);
+    adif::FieldList late = {{"CALL", "W1OLD"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1200"}, {"BAND", "20m"}};
+    sy::activationFromSpots(late, spots, true);
+    auto in = [](const adif::FieldList &f, const char *n) {
+        for (const auto &x : f)
+            if (x.first == n) return x.second;
+        return std::string();
+    };
+    CHECK(in(hunted, "POTA_REF") == "US-1234" && in(hunted, "SIG") == "POTA" && in(summit, "SOTA_REF") == "G/LD-001" && in(summit, "POTA_REF").empty() &&
+              in(late, "POTA_REF").empty(),
+          "park and program data from the spots: %s / %s", in(hunted, "POTA_REF").c_str(), in(summit, "SOTA_REF").c_str());
+    adif::FieldList sigOnly = {{"CALL", "K1AB"}, {"SIG", "wwff"}, {"SIG_INFO", "kff-1234"}};
+    sy::programRefs(sigOnly, true);
+    CHECK(in(sigOnly, "WWFF_REF") == "KFF-1234", "SIG and SIG_INFO into the program's own field");
+    // A POTA park's place: its grid and its state.
+    adif::PotaParks parks;
+    parks.load("reference,name,active,entityId,locationDesc,latitude,longitude,grid\nUS-1234,Test Park,1,291,US-IL,41.8781,-87.6298,EN61\n");
+    adif::FieldList inPark = {{"CALL", "N0POT"}, {"POTA_REF", "US-1234"}};
+    sy::parkPlace(inPark, parks);
+    CHECK(in(inPark, "GRIDSQUARE") == "EN61ev" && in(inPark, "STATE") == "IL" && sy::gridOf(41.8781, -87.6298) == "EN61ev",
+          "the park's place: %s %s", in(inPark, "GRIDSQUARE").c_str(), in(inPark, "STATE").c_str());
+}
+
+// The local database: logbooks, QSOs kept once, spots kept for a while, backup and restore.
+static void testDatabase() {
+    namespace dbn = adif::db;
+    char tmpl[] = "/tmp/adiflint-db-XXXXXX";
+    std::string dir = mkdtemp(tmpl) ? tmpl : "/tmp";
+    std::string path = dir + "/ADIFLint.sqlite", backup = dir + "/backup.sqlite", error;
+    dbn::Database d;
+    CHECK(d.open(path, &error) && d.schemaVersion() == dbn::kSchemaVersion && d.logbooks().empty(), "a new database (%s)", error.c_str());
+    long long home = d.createLogbook("Home", "kw9d", "2026-11-08T12:00:00Z", &error);
+    CHECK(home > 0 && d.createLogbook("HOME", "", "2026-11-08T12:00:00Z", &error) < 0 && error.find("already") != std::string::npos,
+          "a logbook; the same name twice refused (%s)", error.c_str());
+    long long pota = d.createLogbook("POTA", "KW9D", "2026-11-08T12:00:00Z", &error);
+    std::vector<adif::FieldList> recs = {
+        {{"CALL", "K1AB"}, {"QSO_DATE", "20261108"}, {"TIME_ON", "140215"}, {"BAND", "20m"}, {"MODE", "FT8"}, {"FREQ", "14.074"}},
+        {{"CALL", "k1ab"}, {"QSO_DATE", "20261108"}, {"TIME_ON", "1402"}, {"BAND", "20M"}, {"MODE", "ft8"}},  // the same QSO again
+        {{"CALL", "DL1XY"}, {"QSO_DATE", "20261107"}, {"TIME_ON", "0900"}, {"BAND", "40m"}, {"MODE", "CW"}, {"STATION_CALLSIGN", "KW9D"}},
+        {{"QSO_DATE", "20261107"}, {"BAND", "40m"}},  // no call: not a QSO
+    };
+    dbn::AddResult r = d.addQsos(home, recs, "WSJT-X", "2026-11-08T14:03:00Z", &error);
+    CHECK(r.added == 2 && r.duplicates == 1 && d.qsoCount(home) == 2 && d.qsoCount(pota) == 0, "QSOs kept once by identity (%zu added, %zu again)",
+          r.added, r.duplicates);
+    CHECK(dbn::qsoKey(recs[0]) == "K1AB|20261108|1402|20M|FT8" && dbn::qsoKey(recs[3]).empty(), "a QSO's identity");
+    std::vector<adif::FieldList> back = d.qsos(home);
+    auto get = [](const adif::FieldList &f, const char *name) {
+        for (const auto &p : f)
+            if (p.first == name) return p.second;
+        return std::string();
+    };
+    CHECK(back.size() == 2 && get(back[0], "CALL") == "DL1XY" && get(back[1], "FREQ") == "14.074", "read back, oldest first");
+    std::string out = d.exportAdif(home, "1.0", "20261108 140500");
+    CHECK(out.find("<PROGRAMID:9>ADIF Lint") != std::string::npos && out.find("<EOH>") != std::string::npos &&
+              out.find("<CALL:4>K1AB") != std::string::npos && out.find("<CALL:5>DL1XY") != std::string::npos,
+          "exported as ADIF:\n%s", out.c_str());
+    std::vector<dbn::Logbook> books = d.logbooks();
+    CHECK(books.size() == 2 && books[0].name == "Home" && books[0].callsign == "KW9D" && books[0].qsos == 2 && books[0].lastQso == "20261108",
+          "the logbooks, with counts");
+    CHECK(d.renameLogbook(pota, "Parks", &error) && !d.renameLogbook(pota, "home", &error), "renamed; not to another's name");
+    // Spots: kept once (source, key, time), the older ones removed.
+    adif::Spot a, b;
+    a.source = adif::SpotSource::Cluster, a.key = "c1", a.epoch = 1000, a.activator = "VK9XX", a.khz = "14025.0", a.band = "20m", a.mode = "CW";
+    b.source = adif::SpotSource::PskReporter, b.key = "p1", b.epoch = 5000, b.activator = "JA1ABC", b.hasSnr = true, b.snr = -12;
+    CHECK(d.addSpots({a, b}, 6000, &error) == 2 && d.addSpots({a}, 6100, &error) == 0 && d.spotCount() == 2 && d.oldestSpot() == 6000,
+          "spots kept once");
+    a.key = "c2";
+    d.addSpots({a}, 1000, &error);
+    CHECK(d.pruneSpots(5000) == 1 && d.spotCount() == 2, "the older spots removed");
+    std::string problem;
+    CHECK(d.integrityOk(&problem), "integrity: %s", problem.c_str());
+    // Backup, then restore after a change.
+    CHECK(d.backupTo(backup, "2026-11-08T15:00:00Z", nullptr, &error), "backed up (%s)", error.c_str());
+    dbn::BackupInfo info;
+    CHECK(dbn::Database::readBackup(backup, &info, &error) && info.version == dbn::kSchemaVersion && info.logbooks == 2 && info.qsos == 2 && info.spots == 2 &&
+              info.created == "2026-11-08T15:00:00Z",
+          "a backup read without changing it (%s)", error.c_str());
+    CHECK(d.deleteLogbook(home, &error) && d.logbooks().size() == 1 && d.qsoCount(home) == 0, "a logbook deleted, with its QSOs");
+    CHECK(d.restoreFrom(backup, &error) && d.logbooks().size() == 2 && d.qsoCount(home) == 2, "restored from the backup (%s)", error.c_str());
+    CHECK(!dbn::Database::readBackup(dir + "/missing.sqlite", &info, &error), "not a backup: refused");
+    d.close();
+    dbn::Database again;
+    CHECK(again.open(path, &error) && again.logbooks().size() == 2 && again.spotCount() == 2, "kept on disk, opened again");
+    again.close();
+    // A database from a newer ADIF Lint isn't touched.
+    {
+        dbn::Database newer;
+        std::string newerPath = dir + "/newer.sqlite";
+        newer.open(newerPath, &error);
+        newer.close();
+        sqlite3 *raw = nullptr;
+        sqlite3_open(newerPath.c_str(), &raw);
+        sqlite3_exec(raw, "PRAGMA user_version = 99;", nullptr, nullptr, nullptr);
+        sqlite3_close(raw);
+        CHECK(!newer.open(newerPath, &error) && error.find("newer") != std::string::npos, "a newer schema refused: %s", error.c_str());
+    }
+    // A version 1 database (before Sync's outbox) is brought up to date, its logbooks kept.
+    {
+        std::string oldPath = dir + "/old.sqlite";
+        dbn::Database old;
+        old.open(oldPath, &error);
+        old.createLogbook("Old", "", "2026-11-08T12:00:00Z", &error);
+        old.close();
+        sqlite3 *raw = nullptr;
+        sqlite3_open(oldPath.c_str(), &raw);
+        sqlite3_exec(raw, "DROP TABLE seen; DROP TABLE deliveries; DROP TABLE outbox; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
+        sqlite3_close(raw);
+        CHECK(old.open(oldPath, &error) && old.schemaVersion() == dbn::kSchemaVersion && old.logbooks().size() == 1 &&
+                  old.outboxAdd("p1", "/l.adi", {recs[0]}, {"account:clublog"}, 100, &error) == 1,
+              "version 1 migrated to %d (%s)", dbn::kSchemaVersion, error.c_str());
+    }
+
+    // Sync's outbox: each QSO once per pipeline, a state per destination.
+    {
+        dbn::Database o;
+        CHECK(o.open(dir + "/outbox.sqlite", &error), "outbox database (%s)", error.c_str());
+        const std::string qrz = "account:qrz-logbook", club = "account:clublog";
+        size_t n = o.outboxAdd("p1", "/logs/FT8.adi", {recs[0], recs[2]}, {qrz, club}, 1000, &error);
+        size_t again = o.outboxAdd("p1", "/logs/FT8.adi", {recs[1]}, {qrz, club}, 1100, &error);  // recs[1] is recs[0] again
+        size_t other = o.outboxAdd("p2", "/logs/Other.adi", {recs[1]}, {qrz}, 1200, &error);      // another pipeline's own
+        CHECK(n == 2 && again == 0 && other == 1, "kept once per pipeline (%zu, %zu, %zu)", n, again, other);
+        std::vector<dbn::OutboxQso> w = o.outboxWaiting("p1", qrz, 10);
+        dbn::OutboxCounts c = o.outboxCounts("p1", qrz);
+        CHECK(w.size() == 2 && w[0].qkey == "K1AB|20261108|1402|20M|FT8" && get(w[0].fields, "FREQ") == "14.074" && w[0].arrived == 1000 &&
+                  w[0].log == "/logs/FT8.adi" && c.waiting == 2 && c.sent == 0 && c.oldestWaiting == 1000 && c.newestWaiting == 1000,
+              "waiting for QRZ.com: %zu, counts %lld", w.size(), c.waiting);
+        CHECK(o.outboxWaiting("p1", qrz, 1).size() == 1, "at most the limit");
+        // Sent, a retry, dropped.
+        CHECK(o.outboxSet({w[0].id}, qrz, dbn::Delivery::Sent, "", 1500, 0, &error) &&
+                  o.outboxSet({w[1].id}, qrz, dbn::Delivery::Waiting, "HTTP 503", 1500, 1560, &error),
+              "states set (%s)", error.c_str());
+        c = o.outboxCounts("p1", qrz);
+        std::vector<dbn::OutboxQso> left = o.outboxWaiting("p1", qrz, 10);
+        CHECK(c.waiting == 1 && c.sent == 1 && c.lastSent == 1500 && c.retryAt == 1560 && left.size() == 1 && left[0].tries == 1 &&
+                  left[0].note == "HTTP 503" && o.outboxCounts("p1", club).waiting == 2,
+              "one sent, one to retry at 1560 (%lld); Club Log's own still waiting", c.retryAt);
+        o.outboxSet({w[1].id}, qrz, dbn::Delivery::Dropped, "Outside the logbook's dates", 1600, 0, &error);
+        CHECK(o.outboxCounts("p1", qrz).dropped == 1 && o.outboxCounts("p1", qrz).waiting == 0, "dropped");
+        // Marked in the log once the log can be changed.
+        std::vector<dbn::OutboxQso> unmarked = o.outboxUnmarked("/logs/FT8.adi");
+        CHECK(unmarked.size() == 1 && unmarked[0].destination == qrz && o.outboxLogs() == std::vector<std::string>{"/logs/FT8.adi"},
+              "sent, to be marked in its log");
+        CHECK(o.outboxMarked({{unmarked[0].id, qrz}}, &error) && o.outboxUnmarked("/logs/FT8.adi").empty() && o.outboxLogs().empty(), "marked");
+        // Pruned only when nothing waits: Club Log still waits for both of p1's.
+        CHECK(o.outboxPrune(5000) == 0, "nothing pruned while a destination waits");
+        o.outboxSet({w[0].id, w[1].id}, club, dbn::Delivery::Sent, "", 1700, 0, &error);
+        std::vector<std::pair<long long, std::string>> marks = {{w[0].id, club}, {w[1].id, club}};
+        o.outboxMarked(marks, &error);
+        CHECK(o.outboxPrune(500) == 0 && o.outboxPrune(5000) == 2 && o.outboxCounts("p2", qrz).waiting == 1,
+              "p1's two pruned once done and old enough; p2's QSO waits on");
+        CHECK(o.outboxForget("p2") == 1 && o.outboxCounts("p2", qrz).waiting == 0, "a removed pipeline's outbox forgotten");
+        // A local log source: what it has shown, so only what comes later is new.
+        const std::string file = "file:/logs/Home.adi";
+        std::vector<std::string> first = o.seenNew("p1", file, {"A|1", "B|2"}, &error);
+        std::vector<std::string> later = o.seenNew("p1", file, {"A|1", "B|2", "C|3"}, &error);
+        CHECK(first.size() == 2 && later == std::vector<std::string>{"C|3"} && o.seenCount("p1", file) == 3 && o.seenCount("p2", file) == 0,
+              "a local log's QSOs: only those not seen before are new");
+        o.outboxForget("p1");
+        CHECK(o.seenCount("p1", file) == 0, "forgotten with its pipeline");
+    }
+}
+
+// Settings → Applications: the catalog, the instances in ADIFLint.ini, Monitor's old settings moved, listeners and owners.
+static void testApplications() {
+    namespace ap = adif::apps;
+    CHECK(ap::find("wsjtx") && ap::find("rigctld") && !ap::find("nope") && ap::catalog().size() >= 12, "the catalog");
+    for (const ap::App &a : ap::catalog())
+        CHECK(*a.name && *a.setup && *a.summary && *a.symbol && (a.port > 0) == ap::usesPort(a.protocol), "%s: complete", a.id);
+    std::map<std::string, std::string> ini;
+    auto get = [&](const std::string &k) { return ini.count(k) ? ini[k] : std::string(); };
+    auto set = [&](const std::string &k, const std::string &v) { ini[k] = v; };
+    const std::string wsjtxLog = "/Users/me/Library/Application Support/WSJT-X/wsjtx_log.adi";
+
+    // Someone who never set Monitor up: no applications.
+    CHECK(ap::load(get, wsjtxLog).empty(), "nothing set up: no applications");
+    // Monitor's settings of earlier versions: WSJT-X and ADIF by default, N1MM switched on, two files, rigctld the radio.
+    ini = {{"monitorTarget", "/logs/a.adi"}, {"monitorN1mm", "1"}, {"monitorN1mmPort", "12061"}, {"monitorMulticast", "239.255.0.1"},
+           {"monitorAdif", "0"}, {"monitorFiles", wsjtxLog + "|/logs/other.adi"}, {"radioSource", "rigctld"}, {"radioRigctld", "pi.local:4532"}};
+    std::vector<ap::Instance> moved = ap::load(get, wsjtxLog);
+    CHECK(moved.size() == 5 && moved[0].app == "wsjtx" && moved[0].multicast == "239.255.0.1" && moved[1].app == "n1mm" && moved[1].port == 12061 &&
+              !moved[1].radio && moved[2].app == "wsjtx-log" && moved[3].app == "adif-file" && moved[3].path == "/logs/other.adi" &&
+              moved[4].app == "rigctld" && moved[4].address == "pi.local:4532",
+          "Monitor's settings become applications (%zu)", moved.size());
+    CHECK(moved[0].id == "a1" && moved[4].id == "a5" && ap::newId(moved) == "a6", "their ids");
+    ap::save(moved, set);
+    ini["monitorN1mm"] = "0";  // the old keys are no longer read once the applications are kept
+    std::vector<ap::Instance> again = ap::load(get, wsjtxLog);
+    CHECK(again.size() == 5 && again[1].app == "n1mm" && again[1].on && again[4].address == "pi.local:4532" && ini["applications"] == "a1,a2,a3,a4,a5",
+          "kept and read back (%s)", ini["applications"].c_str());
+    again.clear();
+    ap::save(again, set);
+    CHECK(ap::load(get, wsjtxLog).empty(), "every application removed stays removed");
+    // MacLoggerDX as the radio.
+    ini = {{"monitorMaclogger", "1"}, {"monitorWsjtx", "0"}, {"monitorAdif", "0"}, {"radioSource", "maclogger"}};
+    moved = ap::load(get, wsjtxLog);
+    CHECK(moved.size() == 1 && moved[0].app == "maclogger" && moved[0].radio, "MacLoggerDX, New QSO's radio");
+
+    // Listeners: WSJT-X and JTDX share 2237; ADIF over UDP and POTACAT 2333; one switched off doesn't open one.
+    std::vector<ap::Instance> mine;
+    for (const char *id : {"wsjtx", "jtdx", "adif-udp", "potacat", "n1mm", "rigctld", "wsjtx-log"}) {
+        ap::Instance i = ap::make(*ap::find(id), mine);
+        if (std::string(id) == "wsjtx-log") i.path = wsjtxLog;
+        mine.push_back(i);
+    }
+    mine[4].on = false;
+    std::vector<ap::Listener> ls = ap::listeners(mine);
+    CHECK(ls.size() == 2 && ls[0].port == 2237 && ls[0].instances.size() == 2 && ls[1].protocol == ap::Protocol::AdifUdp && ls[1].port == 2333 &&
+              ls[1].instances.size() == 2,
+          "one listener a port (%zu)", ls.size());
+    ls = ap::listeners(mine, 47000);
+    CHECK(ls[0].port == 47000 && ls[1].port == 47001, "the tests' ports");
+    mine[0].multicast = "239.255.0.1";
+    CHECK(ap::listeners(mine)[0].multicast == "239.255.0.1", "WSJT-X's multicast group");
+    // Owners: by the sender's Id on the WSJT-X port.
+    ls = ap::listeners(mine);
+    const ap::Instance *o = ap::owner(mine, ls[0], "WSJT-X - IC7300");
+    CHECK(o && o->app == "wsjtx", "WSJT-X with a rig name is WSJT-X's");
+    o = ap::owner(mine, ls[0], "JTDX");
+    CHECK(o && o->app == "jtdx", "JTDX's");
+    mine[1].on = false;
+    o = ap::owner(mine, ap::listeners(mine)[0], "JTDX");
+    CHECK(o && o->app == "jtdx" && !o->on, "JTDX switched off: found, so its messages are dropped");
+    o = ap::owner(mine, ap::listeners(mine)[0], "MSHV");
+    CHECK(o && o->app == "wsjtx", "another program: the first on");
+    o = ap::owner(mine, ls[1], "");
+    CHECK(o && o->app == "adif-udp", "ADIF over UDP: the first on");
+    // Problems; ports.
+    ap::Instance bad = ap::make(*ap::find("wsjtx"), {});
+    bad.multicast = "10.0.0.1";
+    CHECK(!ap::problem(bad).empty() && ap::listeners({bad}).empty(), "not a multicast group: no listener");
+    CHECK(!ap::problem(ap::make(*ap::find("adif-file"), {})).empty(), "a file to watch needs its file");
+    CHECK(ap::portOf(mine[5]) == 4532 && ap::make(*ap::find("rigctld"), {}).address == "127.0.0.1:4532", "rigctld's port from its address");
+    // WSJT-X's header Id.
+    std::string msg = std::string("\xad\xbc\xcb\xda", 4) + std::string("\0\0\0\x02", 4) + std::string("\0\0\0\x05", 4) + std::string("\0\0\0\x04", 4) + "JTDX";
+    CHECK(ap::wsjtxClientId(msg) == "JTDX" && ap::wsjtxClientId("{\"type\":\"LOG.QSO\"}").empty(), "the sender's Id");
+}
+
 static void testServiceAwards() {
     {  // ClubsOTA's spots (GET /spots/board, observed 2026-11-07): MHz to kHz, UTC times, the park's place, QRT left out.
         std::vector<adif::Spot> cs;
@@ -2456,6 +2844,35 @@ static void testServiceAwards() {
     q = parseQrzcqReply(R"({"status":"ERROR","message":"AUTH_REQUIRED","request":{"method":"logupload"}})");
     CHECK(!q.ok && !q.queued && q.message == "AUTH_REQUIRED", "QRZCQ refusal");
     CHECK(!parseQrzcqReply("<html>").ok, "QRZCQ: not JSON");
+
+    // Club Log's REST API (knowledge base, 2026-10-30): a batch of {"call", "adif"} objects; per-QSO results; errors in
+    // an envelope. The pages describe replies in prose only, so these replies are built from that prose.
+    CHECK(clublogBatchJson({{"KW9D", "<CALL:4>K1AB <EOR>"}, {"KW9D/P", "<CALL:4>N0\"Q <EOR>"}}) ==
+              R"({"qsos":[{"call":"KW9D","adif":"<CALL:4>K1AB <EOR>"},{"call":"KW9D/P","adif":"<CALL:4>N0\"Q <EOR>"}]})",
+          "Club Log batch JSON: %s", clublogBatchJson({{"KW9D", "<CALL:4>K1AB <EOR>"}, {"KW9D/P", "<CALL:4>N0\"Q <EOR>"}}).c_str());
+    ClubLogReply cl = parseClubLogReply(200, R"({"results":[{"status":"created","qsoid":81723},{"status":"Duplicate","qsoid":81001},
+        {"status":"updated","qsoid":"81002"},{"status":"rejected","qsoid":null,"message":"Unknown band"}]})");
+    CHECK(cl.ok() && cl.results.size() == 4 && cl.results[0].stored() && cl.results[0].qsoid == "81723" && cl.results[1].status == "duplicate" &&
+              cl.results[1].stored() && cl.results[2].stored() && cl.results[2].qsoid == "81002" && !cl.results[3].stored() &&
+              cl.results[3].message == "Unknown band",
+          "Club Log batch results: %zu", cl.results.size());
+    cl = parseClubLogReply(201, R"({"status":"created","qsoid":null,"test_mode":true,"message":"Test mode: parameters ok, nothing stored."})");
+    CHECK(cl.ok() && cl.results.size() == 1 && cl.results[0].testMode && !cl.results[0].stored() && cl.results[0].qsoid.empty(),
+          "a test-mode token's answer is not stored");
+    cl = parseClubLogReply(201, R"({"status":"created","qsoid":5,"warning":"Logged outside the licence dates"})");
+    CHECK(cl.results.size() == 1 && cl.results[0].stored() && cl.results[0].message == "Logged outside the licence dates", "Club Log warning kept");
+    cl = parseClubLogReply(429, R"({"error":{"code":"rate_limited","message":"Too many requests","details":{"retry_after":57}}})");
+    CHECK(!cl.ok() && cl.code == "rate_limited" && cl.retryAfter == 57 && cl.message == "Too many requests", "Club Log 429");
+    cl = parseClubLogReply(401, R"({"error":{"code":"unauthorized","message":"Token not valid","details":null}})");
+    CHECK(!cl.ok() && cl.code == "unauthorized" && cl.message == "Token not valid" && cl.retryAfter == 0, "Club Log 401");
+    cl = parseClubLogReply(422, R"({"message":"Between one and a hundred contacts"})");
+    CHECK(!cl.ok() && cl.code == "unprocessable" && cl.message == "Between one and a hundred contacts", "Club Log 422 without an envelope");
+    cl = parseClubLogReply(502, "<html>Bad gateway</html>");
+    CHECK(!cl.ok() && cl.code == "http_502" && cl.message == "HTTP 502", "Club Log: an HTML error page");
+    cl = parseClubLogReply(200, "<html>");
+    CHECK(!cl.ok() && cl.code == "unreadable" && cl.results.empty(), "Club Log: a 200 that isn't JSON is not a success");
+    cl = parseClubLogReply(200, R"({"results":[{"qsoid":7}]})");
+    CHECK(cl.ok() && cl.results.size() == 1 && !cl.results[0].stored(), "Club Log: a result without a status is not taken as stored");
 
     // ClubsOTA's definitions (GET /awards/definitions, observed 2026-11-07): flat, unsorted, a colour each.
     std::string why;
@@ -2510,6 +2927,138 @@ static void testServiceAwards() {
     CHECK(applyEqslInfoProgress(R"({"data":null,"error":{"code":"forbidden","message":"Missing scope awards:read"}})", &e, &why) < 0 &&
               why == "Missing scope awards:read",
           "eQSL.info refusal: %s", why.c_str());
+
+    // POTA: a profile (GET api.pota.app/profile/{call}, as observed 2026-11-07): the awards earned, then the next tiers.
+    PotaStats ps;
+    std::vector<Award> p = parsePotaProfile(R"({"id":1,"callsign":"K1AB","name":"Ann","qth":"Here","grid":"FN31",)"
+                                            R"("stats":{"activator":{"activations":12,"parks":9,"qsos":410},"hunter":{"parks":23,"qsos":40},)"
+                                            R"("awards":2,"endorsements":3},"recent_activity":{},)"
+                                            R"("awards":[{"name":"Hunter Bronze","granted":"2026-03-01T00:00:00","endorsements":["CW","SSB"],)"
+                                            R"("lastEndorsed":"2026-05-01"},{"name":"Hunter Silver","granted":"2026-09-14T00:00:00","endorsements":[]},)"
+                                            R"({"name":"  ","granted":"x"}]})",
+                                            &ps, &why);
+    CHECK(p.size() == 4 && p[0].earned && p[0].name == "Hunter Bronze" && p[0].earnedOn == "2026-03-01T00:00:00" &&
+              p[0].description == "Endorsements: CW, SSB" && p[1].description.empty() && p[1].category.empty() && p[2].category == "Next",
+          "POTA: the awards earned (%zu)", p.size());
+    CHECK(p[2].name == "Activator Bronze" && p[2].threshold == 10 && p[2].progress == 9 && !p[2].earned && p[3].name == "Hunter Gold" &&
+              p[3].threshold == 30 && p[3].progress == 23,
+          "POTA: the next tiers (%s, %s)", p[2].name.c_str(), p[3].name.c_str());
+    CHECK(ps.callsign == "K1AB" && ps.activations == 12 && ps.activatedParks == 9 && ps.huntedParks == 23 && ps.awards == 2, "POTA: the stats");
+    std::string tier;
+    long long need = 0;
+    CHECK(potaNextTier(0, &tier, &need) && tier == "Bronze" && need == 10 && potaNextTier(50, &tier, &need) && tier == "Sapphire" &&
+              need == 75 && !potaNextTier(75, &tier, &need),
+          "POTA tiers: Bronze at 10 ... Sapphire at 75, then the advanced ones");
+    CHECK(parsePotaProfile(R"({"message":"not found"})", &ps, &why).empty() && why == "not a POTA profile" &&
+              parsePotaProfile("<html>", nullptr, &why).empty(),
+          "POTA: not a profile");
+
+    // QRZ.com's awards, counted from the QSOs QRZ.com confirmed: CONT and DXCC from the country data when missing, DC as MD.
+    CountryTable qct;
+    qct.load("DL,Fed. Rep. of Germany,230,EU,14,28,51.00,-10.00,-1.0,DA DB DC DD DE DF DG DH DI DJ DK DL;\n"
+             "JA,Japan,339,AS,25,45,36.40,-138.38,-9.0,JA JE JF;\n"
+             "K,United States,291,NA,5,8,37.60,91.87,5.0,AA K N W;\n");
+    std::string qlog = "<ADIF_VER:5>3.1.7\n<EOH>\n"
+                       "<CALL:5>DL1AB <APP_QRZLOG_STATUS:1>C <GRIDSQUARE:6>JO62qm <EOR>\n"
+                       "<CALL:5>JA1XY <APP_QRZLOG_STATUS:1>c <CONT:2>AS <DXCC:3>339 <GRIDSQUARE:4>PM95 <EOR>\n"
+                       "<CALL:4>K1AB <APP_QRZLOG_STATUS:1>C <STATE:2>DC <GRIDSQUARE:4>FM18 <EOR>\n"
+                       "<CALL:4>W1CD <APP_QRZLOG_STATUS:1>C <STATE:2>MD <GRIDSQUARE:4>fm19 <EOR>\n"
+                       "<CALL:4>N1EF <APP_QRZLOG_STATUS:1>N <STATE:2>CA <GRIDSQUARE:4>CM87 <EOR>\n"
+                       "<CALL:5>VK2GH <APP_QRZLOG_STATUS:1>C <CONT:2>OC <DXCC:3>150 <STATE:3>NSW <EOR>\n";
+    LintResult qr = lintModel(qlog);
+    size_t qn = 0;
+    std::vector<Award> qa = qrzLogAwards(qlog, qr.model, &qct, &qn);
+    CHECK(qn == 5 && qa.size() == 4, "QRZ.com: five QSOs confirmed there (%zu)", qn);
+    CHECK(qa[0].code == "WCA" && qa[0].progress == 4 && qa[0].threshold == 6 && !qa[0].earned, "QRZ.com WCA: EU, AS, NA, OC (%g)", qa[0].progress);
+    CHECK(qa[1].code == "USA" && qa[1].progress == 1 && qa[1].threshold == 50, "QRZ.com USA: DC is Maryland, NSW isn't a state (%g)", qa[1].progress);
+    CHECK(qa[2].code == "GSA" && qa[2].progress == 4, "QRZ.com GSA: JO62, PM95, FM18, FM19 (%g)", qa[2].progress);
+    CHECK(qa[3].code == "DXWA" && qa[3].progress == 4 && qa[3].threshold == 100, "QRZ.com DXWA: 230, 339, 291, 150 (%g)", qa[3].progress);
+    qa = qrzLogAwards(qlog, qr.model, nullptr, &qn);
+    CHECK(qa[0].progress == 2 && qa[1].progress == 0 && qa[3].progress == 2, "QRZ.com without the country data: only what the QSOs say (AS, OC; no DXCC for the US calls)");
+
+    // LoTW: qslcards.php's DXCC credits (its developer page's fields, read 2026-11-07), LoTW's codes and ADIF's.
+    std::string lotw = "<ADIFVER:5>3.1.4 <PROGRAMID:17>LoTW qslcards.php <APP_LoTW_DXCCRecord_Call:4>K1AB "
+                       "<APP_LoTW_DXCCRecord_Entity:3>291 <APP_LoTW_DXCCRecord_Country:24>UNITED STATES OF AMERICA "
+                       "<APP_LoTW_DXCCRecord_Updated:10>2026-10-01 <APP_LoTW_NUMREC:1>5\n<eoh>\n"
+                       "<CALL:3>DL1 <DXCC:3>230 <BAND:3>20M <APP_LoTW_MODEGROUP:2>CW <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<APP_LoTW_CREDIT_GRANTED:22>DXCC-M,DXCC-CW,DXCC-20 <eor>\n"
+                       "<CALL:2>JA <DXCC:3>339 <BAND:3>20M <APP_LoTW_MODEGROUP:5>PHONE <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<APP_LoTW_CREDIT_GRANTED:22>DXCC-M,DXCC-PH,DXCC-20 <eor>\n"
+                       "<CALL:2>JA <DXCC:3>339 <BAND:3>40M <APP_LoTW_MODEGROUP:5>PHONE <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<CREDIT_GRANTED:14>DXCC_BAND:lotw <eor>\n"
+                       "<CALL:3>VK9 <DXCC:3>303 <BAND:3>15M <APP_LoTW_MODEGROUP:4>DATA <APP_LOTW_DELETED_ENTITY:3>Yes "
+                       "<CREDIT_GRANTED:39>DXCC:lotw,DXCC_MODE:lotw,DXCC_BAND:card <eor>\n"
+                       "<CALL:1>F <DXCC:3>227 <APP_LoTW_CREDIT_GRANTED:8>DXCC-SAT <eor>\n"
+                       "<APP_LoTW_EOF>\n";
+    LotwDxccRecord lrec;
+    std::vector<Award> la = parseLotwDxccCredits(lotw, &lrec, &why);
+    auto lotwAward = [&](const char *code) -> const Award * {
+        for (const Award &a : la)
+            if (a.code == code) return &a;
+        return nullptr;
+    };
+    CHECK(lrec.call == "K1AB" && lrec.entity == 291 && lrec.credits == 5 && lrec.records == 5 && lrec.complete && lrec.updated == "2026-10-01",
+          "LoTW: the DXCC record's header (%s, %d, %lld credits, %zu read)", lrec.call.c_str(), lrec.entity, lrec.credits, lrec.records);
+    CHECK(la.size() == 18 && lotwAward("DXCC-M") && lotwAward("DXCC-M")->progress == 3 && lotwAward("DXCC-M")->threshold == 100 &&
+              !lotwAward("DXCC-M")->earned,
+          "LoTW Mixed: 230, 339 and the deleted 303 (%zu awards)", la.size());
+    CHECK(lotwAward("DXCC-CW")->progress == 1 && lotwAward("DXCC-PH")->progress == 1 && lotwAward("DXCC-RTTY")->progress == 1 &&
+              lotwAward("DXCC-SAT")->progress == 1,
+          "LoTW modes: LoTW's codes, and DXCC_MODE by APP_LoTW_MODEGROUP");
+    CHECK(lotwAward("DXCC-20")->progress == 2 && lotwAward("DXCC-40")->progress == 1 && lotwAward("DXCC-15")->progress == 1,
+          "LoTW bands: LoTW's codes and DXCC_BAND with BAND");
+    CHECK(lotwAward("DXCC-CHAL")->progress == 3 && lotwAward("DXCC-CHAL")->threshold == 1000,
+          "LoTW Challenge: current band-entities only (the deleted 303 left out): %g", lotwAward("DXCC-CHAL")->progress);
+    CHECK(lotwAward("DXCC-5B")->progress == 0 && lotwAward("DXCC-5B")->description.find("on 80 m") != std::string::npos,
+          "LoTW 5-Band: the fewest of the five bands");
+    std::string cut = lotw.substr(0, lotw.find("<APP_LoTW_EOF>"));
+    parseLotwDxccCredits(cut, &lrec, &why);
+    CHECK(!lrec.complete, "LoTW: a reply without APP_LoTW_EOF was cut short");
+    {  // The badges' look: shape, metal, emblem, title and ribbon from each site's awards
+        auto look = [](const char *name, const char *code, const char *metric, long long threshold) {
+            Award a;
+            a.name = name, a.code = code, a.metric = metric, a.threshold = threshold;
+            return badgeLook(a);
+        };
+        BadgeLook b = look("DXCC Mixed", "DXCC-M", "entities", 100);
+        CHECK(b.shape == BadgeShape::Shield && b.emblem == BadgeEmblem::Globe && b.title == "DXCC" && b.ribbon == "MIXED", "DXCC Mixed: %s / %s",
+              b.title.c_str(), b.ribbon.c_str());
+        b = look("DXCC 20 m", "DXCC-20", "entities", 100);
+        CHECK(b.title == "DXCC" && b.ribbon == "20 M", "DXCC 20 m: %s", b.ribbon.c_str());
+        b = look("5-Band DXCC", "DXCC-5B", "current entities on each of 80, 40, 20, 15 and 10 m", 100);
+        CHECK(b.emblem == BadgeEmblem::Bands && b.title == "DXCC" && b.ribbon == "5 BANDS", "5-Band DXCC: %s", b.ribbon.c_str());
+        b = look("DXCC Satellite", "DXCC-SAT", "entities", 100);
+        CHECK(b.emblem == BadgeEmblem::Satellite && b.ribbon == "SATELLITE", "DXCC Satellite");
+        b = look("World Continents Award", "WCA", "continents", 6);
+        CHECK(b.emblem == BadgeEmblem::Continents && b.title == "WCA" && b.ribbon == "6 CONTINENTS", "QRZ.com WCA: %s / %s", b.title.c_str(),
+              b.ribbon.c_str());
+        b = look("DX World Award", "DXWA", "DXCC entities", 100);
+        CHECK(b.title == "DXWA" && b.emblem == BadgeEmblem::Globe && b.ribbon == "100 DXCC ENTITIES", "QRZ.com DXWA: %s / %s", b.title.c_str(),
+              b.ribbon.c_str());
+        b = look("United States Award", "USA", "states", 50);
+        CHECK(b.emblem == BadgeEmblem::States && b.ribbon == "50 STATES", "QRZ.com USA");
+        b = look("Worked All States", "was", "", 50);
+        CHECK(b.title == "WAS" && b.emblem == BadgeEmblem::States && b.ribbon == "50 STATES", "eQSL.info WAS: %s", b.ribbon.c_str());
+        b = look("Hunter Gold", "", "", -1);
+        CHECK(b.shape == BadgeShape::Medal && b.metal == BadgeMetal::Gold && b.emblem == BadgeEmblem::Hunter && b.title == "HUNTER" &&
+                  b.ribbon == "GOLD",
+              "POTA Hunter Gold");
+        b = look("Activator Silver", "", "parks activated", 20);
+        CHECK(b.shape == BadgeShape::Medal && b.metal == BadgeMetal::Silver && b.emblem == BadgeEmblem::Activator && b.ribbon == "SILVER",
+              "POTA Activator Silver");
+        b = look("Activator Bronze", "activator-bronze", "unique_parks", 10);
+        CHECK(b.metal == BadgeMetal::Bronze && b.title == "ACTIVATOR" && b.ribbon == "BRONZE", "ClubsOTA Activator Bronze: %s", b.title.c_str());
+        b = look("Club Activations", "club-activations", "activations", 10);
+        CHECK(b.shape == BadgeShape::Arch && b.emblem == BadgeEmblem::Club && b.title == "CLUB" && b.ribbon == "ACTIVATIONS",
+              "ClubsOTA Club Activations: %s", b.ribbon.c_str());
+        b = look("VUCC 6m", "vucc-6m", "", 100);
+        CHECK(b.emblem == BadgeEmblem::Grid && b.title == "VUCC" && b.ribbon == "6M", "eQSL.info VUCC 6m: %s", b.ribbon.c_str());
+        b = look("Washington Parks", "", "", -1);
+        CHECK(b.emblem == BadgeEmblem::Parks && b.title != "WAS", "WAS isn't found inside Washington");
+    }
+    CHECK(parseLotwDxccCredits("<html><head><title>x</title></head><body><p>Why the query failed</p></body></html>", &lrec, &why).empty() &&
+              why == "Why the query failed",
+          "LoTW: a failed query's page, in its words (%s)", why.c_str());
 }
 
 static void testApps() {
@@ -2587,7 +3136,7 @@ static void testIntegrations() {
     // The shipped catalog follows its schema: no entry left out.
     Catalog cat;
     std::vector<std::string> problems;
-    CHECK(parseCatalog(builtinCatalogJson(), &cat, &problems) && problems.empty() && cat.integrations.size() == 18 &&
+    CHECK(parseCatalog(builtinCatalogJson(), &cat, &problems) && problems.empty() && cat.integrations.size() == 17 &&
               builtinCatalog().integrations.size() == cat.integrations.size(),
           "built-in catalog: %zu integrations, problems: %s", cat.integrations.size(), problems.empty() ? "none" : problems[0].c_str());
     const Integration *qrz = cat.find("qrz-xml"), *log = cat.find("qrz-logbook"), *tqsl = cat.find("tqsl");
@@ -2604,13 +3153,18 @@ static void testIntegrations() {
               !cat.find("clublog")->has(kQslConfirmations) && lotw->use(kLogbookUpload).find("TQSL") != std::string::npos && lotw->use(kLogbookImport).empty(),
           "capabilities as ADIF Lint uses them");
     for (Capability c : kCapabilities) CHECK(capabilityBit(capabilityName(c)) == c, "capability %s named both ways", capabilityName(c));
-    // Every Keychain name the plugin used before the catalog is kept, so saved credentials stay found.
-    const char *services[] = {"QRZ.com", "HamQTH", "LoTW", "QRZ.com Logbook", "Club Log", "Club Log API key",
+    // The Keychain name of each of the plugin's first sources. Club Log's token has a name of its own, so the password
+    // its old upload kept is never sent as a token; its program key (source 5) is gone with Club Log's legacy API.
+    const char *services[] = {"QRZ.com", "HamQTH", "LoTW", "QRZ.com Logbook", "Club Log token", nullptr,
                               "eQSL", "TQSL certificate", "World Radio League", "HRDLog.net"};
     for (int s = 0; s < 10; ++s) {
         const Integration *in = cat.findLegacy(s);
-        CHECK(in && in->keychainService == std::string("ADIF Lint: ") + services[s], "legacy source %d's Keychain name", s);
+        if (!services[s]) CHECK(!in, "legacy source %d is no longer used", s);
+        else CHECK(in && in->keychainService == std::string("ADIF Lint: ") + services[s], "legacy source %d's Keychain name", s);
     }
+    const Integration *clublog = cat.find("clublog");
+    CHECK(clublog && clublog->credential == CredentialKind::ApiKey && clublog->canTest && !cat.find("clublog-apikey"),
+          "Club Log: one account, a token it can test");
 
     // The schema's rules: an entry that breaks one is left out, with the reason.
     const char *bad = R"({"catalogVersion": 1, "integrations": [
@@ -2893,12 +3447,14 @@ static void testCapture() {
     // The queue file round trip keeps actions and sources.
     std::vector<CapturedQso> queue = batch;
     queue.push_back(parseCapture("<contactdelete><ID>abc</ID><call>W1AW</call></contactdelete>", "UDP")[0]);
+    queue[1].app = "wsjtx-1", queue[1].pipeline = "p2", queue[1].log = "/Users/me/Logs/FT8 log.adi";  // a pipeline's
     std::string qt = queueText(queue, "0.10", "20261009 120000");
     std::vector<CapturedQso> back = parseQueue(qt);
     CHECK(lint(qt).errors == 0 && back.size() == 4 && back[0].source == "N1MM Logger+" && back[0].id == "f9ffac4fcd3e479ca86e137df1338531" &&
               back[3].kind == CapturedQso::Kind::Delete && back[3].id == "abc" && capturedGet(back[1], "CALL") == "K1AB" &&
-              capturedGet(back[1], "APP_ADIFLINT_SOURCE").empty(),
-          "queue round trip:\n%s", qt.c_str());
+              capturedGet(back[1], "APP_ADIFLINT_SOURCE").empty() && back[1].app == "wsjtx-1" && back[1].pipeline == "p2" &&
+              back[1].log == "/Users/me/Logs/FT8 log.adi" && capturedGet(back[1], "APP_ADIFLINT_LOG").empty() && back[0].pipeline.empty(),
+          "queue round trip, with each QSO's application, pipeline and log:\n%s", qt.c_str());
 }
 
 static void testCompareAndQsl() {
@@ -3570,8 +4126,14 @@ static void testWorld() {
         for (const auto &c : cities)
             CHECK(zoneAt(Overlay::CqZones, c.lon, c.lat) == c.cq && zoneAt(Overlay::ItuZones, c.lon, c.lat) == c.itu, "%s: CQ %s, ITU %s", c.city,
                   zoneAt(Overlay::CqZones, c.lon, c.lat).c_str(), zoneAt(Overlay::ItuZones, c.lon, c.lat).c_str());
-        CHECK(zoneAt(Overlay::UsStates, -87.6, 41.9) == "IL" && zoneAt(Overlay::UsStates, -149.9, 61.2) == "AK" && zoneAt(Overlay::UsStates, -0.13, 51.5).empty(),
+        // Chicago a little inland: at 1:50m the lake shore is coarse, and the lakefront itself can fall in the lake.
+        CHECK(zoneAt(Overlay::UsStates, -87.7, 41.85) == "IL" && zoneAt(Overlay::UsStates, -149.9, 61.2) == "AK" && zoneAt(Overlay::UsStates, -0.13, 51.5).empty(),
               "US states: Chicago is in IL, Anchorage in AK, London in none");
+        // A state is its land (Natural Earth's "_lakes" file): Lake Michigan off Chicago, and Lake Erie off Cleveland, are no state's.
+        CHECK(zoneAt(Overlay::UsStates, -87.3, 42.0).empty() && zoneAt(Overlay::UsStates, -81.7, 41.8).empty() &&
+                  zoneAt(Overlay::UsStates, -87.65, 41.85) == "IL" && zoneAt(Overlay::UsStates, -81.69, 41.48) == "OH",
+              "states end at the Great Lakes' shores: in the lake '%s' and '%s'", zoneAt(Overlay::UsStates, -87.3, 42.0).c_str(),
+              zoneAt(Overlay::UsStates, -81.7, 41.8).c_str());
         CHECK(overlayCount(Overlay::Countries) > 230 && zoneAt(Overlay::Countries, -0.13, 51.5) == "United Kingdom" &&
                   zoneAt(Overlay::Countries, -87.6, 41.9) == "United States of America" && zoneAt(Overlay::Countries, 174.76, -36.85) == "New Zealand" &&
                   zoneAt(Overlay::Countries, -30, 30).empty(),
@@ -5642,6 +6204,72 @@ static void testOperatingStyles() {
           "the recommended again once your own are forgotten");
 }
 
+// A newer ADIF version read at run time (adif_spec_update.h). It changes the tables for the rest of the process, so it runs
+// last.
+static void testSpecUpdate() {
+    namespace su = adif::specupdate;
+    CHECK(su::releaseVersion("318") == "3.1.8" && su::releaseVersion("319\n") == "3.1.9" && su::releaseVersion("3.1.8").empty() &&
+              su::releaseVersion("<html>").empty() && su::releaseVersion("3189").empty(),
+          "adiflatestrelease.txt read");
+    CHECK(su::compareVersions("3.1.9", "3.1.8") > 0 && su::compareVersions("3.2.0", "3.1.9") > 0 && su::compareVersions("3.1.8", "3.1.8") == 0 &&
+              su::compareVersions("x", "3.1.8") < 0 && su::newestBuiltin() == "3.1.8",
+          "versions compared");
+    std::string json;
+    {
+        std::FILE *f = std::fopen(ADIFLINT_SOURCE_DIR "/spec/adif-3.1.8/all.json", "rb");
+        char buf[65536];
+        size_t n;
+        while (f && (n = std::fread(buf, 1, sizeof buf, f)) > 0) json.append(buf, n);
+        if (f) std::fclose(f);
+    }
+    su::Export x;
+    std::string why;
+    CHECK(su::parseExport(json, &x, &why) && x.version == "3.1.8" && x.status == "Released" && x.fields.size() > 150 && x.enumerations.size() >= 20 &&
+              x.bands.size() > 20 && !x.dataTypes.empty(),
+          "the 3.1.8 export read: %zu fields, %zu enumerations (%s)", x.fields.size(), x.enumerations.size(), why.c_str());
+    su::Delta same = su::compare(x);
+    CHECK(same.empty() && same.unsupported.empty(), "3.1.8's export against the tables built from it: nothing new (%zu fields, %zu values, %zu bands; %s %s)",
+          same.fields.size(), same.values.size(), same.bands.size(), same.values.empty() ? "" : same.values[0].c_str(),
+          same.unsupported.empty() ? "" : same.unsupported[0].c_str());
+    CHECK(!su::parseExport("{\"Adif\":{\"Version\":\"next\"}}", &x, &why) && !su::parseExport("<html>", &x, &why), "not an export: refused");
+    // A 3.1.9 with a new field, mode, band and data type.
+    su::Export y;
+    su::parseExport(json, &y, &why);
+    y.version = "3.1.9", y.date = "2027-03-01T00:00:00Z";
+    y.dataTypes.push_back("FancyType");
+    y.fields.push_back({"TEST_NEW_FIELD", "String", "", "A field 3.1.9 adds.", "", "", false, false});
+    y.fields.push_back({"TEST_FANCY", "FancyType", "", "A field of a type ADIF Lint doesn't know.", "", "", false, false});
+    for (su::ExportEnum &e : y.enumerations)
+        if (e.name == "Mode") e.values.push_back({"NEWMODE", "", "a new mode", false});
+    y.bands.push_back({"TESTBAND", 1000.0, 1001.0});
+    su::Delta d = su::compare(y);
+    auto has = [](const std::vector<std::string> &v, const std::string &s) { return std::find(v.begin(), v.end(), s) != v.end(); };
+    CHECK(has(d.fields, "TEST_NEW_FIELD") && has(d.values, "Mode: NEWMODE") && has(d.bands, "TESTBAND") && has(d.unsupported, "data type FancyType"),
+          "what 3.1.9 adds, and what a table can't carry");
+    su::Export proposed = y;
+    proposed.status = "Proposed";
+    CHECK(!su::install(proposed, &why) && why.find("Proposed") != std::string::npos, "a Proposed version isn't used: %s", why.c_str());
+    size_t before = 0;
+    adif::specVersions(&before);
+    CHECK(su::install(y, &why) && su::installed() && su::installed()->version == "3.1.9", "3.1.9 installed (%s)", why.c_str());
+    size_t after = 0;
+    const adif::SpecVersion *versions = adif::specVersions(&after);
+    const adif::EnumDef *mode = adif::findEnum("Mode");
+    CHECK(after == before + 1 && std::string(versions[after - 1].name) == "3.1.9" && std::string(adif::specVersion()) == "3.1.9" &&
+              adif::findField("TEST_NEW_FIELD") && adif::inSpecVersion(adif::findField("TEST_NEW_FIELD")->versions) &&
+              adif::findField("CALL") && adif::inSpecVersion(adif::findField("CALL")->versions) && mode && adif::findEnumValue(*mode, "NEWMODE") &&
+              adif::findEnumValue(*mode, "FT8") && adif::findBand("TESTBAND") && adif::findBand("20m"),
+          "3.1.9 in the tables: its new field, mode and band, and everything 3.1.8 has");
+    const std::string qso = std::string(kHeader) +
+                            "<CALL:4>K1AB <QSO_DATE:8>20261108 <TIME_ON:4>1200 <BAND:3>20m <MODE:7>NEWMODE <TEST_NEW_FIELD:3>abc <EOR>\n";
+    adif::LintOptions newer, older;
+    older.specVersion = adif::findSpecVersion("3.1.8");
+    adif::LintResult r9 = adif::lint(qso, newer), r8 = adif::lint(qso, older);
+    CHECK(r9.errors == 0 && r8.errors > 0, "checked against 3.1.9 its new mode and field are fine (%zu errors); against 3.1.8 not (%zu)",
+          (size_t)r9.errors, (size_t)r8.errors);
+    CHECK(!su::install(y, &why), "installed once a run");
+}
+
 int main(int argc, char **argv) {
     testStructure();
     testHeader();
@@ -5685,6 +6313,9 @@ int main(int argc, char **argv) {
     testIntegrations();
     testServices();
     testServiceAwards();
+    testApplications();
+    testDatabase();
+    testSyncEngine();
     testApps();
     testCapture();
     testCompareAndQsl();
@@ -5719,6 +6350,7 @@ int main(int argc, char **argv) {
         if (std::string(argv[i]).size() > 4 && std::string(argv[i]).substr(std::string(argv[i]).size() - 4) == ".bin") testDetail(argv[i]);
     if (argc > 1) testOfficialFile(argv[1]);
     else std::printf("note: official test file not given; skipping\n");
+    testSpecUpdate();  // last: it adds a version to the tables
     std::printf("%d/%d checks passed\n", gChecks - gFailures, gChecks);
     return gFailures ? 1 : 0;
 }

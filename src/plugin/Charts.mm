@@ -92,8 +92,15 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
     CGFloat height = [self paint:NO];
     if (std::fabs(NSHeight(self.frame) - height) > 0.5) [super setFrameSize:NSMakeSize(width, height)];
     [self removeAllToolTips];
-    for (const Tip &t : _tips) [self addToolTipRect:t.rect owner:ADIFString(t.text) userData:nil];
+    // The view is the tips' owner, and gives each its text by number: AppKit doesn't keep the owner it is given, so a string
+    // made here would be gone when the tip shows (a crash in NSToolTipManager).
+    for (size_t i = 0; i < _tips.size(); ++i) [self addToolTipRect:_tips[i].rect owner:self userData:(void *)(intptr_t)i];
     self.needsDisplay = YES;
+}
+
+- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
+    size_t i = (size_t)(intptr_t)data;
+    return i < _tips.size() ? ADIFString(_tips[i].text) : @"";
 }
 
 - (void)drawRect:(NSRect)dirty {

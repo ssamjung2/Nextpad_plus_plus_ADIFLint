@@ -14,6 +14,16 @@ extern NSString *const ADIFOfflineChangedNotification;
 // Why a request was refused, for a status line.
 NSString *ADIFOfflineReason(void);
 
+// Slow Network Connection (Settings → Preferences): for a slow or metered link (a phone's hotspot, a satellite link).
+// ADIF Lint keeps to the small requests operating needs (callbook lookups, uploads and Sync, imports you ask for, the
+// spot list from Spothole and ClubsOTA every five minutes) and leaves out the heavy ones: DX cluster connections and
+// PSKReporter's reports, Map Detail and park-outline downloads, and space weather. Kept in the settings as
+// "slowNetwork".
+BOOL ADIFSlowNetwork(void);
+void ADIFSetSlowNetwork(BOOL on);  // saved, then ADIFSlowNetworkChangedNotification is posted
+extern NSString *const ADIFSlowNetworkChangedNotification;
+NSString *ADIFSlowNetworkReason(void);  // why a heavy request waits, for a status line
+
 // Opens an http or https page in the browser; in offline mode, says why it can't (an alert) and
 // returns NO. Other URLs (files) open as usual.
 BOOL ADIFOpenURL(NSString *url);

@@ -52,7 +52,7 @@ struct Integration {
     Scope scope = Scope::Account;
     uint32_t capabilities = 0;
     std::vector<std::pair<Capability, std::string>> uses;  // where ADIF Lint uses a capability, when its own wording doesn't fit
-    std::string companionOf;  // another integration this credential works with ("clublog"), or ""
+    std::string companionOf;  // another integration this credential works with ("dxqso"), or ""
     Multiplicity accounts = Multiplicity::Single;
     CredentialKind credential = CredentialKind::Password;
     std::string userLabel;    // "Username", "Email", "Callsign"; "" for an API key

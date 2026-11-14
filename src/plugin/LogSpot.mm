@@ -209,8 +209,10 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
                 put(kCluster, tr("DX cluster: sending..."));  // first: clusterPost answers at once when the connection is down
                 spotfeeds::clusterPost(command, call, ^(bool ok, const std::string &answer) {
                     if (ok) clusterSpotted[key] = (long long)time(nullptr);
-                    put(kCluster, ok ? trf("DX cluster: spotted ({answer}).", {{"answer", answer}})
-                                     : trf("DX cluster: not spotted: {answer}", {{"answer", answer}}));
+                    bool unconfirmed = ok && answer == tr(spotfeeds::kPostUnconfirmed);  // posted, but the node didn't echo it
+                    put(kCluster, unconfirmed ? trf("DX cluster: {answer}.", {{"answer", answer}})
+                                  : ok        ? trf("DX cluster: spotted ({answer}).", {{"answer", answer}})
+                                              : trf("DX cluster: not spotted: {answer}", {{"answer", answer}}));
                 });
             }
         }

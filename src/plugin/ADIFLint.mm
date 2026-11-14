@@ -34,6 +34,7 @@
 
 #import "CheckLog.h"
 #import "Night.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "LogSpot.h"
 #import "Spots.h"
 #import "L10n.h"
@@ -45,6 +46,10 @@
 #import "Integrations.h"
 #import "LogTools.h"
 #import "Monitor.h"
+#import "Shortcuts.h"
+#import "LocalDB.h"
+#import "Sync.h"
+#import "SpecUpdate.h"
 #import "Radio.h"
 #import "Awards.h"
 #import "Contest.h"
@@ -148,6 +153,8 @@ enum {
     kCmdLiveMap,  // added after the others, so the commands before keep their places
     kCmdStartContest,
     kCmdAwards,
+    kCmdOpenLog,
+    kCmdSaveLogAs,
     kCmdCount
 };
 static FuncItem funcItem[kCmdCount];
@@ -603,6 +610,17 @@ void chooseAdifVersion(const std::string &choice) {
         }
     }
 }
+void specTablesChanged() {
+    applySpecVersion();
+    g.lastLength = -1;  // checked against the tables as they are now
+    [g.settings refreshAdifVersions];
+    if (isAdifBuffer(currentBuffer()) || isAdxBuffer(currentBuffer())) {
+        try {
+            validateNow(currentScintilla(), true);
+        } catch (...) {
+        }
+    }
+}
 void validate(NppHandle h) {
     g.manualBuffers.insert(currentBuffer());
     validateNow(h, g.autoValidate);
@@ -850,6 +868,7 @@ static const adif::LintResult &validateAdx(NppHandle h, bool showDiagnostics) {
     uploads::documentChanged();
     imports::documentChanged();
     checklog::documentChanged();
+    awards::documentChanged();
     return r;
 }
 
@@ -866,6 +885,7 @@ static const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics = t
     uploads::documentChanged();
     imports::documentChanged();
     checklog::documentChanged();
+    awards::documentChanged();
     contest::documentChanged();
     labels::documentChanged();
     worldmap::documentChanged();
@@ -925,6 +945,7 @@ static void runScheduled() {
             uploads::documentChanged();
             imports::documentChanged();
             checklog::documentChanged();
+            awards::documentChanged();
             return;
         }
         if (sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !g.manualBuffers.count(currentBuffer())) return;
@@ -1680,6 +1701,7 @@ static void cmdRecordPanel() {
     g.panelWanted = show;
     showPanel(show);
     setCheck(kCmdRecordPanel, show);
+    if (g.settings) [g.settings setRecordPanel:show];
     saveSettings();
 }
 
@@ -3500,6 +3522,9 @@ static void ensureSettings() {
                 case 3: setCountCharacters(on); break;
                 case 4: setCheckAdx(on); break;
                 case 5: setCheckLogOnOpen(on); break;
+                case 6:  // the Record Panel: shown or hidden, as its command does
+                    if (on != panelVisible()) cmdRecordPanel();
+                    break;
                 default: break;
             }
         };
@@ -3677,6 +3702,7 @@ static void refreshSettingsOptions() {
     [g.settings setEditorValidate:g.autoValidate colour:g.colour autocomplete:g.autocomplete characters:g.countCharacters];
     [g.settings setAdxCheck:g.checkAdx];
     [g.settings setCheckLogOnOpen:g.checkLogOnOpen];
+    [g.settings setRecordPanel:panelVisible()];
 }
 
 static void cmdSettings() { openSettings(-1); }
@@ -4169,20 +4195,81 @@ static void installPluginMenuStructure() {
     [reformat.submenu addItem:commands[kCmdReformatFields]];
     [edit.submenu addItem:reformat];
 
-    addSubmenuSection(@"org.nextpad.adiflint.section.organize", {kCmdOrganize, kCmdDupes, kCmdMerge, kCmdImport, kCmdExport});
+    addSubmenuSection(@"org.nextpad.adiflint.section.organize", {kCmdOpenLog, kCmdSaveLogAs, kCmdOrganize, kCmdDupes, kCmdMerge, kCmdImport, kCmdExport});
 
     addSubmenuSection(@"org.nextpad.adiflint.section.explore",
                       {kCmdLogTable, kCmdSummary, kCmdWorkedBefore, kCmdTracker});
 
     addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdAwards, kCmdEnrich, kCmdMonitor});
 
-    addSubmenuSection(@"org.nextpad.adiflint.section.preferences",
-                      {kCmdRecordPanel, kCmdAutoValidate, kCmdOffline, kCmdNight});
+    // Record Panel, Check ADI Files While Typing, Offline Mode and Night Mode are switches in Settings (Editor, Preferences):
+    // their commands stay (Nextpad++'s Shortcut Mapper can bind them) but have no place in the menu.
 
     addSection(@"org.nextpad.adiflint.section.help");
     add(kCmdSettings);  // above About, as in a Mac app's own menu
     add(kCmdAbout);
     for (NSMenuItem *item in otherItems) [pluginMenu addItem:item];
+
+    // The commands in the menu, in its order, for Keyboard Shortcuts: the ones kept there go on those without one.
+    std::vector<shortcuts::Command> placed;
+    std::function<void(NSMenu *)> walk = [&](NSMenu *menu) {
+        for (NSMenuItem *item in menu.itemArray) {
+            if (item.submenu) walk(item.submenu);
+            for (int i = 0; i < kCmdCount; ++i)
+                if (commands[i] == item && gMenuEnglish[i] && *gMenuEnglish[i]) placed.push_back({gMenuEnglish[i], item});
+        }
+    };
+    walk(pluginMenu);
+    shortcuts::setCommands(std::move(placed));
+}
+
+// Open Log... and Save Log As...: Nextpad++'s own Open and Save dialogs can't be told about log files (its plugin interface,
+// NppPluginInterfaceMac.h, has no message for their file types or default extension), so ADIF Lint has its own. Open
+// lists the formats hams' loggers use (ADIF .adi and .adif, ADX, Cabrillo .cbr and .log, EDI, CSV); Save writes ADIF,
+// .adi unless another of ADIF's is chosen. The files open, and save, in Nextpad++ as any other (NPPM_DOOPEN,
+// NPPM_SAVECURRENTFILEAS).
+static NSArray<UTType *> *logTypes(NSArray<NSString *> *extensions) {
+    NSMutableArray<UTType *> *types = [NSMutableArray array];
+    for (NSString *ext in extensions)
+        if (UTType *t = [UTType typeWithFilenameExtension:ext]) [types addObject:t];
+    return types;
+}
+
+static void cmdOpenLog() {
+    std::vector<std::string> files;
+    if (const char *test = getenv("ADIFLINT_TEST_OPEN_LOG")) files.push_back(test);
+    else {
+        NSOpenPanel *p = [NSOpenPanel openPanel];
+        p.message = T(@"Open a log: ADIF (.adi, .adif), ADX, Cabrillo (.cbr, .log), EDI or CSV");
+        p.allowedContentTypes = logTypes(@[ @"adi", @"adif", @"adx", @"cbr", @"log", @"edi", @"csv" ]);
+        p.allowsMultipleSelection = YES;
+        p.canChooseDirectories = NO;
+        if ([p runModal] != NSModalResponseOK) return;
+        for (NSURL *u in p.URLs) files.push_back(ADIFStd(u.path));
+    }
+    for (const std::string &f : files) adifhost::openFile(f, false);
+}
+
+static void cmdSaveLogAs() {
+    std::string file;
+    std::string now = currentPath();
+    if (const char *test = getenv("ADIFLINT_TEST_SAVE_LOG")) file = test;
+    else {
+        NSSavePanel *p = [NSSavePanel savePanel];
+        p.message = T(@"Save the log as ADIF");
+        p.allowedContentTypes = logTypes(@[ @"adi", @"adif", @"adx" ]);  // the first is the one a new name takes
+        NSString *name = now.empty() ? T(@"Log") : ADIFString(now).lastPathComponent.stringByDeletingPathExtension;
+        p.nameFieldStringValue = [name stringByAppendingPathExtension:@"adi"];
+        if (!now.empty()) p.directoryURL = [NSURL fileURLWithPath:ADIFString(now).stringByDeletingLastPathComponent];
+        if ([p runModal] != NSModalResponseOK || !p.URL) return;
+        file = ADIFStd(p.URL.path);
+    }
+    if (!file.empty() && !app(NPPM_SAVECURRENTFILEAS, 0, (intptr_t)file.c_str()) && !getenv("ADIFLINT_TEST_SAVE_LOG")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = T(@"Nextpad++ didn't save the log there.");
+        alert.informativeText = T(@"Use File, Save As in Nextpad++ instead.");
+        [alert runModal];
+    }
 }
 
 // Offline Mode (the menu item and Settings): the tick and the Settings box follow the setting.
@@ -4375,9 +4462,9 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdMap, "Map & Explorer...", worldmap::cmdMap);
     setItem(kCmdTracker, "Activation Tracker...", logtools::cmdActivationTracker);
     setItem(kSepIntegrations, "", nullptr);
-    setItem(kCmdUpload, "QSL Sync...", uploads::cmdQslSync);
+    setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdQslSync);
     setItem(kCmdEnrich, "Enrich Log...", cmdEnrich);
-    setItem(kCmdMonitor, "Monitor External Applications...", monitor::cmdMonitor);
+    setItem(kCmdMonitor, "Sync Activity...", monitor::cmdMonitor);
     setItem(kSepPreferences, "", nullptr);
     setItem(kCmdSettings, "Settings...", cmdSettings);
     setItem(kCmdRecordPanel, "Record Panel", cmdRecordPanel, g.panelWanted);
@@ -4389,6 +4476,8 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdLiveMap, "Live Map...", worldmap::cmdLiveMap);
     setItem(kCmdStartContest, "Start Contest...", cmdStartContest);
     setItem(kCmdAwards, "Awards...", awards::cmdAwards);
+    setItem(kCmdOpenLog, "Open Log...", cmdOpenLog);
+    setItem(kCmdSaveLogAs, "Save Log As...", cmdSaveLogAs);
 }
 
 extern "C" NPP_EXPORT const char *getName() { return kPluginName; }
@@ -4420,6 +4509,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                                                                                          usingBlock:^(NSNotification *) {
                                                                                              ADIFLoadLanguage();
                                                                                              [g.settings setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
+                                                                                             shortcuts::restore();  // the menus may be new
                                                                                          }];
                     languageObservers[1] = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFLanguageChangedNotification
                                                                                              object:nil
@@ -4469,6 +4559,11 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 [NSNotificationCenter.defaultCenter addObserverForName:ADIFRadioChangedNotification object:nil queue:NSOperationQueue.mainQueue
                                                             usingBlock:^(NSNotification *) { followRadio(); }];
                 dispatch_async(dispatch_get_main_queue(), ^{ radio::startIfWanted(); });
+                dispatch_async(dispatch_get_main_queue(), ^{ localdb::startIfWanted(); });
+                dispatch_async(dispatch_get_main_queue(), ^{ syncengine::startIfWanted(); });  // after the database
+                dispatch_async(dispatch_get_main_queue(), ^{ adifupdates::startIfWanted(); });  // a newer ADIF version, kept or looked for
+                station::applyDefaultProfile();  // the default profile is the one in use at first
+                ADIFNightStart();
                 // First run: a welcome in Settings, asking for the station (never during the tests'
                 // offline runs unless they ask for it).
                 if (g.firstRun && (!ADIFLookupFakeMode() || getenv("ADIFLINT_TEST_WELCOME"))) {
@@ -4491,7 +4586,9 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
             case NPPN_SHUTDOWN:
                 g.ready = false;
                 monitor::shutdown();
+                syncengine::shutdown();
                 radio::shutdown();
+                localdb::shutdown();
                 if (g.panelHandle) app(NPPM_DMM_UNREGISTERPANEL, (uintptr_t)g.panelHandle);
                 g.panelHandle = 0;
                 break;
@@ -4514,6 +4611,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 uploads::documentChanged();
                 imports::documentChanged();
                 checklog::documentChanged();
+                awards::documentChanged();
                 monitor::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.
                 if (n->nmhdr.code == NPPN_BUFFERACTIVATED && g.openedBuffers.insert(currentBuffer()).second && g.ready && g.checkLogOnOpen &&
