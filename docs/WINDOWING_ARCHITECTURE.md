@@ -5,7 +5,8 @@ Progress). Decisions 1 to 5 are made; 6 to 17 are proposals (see Decisions to ma
 2026-11-13 against the code, Apple's Human Interface Guidelines and AppKit's documentation: the
 principles, surfaces, counts and line references below are as found that day. New in this revision:
 principles 9 and 10, section 10 (the interface in code), gaps G18 to G31, and phases H to K, which
-replace the H to J proposed on 2026-11-09 (see Plan).
+replace the H to J proposed on 2026-11-09 (see Plan). A spike builds G18, then H, J and K, with I after
+the base is built (decided 2026-11-13); it is tracked in [WINDOWING_SPIKE.md](WINDOWING_SPIKE.md).
 
 ## Purpose
 
@@ -646,7 +647,9 @@ Made 2026-10-31:
 ## Decisions to make
 
 The 2026-10-31 decisions above still stand. These are proposals for the owner to confirm; 6 to 12 date
-from 2026-11-09 (updated 2026-11-13), 13 to 17 are new.
+from 2026-11-09 (updated 2026-11-13), 13 to 17 are new. 6, 13, 14, 15 and 16 are the basis of Phase H,
+which the owner chose to build on 2026-11-13 (WINDOWING_SPIKE.md); 7 to 12 are to confirm before J and
+K, and 17 goes with I.
 
 | # | Decision | Proposal | Gaps |
 |---|---|---|---|

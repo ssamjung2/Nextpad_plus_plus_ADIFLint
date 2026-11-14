@@ -383,6 +383,9 @@ Each phase ships on its own, with its tests (core, host harness, languages) and 
   layouts. **Show** above the list has All and each application that sends QSOs, with a state dot and its rows; choosing
   one filters the list. Each QSO now carries the application it came from (adif::CapturedQso::app). Start and Stop
   stay in the panel; the Sync page (phase 3) gives the same commands.
+- **2026-11-13, paused for the windowing spike.** Phase 3's remaining work (the uploaders for the other
+  accounts, and editing the timing values) waits while the windowing and UI code is rebuilt
+  (docs/WINDOWING_SPIKE.md). It resumes when the spike ends.
 
 ## Decisions
 

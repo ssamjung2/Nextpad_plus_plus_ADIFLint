@@ -121,7 +121,7 @@ def keys():
         if key and re.search(r'[A-Za-z]', key) and key not in found:
             found[key] = where
 
-    for path in sorted(glob.glob(os.path.join(ROOT, 'src/plugin/*.mm')) + glob.glob(os.path.join(ROOT, 'src/plugin/*.h'))):
+    for path in sorted(glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) + glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True)):
         rel = os.path.relpath(path, ROOT)
         src = strip_comments(open(path, encoding='utf-8').read())
         # T(@"...") TF(@"..." N(@"...") and the helpers' first literal

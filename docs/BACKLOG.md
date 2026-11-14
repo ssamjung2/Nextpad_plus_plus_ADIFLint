@@ -14,6 +14,10 @@ Each item states the behaviour requested in bold, then notes under these labels:
 
 Paths are relative to the repository root.
 
+**Paused (2026-11-13):** these items wait for the windowing spike (docs/WINDOWING_SPIKE.md), which rebuilds the
+windowing and UI code they build on. Their **Build** notes name today's files; the spike moves some of them
+(docs/WINDOWING_ARCHITECTURE.md, section 10.4).
+
 ## Items
 
 ### New Panels

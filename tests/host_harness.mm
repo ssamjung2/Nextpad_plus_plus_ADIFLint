@@ -9389,6 +9389,21 @@ int main(int argc, char **argv) {
                     pump(0.2);
                     CHECK(!host.visible && !qwL.visible && !mapw0.visible && !tw.visible,
                           "Operating Console closes with its frames");
+                    {  // After all the docking above, each panel's own view keeps none of the least sizes its frames gave it
+                        // (WINDOWING_ARCHITECTURE.md G18: those constraints sit on the view, so leaving a frame kept them).
+                        auto leftover = [](NSWindow *w, CGFloat width) {
+                            int n = 0;
+                            NSView *c = w.contentView;
+                            for (NSLayoutConstraint *k in c.constraints)
+                                if (k.firstItem == c && !k.secondItem && k.relation == NSLayoutRelationGreaterThanOrEqual &&
+                                    k.firstAttribute == NSLayoutAttributeWidth && k.constant == width)
+                                    ++n;
+                            return n;
+                        };
+                        int mapLeft = leftover(mapw0, 720), logLeft = leftover(tw, 380);  // Workspace.mm's itemMinimum
+                        CHECK(mapLeft == 0 && logLeft == 0, "Undocked, the Map and the Log Table keep none of the console's least sizes (%d, %d left)",
+                              mapLeft, logLeft);
+                    }
                     // The Map again, on its own (the tests after use it): as a user would, from the menu.
                     run("Map & Explorer...");
                     pump(0.3);

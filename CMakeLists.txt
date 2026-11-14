@@ -187,11 +187,62 @@ add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $
 
 # ── Nextpad++ plugin ─────────────────────────────────────────────────────────
 if(NOT ADIF_SANITIZE)
-    add_library(ADIFLint SHARED src/plugin/ADIFLint.mm src/plugin/RecordPanel.mm src/plugin/NewQsoPanel.mm
-        src/plugin/EnrichPanel.mm src/plugin/Lookup.mm src/plugin/SettingsPanel.mm src/plugin/QsoFieldsPanel.mm
-        src/plugin/ToolWindow.mm src/plugin/LogTools.mm src/plugin/CheckLog.mm src/plugin/Families.mm src/plugin/Station.mm src/plugin/Monitor.mm src/plugin/Contest.mm src/plugin/Labels.mm src/plugin/LotwUsers.mm src/plugin/IotaGroups.mm src/plugin/PotaParks.mm src/plugin/Map.mm src/plugin/Panels.mm src/plugin/MapView.mm src/plugin/MapLayers.mm src/plugin/MapRelief.mm src/plugin/MapPropagation.mm src/plugin/MapOsm.mm src/plugin/MapDetail.mm src/plugin/Network.mm src/plugin/L10n.mm src/plugin/Spots.mm src/plugin/Solar.mm src/plugin/Night.mm src/plugin/Theme.mm src/plugin/Clocks.mm src/plugin/LogSpot.mm src/plugin/Accordion.mm src/plugin/Charts.mm src/plugin/ParkOutlines.mm
-        src/plugin/Uploads.mm src/plugin/TqslCertificate.mm src/plugin/Integrations.mm src/plugin/Radio.mm src/plugin/Awards.mm src/plugin/BadgeArt.mm src/plugin/Applications.mm src/plugin/Shortcuts.mm src/plugin/LocalDB.mm src/plugin/Sync.mm src/plugin/SpecUpdate.mm src/plugin/Scripts.mm src/plugin/Imports.mm src/plugin/Country.mm src/plugin/Workspace.mm)
+    add_library(ADIFLint SHARED
+        src/plugin/Accordion.mm
+        src/plugin/ADIFLint.mm
+        src/plugin/Applications.mm
+        src/plugin/Awards.mm
+        src/plugin/BadgeArt.mm
+        src/plugin/Charts.mm
+        src/plugin/CheckLog.mm
+        src/plugin/Clocks.mm
+        src/plugin/Contest.mm
+        src/plugin/Country.mm
+        src/plugin/EnrichPanel.mm
+        src/plugin/Families.mm
+        src/plugin/Imports.mm
+        src/plugin/Integrations.mm
+        src/plugin/IotaGroups.mm
+        src/plugin/L10n.mm
+        src/plugin/Labels.mm
+        src/plugin/LocalDB.mm
+        src/plugin/LogSpot.mm
+        src/plugin/LogTools.mm
+        src/plugin/Lookup.mm
+        src/plugin/LotwUsers.mm
+        src/plugin/Map.mm
+        src/plugin/MapDetail.mm
+        src/plugin/MapLayers.mm
+        src/plugin/MapOsm.mm
+        src/plugin/MapPropagation.mm
+        src/plugin/MapRelief.mm
+        src/plugin/MapView.mm
+        src/plugin/Monitor.mm
+        src/plugin/Network.mm
+        src/plugin/NewQsoPanel.mm
+        src/plugin/Night.mm
+        src/plugin/Panels.mm
+        src/plugin/ParkOutlines.mm
+        src/plugin/PotaParks.mm
+        src/plugin/QsoFieldsPanel.mm
+        src/plugin/Radio.mm
+        src/plugin/RecordPanel.mm
+        src/plugin/Scripts.mm
+        src/plugin/SettingsPanel.mm
+        src/plugin/Shortcuts.mm
+        src/plugin/Solar.mm
+        src/plugin/SpecUpdate.mm
+        src/plugin/Spots.mm
+        src/plugin/Station.mm
+        src/plugin/Sync.mm
+        src/plugin/Theme.mm
+        src/plugin/ToolWindow.mm
+        src/plugin/TqslCertificate.mm
+        src/plugin/Uploads.mm
+        src/plugin/Workspace.mm
+    )
     target_include_directories(ADIFLint PRIVATE
+        src/plugin  # its headers by name from any folder under it (WINDOWING_ARCHITECTURE.md, section 10.4)
         third_party/nextpad
         third_party/scintilla/include)
     target_link_libraries(ADIFLint PRIVATE adif_adx adif_tqsl "-framework Cocoa" "-framework Security"

@@ -214,6 +214,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     ADIFDockHeader *_header;
     NSView *_body;  // the scroll view's document: as big as the frame, or the content's least size when that is more
     NSView *_content;
+    NSArray<NSLayoutConstraint *> *_least;  // the content's least width and height while it is here (on the content view itself)
     NSLayoutConstraint *_titleAfterChoice, *_titleAfterTabs;
     NSView *_dropMark;  // over the header while a frame dropped there would become a tab
     NSView *_edgeMark;  // over the half of the body a frame dropped near that edge would take
@@ -401,17 +402,22 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _close.toolTip = tabbed ? TF(@"Close {panel}", @{@"panel" : name}) : T(@"Close this frame");
     if (content && content == _content && content.superview == _body) return;
     if (_content.superview == _body) [_content removeFromSuperview];  // not when another frame has taken it
+    // Its least size leaves with it, here or under another frame: the two constraints are on the content view itself, so
+    // removing the view from the frame keeps them, and an undocked window would keep the console's least size.
+    [NSLayoutConstraint deactivateConstraints:_least ?: @[]];
+    _least = nil;
     _content = content;
     if (!content) return;
     // Filling the frame, but never smaller than what the content needs: the frame scrolls instead of hiding it.
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [_body addSubview:content];
     NSSize least = contentMinimum(_item);
-    [NSLayoutConstraint activateConstraints:@[
+    _least = @[ [content.widthAnchor constraintGreaterThanOrEqualToConstant:least.width],
+                [content.heightAnchor constraintGreaterThanOrEqualToConstant:least.height] ];
+    [NSLayoutConstraint activateConstraints:[@[
         [content.leadingAnchor constraintEqualToAnchor:_body.leadingAnchor], [content.topAnchor constraintEqualToAnchor:_body.topAnchor],
-        [content.trailingAnchor constraintEqualToAnchor:_body.trailingAnchor], [content.bottomAnchor constraintEqualToAnchor:_body.bottomAnchor],
-        [content.widthAnchor constraintGreaterThanOrEqualToConstant:least.width], [content.heightAnchor constraintGreaterThanOrEqualToConstant:least.height]
-    ]];
+        [content.trailingAnchor constraintEqualToAnchor:_body.trailingAnchor], [content.bottomAnchor constraintEqualToAnchor:_body.bottomAnchor]
+    ] arrayByAddingObjectsFromArray:_least]];
 }
 
 - (void)chosen:(NSPopUpButton *)sender {
