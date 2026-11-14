@@ -1,0 +1,92 @@
+// Settings' QSO Data page: country data, LoTW users and IOTA groups (POTA parks show here too: PotaPage.mm).
+#import "Settings/SettingsInternal.h"
+
+#import "Theme.h"
+#import "L10n.h"
+
+using namespace settingsinternal;
+
+@implementation ADIFSettingsPanel (QsoDataPage)
+
+- (NSStackView *)countrySection {
+    NSView *help = explained(@"Works out a call's DXCC entity, CQ and ITU zones and continent from its prefix, offline, for Enrich and New QSO.",
+                             @"Credits: Jim Reisert, AD1C, Big CTY country files (country-files.com).\n"
+                             @"Licence: MIT (data/cty-copyright.txt).\n"
+                             @"Update downloads the newest release, updated every few weeks.");
+    _countryUpdate = [NSButton buttonWithTitle:T(@"Update") target:self action:@selector(countryUpdate:)];
+    _countryStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    return sectionGroup(N(@"Country Data"), @"flag", @[ help, _countryUpdate, _countryStatus ], @"settings.country", YES, nil);
+}
+
+- (NSStackView *)lotwSection {
+    NSView *help = explained(@"Shows which stations upload to LoTW, and when they last did, in New QSO's lookup and in the Spots window.",
+                             @"Credits: ARRL's LoTW user activity list (lotw.arrl.org/lotw-user-activity.csv), about 6 MB; not included with ADIF Lint.\n"
+                             @"Downloaded when you press Update, and again once a week, into the plugin's settings folder on this Mac.");
+    // Update takes the switch's place in the heading: the list is in use whenever it is downloaded.
+    _lotwUpdate = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(lotwUpdate:)];
+    _lotwUpdate.identifier = @"settings.lotwusers.update";
+    _lotwStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    return sectionGroup(N(@"LoTW Users"), @"checkmark.seal", @[ help, _lotwStatus ], @"settings.lotwusers", YES, _lotwUpdate);
+}
+
+- (void)lotwUpdate:(id)sender {
+    _lotwBusy = YES;
+    _lotwUpdate.enabled = NO;
+    _lotwStatus.stringValue = T(@"Downloading ARRL's LoTW user list...");
+    [self summarize];
+    if (self.onLotwUsersUpdate) self.onLotwUsersUpdate();
+}
+
+- (void)setLotwUsersStatus:(NSString *)text ok:(BOOL)ok {
+    _lotwBusy = NO;
+    _lotwUpdate.enabled = YES;
+    _lotwStatus.stringValue = T(text);
+    _lotwStatus.textColor = ok ? theme::faint() : theme::error();
+    [self summarize];
+}
+
+- (NSStackView *)iotaSection {
+    NSView *help = explained(@"Draws IOTA's island groups on the Map, with the groups in your log filled in.",
+                             @"Credits: \u00A9 RSGB and IOTA Ltd. IOTA is a registered trade mark of the RSGB.\n"
+                             @"Not included with ADIF Lint: downloaded from iota-world.org (about 290 KB) for your own personal, "
+                             @"non-commercial use, into the plugin's settings folder on this Mac.");
+    _iotaUpdate = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(iotaUpdate:)];
+    _iotaStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    return sectionGroup(N(@"IOTA Groups"), @"drop", @[ help, _iotaUpdate, _iotaStatus ], @"settings.iota", YES, nil);
+}
+
+- (void)iotaUpdate:(id)sender {
+    _iotaBusy = YES;
+    _iotaUpdate.enabled = NO;
+    _iotaStatus.stringValue = T(@"Downloading IOTA's group list...");
+    _iotaStatus.textColor = theme::faint();
+    [self summarize];
+    if (self.onIotaUpdate) self.onIotaUpdate();
+}
+
+- (void)setIotaStatus:(NSString *)text ok:(BOOL)ok {
+    _iotaBusy = NO;
+    _iotaUpdate.enabled = YES;
+    _iotaStatus.stringValue = T(text);
+    _iotaStatus.textColor = ok ? theme::faint() : theme::error();
+    [self summarize];
+}
+
+- (void)countryUpdate:(id)sender {
+    _countryBusy = YES;
+    _countryUpdate.enabled = NO;
+    _countryStatus.stringValue = T(@"Downloading the newest country file...");
+    _countryStatus.textColor = theme::faint();
+    [self summarize];
+    if (self.onCountryUpdate) self.onCountryUpdate();
+}
+
+- (void)setCountryStatus:(NSString *)text ok:(BOOL)ok {
+    _countryBusy = NO;
+    _countryUpdate.enabled = YES;
+    _countryStatus.stringValue = T(text);
+    _countryStatus.textColor = ok ? theme::faint() : theme::error();
+    [self summarize];
+}
+
+@end

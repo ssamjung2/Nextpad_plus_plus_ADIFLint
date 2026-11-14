@@ -1,0 +1,274 @@
+// New QSO's call lookup: the callbooks, the distance, your QSOs with the call, and QSO Details.
+#import "Panels/Qso/QsoInternal.h"
+
+#import <Cocoa/Cocoa.h>
+
+#import "Country.h"
+#import "L10n.h"
+#import "LogTools.h"
+#import "Lookup.h"
+#import "LotwUsers.h"
+#import "NewQsoPanel.h"
+#import "PluginHost.h"
+#import "PluginState.h"
+#import "PotaParks.h"
+#import "ToolWindow.h"
+#import "Workspace.h"
+#include "adif_country.h"
+#include "adif_edit.h"
+#include "adif_enrich.h"
+#include "adif_facts.h"
+#include "adif_geo.h"
+#include "adif_lint.h"
+#include "adif_needs.h"
+#include "adif_tools.h"
+#include "adif_world.h"
+
+#include <algorithm>
+#include <cctype>
+#include <ctime>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace pluginstate {
+
+// ── New QSO: call lookup, distance, hunting history ─────────────────────────
+
+std::string qsoValue(const char *name) {
+    std::string v = [g.qso valueForField:name];
+    while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+    while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(0, 1);
+    return v;
+}
+
+// Fill a shown, still empty field, remembering it so a new call can take it back.
+static void lookupFill(const std::string &name, const std::string &value) {
+    if (value.empty() || ![g.qso hasField:name] || !qsoValue(name.c_str()).empty()) return;
+    [g.qso setValue:value forField:name];
+    g.lookup.filled[name] = value;
+}
+
+static std::string myGrid() {
+    std::string grid = qsoValue("MY_GRIDSQUARE");
+    if (!grid.empty()) return grid;
+    try {
+        NppHandle h = currentScintilla();
+        for (const auto &f : adif::hiddenStationFields(docText(h), freshLint(h).model, {}))
+            if (f.first == "MY_GRIDSQUARE") return f.second;
+    } catch (...) {
+    }
+    return adifhost::setting("stationGrid");  // Settings: Your Station
+}
+
+// The line under Look up: what was found, the distance, and what the logs say about the park.
+// New QSO's facts about the station: what the lookup and the window say (its operator, country,
+// grid, distance and bearings, local time), then LoTW, your QSOs with it, and its parks.
+void showLookupInfo() {
+    if (!g.qso) return;
+    std::string call = qsoValue("CALL");
+    bool lookingUp = g.qso.lookupSource > 0;
+    auto known = [](const char *f) {  // the window's, else the callbook's
+        std::string v = qsoValue(f);
+        return !v.empty() ? v : g.lookup.callbook.count(f) ? g.lookup.callbook[f] : std::string();
+    };
+    adif::LookupSubject s;
+    s.call = call;
+    s.name = known("NAME"), s.qth = known("QTH"), s.state = known("STATE");
+    s.grid = qsoValue("GRIDSQUARE");
+    if (s.grid.empty() && g.lookup.callbook.count("GRIDSQUARE")) s.grid = g.lookup.callbook["GRIDSQUARE"], s.gridFromCallbook = true;
+    s.away = g.lookup.away;
+    adif::CountryInfo entity;
+    if (lookingUp && !call.empty() && !ADIFCountries().empty() && ADIFCountries().lookup(call, &entity)) s.entity = &entity;
+    if (s.entity) s.country = adif::countryFields(ADIFCountries(), call)["COUNTRY"];  // ADIF's name for it
+    s.myGrid = myGrid();
+    s.miles = adifhost::setting("mapListUnits") == "mi";
+    s.now = (long long)time(nullptr);
+    std::vector<adif::LookupFact> facts = adif::lookupFacts(s);
+    if (std::string lotw = ADIFLotwNote(call); !lotw.empty()) facts.push_back({tr("QSL"), lotw, ""});  // "LoTW user (last upload ...)"
+    if (!g.lookup.worked.empty()) facts.push_back({tr("Worked before"), g.lookup.worked, ""});
+    for (const char *f : {"SIG_INFO", "POTA_REF", "WWFF_REF", "SOTA_REF"}) {
+        std::string refs = qsoValue(f);
+        size_t start = 0;
+        while (start < refs.size()) {
+            size_t comma = refs.find(',', start);
+            std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+            start = comma == std::string::npos ? refs.size() : comma + 1;
+            if (adif::isPotaRef(ref) || adif::isAdifWwffRef(ref) || adif::isAdifSotaRef(ref)) {
+                std::string line = logtools::referenceLine(ref);
+                if (std::none_of(facts.begin(), facts.end(), [&](const adif::LookupFact &x) { return x.value == line; }))
+                    facts.push_back({tr("Reference"), line, ""});
+            }
+        }
+    }
+    // DISTANCE, when the window asks for it and you haven't typed one.
+    std::string km = adif::gridDistanceKm(s.myGrid, s.grid);
+    if (!km.empty() && [g.qso hasField:"DISTANCE"] && (qsoValue("DISTANCE").empty() || g.lookup.filled.count("DISTANCE"))) {
+        [g.qso setValue:km forField:"DISTANCE"];
+        g.lookup.filled["DISTANCE"] = km;
+    }
+    NSMutableArray *rows = [NSMutableArray array];
+    for (const adif::LookupFact &f : facts) [rows addObject:@[ ADIFString(f.label), ADIFString(f.value), ADIFString(f.tip) ]];
+    [g.qso setLookupFacts:rows message:ADIFString(g.lookup.message) severity:-1];
+    gDetailsLookup = {call, s.name, s.qth, s.state, s.country.empty() && s.entity ? s.entity->name : s.country, facts};
+    workspace::setLookupGrid(call, s.gridFromCallbook ? s.grid : "");
+    updateQsoDetails();
+    updateAids(true, false);  // the lookup filled what it could: a natural pause
+}
+
+// QSO Details (the Operating Console): who New QSO's call is and where, why the contact is worth
+// having (adif::contactInterest, against this log, as the Map's selected panel says it for a spot),
+// the lookup's facts, this QSO, and your QSOs with the call. Worked out only while it is open.
+void updateQsoDetails() {
+    if (!g.qso || !workspace::qsoDetailsShown()) return;
+    workspace::QsoDetails d;
+    std::string call = qsoValue("CALL");
+    for (char &c : call) c = (char)std::toupper((unsigned char)c);
+    if (call.empty()) return workspace::setQsoDetails(d);
+    d.call = call;
+    bool looked = gDetailsLookup.call == call;  // the lookup's facts are for this call
+    std::string name = qsoValue("NAME"), qth = qsoValue("QTH"), state = qsoValue("STATE");
+    if (looked) {
+        if (name.empty()) name = gDetailsLookup.name;
+        if (qth.empty()) qth = gDetailsLookup.qth;
+        if (state.empty()) state = gDetailsLookup.state;
+    }
+    d.who = name;
+    for (const std::string &part : {qth, state, looked ? gDetailsLookup.country : std::string()})
+        if (!part.empty()) d.where += (d.where.empty() ? "" : " \u00B7 ") + part;
+    if (looked)
+        for (const adif::LookupFact &f : gDetailsLookup.facts)
+            if (f.label != tr("Operator")) d.facts.push_back({f.label, f.value});  // the operator is the heading
+
+    // The log: its QSOs, and what has been worked (kept until the log changes).
+    static struct {
+        intptr_t buffer = 0;
+        uint64_t edit = UINT64_MAX;
+        std::vector<adif::MapQso> qsos;
+        adif::WorkedIndex worked;
+    } log;
+    try {
+        NppHandle h = currentScintilla();
+        if (log.buffer != currentBuffer() || log.edit != g.editCount) {
+            const adif::LintResult &r = freshLint(h);
+            adif::MapContext context;
+            context.countries = &ADIFCountries();
+            context.parks = &ADIFPotaParks();
+            log.qsos = adif::mapData(docText(h), r.model, adif::MapFilter(), context).qsos;
+            log.worked = adif::workedIndex(log.qsos, &ADIFCountries());
+            log.buffer = currentBuffer(), log.edit = g.editCount;
+        }
+    } catch (...) {
+    }
+    adif::ContactSubject c;
+    c.call = call, c.band = qsoValue("BAND"), c.mode = qsoValue("MODE");
+    c.date8 = qsoValue("QSO_DATE");
+    if (c.date8.empty() || g.qso.useCurrentTime) c.date8 = adifhost::utcNow("%Y%m%d");
+    std::string refs = qsoValue("POTA_REF"), sig = qsoValue("SIG");
+    c.program = !refs.empty() ? "POTA" : sig;
+    if (refs.empty()) refs = qsoValue("SIG_INFO");
+    for (size_t start = 0; start < refs.size();) {
+        size_t comma = refs.find(',', start);
+        std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        ref.erase(0, ref.find_first_not_of(' '));
+        if (!ref.empty()) c.refs.push_back(ref);
+        start = comma == std::string::npos ? refs.size() : comma + 1;
+    }
+    if (c.program.empty() && !c.refs.empty() && adif::isPotaRef(c.refs[0])) c.program = "POTA";
+    c.activating = adifhost::setting("activationActive") == "1";
+    for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(adifhost::setting("mapWatch"))))
+        d.why.push_back({(int)i.kind, i.text});
+
+    // This QSO, as it will be logged.
+    std::string freq = qsoValue("FREQ"), rstS = qsoValue("RST_SENT"), rstR = qsoValue("RST_RCVD");
+    for (const std::string &part : {c.band, freq.empty() ? std::string() : freq + " MHz", c.mode})
+        if (!part.empty()) d.qso += (d.qso.empty() ? "" : " \u00B7 ") + part;
+    if (!rstS.empty() || !rstR.empty())
+        d.qso += (d.qso.empty() ? "" : " \u00B7 ") + trf("{sent} sent, {rcvd} received", {{"sent", rstS.empty() ? "-" : rstS}, {"rcvd", rstR.empty() ? "-" : rstR}});
+
+    // Your QSOs with the call, newest first.
+    std::string key = adif::lookupCall(call);
+    std::vector<const adif::MapQso *> mine;
+    for (const adif::MapQso &q : log.qsos)
+        if (adif::lookupCall(q.call) == key) mine.push_back(&q);
+    std::stable_sort(mine.begin(), mine.end(), [](const adif::MapQso *a, const adif::MapQso *b) { return a->date8 + a->time > b->date8 + b->time; });
+    for (size_t i = 0; i < mine.size() && i < 6; ++i)
+        d.history.push_back(mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode + (mine[i]->confirmed ? "  \u2713" : ""));
+    if (mine.size() > 6) d.history.push_back(trf("and {n} more", {{"n", std::to_string(mine.size() - 6)}}));
+    workspace::setQsoDetails(d);
+}
+
+void runLookup() {
+    if (!qsoVisible()) return;
+    std::string call = qsoValue("CALL");
+    for (char &c : call) c = (char)std::toupper((unsigned char)c);
+    if (call == g.lookup.call) {
+        showLookupInfo();
+        return;
+    }
+    // A new call: take back what the last lookup filled, if you haven't changed it.
+    for (const auto &f : g.lookup.filled)
+        if (qsoValue(f.first.c_str()) == f.second) [g.qso setValue:"" forField:f.first];
+    g.lookup.filled.clear();
+    g.lookup.callbook.clear();
+    g.lookup.service.clear();
+    g.lookup.message.clear();
+    g.lookup.away = false;
+    g.lookup.call = call;
+    NSInteger source = g.qso.lookupSource;
+    if (call.empty() || source == 0) {
+        showLookupInfo();
+        return;
+    }
+    adif::FieldMap country = adif::countryFields(ADIFCountries(), call);
+    for (const char *f : {"DXCC", "COUNTRY", "CQZ", "ITUZ", "CONT"})
+        if (country.count(f)) lookupFill(f, country[f]);
+    showLookupInfo();
+    scheduleQsoCheck();
+    if (source < 2) return;
+    ADIFSource src = source == 2 ? ADIFSourceQRZ : ADIFSourceHamQTH;
+    if (!ADIFSavedAccount(src) || !ADIFHasSecret(src)) {
+        g.lookup.message = trf("No {service} account: add one in Settings", {{"service", ADIFSourceName(src).UTF8String}});
+        showLookupInfo();
+        return;
+    }
+    if (!g.lookup.client || g.lookup.clientSource != source) {
+        g.lookup.client = [[ADIFCallbookClient alloc] initWithSource:src agent:@"ADIFLint-" ADIFLINT_VERSION];
+        g.lookup.clientSource = source;
+    }
+    std::string base = adif::lookupCall(call);
+    [g.lookup.client lookup:@(base.c_str())
+                 completion:^(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal) {
+                     if (!qsoVisible() || g.lookup.call != call) return;
+                     std::string name = ADIFSourceName(src).UTF8String;
+                     if (!found) {
+                         g.lookup.message = name + ": " + (error ? std::string(error.UTF8String) : trf("{call} not found", {{"call", base}}));
+                         if (fatal) g.lookup.client = nil;  // sign in again next time
+                         showLookupInfo();
+                         return;
+                     }
+                     adif::FieldMap f = src == ADIFSourceQRZ ? adif::mapQrz(raw) : adif::mapHamQth(raw);
+                     // A callbook gives the station's home: not where a portable or park station is.
+                     bool away = adif::isPortableCall(call);
+                     for (const char *ref : {"SIG_INFO", "POTA_REF", "SOTA_REF", "WWFF_REF"}) away |= !qsoValue(ref).empty();
+                     for (const char *k : {"NAME", "QTH", "STATE", "CNTY", "GRIDSQUARE", "COUNTRY", "DXCC", "CQZ", "ITUZ", "CONT",
+                                           "IOTA", "LAT", "LON"})
+                         if (f.count(k) && !(away && adif::isLocationField(k))) lookupFill(k, f[k]);
+                     if (away)
+                         for (const char *k : {"GRIDSQUARE", "STATE", "CNTY", "QTH", "LAT", "LON"}) f.erase(k);
+                     g.lookup.callbook = f;
+                     g.lookup.service = name;
+                     g.lookup.away = away;
+                     showLookupInfo();
+                     scheduleQsoCheck();
+                 }];
+}
+
+void scheduleLookup() {
+    int64_t mine = ++g.lookup.token;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (mine == g.lookup.token) runLookup();
+    });
+}
+
+}  // namespace pluginstate

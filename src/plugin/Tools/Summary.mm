@@ -1,0 +1,100 @@
+// Log Summary: the log's numbers, as text or as charts (logtools::cmdSummary).
+#import "LogTools.h"
+#import "Charts.h"
+#import "Country.h"
+#import "L10n.h"
+#import "PluginHost.h"
+#import "ToolWindow.h"
+#import "Tools/LogToolsInternal.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include "adif_stats.h"
+#include "adif_tools.h"
+
+#include <cstdlib>
+
+using namespace adifhost;
+using namespace logtools::internal;
+
+namespace logtools::internal {
+
+Summary summary;
+
+static bool summaryCharts() { return summary.view.selectedSegment == 1; }
+
+void summaryRefresh() {
+    if (!summary.w) return;
+    try {
+        NppHandle h = scintilla();
+        const adif::LintResult &r = lint(h);
+        [summary.w setTarget:logLine()];
+        std::string_view text = adifhost::text(h);
+        if (summaryCharts()) {
+            [summary.charts setStats:adif::summaryStats(text, r.model, &ADIFCountries())];
+            [summary.w setDocumentView:summary.charts];
+        } else {
+            [summary.w setText:ADIFString(adif::summaryReport(text, r.model, documentName()))];
+        }
+        summary.exportPng.hidden = !summaryCharts();
+        [summary.w setStatus:r.errors ? ADIFString(trf("The log has {errors}; records with problems may be counted wrongly.",
+                                                       {{"errors", plural(r.errors, "error")}}))
+                                      : @""
+                    severity:r.errors ? 1 : -1];
+    } catch (...) {
+    }
+}
+
+}  // namespace logtools::internal
+
+namespace logtools {
+
+void cmdSummary() {
+    if (!summary.w) {
+        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Log Summary" size:NSMakeSize(680, 720) headline:NO];
+        summary.w = w;
+        // Text (the numbers, a table) or Charts (the same, drawn).
+        summary.view = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Text"), T(@"Charts") ]
+                                                         trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                               target:nil
+                                                               action:nil];
+        summary.view.identifier = @"summary.view";
+        summary.view.selectedSegment = setting("summaryView") == "charts" ? 1 : 0;
+        ADIFOnAction(summary.view, ^{
+            setSetting("summaryView", summaryCharts() ? "charts" : "text");
+            summaryRefresh();
+        });
+        [w addOptionRow:@[ summary.view ]];
+        summary.charts = [[ADIFChartsView alloc] initWithFrame:NSMakeRect(0, 0, 640, 400)];
+        summary.charts.identifier = @"summary.charts";
+        [w addButton:@"Copy" trailing:NO action:^{
+            [NSPasteboard.generalPasteboard clearContents];
+            if (summaryCharts()) {
+                [NSPasteboard.generalPasteboard setData:[summary.charts pngData] forType:NSPasteboardTypePNG];
+            } else {
+                std::string text = adif::summaryReport(adifhost::text(scintilla()), lint(scintilla()).model, documentName());
+                [NSPasteboard.generalPasteboard setString:ADIFString(text) forType:NSPasteboardTypeString];
+            }
+            [summary.w setStatus:@"Copied." severity:-1];
+        }];
+        summary.exportPng = [w addButton:@"Export PNG..." trailing:NO action:^{
+            std::string base = documentName();
+            if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
+            std::string path;
+            if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) {
+                path = std::string(dir) + "/" + base + " summary.png";
+            } else {
+                NSSavePanel *p = [NSSavePanel savePanel];
+                p.nameFieldStringValue = ADIFString(base + " summary.png");
+                if (UTType *t = [UTType typeWithFilenameExtension:@"png"]) p.allowedContentTypes = @[ t ];
+                if ([p runModal] != NSModalResponseOK || !p.URL) return;
+                path = ADIFStd(p.URL.path);
+            }
+            bool ok = [[summary.charts pngData] writeToFile:ADIFString(path) atomically:YES];
+            [summary.w setStatus:ok ? TF(@"Saved {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : T(@"Could not save the charts.")
+                        severity:ok ? -1 : 2];
+        }];
+    }
+    summaryRefresh();
+    [summary.w show];
+}
+
+}  // namespace logtools

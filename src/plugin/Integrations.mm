@@ -2,7 +2,7 @@
 
 #import "L10n.h"
 #import "Station.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #include "PluginHost.h"
 
 #import <Security/Security.h>

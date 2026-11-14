@@ -3,7 +3,7 @@
 #import "L10n.h"
 #import "Network.h"
 #import "PotaParks.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include "PluginHost.h"
 

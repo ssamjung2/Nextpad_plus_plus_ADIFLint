@@ -2,7 +2,7 @@
 #import "Theme.h"
 
 #import "L10n.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include "adif_tools.h"
 

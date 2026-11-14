@@ -9,7 +9,7 @@
 #import "IotaGroups.h"
 #import "PluginHost.h"
 #import "PotaParks.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #include "adif_geo.h"
 #include "adif_worked.h"
 #include "adif_spec.h"

@@ -1,7 +1,7 @@
 #import "Shortcuts.h"
 
 #import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include <cstdlib>
 

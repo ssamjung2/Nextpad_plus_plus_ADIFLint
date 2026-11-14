@@ -1,0 +1,734 @@
+// Settings' Sync page: a card for each pipeline, with its sources, steps and destinations.
+#import "Settings/SettingsInternal.h"
+
+#import "Theme.h"
+#import "L10n.h"
+
+#import "LocalDB.h"
+#import "Applications.h"
+#import "Monitor.h"
+#import "Sync.h"
+
+#include "PluginHost.h"
+
+#include <algorithm>
+#include <map>
+#import "ToolWindow.h"
+
+using namespace settingsinternal;
+
+@implementation ADIFSettingsPanel (SyncPage)
+
+// ── Sync: the Logs pipelines (Sync.h): from the applications, through the steps, into a log, a local logbook and online
+// logbooks, each when chosen ──
+
+- (NSStackView *)syncSection {
+    NSView *help = explained(
+        @"Sync takes the QSOs your applications log and puts them where you want them: into a log (always: it keeps the record "
+        @"of what was sent), a local logbook, and your online logbooks, each when you choose. It runs while Nextpad++ runs, "
+        @"whether or not this window is open; Sync Activity shows what it is doing.",
+        @"An online logbook is sent only the QSOs Sync itself put into the log, never the log's older ones, at the rate its "
+        @"service allows; a QSO the log says was sent (Y) or must not be (N) isn't sent. A busy service is tried again later, and "
+        @"one that refuses your account stops until you fix it. QSOs that went up are marked in the log, as Uploads & "
+        @"Confirmations marks them (when the log is open in another tab, when you next switch to it). QRZ.com is only ever sent "
+        @"a new QSO, never a replacement. QSOs no pipeline takes go into Sync Activity's own log.");
+    help.identifier = @"settings.sync.help";
+    _syncStart = [NSButton buttonWithTitle:T(@"Start Sync") target:self action:@selector(syncStartStop:)];
+    _syncStart.identifier = @"settings.sync.startstop";
+    _syncAuto = [NSButton checkboxWithTitle:T(@"Start when Nextpad++ starts") target:self action:@selector(syncAutoChanged:)];
+    _syncAuto.identifier = @"settings.sync.autostart";
+    NSButton *activity = [NSButton buttonWithTitle:T(@"Sync Activity...") target:self action:@selector(syncShowActivity:)];
+    activity.identifier = @"settings.sync.activity";
+    NSStackView *controls = [NSStackView stackViewWithViews:@[ _syncStart, _syncAuto, activity ]];
+    controls.spacing = 14;
+    _syncState = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _syncState.identifier = @"settings.sync.state";
+    _syncCards = cardList(@"settings.sync.cards");
+    _syncCardsByKey = [NSMutableDictionary dictionary];
+    _syncLogs = [NSMutableDictionary dictionary];
+    _syncAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(syncAdd:)];
+    _syncAdd.identifier = @"settings.sync.add";
+    _syncAdd.toolTip = T(@"A new Logs pipeline: QSOs from your applications into a log, with their station fields and country data");
+    if (!_syncObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        void (^update)(NSNotification *) = ^(NSNotification *) { [weakSelf fillSyncStatus]; };
+        _syncObserver = @[
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFSyncChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:update],
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFApplicationsChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                        usingBlock:update],
+            [NSNotificationCenter.defaultCenter addObserverForName:ADIFAccountsChangedNotification object:nil queue:NSOperationQueue.mainQueue
+                                                        usingBlock:update],
+        ];
+    }
+    _syncView = sectionGroup(N(@"Pipelines"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+    return _syncView;
+}
+
+// The view under `root` (or root itself) with this identifier, or nil.
+static NSView *viewWithIdentifier(NSView *root, NSString *identifier) {
+    if (!root) return nil;
+    if ([root.identifier isEqualToString:identifier]) return root;
+    for (NSView *v in root.subviews)
+        if (NSView *found = viewWithIdentifier(v, identifier)) return found;
+    return nil;
+}
+
+// A pipeline's control's id ("settings.sync.p1.save" -> "p1").
+static std::string syncIdOf(NSView *v) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 4 ? ADIFStd(parts[2]) : std::string();
+}
+
+static NSString *syncTimingTitle(adif::sync::Timing t) {
+    switch (t) {
+        case adif::sync::Timing::AsLogged: return T(@"As logged");
+        case adif::sync::Timing::EndOfSession: return T(@"At the end of a session");
+        case adif::sync::Timing::EveryMinutes: return T(@"Every 30 minutes");
+        case adif::sync::Timing::Daily: return T(@"Daily at 23:00");
+        case adif::sync::Timing::OnRequest: return T(@"Only when I ask");
+    }
+    return @"";
+}
+
+static NSTextField *syncHeading(NSString *text) {
+    NSTextField *l = [NSTextField labelWithString:T(text).uppercaseString];
+    l.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
+    l.textColor = theme::faint();
+    return l;
+}
+
+// ── A pipeline's card: sub-cards for where its QSOs come from, each step, and each place they go ──
+
+namespace {
+const char *const kStepKinds[] = {"station", "country", "park", "program", "add", "remove"};
+NSString *stepKindTitle(const std::string &kind) {
+    return kind == "station" ? T(@"Station fields") : kind == "country" ? T(@"Country data") : kind == "park" ? T(@"Park data")
+           : kind == "program" ? T(@"Program data") : kind == "add" ? T(@"Add a field") : kind == "remove" ? T(@"Remove a field") : @"";
+}
+NSString *stepTitle(const adif::sync::Step &st) {
+    if (st.kind == "add") return st.field.empty() ? T(@"Add a field") : TF(st.replace ? @"Set {field}" : @"Add {field}", @{@"field" : ADIFString(st.field)});
+    if (st.kind == "remove") return st.field.empty() ? T(@"Remove a field") : TF(@"Remove {field}", @{@"field" : ADIFString(st.field)});
+    return stepKindTitle(st.kind);
+}
+NSString *stepAbout(const adif::sync::Step &st) {
+    if (st.kind == "station") return T(@"The fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG...) from the station profile for its STATION_CALLSIGN, else the active profile.");
+    if (st.kind == "country") return T(@"DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix (Country Data), where the QSO has none.");
+    if (st.kind == "park")
+        return T(@"The POTA or WWFF park the other station is activating: from its newest spot on the band, up to an hour before the QSO "
+                 @"(POTA_REF or WWFF_REF, SIG and SIG_INFO), or from SIG and SIG_INFO. A POTA park's grid square and state are added "
+                 @"where the QSO has none (POTA Parks, in QSO Data).");
+    if (st.kind == "program")
+        return T(@"SOTA, IOTA, GMA and the other programs: the summit, island or reference the other station is activating, from its "
+                 @"newest spot on the band (SOTA_REF, IOTA, SIG and SIG_INFO), or from SIG and SIG_INFO.");
+    if (st.kind == "add") return st.replace ? T(@"Sets the field to this value, replacing one the QSO has.") : T(@"Adds the field with this value when the QSO has none.");
+    if (st.kind == "remove") return T(@"Takes the field out of each QSO (a program's own APP_ field, say).");
+    return @"";
+}
+NSString *stepSymbol(const std::string &kind) {
+    return kind == "station" ? @"person.crop.circle" : kind == "country" ? @"globe" : kind == "park" ? @"leaf" : kind == "program" ? @"mountain.2"
+           : kind == "add" ? @"plus.rectangle" : @"minus.rectangle";
+}
+// The n-th part of a control's identifier ("settings.sync.p1.step.3.up": 4 is "3").
+std::string idPart(NSView *v, NSUInteger n) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count > n ? ADIFStd(parts[n]) : std::string();
+}
+}  // namespace
+
+// Change a pipeline and keep it: Sync follows at once, and the cards are made again (those open stay open).
+- (void)syncChange:(const std::string &)pid with:(void (^)(adif::sync::Pipeline &p))change {
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    for (adif::sync::Pipeline &p : list)
+        if (p.id == pid) change(p);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+}
+
+- (ADIFSourceCard *)syncSubCard:(NSString *)key title:(NSString *)title subtitle:(NSString *)subtitle symbol:(NSString *)symbol toggle:(NSSwitch *)toggle
+                          about:(NSString *)about body:(NSArray<NSView *> *)body {
+    ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:subtitle symbol:symbol toggle:toggle pills:@[] about:about
+                                                       details:nil body:body owner:self];
+    card.statePill.hidden = YES;  // only the log's and the online logbooks' say something (fillSyncStatus)
+    _syncCardsByKey[key] = card;
+    return card;
+}
+
+// The cards afresh, in the pipelines' order; the cards (and sub-cards) that were open stay open.
+- (void)rebuildSyncCards {
+    using adif::sync::Timing;
+    NSMutableSet<NSString *> *open = [NSMutableSet set];
+    for (NSString *k in _syncCardsByKey)
+        if (_syncCardsByKey[k].expanded) [open addObject:k];
+    for (NSView *v in [_syncCards.arrangedSubviews copy]) [v removeFromSuperview];
+    [_syncCardsByKey removeAllObjects];
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    if (list.empty()) {
+        NSTextField *none = wrapping(@"No pipelines yet: Add... makes one that takes your applications' QSOs into a log.", NSFont.smallSystemFontSize,
+                                     theme::faint());
+        none.identifier = @"settings.sync.none";
+        [_syncCards addArrangedSubview:none];
+        [none.widthAnchor constraintEqualToAnchor:_syncCards.widthAnchor].active = YES;
+        return;
+    }
+    std::vector<std::string> accounts = syncengine::accountsSupported();
+    for (const adif::sync::Pipeline &p : list) {
+        NSString *pid = ADIFString(p.id), *key = [@"sync." stringByAppendingString:pid], *prefix = [@"settings.sync." stringByAppendingString:pid];
+        auto ident = ^(NSString *rest) { return [NSString stringWithFormat:@"%@.%@", prefix, rest]; };
+        const adif::sync::Destination *log = nullptr, *book = nullptr;
+        for (const adif::sync::Destination &d : p.destinations) {
+            if (d.kind == "log" && !log) log = &d;
+            if (d.kind == "logbook" && !book) book = &d;
+        }
+        NSMutableArray<NSView *> *body = [NSMutableArray array];
+        NSMutableArray<ADIFSourceCard *> *subs = [NSMutableArray array];
+        auto add = ^(NSView *v) {
+            [body addObject:v];
+            if ([v isKindOfClass:ADIFSourceCard.class]) [subs addObject:(ADIFSourceCard *)v];
+        };
+
+        NSTextField *name = [NSTextField textFieldWithString:ADIFString(p.name)];
+        name.placeholderString = T(@"Logs");
+        name.identifier = ident(@"name");
+        name.target = self, name.action = @selector(syncRenamed:);
+        ((NSTextFieldCell *)name.cell).sendsActionOnEndEditing = YES;
+        [name.widthAnchor constraintEqualToConstant:240].active = YES;
+        add(field(colon(T(@"Name")), name));
+
+        // ── From ──
+        add(syncHeading(@"From"));
+        NSMutableArray<NSView *> *fromBody = [NSMutableArray array];
+        NSMutableArray<NSString *> *fromNames = [NSMutableArray array];
+        std::map<std::string, int> seen;
+        for (const adif::apps::Instance &i : applications::instances()) {
+            const adif::apps::App *a = adif::apps::find(i.app);
+            if (!a || !(a->gives & adif::apps::kQsos)) continue;
+            int nth = ++seen[i.app];
+            NSString *title = a->protocol == adif::apps::Protocol::FileWatch && !i.path.empty() ? ADIFString(i.path).lastPathComponent
+                              : nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name);
+            NSButton *box = [NSButton checkboxWithTitle:title target:self action:@selector(syncSourceToggled:)];
+            box.identifier = ident([@"from." stringByAppendingString:ADIFString(i.id)]);
+            bool on = std::find(p.sources.begin(), p.sources.end(), i.id) != p.sources.end();
+            box.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+            if (on) [fromNames addObject:title];
+            [fromBody addObject:box];
+        }
+        if (!fromBody.count)
+            [fromBody addObject:wrapping(@"No application that logs QSOs yet: add one under Applications.", NSFont.smallSystemFontSize, theme::faint())];
+        size_t fileIndex = 0;
+        for (const std::string &src : p.sources) {
+            if (!adif::sync::isFileSource(src)) continue;
+            NSString *path = ADIFString(adif::sync::fileOf(src));
+            NSTextField *where = wrapping(path.stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize, NSColor.labelColor);
+            NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(syncRemoveFile:)];
+            remove.identifier = ident([NSString stringWithFormat:@"file.%zu.remove", fileIndex++]);
+            NSStackView *row = [NSStackView stackViewWithViews:@[ [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"doc.text" accessibilityDescription:nil]],
+                                                                  where, remove ]];
+            row.spacing = 8;
+            [fromBody addObject:row];
+            [fromNames addObject:path.lastPathComponent];
+        }
+        NSButton *addFile = [NSButton buttonWithTitle:T(@"Add Log File...") target:self action:@selector(syncAddFile:)];
+        addFile.identifier = ident(@"files.add");
+        addFile.toolTip = T(@"A log on this Mac: each QSO added to it from now on (by New QSO, or typed) goes through this pipeline. Those in it "
+                            @"already are left as they are.");
+        [fromBody addObject:addFile];
+        add([self syncSubCard:[key stringByAppendingString:@".from"] title:T(@"Sources")
+                     subtitle:fromNames.count ? [fromNames componentsJoinedByString:@", "] : T(@"None yet")
+                       symbol:@"tray.and.arrow.down" toggle:nil
+                        about:T(@"The applications whose QSOs it takes as they log them, and local log files whose new QSOs it takes.")
+                         body:fromBody]);
+
+        // ── Then: each step, in order ──
+        add(syncHeading(@"Then"));
+        for (size_t i = 0; i < p.steps.size(); ++i) {
+            adif::sync::Step st = adif::sync::parseStep(p.steps[i]);
+            NSString *stepPrefix = [NSString stringWithFormat:@"step.%zu", i];
+            NSMutableArray<NSView *> *stepBody = [NSMutableArray array];
+            if (st.kind == "add" || st.kind == "remove") {
+                NSTextField *fieldName = [NSTextField textFieldWithString:ADIFString(st.field)];
+                fieldName.placeholderString = T(@"e.g. MY_RIG");
+                fieldName.identifier = ident([stepPrefix stringByAppendingString:@".name"]);
+                fieldName.target = self, fieldName.action = @selector(syncStepEdited:);
+                ((NSTextFieldCell *)fieldName.cell).sendsActionOnEndEditing = YES;
+                [fieldName.widthAnchor constraintEqualToConstant:200].active = YES;
+                [stepBody addObject:field(colon(T(@"Field")), fieldName)];
+                if (st.kind == "add") {
+                    NSTextField *value = [NSTextField textFieldWithString:ADIFString(st.value)];
+                    value.identifier = ident([stepPrefix stringByAppendingString:@".value"]);
+                    value.target = self, value.action = @selector(syncStepEdited:);
+                    ((NSTextFieldCell *)value.cell).sendsActionOnEndEditing = YES;
+                    [value.widthAnchor constraintEqualToConstant:200].active = YES;
+                    [stepBody addObject:field(colon(T(@"Value")), value)];
+                    NSButton *replace = [NSButton checkboxWithTitle:T(@"Replace a value the QSO has") target:self action:@selector(syncStepEdited:)];
+                    replace.identifier = ident([stepPrefix stringByAppendingString:@".replace"]);
+                    replace.state = st.replace ? NSControlStateValueOn : NSControlStateValueOff;
+                    [stepBody addObject:replace];
+                }
+            }
+            NSStackView *moves = [NSStackView stackViewWithViews:@[]];
+            NSButton *up = [NSButton buttonWithTitle:T(@"Move Up") target:self action:@selector(syncMoveStep:)];
+            up.identifier = ident([stepPrefix stringByAppendingString:@".up"]);
+            up.enabled = i > 0;
+            NSButton *down = [NSButton buttonWithTitle:T(@"Move Down") target:self action:@selector(syncMoveStep:)];
+            down.identifier = ident([stepPrefix stringByAppendingString:@".down"]);
+            down.enabled = i + 1 < p.steps.size();
+            NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Step") target:self action:@selector(syncRemoveStep:)];
+            remove.identifier = ident([stepPrefix stringByAppendingString:@".remove"]);
+            [moves addView:up inGravity:NSStackViewGravityLeading];
+            [moves addView:down inGravity:NSStackViewGravityLeading];
+            [moves addView:remove inGravity:NSStackViewGravityTrailing];
+            [stepBody addObject:moves];
+            add([self syncSubCard:[NSString stringWithFormat:@"%@.step.%zu", key, i]
+                            title:[NSString stringWithFormat:@"%zu. %@", i + 1, stepTitle(st)]
+                         subtitle:st.kind == "add" && !st.value.empty() ? [@"= " stringByAppendingString:ADIFString(st.value)] : nil
+                           symbol:stepSymbol(st.kind) toggle:nil about:stepAbout(st) body:stepBody]);
+        }
+        if (p.steps.empty())
+            add(wrapping(@"No steps: the QSOs go in as they came (one the log has already is still skipped).", NSFont.smallSystemFontSize, theme::faint()));
+        NSPopUpButton *addStep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+        addStep.identifier = ident(@"steps.add");
+        [addStep addItemWithTitle:T(@"Add Step")];
+        for (const char *kind : kStepKinds) {
+            [addStep addItemWithTitle:stepKindTitle(kind)];
+            addStep.lastItem.representedObject = @(kind);
+        }
+        addStep.target = self, addStep.action = @selector(syncAddStep:);
+        addStep.toolTip = T(@"Steps run in order on each QSO before it goes into the log. A kind may come more than once (several fields added, say).");
+        add(addStep);
+
+        // ── To: the log, a local logbook, the online logbooks ──
+        add(syncHeading(@"To"));
+        NSString *logPath = log ? ADIFString(log->target) : @"";
+        NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), NSFont.smallSystemFontSize,
+                                          NSColor.labelColor);
+        pathLabel.identifier = ident(@"log.path");
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(syncChooseLog:)];
+        choose.identifier = ident(@"log.choose");
+        NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:self action:@selector(syncUseOpenLog:)];
+        useOpen.identifier = ident(@"log.useopen");
+        NSStackView *logButtons = [NSStackView stackViewWithViews:@[ choose, useOpen ]];
+        logButtons.spacing = 8;
+        add([self syncSubCard:[key stringByAppendingString:@".to.log"] title:T(@"Log") subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
+                       symbol:@"doc.text" toggle:nil
+                        about:T(@"The log its QSOs go into, always: it keeps the record of what was sent. A local log file it takes QSOs from can be its "
+                                @"log too; they are in it already.")
+                         body:@[ pathLabel, logButtons ]]);
+        NSPopUpButton *books = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        books.identifier = ident(@"logbook");
+        [books addItemWithTitle:T(@"None")];
+        books.lastItem.tag = 0;
+        NSString *bookName = T(@"None");
+        localdb::with([&](adif::db::Database &d) {
+            for (const adif::db::Logbook &l : d.logbooks()) {
+                [books addItemWithTitle:ADIFString(l.name)];
+                books.lastItem.tag = (NSInteger)l.id;
+            }
+        });
+        [books selectItemWithTag:book ? (NSInteger)std::atoll(book->target.c_str()) : 0];
+        if (book) bookName = books.titleOfSelectedItem ?: bookName;
+        books.target = self, books.action = @selector(syncLogbookChosen:);
+        add([self syncSubCard:[key stringByAppendingString:@".to.logbook"] title:T(@"Local logbook") subtitle:bookName symbol:@"books.vertical" toggle:nil
+                        about:T(@"A logbook in ADIF Lint's own database (Settings, Database) that gets each QSO too.")
+                         body:@[ field(colon(T(@"Logbook")), books) ]]);
+        for (const std::string &acct : accounts) {
+            const adif::sync::Destination *dest = nullptr;
+            for (const adif::sync::Destination &d : p.destinations)
+                if (d.kind == "account" && d.target == acct) dest = &d;
+            const integrations::Integration *in = integrations::find(acct);
+            NSString *a = ADIFString(acct);
+            NSSwitch *toggle = [self toggleWithAction:@selector(syncAccountToggled:)];
+            toggle.identifier = ident([@"to." stringByAppendingString:a]);
+            toggle.state = dest && dest->on ? NSControlStateValueOn : NSControlStateValueOff;
+            NSPopUpButton *timing = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+            timing.identifier = ident([@"timing." stringByAppendingString:a]);
+            for (Timing t : {Timing::AsLogged, Timing::EndOfSession, Timing::EveryMinutes, Timing::Daily, Timing::OnRequest}) {
+                [timing addItemWithTitle:syncTimingTitle(t)];
+                timing.lastItem.tag = (NSInteger)t;
+            }
+            Timing chosen = dest ? dest->schedule.timing : adif::sync::limitsFor(acct).defaultTiming;
+            [timing selectItemWithTag:(NSInteger)chosen];
+            timing.target = self, timing.action = @selector(syncTimingChosen:);
+            timing.toolTip = T(@"When it is sent the QSOs waiting: as each is logged, when Sync stops or after a quiet spell, every 30 minutes, "
+                               @"once a day, or only when you press Send Now (or upload in Uploads & Confirmations)");
+            NSTextField *hold = [NSTextField textFieldWithString:[NSString stringWithFormat:@"%d", dest ? dest->schedule.holdMinutes : 0]];
+            hold.identifier = ident([@"hold." stringByAppendingString:a]);
+            hold.target = self, hold.action = @selector(syncHoldChanged:);
+            ((NSTextFieldCell *)hold.cell).sendsActionOnEndEditing = YES;
+            hold.toolTip = T(@"Minutes to wait after a QSO before sending it, so that a correction made in the program reaches the log first");
+            [hold.widthAnchor constraintEqualToConstant:48].active = YES;
+            NSStackView *holdRow = [NSStackView stackViewWithViews:@[ ADIFLabel(@"Wait"), hold, ADIFLabel(@"minutes after a QSO before sending it") ]];
+            holdRow.spacing = 6;
+            NSTextField *line = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+            line.identifier = ident([@"status." stringByAppendingString:a]);
+            add([self syncSubCard:[NSString stringWithFormat:@"%@.to.%@", key, a] title:ADIFString(in ? in->name : acct)
+                         subtitle:dest && dest->on ? syncTimingTitle(chosen) : T(@"Off") symbol:@"icloud.and.arrow.up" toggle:toggle
+                            about:ADIFString(adif::sync::limitsFor(acct).source)
+                             body:@[ field(colon(T(@"When")), timing), holdRow, line ]]);
+        }
+
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        NSButton *now = [NSButton buttonWithTitle:T(@"Send Now") target:self action:@selector(syncSendNow:)];
+        now.identifier = ident(@"sendnow");
+        now.toolTip = T(@"Send every online logbook its waiting QSOs now, whatever their timing, within each service's limits");
+        NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Pipeline") target:self action:@selector(syncRemove:)];
+        remove.identifier = ident(@"remove");
+        [buttons addView:now inGravity:NSStackViewGravityLeading];
+        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
+        add(buttons);
+
+        NSSwitch *toggle = [self toggleWithAction:@selector(syncToggled:)];
+        toggle.identifier = ident(@"switch");
+        toggle.state = p.on ? NSControlStateValueOn : NSControlStateValueOff;
+        NSMutableArray<ADIFCapabilityPill *> *pills = [NSMutableArray array];
+        for (const adif::sync::Destination &d : p.destinations) {
+            if (d.kind != "account" || !d.on) continue;
+            const integrations::Integration *in = integrations::find(d.target);
+            [pills addObject:sourcePill(ADIFString(in ? in->name : d.target), @"icloud.and.arrow.up", ident([@"pill." stringByAppendingString:ADIFString(d.target)]))];
+        }
+        ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(syncengine::pipelineName(p))
+                                                          subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
+                                                            symbol:@"arrow.triangle.2.circlepath" toggle:toggle pills:pills
+                                                             about:ADIFString(syncengine::summary(p)) details:nil body:body owner:self];
+        _syncCardsByKey[key] = card;
+        [_syncCards addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:_syncCards.widthAnchor].active = YES;
+        for (ADIFSourceCard *sub in subs)
+            if ([open containsObject:sub.key]) [sub setExpanded:YES];
+        if ([open containsObject:key]) [card setExpanded:YES];
+    }
+}
+
+// Start/Stop, each card's state, and each online logbook's sub-card and line.
+- (void)fillSyncStatus {
+    if (!_syncView) return;
+    bool running = monitor::running();
+    _syncStart.title = running ? T(@"Stop Sync") : T(@"Start Sync");
+    _syncAuto.state = adifhost::setting("monitorAutoStart") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
+    _syncState.stringValue = running ? T(@"Running: listening to your applications. Stop ends the session: what waits for \"At the end of a session\" is sent.")
+                                     : T(@"Stopped: not listening. QSOs already taken in are still sent as their timing says.");
+    std::vector<syncengine::Status> status = syncengine::status();
+    for (const adif::sync::Pipeline &p : syncengine::pipelines()) {
+        NSString *key = [@"sync." stringByAppendingString:ADIFString(p.id)];
+        ADIFSourceCard *card = _syncCardsByKey[key];
+        if (!card) continue;
+        bool hasLog = std::any_of(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "log" && !d.target.empty(); });
+        long long waiting = 0;
+        bool stopped = false;
+        std::string firstStop;
+        NSString *prefix = [@"settings.sync." stringByAppendingString:ADIFString(p.id)];
+        for (const syncengine::Status &st : status) {
+            if (st.pipeline != p.id) continue;
+            waiting += st.state == syncengine::State::Off ? 0 : st.waiting;
+            if (st.state == syncengine::State::Stopped && !stopped) stopped = true, firstStop = st.line;
+            if (NSTextField *line = (NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".status.%s", st.account.c_str()])) {
+                line.stringValue = ADIFString(st.line);
+                line.textColor = st.state == syncengine::State::Stopped ? NSColor.systemOrangeColor : theme::faint();
+            }
+            if (ADIFCapabilityPill *pill = (ADIFCapabilityPill *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".pill.%s", st.account.c_str()])) {
+                pill.state = st.state == syncengine::State::Off ? ADIFCapabilityOff : st.state == syncengine::State::Stopped ? ADIFCapabilityNeeds
+                             : st.sent > 0 ? ADIFCapabilityActive : ADIFCapabilityReady;
+                pill.toolTip = ADIFString(st.line);
+            }
+            if (ADIFSourceCard *sub = _syncCardsByKey[[key stringByAppendingFormat:@".to.%s", st.account.c_str()]]) {
+                sub.statePill.hidden = NO;
+                sub.statePill.stringValue = st.state == syncengine::State::Off ? T(@"Off") : st.state == syncengine::State::Stopped ? T(@"Needs attention")
+                                            : st.state == syncengine::State::Sending ? T(@"Sending") : st.waiting ? TP(@"{n} waiting", @"{n} waiting", st.waiting)
+                                            : st.sent ? TP(@"{n} sent", @"{n} sent", st.sent) : T(@"Ready");
+                sub.statePill.positive = st.state != syncengine::State::Off && st.state != syncengine::State::Stopped && st.sent > 0;
+                sub.statePill.failed = st.state == syncengine::State::Stopped;
+                sub.statePill.toolTip = ADIFString(st.line);
+            }
+        }
+        NSString *pill = !p.on ? T(@"Off") : !hasLog ? T(@"No log") : stopped ? T(@"Needs attention") : !running ? T(@"Ready")
+                         : waiting ? TP(@"{n} waiting", @"{n} waiting", waiting) : T(@"Running");
+        card.statePill.stringValue = pill;
+        card.statePill.positive = p.on && hasLog && !stopped && running;
+        card.statePill.failed = p.on && (!hasLog || stopped);
+        card.statePill.toolTip = !hasLog ? T(@"Choose the log its QSOs go into: it keeps the record of what was sent.")
+                                 : stopped ? ADIFString(firstStop) : !running ? T(@"Sync is stopped: Start Sync to take QSOs.") : nil;
+        if (ADIFSourceCard *logCard = _syncCardsByKey[[key stringByAppendingString:@".to.log"]]) {
+            logCard.statePill.hidden = NO;
+            logCard.statePill.stringValue = hasLog ? T(@"Always") : T(@"Choose");
+            logCard.statePill.failed = !hasLog;
+            logCard.statePill.positive = NO;
+        }
+    }
+    [self summarize];
+}
+
+- (void)syncStartStop:(id)sender {
+    if (monitor::running()) monitor::stop();
+    else monitor::start();
+    [self fillSyncStatus];
+}
+
+- (void)syncAutoChanged:(NSButton *)sender {
+    adifhost::setSetting("monitorAutoStart", sender.state == NSControlStateValueOn ? "1" : "0");
+}
+
+- (void)syncShowActivity:(id)sender {
+    monitor::cmdMonitor();
+}
+
+// Add: a Logs pipeline from every application that logs QSOs, with station fields and country data, into Sync Activity's
+// log when it has one. No online logbook is on: nothing is sent until you choose one.
+- (void)syncAdd:(id)sender {
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    adif::sync::Pipeline p;
+    p.id = adif::sync::newId(list);
+    p.name = list.empty() ? tr("Logs") : trf("Logs {n}", {{"n", std::to_string(list.size() + 1)}});
+    for (const adif::apps::Instance &i : applications::instances())
+        if (const adif::apps::App *a = adif::apps::find(i.app); a && (a->gives & adif::apps::kQsos)) p.sources.push_back(i.id);
+    p.steps = {"station", "country"};
+    std::string log = adifhost::setting("monitorTarget");
+    if (!log.empty()) {
+        adif::sync::Destination d;
+        d.kind = "log", d.target = log;
+        p.destinations.push_back(d);
+    }
+    list.push_back(p);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [_syncCardsByKey[[@"sync." stringByAppendingString:ADIFString(p.id)]] setExpanded:YES];
+    [self fillSyncStatus];
+}
+
+- (void)syncToggled:(NSSwitch *)sender {
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) { p.on = on; }];
+}
+
+- (void)syncRenamed:(NSTextField *)sender {
+    std::string name = ADIFStd([sender.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
+    std::string pid = syncIdOf(sender);
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid && p.name == name) return;
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) { p.name = name; }];
+}
+
+- (void)syncSourceToggled:(NSButton *)sender {
+    std::string instance = idPart(sender, 4);
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        auto it = std::find(p.sources.begin(), p.sources.end(), instance);
+        if (on && it == p.sources.end()) p.sources.push_back(instance);
+        if (!on && it != p.sources.end()) p.sources.erase(it);
+    }];
+}
+
+// A local log file it takes QSOs from: not one an application writes (its QSOs come through the application already).
+- (void)syncAddFile:(NSButton *)sender {
+    NSString *chosen = nil;
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_SOURCE")) chosen = @(test);
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = T(@"Choose a log: each QSO added to it from now on goes through this pipeline");
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        chosen = panel.URL.path;
+    }
+    std::string file = ADIFStd(chosen), src = "file:" + file;
+    for (const adif::apps::Instance &i : applications::instances())
+        if (i.path == file) {
+            _syncState.stringValue = TF(@"{file} is a file Sync Activity watches already (Applications): its QSOs come through that application.",
+                                        @{@"file" : chosen.lastPathComponent});
+            return;
+        }
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (std::find(p.sources.begin(), p.sources.end(), src) == p.sources.end()) p.sources.push_back(src);
+    }];
+}
+
+- (void)syncRemoveFile:(NSButton *)sender {
+    size_t n = (size_t)std::atoll(idPart(sender, 4).c_str());
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        size_t k = 0;
+        for (auto it = p.sources.begin(); it != p.sources.end(); ++it)
+            if (adif::sync::isFileSource(*it) && k++ == n) {
+                p.sources.erase(it);
+                break;
+            }
+    }];
+}
+
+- (void)syncAddStep:(NSPopUpButton *)sender {
+    NSString *kind = sender.selectedItem.representedObject;
+    if (!kind) return;
+    std::string k = ADIFStd(kind);
+    std::string pid = syncIdOf(sender);
+    size_t index = 0;
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        p.steps.push_back(k == "add" ? "add:=" : k == "remove" ? "remove:" : k);
+    }];
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid) index = p.steps.empty() ? 0 : p.steps.size() - 1;
+    [_syncCardsByKey[[NSString stringWithFormat:@"sync.%s.step.%zu", pid.c_str(), index]] setExpanded:YES];
+}
+
+- (void)syncMoveStep:(NSButton *)sender {
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    bool up = [sender.identifier hasSuffix:@".up"];
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (up && i > 0 && i < p.steps.size()) std::swap(p.steps[i], p.steps[i - 1]);
+        if (!up && i + 1 < p.steps.size()) std::swap(p.steps[i], p.steps[i + 1]);
+    }];
+}
+
+- (void)syncRemoveStep:(NSButton *)sender {
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        if (i < p.steps.size()) p.steps.erase(p.steps.begin() + (long)i);
+    }];
+}
+
+// An Add or Remove step's field, value or Replace: kept once it reads as a field name ("" until then: still to type).
+- (void)syncStepEdited:(NSControl *)sender {
+    std::string pid = syncIdOf(sender);
+    size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
+    ADIFSourceCard *card = _syncCardsByKey[[NSString stringWithFormat:@"sync.%s.step.%zu", pid.c_str(), i]];
+    NSString *prefix = [NSString stringWithFormat:@"settings.sync.%s.step.%zu", pid.c_str(), i];
+    NSString *name = ((NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingString:@".name"])).stringValue ?: @"";
+    NSString *value = ((NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingString:@".value"])).stringValue ?: @"";
+    NSButton *replace = (NSButton *)viewWithIdentifier(card, [prefix stringByAppendingString:@".replace"]);
+    std::string field = ADIFStd([name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].uppercaseString), v = ADIFStd(value);
+    bool set = replace.state == NSControlStateValueOn;
+    std::string current;
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid && i < p.steps.size()) current = p.steps[i];
+    adif::sync::Step st = adif::sync::parseStep(current);
+    std::string text = st.kind == "remove" || current.rfind("remove:", 0) == 0 ? "remove:" + field : (set ? "set:" : "add:") + field + "=" + v;
+    if (text == current) return;
+    if (!field.empty() && adif::sync::parseStep(text).kind.empty()) {
+        card.statusLine.stringValue = T(@"A field's name is letters, digits and underscores (MY_RIG, APP_N1MM_ID).");
+        return;
+    }
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        if (i < p.steps.size()) p.steps[i] = text;
+    }];
+}
+
+- (void)syncSetLog:(NSString *)path for:(NSView *)sender {
+    std::string pid = syncIdOf(sender), file = ADIFStd(path);
+    // A file an application writes to can't also be where its QSOs go: they would come straight back.
+    for (const adif::apps::Instance &i : applications::instances())
+        if (i.path == file) {
+            _syncState.stringValue = TF(@"{file} is a file Sync Activity watches: QSOs added to it would come straight back. Choose another log.",
+                                        @{@"file" : path.lastPathComponent});
+            return;
+        }
+    [self syncChange:pid with:^(adif::sync::Pipeline &p) {
+        auto log = std::find_if(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "log"; });
+        if (log != p.destinations.end()) log->target = file;
+        else {
+            adif::sync::Destination d;
+            d.kind = "log", d.target = file;
+            p.destinations.insert(p.destinations.begin(), d);
+        }
+    }];
+}
+
+- (void)syncChooseLog:(NSButton *)sender {
+    NSString *chosen = nil;
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_LOG")) chosen = @(test);
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = T(@"Choose the log this pipeline's QSOs go into");
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        chosen = panel.URL.path;
+    }
+    [self syncSetLog:chosen for:sender];
+}
+
+- (void)syncUseOpenLog:(NSButton *)sender {
+    std::string open = adifhost::path();
+    if (open.empty()) {
+        _syncState.stringValue = T(@"Save this document as an .adi file first.");
+        return;
+    }
+    [self syncSetLog:ADIFString(open) for:sender];
+}
+
+- (void)syncLogbookChosen:(NSPopUpButton *)sender {
+    NSInteger book = sender.selectedTag;
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        p.destinations.erase(std::remove_if(p.destinations.begin(), p.destinations.end(), [](const adif::sync::Destination &d) { return d.kind == "logbook"; }),
+                             p.destinations.end());
+        if (book > 0) {
+            adif::sync::Destination d;
+            d.kind = "logbook", d.target = std::to_string((long long)book);
+            p.destinations.push_back(d);
+        }
+    }];
+}
+
+// An online logbook's destination, made when first needed (off, at its service's own timing), then changed.
+- (void)syncAccount:(NSControl *)sender change:(void (^)(adif::sync::Destination &d))change {
+    std::string acct = idPart(sender, 4);
+    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+        auto it = std::find_if(p.destinations.begin(), p.destinations.end(), [&](const adif::sync::Destination &d) { return d.kind == "account" && d.target == acct; });
+        if (it == p.destinations.end()) {
+            adif::sync::Destination d;
+            d.kind = "account", d.target = acct, d.on = false;
+            d.schedule.timing = adif::sync::limitsFor(acct).defaultTiming;
+            p.destinations.push_back(d);
+            it = p.destinations.end() - 1;
+        }
+        change(*it);
+    }];
+}
+
+- (void)syncAccountToggled:(NSSwitch *)sender {
+    BOOL on = sender.state == NSControlStateValueOn;
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.on = on; }];
+}
+
+- (void)syncTimingChosen:(NSPopUpButton *)sender {
+    adif::sync::Timing t = (adif::sync::Timing)sender.selectedTag;
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.schedule.timing = t; }];
+}
+
+- (void)syncHoldChanged:(NSTextField *)sender {
+    int minutes = std::max(0, sender.intValue);
+    [self syncAccount:sender change:^(adif::sync::Destination &d) { d.schedule.holdMinutes = minutes; }];
+}
+
+- (void)syncSendNow:(NSButton *)sender {
+    std::string pid = syncIdOf(sender);
+    for (const syncengine::Status &st : syncengine::status())
+        if (st.pipeline == pid && st.state == syncengine::State::Stopped) syncengine::retry(pid, st.account);
+    syncengine::sendNow(pid, "");
+    [self fillSyncStatus];
+}
+
+- (void)syncRemove:(NSButton *)sender {
+    std::string pid = syncIdOf(sender);
+    std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
+    auto it = std::find_if(list.begin(), list.end(), [&](const adif::sync::Pipeline &p) { return p.id == pid; });
+    if (it == list.end()) return;
+    long long waiting = 0;
+    for (const syncengine::Status &st : syncengine::status())
+        if (st.pipeline == pid) waiting += st.waiting;
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = TF(@"Remove the pipeline {name}?", @{@"name" : ADIFString(syncengine::pipelineName(*it))});
+        alert.informativeText = waiting ? TP(@"{n} QSO waits to be sent: it won't be. The QSOs stay in the log.",
+                                             @"{n} QSOs wait to be sent: they won't be. The QSOs stay in the log.", waiting)
+                                        : T(@"The QSOs it took in stay in the log.");
+        [alert addButtonWithTitle:T(@"Remove")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        alert.buttons[0].hasDestructiveAction = YES;
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    list.erase(it);
+    syncengine::setPipelines(list);
+    [self rebuildSyncCards];
+    [self fillSyncStatus];
+}
+
+@end

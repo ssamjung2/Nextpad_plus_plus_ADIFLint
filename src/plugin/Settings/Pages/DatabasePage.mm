@@ -1,0 +1,356 @@
+// Settings' Database page: local logbooks, recorded spots and backups.
+#import "Settings/SettingsInternal.h"
+
+#import "Theme.h"
+#import "L10n.h"
+
+#import "LocalDB.h"
+
+#include "PluginHost.h"
+
+#import "ToolWindow.h"
+
+using namespace settingsinternal;
+
+@implementation ADIFSettingsPanel (DatabasePage)
+
+// ── Database: local logbooks (a card each), recorded spots and backups ──
+
+- (NSStackView *)databaseSection {
+    NSView *help = explained(@"ADIF Lint's own database, on this Mac: local logbooks, the spots it records, and backups of them. A local "
+                             @"logbook keeps each QSO once, and Sync can send QSOs to it as it does to a log file.",
+                             @"One SQLite file, ADIFLint.sqlite in the plugin's settings folder. A QSO is the same one when its call, date, "
+                             @"minute, band and mode are: added again, it is left as it was. A logbook can be exported as an ADIF file at "
+                             @"any time. A backup is a copy of the whole file; Restore puts one back, saving the database as it was first.");
+    help.identifier = @"settings.database.help";
+    _dbBookCards = [NSMutableDictionary dictionary];
+    _dbBookNames = [NSMutableDictionary dictionary];
+    _dbBooks = cardList(@"settings.db.books");
+    _dbAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(dbAddLogbook:)];
+    _dbAdd.identifier = @"settings.database.add";
+    _dbProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _dbProblem.identifier = @"settings.database.problem";
+    NSStackView *books = sectionGroup(N(@"Local Logbooks"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
+
+    // Recorded Spots: on or off, how long they are kept, how many there are.
+    _dbSpotsSwitch = [self toggleWithAction:@selector(dbSpotsToggled:)];
+    _dbSpotsSwitch.identifier = @"settings.db.spots.switch";
+    _dbKeep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    _dbKeep.identifier = @"settings.db.spots.keep";
+    for (NSNumber *days in @[ @1, @7, @30, @90, @365, @0 ]) {
+        int d = days.intValue;
+        [_dbKeep addItemWithTitle:d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : days})];
+        _dbKeep.lastItem.representedObject = days;
+    }
+    _dbKeep.target = self;
+    _dbKeep.action = @selector(dbKeepChosen:);
+    NSButton *clear = [NSButton buttonWithTitle:T(@"Clear Recorded Spots") target:self action:@selector(dbClearSpots:)];
+    clear.identifier = @"settings.db.spots.clear";
+    _dbSpotsCard = [[ADIFSourceCard alloc] initWithKey:@"db.spots" title:T(@"Recorded Spots") subtitle:@"" symbol:@"dot.radiowaves.left.and.right"
+        toggle:_dbSpotsSwitch pills:@[]
+        about:T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's decodes), kept for your "
+                @"own analysis while this is on.")
+        details:T(@"Recorded while the Map shows spots, at most every 10 seconds, each spot once; the ones older than the time chosen go each hour.")
+        body:@[ field(colon(T(@"Keep them")), _dbKeep), clear ] owner:self];
+
+    // Backup & Restore.
+    _dbAutoBackup = [self toggleWithAction:@selector(dbAutoBackupToggled:)];
+    _dbAutoBackup.identifier = @"settings.db.backup.switch";
+    NSButton *backup = [NSButton buttonWithTitle:T(@"Back Up Now...") target:self action:@selector(dbBackUp:)];
+    backup.identifier = @"settings.db.backup.now";
+    NSButton *restore = [NSButton buttonWithTitle:T(@"Restore...") target:self action:@selector(dbRestore:)];
+    restore.identifier = @"settings.db.backup.restore";
+    NSButton *show = [NSButton buttonWithTitle:T(@"Show in Finder") target:self action:@selector(dbShowInFinder:)];
+    show.identifier = @"settings.db.backup.show";
+    NSButton *check = [NSButton buttonWithTitle:T(@"Check and Compact") target:self action:@selector(dbCheck:)];
+    check.identifier = @"settings.db.backup.check";
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[ backup, restore, show, check ]];
+    buttons.spacing = 8;
+    _dbBackupCard = [[ADIFSourceCard alloc] initWithKey:@"db.backup" title:T(@"Backup & Restore") subtitle:@"" symbol:@"externaldrive"
+        toggle:_dbAutoBackup pills:@[]
+        about:T(@"A backup is a copy of the whole database. Its switch backs it up each day by itself, keeping the newest seven in the Backups "
+                @"folder beside it.")
+        details:T(@"Back Up Now saves a copy where you choose. Restore puts a backup back, after saving the database as it is now among the "
+                  @"backups, so a restore can itself be undone. Check and Compact checks the file's integrity and frees unused space.")
+        body:@[ buttons ] owner:self];
+    _dbFile = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _dbFile.identifier = @"settings.database.file";
+    _dbCards = cardList(@"settings.db.cards");
+    for (ADIFSourceCard *c in @[ _dbSpotsCard, _dbBackupCard ]) {
+        [_dbCards addArrangedSubview:c];
+        [c.widthAnchor constraintEqualToAnchor:_dbCards.widthAnchor].active = YES;
+    }
+    _dbDataGroup = sectionGroup(N(@"Spots and Backups"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
+    if (!_dbObserver) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        _dbObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFDatabaseChangedNotification object:nil queue:nil
+                                                                    usingBlock:^(NSNotification *) { [weakSelf fillDatabase]; }];
+    }
+    [self fillDatabase];
+    return books;
+}
+
+static NSString *byteText(long long bytes) {
+    return [NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleFile];
+}
+
+// The logbooks' cards afresh (an open one stays open), the spots' and backups' lines.
+- (void)fillDatabase {
+    std::vector<adif::db::Logbook> books;
+    long long spots = 0, oldest = 0, bytes = 0;
+    bool open = false;
+    localdb::with([&](adif::db::Database &d) {
+        open = d.isOpen();
+        if (!open) return;
+        books = d.logbooks();
+        spots = d.spotCount();
+        oldest = d.oldestSpot();
+        bytes = d.fileBytes();
+    });
+    std::string problem = open ? std::string() : localdb::problem();
+    _dbProblem.stringValue = problem.empty() ? @"" : TF(@"The database couldn't be opened: {why}", @{@"why" : ADIFString(problem)});
+    _dbProblem.hidden = problem.empty();
+    _dbAdd.enabled = open;
+    NSMutableSet<NSString *> *wasOpen = [NSMutableSet set];
+    for (NSString *k in _dbBookCards)
+        if (_dbBookCards[k].expanded) [wasOpen addObject:k];
+    for (NSView *v in [_dbBooks.arrangedSubviews copy]) [v removeFromSuperview];
+    [_dbBookCards removeAllObjects];
+    [_dbBookNames removeAllObjects];
+    if (books.empty()) {
+        NSTextField *none = wrapping(@"No logbooks yet: Add... makes one.", NSFont.smallSystemFontSize, theme::faint());
+        none.identifier = @"settings.database.none";
+        [_dbBooks addArrangedSubview:none];
+        [none.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
+    }
+    for (const adif::db::Logbook &b : books) {
+        NSString *idStr = [NSString stringWithFormat:@"%lld", b.id], *key = [@"db.book." stringByAppendingString:idStr];
+        NSString *prefix = [@"settings.db.book." stringByAppendingString:idStr];
+        NSTextField *name = [NSTextField textFieldWithString:ADIFString(b.name)];
+        name.identifier = [prefix stringByAppendingString:@".name"];
+        _dbBookNames[idStr] = name;
+        auto button = ^(NSString *title, SEL action, NSString *suffix) {
+            NSButton *btn = [NSButton buttonWithTitle:T(title) target:self action:action];
+            btn.identifier = [prefix stringByAppendingString:suffix];
+            return btn;
+        };
+        NSStackView *row = [NSStackView stackViewWithViews:@[ button(@"Rename", @selector(dbRename:), @".rename"),
+                                                              button(@"Export as ADIF...", @selector(dbExport:), @".export"),
+                                                              button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]];
+        row.spacing = 8;
+        NSStackView *danger = [NSStackView stackViewWithViews:@[]];
+        [danger addView:button(@"Delete...", @selector(dbDelete:), @".delete") inGravity:NSStackViewGravityTrailing];
+        std::string when = b.lastQso.size() == 8 ? b.lastQso.substr(0, 4) + "-" + b.lastQso.substr(4, 2) + "-" + b.lastQso.substr(6, 2) : "";
+        // Its count is in its pill; the line under its name says when it was last added to, and whose it is.
+        NSString *subtitle = [(when.empty() ? T(@"No QSOs yet") : TF(@"Last QSO {date}", @{@"date" : ADIFString(when)}))
+            stringByAppendingString:b.callsign.empty() ? @"" : ADIFString(" · " + b.callsign)];
+        ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(b.name) subtitle:subtitle symbol:@"book.closed" toggle:nil
+            pills:@[] about:TF(@"Made {date}. Sync can keep QSOs here as it does in a log file.", @{@"date" : ADIFString(b.created.substr(0, 10))})
+            details:nil body:@[ field(colon(T(@"Name")), name), row, danger ] owner:self];
+        card.statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
+        _dbBookCards[key] = card;
+        [_dbBooks addArrangedSubview:card];
+        [card.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
+        if ([wasOpen containsObject:key]) [card setExpanded:YES];
+    }
+    // Recorded Spots.
+    BOOL record = localdb::recordSpots();
+    _dbSpotsSwitch.state = record ? NSControlStateValueOn : NSControlStateValueOff;
+    NSInteger keepAt = [_dbKeep indexOfItemWithRepresentedObject:@(localdb::keepDays())];
+    [_dbKeep selectItemAtIndex:keepAt < 0 ? 2 : keepAt];
+    NSString *spotsLine = !spots ? T(@"None recorded yet.")
+                                 : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
+                                                            @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
+                                                                                                     dateStyle:NSDateFormatterMediumStyle
+                                                                                                     timeStyle:NSDateFormatterNoStyle]});
+    _dbSpotsCard.statePill.stringValue = record ? T(@"Recording") : T(@"Off");
+    _dbSpotsCard.statePill.positive = record;
+    _dbSpotsCard.statusLine.stringValue = spotsLine;
+    // Backup & Restore.
+    BOOL autoOn = localdb::autoBackup();
+    _dbAutoBackup.state = autoOn ? NSControlStateValueOn : NSControlStateValueOff;
+    std::string last = localdb::lastBackup();
+    _dbBackupCard.statePill.stringValue = autoOn ? T(@"Daily") : T(@"Off");
+    _dbBackupCard.statePill.positive = autoOn;
+    _dbBackupCard.statusLine.stringValue = last.empty() ? T(@"Not backed up yet.") : TF(@"Last backed up {when}.", @{@"when" : ADIFString(last)});
+    _dbFile.stringValue = open ? TF(@"{file}, {size}", @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
+                               : @"";
+    [self summarize];
+}
+
+// The logbook a card's control belongs to ("settings.db.book.3.export" -> 3).
+static long long dbBookOf(NSView *v) {
+    NSArray<NSString *> *parts = [v.identifier componentsSeparatedByString:@"."];
+    return parts.count >= 5 ? parts[3].longLongValue : 0;
+}
+
+- (void)dbAddLogbook:(id)sender {
+    // A new logbook, named so it is unique; its card opens with its name to change.
+    long long id_ = -1;
+    std::string error;
+    std::string call = adifhost::setting("stationCall"), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
+    localdb::with([&](adif::db::Database &d) {
+        for (int n = 1; n < 100 && id_ < 0; ++n)
+            id_ = d.createLogbook(n == 1 ? tr("New Logbook") : trf("New Logbook {n}", {{"n", std::to_string(n)}}), call, now, &error);
+    });
+    [self fillDatabase];
+    ADIFSourceCard *card = _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]];
+    [card setExpanded:YES];
+    [card scrollRectToVisible:card.bounds];
+    NSTextField *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]];
+    if (name) [self.view.window makeFirstResponder:name];
+}
+
+- (void)dbRename:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSTextField *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]];
+    std::string error;
+    bool ok = false;
+    std::string newName = ADIFStd(name.stringValue);
+    localdb::with([&](adif::db::Database &d) { ok = d.renameLogbook(id_, newName, &error); });
+    if (!ok) _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue = ADIFString(error);
+    else [self fillDatabase];
+}
+
+- (void)dbExport:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"Logbook";
+    NSString *suggested = [name stringByAppendingPathExtension:@"adi"];
+    std::string path;
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
+    else {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = suggested;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    std::string text;
+    std::string now = adifhost::utcNow("%Y%m%d %H%M%S");
+    localdb::with([&](adif::db::Database &d) { text = d.exportAdif(id_, ADIFLINT_VERSION, now); });
+    NSError *error = nil;
+    BOOL ok = [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error];
+    _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
+        ok ? TF(@"Exported to {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : (error.localizedDescription ?: T(@"Not exported."));
+}
+
+- (void)dbAddOpenLog:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    std::vector<adif::FieldList> records;
+    try {
+        NppHandle h = adifhost::scintilla();
+        const adif::LintResult &r = adifhost::lint(h);
+        for (const adif::Record &rec : adif::records(adifhost::text(h), r.model)) records.push_back(rec.fields);
+    } catch (...) {
+    }
+    adif::db::AddResult added;
+    std::string error;
+    std::string source = adifhost::documentName(), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
+    localdb::with([&](adif::db::Database &d) { added = d.addQsos(id_, records, source, now, &error); });
+    [self fillDatabase];
+    _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
+        !error.empty() ? ADIFString(error)
+                       : TF(@"{added} from {log}; {again} it had already.", @{@"added" : ADIFString(adifhost::plural(added.added, "QSO")),
+                                                                              @"log" : ADIFString(source), @"again" : @(added.duplicates)});
+}
+
+- (void)dbDelete:(NSButton *)sender {
+    long long id_ = dbBookOf(sender);
+    NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"";
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = TF(@"Delete the logbook {name}?", @{@"name" : name});
+        alert.informativeText = T(@"Its QSOs go with it. Export it as ADIF first if you want to keep them; a backup also has it.");
+        [alert addButtonWithTitle:T(@"Delete")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        alert.buttons[0].hasDestructiveAction = YES;
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    std::string error;
+    localdb::with([&](adif::db::Database &d) { d.deleteLogbook(id_, &error); });
+    [self fillDatabase];
+}
+
+- (void)dbSpotsToggled:(NSSwitch *)sender {
+    localdb::setRecordSpots(sender.state == NSControlStateValueOn);
+}
+
+- (void)dbKeepChosen:(NSPopUpButton *)sender {
+    localdb::setKeepDays(((NSNumber *)sender.selectedItem.representedObject).intValue);
+    [self fillDatabase];
+}
+
+- (void)dbClearSpots:(id)sender {
+    localdb::with([](adif::db::Database &d) { d.clearSpots(); });
+    [self fillDatabase];
+}
+
+- (void)dbAutoBackupToggled:(NSSwitch *)sender {
+    localdb::setAutoBackup(sender.state == NSControlStateValueOn);
+}
+
+- (void)dbBackUp:(id)sender {
+    NSString *suggested = ADIFString("ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite");
+    std::string path;
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
+    else {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = suggested;
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    std::string error;
+    bool ok = localdb::backupTo(path, &error);
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? TF(@"Backed up to {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                              : TF(@"Not backed up: {why}", @{@"why" : ADIFString(error)});
+}
+
+- (void)dbRestore:(id)sender {
+    std::string path;
+    if (const char *file = getenv("ADIFLINT_TEST_OPEN_FILE")) path = file;
+    else {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.canChooseDirectories = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:ADIFString(localdb::backupFolder())];
+        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
+        path = ADIFStd(panel.URL.path);
+    }
+    adif::db::BackupInfo info;
+    std::string error;
+    if (!adif::db::Database::readBackup(path, &info, &error)) {
+        _dbBackupCard.statusLine.stringValue = TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
+        return;
+    }
+    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = T(@"Restore this backup?");
+        alert.informativeText = TF(@"It has {books}, {qsos} and {spots}{when}. Everything in the database now is replaced; it is saved among the "
+                                   @"backups first.",
+                                   @{@"books" : ADIFString(adifhost::plural((size_t)info.logbooks, "logbook")),
+                                     @"qsos" : ADIFString(adifhost::plural((size_t)info.qsos, "QSO")),
+                                     @"spots" : ADIFString(adifhost::plural((size_t)info.spots, "spot")),
+                                     @"when" : info.created.empty() ? @"" : TF(@", from {when}", @{@"when" : ADIFString(info.created)})});
+        [alert addButtonWithTitle:T(@"Restore")];
+        [alert addButtonWithTitle:T(@"Cancel")];
+        if ([alert runModal] != NSAlertFirstButtonReturn) return;
+    }
+    bool ok = localdb::restoreFrom(path, &error);
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? TF(@"Restored from {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                              : TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
+}
+
+- (void)dbShowInFinder:(id)sender {
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:ADIFString(localdb::path())] ]];
+}
+
+- (void)dbCheck:(id)sender {
+    std::string problem, error;
+    bool ok = false;
+    localdb::with([&](adif::db::Database &d) { ok = d.isOpen() && d.integrityOk(&problem) && d.compact(&error); });
+    [self fillDatabase];
+    _dbBackupCard.statusLine.stringValue = ok ? T(@"The database is sound, and compacted.")
+                                              : TF(@"A problem: {why}", @{@"why" : ADIFString(problem.empty() ? error : problem)});
+}
+
+@end

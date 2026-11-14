@@ -1,7 +1,7 @@
 #import "L10n.h"
 
 #import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include <dlfcn.h>
 

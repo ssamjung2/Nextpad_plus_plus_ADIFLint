@@ -2,7 +2,7 @@
 #import "Theme.h"
 #import "Night.h"
 #import "L10n.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include <algorithm>
 #include <map>

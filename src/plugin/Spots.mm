@@ -3,7 +3,7 @@
 #import "Lookup.h"
 #import "Network.h"
 #import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #import <Network/Network.h>
 

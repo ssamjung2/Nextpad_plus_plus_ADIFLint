@@ -1,0 +1,458 @@
+// Settings' Online Accounts page, and Add Account.
+#import "Settings/SettingsInternal.h"
+
+#import "Theme.h"
+#import "L10n.h"
+
+#import "ToolWindow.h"
+
+using namespace settingsinternal;
+
+@implementation ADIFSettingsPanel (AccountsPage)
+
+// ── Accounts ──
+
+namespace settingsinternal {
+
+// An account's key in the cards' dictionary ("qrz-logbook:W1AW"), and its card's identifier.
+NSString *accountKey(const std::string &integration, NSString *label) {
+    return label.length ? [NSString stringWithFormat:@"%s:%@", integration.c_str(), label] : ADIFString(integration);
+}
+NSString *accountIdentifier(const std::string &integration, NSString *label) {
+    return label.length ? [NSString stringWithFormat:@"settings.account.%s.%@", integration.c_str(), label]
+                        : [NSString stringWithFormat:@"settings.account.%s", integration.c_str()];
+}
+
+// How each function is shown: its pill's name and symbol, and where ADIF Lint does it ({name}: the service's), unless the
+// catalog's "uses" says otherwise for a service.
+struct CapabilityLook {
+    ai::Capability capability;
+    NSString *title, *symbol, *use;
+};
+static const CapabilityLook kCapabilityLooks[] = {
+    {ai::kCallbookLookup, N(@"Lookup"), @"magnifyingglass", N(@"Look up in New QSO and Enrich Log find callsigns with it.")},
+    {ai::kLogbookUpload, N(@"Upload"), @"arrow.up.circle", N(@"Upload to {name} sends your QSOs to it.")},
+    {ai::kLogbookImport, N(@"Download"), @"arrow.down.circle", N(@"Import from {name} downloads your QSOs from it.")},
+    {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"Uploads & Confirmations' Download... brings its confirmations into your log.")},
+    {ai::kAwardsStatus, N(@"Awards"), @"rosette", N(@"Your award progress, from it.")},
+    {ai::kSpotsRead, N(@"Spots"), @"dot.radiowaves.left.and.right", N(@"Its spots, on the Map and in Spots.")},
+    {ai::kSpotsPost, N(@"Spotting"), @"megaphone", N(@"Your spots, posted to it.")},
+    {ai::kMapQsos, N(@"Map"), @"map", N(@"The QSOs you log, shown on its map.")},
+    {ai::kQslSigning, N(@"Signing"), @"signature", N(@"Signs your QSOs for LoTW.")},
+};
+
+// A function missing from the table above shows its catalog name ("map.qsos"), plainly unfinished rather than mistaken
+// for another.
+static CapabilityLook capabilityLook(ai::Capability c) {
+    for (const CapabilityLook &look : kCapabilityLooks)
+        if (look.capability == c) return look;
+    NSString *name = @(ai::capabilityName(c));
+    return {c, name, @"circle", name};
+}
+
+NSString *capabilityTitle(ai::Capability c) { return T(capabilityLook(c).title); }
+
+// Where ADIF Lint does it with this service.
+NSString *capabilityUse(const Integration &in, ai::Capability c) {
+    std::string note = in.use(c);
+    return note.empty() ? TF(capabilityLook(c).use, @{@"name" : T(ADIFString(in.name))}) : T(ADIFString(note));
+}
+
+ADIFCapabilityPill *capabilityPill(const Integration &in, ai::Capability c) {
+    ADIFCapabilityPill *pill = [ADIFCapabilityPill pillWithTitle:capabilityTitle(c) symbol:capabilityLook(c).symbol];
+    pill.capability = c;
+    pill.toolTip = capabilityUse(in, c);
+    pill.identifier = [@"account.capability." stringByAppendingString:@(ai::capabilityName(c))];
+    return pill;
+}
+
+// Add Account's groups of services, in their order.
+static const char *const kCategoryOrder[] = {"callbook", "logbook", "qsl", "activity", "display", "signing"};
+static NSString *categoryTitle(const std::string &category) {
+    if (category == "callbook") return T(@"Callsign Lookup");
+    if (category == "logbook") return T(@"Logbooks");
+    if (category == "qsl") return T(@"QSL Services");
+    if (category == "activity") return T(@"Activity Programs");
+    if (category == "display") return T(@"Station Displays");
+    if (category == "signing") return T(@"Signing");
+    return ADIFString(category);
+}
+
+// Test Sign-In: the catalog says the service has one, and its provider can run it.
+BOOL canTest(const Integration &in) {
+    const integrations::Provider *p = integrations::provider(in.provider);
+    return in.canTest && p && p->test;
+}
+
+// The accounts set up for one integration, in order.
+std::vector<ai::Account> accountsOf(const Integration &in) {
+    std::vector<ai::Account> out;
+    for (const ai::Account &a : integrations::listed(in.scope))
+        if (a.integration == in.id) out.push_back(a);
+    return out;
+}
+
+// The account Look up uses ("qrz-xml:"), or "": to tell when a change moved it.
+std::string lookupKey() {
+    const ai::Account *a = integrations::lookupAccount();
+    return a ? a->integration + ":" + a->label : std::string();
+}
+
+NSStackView *cardList(NSString *identifier) {
+    NSStackView *list = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    list.orientation = NSUserInterfaceLayoutOrientationVertical;
+    list.alignment = NSLayoutAttributeLeading;
+    list.spacing = 10;
+    list.detachesHiddenViews = YES;
+    list.wantsLayer = YES;  // the cards move aside, animated, while one is dragged
+    list.identifier = identifier;
+    return list;
+}
+
+}  // namespace settingsinternal
+
+// The Accounts section: a card for each account set up, in order, and Add beside its heading to set one up.
+- (NSStackView *)accountsSection {
+    _accountList = cardList(@"settings.accounts.list");
+    _accountEmpty = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _accountEmpty.identifier = @"settings.accounts.none";
+    _accountProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _accountProblem.identifier = @"settings.accounts.problem";
+    _addAccount = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddAccount:)];
+    _addAccount.identifier = @"settings.accounts.add";
+    NSView *help = explained(@"Each account signs ADIF Lint in to an online service. Drag the accounts into the order you want: Look up uses the "
+                             @"first callbook account that is on.",
+                             @"Open an account to change its credentials. Switch an account off to keep its credentials without using it. "
+                             @"Drag a card by its heading to move it, or Control-click its heading to move it a step at a time. The list is "
+                             @"kept in ADIFLint-integrations.json beside ADIFLint.ini; the credentials are in your Keychain.");
+    return sectionGroup(N(@"Configured Accounts"), @"key", @[ help, _accountProblem, _accountEmpty, _accountList ], @"settings.accounts", NO,
+                        _addAccount);
+}
+
+// ── Add Account: the services that can be set up, as cards; a click opens the chosen one's credentials ──
+
+- (void)showAddAccount:(id)sender {
+    [self beginAddSheetScope:Scope::Account direct:nullptr];
+}
+
+- (BOOL)addSheetIsDirect {
+    return _addDirect;
+}
+
+// The sheet, over Settings. `direct`: straight to that service's credentials (Settings opened for a service with no
+// account yet), where Back closes it.
+- (void)beginAddSheetScope:(Scope)scope direct:(const Integration *)direct {
+    if (_addSheet) {
+        [_addSheet makeKeyAndOrderFront:nil];
+        return;
+    }
+    [self openGroup:@"settings.accounts"];
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 580, 560)
+                                                  styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered
+                                                      defer:NO];
+    sheet.title = T(@"Add Account");
+    sheet.identifier = @"settings.accounts.add.window";
+    sheet.releasedWhenClosed = NO;
+    _addSheet = sheet;
+    _addDirect = direct != nullptr;
+    _addCards = [NSMutableArray array];
+    _addHeadings = [NSMutableArray array];
+    NSView *content = sheet.contentView;
+    _addChooser = [self addChooserView:scope];
+    _addForm = [self addFormView];
+    for (NSView *v in @[ _addChooser, _addForm ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [content addSubview:v];
+        [NSLayoutConstraint activateConstraints:@[
+            [v.topAnchor constraintEqualToAnchor:content.topAnchor], [v.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+            [v.leadingAnchor constraintEqualToAnchor:content.leadingAnchor], [v.trailingAnchor constraintEqualToAnchor:content.trailingAnchor]
+        ]];
+    }
+    _addForm.hidden = YES;
+    if (direct) [self showAddForm:direct];
+    theme::host(sheet);
+    NSWindow *parent = self.view.window;
+    if (parent) {
+        __weak ADIFSettingsPanel *weakSelf = self;
+        [parent beginSheet:sheet completionHandler:^(NSModalResponse) { [weakSelf addSheetEnded:sheet]; }];
+    } else {
+        [sheet center];
+        [sheet makeKeyAndOrderFront:nil];
+    }
+    if (!direct) [sheet makeFirstResponder:_addSearch];
+}
+
+// The first step: a search field and the services, grouped (Callsign Lookup, Logbooks, QSL Services, Signing).
+- (NSView *)addChooserView:(Scope)scope {
+    NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
+    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    NSTextField *intro = wrapping(@"Choose a service to sign ADIF Lint in to. A new account goes to the end of the list: drag it up for Look up to use it first.",
+                                  NSFont.smallSystemFontSize, theme::faint());
+    _addSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+    _addSearch.placeholderString = T(@"Search services");
+    _addSearch.identifier = @"settings.accounts.add.search";
+    _addSearch.target = self;
+    _addSearch.action = @selector(addSearchChanged:);
+    _addSearch.sendsSearchStringImmediately = YES;
+
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    scroll.borderType = NSNoBorder;
+    ADIFSettingsDocument *document = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
+    document.translatesAutoresizingMaskIntoConstraints = NO;
+    _addChoices = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _addChoices.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _addChoices.alignment = NSLayoutAttributeLeading;
+    _addChoices.spacing = 8;
+    _addChoices.detachesHiddenViews = YES;
+    _addChoices.translatesAutoresizingMaskIntoConstraints = NO;
+    _addChoices.identifier = @"settings.accounts.add.list";
+    [document addSubview:_addChoices];
+    scroll.documentView = document;  // in the scroll view first: the constraints below join it to the clip view
+    NSClipView *clip = scroll.contentView;
+    [NSLayoutConstraint activateConstraints:@[
+        [document.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor], [document.topAnchor constraintEqualToAnchor:clip.topAnchor],
+        [document.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
+        [_addChoices.topAnchor constraintEqualToAnchor:document.topAnchor constant:4],
+        [_addChoices.leadingAnchor constraintEqualToAnchor:document.leadingAnchor constant:4],
+        [_addChoices.trailingAnchor constraintEqualToAnchor:document.trailingAnchor constant:-4],
+        [document.bottomAnchor constraintEqualToAnchor:_addChoices.bottomAnchor constant:4],
+    ]];
+    [self fillAddChoices:scope];
+
+    NSButton *cancel = [NSButton buttonWithTitle:T(@"Cancel") target:self action:@selector(closeAddSheet:)];
+    cancel.keyEquivalent = @"\e";
+    cancel.identifier = @"settings.accounts.add.cancel";
+    for (NSView *v in @[ title, intro, _addSearch, scroll, cancel ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [view addSubview:v];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:view.topAnchor constant:20],
+        [title.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:22],
+        [intro.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:4],
+        [intro.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [intro.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-22],
+        [_addSearch.topAnchor constraintEqualToAnchor:intro.bottomAnchor constant:12],
+        [_addSearch.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:20],
+        [_addSearch.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-20],
+        [scroll.topAnchor constraintEqualToAnchor:_addSearch.bottomAnchor constant:10],
+        [scroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:16],
+        [scroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-16],
+        [scroll.bottomAnchor constraintEqualToAnchor:cancel.topAnchor constant:-12],
+        [cancel.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-20],
+        [cancel.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-16],
+    ]];
+    return view;
+}
+
+// The services that can be set up: those with no account yet, and those with one account for each
+// logbook (QRZ.com Logbook, LoTW), which can always have another.
+- (void)fillAddChoices:(Scope)scope {
+    std::vector<const Integration *> services = integrations::supportedIntegrations(scope);
+    NSView *lastInGroup = nil;
+    for (const char *category : kCategoryOrder) {
+        NSTextField *heading = nil;
+        for (const Integration *in : services) {
+            if (in->category != category) continue;
+            std::vector<ai::Account> have = accountsOf(*in);
+            if (!have.empty() && !in->manyAccounts()) continue;
+            if (!heading) {
+                heading = [NSTextField labelWithString:categoryTitle(category)];
+                heading.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
+                heading.textColor = theme::faint();
+                heading.identifier = [@"settings.accounts.add.group." stringByAppendingString:@(category)];
+                if (lastInGroup) [_addChoices setCustomSpacing:16 afterView:lastInGroup];
+                [_addChoices addArrangedSubview:heading];
+                [_addHeadings addObject:heading];
+            }
+            ADIFChoiceCard *card = [self choiceCardFor:*in have:have.size()];
+            card.heading = heading;
+            [_addChoices addArrangedSubview:card];
+            [card.widthAnchor constraintEqualToAnchor:_addChoices.widthAnchor].active = YES;
+            [_addCards addObject:card];
+            lastInGroup = card;
+        }
+    }
+    _addNone = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _addNone.identifier = @"settings.accounts.add.none";
+    [_addChoices addArrangedSubview:_addNone];
+    [_addNone.widthAnchor constraintEqualToAnchor:_addChoices.widthAnchor].active = YES;
+    _addNone.stringValue = _addCards.count ? @"" : T(@"Every service is set up.");
+    _addNone.hidden = _addCards.count > 0;
+}
+
+// A service's card: its logo (a symbol for now), name and line, what it can do, and a chevron.
+- (ADIFChoiceCard *)choiceCardFor:(const Integration &)in have:(size_t)have {
+    ADIFChoiceCard *card = [[ADIFChoiceCard alloc] initWithFrame:NSZeroRect];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.identifier = [@"accounts.add." stringByAppendingString:ADIFString(in.id)];
+    NSString *name = T(ADIFString(in.name)), *purpose = T(ADIFString(in.purpose));
+    NSImageView *icon = [NSImageView imageViewWithImage:settingsGlyph(ADIFString(in.symbol), NSColor.labelColor, 20)];
+    [icon.widthAnchor constraintEqualToConstant:28].active = YES;
+    NSTextField *title = [NSTextField labelWithString:name];
+    title.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+    NSTextField *line = [NSTextField wrappingLabelWithString:purpose];
+    line.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    line.textColor = theme::faint();
+    [line setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *tags = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    tags.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    tags.spacing = 5;
+    NSMutableArray<NSString *> *tagNames = [NSMutableArray array];
+    uint32_t caps = integrations::capabilities(in);
+    for (ai::Capability c : ai::kCapabilities) {
+        if (!(caps & c)) continue;
+        ADIFCapabilityPill *tag = capabilityPill(in, c);
+        [tags addArrangedSubview:tag];
+        [tagNames addObject:tag.title];
+    }
+    if (!tags.arrangedSubviews.count) {
+        NSTextField *none = [NSTextField labelWithString:T(@"Sign-in only in this version of ADIF Lint")];
+        none.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+        none.textColor = theme::faint();
+        [tags addArrangedSubview:none];
+    }
+    NSMutableArray<NSView *> *lines = [NSMutableArray arrayWithObjects:title, line, tags, nil];
+    NSMutableArray<NSString *> *notes = [NSMutableArray array];
+    if (in.manyAccounts() && have) [notes addObject:TP(@"{n} logbook is set up: this adds another.", @"{n} logbooks are set up: this adds another.", (long long)have)];
+    if (const Integration *with = in.companionOf.empty() ? nullptr : integrations::find(in.companionOf))
+        [notes addObject:TF(@"Works with your {name} account.", @{@"name" : T(ADIFString(with->name))})];
+    if (notes.count) {
+        NSTextField *note = [NSTextField wrappingLabelWithString:[notes componentsJoinedByString:@" "]];
+        note.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+        note.textColor = theme::faint();
+        [note setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [lines addObject:note];
+    }
+    NSStackView *text = [NSStackView stackViewWithViews:lines];
+    text.orientation = NSUserInterfaceLayoutOrientationVertical;
+    text.alignment = NSLayoutAttributeLeading;
+    text.spacing = 3;
+    [text setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSImageView *chevron = [NSImageView imageViewWithImage:settingsGlyph(@"chevron.right", theme::faint(), 12)];
+    [chevron setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *row = [NSStackView stackViewWithViews:@[ icon, text, chevron ]];
+    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row.alignment = NSLayoutAttributeCenterY;
+    row.spacing = 12;
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:row];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.topAnchor constraintEqualToAnchor:card.topAnchor constant:12], [row.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+        [row.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
+        [row.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14]
+    ]];
+    card.searchText = [@[ name, purpose, [tagNames componentsJoinedByString:@" "], ADIFString(in.id) ] componentsJoinedByString:@" "];
+    card.accessibilityLabel = name;
+    card.accessibilityHelp = purpose;
+    card.toolTip = T(ADIFString(in.help));
+    const Integration *chosen = &in;  // the catalog's entries last as long as the plugin
+    __weak ADIFSettingsPanel *weakSelf = self;
+    card.onPress = ^{ [weakSelf showAddForm:chosen]; };
+    return card;
+}
+
+- (void)addSearchChanged:(id)sender {
+    NSString *query = [_addSearch.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    NSUInteger shown = 0;
+    for (ADIFChoiceCard *card in _addCards) {
+        BOOL hit = !query.length || [card.searchText rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound;
+        card.hidden = !hit;
+        shown += hit;
+    }
+    for (NSView *heading in _addHeadings) {
+        BOOL any = NO;
+        for (ADIFChoiceCard *card in _addCards) any |= card.heading == heading && !card.hidden;
+        heading.hidden = !any;
+    }
+    _addNone.stringValue = shown ? @"" : _addCards.count ? T(@"No service matches.") : T(@"Every service is set up.");
+    _addNone.hidden = shown > 0;
+}
+
+// The second step: the chosen service's credentials, in the same card an account has in the list.
+- (NSView *)addFormView {
+    NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
+    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    _addFormStack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _addFormStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _addFormStack.alignment = NSLayoutAttributeLeading;
+    _addFormStack.identifier = @"settings.accounts.add.form";
+    for (NSView *v in @[ title, _addFormStack ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [view addSubview:v];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:view.topAnchor constant:20],
+        [title.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:22],
+        [_addFormStack.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:14],
+        [_addFormStack.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:20],
+        [_addFormStack.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-20],
+    ]];
+    NSLayoutConstraint *bottom = [_addFormStack.bottomAnchor constraintLessThanOrEqualToAnchor:view.bottomAnchor constant:-16];
+    bottom.priority = NSLayoutPriorityDefaultHigh;  // a card grown by a failure line overflows rather than breaks the layout
+    bottom.active = YES;
+    return view;
+}
+
+- (void)showAddForm:(const Integration *)in {
+    if (!_addSheet || !in) return;
+    for (NSView *v in [_addFormStack.arrangedSubviews copy]) {
+        [_addFormStack removeArrangedSubview:v];
+        [v removeFromSuperview];
+    }
+    ADIFAccountCard *card = [[ADIFAccountCard alloc] initWithIntegration:in label:@"" isNew:YES inSheet:YES owner:self];
+    card.identifier = [accountIdentifier(in->id, nil) stringByAppendingString:@".new"];
+    _pendingAccount = card;
+    [_addFormStack addArrangedSubview:card];
+    [card.widthAnchor constraintEqualToAnchor:_addFormStack.widthAnchor].active = YES;
+    _addChooser.hidden = YES;
+    _addForm.hidden = NO;
+    [card refreshFromStore];
+    [_addForm layoutSubtreeIfNeeded];
+    [self fitAddSheet:_addForm.fittingSize.height + 40];  // room for a failure line under the fields
+    [card focusFirstField];
+}
+
+// The sheet's height (its width stays), keeping its top edge where it is.
+- (void)fitAddSheet:(CGFloat)height {
+    NSWindow *sheet = _addSheet;
+    if (!sheet) return;
+    NSRect content = [sheet contentRectForFrameRect:sheet.frame];
+    CGFloat want = MAX(260, height);
+    if (fabs(NSHeight(content) - want) < 1) return;
+    content.origin.y += NSHeight(content) - want;
+    content.size.height = want;
+    [sheet setFrame:[sheet frameRectForContentRect:content] display:YES animate:sheet.visible];
+}
+
+- (void)closeAddSheet:(id)sender {
+    NSWindow *sheet = _addSheet;
+    if (!sheet) return;
+    if (sheet.sheetParent) {
+        [sheet.sheetParent endSheet:sheet returnCode:NSModalResponseCancel];
+    } else {
+        [sheet orderOut:nil];
+        [self addSheetEnded:sheet];
+    }
+}
+
+- (void)addSheetEnded:(NSWindow *)sheet {
+    if (_addSheet != sheet) return;
+    _addSheet = nil;
+    _addChooser = _addForm = nil;
+    _addChoices = _addFormStack = nil;
+    _addSearch = nil;
+    _addNone = nil;
+    _addCards = nil;
+    _addHeadings = nil;
+    _pendingAccount = nil;
+    _addDirect = NO;
+}
+
+@end

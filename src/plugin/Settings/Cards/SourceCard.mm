@@ -1,0 +1,211 @@
+// A spot source's card, which applications, logbooks and Sync's pipelines use too: see SettingsCards.h.
+#import "Settings/SettingsInternal.h"
+
+#import "Theme.h"
+#import "Accordion.h"
+#import "L10n.h"
+
+using namespace settingsinternal;
+
+// ── A spot source's card ──
+
+@implementation ADIFSourceCard {
+    ADIFAccountHeader *_header;
+    ADIFAccountGrip *_grip;
+    NSButton *_chevron;
+    NSStackView *_root, *_body;
+    BOOL _expanded;
+}
+
+- (instancetype)initWithKey:(NSString *)key
+                      title:(NSString *)title
+                   subtitle:(NSString *)subtitle
+                     symbol:(NSString *)symbol
+                     toggle:(NSSwitch *)toggle
+                      pills:(NSArray<ADIFCapabilityPill *> *)pills
+                      about:(NSString *)about
+                    details:(NSString *)details
+                       body:(NSArray<NSView *> *)bodyViews
+                      owner:(ADIFSettingsPanel *)owner {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _key = [key copy];
+    _toggle = toggle;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    // Its views' identifiers: an application's under settings.apps (its page), a spot source's under settings.spots.
+    NSString *base = [key hasPrefix:@"app."] ? @"settings.apps." : [key hasPrefix:@"db."] ? @"settings.db." : [key hasPrefix:@"sync."] ? @"settings.sync."
+                                                                                                                                  : @"settings.spots.";
+    self.identifier = [base stringByAppendingFormat:@"card.%@", key];
+    __weak ADIFSourceCard *card = self;
+    __weak ADIFSettingsPanel *panel = owner;
+
+    _grip = [[ADIFAccountGrip alloc] initWithFrame:NSZeroRect];
+    _grip.onMove = ^(NSInteger steps) { [panel moveCard:card by:steps]; };
+    _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
+    _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
+    _grip.contentTintColor = theme::faint();
+    _grip.toolTip = T(@"Drag to set the order");
+    _grip.accessibilityLabel = T(@"Drag to set the order");
+    [_grip.widthAnchor constraintEqualToConstant:12].active = YES;
+    NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
+    icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular];
+    icon.contentTintColor = theme::faint();
+    [icon.widthAnchor constraintEqualToConstant:22].active = YES;
+    NSTextField *titleLabel = [NSTextField labelWithString:title];
+    titleLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+    titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    titleLabel.identifier = @"source.title";
+    NSTextField *subtitleLabel = [NSTextField labelWithString:subtitle ?: @""];
+    subtitleLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    subtitleLabel.textColor = theme::faint();
+    subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    subtitleLabel.hidden = subtitle.length == 0;
+    NSStackView *titles = [NSStackView stackViewWithViews:@[ titleLabel, subtitleLabel ]];
+    titles.orientation = NSUserInterfaceLayoutOrientationVertical;
+    titles.alignment = NSLayoutAttributeLeading;
+    titles.spacing = 1;
+    titles.detachesHiddenViews = YES;
+    [titles setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _statePill = [ADIFStatusPill pill];
+    _statePill.identifier = [base stringByAppendingFormat:@"state.%@", key];
+    toggle.controlSize = NSControlSizeMini;  // in proportion to the heading, as an account card's switch is
+    toggle.accessibilityLabel = title;
+    _chevron = chevronButton(self, @selector(toggleExpanded:));
+    _chevron.identifier = [base stringByAppendingFormat:@"chevron.%@", key];
+
+    _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
+    _header.translatesAutoresizingMaskIntoConstraints = NO;
+    _header.grip = _grip;
+    _header.onClick = ^{ [card toggleExpanded:nil]; };
+    _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
+    _header.onDragBegin = ^(NSPoint windowPoint) {
+        ADIFSourceCard *c = card;
+        NSStackView *list = [panel listForCard:c];
+        [panel beginDragOf:c at:[list convertPoint:windowPoint fromView:nil]];
+    };
+    _header.onDragMove = ^(NSEvent *event) {
+        ADIFSourceCard *c = card;
+        NSStackView *list = [panel listForCard:c];
+        [panel dragOf:c to:[list convertPoint:event.locationInWindow fromView:nil] event:event];
+    };
+    _header.onDragEnd = ^{ [panel endDragOf:card]; };
+    NSStackView *head = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    head.translatesAutoresizingMaskIntoConstraints = NO;
+    head.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    head.alignment = NSLayoutAttributeCenterY;
+    head.spacing = 8;
+    head.detachesHiddenViews = YES;
+    [head addView:_grip inGravity:NSStackViewGravityLeading];
+    [head addView:icon inGravity:NSStackViewGravityLeading];
+    [head addView:titles inGravity:NSStackViewGravityLeading];
+    [head addView:_statePill inGravity:NSStackViewGravityTrailing];
+    if (toggle) [head addView:toggle inGravity:NSStackViewGravityTrailing];
+    [head addView:_chevron inGravity:NSStackViewGravityTrailing];
+    _grip.hidden = [key hasPrefix:@"db."] || [key hasPrefix:@"sync."];  // the database's and Sync's cards keep their own order
+    ADIFWrapRow *pillRow = [ADIFWrapRow rowWithViews:pills ?: @[]];
+    pillRow.spacing = 5;
+    pillRow.translatesAutoresizingMaskIntoConstraints = NO;
+    pillRow.identifier = [base stringByAppendingFormat:@"capabilities.%@", key];
+    [_header addSubview:head];
+    [_header addSubview:pillRow];
+    [NSLayoutConstraint activateConstraints:@[
+        [head.topAnchor constraintEqualToAnchor:_header.topAnchor], [head.leadingAnchor constraintEqualToAnchor:_header.leadingAnchor],
+        [head.trailingAnchor constraintEqualToAnchor:_header.trailingAnchor],
+        [pillRow.topAnchor constraintEqualToAnchor:head.bottomAnchor constant:6],
+        [pillRow.leadingAnchor constraintEqualToAnchor:titles.leadingAnchor],
+        [pillRow.trailingAnchor constraintEqualToAnchor:_header.trailingAnchor],
+        [pillRow.bottomAnchor constraintEqualToAnchor:_header.bottomAnchor],
+    ]];
+
+    // Opened: what it is and what it does, in plain words (the i for more), its settings, and what it is doing now.
+    NSTextField *aboutLabel = [NSTextField wrappingLabelWithString:about ?: @""];
+    aboutLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    aboutLabel.textColor = theme::faint();
+    [aboutLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSView *aboutView = details.length ? explainedLabel(aboutLabel, details) : aboutLabel;
+    _statusLine = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _statusLine.identifier = [base stringByAppendingFormat:@"status.%@", key];
+    _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _body.translatesAutoresizingMaskIntoConstraints = NO;
+    _body.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _body.alignment = NSLayoutAttributeLeading;
+    _body.spacing = 10;
+    _body.detachesHiddenViews = YES;
+    _body.identifier = [base stringByAppendingFormat:@"body.%@", key];
+    NSMutableArray<NSView *> *parts = [NSMutableArray arrayWithObject:aboutView];
+    [parts addObjectsFromArray:bodyViews ?: @[]];
+    [parts addObject:_statusLine];
+    for (NSView *part in parts) {
+        // A push button keeps its own size; the rest fill the card.
+        bool push = [part isKindOfClass:NSButton.class] && ![part isKindOfClass:ADIFWrappingCheckbox.class] && ![part isKindOfClass:NSPopUpButton.class];
+        NSView *v = push ? [ADIFWrapRow rowWithViews:@[ part ]] : part;
+        [_body addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:_body.widthAnchor].active = YES;
+    }
+
+    _root = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    _root.translatesAutoresizingMaskIntoConstraints = NO;
+    _root.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _root.alignment = NSLayoutAttributeLeading;
+    _root.spacing = 12;
+    _root.detachesHiddenViews = YES;
+    [_root addArrangedSubview:_header];
+    [_root addArrangedSubview:_body];
+    [_header.widthAnchor constraintEqualToAnchor:_root.widthAnchor].active = YES;
+    [_body.widthAnchor constraintEqualToAnchor:_root.widthAnchor].active = YES;
+    [self addSubview:_root];
+    [NSLayoutConstraint activateConstraints:@[
+        [_root.topAnchor constraintEqualToAnchor:self.topAnchor constant:12],
+        [_root.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-12],
+        [_root.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+        [_root.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+    ]];
+    [self setExpanded:NO];
+    return self;
+}
+
+- (BOOL)expanded {
+    return _expanded;
+}
+
+- (void)setExpanded:(BOOL)expanded {
+    _expanded = expanded;
+    _body.hidden = !expanded;
+    setChevron(_chevron, expanded);
+}
+
+- (void)toggleExpanded:(id)sender {
+    [self setExpanded:!_expanded];
+}
+
+- (NSMenu *)moveMenu {
+    NSMenu *menu = [[NSMenu alloc] init];
+    [[menu addItemWithTitle:T(@"Move Up") action:@selector(moveUp:) keyEquivalent:@""] setTarget:_grip];
+    [[menu addItemWithTitle:T(@"Move Down") action:@selector(moveDown:) keyEquivalent:@""] setTarget:_grip];
+    [[menu addItemWithTitle:T(@"Move to Top") action:@selector(moveToTop:) keyEquivalent:@""] setTarget:_grip];
+    return menu;
+}
+
+// While dragged, its place in the list: a gap with a dashed edge, as an account card's (see there).
+- (void)setPlaceholder:(BOOL)placeholder {
+    _placeholder = placeholder;
+    _root.alphaValue = placeholder ? 0 : 1;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    if (!self.placeholder) {
+        [super drawRect:dirtyRect];
+        return;
+    }
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1, 1) xRadius:10 yRadius:10];
+    [[NSColor.controlAccentColor colorWithAlphaComponent:0.08] setFill];
+    [path fill];
+    CGFloat dash[] = {5, 4};
+    [path setLineDash:dash count:2 phase:0];
+    path.lineWidth = 1.5;
+    [[NSColor.controlAccentColor colorWithAlphaComponent:0.6] setStroke];
+    [path stroke];
+}
+
+@end

@@ -19,16 +19,6 @@ static char kSuggestKey;  // a combo box's ADIFSuggestSource
 
 NSColor *ADIFSeverityColor(int severity) { return theme::severity(severity); }
 
-NSString *ADIFString(const std::string &s) {
-    NSString *r = [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding];
-    return r ?: [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSISOLatin1StringEncoding];
-}
-
-std::string ADIFStd(NSString *s) {
-    const char *p = s.UTF8String;
-    return p ? std::string(p) : std::string();
-}
-
 // The helpers below show their text in the user's language (L10n.h); a text the tables don't
 // have (a call, a file name) shows as it is.
 NSTextField *ADIFLabel(NSString *text) { return [NSTextField labelWithString:T(text)]; }

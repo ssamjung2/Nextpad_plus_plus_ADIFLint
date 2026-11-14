@@ -2,7 +2,7 @@
 
 #import <CoreImage/CoreImage.h>
 
-#import "Workspace.h"
+#import "UI/Dockable.h"
 #include "PluginHost.h"
 
 NSString *const ADIFNightModeChangedNotification = @"ADIFNightModeChanged";

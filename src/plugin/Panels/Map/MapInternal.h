@@ -1,0 +1,488 @@
+// The Interactive Map's parts (Panels/Map): the window's state and what the parts share. Not for outside the Map.
+#pragma once
+
+#import "Map.h"
+#import "Accordion.h"
+#import "Lookup.h"
+#import "MapView.h"
+#import "Panels.h"
+#import "Workspace.h"
+#include "adif_styles.h"
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+// The list beside the map (the QSOs chosen; the contacts, parks or spots in view): a row each,
+// what it is on the map, where, its colour; its texts come from `text`, by column. A click
+// chooses it on the map, a double-click opens it (zooms to it, or goes to the QSO).
+struct ADIFViewRow {
+    ADIFMapHit hit;                 // what choosing it chooses on the map (None: nothing)
+    size_t item = 0;                // into the list's data: a QSO, a park, a spot
+    double lat = 0, lon = 0;        // where it is
+    double km = -1, bearing = 0;    // from where the list measures; km < 0: not placed
+    double span = 0.03;             // how far round it a double-click shows (degrees)
+    NSColor *color = nil;
+    bool tree = false;              // its mark POTA's tree (a POTA activator's spot), else a dot
+    bool rough = false;             // placed at its country's centre: its distance only roughly
+};
+
+@interface ADIFViewList : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate>
+@property(nonatomic) std::vector<ADIFViewRow> rows;  // the page shown
+@property(nonatomic) std::map<std::string, int> styles;  // a column's: 0 text, 1 digits, 2 digits on the right
+@property(nonatomic) BOOL quiet;     // the map chose the row: don't tell it back
+@property(nonatomic) BOOL building;  // the columns are being set: their moves and sizes aren't the user's
+@property(nonatomic, copy) NSString * (^text)(const ADIFViewRow &row, const std::string &column);
+@property(nonatomic, copy) void (^onChoose)(const ADIFViewRow &row);
+@property(nonatomic, copy) void (^onOpen)(const ADIFViewRow &row);
+@property(nonatomic, copy) void (^onSort)(void);
+@property(nonatomic, copy) void (^onColumnsChanged)(void);
+@property(nonatomic, copy) void (^fillMenu)(NSMenu *menu);  // the header's menu: which columns show
+@end
+
+// The Map's control groups: laid out left to right at their own sizes, a new line when the next
+// doesn't fit, with a thin line between neighbours and between lines; as tall as its lines.
+@interface ADIFFlowView : NSView
+@property(nonatomic) CGFloat gap;          // between neighbours; the line runs down its middle
+@property(nonatomic) BOOL trailingLast;    // the last one at the right end of its line
+@property(nonatomic) BOOL centred;         // each centred in its line's height (else at its top)
+@property(nonatomic) BOOL plain;           // no lines between them
+@property(nonatomic, weak) NSView *pinnedRight;  // at the right end of the line it falls on; the next starts a line of its own
+@end
+
+// The Map's window: its shortcuts before the app's menus see them.
+@interface ADIFMapWindow : NSWindow <ADIFDockable>
+@property(nonatomic, copy) BOOL (^shortcut)(NSEvent *event);
+@end
+
+// A panel floating on the map (its bar, the cards under it, the zoom buttons): translucent and
+// rounded, with a hairline edge, light or dark as the map is so that its controls read against
+// it. Clicks, scrolls and pinches on it stay on it, off the map.
+@interface ADIFMapPanel : NSView
+@end
+
+// The Quick Views at the top of the Map's sidebar: a row each (a symbol, its name, how many of
+// it there are), one chosen at a time.
+struct ADIFQuickRow {
+    std::string title, count, tip;
+    NSString *symbol = nil;
+    unsigned colour = 0;  // 0: the secondary label colour
+};
+
+@interface ADIFQuickViews : NSObject <NSTableViewDataSource, NSTableViewDelegate>
+@property(nonatomic) std::vector<ADIFQuickRow> rows;
+@property(nonatomic, copy) void (^onChoose)(NSInteger row);
+@property(nonatomic) BOOL filling;  // the rows are being set: a selection then is not a choice
+@end
+
+// Keeps the Map's split views sensible (the map never squeezed out, the sidebars and the list
+// within reach of a drag) and remembers where their dividers were left.
+@interface ADIFSplitKeeper : NSObject <NSSplitViewDelegate>
+@property(nonatomic) CGFloat leastSidebar;  // as wide as its layers' grid and menus need, in the language shown
+@property(nonatomic, copy) void (^onMoved)(NSSplitView *split);
+@end
+
+// Completions for a token field: the candidates that start with what was typed, then those that
+// contain it.
+@interface ADIFTokenCompleter : NSObject <NSTokenFieldDelegate>
+@property(nonatomic, copy) NSArray<NSString *> *candidates;
+@end
+
+namespace worldmap {
+
+// What the list under the map lists.
+enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
+const int kListKinds = 7;
+
+// A problem Check Log finds in one of the QSOs the map shows (the list's Issues).
+struct ADIFIssue {
+    size_t qso = 0;     // into MapData::qsos
+    bool error = true;  // else a warning
+    std::string field, message;
+    size_t start = 0;   // where it is in the log (bytes)
+};
+
+// A station on your watch list, spotted (the bell lists them).
+struct ADIFWatchedSpot {
+    std::string call, band, khz, mode, what;  // what: on the list for (adif::watchedFor)
+    long long epoch = 0;
+};
+
+struct MapWindowState {
+    NSWindow *window = nil;
+    ADIFMapView *view = nil;
+    NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
+    NSButton *contacts = nil, *lines = nil, *mine = nil;
+    NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil, *mapPreset = nil, *region = nil;
+    NSView *styleBody = nil;  // Map Style's options
+    NSPanel *styleWindow = nil;  // Map Style: a panel of its own, beside the Map or a tab in the console
+    NSTimer *sunTimer = nil;     // day and night, while it shows now
+    NSPopUpButton *band = nil, *mode = nil, *dates = nil, *confirmed = nil;
+    NSTextField *status = nil, *zoomLabel = nil;
+    NSTextField *situation = nil;  // the status bar's right side: the log and the spots, for the operator
+    NSTextField *slots = nil;      // the contact's DXCC entity's band slots, under its description
+    NSTextField *contactTitle = nil;  // what the contact panel is about, in bold, over its description
+    NSTextField *today = nil, *air = nil, *wantedLabel = nil;
+    NSStackView *wanted = nil;     // the spots most wanted, as links
+    NSView *statHost = nil;        // the log at a glance (a table made afresh each time): a row a layer, worked and confirmed
+    ADIFMapHit chosenHit;          // what was clicked last (the contact panel shows it when the pointer is on nothing)
+    NSSplitView *bodySplit = nil, *middleSplit = nil;  // sidebar | map and list | selected; the map over the list
+    ADIFSplitKeeper *splitKeeper = nil;
+    bool splitsRestored = false;
+    // The workflows (History: the log; Live: the spots), the sidebar with its Quick Views and
+    // sections, the selected panel, the zoom buttons on the map, and the footer.
+    NSSegmentedControl *workflow = nil;
+    NSSegmentedControl *operatingStyleBar = nil;  // the toolbar's styles: Social, Chasing, Contest, Portable (operatingStyle)
+    NSPopUpButton *operatingStyleMenu = nil;      // beside them: No Style, Reset, Restore Previous Layout, What Changed
+    NSPopover *styleChangesPopover = nil;    // its What Changed
+    NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;
+    NSButton *paneToggle[3] = {};  // the sidebar, the list, the selected panel
+    NSButton *focusButton = nil;    // the toolbar's Focus Map: the panes hidden, or back
+    NSMutableArray<NSButton *> *panelButtons = nil;  // the toolbar's: New QSO, the Log Table, Spots, Contact Map, QSO Details (kPanels)
+    bool focusRestore[3] = {};      // the panes Focus Map hid, to show again
+    NSMutableDictionary<NSString *, NSView *> *sections = nil;  // a section's body, by its name
+    NSMutableDictionary<NSString *, ADIFAccordion *> *sectionCards = nil;
+    // The Layers section's groups (areas, programs, places, contacts, sun), each closed on its
+    // own: its grid rows or views, and its triangle.
+    NSMutableDictionary<NSString *, ADIFAccordion *> *layerGroupCards = nil;  // the Layers sub-cards
+    NSButton *otherBox = nil;              // Other programs' row: any of them shown
+    NSMutableArray<NSMenu *> *layerMenus = nil;  // each layer name's own (right-click)
+    NSSegmentedControl *paletteBar = nil;  // the Map section's palettes, one click each
+    NSTableView *quickTable = nil;
+    ADIFQuickViews *quickRows = nil;
+    NSLayoutConstraint *quickHeight = nil;
+    NSMenu *viewsMenu = nil;          // a Quick View's own (right-click): remove one of yours
+    NSPopover *saveViewPopover = nil;  // Save View...: its name
+    NSTextField *saveViewName = nil;
+    NSTextField *hover = nil, *summaryLabel = nil;
+    NSTextField *scopeLabel = nil;  // the status bar's: what the map shows; in Live a dot of the feeds' health, clicked their state
+    NSPopUpButton *continentPopup = nil;  // the toolbar's continent (one of More Filters' continents)
+    NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  // Live's: how new the spots, from which source (as Sources and Filters)
+    NSPopUpButton *dxccBar = nil, *potaBar = nil;          // Live's: which DXCC needs (the Quick View), which program
+    NSButton *synced = nil;                                 // the header's last QSL Sync download, a click opens it
+    NSStackView *chips = nil;             // the filters on that the toolbar doesn't show, each a tag that removes it
+    NSButton *centerButton = nil;
+    NSButton *greyLineBox = nil, *dayNightBox = nil;  // the sidebar's Sun boxes (Style Options has them too)
+    NSButton *auroraBox = nil, *beaconsBox = nil, *heatBox = nil;  // the sidebar's propagation layers
+    NSButton *terrainBox = nil;                                     // Base map: terrain, and how strong
+    NSPopUpButton *terrainStrength = nil;
+    NSButton *solarTile = nil;     // the header's space weather (NOAA SWPC)
+    NSPopover *solarPopover = nil;
+    NSTimer *beaconTimer = nil;    // redraws as the beacons take turns
+    id solarObserver = nil;
+    // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
+    // for a spot why it's worth working.
+    NSTextField *chosenBadge = nil, *chosenSubtitle = nil;
+    NSGridView *chosenFacts = nil;
+    NSButton *viewQso = nil;         // the one QSO chosen, in the log
+    NSView *actions = nil;           // Center, View QSO, Watch: laid out again as they show and hide
+    NSView *recentHost = nil;        // Live's newest spots, a row each (made afresh)
+    NSView *recentSection = nil;     // their caption and View all spots
+    NSView *bandHost = nil, *bandSection = nil;  // Band conditions (Live): a table a band (made afresh), its line, its caption
+    NSTextField *bandCaption = nil;               // its heading, which says it shows every band while the band filter is on
+    NSView *awardsHost = nil, *awardsSection = nil;  // Awards (History): a row an award, made afresh
+    NSTextField *bandLine = nil;
+    NSView *whyBox = nil;
+    NSStackView *whyList = nil;
+    NSView *detailsSection = nil, *detailsBody = nil;  // a spot's Details: who heard it, your QSOs with it, its references, its entity
+    NSTextField *detailsText = nil;
+    NSView *bandBody = nil;  // Band conditions' body, opened by a reason's arrow
+    int markedDxcc = 0;      // the entity a reason's arrow marked in the list's DXCC (what is chosen on the map stays)
+    ADIFMapHit markedFor;    // while this stays chosen
+    int spotLens = 0;          // Live's Quick View: which of the spots show
+    size_t lensCounts[9] = {};  // how many stations each of Live's views has (kLiveViews)
+    bool applyingView = false;  // a Quick View is setting the layers: not a change of the user's own
+    bool viewSetConfirmed = false;  // History's Needs confirmation set the Confirmed menu (and puts it back)
+    // The watch list: the selected panel's Watch, its editor (the Spots section), and the header's
+    // bell, with the watched stations spotted (those not seen since it was last opened tint it).
+    NSButton *watchButton = nil, *watchEdit = nil, *bell = nil;
+    NSButton *nextButton = nil;  // the selected panel's Next Opportunity
+    size_t opportunities = 0;    // the spots ranked as opportunities (Chasing)
+    NSMenu *bellMenu = nil;
+    NSMenu *homeMenu = nil;  // the Home button's own: set or forget the Home view
+    NSSearchField *findField = nil;  // the header's search: a call, grid square, DXCC entity or park, found on the map
+    NSMenu *findMenu = nil;          // what it found, when more than one
+    NSPopover *watchPopover = nil;
+    NSTokenField *watchTokens = nil;
+    std::vector<ADIFWatchedSpot> watchedSpots;  // newest first, whichever Quick View is chosen
+    std::set<std::string> bellSeen;             // "call|band" of those listed when the bell was last opened
+    long long newestSpot = 0;                   // the newest spot of all, for whether the feeds went quiet
+    // More Filters: places.
+    NSButton *moreFilters = nil, *clearFilters = nil;
+    NSPopover *filterPopover = nil;
+    NSButton *continent[7] = {}, *parksToo = nil;
+    NSTokenField *dxccTokens = nil, *stateTokens = nil, *countyTokens = nil, *potaTokens = nil;
+    NSTokenField *spottedTokens = nil, *heardByTokens = nil;  // More Filters' Spots: the stations spotted, who heard them
+    NSTextField *cqField = nil, *ituField = nil;
+    NSTextField *withinField = nil, *withinUnits = nil;  // within so far of your station
+    NSPopUpButton *recordsPopup = nil;                   // which records: all, without a square, duplicates, with problems
+    NSPopover *datesPopover = nil;                       // the dates menu's Custom Range
+    NSDatePicker *dateFrom = nil, *dateTo = nil;
+    NSPopUpButton *regions = nil;
+    NSMutableArray *completers = nil;
+    // Spots: the popover of their own filters, Refresh, Use in New QSO, and what tells the Map of new ones.
+    NSButton *spotsButton = nil, *refreshSpotsButton = nil, *useSpot = nil, *spotsOnly = nil;
+    NSTextField *spotsOnlyCall = nil;
+    NSPopover *spotsPopover = nil;
+    NSPopUpButton *spotAge = nil, *spotProgram = nil;
+    NSButton *spotSource[4] = {};  // as kSpotSources
+    NSButton *spotDxOnly = nil;  // Only DX: your own country's stations left out
+    NSTextField *spotStatus = nil;
+    id spotsObserver = nil, closeObserver = nil;
+    // The list beside the map: what it lists (the QSOs chosen; the contacts, parks or spots in
+    // view), from where, sorted how, which page, and what places it.
+    NSView *listPanel = nil;
+    NSSegmentedControl *listKind = nil, *listUnits = nil;
+    NSTextField *listTitle = nil, *listHint = nil, *listGrid = nil, *listPageLabel = nil;
+    NSPopUpButton *listFrom = nil, *listPageSize = nil, *listColumnsMenu = nil, *listWithin = nil, *listSortMenu = nil;
+    NSMenu *listRowMenu = nil;  // a row's own: New QSO, View QSO, Center, Zoom to It
+    NSStackView *listTop = nil, *listFooter = nil;  // the list's bars: what gives way when narrow (fitListBars)
+    NSButton *listBack = nil;  // after a click on the map switched the list to Selected: back to what it listed
+    int listBackKind = -1;
+    NSView *nearestTo = nil;
+    NSSearchField *listSearch = nil;
+    NSButton *listPrev = nil, *listNext = nil;
+    NSTableView *listTable = nil;
+    ADIFViewList *listRows = nil;
+    bool listQueued = false;
+    int listColumnsFor = -1;          // the kind the table's columns are for
+    size_t listPage[kListKinds] = {};  // each kind's page
+    std::vector<ADIFIssue> issues;     // Check Log's errors and warnings in the QSOs shown
+    bool choosingFromList = false;    // a row chose it: the list stays as it is
+    // POTA parks in: the park filter's button and popover.
+    NSButton *parkPlacesButton = nil;
+    NSPopover *parkPlacesPopover = nil;
+    NSTokenField *parkLocations = nil, *parkCounties = nil;
+    NSButton *parkHome = nil;
+    ADIFTokenCompleter *countyCompleter = nil;
+    void (^spotHandler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
+    adif::MapData data;
+    std::vector<ADIFMapEntity> dxcc;
+    std::vector<size_t> listed;   // the QSOs chosen (the list's Selected): indexes into data.qsos
+    std::string summary, chosen;  // what the status line says when nothing is under the pointer
+    std::string home;             // the grid the globe, rings and paths start from
+    intptr_t buffer = 0;
+    // Operators' names from the callbook New QSO looks calls up in (QRZ.com or HamQTH), by call,
+    // each asked once: "" while asking or when it had none.
+    std::map<std::string, std::string> callbookNames;
+    std::set<std::string> callbookAsking;
+    ADIFCallbookClient *callbook = nil;
+    NSInteger callbookSource = -1;
+};
+extern MapWindowState mw;
+
+// Saved choices, in ADIFLint.ini.
+void revealSection(NSString *name);
+void fillOperatingStyleBar();
+void fillRecentSpots();
+void fillBandConditions();
+void fillAwards();
+void switchWorkflow(int to);
+std::string grouped(size_t n);
+int workflow();
+bool live();
+int quickView();
+void fillQuickViews();
+void showHover(const std::string &text);
+bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
+std::vector<std::string> splitSetting(const char *key, char sep);
+void applyViewFilters();
+int historyViewOf(int layer);
+std::vector<std::string> watchList();
+std::string watchTokenFor(const ADIFMapHit &h);
+bool onWatchList(const std::string &token);
+void toggleWatch(const std::string &token);
+void showWatchButton(const ADIFMapHit &h);
+void showWatchList(NSView *anchor);
+void fillBell();
+void fillBellMenu(NSMenu *menu);
+void fillHomeMenu(NSMenu *menu);
+void fillViewsMenu(NSMenu *menu);
+void fillSynced();
+void fillDxccPotaBars();
+void fillLayerMenu(NSMenu *menu);
+bool mapShortcut(NSEvent *e);
+bool stepList(int by);
+void useSelectedSpot();
+void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now);
+void centerChosen();
+std::optional<adif::styles::OperatingStyle> operatingStyle();
+void layerChanged(MapLayerId id, int which);
+int lensOfView(int view);
+void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHit::None);
+void showListKind(int kind);
+void chooseQuickView(NSInteger row);
+void showDxccRow(int dxcc);
+void revealBands();
+void showPane(int pane, bool on);
+void fillFindMenu(NSMenu *menu);
+bool callLike(const std::string &q);
+void locateCall(const std::string &call);
+void goHomeView();
+
+// Map.mm
+bool moreContrast();
+NSColor *faintInk();
+bool flag(const char *key, bool fallback);
+int number(const char *key, int fallback, int max);
+void saveFlag(const char *key, bool on);
+std::set<std::string> hiddenPrograms();
+void saveHidden(const std::set<std::string> &hidden);
+struct LayerUi {
+    MapLayerId id;
+    NSString *ident, *title;
+    const char *showKey, *overlayKey, *labelsKey;
+    bool showOn, overlayOn;
+    NSString *showTip, *overlayTip, *labelsTip;
+};
+extern const LayerUi kLayerUi[kLayerCount];
+int spotterStyleFallback();
+ADIFMapStyle savedStyle();
+void setStatus(const std::string &text);
+NSAttributedString *dotted(const std::string &text, NSColor *dot, NSFont *font);
+std::string utcAt(long long epoch, const char *format);
+std::string idleStatus();
+int entityOf(int dxcc, const std::string &call);
+std::string flagged(int dxcc, const std::string &text);
+void updateZoomLabel();
+void applyProjection();
+void applyStyle();
+void fillPrograms();
+void otherProgramsChanged();
+NSView *findView(NSView *v, NSString *ident);
+int homeEntity();
+bool dxOnly();
+int dxOnlyEntity();
+void fillModeChoices();
+void refresh();
+void goToQso(size_t qi);
+void goToIssue(size_t i);
+
+// SelectedPanel.mm
+std::string homeDistance(double lat, double lon);
+void showChosenFacts(const ADIFMapHit &h);
+void showContact(const ADIFMapHit &h, const std::string &text);
+std::string describe(const ADIFMapHit &h);
+std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
+void selected(const ADIFMapHit &h);
+void showSituation();
+
+// Propagation.mm
+std::string solarSummary();
+void fillSolarTile();
+void showSolarPopover();
+void updatePropagation();
+
+// MapControls.mm
+NSImage *swatch(NSColor *color, bool diamond);
+NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void));
+NSButton *smallButton(NSString *title, NSString *tip, void (^action)(void));
+NSPopUpButton *pullDown(NSString *title, NSString *tip);
+
+// MapAppearance.mm
+extern NSArray<NSString *> *const kPaletteTitles;
+void fillStyle();
+NSView *buildStyleOptions();
+void showStyleOptions();
+
+// MapExport.mm
+void exportPng();
+void copyMap();
+
+// MapPanes.mm
+void focusMap();
+extern const char *const kPaneNames[3];
+bool paneWanted(int pane);
+extern bool gListSuppressed;
+void restorePane(int pane);
+std::vector<const panels::Spec *> toolbarPanels();
+void syncPanelButtons();
+bool closedAtFirst(NSString *name);
+void setSectionOpen(NSString *name, bool open);
+void setLayerGroupOpen(NSString *name, bool open);
+
+// PlaceFilters.mm
+void saveSetting(const char *key, const std::vector<std::string> &items, char sep);
+adif::MapFilter savedPlaceFilter();
+void updateFilterButton();
+std::vector<std::string> tokens(NSTokenField *t);
+void fillPlaceControls();
+void showMoreFilters();
+void showDateRange();
+
+// SpotsSection.mm
+extern const char *const kSpotAgeBarTitles[10];
+extern const adif::SpotSource kSpotSources[4];
+extern const size_t kSpotSourceCount;
+void fillSpotsPopover();
+void refreshSpots();
+void showSpotsPopover();
+void labelsFollow();
+
+// ParkFilter.mm
+adif::ParkPlaces parkPlaces();
+std::string parkPlacesName(const adif::ParkPlaces &places);
+void applyParkPlaces();
+void showParkPlaces();
+
+// Opportunities.mm
+int opportunity(const ADIFMapSpot &ms);
+bool stepOpportunity(int step);
+void advanceAfterLog(const std::string &call);
+std::vector<ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode);
+
+// MapList.mm
+std::string listKey(const char *what, int kind);
+struct SortChoice {
+    const char *title, *id;
+    bool ascending;
+};
+const std::vector<SortChoice> &sortChoices(int kind);
+void saveListColumns();
+void fillColumnsMenu(NSMenu *menu, bool pullDown);
+int cellDxcc(int kind, const ADIFViewRow &r);
+std::string entityName(int dxcc, const std::string &call);
+std::string cellText(int kind, const ADIFViewRow &r, const std::string &id);
+void fitListBars();
+void fillViewList();
+void queueViewList();
+void showListRow(const ADIFMapHit &h);
+void fillRowMenu(NSMenu *menu);
+void openRow(const ADIFViewRow &r);
+
+// Workflows.mm
+std::vector<std::string> workflowKeys();
+void workflowBars(int wf);
+void syncControls();
+
+// QuickViews.mm
+struct HistoryView {
+    const char *title;
+    NSString *symbol;
+    int layer;  // -1 the whole log, -2 the contacts at their places, -3 the QSOs not confirmed
+    const char *tip;
+};
+extern const HistoryView kHistoryViews[11];
+struct LiveView {
+    const char *title;
+    NSString *symbol;
+    const char *tip;
+};
+extern const LiveView kLiveViews[9];
+extern const size_t kLiveViewCount;
+extern const int kWatchView;
+void showSaveView(NSView *anchor);
+
+// OperatingStyles.mm
+namespace styles = adif::styles;
+void chooseOperatingStyle(std::optional<adif::styles::OperatingStyle> to);
+
+// WatchList.mm
+void chooseSpot(const std::string &call, const std::string &band);
+
+// Search.mm
+void findTyped();
+
+}  // namespace worldmap

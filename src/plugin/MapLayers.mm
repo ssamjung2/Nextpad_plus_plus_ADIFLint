@@ -6,7 +6,7 @@
 #import "PluginHost.h"
 #import "ParkOutlines.h"
 #import "PotaParks.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #import <QuartzCore/QuartzCore.h>
 #include "adif_geo.h"
 #include "adif_worked.h"

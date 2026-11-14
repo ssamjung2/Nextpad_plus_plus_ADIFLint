@@ -1,0 +1,375 @@
+// Enrich Log: the lookups, the changes they propose, and applying them (EnrichPanel.h is its window).
+#import <Cocoa/Cocoa.h>
+
+#import "Country.h"
+#import "EnrichPanel.h"
+#import "L10n.h"
+#import "Lookup.h"
+#import "PluginHost.h"
+#import "PluginState.h"
+#include "Scintilla.h"
+#include "adif_country.h"
+#include "adif_edit.h"
+#include "adif_enrich.h"
+#include "adif_lint.h"
+#include "adif_spec.h"
+#include "adif_upload.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace pluginstate {
+
+// ── Enrich Log ──────────────────────────────────────────────────────────────
+
+bool enrichVisible() { return g.enrich.panel && g.enrich.panel.window.visible; }
+
+// Confirmation downloads and the country file describe each QSO; callbooks give a station's home.
+static bool perQsoSource(ADIFSource s) { return s != ADIFSourceQRZ && s != ADIFSourceHamQTH; }
+
+void enrichUpdateAccount() {
+    ADIFSource src = (ADIFSource)g.enrich.panel.source;
+    if (src == ADIFSourceCountryData) {
+        [g.enrich.panel setAccount:ADIFCountryDataStatus()];
+        [g.enrich.panel setCredit:T(@"Country data by Jim Reisert AD1C (country-files.com)")];
+        return;
+    }
+    NSString *account = ADIFSavedAccount(src);
+    NSString *text = ADIFLookupFakeMode() ? T(@"Test data (no network)")
+                     : account && ADIFHasSecret(src) ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), account]
+                                                     : T(@"None yet. Add one in Settings.");
+    [g.enrich.panel setAccount:text];
+    // HamQTH asks that its data be credited where users see it.
+    [g.enrich.panel setCredit:src == ADIFSourceHamQTH ? T(@"Callbook data from HamQTH.com") : @""];
+}
+
+// Non-header records with fields, optionally only those touching [selB, selE).
+static std::vector<int> enrichScope(const adif::DocModel &m) {
+    std::vector<int> out;
+    for (size_t i = 0; i < m.groups.size(); ++i) {
+        const adif::ModelGroup &grp = m.groups[i];
+        if (grp.header || !grp.fieldCount) continue;
+        if (g.enrich.selectionOnly &&
+            !(adif::groupStart(m, grp) < g.enrich.selE && adif::groupEnd(m, grp) > g.enrich.selB))
+            continue;
+        out.push_back((int)i);
+    }
+    return out;
+}
+
+static void enrichFail(NSString *message) {
+    g.enrich.running = false;
+    [g.enrich.panel setBusy:NO];
+    [g.enrich.panel setStatus:message severity:2];
+}
+
+// Lookups are done: propose changes against the log as it is now.
+static void enrichFinish() {
+    g.enrich.running = false;
+    [g.enrich.panel setBusy:NO];
+    try {
+        if (g.enrich.buffer != currentBuffer()) {
+            [g.enrich.panel setStatus:@"The log is no longer the active document. Switch back to it and press Find Data again: "
+                                       @"the calls looked up are kept, so it takes moments."
+                             severity:2];
+            return;
+        }
+        NppHandle h = currentScintilla();
+        const adif::LintResult &r = lintNow(h);
+        std::string_view text = docText(h);
+        adif::EnrichOptions opt;
+        opt.fields = g.enrich.fields;
+        opt.perQsoData = perQsoSource(g.enrich.source);
+        opt.skipLocationAwayFromHome = g.enrich.skipAway;
+        std::vector<adif::EnrichChange> changes, rejected;
+        std::vector<int> scope = enrichScope(r.model);
+        std::string note = ADIFSourceName(g.enrich.source).UTF8String;
+        size_t matched = 0;
+        if (g.enrich.source == ADIFSourceCountryData) {
+            const adif::CountryTable &countries = ADIFCountries();
+            for (int gi : scope) {
+                adif::FieldMap f = adif::countryFields(countries, adif::groupValue(text, r.model, r.model.groups[(size_t)gi], "CALL"));
+                if (f.empty()) continue;
+                ++matched;
+                adif::proposeChanges(text, r.model, gi, f, opt, tr("From the call's prefix (AD1C country file)"), changes, &rejected);
+            }
+        } else {
+            for (int gi : scope) {
+                std::string call = adif::lookupCall(adif::groupValue(text, r.model, r.model.groups[(size_t)gi], "CALL"));
+                auto it = g.enrich.found.find(call);
+                if (it != g.enrich.found.end()) adif::proposeChanges(text, r.model, gi, it->second, opt, note, changes, &rejected);
+            }
+        }
+        g.enrich.changes = changes;
+        std::vector<ADIFEnrichRow> rows;
+        std::set<int> records;
+        for (const adif::EnrichChange &c : changes) {
+            rows.push_back({c.accepted, c.record, c.call, c.field, c.current, c.value, c.replace, c.note});
+            records.insert(c.group);
+        }
+        [g.enrich.panel setRows:rows];
+
+        std::string status = g.enrich.cancelled ? tr("Stopped.") + " " : "";
+        if (g.enrich.source == ADIFSourceCountryData) {
+            status += trf("{n} of {count} calls have a known prefix.", {{"n", std::to_string(matched)}, {"count", std::to_string(scope.size())}}) + " ";
+        } else {
+            status += trf("Found {n} of {count} calls", {{"n", std::to_string(g.enrich.found.size())}, {"count", std::to_string(g.enrich.calls.size())}});
+            if (g.enrich.notFound) status += " " + trf("({n} not found)", {{"n", std::to_string(g.enrich.notFound)}});
+            if (g.enrich.failed)
+                status += "; " + trf("{n} lookups failed: {why}", {{"n", std::to_string(g.enrich.failed)}, {"why", g.enrich.firstError}});
+            status += ". ";
+            if (size_t n = g.enrich.recordsComplete)
+                status += trp("{n} record already had these fields, so its call was not looked up.",
+                              "{n} records already had these fields, so their calls were not looked up.", (long long)n) +
+                          " ";
+        }
+        status += changes.empty() ? tr("Nothing to add: those records already have these fields.")
+                                  : trf("{changes} changes for {records} records. Untick any you don't want, then Apply.",
+                                        {{"changes", std::to_string(changes.size())}, {"records", std::to_string(records.size())}});
+        if (!rejected.empty()) {
+            const adif::EnrichChange &x = rejected.front();
+            status += " " + trp("Left out {n} value that ADIF Lint would report, such as {example}",
+                                "Left out {n} values that ADIF Lint would report, such as {example}", (long long)rejected.size(),
+                                {{"example", x.call + " " + x.field + " " + x.value + ": " + x.note}});
+        }
+        if (g.enrich.client.notice) status += std::string(" ") + g.enrich.client.notice.UTF8String;
+        [g.enrich.panel setStatus:@(status.c_str()) severity:g.enrich.failed ? 1 : -1];
+    } catch (...) {
+        enrichFail(T(@"Something went wrong while comparing the data with the log."));
+    }
+}
+
+// Lookups run a few at a time (each callbook request is one call; neither service
+// has a batch lookup). After an error they go one at a time, with a pause.
+static void enrichNextLookup() {
+    auto &e = g.enrich;
+    if (!e.running) return;
+    if (e.cancelled || e.next >= e.calls.size()) {
+        if (!e.inFlight) enrichFinish();
+        return;
+    }
+    while (e.inFlight < e.parallel && e.next < e.calls.size() && !e.cancelled) {
+        NSString *call = @(e.calls[e.next++].c_str());
+        ++e.inFlight;
+        ADIFSource src = e.source;
+        unsigned run = e.run;  // answers from an earlier Find Data are ignored
+        [e.client lookup:call
+              completion:^(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal) {
+                  auto &x = g.enrich;
+                  if (!x.running || x.run != run) return;
+                  --x.inFlight;
+                  ++x.done;
+                  if (fatal) {
+                      enrichFail(error ?: T(@"The lookup failed."));
+                      return;
+                  }
+                  if (found) x.found[call.UTF8String] = src == ADIFSourceQRZ ? adif::mapQrz(raw) : adif::mapHamQth(raw);
+                  else if (error) {
+                      if (!x.failed++) x.firstError = error.UTF8String;
+                      x.parallel = 1;  // the service is struggling or refusing: slow down
+                  } else ++x.notFound;
+                  double total = (double)x.calls.size(), elapsed = CFAbsoluteTimeGetCurrent() - x.started;
+                  [x.panel setProgress:(double)x.done / total];
+                  std::string st = trf("Looked up {n} of {count} calls", {{"n", std::to_string(x.done)}, {"count", std::to_string(x.calls.size())}});
+                  if (x.done >= 8 && x.done < x.calls.size()) {
+                      long left = std::lround(elapsed / (double)x.done * (total - (double)x.done));
+                      st += ", " + (left < 90 ? trf("about {n} seconds left", {{"n", std::to_string(std::max(1L, left))}})
+                                              : trf("about {n} minutes left", {{"n", std::to_string((left + 30) / 60)}}));
+                  }
+                  if (x.parallel == 1 && x.failed) st += " " + tr("(one at a time after an error)");
+                  [x.panel setStatus:@((st + "...").c_str()) severity:-1];
+                  if (x.parallel == 1)
+                      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(),
+                                     ^{ enrichNextLookup(); });
+                  else
+                      enrichNextLookup();
+              }];
+    }
+}
+
+static void enrichFind() {
+    if (g.enrich.running) return;
+    try {
+        NppHandle h = currentScintilla();
+        const adif::LintResult &r = lintNow(h);
+        std::string_view text = docText(h);
+        if (r.model.groups.empty()) {
+            [g.enrich.panel setStatus:@"This document has no ADIF records." severity:2];
+            return;
+        }
+        auto &e = g.enrich;
+        e.source = (ADIFSource)e.panel.source;
+        e.fields = [e.panel selectedFields];
+        e.selectionOnly = e.panel.selectionOnly;
+        e.skipAway = e.panel.skipAwayFromHome;
+        e.selB = (size_t)sci(h, SCI_GETSELECTIONSTART);
+        e.selE = (size_t)sci(h, SCI_GETSELECTIONEND);
+        if (e.fields.empty()) {
+            [e.panel setStatus:@"Tick at least one field to add." severity:2];
+            return;
+        }
+        if (e.selectionOnly && e.selB == e.selE) {
+            [e.panel setStatus:@"Select the records first, or untick \"Only the records in the selection\"." severity:2];
+            return;
+        }
+        if (e.source == ADIFSourceCountryData && ADIFCountries().empty()) {
+            [e.panel setStatus:@"No country data yet: open Settings and press Update under Country Data." severity:2];
+            return;
+        }
+        if (e.source != ADIFSourceCountryData && (!ADIFSavedAccount(e.source) || !ADIFHasSecret(e.source))) {
+            [e.panel setStatus:[NSString stringWithFormat:T(@"No %@ account yet. Add one in Settings, then press Find Data."),
+                                                          ADIFSourceName(e.source)]
+                      severity:2];
+            return;
+        }
+        std::vector<int> scope = enrichScope(r.model);
+        if (scope.empty()) {
+            [e.panel setStatus:@"No records to enrich." severity:2];
+            return;
+        }
+        e.buffer = currentBuffer();
+        e.running = true;
+        e.cancelled = false;
+        e.next = e.notFound = e.failed = e.inFlight = e.done = e.recordsComplete = 0;
+        e.parallel = 4;
+        e.started = CFAbsoluteTimeGetCurrent();
+        ++e.run;
+        e.firstError.clear();
+        e.found.clear();
+        e.changes.clear();
+        e.calls.clear();
+        [e.panel setRows:std::vector<ADIFEnrichRow>()];
+        [e.panel setBusy:YES];
+        if (e.source == ADIFSourceCountryData) {  // offline: nothing to wait for
+            enrichFinish();
+            return;
+        }
+        // Only calls with a record that lacks one of the chosen fields (Enrich fills missing
+        // fields): a log already enriched needs few or no lookups.
+        std::set<std::string> unique;
+        for (int gi : scope) {
+            const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
+            bool away = e.skipAway && adif::awayFromHome(text, r.model, grp);
+            bool needs = false;
+            for (const std::string &f : e.fields)
+                if (adif::groupValue(text, r.model, grp, f).empty() && !(away && adif::isLocationField(f))) needs = true;
+            if (!needs) {
+                ++e.recordsComplete;
+                continue;
+            }
+            std::string call = adif::lookupCall(adif::groupValue(text, r.model, grp, "CALL"));
+            if (!call.empty() && unique.insert(call).second) e.calls.push_back(call);
+        }
+        if (e.calls.empty()) {
+            enrichFinish();
+            return;
+        }
+        if (!e.client) e.client = [[ADIFCallbookClient alloc] initWithSource:e.source agent:@"ADIFLint-" ADIFLINT_VERSION];
+        [e.panel setStatus:[NSString stringWithFormat:T(@"Looking up %zu calls, %zu at a time..."), e.calls.size(), e.parallel] severity:-1];
+        enrichNextLookup();
+    } catch (...) {
+        enrichFail(T(@"Something went wrong starting the lookups."));
+    }
+}
+
+static void enrichApply() {
+    auto &e = g.enrich;
+    if (e.running) return;
+    try {
+        if (e.buffer != currentBuffer()) {
+            [e.panel setStatus:@"Switch back to the log these changes are for, then Apply." severity:2];
+            return;
+        }
+        NppHandle h = currentScintilla();
+        if (sci(h, SCI_GETREADONLY)) {
+            [e.panel setStatus:@"This document is read-only." severity:2];
+            return;
+        }
+        std::vector<bool> accepted = [e.panel accepted];
+        adif::LintResult r = lintNow(h);  // a copy: the edits below change the document
+        std::string_view text = docText(h);
+        std::vector<adif::EnrichChange> verified;
+        size_t skipped = 0;
+        for (size_t i = 0; i < e.changes.size() && i < accepted.size(); ++i) {
+            if (!accepted[i]) continue;
+            adif::EnrichChange c = e.changes[i];
+            // The log may have been edited since Find Data: apply only where the record still matches.
+            bool ok = c.group >= 0 && (size_t)c.group < r.model.groups.size() && !r.model.groups[(size_t)c.group].header &&
+                      adif::equalsNoCase(adif::groupValue(text, r.model, r.model.groups[(size_t)c.group], "CALL"), c.call) &&
+                      adif::groupValue(text, r.model, r.model.groups[(size_t)c.group], c.field) == c.current;
+            if (ok) verified.push_back(c);
+            else ++skipped;
+        }
+        std::set<int> records;
+        for (const adif::EnrichChange &c : verified) records.insert(c.group);
+        std::vector<adif::TextEdit> edits = adif::enrichmentEdits(text, r.model, verified, lengthUnit(), docUtf8(h));
+        std::vector<int> changedData;  // records whose QSO data changed: an earlier upload is out of date
+        for (const adif::EnrichChange &c : verified)
+            if (!adif::isTrackingField(c.field)) changedData.push_back(c.group);
+        edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, lengthUnit(), docUtf8(h)));
+        if (!edits.empty()) applyEdits(h, edits);
+        validateNow(h, g.autoValidate);
+        std::string status = trf("Applied {changes} changes to {records} records (one undo step).",
+                                 {{"changes", std::to_string(verified.size())}, {"records", std::to_string(records.size())}});
+        if (skipped) status += " " + trf("Skipped {n} whose record changed since Find Data.", {{"n", std::to_string(skipped)}});
+        e.changes.clear();
+        [e.panel setRows:std::vector<ADIFEnrichRow>()];
+        [e.panel setStatus:@(status.c_str()) severity:skipped ? 1 : -1];
+    } catch (...) {
+        [e.panel setStatus:@"Something went wrong applying the changes." severity:2];
+    }
+}
+
+static void openEnrich(ADIFSource source) {
+    try {
+        if (!g.enrich.panel) {
+            g.enrich.panel = [[ADIFEnrichPanel alloc] init];
+            g.enrich.panel.onOpenSettings = ^{
+                openSettings(g.enrich.panel.source == ADIFSourceCountryData ? -3 : g.enrich.panel.source);
+            };
+            g.enrich.panel.onFind = ^{ enrichFind(); };
+            g.enrich.panel.onCancel = ^{
+                if (g.enrich.running) g.enrich.cancelled = true;
+            };
+            g.enrich.panel.onApply = ^{ enrichApply(); };
+            g.enrich.panel.onChooseSource = ^(NSInteger chosen) { openEnrich((ADIFSource)chosen); };
+        }
+        if (g.enrich.running) {  // one lookup at a time
+            [g.enrich.panel show];
+            if (g.enrich.panel.source != source)
+                [g.enrich.panel setStatus:@"Stop or finish the current lookup before switching source." severity:1];
+            return;
+        }
+        adifhost::setSetting("enrichLast", std::to_string((long)source));
+        if (g.enrich.panel.source != source || !g.enrich.panel.window.visible) {
+            NSString *title = source == ADIFSourceQRZ          ? T(@"Enrich from QRZ.com")
+                              : source == ADIFSourceHamQTH     ? T(@"Enrich from HamQTH")
+                                                               : T(@"Enrich from Country Data");
+            [g.enrich.panel setSource:source title:title];
+            g.enrich.client = nil;
+            g.enrich.changes.clear();
+        }
+        g.manualBuffers.insert(currentBuffer());
+        [g.enrich.panel setTarget:documentName()];
+        enrichUpdateAccount();
+        [g.enrich.panel show];
+    } catch (...) {
+    }
+}
+
+// Enrich Log...: the source used last (QRZ.com at first); the window's popup switches.
+void cmdEnrich() {
+    std::string last = adifhost::setting("enrichLast");
+    long source = last.empty() ? ADIFSourceQRZ : std::atol(last.c_str());
+    if (source == 8 || source == 9) source = ADIFSourceCountryData;  // its numbers before the upload accounts took them (1.7)
+    if (source != ADIFSourceQRZ && source != ADIFSourceHamQTH && source != ADIFSourceCountryData) source = ADIFSourceQRZ;
+    openEnrich((ADIFSource)source);
+}
+
+}  // namespace pluginstate

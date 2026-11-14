@@ -1,0 +1,51 @@
+// The Log Table's state, and the functions its two files (LogTable.mm, LogTableEditing.mm) share.
+#pragma once
+
+#import "ToolWindow.h"
+#include "adif_tools.h"
+
+#include <set>
+#include <string>
+#include <vector>
+
+namespace logtools::internal {
+
+struct Table {
+    ADIFToolWindow *w = nil;
+    NSSearchField *search = nil;
+    NSTextField *count = nil;
+    intptr_t buffer = 0;
+    std::vector<adif::Record> recs;   // per model row
+    std::vector<std::string> columns; // shown, after "#"
+    std::vector<std::string> all;     // every field the log uses
+    std::vector<size_t> starts;       // record start per model row
+    std::vector<std::vector<std::string>> cells;  // the rows as shown (dates and times readable)
+    std::vector<std::string> extra;   // columns added with Add Field, before any record has the field
+    NSMenu *menu = nil;               // the headings' menu: show or hide columns, add or remove a field
+    NSMenuItem *removeItem = nil;     // "Remove FIELD from Every Record" in it
+    NSInteger menuColumn = -1;        // the column the headings' menu opened over
+    NSView *addRow = nil;        // Add Field: the name to add
+    NSComboBox *addName = nil;
+    bool lotwShown = false;           // the LoTW column (each call's last LoTW upload) after the fields
+};
+extern Table table;
+
+// LogTable.mm
+std::set<std::string> tableHidden();
+
+// LogTableEditing.mm
+std::string tableField(NSInteger column);
+void tableEdit(NSInteger row, size_t column, NSString *text);
+void tableCopy();
+void tablePaste(NSString *pasted);
+void tableFillDown();
+void tableClearCells();
+void tableDeleteRows();
+void tableNewFile();
+void tableOpenFile();
+void tableAddRow();
+void tableShowAddField();
+void tableAddField();
+void tableRemoveField(NSInteger column);
+
+}  // namespace logtools::internal

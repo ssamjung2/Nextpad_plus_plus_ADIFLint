@@ -4,7 +4,7 @@
 #import "L10n.h"
 #import "Network.h"
 #import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #include "adif_lint.h"
 #include "adif_spec.h"
 #include "adif_spec_update.h"

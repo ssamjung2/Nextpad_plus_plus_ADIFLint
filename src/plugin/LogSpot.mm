@@ -5,7 +5,7 @@
 #import "Lookup.h"
 #import "Network.h"
 #import "Spots.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include "PluginHost.h"
 #include "adif_services.h"

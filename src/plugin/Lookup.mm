@@ -1,7 +1,7 @@
 #import "Lookup.h"
 #import "Integrations.h"
 #import "L10n.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #import "Network.h"
 #include "PluginHost.h"
 

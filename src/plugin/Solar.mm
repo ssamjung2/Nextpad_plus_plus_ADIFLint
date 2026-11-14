@@ -2,7 +2,7 @@
 
 #import "L10n.h"
 #import "Network.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include <ctime>
 #include <vector>

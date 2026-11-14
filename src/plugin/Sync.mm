@@ -14,7 +14,7 @@
 #import "Spots.h"
 #import "Monitor.h"
 #import "Station.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 #include "adif_country.h"
 #include "adif_db.h"
 #include "adif_services.h"

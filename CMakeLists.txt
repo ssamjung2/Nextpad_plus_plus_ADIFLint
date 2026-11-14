@@ -198,8 +198,14 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Clocks.mm
         src/plugin/Contest.mm
         src/plugin/Country.mm
+        src/plugin/Editor/Autocomplete.mm
+        src/plugin/Editor/Lint.mm
+        src/plugin/Editor/LintCommands.mm
+        src/plugin/Editor/RecordPanelGlue.mm
         src/plugin/EnrichPanel.mm
         src/plugin/Families.mm
+        src/plugin/Foundation/PluginHost.mm
+        src/plugin/Foundation/Strings.mm
         src/plugin/Imports.mm
         src/plugin/Integrations.mm
         src/plugin/IotaGroups.mm
@@ -222,12 +228,62 @@ if(NOT ADIF_SANITIZE)
         src/plugin/NewQsoPanel.mm
         src/plugin/Night.mm
         src/plugin/Panels.mm
+        src/plugin/Panels/Aids/Aids.mm
+        src/plugin/Panels/Aids/AidsPanel.mm
+        src/plugin/Panels/LogTable/LogTable.mm
+        src/plugin/Panels/LogTable/LogTableEditing.mm
+        src/plugin/Panels/Map/FlowView.mm
+        src/plugin/Panels/Map/MapAppearance.mm
+        src/plugin/Panels/Map/MapControls.mm
+        src/plugin/Panels/Map/MapExport.mm
+        src/plugin/Panels/Map/MapFooter.mm
+        src/plugin/Panels/Map/MapList.mm
+        src/plugin/Panels/Map/MapPanes.mm
+        src/plugin/Panels/Map/MapShortcuts.mm
+        src/plugin/Panels/Map/MapWindow.mm
+        src/plugin/Panels/Map/OperatingStyles.mm
+        src/plugin/Panels/Map/Opportunities.mm
+        src/plugin/Panels/Map/ParkFilter.mm
+        src/plugin/Panels/Map/PlaceFilters.mm
+        src/plugin/Panels/Map/Propagation.mm
+        src/plugin/Panels/Map/QuickViews.mm
+        src/plugin/Panels/Map/Search.mm
+        src/plugin/Panels/Map/SelectedPanel.mm
+        src/plugin/Panels/Map/SpotsSection.mm
+        src/plugin/Panels/Map/WatchList.mm
+        src/plugin/Panels/Map/Workflows.mm
+        src/plugin/Panels/Qso/NewQso.mm
+        src/plugin/Panels/Qso/QsoLookup.mm
+        src/plugin/Panels/QsoDetails/QsoDetailsView.mm
+        src/plugin/Panels/Spots/ActivationsSpots.mm
+        src/plugin/Panels/StaticMap/StaticMapView.mm
         src/plugin/ParkOutlines.mm
         src/plugin/PotaParks.mm
         src/plugin/QsoFieldsPanel.mm
         src/plugin/Radio.mm
         src/plugin/RecordPanel.mm
         src/plugin/Scripts.mm
+        src/plugin/Settings/CardLists.mm
+        src/plugin/Settings/Cards/AccountCard.mm
+        src/plugin/Settings/Cards/ProfileCard.mm
+        src/plugin/Settings/Cards/SettingsCard.mm
+        src/plugin/Settings/Cards/SourceCard.mm
+        src/plugin/Settings/Pages/AccountsPage.mm
+        src/plugin/Settings/Pages/ApplicationsPage.mm
+        src/plugin/Settings/Pages/DatabasePage.mm
+        src/plugin/Settings/Pages/EditorPage.mm
+        src/plugin/Settings/Pages/MapPage.mm
+        src/plugin/Settings/Pages/PotaPage.mm
+        src/plugin/Settings/Pages/PreferencesPage.mm
+        src/plugin/Settings/Pages/ProfilesPage.mm
+        src/plugin/Settings/Pages/QsoDataPage.mm
+        src/plugin/Settings/Pages/ShortcutsPage.mm
+        src/plugin/Settings/Pages/SpotSourcesPage.mm
+        src/plugin/Settings/Pages/StationPage.mm
+        src/plugin/Settings/Pages/SyncPage.mm
+        src/plugin/Settings/SectionPanels.mm
+        src/plugin/Settings/SettingsSections.mm
+        src/plugin/Settings/SettingsWindow.mm
         src/plugin/SettingsPanel.mm
         src/plugin/Shortcuts.mm
         src/plugin/Solar.mm
@@ -236,6 +292,19 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Station.mm
         src/plugin/Sync.mm
         src/plugin/Theme.mm
+        src/plugin/Tools/ActivationTracker.mm
+        src/plugin/Tools/BulkEdit.mm
+        src/plugin/Tools/CompareMerge.mm
+        src/plugin/Tools/EnrichLog.mm
+        src/plugin/Tools/ExportCabrillo.mm
+        src/plugin/Tools/ExportCsv.mm
+        src/plugin/Tools/ImportCsv.mm
+        src/plugin/Tools/LogToolsShared.mm
+        src/plugin/Tools/Organize.mm
+        src/plugin/Tools/PotaExport.mm
+        src/plugin/Tools/RemoveDuplicates.mm
+        src/plugin/Tools/Summary.mm
+        src/plugin/Tools/WorkedBefore.mm
         src/plugin/ToolWindow.mm
         src/plugin/TqslCertificate.mm
         src/plugin/Uploads.mm

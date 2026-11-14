@@ -2,7 +2,7 @@
 
 #import "PluginHost.h"
 #import "Spots.h"
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 #include <ctime>
 #include <set>

@@ -7,6 +7,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Theme.h"
+#import "UI/Dockable.h"
 
 #include <functional>
 #include <string>
@@ -15,11 +16,6 @@
 
 enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockContactMap, kDockQsoInfo, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
-
-@protocol ADIFDockable <NSObject>
-@property(nonatomic) int dockItem;                   // an ADIFDockItem; kDockNone: never docks
-@property(nonatomic, weak) NSWindow *dockHost;       // the layout's window while docked
-@end
 
 namespace workspace {
 

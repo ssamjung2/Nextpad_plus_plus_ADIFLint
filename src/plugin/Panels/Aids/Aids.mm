@@ -1,0 +1,168 @@
+// Operating Aids' facts and choices: each style's settings, your QSOs with the call before, the log's uploads.
+#import "Panels/Aids/AidsInternal.h"
+
+#import <Cocoa/Cocoa.h>
+
+#import "L10n.h"
+#import "NewQsoPanel.h"
+#import "PluginHost.h"
+#import "PluginState.h"
+#import "Theme.h"
+#include "adif_aids.h"
+#include "adif_enrich.h"
+#include "adif_scripts.h"
+#include "adif_styles.h"
+#include "adif_tools.h"
+#include "adif_upload.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace pluginstate {
+
+// ── Operating Aids (adif_aids.h, adif_scripts.h): each operating style's facts, your QSOs with the
+// call before, the scripts for the mode, and suggestions ──
+
+AidsState gAids;
+
+// A setting's comma-separated words.
+static std::vector<std::string> aidsList(const std::string &v) {
+    std::vector<std::string> out;
+    std::stringstream in(v);
+    for (std::string t; std::getline(in, t, ',');)
+        if (!t.empty()) out.push_back(t);
+    return out;
+}
+
+std::optional<adif::styles::OperatingStyle> aidsStyle() {
+    return adif::styles::parse(adifhost::setting("mapOperatingStyle"));  // every style has its aids
+}
+// Each style's own choices: "aidsLevelSocial", "aidsTimingPortable", "aidsTopicsOffSocial", "aidsHistoryContest".
+std::string aidsKey(const char *what, adif::styles::OperatingStyle s) {
+    std::string id(adif::styles::id(s));
+    id[0] = (char)std::toupper((unsigned char)id[0]);
+    return std::string("aids") + what + id;
+}
+std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s) {
+    std::set<std::string> off;
+    std::string v = adifhost::setting(aidsKey("TopicsOff", s));
+    if (v.empty()) {  // as at first: age and career off
+        for (int i = 0; i < aids::kCategoryCount; ++i)
+            if (!aids::onAtFirst((aids::Category)i)) off.insert(std::string(aids::categoryId((aids::Category)i)));
+    } else if (v != "-") {
+        for (const std::string &t : aidsList(v)) off.insert(t);
+    }
+    return off;
+}
+void saveTopicsOff(adif::styles::OperatingStyle s, const std::set<std::string> &off) {
+    std::string v;
+    for (const std::string &t : off) v += (v.empty() ? "" : ",") + t;
+    adifhost::setSetting(aidsKey("TopicsOff", s), v.empty() ? "-" : v);
+}
+std::set<std::string> aidsDismissed() {
+    std::set<std::string> out;
+    for (const std::string &t : aidsList(adifhost::setting("aidsDismissed"))) out.insert(t);
+    return out;
+}
+
+// A choice kept as one of its ids: its index, or `otherwise` when unset or not one.
+int aidsChoice(const std::string &key, const std::vector<const char *> &ids, int otherwise) {
+    std::string v = adifhost::setting(key);
+    for (size_t i = 0; i < ids.size(); ++i)
+        if (v == ids[i]) return (int)i;
+    return otherwise;
+}
+const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAidsLayouts = {"list", "cards", "minimal"},
+                                       kAidsFonts = {"system", "rounded", "monospaced", "serif"},
+                                       kAidsColours = {"plain", "style", "accent", "green", "amber", "blue"};
+// How many earlier QSOs Before lists: none, the last, three, ten. At first three for Social and
+// Chasing, the last one for Portable and Contest (brief).
+const std::vector<const char *> kAidsHistory = {"0", "1", "3", "10"};
+size_t aidsHistoryCount(adif::styles::OperatingStyle s) {
+    int otherwise = s == adif::styles::OperatingStyle::Social || s == adif::styles::OperatingStyle::Chasing ? 2 : 1;
+    return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(aidsKey("History", s), kAidsHistory, otherwise)]);
+}
+
+static NSColor *aidsRgb(int hex) {
+    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
+}
+// The aids' tint: none (plain grey), the style's own colour, the system accent, or the Clocks' green, amber or blue.
+NSColor *aidsTint(adif::styles::OperatingStyle s) {
+    switch (aidsChoice("aidsColour", kAidsColours, 0)) {
+        case 1: return theme::styleAccent((int)s);
+        case 2: return NSColor.controlAccentColor;
+        case 3: return aidsRgb(0x4BE07A);
+        case 4: return aidsRgb(0xFFB938);
+        case 5: return aidsRgb(0x5CC8F5);
+    }
+    return nil;
+}
+
+// The earlier QSOs with the call in this log (worked out again when the log changes).
+void aidsEarlier(NppHandle h, const std::string &call) {
+    if (call == gAids.earlierFor && g.editCount == gAids.earlierEdit && currentBuffer() == gAids.earlierBuffer) return;
+    gAids.earlierFor = call, gAids.earlierEdit = g.editCount, gAids.earlierBuffer = currentBuffer();
+    gAids.earlier = 0, gAids.earlierNotes.clear(), gAids.lastQso.clear(), gAids.history.clear();
+    if (call.empty()) return;
+    std::string me = adif::lookupCall(call), lastWhen;
+    for (const adif::Record &rec : adif::records(docText(h), freshLint(h).model)) {
+        if (adif::lookupCall(rec.get("CALL")) != me) continue;
+        ++gAids.earlier;
+        AidsEarlierQso q;
+        for (const char *f : {"NOTES", "COMMENT"})
+            if (std::string n = rec.get(f); !n.empty()) {
+                gAids.earlierNotes += (gAids.earlierNotes.empty() ? "" : "  ·  ") + n;
+                q.notes += (q.notes.empty() ? "" : "  ·  ") + n;
+            }
+        std::string d = rec.get("QSO_DATE");
+        if (d.size() == 8) d = d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2);
+        q.when = d, q.band = rec.get("BAND"), q.mode = rec.get("MODE"), q.name = rec.get("NAME"), q.qth = rec.get("QTH");
+        q.sent = rec.get("RST_SENT"), q.rcvd = rec.get("RST_RCVD");
+        std::string when = rec.get("QSO_DATE") + rec.get("TIME_ON");
+        if (when >= lastWhen) {
+            lastWhen = when;
+            gAids.lastQso = trf("{date} on {band} {mode}", {{"date", d}, {"band", q.band}, {"mode", q.mode}});
+        }
+        q.when = when.size() >= 8 ? d + (rec.get("TIME_ON").size() >= 4 ? " " + rec.get("TIME_ON").substr(0, 2) + ":" + rec.get("TIME_ON").substr(2, 2) : "") : d;
+        gAids.history.push_back(std::move(q));
+    }
+    std::stable_sort(gAids.history.begin(), gAids.history.end(), [](const AidsEarlierQso &a, const AidsEarlierQso &b) { return a.when > b.when; });
+}
+
+// The upload services this log uses (any QSO uploaded to it), and the QSOs not yet uploaded to them.
+void aidsSync(NppHandle h) {
+    if (g.editCount == gAids.syncEdit && currentBuffer() == gAids.syncBuffer && gAids.syncBuffer) return;
+    gAids.syncEdit = g.editCount, gAids.syncBuffer = currentBuffer();
+    gAids.services.clear(), gAids.waiting = 0;
+    std::string_view text = docText(h);
+    const adif::DocModel &m = freshLint(h).model;
+    std::set<int> waiting;
+    for (size_t k = 0; k < adif::kUploadServices; ++k) {
+        adif::UploadService s = (adif::UploadService)k;
+        std::vector<adif::UploadItem> items = adif::uploadItems(text, m, s);
+        if (std::none_of(items.begin(), items.end(), [](const adif::UploadItem &i) { return i.done; })) continue;
+        gAids.services.push_back(adif::uploadServiceName(s));
+        for (const adif::UploadItem &i : items)
+            if (adif::uploadWanted(i)) waiting.insert(i.group);
+    }
+    gAids.waiting = waiting.size();
+}
+
+// The field Note writes in: NOTES, else COMMENT; "" when New QSO asks for neither.
+std::string aidsNoteField() { return [g.qso hasField:"NOTES"] ? "NOTES" : [g.qso hasField:"COMMENT"] ? "COMMENT" : ""; }
+
+// The mode group the scripts are for: the menu's choice, else New QSO's MODE and SUBMODE.
+std::optional<sc::ModeGroup> aidsModeGroup() {
+    std::string chosen = adifhost::setting("aidsScriptsMode");
+    if (std::optional<sc::ModeGroup> g0 = sc::parseModeGroup(chosen)) return g0;
+    return g.qso ? sc::modeGroupOf(qsoValue("MODE"), qsoValue("SUBMODE")) : std::nullopt;
+}
+
+}  // namespace pluginstate

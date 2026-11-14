@@ -63,14 +63,16 @@ about 6):
 | G18 | Docking leaves no constraints on a panel's view | G18 | Done 2026-11-14 | The new harness check fails on the old code (the Map's view held 31 leftover least sizes and the Log Table's 61) and passes with the fix; the rest of the suite as the baseline |
 | Prep | One source per line in CMake; `src/plugin` on the plugin's include path; `lang_check` reads subfolders | — | Done 2026-11-13 | |
 | Test fix | `lang_layout` checks the build under test | — | Done 2026-11-13 | |
-| H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | In progress (wave A, agent A1) | |
-| H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | In progress (wave A, agents A1 and A2) | |
-| H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | In progress (wave A, agents A2 to A5) | |
-| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Planned (wave B) | |
-| H4 | The UI kit: one wrapping row, one card family and drag-to-reorder, control factories, `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet` | G27, G28 | Planned (wave B) | |
-| H6 | The vocabulary of section 10.1 | G25 | Planned (wave C) | |
-| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Planned (wave C) | |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Planned (wave D) | |
+| H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | Done 2026-11-14 (wave A) | 15 files import `Foundation/Strings.h` in place of `ToolWindow.h` |
+| H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | Done 2026-11-14 (wave A) | `ADIFLint.mm` 4,664 → 720 lines; `Workspace.mm` 2,413 → 1,999 |
+| H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | Done 2026-11-14 (wave A) | `SettingsPanel.mm` 7,299 → 935, `Map.mm` 8,828 → 892, `LogTools.mm` 3,435 → 30; 69 new files; integrated suite as the baseline |
+| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Wave B | |
+| H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Wave B | |
+| H4b | One card family and one drag-to-reorder | G27 | Wave C | |
+| H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Wave C | |
+| H6 | The vocabulary of section 10.1 | G25 | Wave D | |
+| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Wave D | |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Wave E | |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -106,6 +108,39 @@ about 6):
   because `lang_layout` checked nothing outside `build/` until the fix above. The spike's test script
   also took its lock by a relative path when started that way, so two GUI runs overlapped; the lock path
   is absolute now.
+
+- **2026-11-14.** Wave A integrated. Each agent's run in its own worktree showed only the baseline's
+  failures, with the G18 check passing; the five changes were applied together to the working tree (not
+  its index; a restore point of the tree before them is kept as a snapshot commit on no branch), and the
+  suite on the result: build clean, `lang_check` the baseline's 39 stale keys, `host_harness` 1,349 of
+  1,351 (the two baseline failures), `lang_layout` clean in 5 languages. Waves re-planned for overlap:
+  B is H2 and H4a; C is H4b and H4c; D is H6 and H7; E is H8.
+
+## Follow-ups found on the way
+
+Things the steps found that later steps (or work after the spike) take up. None was changed when found,
+under the ground rules.
+
+- **Interim internal headers (H2, H8).** `PluginState.h` exposes the shell's state (`g` and about 140
+  functions) to the content moved out of `ADIFLint.mm`; `Tools/LogToolsInternal.h` holds the Log Table's
+  and Activations & Spots' state with the tools'; `Workspace.mm` (windowing) imports the Static Map's and
+  QSO Details' headers, and their state lives in `namespace workspace`. Each crosses a layer of section
+  10.3 and goes when panels own their state (H2, H8). Aids and QSO reach into each other (`aidsStyle`,
+  `updateAids`).
+- **`cmdMap` (H8, J).** The Map window, its toolbar and the Map Appearance window are built by one
+  1,683-line function (`Panels/Map/MapWindow.mm`); splitting it is a rewrite, due with the window host
+  (H8) and the toolbar (J, G9).
+- **Linkage (H7).** Helpers used by one file only lost their internal linkage in the Map and Settings
+  splits; they can go back into anonymous namespaces file by file.
+- **Carbon's `tilde` (H6, H7).** Carbon's `Script.h` declares a global `tilde`, which makes the tools'
+  `tilde()` ambiguous from an anonymous namespace or `namespace logtools`; the tools use
+  `logtools::internal` for that reason.
+- **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
+  checked for an implementation by the compiler; H8's page view controllers end that.
+- **Strings built from English pieces (after the spike).** Some log tools' status lines may not be
+  translatable: Remove Duplicates' "Removed …", Cabrillo's "Could not save: …" and "Saved … to …", the
+  headings menu's "Remove FIELD from Every Record", and "This document has no ADIF records." set without
+  `tr()` in Bulk Edit and Remove Duplicates. To check whether `setStatus:` translates.
 
 ## Exit
 

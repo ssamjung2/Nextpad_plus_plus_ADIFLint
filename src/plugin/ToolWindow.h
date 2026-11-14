@@ -9,6 +9,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "Foundation/Strings.h"
+
 #include <string>
 #include <vector>
 
@@ -19,8 +21,6 @@ struct ADIFToolColumn {
 
 // Severity colours: -1 plain, 0 blue (note), 1 orange (warning), 2 red (error), 3 green (done).
 NSColor *ADIFSeverityColor(int severity);
-NSString *ADIFString(const std::string &s);  // UTF-8, falling back to Latin-1
-std::string ADIFStd(NSString *s);
 // Table order: plain numbers by value, other text with digit runs by value, ignoring case.
 int ADIFNaturalCompare(const std::string &a, const std::string &b);
 
