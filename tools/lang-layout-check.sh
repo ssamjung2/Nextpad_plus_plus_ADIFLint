@@ -3,6 +3,14 @@
 # (tools/lang-report.sh in each language; the lang_layout test runs this).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
+# The build under test: the folder given (CTest passes its own), else ADIFLINT_BUILD_DIR, else build/. Without a harness
+# there the reports would be empty and every language would pass unchecked, so that fails here.
+build=${1:-${ADIFLINT_BUILD_DIR:-$root/build}}
+if [ ! -x "$build/host_harness" ] || [ ! -f "$build/ADIFLint.dylib" ]; then
+    echo "lang-layout-check: no host_harness and ADIFLint.dylib in $build" >&2
+    exit 1
+fi
+export ADIFLINT_BUILD_DIR="$build"
 bad=0
 for f in "$root"/data/lang/*.json; do
     lang=$(basename "$f" .json)

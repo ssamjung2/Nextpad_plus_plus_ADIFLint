@@ -290,6 +290,6 @@ if(NOT ADIF_SANITIZE)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
-    add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh)
+    add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(lang_layout PROPERTIES LABELS slow)
 endif()

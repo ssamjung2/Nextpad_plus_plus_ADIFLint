@@ -1365,6 +1365,10 @@ int main(int argc, char **argv) {
             notify(NPPN_BUFFERACTIVATED);
             notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
             pump(0.3);
+            // Every command runs below. Open Log... and Save Log As... would put up the system's open and save panels,
+            // which wait for a click and hold the report for good: given a file, as the checks after give them, they use it.
+            setenv("ADIFLINT_TEST_OPEN_LOG", H.path.c_str(), 1);
+            setenv("ADIFLINT_TEST_SAVE_LOG", (std::string(tmp.UTF8String) + "/saved-as.adi").c_str(), 1);
             const char *marker = getenv("ADIFLINT_TEST_LANG_MARKER");  // the pseudo-language's: every translated text has it
             std::map<std::string, std::set<std::string>> untranslated;
             std::map<std::string, int> overlapping;

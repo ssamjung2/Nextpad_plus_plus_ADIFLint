@@ -11,6 +11,12 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 lang=${1:-qps}
+# The build under test: ADIFLINT_BUILD_DIR (lang-layout-check.sh sets it to CTest's build folder), else build/.
+build=${ADIFLINT_BUILD_DIR:-$root/build}
+if [ ! -x "$build/host_harness" ] || [ ! -f "$build/ADIFLint.dylib" ]; then
+    echo "lang-report: no host_harness and ADIFLint.dylib in $build (build them first)" >&2
+    exit 2
+fi
 if [ "$lang" = qps ]; then
     python3 -I "$root/tools/extract_strings.py" --pseudo "$dir/qps.json" > /dev/null
     export ADIFLINT_TEST_LANG_MARKER='⟦'
@@ -21,4 +27,4 @@ fi
 # each request in its folder (uploads.log), which must not land in the repository.
 cp -R "$root/tests/fixtures/lookup" "$dir/lookup"
 ADIFLINT_TEST_LANG_REPORT=1 ADIFLINT_TEST_HOST_LANGUAGE="$lang" ADIFLINT_LANG_DIR="$dir" \
-    "$root/build/host_harness" "$root/build/ADIFLint.dylib" "$dir/lookup" | grep -E '^(UNTRANSLATED|OVERLAP|CLIPPED)' || true
+    "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup" | grep -E '^(UNTRANSLATED|OVERLAP|CLIPPED)' || true

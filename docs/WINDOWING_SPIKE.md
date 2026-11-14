@@ -45,17 +45,27 @@ Steps that touch different files run at once, each in its own git worktree, by s
 
 ## Baseline
 
-The working tree as of 2026-11-13, before any spike change: (to be filled when the baseline run ends).
+The working tree as of 2026-11-13, before any spike change (arm64 Release; build about 1 minute, suite
+about 6):
+
+- 9 of 11 tests pass.
+- `lang_check` fails on 39 distinct stale keys in `data/lang/*.json`.
+- `host_harness` passes 1,348 of 1,350 checks; the two failures are known: "Copy: the script as written
+  out" reads the clipboard, and "Prompt Style".
+- `lang_layout` passed, but without checking anything: `tools/lang-report.sh` ran `build/host_harness`
+  whatever build was under test, and swallowed the error when it wasn't there. Fixed (see Log). Run for
+  real on the baseline: no clipped or overlapping text in 5 languages.
 
 ## Status
 
 | Step | What | Gaps | Status | Evidence |
 |---|---|---|---|---|
-| G18 | Docking leaves no constraints on a panel's view | G18 | In progress | |
+| G18 | Docking leaves no constraints on a panel's view | G18 | Done 2026-11-14 | The new harness check fails on the old code (the Map's view held 31 leftover least sizes and the Log Table's 61) and passes with the fix; the rest of the suite as the baseline |
 | Prep | One source per line in CMake; `src/plugin` on the plugin's include path; `lang_check` reads subfolders | — | Done 2026-11-13 | |
-| H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | Planned (wave A) | |
-| H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | Planned (wave A) | |
-| H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | Planned (wave A) | |
+| Test fix | `lang_layout` checks the build under test | — | Done 2026-11-13 | |
+| H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | In progress (wave A, agent A1) | |
+| H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | In progress (wave A, agents A1 and A2) | |
+| H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | In progress (wave A, agents A2 to A5) | |
 | H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Planned (wave B) | |
 | H4 | The UI kit: one wrapping row, one card family and drag-to-reorder, control factories, `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet` | G27, G28 | Planned (wave B) | |
 | H6 | The vocabulary of section 10.1 | G25 | Planned (wave C) | |
@@ -75,6 +85,27 @@ The working tree as of 2026-11-13, before any spike change: (to be filled when t
   `CMakeLists.txt`, `src/plugin` on its include path, and `tools/extract_strings.py` reading
   `src/plugin` recursively (it read only the top folder, so code moved into subfolders would have
   dropped out of `lang_check`).
+- **2026-11-13.** `lang_layout` checks the build under test: CTest passes its build folder to
+  `tools/lang-layout-check.sh`, which hands it to `tools/lang-report.sh` and fails when that folder has no
+  harness. Before, any build folder but `build/` passed unchecked.
+- **2026-11-13.** Wave A started: five agents in five worktrees from the snapshot with G18 and the
+  preparation. A1: H1 and the console's panel views (Static Map, QSO Details). A2: `ADIFLint.mm` split
+  into the plugin host, the editor's lint, New QSO, Operating Aids, Enrich Log, the Settings window and
+  the section panels. A3: `SettingsPanel.mm` split into pages and cards. A4: `Map.mm` split by part. A5:
+  `LogTools.mm` split into the Log Table, Activations & Spots and one file per tool. Existing files stay
+  where they are until H7; new files go in their target folders.
+- **2026-11-14.** G18 verified. With the harness check added to the old code, it failed: after the
+  console's docking tests the Map's view carried 31 leftover least-size constraints and the Log Table's
+  61. With the fix it passes; the suite is otherwise as the baseline. Wave A's agents stopped at the
+  usage limit overnight and were resumed with their work intact.
+- **2026-11-14.** Two agents' test runs hung for over four hours in `lang_layout`. The language report
+  (`ADIFLINT_TEST_LANG_REPORT` in `tests/host_harness.mm`) runs every menu command, and Open Log...
+  put up the system's open panel (`cmdOpenLog`, `NSOpenPanel runModal`), which waits for a click: the
+  checks after give that command and Save Log As... a file through `ADIFLINT_TEST_OPEN_LOG` and
+  `ADIFLINT_TEST_SAVE_LOG`, and the report didn't. The report now sets both. It had never shown,
+  because `lang_layout` checked nothing outside `build/` until the fix above. The spike's test script
+  also took its lock by a relative path when started that way, so two GUI runs overlapped; the lock path
+  is absolute now.
 
 ## Exit
 
