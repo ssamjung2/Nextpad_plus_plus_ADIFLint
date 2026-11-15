@@ -4,11 +4,13 @@
 #import <Cocoa/Cocoa.h>
 
 #import "L10n.h"
+#import "Panels.h"
 #import "PluginHost.h"
 #import "PluginState.h"
 #import "SettingsPanel.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#include "adif_layout.h"
 
 
 using namespace pluginstate;
@@ -21,27 +23,26 @@ namespace pluginstate {
 // type in) that dock, so they can be tabs in the Operating Console. Opened, the section's
 // controls move into the panel; closed, they go back to Settings.
 struct SectionPanel {
-    NSString *section, *name;  // Settings' group; its panel's in the registry
-    int item;
-    NSString *title;  // English, for T()
+    const char *id;  // its panel's (adif_layout.h); its Settings group, dock item and title are in the panel table (Panels.mm)
     ADIFDockWindow *window;
 };
 static SectionPanel gSectionPanels[] = {
-    {@"settings.spots", @"spotsources", kDockSpotSources, N(@"Spot Configuration"), nil},
-    {@"settings.station", @"station", kDockStation, N(@"Your Station"), nil},
+    {adif::layout::kSpotSources, nil},
+    {adif::layout::kStation, nil},
 };
 
 static void openSectionPanel(SectionPanel &p) {
     ensureSettings();
+    const panels::Spec &spec = *panels::find(p.id);
     if (!p.window) {
         ADIFDockWindow *w = [[ADIFDockWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 460)
                                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                                         NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                                                                 backing:NSBackingStoreBuffered
                                                                   defer:YES];
-        w.dockItem = p.item;
-        w.title = T(p.title);
-        w.identifier = [@"settings.panel." stringByAppendingString:p.name];
+        w.dockItem = spec.item;
+        w.title = T(spec.title);
+        w.identifier = [@"settings.panel." stringByAppendingString:@(spec.id)];
         w.releasedWhenClosed = NO;
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
@@ -59,7 +60,7 @@ static void openSectionPanel(SectionPanel &p) {
         ]];
         w.contentView = scroll;
         [w center];
-        NSString *section = p.section;
+        NSString *section = spec.section;
         [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the controls back in Settings
                                                           object:w
                                                            queue:nil
@@ -70,7 +71,7 @@ static void openSectionPanel(SectionPanel &p) {
         p.window = w;
     }
     NSView *page = ((NSScrollView *)p.window.contentView).documentView;  // docked too: the window answers with its frame's content
-    if (NSView *controls = [g.settings takeSection:p.section]; controls && controls.superview != page) {
+    if (NSView *controls = [g.settings takeSection:spec.section]; controls && controls.superview != page) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];
         [NSLayoutConstraint activateConstraints:@[

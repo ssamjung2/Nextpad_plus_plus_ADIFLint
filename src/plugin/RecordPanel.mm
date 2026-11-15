@@ -2,6 +2,7 @@
 #import "Theme.h"
 #import "L10n.h"
 #import "ToolWindow.h"
+#import "UI/Controls.h"
 
 #include "adif_tools.h"
 
@@ -15,16 +16,6 @@ static NSString *const kLineBreakGlyph = @"⏎";  // ⏎
 
 // Problems in their colour; plain text dimmed.
 static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : ADIFSeverityColor(severity); }
-
-static NSButton *symbolButton(NSString *symbol, NSString *fallback, NSString *tip, id target, SEL action) {
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:tip];
-    NSButton *b = image ? [NSButton buttonWithImage:image target:target action:action]
-                        : [NSButton buttonWithTitle:fallback target:target action:action];
-    b.bezelStyle = NSBezelStyleRecessed;
-    b.toolTip = tip;
-    b.translatesAutoresizingMaskIntoConstraints = NO;
-    return b;
-}
 
 @implementation ADIFRecordPanel {
     ADIFPanelSnapshot _snapshot;
@@ -58,10 +49,10 @@ static NSButton *symbolButton(NSString *symbol, NSString *fallback, NSString *ti
     [_health setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                       forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    _previous = symbolButton(@"chevron.up", @"▲", @"Previous record", self, @selector(previousRecord:));
-    _next = symbolButton(@"chevron.down", @"▼", @"Next record", self, @selector(nextRecord:));
-    _add = symbolButton(@"plus", @"+", @"Add a field to this record", self, @selector(addField:));
-    _remove = symbolButton(@"minus", @"-", @"Remove the selected field", self, @selector(removeField:));
+    _previous = ui::symbolButton(@"chevron.up", @"▲", @"Previous record", self, @selector(previousRecord:));
+    _next = ui::symbolButton(@"chevron.down", @"▼", @"Next record", self, @selector(nextRecord:));
+    _add = ui::symbolButton(@"plus", @"+", @"Add a field to this record", self, @selector(addField:));
+    _remove = ui::symbolButton(@"minus", @"-", @"Remove the selected field", self, @selector(removeField:));
 
     _table = [[NSTableView alloc] initWithFrame:NSZeroRect];
     _table.dataSource = self;

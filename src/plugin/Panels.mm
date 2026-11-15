@@ -11,15 +11,11 @@
 #import "Workspace.h"
 #include "adif_layout.h"
 
+#include <iterator>
+
 namespace {
 
-// How each panel opens, closes and says whether it shows (its module's own calls).
-struct Calls {
-    bool (*shown)();
-    void (*open)();
-    void (*close)();
-};
-
+// How a panel closes when its module has only a toggle (the panel table's close).
 void closeNewQso() {
     if (adifhost::newQsoShown()) adifhost::toggleNewQso();
 }
@@ -34,26 +30,6 @@ void closeContactMap() {
 }
 void closeQsoDetails() {
     if (workspace::qsoDetailsShown()) workspace::toggleQsoDetails();
-}
-
-const Calls *callsFor(const std::string &id) {
-    static const std::pair<const char *, Calls> kCalls[] = {
-        {adif::layout::kNewQso, {adifhost::newQsoShown, adifhost::openNewQso, closeNewQso}},
-        {adif::layout::kLogTable, {logtools::logTableShown, logtools::cmdLogTable, closeLogTable}},
-        {adif::layout::kMap, {worldmap::mapShown, worldmap::cmdMap, worldmap::closeMap}},
-        {adif::layout::kSpots, {logtools::spotsShown, logtools::cmdPotaSpots, closeSpots}},
-        {adif::layout::kContactMap, {workspace::contactMapShown, workspace::openContactMap, closeContactMap}},
-        {adif::layout::kQsoDetails, {workspace::qsoDetailsShown, adifhost::openQsoDetails, closeQsoDetails}},
-        {adif::layout::kMapStyle, {worldmap::mapStyleShown, worldmap::openMapStyle, worldmap::closeMapStyle}},
-        {adif::layout::kAids, {adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel}},
-        {adif::layout::kSpotSources, {adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources}},
-        {adif::layout::kStation, {adifhost::stationShown, adifhost::openStation, adifhost::closeStation}},
-        {adif::layout::kClocks, {clocks::shown, clocks::open, clocks::close}},
-        {adif::layout::kActivity, {monitor::shown, monitor::cmdMonitor, monitor::closePanel}},
-    };
-    for (const auto &[pid, calls] : kCalls)
-        if (id == pid) return &calls;
-    return nullptr;
 }
 
 }  // namespace
@@ -78,29 +54,48 @@ const Calls *callsFor(const std::string &id) {
 namespace panels {
 
 const std::vector<Spec> &all() {
-    static const std::vector<Spec> specs = {
+    // Each least size keeps its frame large enough to use; longer content scrolls inside its frame.
+    static const Spec table[] = {
         {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), @"map.newqso",
-         true},
+         true,
+         kDockNewQso, {420, 300}, NSZeroSize, adifhost::newQsoShown, adifhost::openNewQso, closeNewQso, nil},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
-         N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true},
-        {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false},
+         N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true,
+         kDockLog, {380, 240}, NSZeroSize, logtools::logTableShown, logtools::cmdLogTable, closeLogTable, nil},
+        // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
+        // buttons; and for its list under the map when that shows.
+        {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
+         kDockMap, {720, 460}, {720, 600}, worldmap::mapShown, worldmap::cmdMap, worldmap::closeMap, nil},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
-         N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true},
+         N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
+         kDockSpots, {400, 220}, NSZeroSize, logtools::spotsShown, logtools::cmdPotaSpots, closeSpots, nil},
         {adif::layout::kContactMap, N(@"Static Map"), @"mappin.and.ellipse",
-         N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true},
+         N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true,
+         kDockContactMap, {240, 200}, NSZeroSize, workspace::contactMapShown, workspace::openContactMap, closeContactMap, nil},
         {adif::layout::kQsoDetails, N(@"QSO Details"), @"person.text.rectangle",
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
-         @"map.qsodetails", true},
-        {adif::layout::kMapStyle, N(@"Map Appearance"), @"paintpalette", nil, nil, false},  // the Interactive Map's own button opens it
+         @"map.qsodetails", true,
+         kDockQsoInfo, {320, 200}, NSZeroSize, workspace::qsoDetailsShown, adifhost::openQsoDetails, closeQsoDetails, nil},
+        {adif::layout::kMapStyle, N(@"Map Appearance"), @"paintpalette", nil, nil, false,  // the Interactive Map's own button opens it
+         kDockMapStyle, {300, 260}, NSZeroSize, worldmap::mapStyleShown, worldmap::openMapStyle, worldmap::closeMapStyle, nil},
         {adif::layout::kAids, N(@"Operating Aids"), @"text.bubble",
          N(@"Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)"),
-         @"map.aids", true},
-        {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false},
+         @"map.aids", true,
+         kDockAids, {300, 160}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil},
+        {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false,
+         kDockActivity, {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
+         monitor::shown, monitor::cmdMonitor, monitor::closePanel, nil},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
-         N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true},
-        {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, nil, false},  // Settings' sections
-        {adif::layout::kStation, N(@"Your Station"), @"house", nil, nil, false},
+         N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true,
+         kDockClocks, {220, 100}, NSZeroSize, clocks::shown, clocks::open, clocks::close, nil},
+        {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, nil, false,  // Settings' sections
+         kDockSpotSources, {340, 300}, NSZeroSize, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
+         @"settings.spots"},
+        {adif::layout::kStation, N(@"Your Station"), @"house", nil, nil, false,
+         kDockStation, {320, 220}, NSZeroSize, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station"},
     };
+    static_assert(std::size(table) == size_t(kDockCount - 1), "an entry for each dock item (Workspace.h)");
+    static const std::vector<Spec> specs(std::begin(table), std::end(table));
     return specs;
 }
 
@@ -111,15 +106,15 @@ const Spec *find(const std::string &id) {
 }
 
 bool shown(const std::string &id) {
-    const Calls *c = callsFor(id);
-    return c && c->shown();
+    const Spec *s = find(id);
+    return s && s->shown();
 }
 
 void setShown(const std::string &id, bool on) {
-    const Calls *c = callsFor(id);
-    if (!c) return;
-    if (on) c->open();  // opened, or brought forward
-    else if (c->shown()) c->close();
+    const Spec *s = find(id);
+    if (!s) return;
+    if (on) s->open();  // opened, or brought forward
+    else if (s->shown()) s->close();
     ADIFPanelShownChanged();
 }
 

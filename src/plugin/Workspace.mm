@@ -28,30 +28,23 @@ std::string gStatus;
 
 namespace layout = adif::layout;
 
-// ── The panels: the console's dock items by the ids its layouts use (adif_layout.h) ──
+// ── The panels: the console's dock items by the ids its layouts use (adif_layout.h), from the panel table (Panels.h) ──
+
+// A dock item's entry in the panel table; nullptr for none.
+const panels::Spec *specOf(int item) {
+    for (const panels::Spec &s : panels::all())
+        if (s.item == item) return &s;
+    return nullptr;
+}
 
 const char *panelOf(int item) {
-    switch (item) {
-        case kDockMap: return layout::kMap;
-        case kDockLog: return layout::kLogTable;
-        case kDockNewQso: return layout::kNewQso;
-        case kDockSpots: return layout::kSpots;
-        case kDockContactMap: return layout::kContactMap;
-        case kDockQsoInfo: return layout::kQsoDetails;
-        case kDockMapStyle: return layout::kMapStyle;
-        case kDockAids: return layout::kAids;
-        case kDockSpotSources: return layout::kSpotSources;
-        case kDockStation: return layout::kStation;
-        case kDockClocks: return layout::kClocks;
-        case kDockActivity: return layout::kActivity;
-        default: return "";
-    }
+    const panels::Spec *s = specOf(item);
+    return s ? s->id : "";
 }
 
 int itemOf(const std::string &panel) {
-    for (int item = 1; item < kDockCount; ++item)
-        if (panel == panelOf(item)) return item;
-    return kDockNone;
+    const panels::Spec *s = panels::find(panel);
+    return s ? s->item : kDockNone;
 }
 
 // Each stack of a tree, in order (left to right, top to bottom).
@@ -96,7 +89,7 @@ std::string styleLayoutKey(const std::string &style) {
 }
 
 NSString *itemName(int item) {
-    const panels::Spec *s = item != kDockNone ? panels::find(panelOf(item)) : nullptr;
+    const panels::Spec *s = specOf(item);
     return s ? T(s->title) : T(@"Empty");
 }
 
@@ -107,24 +100,11 @@ void openItem(int item) {
 
 bool gMapListShows = false;  // the Map in the console shows its own list (no table of the same records beside it)
 
-// Keep each frame large enough to use; longer content scrolls inside its frame.
+// Keep each frame large enough to use (the panel table's least sizes); longer content scrolls inside its frame.
 NSSize itemMinimum(int item) {
-    switch (item) {
-        // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
-        // buttons; and for its list under the map when that shows.
-        case kDockMap: return NSMakeSize(720, gMapListShows ? 600 : 460);
-        case kDockLog: return NSMakeSize(380, 240);
-        case kDockSpots: return NSMakeSize(400, 220);
-        case kDockContactMap: return NSMakeSize(240, 200);
-        case kDockQsoInfo: return NSMakeSize(320, 200);
-        case kDockMapStyle: return NSMakeSize(300, 260);
-        case kDockAids: return NSMakeSize(300, 160);
-        case kDockSpotSources: return NSMakeSize(340, 300);
-        case kDockStation: return NSMakeSize(320, 220);
-        case kDockClocks: return NSMakeSize(220, 100);
-        case kDockActivity: return NSMakeSize(460, 240);  // its sources, its headline and a few rows
-        default: return NSMakeSize(420, 300);
-    }
+    const panels::Spec *s = specOf(item);
+    if (!s) return NSMakeSize(420, 300);  // an empty frame
+    return gMapListShows && s->leastWithList.height > 0 ? s->leastWithList : s->least;
 }
 
 NSSize contentMinimum(int item) { return itemMinimum(item); }

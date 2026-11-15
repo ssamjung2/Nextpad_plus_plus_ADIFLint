@@ -4,6 +4,7 @@
 #import "L10n.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/WrapRow.h"
 
 #include "adif_layout.h"
 
@@ -514,7 +515,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
                                           forOrientation:NSLayoutConstraintOrientationHorizontal];
 
     // The buttons wrap onto another line rather than leave the window when it is narrow.
-    ADIFButtonRow *buttons = [[ADIFButtonRow alloc] initWithFrame:NSZeroRect];
+    ADIFWrapRow *buttons = [ADIFWrapRow buttonRow];
     for (NSView *b in @[ _fields, _spots, _contest ]) [buttons addLeading:b];
     [buttons addLeading:_close];
     [buttons addLeading:_log];

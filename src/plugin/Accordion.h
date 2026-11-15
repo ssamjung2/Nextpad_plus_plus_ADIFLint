@@ -98,9 +98,3 @@ typedef NS_ENUM(NSInteger, ADIFCardMove) {
 @interface ADIFWrappingCheckbox : NSButton
 + (instancetype)boxWithTitle:(NSString *)title target:(id)target action:(SEL)action;  // the title is translated
 @end
-
-// A row of controls that goes on to another line when it is too narrow for them all.
-@interface ADIFWrapRow : NSView
-+ (instancetype)rowWithViews:(NSArray<NSView *> *)views;
-@property(nonatomic) CGFloat spacing;  // between neighbours, 8 at first; lines 6 apart
-@end

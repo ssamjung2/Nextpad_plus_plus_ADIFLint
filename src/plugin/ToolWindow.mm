@@ -2,94 +2,18 @@
 #import "Theme.h"
 #import "Night.h"
 #import "Workspace.h"
+#import "UI/WrapRow.h"
 
 #import "L10n.h"
-
-#import <objc/runtime.h>
-
-static char kSuggestKey;  // a combo box's ADIFSuggestSource
 
 #include "adif_tools.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <set>
 
 NSColor *ADIFSeverityColor(int severity) { return theme::severity(severity); }
-
-// The helpers below show their text in the user's language (L10n.h); a text the tables don't
-// have (a call, a file name) shows as it is.
-NSTextField *ADIFLabel(NSString *text) { return [NSTextField labelWithString:T(text)]; }
-
-@interface ADIFWrapLabel : NSTextField
-@end
-@implementation ADIFWrapLabel
-- (void)setFrameSize:(NSSize)size {
-    [super setFrameSize:size];
-    if (size.width > 0 && std::fabs(self.preferredMaxLayoutWidth - size.width) >= 0.5) {
-        self.preferredMaxLayoutWidth = size.width;
-        [self invalidateIntrinsicContentSize];
-    }
-}
-@end
-
-NSTextField *ADIFWrappingLabel(void) {
-    ADIFWrapLabel *f = [ADIFWrapLabel wrappingLabelWithString:@""];
-    f.preferredMaxLayoutWidth = 120;  // until it is laid out: never more than a frame's least width
-    [f setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [f setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return f;
-}
-
-NSTextField *ADIFTextField(NSString *placeholder, CGFloat width) {
-    NSTextField *f = [NSTextField textFieldWithString:@""];
-    f.placeholderString = T(placeholder);
-    [f.widthAnchor constraintEqualToConstant:width].active = YES;
-    return f;
-}
-
-NSPopUpButton *ADIFPopup(NSArray<NSString *> *items) {
-    NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    for (NSString *item in items) [p addItemWithTitle:T(item)];
-    return p;
-}
-
-NSButton *ADIFCheckbox(NSString *title, BOOL on) {
-    NSButton *b = [NSButton checkboxWithTitle:T(title) target:nil action:nil];
-    b.state = on ? NSControlStateValueOn : NSControlStateValueOff;
-    return b;
-}
-
-NSComboBox *ADIFComboBox(NSArray<NSString *> *items, CGFloat width) {
-    NSComboBox *c = [[NSComboBox alloc] initWithFrame:NSZeroRect];
-    [c addItemsWithObjectValues:items];
-    c.numberOfVisibleItems = 16;
-    c.completes = YES;
-    [c.widthAnchor constraintEqualToConstant:width].active = YES;
-    return c;
-}
-
-@interface ADIFBlockTarget : NSObject
-@property(nonatomic, copy) void (^block)(void);
-- (void)fire:(id)sender;
-@end
-
-@implementation ADIFBlockTarget
-- (void)fire:(id)sender {
-    if (self.block) self.block();
-}
-@end
-
-void ADIFOnAction(NSControl *control, void (^block)(void)) {
-    static char kKey;
-    ADIFBlockTarget *t = [[ADIFBlockTarget alloc] init];
-    t.block = block;
-    objc_setAssociatedObject(control, &kKey, t, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    control.target = t;
-    control.action = @selector(fire:);
-}
 
 NSString *const ADIFPanelShownNotification = @"ADIFPanelShownNotification";
 
@@ -101,23 +25,6 @@ void ADIFPanelShownChanged(void) {
         queued = false;
         [[NSNotificationCenter defaultCenter] postNotificationName:ADIFPanelShownNotification object:nil];
     });
-}
-
-void ADIFOnClick(NSView *view, void (^block)(void)) {
-    static char kKey;
-    ADIFBlockTarget *t = [[ADIFBlockTarget alloc] init];
-    t.block = block;
-    objc_setAssociatedObject(view, &kKey, t, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [view addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:t action:@selector(fire:)]];
-}
-
-void ADIFBlockMenuItem(NSMenuItem *item, void (^block)(void)) {
-    static char kKey;
-    ADIFBlockTarget *t = [[ADIFBlockTarget alloc] init];
-    t.block = block;
-    objc_setAssociatedObject(item, &kKey, t, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    item.target = t;
-    item.action = @selector(fire:);
 }
 
 // What the table asks of its window in spreadsheet mode.
@@ -174,233 +81,15 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     return false;
 }
 
-// ADIFSuggestAsYouType: the list behind a combo box, asked again as the text changes.
-@interface ADIFSuggestSource : NSObject <NSComboBoxDataSource>
-@property(nonatomic, copy) ADIFSuggestBlock suggest;
-@property(nonatomic, weak) NSComboBox *box;
-@property(nonatomic, copy) NSArray<NSArray<NSString *> *> *items;
-@property(nonatomic, copy) NSString *head;  // what came before the part the items are for
-@end
-
-@implementation ADIFSuggestSource
-
-// The text before the part being typed ("US-1234," for "US-1234,yell"), and that part.
-- (NSString *)headOf:(NSString *)text {
-    NSRange comma = [text rangeOfString:@"," options:NSBackwardsSearch];
-    return comma.location == NSNotFound ? @"" : [text substringToIndex:comma.location + 1];
-}
-
-- (NSString *)partOf:(NSString *)text {
-    return [[text substringFromIndex:[self headOf:text].length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-}
-
-- (void)refresh {
-    self.head = [self headOf:self.box.stringValue];
-    self.items = self.suggest ? self.suggest([self partOf:self.box.stringValue]) ?: @[] : @[];
-    [self.box reloadData];
-}
-
-- (NSInteger)numberOfItemsInComboBox:(NSComboBox *)box {
-    return (NSInteger)self.items.count;
-}
-
-- (id)comboBox:(NSComboBox *)box objectValueForItemAtIndex:(NSInteger)index {
-    return index >= 0 && index < (NSInteger)self.items.count ? self.items[(NSUInteger)index][1] : @"";
-}
-
-- (NSUInteger)comboBox:(NSComboBox *)box indexOfItemWithStringValue:(NSString *)string {
-    for (NSUInteger i = 0; i < self.items.count; ++i)
-        if ([self.items[i][1] isEqualToString:string]) return i;
-    return NSNotFound;
-}
-
-// Typing the start of a value: the rest of it, selected, as a combo box completes.
-- (NSString *)comboBox:(NSComboBox *)box completedString:(NSString *)string {
-    NSString *part = [self partOf:string];
-    if (part.length < 2) return nil;
-    for (NSArray<NSString *> *item in self.items)
-        if ([item[0] rangeOfString:part options:NSCaseInsensitiveSearch | NSAnchoredSearch].location == 0)
-            return [[self headOf:string] stringByAppendingString:item[0]];
-    return nil;
-}
-
-// A listed one chosen: its value in place of the part being typed.
-- (void)chose {
-    NSInteger i = self.box.indexOfSelectedItem;
-    if (i < 0 || i >= (NSInteger)self.items.count) return;
-    NSString *head = self.head ?: @"";  // the box shows the chosen item's text by now; ADIF lists have no spaces
-    NSString *value = self.items[(NSUInteger)i][0];
-    dispatch_async(dispatch_get_main_queue(), ^{  // after the combo box puts the shown text in
-        NSComboBox *b = self.box;
-        b.stringValue = [head stringByAppendingString:value];
-        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:b];
-        if (b.target && b.action) [b sendAction:b.action to:b.target];
-    });
-}
-
-@end
-
-void ADIFSuggestAsYouType(NSComboBox *box, ADIFSuggestBlock suggest) {
-    ADIFSuggestSource *source = [ADIFSuggestSource new];
-    source.suggest = suggest;
-    source.box = box;
-    source.items = @[];
-    box.usesDataSource = YES;
-    box.dataSource = source;
-    box.completes = YES;
-    box.numberOfVisibleItems = 12;
-    objc_setAssociatedObject(box, &kSuggestKey, source, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    __weak ADIFSuggestSource *weak = source;
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak refresh]; }];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSComboBoxWillPopUpNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak refresh]; }];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSComboBoxSelectionDidChangeNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak chose]; }];
-}
-
 const CGFloat kADIFMargin = theme::kMargin;  // Theme.h's tokens, by their older names
 const CGFloat kADIFSpacing = theme::kSpacing;
-
-@implementation ADIFButtonRow {
-    NSMutableArray<NSArray *> *_entries;  // view, its leading and top constraints, and whether it is a trailing one
-    NSLayoutConstraint *_height;
-}
-
-- (instancetype)initWithFrame:(NSRect)frame {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    _entries = [NSMutableArray array];
-    _spacing = kADIFSpacing;
-    self.translatesAutoresizingMaskIntoConstraints = NO;
-    _height = [self.heightAnchor constraintEqualToConstant:24];
-    _height.active = YES;
-    return self;
-}
-
-- (void)dealloc {
-    for (NSArray *e in _entries) [e[0] removeObserver:self forKeyPath:@"hidden"];
-}
-
-- (BOOL)isFlipped { return YES; }
-
-- (NSArray<NSView *> *)items {
-    NSMutableArray *views = [NSMutableArray array];
-    for (NSArray *e in _entries) [views addObject:e[0]];
-    return views;
-}
-
-// Views stay inside the row's width: one too wide to fit is squeezed, not pushed out of sight.
-- (void)add:(NSView *)view trailing:(BOOL)trailing {
-    view.translatesAutoresizingMaskIntoConstraints = NO;
-    [self addSubview:view];
-    NSLayoutConstraint *x = [view.leadingAnchor constraintEqualToAnchor:self.leadingAnchor];
-    NSLayoutConstraint *y = [view.topAnchor constraintEqualToAnchor:self.topAnchor];
-    NSLayoutConstraint *fit = [view.widthAnchor constraintLessThanOrEqualToAnchor:self.widthAnchor];
-    [NSLayoutConstraint activateConstraints:@[ x, y, fit ]];
-    [_entries addObject:@[ view, x, y, @(trailing) ]];
-    [view addObserver:self forKeyPath:@"hidden" options:0 context:nil];
-    self.needsLayout = YES;
-}
-- (void)addLeading:(NSView *)view { [self add:view trailing:NO]; }
-- (void)addTrailing:(NSView *)view { [self add:view trailing:YES]; }
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
-    self.needsLayout = YES;
-}
-
-static NSSize sizeOf(NSView *v, CGFloat width) {
-    NSSize f = v.fittingSize;
-    return NSMakeSize(std::min(f.width, width), f.height);
-}
-
-// Lays the views out in lines no wider than width and returns the height. The leading views run from
-// the left and the trailing ones to the right; all on one line when they fit, otherwise the trailing
-// ones on the lines below.
-- (CGFloat)flowInto:(CGFloat)width {
-    const CGFloat gap = _spacing, lineGap = 6;
-    NSMutableArray<NSArray *> *lead = [NSMutableArray array], *trail = [NSMutableArray array];
-    for (NSArray *e in _entries) {
-        NSView *v = e[0];
-        if (v.hidden) continue;
-        [[e[3] boolValue] ? trail : lead addObject:e];
-    }
-    CGFloat total = 0, lineH = 0;
-    NSUInteger count = lead.count + trail.count;
-    for (NSArray *e in [lead arrayByAddingObjectsFromArray:trail]) {
-        NSSize f = sizeOf(e[0], width);
-        total += f.width + gap;
-        lineH = std::max(lineH, f.height);
-    }
-    auto put = [&](NSArray *e, CGFloat x, CGFloat y, CGFloat h, NSSize f) {
-        ((NSLayoutConstraint *)e[1]).constant = std::round(x);
-        ((NSLayoutConstraint *)e[2]).constant = std::round(y + (h - f.height) / 2);
-    };
-    if (count && total - gap <= width) {
-        CGFloat x = 0;
-        for (NSArray *e in lead) {
-            NSSize f = sizeOf(e[0], width);
-            put(e, x, 0, lineH, f);
-            x += f.width + gap;
-        }
-        x = width;
-        for (NSArray *e in [trail reverseObjectEnumerator]) {
-            NSSize f = sizeOf(e[0], width);
-            x -= f.width;
-            put(e, x, 0, lineH, f);
-            x -= gap;
-        }
-        return lineH;
-    }
-    CGFloat y = 0;
-    auto lines = [&](NSArray<NSArray *> *list, BOOL right) {
-        NSUInteger i = 0;
-        while (i < list.count) {
-            CGFloat w = 0, h = 0;
-            NSUInteger j = i;
-            while (j < list.count) {
-                NSSize f = sizeOf(list[j][0], width);
-                if (j > i && w + gap + f.width > width) break;
-                w += (j > i ? gap : 0) + f.width;
-                h = std::max(h, f.height);
-                ++j;
-            }
-            CGFloat x = right ? width - w : 0;
-            for (NSUInteger k = i; k < j; ++k) {
-                NSSize f = sizeOf(list[k][0], width);
-                put(list[k], x, y, h, f);
-                x += f.width + gap;
-            }
-            y += h + lineGap;
-            i = j;
-        }
-    };
-    lines(lead, NO);
-    lines(trail, YES);
-    return std::max<CGFloat>(y - lineGap, 0);
-}
-
-- (void)layout {
-    CGFloat width = NSWidth(self.bounds);
-    if (width >= 1) {
-        CGFloat h = [self flowInto:width];
-        if (std::fabs(h - _height.constant) > 0.5) _height.constant = h;
-    }
-    [super layout];
-}
-@end
 
 @implementation ADIFToolWindow {
     NSWindow *_window;
     NSTextField *_target, *_headline, *_status;
     NSLayoutConstraint *_targetTop, *_targetGap, *_targetHeight;
     NSStackView *_options;
-    ADIFButtonRow *_bottom;
+    ADIFWrapRow *_bottom;
     NSScrollView *_scroll;
     NSTableView *_table;
     NSTextView *_textView;
@@ -500,7 +189,7 @@ static NSSize sizeOf(NSView *v, CGFloat width) {
     _scroll.autohidesScrollers = YES;
     _scroll.borderType = NSBezelBorder;
 
-    _bottom = [[ADIFButtonRow alloc] initWithFrame:NSZeroRect];
+    _bottom = [ADIFWrapRow buttonRow];
     NSButton *close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
     close.keyEquivalent = @"\033";
     [_bottom addTrailing:close];
@@ -552,7 +241,7 @@ static NSSize sizeOf(NSView *v, CGFloat width) {
 }
 
 - (NSView *)addOptionRow:(NSArray<NSView *> *)views {
-    ADIFButtonRow *row = [[ADIFButtonRow alloc] initWithFrame:NSZeroRect];
+    ADIFWrapRow *row = [ADIFWrapRow buttonRow];
     row.spacing = 6;
     for (NSView *v in views) [row addLeading:v];
     [_options addArrangedSubview:row];

@@ -7,6 +7,7 @@
 #import "MapView.h"
 #import "Panels.h"
 #import "Workspace.h"
+#import "UI/Controls.h"
 #include "adif_styles.h"
 
 #include <map>
@@ -40,16 +41,6 @@ struct ADIFViewRow {
 @property(nonatomic, copy) void (^onSort)(void);
 @property(nonatomic, copy) void (^onColumnsChanged)(void);
 @property(nonatomic, copy) void (^fillMenu)(NSMenu *menu);  // the header's menu: which columns show
-@end
-
-// The Map's control groups: laid out left to right at their own sizes, a new line when the next
-// doesn't fit, with a thin line between neighbours and between lines; as tall as its lines.
-@interface ADIFFlowView : NSView
-@property(nonatomic) CGFloat gap;          // between neighbours; the line runs down its middle
-@property(nonatomic) BOOL trailingLast;    // the last one at the right end of its line
-@property(nonatomic) BOOL centred;         // each centred in its line's height (else at its top)
-@property(nonatomic) BOOL plain;           // no lines between them
-@property(nonatomic, weak) NSView *pinnedRight;  // at the right end of the line it falls on; the next starts a line of its own
 @end
 
 // The Map's window: its shortcuts before the app's menus see them.
@@ -378,8 +369,9 @@ void updatePropagation();
 // MapControls.mm
 NSImage *swatch(NSColor *color, bool diamond);
 NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void));
-NSButton *smallButton(NSString *title, NSString *tip, void (^action)(void));
-NSPopUpButton *pullDown(NSString *title, NSString *tip);
+// UI/Controls.h's buttons and pull-downs, by the names the Map's parts call them
+using ui::smallButton;
+using ui::pullDown;
 
 // MapAppearance.mm
 extern NSArray<NSString *> *const kPaletteTitles;

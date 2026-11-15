@@ -3,6 +3,7 @@
 
 #import "Theme.h"
 #import "L10n.h"
+#import "UI/Controls.h"
 
 #import "LocalDB.h"
 #import "Applications.h"
@@ -90,13 +91,6 @@ static NSString *syncTimingTitle(adif::sync::Timing t) {
         case adif::sync::Timing::OnRequest: return T(@"Only when I ask");
     }
     return @"";
-}
-
-static NSTextField *syncHeading(NSString *text) {
-    NSTextField *l = [NSTextField labelWithString:T(text).uppercaseString];
-    l.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
-    l.textColor = theme::faint();
-    return l;
 }
 
 // ── A pipeline's card: sub-cards for where its QSOs come from, each step, and each place they go ──
@@ -198,7 +192,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         add(field(colon(T(@"Name")), name));
 
         // ── From ──
-        add(syncHeading(@"From"));
+        add(ui::syncHeading(@"From"));
         NSMutableArray<NSView *> *fromBody = [NSMutableArray array];
         NSMutableArray<NSString *> *fromNames = [NSMutableArray array];
         std::map<std::string, int> seen;
@@ -242,7 +236,7 @@ std::string idPart(NSView *v, NSUInteger n) {
                          body:fromBody]);
 
         // ── Then: each step, in order ──
-        add(syncHeading(@"Then"));
+        add(ui::syncHeading(@"Then"));
         for (size_t i = 0; i < p.steps.size(); ++i) {
             adif::sync::Step st = adif::sync::parseStep(p.steps[i]);
             NSString *stepPrefix = [NSString stringWithFormat:@"step.%zu", i];
@@ -300,7 +294,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         add(addStep);
 
         // ── To: the log, a local logbook, the online logbooks ──
-        add(syncHeading(@"To"));
+        add(ui::syncHeading(@"To"));
         NSString *logPath = log ? ADIFString(log->target) : @"";
         NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), NSFont.smallSystemFontSize,
                                           NSColor.labelColor);

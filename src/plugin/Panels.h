@@ -2,7 +2,8 @@
 // layouts use (adif_layout.h), with how to open it, close it and ask whether it shows, as a
 // window of its own or a frame of the Operating Console. Every control that shows or hides a
 // panel goes through here, so none keeps a state of its own: the Map's toolbar buttons, the
-// Panels menu (Show and Hide), and next the console's frames and layouts.
+// Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
+// list of panels: the console's dock items and least sizes and Settings' section panels come from it.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -19,6 +20,13 @@ struct Spec {
     NSString *tip;         // English, for T(): its toolbar button's tooltip
     NSString *identifier;  // its toolbar button's
     bool mapToolbar;       // a button in the Map's toolbar (not the Map's own)
+    int item;              // its dock item (ADIFDockItem, Workspace.h): its number in the Operating Console
+    NSSize least;          // the least size of its frame's content in the console; longer content scrolls inside
+    NSSize leastWithList;  // the Map's, while its own list shows under it in the console; zero for the others
+    bool (*shown)();       // its module's calls: whether it shows (its window, or its frame in the console),
+    void (*open)();        // open it (or bring it forward when it shows)
+    void (*close)();       // and close it
+    NSString *section;     // the Settings section it is (Settings/SectionPanels.mm), for the two that are; nil for the others
 };
 const std::vector<Spec> &all();  // in the Panels menu's order
 const Spec *find(const std::string &id);

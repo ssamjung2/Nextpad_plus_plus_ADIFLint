@@ -13,8 +13,8 @@ A key is the English text. Found: T/TF/TP and N in the plugin (Objective-C liter
 trp and N_ in the core (C++ literals), the integration catalog's names, lines, help, field
 names and notes (data/integrations/catalog.json), the plugin helpers' literal arguments (ADIFLabel,
 ADIFCheckbox, ADIFTextField, ADIFPopup items, addButton:, initWithTitle:, setStatus:, column
-titles, smallButton, pullDown, sectionTitle, wrapping), the menu's names (setItem) and
-plural(n, "word") ("{n} word|{n} words").
+titles, smallButton, pullDown, sectionTitle, wrapping, heading, syncHeading), the menu's names
+(setItem) and plural(n, "word") ("{n} word|{n} words").
 """
 import glob
 import json
@@ -126,7 +126,7 @@ def keys():
         src = strip_comments(open(path, encoding='utf-8').read())
         # T(@"...") TF(@"..." N(@"...") and the helpers' first literal
         for fn in [r'\bT', r'\bTF', r'\bN', r'ADIFLabel', r'ADIFCheckbox', r'ADIFTextField', r'smallButton', r'pullDown', r'sectionTitle',
-                   r'wrapping', r'chooseOpen', r'rowItem']:
+                   r'wrapping', r'\bheading', r'syncHeading', r'chooseOpen', r'rowItem']:
             for m in re.finditer(fn + r'\(', src):
                 for a in arguments(src, m.end() - 1, 1):
                     for t in literals(a, True):

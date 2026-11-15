@@ -10,6 +10,7 @@
 #import "Spots.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/WrapRow.h"
 #include "adif_layout.h"
 #include "adif_beacons.h"
 #include "adif_edit.h"
@@ -596,7 +597,7 @@ void refresh() {
         [mw.view setParkFilter:places on:flag("mapFilterParks", false)];
         for (NSPopUpButton *p in @[ mw.band, mw.mode ]) [p invalidateIntrinsicContentSize];  // "Band: 20m" is wider than "20m"
         for (NSView *v = mw.band.superview; v; v = v.superview)
-            if ([v isKindOfClass:ADIFFlowView.class]) v.needsLayout = YES;
+            if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
         updateFilterButton();
         // DXCC from the calls, by country data.
         std::map<int, ADIFMapEntity> byDxcc;

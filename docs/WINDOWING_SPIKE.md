@@ -66,8 +66,8 @@ about 6):
 | H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | Done 2026-11-14 (wave A) | 15 files import `Foundation/Strings.h` in place of `ToolWindow.h` |
 | H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | Done 2026-11-14 (wave A) | `ADIFLint.mm` 4,664 → 720 lines; `Workspace.mm` 2,413 → 1,999 |
 | H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | Done 2026-11-14 (wave A) | `SettingsPanel.mm` 7,299 → 935, `Map.mm` 8,828 → 892, `LogTools.mm` 3,435 → 30; 69 new files; integrated suite as the baseline |
-| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Wave B | |
-| H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Wave B | |
+| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Done 2026-11-14 (wave B) | `panels::all()` holds each panel's dock item, least sizes, calls and Settings section; `callsFor()` and the console's switches are gone; a compile-time check ties `kDockCount` to the table; a harness check that the table, the layout ids, the Panels menu and the frame popup agree, and shows and hides every panel; the console's dump (37,057 lines) unchanged |
+| H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
 | H4b | One card family and one drag-to-reorder | G27 | Wave C | |
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Wave C | |
 | H6 | The vocabulary of section 10.1 | G25 | Wave D | |
@@ -120,6 +120,14 @@ about 6):
   one wrapping row and moves the generic control factories into `UI/Controls` (H4a). Replacing a class,
   unlike moving one, needs more than the suite as proof: each agent dumps the affected windows' view
   frames before and after its change and diffs them.
+- **2026-11-14.** Wave B integrated (B1 and B2 touched no file in common; one CMake line, the harness
+  linking `adif_core` for the layout ids, merged by hand). The suite on the result: build clean,
+  `lang_check` the baseline's 39 stale keys, `host_harness` only the two baseline failures (its new
+  panel-table checks pass), `lang_layout` clean. Wave C next: C1 makes one card family with one
+  drag-to-reorder engine, each list keeping its drag's look (H4b); C2 makes `ui::observe`, `ui::every`,
+  `ui::popover` and `ui::sheet`, behaving exactly as the calls they replace (timers keep no tolerance:
+  that is Phase I), and moves the call sites outside C1's files to them (H4c). The call sites in C1's
+  files follow in wave D.
 
 ## Follow-ups found on the way
 
@@ -142,6 +150,13 @@ under the ground rules.
   `logtools::internal` for that reason.
 - **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
   checked for an implementation by the compiler; H8's page view controllers end that.
+- **An eighth list of section panels (H6).** `Settings/SettingsWindow.mm` maps `settings.spots` and
+  `settings.station` to their panels by hand; it can read `panels::Spec::section`.
+- **A layer inversion (H4b).** `UI/Controls.mm` imports `Settings/Cards/SettingsCards.h` for
+  `ADIFStatusLine`, which `ui::wrapping` makes; `ADIFStatusLine` belongs in the UI kit.
+- **The Record panel's tooltips (after the spike).** `symbolButton`'s tips there ("Previous record",
+  "Next record", "Add a field to this record", "Remove the selected field") are never translated and are
+  not in the strings list: a bug, left alone under the ground rules.
 - **Strings built from English pieces (after the spike).** Some log tools' status lines may not be
   translatable: Remove Duplicates' "Removed …", Cabrillo's "Could not save: …" and "Saved … to …", the
   headings menu's "Remove FIELD from Every Record", and "This document has no ADIF records." set without

@@ -232,7 +232,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Aids/AidsPanel.mm
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
-        src/plugin/Panels/Map/FlowView.mm
         src/plugin/Panels/Map/MapAppearance.mm
         src/plugin/Panels/Map/MapControls.mm
         src/plugin/Panels/Map/MapExport.mm
@@ -307,6 +306,8 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/WorkedBefore.mm
         src/plugin/ToolWindow.mm
         src/plugin/TqslCertificate.mm
+        src/plugin/UI/Controls.mm
+        src/plugin/UI/WrapRow.mm
         src/plugin/Uploads.mm
         src/plugin/Workspace.mm
     )
@@ -354,7 +355,7 @@ if(NOT ADIF_SANITIZE)
     # Drives the built dylib through a simulated host and Scintilla.
     add_executable(host_harness tests/host_harness.mm)
     target_include_directories(host_harness PRIVATE third_party/nextpad third_party/scintilla/include)
-    target_link_libraries(host_harness PRIVATE "-framework Cocoa" "-framework Security")
+    target_link_libraries(host_harness PRIVATE adif_core "-framework Cocoa" "-framework Security")  # adif_core: the layouts' panel ids
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)

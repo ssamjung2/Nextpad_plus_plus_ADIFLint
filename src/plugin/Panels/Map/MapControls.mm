@@ -1,7 +1,7 @@
-// The Map's controls: the token fields' completions, and buttons, pop-ups, menu items and swatches made alike.
+// The Map's controls: the token fields' completions, and menu items and swatches made alike.
 #import "Panels/Map/MapInternal.h"
 #import "L10n.h"
-#import "ToolWindow.h"
+#import "UI/Controls.h"
 
 #include <algorithm>
 
@@ -51,20 +51,6 @@ NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void
     if (action) ADIFBlockMenuItem(i, action);
     else i.enabled = NO;
     return i;
-}
-
-NSButton *smallButton(NSString *title, NSString *tip, void (^action)(void)) {
-    NSButton *b = [NSButton buttonWithTitle:T(title) target:nil action:nil];
-    b.toolTip = T(tip);
-    ADIFOnAction(b, action);
-    return b;
-}
-
-NSPopUpButton *pullDown(NSString *title, NSString *tip) {
-    NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
-    [p addItemWithTitle:T(title)];
-    p.toolTip = T(tip);
-    return p;
 }
 
 }  // namespace worldmap

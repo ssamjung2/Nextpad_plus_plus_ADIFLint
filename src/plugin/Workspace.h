@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+// Each panel's number in the console: the panel table (Panels.mm) gives each entry its own, and checks it has one entry for each.
 enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockContactMap, kDockQsoInfo, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
 

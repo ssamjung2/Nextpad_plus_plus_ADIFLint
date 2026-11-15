@@ -3,6 +3,8 @@
 
 #import "Theme.h"
 #import "Accordion.h"
+#import "UI/Controls.h"
+#import "UI/WrapRow.h"
 #import "L10n.h"
 
 #import "Spots.h"
@@ -228,15 +230,6 @@ static NSBox *settingsRule() {
     rule.boxType = NSBoxSeparator;
     rule.translatesAutoresizingMaskIntoConstraints = NO;
     return rule;
-}
-
-NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color) {
-    NSTextField *t = text.length ? [NSTextField wrappingLabelWithString:T(text)] : [ADIFStatusLine wrappingLabelWithString:@""];
-    t.hidden = text.length == 0;
-    t.font = [NSFont systemFontOfSize:size];
-    t.textColor = color;
-    [t setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return t;
 }
 
 // A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).

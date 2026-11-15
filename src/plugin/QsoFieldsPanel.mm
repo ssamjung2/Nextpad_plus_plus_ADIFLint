@@ -3,18 +3,13 @@
 #import "Night.h"
 #import "L10n.h"
 #import "Foundation/Strings.h"
+#import "UI/Controls.h"
 
 #include <algorithm>
 #include <map>
 
 // Kept in step with adif::isRequiredQsoField (CALL, QSO_DATE, TIME_ON, MODE).
 static bool required(const std::string &n) { return n == "CALL" || n == "QSO_DATE" || n == "TIME_ON" || n == "MODE"; }
-
-static NSTextField *heading(NSString *text) {
-    NSTextField *t = [NSTextField labelWithString:T(text)];
-    t.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
-    return t;
-}
 
 static NSTableView *makeTable(id owner, NSArray<NSArray *> *columns) {
     NSTableView *t = [[NSTableView alloc] initWithFrame:NSZeroRect];
@@ -76,7 +71,7 @@ static NSScrollView *scrolling(NSTableView *t) {
                                           @"specification; hover a row for the full text.")];
 
     // Left: the chosen fields.
-    NSTextField *leftTitle = heading(N(@"In the New QSO window"));
+    NSTextField *leftTitle = ui::heading(N(@"In the New QSO window"));
     _table = makeTable(self, @[ @[ @"name", N(@"Field"), @130 ], @[ @"brief", N(@"Description"), @220 ] ]);
     NSScrollView *leftScroll = scrolling(_table);
     _up = [NSButton buttonWithTitle:T(@"Move Up") target:self action:@selector(moveUp:)];
@@ -85,7 +80,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     NSStackView *leftButtons = [NSStackView stackViewWithViews:@[ _up, _down, _remove ]];
 
     // Right: everything that can be added, searchable.
-    NSTextField *rightTitle = heading(N(@"Fields you can add"));
+    NSTextField *rightTitle = ui::heading(N(@"Fields you can add"));
     _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _search.placeholderString = T(@"Search names and descriptions, e.g. park, power, grid");
     _search.delegate = self;

@@ -4,6 +4,7 @@
 
 #import "SettingsPanel.h"
 #import "Settings/Cards/SettingsCards.h"
+#import "UI/Controls.h"
 
 #import "Integrations.h"
 #import "TqslCertificate.h"
@@ -235,7 +236,7 @@ NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *
 NSString *colon(NSString *label);
 NSStackView *field(NSString *label, NSView *control);
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle);
-NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color);
+using ui::wrapping;  // UI/Controls.h
 NSView *explainedLabel(NSTextField *t, NSString *details);
 NSView *explained(NSString *text, NSString *details);
 ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,

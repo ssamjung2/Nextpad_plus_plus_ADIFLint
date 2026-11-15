@@ -8,6 +8,7 @@
 #import "PotaParks.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/WrapRow.h"
 #include "adif_enrich.h"
 #include "adif_geo.h"
 #include "adif_world.h"
@@ -317,7 +318,7 @@ void fillDxccPotaBars() {
         }
     for (NSPopUpButton *p in @[ mw.dxccBar, mw.potaBar ]) [p invalidateIntrinsicContentSize];  // "DXCC: New band" is wider than "New band"
     for (NSView *v = mw.dxccBar.superview; v; v = v.superview)
-        if ([v isKindOfClass:ADIFFlowView.class]) v.needsLayout = YES;
+        if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
 }
 
 }  // namespace worldmap

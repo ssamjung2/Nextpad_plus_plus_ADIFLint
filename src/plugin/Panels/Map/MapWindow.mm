@@ -14,6 +14,8 @@
 #import "Uploads.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Controls.h"
+#import "UI/WrapRow.h"
 #include "adif_styles.h"
 
 #include <algorithm>
@@ -1042,9 +1044,9 @@ void cmdMap() {
             return c;
         };
         workflowBars(workflow());
-        ADIFFlowView *toolbar = [[ADIFFlowView alloc] initWithFrame:NSZeroRect];  // wraps in a narrow window
-        toolbar.gap = 15;
-        toolbar.centred = YES;
+        ADIFWrapRow *toolbar = [[ADIFWrapRow alloc] initWithFrame:NSZeroRect];  // wraps in a narrow window
+        toolbar.spacing = toolbar.lineSpacing = 15;
+        toolbar.rules = YES;
         toolbar.identifier = @"map.toolbar";
         // Its own actions, at its end: the view kept as a Quick View, the map copied, the map alone.
         NSButton *keepView = smallButton(@"Save View...", @"Keep the layers, colours and filters as they are now as a Quick View of your own, in "
@@ -1396,10 +1398,8 @@ void cmdMap() {
         mw.watchButton.imagePosition = NSImageLeading;
         mw.watchButton.identifier = @"map.watch";
         mw.watchButton.hidden = YES;
-        ADIFFlowView *actions = [[ADIFFlowView alloc] initWithFrame:NSZeroRect];  // a second line when the panel is narrow
-        actions.gap = 8;
-        actions.plain = YES;
-        actions.centred = YES;
+        ADIFWrapRow *actions = [[ADIFWrapRow alloc] initWithFrame:NSZeroRect];  // a second line when the panel is narrow
+        actions.spacing = actions.lineSpacing = 8;
         actions.identifier = @"map.actions";
         mw.nextButton = smallButton(@"Next Opportunity", @"The next spot in Chasing's order: what each brings your log, weighed (\u2318G; \u21E7\u2318G the one before)",
                                     ^{ stepOpportunity(1); });

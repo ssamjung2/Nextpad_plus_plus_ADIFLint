@@ -10,6 +10,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/Strings.h"
+#import "UI/Controls.h"
 
 #include <string>
 #include <vector>
@@ -24,49 +25,15 @@ NSColor *ADIFSeverityColor(int severity);
 // Table order: plain numbers by value, other text with digit runs by value, ignoring case.
 int ADIFNaturalCompare(const std::string &a, const std::string &b);
 
-// A row of buttons that wraps rather than clips: the leading ones from the left, the trailing ones
-// to the right (on their own line when the row is too narrow for both). Its height follows its width.
-// Windows put their buttons here so none is lost when a window, or a frame of the layout, is narrow.
-@interface ADIFButtonRow : NSView
-- (void)addLeading:(NSView *)view;
-- (void)addTrailing:(NSView *)view;
-@property(nonatomic, readonly) NSArray<NSView *> *items;
-@property(nonatomic) CGFloat spacing;  // between views on a line
-@end
-
 // Margin and spacing every window uses, so buttons and controls line up from window to window.
 extern const CGFloat kADIFMargin;
 extern const CGFloat kADIFSpacing;
 
-// Small controls for option rows.
-NSTextField *ADIFLabel(NSString *text);
-// A wrapping label that never asks for more width than it is given: it wraps at the width it is laid
-// out at. A plain wrapping label asks for its whole text on one line, and in a docked frame (a scroll
-// view that grows to what its content needs, Workspace.mm) that widens the window past what is seen.
-NSTextField *ADIFWrappingLabel(void);
-NSTextField *ADIFTextField(NSString *placeholder, CGFloat width);
-NSPopUpButton *ADIFPopup(NSArray<NSString *> *items);
-NSButton *ADIFCheckbox(NSString *title, BOOL on);
-NSComboBox *ADIFComboBox(NSArray<NSString *> *items, CGFloat width);
-// A combo box that suggests as you type: `suggest` gets the part after the last comma (what is
-// being typed) and gives [value, shown] pairs to list; choosing one puts its value in place of
-// that part, so a list ("US-1234,US-5678") is built one at a time, and typing the start of a
-// value completes it. The combo box keeps the source.
-typedef NSArray<NSArray<NSString *> *> * (^ADIFSuggestBlock)(NSString *part);
-void ADIFSuggestAsYouType(NSComboBox *box, ADIFSuggestBlock suggest);
-
-// Run `block` when the control sends its action (popup choice, checkbox click,
-// search text...). The control keeps the block alive.
-void ADIFOnAction(NSControl *control, void (^block)(void));
 // A window that can be a frame of the Operating Console opened or closed (New QSO, the Log Table,
 // Activations & Spots, the Contact Map, QSO Details): ADIFPanelShownChanged posts
 // ADIFPanelShownNotification, once for a run of changes, so the Map's toolbar buttons follow.
 extern NSString *const ADIFPanelShownNotification;
 void ADIFPanelShownChanged(void);
-// A click on a view that isn't a control (a label, say) runs the block.
-void ADIFOnClick(NSView *view, void (^block)(void));
-// The same for a menu item.
-void ADIFBlockMenuItem(NSMenuItem *item, void (^block)(void));
 
 @interface ADIFToolWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSTextFieldDelegate, NSMenuDelegate>
 
