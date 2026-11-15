@@ -115,6 +115,11 @@ about 6):
   suite on the result: build clean, `lang_check` the baseline's 39 stale keys, `host_harness` 1,349 of
   1,351 (the two baseline failures), `lang_layout` clean in 5 languages. Waves re-planned for overlap:
   B is H2 and H4a; C is H4b and H4c; D is H6 and H7; E is H8.
+- **2026-11-14.** Wave B started from a snapshot of the integrated tree: B1 builds the panel table (H2),
+  with a harness check that the table, the layout ids, the dock items and the Panels menu agree; B2 makes
+  one wrapping row and moves the generic control factories into `UI/Controls` (H4a). Replacing a class,
+  unlike moving one, needs more than the suite as proof: each agent dumps the affected windows' view
+  frames before and after its change and diffs them.
 
 ## Follow-ups found on the way
 
