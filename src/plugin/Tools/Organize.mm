@@ -4,6 +4,7 @@
 #import "PluginHost.h"
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
+#import "UI/Observe.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -200,10 +201,7 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
             org.dir[i] = ADIFPopup(@[ @"Ascending", @"Descending" ]);
             ADIFOnAction(org.key[i], ^{ orgStatus(); });
             ADIFOnAction(org.dir[i], ^{ orgStatus(); });
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:org.key[i]
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *n) { orgStatus(); }];
+            ui::observe(NSControlTextDidChangeNotification, org.key[i], nil, ^(NSNotification *n) { orgStatus(); });
         }
         // The usual order in one click (the old Sort Records by Date and Time).
         NSButton *byTime = [NSButton buttonWithTitle:T(@"Date and Time") target:nil action:nil];

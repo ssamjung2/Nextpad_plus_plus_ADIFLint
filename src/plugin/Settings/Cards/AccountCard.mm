@@ -51,18 +51,18 @@ using namespace settingsinternal;
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
 }
-- (void)moveBy:(NSInteger)steps {
-    if (self.onMove) self.onMove(steps);
-    else [self.card.owner accountCard:self.card movedBy:steps];
+- (void)moveBy:(ADIFCardMove)move {
+    if (self.onMove) self.onMove(move);
+    else [self.card.owner accountCard:self.card movedBy:move];
 }
 - (void)moveUp:(id)sender {
-    [self moveBy:-1];
+    [self moveBy:ADIFCardMoveUp];
 }
 - (void)moveDown:(id)sender {
-    [self moveBy:1];
+    [self moveBy:ADIFCardMoveDown];
 }
 - (void)moveToTop:(id)sender {
-    [self moveBy:-1000];
+    [self moveBy:ADIFCardMoveToTop];
 }
 - (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
     __weak ADIFAccountGrip *grip = self;

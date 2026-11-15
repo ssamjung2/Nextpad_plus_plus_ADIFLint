@@ -4,6 +4,8 @@
 #import "Network.h"
 #import "PluginHost.h"
 #import "Foundation/Strings.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
 
 #import <Network/Network.h>
 
@@ -366,10 +368,10 @@ void clusterLost(const LinkRef &L, const std::string &why) {
     ++L->failures;
     setLinkStatus(*L, trf("DX cluster: {why}; trying again in {n} s.", {{"why", why}, {"n", std::to_string(wait)}}), true);
     LinkRef keep = L;
-    L->retry = [NSTimer scheduledTimerWithTimeInterval:wait repeats:NO block:^(NSTimer *) {
+    L->retry = ui::after(wait, nil, ^(NSTimer *) {
         keep->retry = nil;
         clusterConnect(keep);
-    }];
+    });
 }
 
 // Stop for good (until Settings change): the node refused the login or wants a password.
@@ -500,10 +502,10 @@ void clusterConnect(const LinkRef &L) {
             setLinkStatus(*keep, trf("DX cluster: connected to {node}, logging in...", {{"node", node}}), false);
             clusterReceive(keep, conn, gen);
             // No prompt seen in 15 s (a node that words it its own way): send the callsign anyway.
-            keep->loginTimer = [NSTimer scheduledTimerWithTimeInterval:15 repeats:NO block:^(NSTimer *) {
+            keep->loginTimer = ui::after(15, nil, ^(NSTimer *) {
                 keep->loginTimer = nil;
                 if (gen == keep->generation) clusterLogin(*keep);
-            }];
+            });
         } else if (state == nw_connection_state_failed || state == nw_connection_state_waiting) {
             clusterLost(keep, error ? trf("couldn't connect to {node} (error {n})", {{"node", node}, {"n", std::to_string(nw_error_get_error_code(error))}})
                                     : trf("couldn't connect to {node}", {{"node", node}}));
@@ -686,10 +688,10 @@ void mqttLost(const std::string &why) {
     ++f.mqttFailures;
     f.mqttStatus = trf("PSKReporter live feed: {why}; trying again in {n} s.", {{"why", why}, {"n", std::to_string(wait)}});
     changed();
-    f.mqttRetry = [NSTimer scheduledTimerWithTimeInterval:wait repeats:NO block:^(NSTimer *) {
+    f.mqttRetry = ui::after(wait, nil, ^(NSTimer *) {
         f.mqttRetry = nil;
         mqttStart();
-    }];
+    });
 }
 
 // What the feed is asked for: the reports of the station PSKReporter is asked about, or of the grid square.
@@ -774,7 +776,7 @@ void mqttStart() {
         if (state == nw_connection_state_ready) {
             mqttSend(adif::mqttConnect("adiflint-" + std::to_string(arc4random()), 60));
             mqttReceive(conn, gen);
-            f.mqttPing = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *) { mqttSend(adif::mqttPing()); }];
+            f.mqttPing = ui::every(30, nil, ^(NSTimer *) { mqttSend(adif::mqttPing()); });
         } else if (state == nw_connection_state_failed || state == nw_connection_state_waiting) {
             mqttLost(error ? trf("couldn't connect (error {n})", {{"n", std::to_string(nw_error_get_error_code(error))}}) : tr("couldn't connect"));
         }
@@ -797,15 +799,9 @@ void stopAll() {
 void restart() {
     stopAll();
     if (!f.offlineObserver)
-        f.offlineObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOfflineChangedNotification
-                                                                              object:nil
-                                                                               queue:nil
-                                                                          usingBlock:^(NSNotification *) { restart(); }];
+        f.offlineObserver = ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { restart(); });
     if (!f.slowObserver)
-        f.slowObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSlowNetworkChangedNotification
-                                                                           object:nil
-                                                                            queue:nil
-                                                                       usingBlock:^(NSNotification *) { restart(); }];
+        f.slowObserver = ui::observe(ADIFSlowNetworkChangedNotification, nil, nil, ^(NSNotification *) { restart(); });
     Config c = config();
     // What Spothole, PSKReporter and ClubsOTA said last still holds (their lists are kept); the nodes start again.
     f.lastStatus.clear();
@@ -820,7 +816,7 @@ void restart() {
     }
     if (c.spothole) {
         spotholeFetch();  // unless it was asked in the last 2 minutes
-        f.spotholeTimer = [NSTimer scheduledTimerWithTimeInterval:spotholeEvery() repeats:YES block:^(NSTimer *) { spotholeFetch(); }];
+        f.spotholeTimer = ui::every(spotholeEvery(), nil, ^(NSTimer *) { spotholeFetch(); });
     }
     for (const ClusterNode &n : c.clusters) {
         if (!n.on) continue;
@@ -836,17 +832,17 @@ void restart() {
     } else if (c.psk) {
         pskFetch();
         if (!lowPower()) mqttStart();
-        f.pskTimer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *) { pskFetch(); }];  // asks only every five minutes
+        f.pskTimer = ui::every(30, nil, ^(NSTimer *) { pskFetch(); });  // asks only every five minutes
     }
     if (c.clubsota) {
         clubsotaFetch();
-        f.clubsotaTimer = [NSTimer scheduledTimerWithTimeInterval:lowPower() ? 300 : kClubsotaEvery repeats:YES block:^(NSTimer *) { clubsotaFetch(); }];
+        f.clubsotaTimer = ui::every(lowPower() ? 300 : kClubsotaEvery, nil, ^(NSTimer *) { clubsotaFetch(); });
     }
-    f.prune = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *) {
+    f.prune = ui::every(60, nil, ^(NSTimer *) {
         size_t before = f.list.spots().size();
         f.list.prune((long long)time(nullptr), kKeep);
         if (f.list.spots().size() != before) changed();
-    }];
+    });
     changed();
 }
 
@@ -932,13 +928,13 @@ void clusterPost(const std::string &command, const std::string &call, void (^don
     L->postDone = done;
     clusterSend(*L, command + "\r\n");
     LinkRef keep = L;
-    L->postTimer = [NSTimer scheduledTimerWithTimeInterval:10 repeats:NO block:^(NSTimer *) {
+    L->postTimer = ui::after(10, nil, ^(NSTimer *) {
         keep->postTimer = nil;
         if (!keep->postDone) return;
         auto d = keep->postDone;
         keep->postDone = nil;
         d(true, tr(kPostUnconfirmed));
-    }];
+    });
 }
 
 const adif::SpotList &spots() { return f.list; }
@@ -968,7 +964,7 @@ std::string refreshNow() {
             f.spotholeAsked = 0;
             spotholeFetch();
             [f.spotholeTimer invalidate];  // the next round 2 minutes from now
-            f.spotholeTimer = [NSTimer scheduledTimerWithTimeInterval:spotholeEvery() repeats:YES block:^(NSTimer *) { spotholeFetch(); }];
+            f.spotholeTimer = ui::every(spotholeEvery(), nil, ^(NSTimer *) { spotholeFetch(); });
             said.push_back(tr("Spothole: asking now."));
         }
     }

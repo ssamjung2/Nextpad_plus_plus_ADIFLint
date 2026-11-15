@@ -3,6 +3,8 @@
 #import "L10n.h"
 #import "Network.h"
 #import "Foundation/Strings.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
 
 #include <ctime>
 #include <vector>
@@ -62,14 +64,11 @@ void fetch() {
 
 void start() {
     if (!s.offlineObserver)
-        s.offlineObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOfflineChangedNotification
-                                                                              object:nil
-                                                                               queue:NSOperationQueue.mainQueue
-                                                                          usingBlock:^(NSNotification *) {
-                                                                              if (!ADIFOffline() && (s.indices || s.aurora)) fetch();
-                                                                              changed();
-                                                                          }];
-    if (!s.timer) s.timer = [NSTimer scheduledTimerWithTimeInterval:kEvery repeats:YES block:^(NSTimer *) { fetch(); }];
+        s.offlineObserver = ui::observeOnMain(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) {
+            if (!ADIFOffline() && (s.indices || s.aurora)) fetch();
+            changed();
+        });
+    if (!s.timer) s.timer = ui::every(kEvery, nil, ^(NSTimer *) { fetch(); });
 }
 
 }  // namespace

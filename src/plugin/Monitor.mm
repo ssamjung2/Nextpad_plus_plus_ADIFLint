@@ -8,6 +8,7 @@
 #import "Sync.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_capture.h"
 #include "adif_tools.h"
@@ -1270,10 +1271,8 @@ void cmdMonitor() {
         m.w = w;
         ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockActivity;
         w.window.title = T(@"Sync Activity");
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Panels menu follows
-                                                          object:w.window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Panels menu follows
+                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [m.targetLabel.widthAnchor constraintLessThanOrEqualToConstant:380].active = YES;
@@ -1305,12 +1304,9 @@ void cmdMonitor() {
         m.sources.spacing = 6;
         m.sources.identifier = @"activity.sources";
         [w addOptionRow:@[ ADIFLabel(@"Show:"), m.sources ]];
-        [NSNotificationCenter.defaultCenter addObserverForName:ADIFApplicationsChangedNotification
-                                                        object:nil
-                                                         queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(NSNotification *) {
-                                                        if (m.w && m.w.window.visible) refresh();
-                                                    }];
+        ui::observeOnMain(ADIFApplicationsChangedNotification, nil, nil, ^(NSNotification *) {
+            if (m.w && m.w.window.visible) refresh();
+        });
         m.syncLine = ADIFLabel(@"");
         m.syncLine.identifier = @"activity.sync";
         m.syncLine.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -1329,12 +1325,9 @@ void cmdMonitor() {
         syncSettings.toolTip = T(@"Settings, Sync: the pipelines that take your applications' QSOs into logs, local logbooks and online logbooks");
         ADIFOnAction(syncSettings, ^{ openSettings(-6); });
         [w addOptionRow:@[ ADIFLabel(@"Sync:"), m.syncLine, m.syncSend, syncSettings ]];
-        [NSNotificationCenter.defaultCenter addObserverForName:ADIFSyncChangedNotification
-                                                        object:nil
-                                                         queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(NSNotification *) {
-                                                        if (m.w && m.w.window.visible) refresh();
-                                                    }];
+        ui::observeOnMain(ADIFSyncChangedNotification, nil, nil, ^(NSNotification *) {
+            if (m.w && m.w.window.visible) refresh();
+        });
         m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", setting("monitorAutoStart") == "1");
         ADIFOnAction(m.autoStart, ^{ setSetting("monitorAutoStart", m.autoStart.state == NSControlStateValueOn ? "1" : "0"); });
         [w addOptionRow:@[ m.autoStart ]];

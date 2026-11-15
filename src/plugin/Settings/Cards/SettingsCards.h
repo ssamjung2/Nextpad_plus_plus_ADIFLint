@@ -1,8 +1,10 @@
-// Settings' cards and pills, for the files of Settings (Settings/Cards/).
+// Settings' cards, for the files of Settings (Settings/Cards/).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
+#import "UI/Cards.h"
+#import "UI/Pills.h"
 #import "Integrations.h"
 
 #include "adif_profiles.h"
@@ -20,66 +22,6 @@ typedef NS_ENUM(NSInteger, ADIFAccountState) {
     ADIFAccountTesting,
     ADIFAccountSaveFailed,
 };
-
-// A group of settings: a rounded card with a faint fill and a hairline edge, as System Settings groups its rows.
-@interface ADIFSettingsCard : NSView
-@end
-
-// A card that can be dragged into place in its list (Accounts', Spot Sources'): drawn as a gap while it is dragged, and
-// lifted closed.
-@protocol ADIFDraggableCard <NSObject>
-@property(nonatomic) BOOL placeholder;
-@property(nonatomic, readonly) BOOL expanded;
-- (void)setExpanded:(BOOL)expanded;
-@end
-
-// A service in Add Account: the whole card is one button (a click, Space or Return, VoiceOver's press).
-@interface ADIFChoiceCard : ADIFSettingsCard
-@property(nonatomic, copy) void (^onPress)(void);
-@property(nonatomic, copy) NSString *searchText;  // what the search field matches: name, line, capabilities
-@property(nonatomic, weak) NSView *heading;      // its group's heading, hidden when the search leaves the group empty
-- (void)performClick:(id)sender;
-@end
-
-// An account card while it is dragged: a picture of it, lifted off the list (a shadow, an accent edge),
-// following the pointer. The card itself stays in the list as the gap it will drop into.
-@interface ADIFDragGhost : NSView
-- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image;
-@end
-
-// A group's status in its heading: a capsule, green when what it covers is set up or on, faint otherwise.
-@interface ADIFStatusPill : NSTextField
-@property(nonatomic) BOOL positive;
-@property(nonatomic) BOOL failed;  // a problem, in red; takes precedence over positive
-+ (instancetype)pill;
-@end
-
-// A function an account's service does in ADIF Lint (Upload, Download, Confirmations...), as a pill with its symbol: neutral
-// when it is ready, green when it is in use (Look up's account), orange when something it needs is missing, faint when
-// the account is off. Its tooltip says where ADIF Lint does it, and what is missing.
-typedef NS_ENUM(NSInteger, ADIFCapabilityState) {
-    ADIFCapabilityReady,
-    ADIFCapabilityActive,
-    ADIFCapabilityNeeds,
-    ADIFCapabilityOff,
-};
-@interface ADIFCapabilityPill : NSView
-@property(nonatomic, copy) NSString *title, *symbol;
-@property(nonatomic) ADIFCapabilityState state;
-@property(nonatomic) uint32_t capability;  // adif::integrations::Capability
-+ (instancetype)pillWithTitle:(NSString *)title symbol:(NSString *)symbol;
-@end
-
-// The i beside a card's explanation: its details (credits, licence, sources, instructions) show when the pointer rests on it,
-// and stay open when it is clicked, until clicked again.
-@interface ADIFInfoButton : NSButton <NSPopoverDelegate>
-@property(nonatomic, copy) NSString *details;
-+ (instancetype)infoWithDetails:(NSString *)details;
-@end
-
-// A status line: hidden while it has nothing to say, so an empty one leaves no gap in its card.
-@interface ADIFStatusLine : NSTextField
-@end
 
 // An account's card: a summary (its service, the account's name, its pills and switch) that opens to its credentials and
 // actions. Dragging its heading moves it in the list. An account being set up is a card of its own in Add Account, open,
@@ -169,5 +111,5 @@ typedef NS_ENUM(NSInteger, ADIFCapabilityState) {
 // the heading's menu's, and VoiceOver's actions.
 @interface ADIFAccountGrip : NSImageView
 @property(nonatomic, weak) ADIFAccountCard *card;
-@property(nonatomic, copy) void (^onMove)(NSInteger steps);  // another kind of card's move (a spot source's)
+@property(nonatomic, copy) void (^onMove)(ADIFCardMove move);  // another kind of card's move (a spot source's)
 @end

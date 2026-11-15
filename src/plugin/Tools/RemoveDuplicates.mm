@@ -4,6 +4,7 @@
 #import "PluginHost.h"
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
+#import "UI/Observe.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
 
@@ -157,10 +158,7 @@ void cmdRemoveDuplicates() {
               sortable:NO];
         dupes.find = [w addButton:@"Find Duplicates" trailing:NO action:^{ dupesFind(); }];
         dupes.remove = [w addButton:@"Remove Duplicates" trailing:YES action:^{ dupesRemove(); }];
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                          object:dupes.window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *n) { dupesClear(N(@"Settings changed. Find again.")); }];
+        ui::observe(NSControlTextDidChangeNotification, dupes.window, nil, ^(NSNotification *n) { dupesClear(N(@"Settings changed. Find again.")); });
     }
     dupesFind();
     [dupes.w show];

@@ -2,8 +2,9 @@
 #import "Settings/SettingsInternal.h"
 
 #import "Theme.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "UI/Controls.h"
+#import "UI/Pills.h"
 #import "UI/WrapRow.h"
 #import "L10n.h"
 
@@ -29,25 +30,6 @@ using namespace settingsinternal;
     return YES;
 }
 @end
-
-namespace settingsinternal {
-
-// A category's symbol in one colour, as System Settings draws its panes' icons.
-NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize) {
-    NSImage *glyph = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
-    if (!glyph) return [NSImage new];
-    glyph = [glyph imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular]];
-    return [NSImage imageWithSize:glyph.size
-                          flipped:NO
-                   drawingHandler:^BOOL(NSRect rect) {
-                       [glyph drawInRect:rect];
-                       [colour set];
-                       NSRectFillUsingOperation(rect, NSCompositingOperationSourceAtop);  // the symbol's shape, in colour
-                       return YES;
-                   }];
-}
-
-}  // namespace settingsinternal
 
 // A sidebar category: its symbol, its name (Station adds its callsign and grid under it) and a rounded
 // highlight when it is the chosen one. It is still a button, so Tab, Space and VoiceOver work as they do for any button.

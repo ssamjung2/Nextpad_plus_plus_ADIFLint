@@ -8,6 +8,7 @@
 #import "PluginHost.h"
 #import "Theme.h"
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 #include "adif_geo.h"
 #include "adif_parks.h"
 #include "adif_spots.h"
@@ -83,10 +84,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     info.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;  // top right (flipped)
     [self addSubview:info];
     __weak ADIFContactMapView *me = self;  // a new spot of the station: its card again
-    [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOpportunitiesChangedNotification
-                                                      object:nil
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [me setNeedsDisplay:YES]; }];
+    ui::observe(ADIFOpportunitiesChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
     return self;
 }
 - (void)spotInfoToggled:(NSButton *)sender {

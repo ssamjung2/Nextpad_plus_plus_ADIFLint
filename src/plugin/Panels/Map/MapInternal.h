@@ -2,11 +2,11 @@
 #pragma once
 
 #import "Map.h"
-#import "Accordion.h"
 #import "Lookup.h"
 #import "MapView.h"
 #import "Panels.h"
 #import "Workspace.h"
+#import "UI/Cards.h"
 #import "UI/Controls.h"
 #include "adif_styles.h"
 

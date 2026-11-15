@@ -10,6 +10,9 @@
 #import "Panels/StaticMap/StaticMapView.h"
 #import "ToolWindow.h"
 #import "PluginHost.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
+#import "UI/Presenting.h"
 #include "adif_layout.h"
 #include "adif_needs.h"
 
@@ -594,10 +597,8 @@ void openAuxWindow(int item) {
         window.title = item == kDockContactMap ? T(@"Static Map") : T(@"QSO Details");
         window.contentView = item == kDockContactMap ? [[ADIFContactMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)]
                                                      : [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Map's button follows
-                                                          object:window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
+                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         if (item == kDockContactMap) gContactMapWindow = window;
         else gQsoInfoWindow = window;
     }
@@ -979,7 +980,7 @@ void openAuxWindow(int item) {
     [self tickClock];
     if (_clock) return;
     __weak ADIFWorkspace *me = self;
-    _clock = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *) { [me tickClock]; }];
+    _clock = ui::every(1, self, ^(NSTimer *) { [me tickClock]; });
 }
 
 - (void)stopClock {
@@ -1422,10 +1423,7 @@ void openAuxWindow(int item) {
         save.title = ws && layout::findNamed(ws->_mine, layout::cleanName(name.stringValue.UTF8String ?: "")) ? T(@"Replace") : T(@"Save");
     };
     retitle();
-    id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSControlTextDidChangeNotification
-                                                                  object:name
-                                                                   queue:nil
-                                                              usingBlock:^(NSNotification *) { retitle(); }];
+    id observer = ui::observe(NSControlTextDidChangeNotification, name, nil, ^(NSNotification *) { retitle(); });
     ADIFOnAction(cancel, ^{ [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseCancel]; });
     ADIFOnAction(save, ^{
         ADIFWorkspace *ws = me;
@@ -1451,8 +1449,7 @@ void openAuxWindow(int item) {
     [stack setCustomSpacing:14 afterView:name];
     [buttons.trailingAnchor constraintEqualToAnchor:help.trailingAnchor].active = YES;
     sheet.initialFirstResponder = name;
-    theme::host(sheet);
-    [_host beginSheet:sheet completionHandler:^(NSModalResponse) { [NSNotificationCenter.defaultCenter removeObserver:observer]; }];
+    ui::sheet(sheet, _host, ^(NSModalResponse) { [NSNotificationCenter.defaultCenter removeObserver:observer]; });
 }
 
 // The console as it is, sizes included, kept as your layout of that name (and ticked).

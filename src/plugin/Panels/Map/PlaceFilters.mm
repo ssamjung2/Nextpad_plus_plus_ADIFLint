@@ -6,6 +6,7 @@
 #import "PluginHost.h"
 #import "Spots.h"
 #import "ToolWindow.h"
+#import "UI/Presenting.h"
 #include "adif_geo.h"
 #include "adif_worked.h"
 #include "adif_regions.h"
@@ -525,12 +526,7 @@ void showMoreFilters() {
             [grid.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
             [grid.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
         ]];
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = content;
-        mw.filterPopover = [[NSPopover alloc] init];
-        mw.filterPopover.contentViewController = vc;
-        theme::hostPopover(mw.filterPopover);
-        mw.filterPopover.behavior = NSPopoverBehaviorTransient;
+        mw.filterPopover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillPlaceControls();
     [mw.filterPopover showRelativeToRect:mw.moreFilters.bounds ofView:mw.moreFilters preferredEdge:NSRectEdgeMaxY];
@@ -584,12 +580,7 @@ void showDateRange() {
         stack.edgeInsets = NSEdgeInsetsMake(14, 14, 14, 14);
         stack.identifier = @"map.dates";
         [help.widthAnchor constraintEqualToAnchor:row.widthAnchor].active = YES;
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = stack;
-        mw.datesPopover = [[NSPopover alloc] init];
-        mw.datesPopover.contentViewController = vc;
-        theme::hostPopover(mw.datesPopover);
-        mw.datesPopover.behavior = NSPopoverBehaviorTransient;
+        mw.datesPopover = ui::popover(NSPopoverBehaviorTransient, stack);
     }
     // As last chosen; the first time, this year so far.
     NSDate *from = [dayStamp() dateFromString:ADIFString(setting("mapDateFrom"))], *to = [dayStamp() dateFromString:ADIFString(setting("mapDateTo"))];

@@ -67,12 +67,13 @@ about 6):
 | H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | Done 2026-11-14 (wave A) | `ADIFLint.mm` 4,664 → 720 lines; `Workspace.mm` 2,413 → 1,999 |
 | H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | Done 2026-11-14 (wave A) | `SettingsPanel.mm` 7,299 → 935, `Map.mm` 8,828 → 892, `LogTools.mm` 3,435 → 30; 69 new files; integrated suite as the baseline |
 | H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Done 2026-11-14 (wave B) | `panels::all()` holds each panel's dock item, least sizes, calls and Settings section; `callsFor()` and the console's switches are gone; a compile-time check ties `kDockCount` to the table; a harness check that the table, the layout ids, the Panels menu and the frame popup agree, and shows and hides every panel; the console's dump (37,057 lines) unchanged |
+| Night fix | Settings' info popovers follow Night Mode | — | Done 2026-11-15 | `ADIFInfoButton` hosts its popover each time it shows; the new harness check fails without the fix and passes with it |
 | H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
-| H4b | One card family and one drag-to-reorder | G27 | Wave C | |
-| H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Wave C | |
-| H6 | The vocabulary of section 10.1 | G25 | Wave D | |
-| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Wave D | |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Wave E | |
+| H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column) |
+| H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Helpers and most sites done 2026-11-15 (wave C); the rest in wave D | `UI/Observe`, `UI/Timers`, `UI/Presenting`; 48 observers, 16 timers, 8 popovers and 3 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left for wave D, in the files the cards step owned: 16 observers, 3 timers, 3 sheets |
+| H6 | The vocabulary of section 10.1 | G25 | After H7 | |
+| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | After wave D | |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | After H6 | |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -129,6 +130,16 @@ about 6):
   that is Phase I), and moves the call sites outside C1's files to them (H4c). The call sites in C1's
   files follow in wave D.
 
+- **2026-11-15.** Wave C integrated (one file in common, `UI/Controls.mm`, merged by hand). Then the
+  Night Mode gap found on the way: Settings' info popovers were never hosted, and the sweep skips
+  popovers' windows, so they kept the normal look with Night Mode on. `ADIFInfoButton` now hosts its
+  popover each time it shows (`UI/Pills.mm`); the harness check added with it fails without the fix
+  ("its tint") and passes with it. The suite on the result: build clean, `lang_check` the baseline's 39
+  stale keys, `host_harness` 1,354 of 1,356 (the two baseline failures), `lang_layout` clean. C2 also
+  showed that window sheets were already hosted before they run; WINDOWING_ARCHITECTURE.md's sections 6
+  and 10.2 are corrected. Next: a small wave D for the call sites left in the cards step's files, then
+  H7 (folders, by script, since it moves every file), H6 and H8.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -150,11 +161,16 @@ under the ground rules.
   `logtools::internal` for that reason.
 - **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
   checked for an implementation by the compiler; H8's page view controllers end that.
-- **Night Mode misses Settings' info popovers (bug fix, after wave C).** `ADIFInfoButton`'s popover
-  (`Settings/Cards/SettingsCard.mm`) is never hosted (`theme::hostPopover`), and the Night sweep skips
-  popover windows, so with Night Mode on those popovers keep the normal look: a gap in Night Mode for the
-  whole application (2026-11-13's change). The lead fixes it, with a harness check, once wave C (which
-  owns that file) is in.
+- **Reordering without a pointer (J).** Accounts, Spot Sources and Applications have no Option-Up or
+  Option-Down, their heading can't take the keyboard, their menu has no Move to Bottom and is never
+  disabled at the ends, their VoiceOver actions sit on the grip and announce no new position, and their
+  chevron is a trailing button, not a leading disclosure triangle. Clocks has no keyboard move.
+- **A possible bug (after the spike).** Dragging a card in Spot Sources autoscrolls Settings' own scroll
+  view even when Spot Sources is shown as a panel in another window.
+- **Helpers in the wrong layer (H7).** Six services import `UI/Observe.h` or `UI/Timers.h`; both use only
+  Foundation and move to `Foundation/`. `ADIFWrappingCheckbox` is in `UI/Cards` and belongs in
+  `UI/Controls`; `ADIFAccountHeader` and `ADIFAccountGrip` (the gap look's drag source) are still in
+  Settings.
 - **An eighth list of section panels (H6).** `Settings/SettingsWindow.mm` maps `settings.spots` and
   `settings.station` to their panels by hand; it can read `panels::Spec::section`.
 - **A layer inversion (H4b).** `UI/Controls.mm` imports `Settings/Cards/SettingsCards.h` for

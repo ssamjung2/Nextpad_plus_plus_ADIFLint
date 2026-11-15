@@ -9,6 +9,7 @@
 #include "PluginHost.h"
 
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 
 using namespace settingsinternal;
 
@@ -55,8 +56,7 @@ using namespace settingsinternal;
     updateRow.spacing = 12;
     if (!_adifUpdateObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _adifUpdateObserver = [NSNotificationCenter.defaultCenter addObserverForName:ADIFSpecUpdateChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                                           usingBlock:^(NSNotification *) { [weakSelf fillAdifUpdate]; }];
+        _adifUpdateObserver = ui::observeOnMain(ADIFSpecUpdateChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAdifUpdate]; });
     }
     _adifVersionGroup = sectionGroup(N(@"ADIF Version"), @"doc.text", @[ field(T(@"Check against:"), _adifVersion), help, updateRow, _adifUpdate ],
                                      @"settings.adifversion", YES, nil);

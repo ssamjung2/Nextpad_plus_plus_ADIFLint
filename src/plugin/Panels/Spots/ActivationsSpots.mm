@@ -7,6 +7,8 @@
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
 #include "adif_enrich.h"
 #include "adif_programs.h"
 #include "adif_services.h"
@@ -356,10 +358,8 @@ void cmdPotaSpots() {
         spots.w = w;
         ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockSpots;
         w.window.title = T(@"Activations & Spots");
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Map's button follows
-                                                          object:w.window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Map's button follows
+                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
                                 @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses...) from spothole.app, or "
@@ -413,17 +413,14 @@ void cmdPotaSpots() {
         }];
         spots.use.enabled = NO;
         [w setDefaultButton:spots.use];
-        spots.timer = [NSTimer timerWithTimeInterval:60
-                                             repeats:YES
-                                               block:^(NSTimer *t) {
-                                                   if (!spots.w.window.visible) return;
-                                                   // Spothole every 2 minutes, as it asks; POTA and WWFF every minute.
-                                                   if (spots.program.indexOfSelectedItem == kSpotsSpothole &&
-                                                       CFAbsoluteTimeGetCurrent() - spots.lastSpothole < 115)
-                                                       return;
-                                                   spotsFetch();
-                                               }];
-        [[NSRunLoop mainRunLoop] addTimer:spots.timer forMode:NSRunLoopCommonModes];
+        spots.timer = ui::every(60, nil, ^(NSTimer *t) {
+            if (!spots.w.window.visible) return;
+            // Spothole every 2 minutes, as it asks; POTA and WWFF every minute.
+            if (spots.program.indexOfSelectedItem == kSpotsSpothole &&
+                CFAbsoluteTimeGetCurrent() - spots.lastSpothole < 115)
+                return;
+            spotsFetch();
+        }, ui::TimerModes::Common);
     }
     [spots.w setTarget:logLine()];
     [spots.w show];

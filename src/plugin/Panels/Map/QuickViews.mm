@@ -4,6 +4,7 @@
 #import "MapView.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Presenting.h"
 #include "adif_world.h"
 
 #include <algorithm>
@@ -268,12 +269,7 @@ void showSaveView(NSView *anchor) {
         stack.edgeInsets = NSEdgeInsetsMake(14, 14, 14, 14);
         stack.identifier = @"map.views.saving";
         [help.widthAnchor constraintEqualToAnchor:line.widthAnchor].active = YES;
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = stack;
-        mw.saveViewPopover = [[NSPopover alloc] init];
-        mw.saveViewPopover.contentViewController = vc;
-        theme::hostPopover(mw.saveViewPopover);
-        mw.saveViewPopover.behavior = NSPopoverBehaviorTransient;
+        mw.saveViewPopover = ui::popover(NSPopoverBehaviorTransient, stack);
     }
     mw.saveViewName.stringValue = @"";
     [mw.saveViewPopover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxX];

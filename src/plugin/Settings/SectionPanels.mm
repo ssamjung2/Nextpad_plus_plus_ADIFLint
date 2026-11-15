@@ -10,6 +10,7 @@
 #import "SettingsPanel.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "adif_layout.h"
 
 
@@ -61,13 +62,10 @@ static void openSectionPanel(SectionPanel &p) {
         w.contentView = scroll;
         [w center];
         NSString *section = spec.section;
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the controls back in Settings
-                                                          object:w
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) {
-                                                          [g.settings returnSection:section];
-                                                          ADIFPanelShownChanged();
-                                                      }];
+        ui::observe(NSWindowWillCloseNotification, w, nil, ^(NSNotification *) {  // closed (or its frame): the controls back in Settings
+            [g.settings returnSection:section];
+            ADIFPanelShownChanged();
+        });
         p.window = w;
     }
     NSView *page = ((NSScrollView *)p.window.contentView).documentView;  // docked too: the window answers with its frame's content

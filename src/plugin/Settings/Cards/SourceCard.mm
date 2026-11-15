@@ -2,7 +2,7 @@
 #import "Settings/SettingsInternal.h"
 
 #import "Theme.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "UI/WrapRow.h"
 #import "L10n.h"
 
@@ -41,7 +41,7 @@ using namespace settingsinternal;
     __weak ADIFSettingsPanel *panel = owner;
 
     _grip = [[ADIFAccountGrip alloc] initWithFrame:NSZeroRect];
-    _grip.onMove = ^(NSInteger steps) { [panel moveCard:card by:steps]; };
+    _grip.onMove = ^(ADIFCardMove move) { [panel moveCard:card by:move]; };
     _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
     _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
     _grip.contentTintColor = theme::faint();

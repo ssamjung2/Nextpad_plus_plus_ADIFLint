@@ -15,6 +15,7 @@
 #import "Monitor.h"
 #import "Station.h"
 #import "Foundation/Strings.h"
+#import "UI/Observe.h"
 #include "adif_country.h"
 #include "adif_db.h"
 #include "adif_services.h"
@@ -745,19 +746,17 @@ void startIfWanted() {
     dispatch_resume(s.timer);
     static dispatch_once_t observed;
     dispatch_once(&observed, ^{
-        [NSNotificationCenter.defaultCenter addObserverForName:ADIFOfflineChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(NSNotification *) {
-                                                        changed();
-                                                        tick();
-                                                    }];
+        ui::observeOnMain(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) {
+            changed();
+            tick();
+        });
         // An account set up or changed: the destinations stopped for want of it try again.
-        [NSNotificationCenter.defaultCenter addObserverForName:ADIFAccountsChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(NSNotification *) {
-                                                        for (auto &[key, rt] : s.runtime)
-                                                            if (rt.stopped) rt.stopped = false, rt.failures = 0, rt.retryAt = 0, rt.last.clear();
-                                                        changed();
-                                                        tick();
-                                                    }];
+        ui::observeOnMain(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) {
+            for (auto &[key, rt] : s.runtime)
+                if (rt.stopped) rt.stopped = false, rt.failures = 0, rt.retryAt = 0, rt.last.clear();
+            changed();
+            tick();
+        });
     });
     markLogs();
 }

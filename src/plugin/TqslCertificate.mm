@@ -8,6 +8,7 @@
 #import "Theme.h"
 #import "ToolWindow.h"
 #import "Uploads.h"
+#import "UI/Presenting.h"
 
 #include "adif_spec.h"
 
@@ -124,11 +125,8 @@ void ask(NSWindow *parent, const adif::TqslCertificate &c) {
         [buttons.widthAnchor constraintEqualToAnchor:help.widthAnchor],
     ]];
     sheet.initialFirstResponder = field;
-    theme::host(sheet);
     prompt.sheet = sheet;
-    if (parent.visible) {
-        [parent beginSheet:sheet completionHandler:nil];
-    } else {
+    if (!ui::sheet(sheet, parent.visible ? parent : nil)) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }

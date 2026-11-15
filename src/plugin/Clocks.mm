@@ -1,12 +1,12 @@
 // The Clocks panel: see Clocks.h.
 #import "Clocks.h"
 
-#import "Accordion.h"  // ADIFDropLine
 #import "L10n.h"
 #import "Night.h"
 #import "PluginHost.h"
 #import "Theme.h"
 #import "ToolWindow.h"
+#import "UI/Cards.h"  // ADIFDropLine
 #import "Workspace.h"
 
 #include <algorithm>

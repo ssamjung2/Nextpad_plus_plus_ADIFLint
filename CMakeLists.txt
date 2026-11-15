@@ -188,7 +188,6 @@ add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $
 # ── Nextpad++ plugin ─────────────────────────────────────────────────────────
 if(NOT ADIF_SANITIZE)
     add_library(ADIFLint SHARED
-        src/plugin/Accordion.mm
         src/plugin/ADIFLint.mm
         src/plugin/Applications.mm
         src/plugin/Awards.mm
@@ -265,7 +264,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/CardLists.mm
         src/plugin/Settings/Cards/AccountCard.mm
         src/plugin/Settings/Cards/ProfileCard.mm
-        src/plugin/Settings/Cards/SettingsCard.mm
         src/plugin/Settings/Cards/SourceCard.mm
         src/plugin/Settings/Pages/AccountsPage.mm
         src/plugin/Settings/Pages/ApplicationsPage.mm
@@ -306,7 +304,12 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/WorkedBefore.mm
         src/plugin/ToolWindow.mm
         src/plugin/TqslCertificate.mm
+        src/plugin/UI/Cards.mm
         src/plugin/UI/Controls.mm
+        src/plugin/UI/Observe.mm
+        src/plugin/UI/Pills.mm
+        src/plugin/UI/Presenting.mm
+        src/plugin/UI/Timers.mm
         src/plugin/UI/WrapRow.mm
         src/plugin/Uploads.mm
         src/plugin/Workspace.mm

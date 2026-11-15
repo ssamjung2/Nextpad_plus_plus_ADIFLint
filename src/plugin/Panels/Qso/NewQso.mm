@@ -21,6 +21,7 @@
 #import "Station.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
 #include "adif_contest.h"
@@ -470,24 +471,13 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         g.qso.onLog = ^{ logQso(); };
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Map's button follows
-                                                          object:g.qso.window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOperatingStyleChangedNotification
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { updateAids(true, false); }];
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOpportunitiesChangedNotification  // Chasing's aids follow the spots
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) {
-                                                          if (aidsStyle() == adif::styles::OperatingStyle::Chasing) updateAids(false, false);
-                                                      }];
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOfflineChangedNotification  // Portable says so
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { updateAids(false, false); }];
+        ui::observe(NSWindowWillCloseNotification, g.qso.window, nil,  // closed (or its frame): the Map's button follows
+                    ^(NSNotification *) { ADIFPanelShownChanged(); });
+        ui::observe(ADIFOperatingStyleChangedNotification, nil, nil, ^(NSNotification *) { updateAids(true, false); });
+        ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {  // Chasing's aids follow the spots
+            if (aidsStyle() == adif::styles::OperatingStyle::Chasing) updateAids(false, false);
+        });
+        ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { updateAids(false, false); });  // Portable says so
         g.qso.onStationChosen = ^(NSInteger index) {
             if (index >= 0) {
                 station::chooseProfile(index);
@@ -514,15 +504,9 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             logspot::setWanted(w);
         };
         // The cluster connecting or dropping changes what its box can do.
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); }];
+        ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); });
         // An account set up, removed or switched shows or hides its box (ClubsOTA, HRDLog.net, OpenHamClock).
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFAccountsChangedNotification
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); }];
+        ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); });
     }
     g.qso.timeDigits = timeDigits;
     g.qsoMode = mode;

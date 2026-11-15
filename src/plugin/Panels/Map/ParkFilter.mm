@@ -5,6 +5,7 @@
 #import "PotaParks.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Presenting.h"
 #include "adif_geo.h"
 #include "adif_worked.h"
 #include "adif_world.h"
@@ -173,12 +174,7 @@ void showParkPlaces() {
             [grid.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
             [grid.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
         ]];
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = content;
-        mw.parkPlacesPopover = [[NSPopover alloc] init];
-        mw.parkPlacesPopover.contentViewController = vc;
-        theme::hostPopover(mw.parkPlacesPopover);
-        mw.parkPlacesPopover.behavior = NSPopoverBehaviorTransient;
+        mw.parkPlacesPopover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillParkPlaces();
     [mw.parkPlacesPopover showRelativeToRect:mw.parkPlacesButton.bounds ofView:mw.parkPlacesButton preferredEdge:NSRectEdgeMaxX];

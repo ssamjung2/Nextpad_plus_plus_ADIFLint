@@ -7,6 +7,8 @@
 #import "Shortcuts.h"
 
 #import "ToolWindow.h"
+#import "UI/Observe.h"
+#import "UI/Presenting.h"
 
 using namespace settingsinternal;
 
@@ -139,8 +141,7 @@ using namespace settingsinternal;
     _shortcutsStatus.identifier = @"settings.keyboard.status";
     if (!_shortcutsObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _shortcutsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFShortcutsChangedNotification object:nil queue:nil
-                                                                           usingBlock:^(NSNotification *) { [weakSelf reloadShortcuts]; }];
+        _shortcutsObserver = ui::observe(ADIFShortcutsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
     }
     NSStackView *group = sectionGroup(N(@"Keyboard Shortcuts"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ], @"settings.keyboard", YES, nil);
     [scroll.widthAnchor constraintEqualToAnchor:help.widthAnchor].active = YES;
@@ -260,10 +261,7 @@ using namespace settingsinternal;
         [recorder.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40], [buttons.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
         [_shortcutProblem.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40]
     ]];
-    theme::host(sheet);
-    NSWindow *parent = self.view.window;
-    if (parent) [parent beginSheet:sheet completionHandler:nil];
-    else [sheet makeKeyAndOrderFront:nil];
+    if (!ui::sheet(sheet, self.view.window)) [sheet makeKeyAndOrderFront:nil];
     [sheet makeFirstResponder:recorder];
 }
 

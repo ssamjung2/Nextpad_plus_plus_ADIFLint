@@ -10,6 +10,7 @@
 #include "adif_profiles.h"
 
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 
 using namespace settingsinternal;
 
@@ -35,12 +36,10 @@ using namespace settingsinternal;
     _stationProfileRow.identifier = @"settings.station.profilerow";
     if (!_stationProfileObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _stationProfileObserver = [NSNotificationCenter.defaultCenter addObserverForName:ADIFStationProfileChangedNotification object:nil
-                                                                                   queue:NSOperationQueue.mainQueue
-                                                                              usingBlock:^(NSNotification *) {
-                                                                                  [weakSelf fillStationProfiles];
-                                                                                  [weakSelf rebuildProfiles];
-                                                                              }];
+        _stationProfileObserver = ui::observeOnMain(ADIFStationProfileChangedNotification, nil, self, ^(NSNotification *) {
+            [weakSelf fillStationProfiles];
+            [weakSelf rebuildProfiles];
+        });
     }
     [self fillStationProfiles];
     _stationStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());

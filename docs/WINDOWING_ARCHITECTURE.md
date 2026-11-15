@@ -278,8 +278,9 @@ A small set of **tokens**, defined once (`src/plugin/Theme.{h,mm}`), used by eve
     console's look through `theme::rehost`).
   - Nextpad++'s own windows, and anything not hosted, are found by a sweep over `NSApp.windows`
     every second while Night Mode is on, and whenever a window becomes key (`Night.mm:83-93`). Each
-    keeps its own appearance, restored when Night Mode goes off. Sheets are found this way too, and
-    treated as Nextpad++'s; hosting them with their window is the target (section 10.2).
+    keeps its own appearance, restored when Night Mode goes off. Window sheets are hosted before they
+    are run, so the sweep leaves them alone; an alert run as a sheet (Edit Scripts' confirmation) is found
+    this way and treated as Nextpad++'s (corrected 2026-11-15).
 - The tint is a `CIColorMatrix` set as each window's `contentFilters`. Apple: setting
   `layerUsesCoreImageFilters` is needed only for filters set "on the layer directly", and it moves
   rendering of the layer tree into the app's process; `Night.mm:33` sets it anyway (G5).
@@ -382,7 +383,7 @@ host, never part of a name. Namespaces are the file's name in lower case. Identi
 | Settings page | `ADIF…Page : NSViewController`, and its page-table entry (key, title, symbol, make) | The Settings window, when first shown | The Settings window, or a section panel | Methods of `ADIFSettingsPanel`; all 12 built at first open |
 | Card | `ADIFCard`: header (chevron, title, summary, accessory), body; reorderable in an `ADIFCardColumn` | Its page or panel | Its page or panel | `ADIFAccordion` and `ADIFSettingsCard`, each with its own drag-to-reorder (G27) |
 | Transient | `NSPopover` through `ui::popover` (hosted, transient) | Its control | Itself | 9 allocations, 8 in `Map.mm`, each hosting itself |
-| Sheet, alert | `ui::sheet`, `ui::confirm` (hosted with their window) | Its window | Its window | 7 `beginSheet` calls; sheets tinted by the sweep as if Nextpad++'s |
+| Sheet, alert | `ui::sheet`, `ui::confirm` (hosted with their window) | Its window | Its window | 7 `beginSheet` calls, each hosting its sheet itself; alerts run as sheets are tinted by the sweep as if Nextpad++'s (corrected 2026-11-15) |
 
 The window host and the console frame take the same view controller, so docking moves a view
 controller between two hosts (`addChildViewController:` and `contentViewController`, both macOS

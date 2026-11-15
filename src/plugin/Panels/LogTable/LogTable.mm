@@ -8,6 +8,7 @@
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -193,10 +194,8 @@ void cmdLogTable() {
         ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Log Table" size:NSMakeSize(980, 560) headline:NO normal:YES];  // its cells are edited
         table.w = w;
         ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockLog;
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Map's button follows
-                                                          object:w.window
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Map's button follows
+                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         table.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
         table.search.placeholderString = T(@"Filter: call, park, mode...");
         table.search.sendsSearchStringImmediately = YES;

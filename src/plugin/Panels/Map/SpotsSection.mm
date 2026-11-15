@@ -10,6 +10,7 @@
 #import "PluginHost.h"
 #import "Spots.h"
 #import "ToolWindow.h"
+#import "UI/Presenting.h"
 #include "adif_geo.h"
 #include "adif_world.h"
 
@@ -529,12 +530,7 @@ void showSpotsPopover() {
             [mw.spotStatus.widthAnchor constraintEqualToAnchor:grid.widthAnchor],
             [mw.spotStatus.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
         ]];
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = content;
-        mw.spotsPopover = [[NSPopover alloc] init];
-        mw.spotsPopover.contentViewController = vc;
-        theme::hostPopover(mw.spotsPopover);
-        mw.spotsPopover.behavior = NSPopoverBehaviorTransient;
+        mw.spotsPopover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillSpotsPopover();
     revealSection(@"spots");  // beside its section, open

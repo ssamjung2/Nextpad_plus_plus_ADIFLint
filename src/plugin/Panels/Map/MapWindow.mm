@@ -1,7 +1,7 @@
 // The Map's window, made once: its header and toolbar, the sidebar, the list, the selected panel, the map and the footer.
 #import "Panels/Map/MapInternal.h"
 #import "Map.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "Night.h"
 #import "ParkOutlines.h"
 #import "L10n.h"

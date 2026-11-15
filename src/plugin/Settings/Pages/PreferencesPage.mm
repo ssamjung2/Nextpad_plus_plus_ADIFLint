@@ -6,6 +6,7 @@
 #import "L10n.h"
 
 #import "Network.h"
+#import "UI/Observe.h"
 
 using namespace settingsinternal;
 
@@ -91,11 +92,10 @@ using namespace settingsinternal;
     _night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
     if (!_nightObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _nightObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFNightModeChangedNotification object:nil queue:nil
-                                                                       usingBlock:^(NSNotification *) {
-                                                                           ADIFSettingsPanel *me = weakSelf;
-                                                                           if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
-                                                                       }];
+        _nightObserver = ui::observe(ADIFNightModeChangedNotification, nil, self, ^(NSNotification *) {
+            ADIFSettingsPanel *me = weakSelf;
+            if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
+        });
     }
     NSView *help = explained(@"Red on black, to keep your night vision: the Map in its Night palette, and every window drawn red: ADIF Lint's, "
                              @"Nextpad++'s editor and its other windows, and each one opened while it is on.",

@@ -2,7 +2,7 @@
 #import "Settings/SettingsInternal.h"
 
 #import "Theme.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "L10n.h"
 
 #import "Lookup.h"
@@ -169,7 +169,7 @@ using namespace settingsinternal;
     _spotsNodeForms = [NSMutableDictionary dictionary];
     _spotsNodePost = [NSMutableDictionary dictionary];
     _spotCards = [NSMutableDictionary dictionary];
-    _spotsCards = cardList(@"settings.spots.cards");
+    _spotsCards = reorderableList(@"settings.spots.cards");
     _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
     if (!_spotsObserver)

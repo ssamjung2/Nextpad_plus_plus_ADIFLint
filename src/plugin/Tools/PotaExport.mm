@@ -5,6 +5,7 @@
 #import "PluginHost.h"
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
+#import "UI/Observe.h"
 #include "adif_programs.h"
 #include "adif_tools.h"
 
@@ -188,10 +189,7 @@ void openPotaExport(adif::Program program) {
                   sortable:NO];
             pota.save = [w addButton:@"Save Files" trailing:YES action:^{ potaSave(); }];
             [w setDefaultButton:pota.save];
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:pota.station
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *n) { potaPlan(); }];
+            ui::observe(NSControlTextDidChangeNotification, pota.station, nil, ^(NSNotification *n) { potaPlan(); });
         }
         [pota.program selectItemAtIndex:program == adif::Program::WWFF ? 1 : program == adif::Program::SOTA ? 2 : 0];
         std::string station = setting("potaStation");

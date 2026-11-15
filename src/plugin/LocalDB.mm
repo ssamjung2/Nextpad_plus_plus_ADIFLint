@@ -3,6 +3,7 @@
 #import "PluginHost.h"
 #import "Spots.h"
 #import "Foundation/Strings.h"
+#import "UI/Observe.h"
 
 #include <ctime>
 #include <set>
@@ -172,16 +173,12 @@ bool restoreFrom(const std::string &file, std::string *error) {
 
 void startIfWanted() {
     if (!gSpotsObserver)
-        gSpotsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
-                                                                           object:nil
-                                                                            queue:NSOperationQueue.mainQueue
-                                                                       usingBlock:^(NSNotification *) {
-                                                                           // At most every 10 seconds: one transaction for many spots.
-                                                                           if (gRecordQueued || !recordSpots()) return;
-                                                                           gRecordQueued = true;
-                                                                           dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC),
-                                                                                          dispatch_get_main_queue(), ^{ recordNew(); });
-                                                                       }];
+        gSpotsObserver = ui::observeOnMain(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) {
+            // At most every 10 seconds: one transaction for many spots.
+            if (gRecordQueued || !recordSpots()) return;
+            gRecordQueued = true;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ recordNew(); });
+        });
     if (!gTimer) {
         gTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
         dispatch_source_set_timer(gTimer, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), 3600 * NSEC_PER_SEC, 60 * NSEC_PER_SEC);

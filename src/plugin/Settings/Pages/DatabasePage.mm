@@ -9,6 +9,7 @@
 #include "PluginHost.h"
 
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 
 using namespace settingsinternal;
 
@@ -83,8 +84,7 @@ using namespace settingsinternal;
     _dbDataGroup = sectionGroup(N(@"Spots and Backups"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
     if (!_dbObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _dbObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFDatabaseChangedNotification object:nil queue:nil
-                                                                    usingBlock:^(NSNotification *) { [weakSelf fillDatabase]; }];
+        _dbObserver = ui::observe(ADIFDatabaseChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDatabase]; });
     }
     [self fillDatabase];
     return books;

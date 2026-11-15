@@ -109,11 +109,21 @@ NSStackView *cardList(NSString *identifier) {
     return list;
 }
 
+// A list whose cards are dragged into place (Accounts, Spot Sources, Applications): a card column with the gap look, set
+// out as cardList's lists are.
+ADIFCardColumn *reorderableList(NSString *identifier) {
+    ADIFCardColumn *list = [ADIFCardColumn columnWithCards:@[] spacing:10 look:ADIFCardDragGap];
+    list.detachesHiddenViews = YES;
+    list.wantsLayer = YES;  // the cards move aside, animated, while one is dragged
+    list.identifier = identifier;
+    return list;
+}
+
 }  // namespace settingsinternal
 
 // The Accounts section: a card for each account set up, in order, and Add beside its heading to set one up.
 - (NSStackView *)accountsSection {
-    _accountList = cardList(@"settings.accounts.list");
+    _accountList = reorderableList(@"settings.accounts.list");
     _accountEmpty = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _accountEmpty.identifier = @"settings.accounts.none";
     _accountProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());

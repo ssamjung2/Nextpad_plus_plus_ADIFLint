@@ -1,157 +1,30 @@
-// Settings' cards, pills, info button and status line: see SettingsCards.h.
-#import "Settings/SettingsInternal.h"
-
+// The pills, the info button and the status line: see Pills.h.
+#import "UI/Pills.h"
 #import "Theme.h"
 #import "L10n.h"
 
-using namespace settingsinternal;
+#include <cmath>
 
-@implementation ADIFSettingsCard
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
-    [self setNeedsDisplay:YES];
-}
-- (void)drawRect:(NSRect)dirtyRect {
-    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
-    [[NSColor.labelColor colorWithAlphaComponent:0.045] setFill];
-    [path fill];
-    [NSColor.separatorColor setStroke];
-    [path stroke];
-}
-@end
+namespace ui {
 
-namespace settingsinternal {
-
-// Changes animated as AppKit animates a layout, or made at once when the user asked for less motion or
-// the window isn't on screen (a test, a snapshot), so their end is never left waiting.
-void animate(NSView *view, NSTimeInterval duration, void (^changes)(void), void (^done)(void)) {
-    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion || !view.window.visible) {
-        changes();
-        if (done) done();
-        return;
-    }
-    [NSAnimationContext
-        runAnimationGroup:^(NSAnimationContext *context) {
-            context.duration = duration;
-            context.allowsImplicitAnimation = YES;
-            changes();
-        }
-        completionHandler:done];
+// A category's symbol in one colour, as System Settings draws its panes' icons.
+NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize) {
+    NSImage *glyph = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+    if (!glyph) return [NSImage new];
+    glyph = [glyph imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular]];
+    return [NSImage imageWithSize:glyph.size
+                          flipped:NO
+                   drawingHandler:^BOOL(NSRect rect) {
+                       [glyph drawInRect:rect];
+                       [colour set];
+                       NSRectFillUsingOperation(rect, NSCompositingOperationSourceAtop);  // the symbol's shape, in colour
+                       return YES;
+                   }];
 }
 
-}  // namespace settingsinternal
+}  // namespace ui
 
-@implementation ADIFChoiceCard {
-    BOOL _hover, _pressed;
-    NSTrackingArea *_tracking;
-}
-- (BOOL)acceptsFirstResponder {
-    return YES;
-}
-- (BOOL)canBecomeKeyView {
-    return YES;
-}
-- (BOOL)becomeFirstResponder {
-    [self setNeedsDisplay:YES];
-    return YES;
-}
-- (BOOL)resignFirstResponder {
-    [self setNeedsDisplay:YES];
-    return YES;
-}
-// Its labels and icon are its own: a click anywhere on it is the card's.
-- (NSView *)hitTest:(NSPoint)point {
-    return [super hitTest:point] ? self : nil;
-}
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    if (_tracking) [self removeTrackingArea:_tracking];
-    _tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
-                                             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
-                                               owner:self
-                                            userInfo:nil];
-    [self addTrackingArea:_tracking];
-}
-- (void)mouseEntered:(NSEvent *)event {
-    _hover = YES;
-    [self setNeedsDisplay:YES];
-}
-- (void)mouseExited:(NSEvent *)event {
-    _hover = NO;
-    [self setNeedsDisplay:YES];
-}
-- (void)mouseDown:(NSEvent *)event {
-    _pressed = YES;
-    [self setNeedsDisplay:YES];
-}
-- (void)mouseUp:(NSEvent *)event {
-    _pressed = NO;
-    [self setNeedsDisplay:YES];
-    if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds)) [self performClick:self];
-}
-- (void)keyDown:(NSEvent *)event {
-    if ([event.charactersIgnoringModifiers isEqualToString:@" "] || [event.charactersIgnoringModifiers isEqualToString:@"\r"]) [self performClick:self];
-    else [super keyDown:event];
-}
-- (void)performClick:(id)sender {
-    if (self.onPress) self.onPress();
-}
-- (BOOL)isAccessibilityElement {
-    return YES;
-}
-- (NSAccessibilityRole)accessibilityRole {
-    return NSAccessibilityButtonRole;
-}
-- (BOOL)accessibilityPerformPress {
-    [self performClick:self];
-    return YES;
-}
-- (NSRect)focusRingMaskBounds {
-    return self.bounds;
-}
-- (void)drawFocusRingMask {
-    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10] fill];
-}
-- (void)drawRect:(NSRect)dirtyRect {
-    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
-    [[NSColor.labelColor colorWithAlphaComponent:_pressed ? 0.12 : _hover ? 0.08 : 0.045] setFill];
-    [path fill];
-    [(_hover ? [NSColor.controlAccentColor colorWithAlphaComponent:0.6] : NSColor.separatorColor) setStroke];
-    [path stroke];
-}
-@end
-
-@implementation ADIFDragGhost {
-    NSImage *_image;
-}
-- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    _image = image;
-    self.wantsLayer = YES;
-    NSShadow *shadow = [[NSShadow alloc] init];
-    shadow.shadowBlurRadius = 16;
-    shadow.shadowOffset = NSMakeSize(0, -6);
-    shadow.shadowColor = [NSColor colorWithWhite:0 alpha:0.35];
-    self.shadow = shadow;
-    self.identifier = @"settings.accounts.dragging";
-    return self;
-}
-- (NSView *)hitTest:(NSPoint)point {
-    return nil;  // the pointer's events stay with the card being dragged
-}
-- (void)drawRect:(NSRect)dirtyRect {
-    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
-    [NSColor.windowBackgroundColor setFill];
-    [path fill];
-    [NSGraphicsContext saveGraphicsState];
-    [path addClip];
-    [_image drawInRect:self.bounds];
-    [NSGraphicsContext restoreGraphicsState];
-    [[NSColor.controlAccentColor colorWithAlphaComponent:0.8] setStroke];
-    path.lineWidth = 1.5;
-    [path stroke];
-}
-@end
+using ui::settingsGlyph;
 
 @implementation ADIFStatusPill
 + (instancetype)pill {
@@ -344,6 +217,7 @@ void animate(NSView *view, NSTimeInterval duration, void (^changes)(void), void 
     NSViewController *controller = [NSViewController new];
     controller.view = [self detailsView];
     _popover.contentViewController = controller;
+    theme::hostPopover(_popover);  // each time: its view is new, and Night Mode tints the view
     [_popover showRelativeToRect:self.bounds ofView:self preferredEdge:NSRectEdgeMaxY];
 }
 - (void)popoverDidClose:(NSNotification *)notification {

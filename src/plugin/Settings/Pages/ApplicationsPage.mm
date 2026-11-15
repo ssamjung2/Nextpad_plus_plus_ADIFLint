@@ -2,7 +2,7 @@
 #import "Settings/SettingsInternal.h"
 
 #import "Theme.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "L10n.h"
 
 #import "Applications.h"
@@ -33,7 +33,7 @@ using namespace settingsinternal;
     _appCards = [NSMutableDictionary dictionary];
     _appPills = [NSMutableDictionary dictionary];
     _appFields = [NSMutableDictionary dictionary];
-    _appsCards = cardList(@"settings.applications.cards");
+    _appsCards = reorderableList(@"settings.applications.cards");
     _appsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
     // Plain checkboxes, side by side: a wrapping one needs a width a row doesn't give it (its height follows its width).

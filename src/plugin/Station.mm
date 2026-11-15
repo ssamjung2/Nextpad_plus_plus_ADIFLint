@@ -10,6 +10,7 @@
 #import "PotaParks.h"
 #import "Lookup.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "adif_lint.h"
 
 NSString *const ADIFStationProfileChangedNotification = @"ADIFStationProfileChanged";
@@ -383,10 +384,7 @@ void cmdStartActivation() {
         st.file.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [w addOptionRow:@[ ADIFLabel(@"File:"), st.file ]];
         for (NSControl *c in @[ st.program, st.profile, st.target ]) ADIFOnAction(c, ^{ starterShow(); });
-        [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                          object:st.refs
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *n) { starterShow(); }];
+        ui::observe(NSControlTextDidChangeNotification, st.refs, nil, ^(NSNotification *n) { starterShow(); });
         [w setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
         st.finish = [w addButton:@"Finish..." trailing:NO action:^{ finishActivation(); }];
         st.pota = [w addButton:@"Open pota.app Uploads" trailing:NO action:^{

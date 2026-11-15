@@ -3,6 +3,8 @@
 #import <CoreImage/CoreImage.h>
 
 #import "UI/Dockable.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
 #include "PluginHost.h"
 
 NSString *const ADIFNightModeChangedNotification = @"ADIFNightModeChanged";
@@ -84,11 +86,10 @@ void watchWindows(BOOL on) {
     [gSweep invalidate];
     gSweep = nil;
     if (!on) return;
-    gSweep = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *) { sweep(); }];
+    gSweep = ui::every(1, nil, ^(NSTimer *) { sweep(); });
     static id observer;
     if (!observer)
-        observer = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue
-                                                               usingBlock:^(NSNotification *) { sweep(); }];
+        observer = ui::observeOnMain(NSWindowDidBecomeKeyNotification, nil, nil, ^(NSNotification *) { sweep(); });
     sweep();
 }
 

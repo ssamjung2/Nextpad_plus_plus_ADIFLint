@@ -5,6 +5,7 @@
 #import "PluginHost.h"
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
+#import "UI/Observe.h"
 #include "adif_formats.h"
 #include "adif_tools.h"
 
@@ -78,13 +79,10 @@ void cmdExportCabrillo() {
             cab.location = ADIFTextField(@"ARRL section or DX", 130);
             [w addOptionRow:@[ ADIFLabel(@"Category:"), cab.op, cab.power, ADIFLabel(@"Grid:"), cab.grid, ADIFLabel(@"Location:"), cab.location ]];
             for (NSControl *c in @[ cab.op, cab.power, cab.contest ]) ADIFOnAction(c, ^{ cabPlan(); });
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:nil
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *n) {
-                                                              NSView *v = n.object;
-                                                              if ([v isKindOfClass:NSView.class] && v.window == cab.w.window) cabPlan();
-                                                          }];
+            ui::observe(NSControlTextDidChangeNotification, nil, nil, ^(NSNotification *n) {
+                NSView *v = n.object;
+                if ([v isKindOfClass:NSView.class] && v.window == cab.w.window) cabPlan();
+            });
             [w addButton:@"Save..." trailing:YES action:^{
                 std::string name = stem(path().empty() ? std::string("log") : documentName()) + ".log";
                 std::string dest = chooseSave(ADIFString(name), @[ @"log", @"cbr" ]);

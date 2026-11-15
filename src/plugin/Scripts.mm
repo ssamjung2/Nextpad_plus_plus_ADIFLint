@@ -3,6 +3,7 @@
 #import "L10n.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 #include "adif_aids.h"
 #include "adif_styles.h"
 
@@ -192,10 +193,7 @@ void make() {
         ADIFOnAction(c, ^{ apply(); });
     }
     ADIFOnAction(ed.when, ^{ apply(); });
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                      object:ed.text
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { preview(ed.text.stringValue); }];
+    ui::observe(NSControlTextDidChangeNotification, ed.text, nil, ^(NSNotification *) { preview(ed.text.stringValue); });
     [w setColumns:std::vector<ADIFToolColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
                                               {"text", "Text", 420}}
         checkboxes:YES

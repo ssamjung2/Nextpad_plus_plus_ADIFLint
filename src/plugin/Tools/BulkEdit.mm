@@ -5,6 +5,7 @@
 #import "Theme.h"
 #import "ToolWindow.h"
 #import "Tools/LogToolsInternal.h"
+#import "UI/Observe.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
 
@@ -418,26 +419,20 @@ void openBulkEdit(bool shift, bool fromTable) {
                     bulkLayout();
                     bulkClear(N(@"Settings changed. Preview again."));
                 });
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:nil
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *n) {
-                                                              NSView *v = n.object;
-                                                              if ([v isKindOfClass:NSView.class] && v.window == bulk.w.window) {
-                                                                  if (v == bulk.zone) dispatch_async(dispatch_get_main_queue(), ^{ bulkZoneInfo(); });
-                                                                  bulkClear(N(@"Settings changed. Preview again."));
-                                                              }
-                                                          }];
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSComboBoxSelectionDidChangeNotification
-                                                              object:nil
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *n) {
-                                                              NSView *v = n.object;
-                                                              if ([v isKindOfClass:NSView.class] && v.window == bulk.w.window) {
-                                                                  if (v == bulk.zone) dispatch_async(dispatch_get_main_queue(), ^{ bulkZoneInfo(); });
-                                                                  bulkClear(N(@"Settings changed. Preview again."));
-                                                              }
-                                                          }];
+            ui::observe(NSControlTextDidChangeNotification, nil, nil, ^(NSNotification *n) {
+                NSView *v = n.object;
+                if ([v isKindOfClass:NSView.class] && v.window == bulk.w.window) {
+                    if (v == bulk.zone) dispatch_async(dispatch_get_main_queue(), ^{ bulkZoneInfo(); });
+                    bulkClear(N(@"Settings changed. Preview again."));
+                }
+            });
+            ui::observe(NSComboBoxSelectionDidChangeNotification, nil, nil, ^(NSNotification *n) {
+                NSView *v = n.object;
+                if ([v isKindOfClass:NSView.class] && v.window == bulk.w.window) {
+                    if (v == bulk.zone) dispatch_async(dispatch_get_main_queue(), ^{ bulkZoneInfo(); });
+                    bulkClear(N(@"Settings changed. Preview again."));
+                }
+            });
         }
         NSArray<NSString *> *names = nsList(fieldChoices(adifhost::text(h), r.model));
         for (NSComboBox *c in @[ bulk.field, bulk.newName, bulk.filterField ]) {

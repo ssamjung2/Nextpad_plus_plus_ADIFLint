@@ -15,7 +15,7 @@ using namespace settingsinternal;
 
 // The accounts' cards, in order; a card is made for an account the first time it is listed.
 - (void)rebuildAccounts {
-    if (!_accountList || _dragCard) return;
+    if (!_accountList || ADIFCardColumn.liftedCard) return;
     [self fillList:_accountList scope:Scope::Account];
     BOOL none = _accountList.arrangedSubviews.count == 0;
     _accountEmpty.stringValue = none ? T(@"No accounts are set up. Choose Add to set one up.") : @"";
@@ -81,7 +81,7 @@ using namespace settingsinternal;
     }
 }
 
-- (NSStackView *)listForCard:(NSView *)card {
+- (ADIFCardColumn *)listForCard:(NSView *)card {
     if ([card.identifier hasPrefix:@"settings.db."] || [card.identifier hasPrefix:@"settings.sync."]) return nil;  // not dragged
     if (card.superview == _appsCards) return _appsCards;
     return [card isKindOfClass:ADIFAccountCard.class] ? _accountList : _spotsCards;
@@ -98,8 +98,8 @@ using namespace settingsinternal;
 - (void)accountCardEndDrag:(ADIFAccountCard *)card {
     [self endDragOf:card];
 }
-- (void)accountCard:(ADIFAccountCard *)card movedBy:(NSInteger)steps {
-    if (!card.isNew) [self moveCard:card by:steps];
+- (void)accountCard:(ADIFAccountCard *)card movedBy:(ADIFCardMove)move {
+    if (!card.isNew) [self moveCard:card by:move];
 }
 
 // The order changed while dragging: the pills that follow the order (Used for lookup, Used for spotting) follow it.
@@ -116,95 +116,28 @@ using namespace settingsinternal;
     else [self spotCardsReordered];
 }
 
-// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap.
-- (void)beginDragOf:(NSView<ADIFDraggableCard> *)card at:(NSPoint)point {
-    if (_dragCard) [self endDragOf:_dragCard];  // one left unfinished (its release never came): dropped where it is
-    NSStackView *list = [self listForCard:card];
-    if (!list || list.arrangedSubviews.count < 2 || [list.arrangedSubviews indexOfObject:card] == NSNotFound) return;
-    _dragCard = card;
-    _dragWasExpanded = card.expanded;
-    if (card.expanded) [card setExpanded:NO];  // lifted closed, its heading under the pointer
-    [list layoutSubtreeIfNeeded];
-    NSRect frame = card.frame;
-    NSImage *picture = nil;
-    if (NSBitmapImageRep *rep = [card bitmapImageRepForCachingDisplayInRect:card.bounds]) {
-        [card cacheDisplayInRect:card.bounds toBitmapImageRep:rep];
-        picture = [[NSImage alloc] initWithSize:card.bounds.size];
-        [picture addRepresentation:rep];
-    }
-    ADIFDragGhost *ghost = [[ADIFDragGhost alloc] initWithFrame:frame image:picture];
-    [list addSubview:ghost positioned:NSWindowAbove relativeTo:nil];
-    _dragGhost = ghost;
-    _dragGrab = NSMakePoint(point.x - NSMinX(frame), MAX(0, MIN(NSHeight(frame), point.y - NSMinY(frame))));
-    card.placeholder = YES;
-    [NSCursor.closedHandCursor push];
-    animate(list, 0.12, ^{ ghost.frame = NSInsetRect(frame, -3, -2); }, nil);
+// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap (the list's
+// card column does it).
+- (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point {
+    if (ADIFCardColumn.liftedCard) [self endDragOf:ADIFCardColumn.liftedCard];  // one left unfinished (its release never came): dropped where it is
+    [[self listForCard:card] liftCard:card at:point];
 }
 
 // The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
 // would drop.
-- (void)dragOf:(NSView<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event {
-    if (card != _dragCard) return;
-    NSStackView *list = [self listForCard:card];
-    if (event && [_settingsScroll.contentView autoscroll:event]) point = [list convertPoint:event.locationInWindow fromView:nil];
-    NSRect f = _dragGhost.frame;
-    f.origin.y = MAX(-NSHeight(f) / 2, MIN(NSHeight(list.bounds) - NSHeight(f) / 2, point.y - _dragGrab.y));
-    _dragGhost.frame = f;
-    CGFloat middle = NSMidY(f);
-    NSInteger index = 0;
-    for (NSView *v in list.arrangedSubviews) {
-        if (v == card) continue;
-        CGFloat m = NSMidY(v.frame);
-        if (list.isFlipped ? m < middle : m > middle) ++index;
-    }
-    NSInteger from = (NSInteger)[list.arrangedSubviews indexOfObject:card];
-    if (from == NSNotFound || from == index) return;
-    animate(list, 0.18,
-            ^{
-                [list removeArrangedSubview:card];
-                [list insertArrangedSubview:card atIndex:MIN(index, (NSInteger)list.arrangedSubviews.count)];
-                [list layoutSubtreeIfNeeded];
-            },
-            nil);
-    [list addSubview:_dragGhost positioned:NSWindowAbove relativeTo:nil];  // still above the cards
-    [self orderChangedIn:list];
+- (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event {
+    ADIFCardColumn *list = [self listForCard:card];
+    if ([list dragCard:card to:point event:event scrolling:_settingsScroll]) [self orderChangedIn:list];
 }
 
 // Dropped: the picture settles into the gap, the card shows again, and the order is kept.
-- (void)endDragOf:(NSView<ADIFDraggableCard> *)card {
-    if (card != _dragCard) return;
-    [NSCursor pop];
-    ADIFDragGhost *ghost = _dragGhost;
-    BOOL reopen = _dragWasExpanded;
-    _dragCard = nil;
-    _dragGhost = nil;
-    NSStackView *list = [self listForCard:card];
-    [list layoutSubtreeIfNeeded];
-    NSRect target = card.frame;
-    animate(list, 0.15, ^{ ghost.frame = target; },
-            ^{
-                [ghost removeFromSuperview];
-                card.placeholder = NO;
-                if (reopen) [card setExpanded:YES];
-            });
-    [self cardDropped:card];
+- (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card {
+    if ([[self listForCard:card] dropCard:card]) [self cardDropped:card];
 }
 
 // The heading's menu (and VoiceOver's actions): a step up or down, or to the top.
-- (void)moveCard:(NSView<ADIFDraggableCard> *)card by:(NSInteger)steps {
-    NSStackView *list = [self listForCard:card];
-    NSInteger from = (NSInteger)[list.arrangedSubviews indexOfObject:card];
-    if (from == NSNotFound || _dragCard) return;
-    NSInteger to = MAX(0, MIN((NSInteger)list.arrangedSubviews.count - 1, from + steps));
-    if (to == from) return;
-    animate(list, 0.18,
-            ^{
-                [list removeArrangedSubview:card];
-                [list insertArrangedSubview:card atIndex:to];
-                [list layoutSubtreeIfNeeded];
-            },
-            nil);
-    [self cardDropped:card];
+- (void)moveCard:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move {
+    if (!ADIFCardColumn.liftedCard && [[self listForCard:card] moveCard:card by:move]) [self cardDropped:card];
 }
 
 // The order on screen is kept (the accounts not on this page keep theirs, after them).

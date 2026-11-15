@@ -1204,12 +1204,29 @@ int main(int argc, char **argv) {
                     pump(1.3);
                     bool hostRed = hostWindow.contentView.contentFilters.count > 0 &&
                                    [hostWindow.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
+                    // And ADIF Lint's popovers: an info button's details, shown now, are red too (the sweep skips popovers' windows).
+                    NSButton *info = nil;
+                    std::function<void(NSView *)> seekInfo = [&](NSView *v) {
+                        if (!info && [NSStringFromClass(v.class) isEqualToString:@"ADIFInfoButton"] && !v.hiddenOrHasHiddenAncestor) info = (NSButton *)v;
+                        for (NSView *k in v.subviews) seekInfo(k);
+                    };
+                    seekInfo(setW.contentView);
+                    [info performClick:nil];
+                    pump(0.2);
+                    NSPopover *details = info ? [info valueForKey:@"popover"] : nil;
+                    bool detailsRed = details.shown && details.contentViewController.view.contentFilters.count > 0 &&
+                                      [details.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
                     night.state = NSControlStateValueOff;
                     [night sendAction:night.action to:night.target];
                     pump(0.1);
                     CHECK(nightOn && H.checks[(uintptr_t)byName["Night Mode"]->_cmdID] == 0, "Night Mode, switched on and off in Preferences");
                     CHECK(hostRed && hostWindow.contentView.contentFilters.count == 0 && [hostWindow.appearance.name isEqualToString:NSAppearanceNameAqua],
                           "Night Mode: a host window opened while it is on turns red, and gets its own look back after");
+                    CHECK(detailsRed && details.contentViewController.view.contentFilters.count == 0 && !details.appearance,
+                          "Night Mode: an info button's popover, shown while it is on, is red, and plain again after (%s)",
+                          !info ? "no info button on the page" : !details ? "no popover" : "its tint");
+                    [info performClick:nil];  // its details away again
+                    pump(0.2);
                     [hostWindow orderOut:nil];
                     // Slow Network Connection: on, the heavy downloads wait (Map Detail's, here), with the reason; off again after.
                     NSSwitch *slow = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.slownet.switch");

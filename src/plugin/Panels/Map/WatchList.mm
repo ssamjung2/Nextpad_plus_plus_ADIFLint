@@ -7,6 +7,7 @@
 #import "PotaParks.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Presenting.h"
 #include "adif_enrich.h"
 #include "adif_world.h"
 
@@ -138,12 +139,7 @@ void showWatchList(NSView *anchor) {
             [mw.watchTokens.trailingAnchor constraintEqualToAnchor:help.trailingAnchor],
             [mw.watchTokens.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
         ]];
-        NSViewController *vc = [[NSViewController alloc] init];
-        vc.view = content;
-        mw.watchPopover = [[NSPopover alloc] init];
-        mw.watchPopover.contentViewController = vc;
-        theme::hostPopover(mw.watchPopover);
-        mw.watchPopover.behavior = NSPopoverBehaviorTransient;
+        mw.watchPopover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillWatchList();
     [mw.watchPopover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxY];

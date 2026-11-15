@@ -17,6 +17,7 @@
 #import "Theme.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "Scintilla.h"
 #include "adif_aids.h"
 #include "adif_contest.h"
@@ -102,10 +103,8 @@ static void makeAidsPanel() {
     ]];
     w.contentView = scroll;
     [w center];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): the Map's button follows
-                                                      object:w
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+    ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): the Map's button follows
+                ^(NSNotification *) { ADIFPanelShownChanged(); });
     gAidsPanel.window = w;
 }
 

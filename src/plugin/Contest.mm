@@ -4,6 +4,7 @@
 
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -215,10 +216,7 @@ void cmdContest() {
             refresh();
         });
         for (NSTextField *f in @[ cw.sent, cw.contestId ])
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:f
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *) { refresh(); }];
+            ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { refresh(); });
         [w setColumns:std::vector<ADIFToolColumn>{{"band", "Band", 70}, {"cw", "CW", 60}, {"ph", "Phone", 60}, {"dg", "Digital", 60},
                                                   {"total", "Total", 60}}
             checkboxes:NO

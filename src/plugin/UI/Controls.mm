@@ -1,8 +1,9 @@
 // The control factories (Controls.h): labels, fields, pop-ups, checkboxes and buttons made alike, and blocks that controls run.
 #import "UI/Controls.h"
+#import "UI/Observe.h"
 #import "Theme.h"
 #import "L10n.h"
-#import "Settings/Cards/SettingsCards.h"
+#import "UI/Pills.h"
 
 #import <objc/runtime.h>
 
@@ -176,18 +177,9 @@ void ADIFSuggestAsYouType(NSComboBox *box, ADIFSuggestBlock suggest) {
     box.numberOfVisibleItems = 12;
     objc_setAssociatedObject(box, &kSuggestKey, source, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     __weak ADIFSuggestSource *weak = source;
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak refresh]; }];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSComboBoxWillPopUpNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak refresh]; }];
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSComboBoxSelectionDidChangeNotification
-                                                      object:box
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [weak chose]; }];
+    ui::observe(NSControlTextDidChangeNotification, box, source, ^(NSNotification *) { [weak refresh]; });  // removed with the source
+    ui::observe(NSComboBoxWillPopUpNotification, box, source, ^(NSNotification *) { [weak refresh]; });
+    ui::observe(NSComboBoxSelectionDidChangeNotification, box, source, ^(NSNotification *) { [weak chose]; });
 }
 
 namespace ui {

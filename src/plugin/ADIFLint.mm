@@ -65,6 +65,7 @@
 #import "ToolWindow.h"
 #import "Uploads.h"
 #import "Workspace.h"
+#import "UI/Observe.h"
 #include "adif_spec.h"
 
 #include <array>
@@ -559,46 +560,32 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 static id languageObservers[2];
                 if (!languageObservers[0]) {
                     // Nextpad++ posts this when its language changes (Settings → Preferences).
-                    languageObservers[0] = [[NSNotificationCenter defaultCenter] addObserverForName:@"NPPLocalizationChanged"
-                                                                                             object:nil
-                                                                                              queue:nil
-                                                                                         usingBlock:^(NSNotification *) {
-                                                                                             ADIFLoadLanguage();
-                                                                                             [g.settings setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
-                                                                                             shortcuts::restore();  // the menus may be new
-                                                                                         }];
-                    languageObservers[1] = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFLanguageChangedNotification
-                                                                                             object:nil
-                                                                                              queue:nil
-                                                                                         usingBlock:^(NSNotification *) {
-                                                                                             retitleMenus();
-                                                                                             // The problems are worded in the language
-                                                                                             // they were found in: find them again.
-                                                                                             g.lastLength = -1;
-                                                                                             runScheduled();
-                                                                                         }];
+                    languageObservers[0] = ui::observe(@"NPPLocalizationChanged", nil, nil, ^(NSNotification *) {
+                        ADIFLoadLanguage();
+                        [g.settings setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
+                        shortcuts::restore();  // the menus may be new
+                    });
+                    languageObservers[1] = ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) {
+                        retitleMenus();
+                        // The problems are worded in the language
+                        // they were found in: find them again.
+                        g.lastLength = -1;
+                        runScheduled();
+                    });
                 }
                 static id detailObserver;
                 if (!detailObserver)
-                    detailObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFMapDetailChangedNotification
-                                                                                       object:nil
-                                                                                        queue:nil
-                                                                                   usingBlock:^(NSNotification *) {
-                                                                                       worldmap::detailChanged();
-                                                                                       refreshMapDetail();
-                                                                                   }];
+                    detailObserver = ui::observe(ADIFMapDetailChangedNotification, nil, nil, ^(NSNotification *) {
+                        worldmap::detailChanged();
+                        refreshMapDetail();
+                    });
                 static id offlineObserver;
                 if (!offlineObserver)
-                    offlineObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFOfflineChangedNotification
-                                                                                        object:nil
-                                                                                         queue:nil
-                                                                                    usingBlock:^(NSNotification *) { offlineChanged(); }];
+                    offlineObserver = ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { offlineChanged(); });
                 static id nightObserver;
                 if (!nightObserver)
-                    nightObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFNightModeChangedNotification
-                                                                                      object:nil
-                                                                                       queue:nil
-                                                                                  usingBlock:^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); }];
+                    nightObserver = ui::observe(ADIFNightModeChangedNotification, nil, nil,
+                                                ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) {
                     sci(h, SCI_SETMOUSEDWELLTIME, kDwellMs);
                     styleIndicators(h);
@@ -612,8 +599,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 if (g.panelWanted) showPanel(true);
                 schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ monitor::startIfWanted(); });
-                [NSNotificationCenter.defaultCenter addObserverForName:ADIFRadioChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                            usingBlock:^(NSNotification *) { followRadio(); }];
+                ui::observeOnMain(ADIFRadioChangedNotification, nil, nil, ^(NSNotification *) { followRadio(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ radio::startIfWanted(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ localdb::startIfWanted(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ syncengine::startIfWanted(); });  // after the database

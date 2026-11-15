@@ -4,7 +4,9 @@
 
 #import "SettingsPanel.h"
 #import "Settings/Cards/SettingsCards.h"
+#import "UI/Cards.h"
 #import "UI/Controls.h"
+#import "UI/Pills.h"
 
 #import "Integrations.h"
 #import "TqslCertificate.h"
@@ -46,7 +48,7 @@ using integrations::Scope;
     NSArray<NSImage *> *_categoryIcons;
     NSScrollView *_settingsScroll;
     NSView *_settingsDocument;
-    NSStackView *_accountList;                                          // the account cards, in their order
+    ADIFCardColumn *_accountList;                                       // the account cards, in their order
     NSTextField *_accountEmpty, *_accountProblem;
     NSButton *_addAccount;
     NSMutableDictionary<NSString *, ADIFAccountCard *> *_accountCards;  // the saved accounts, by integration and label
@@ -60,11 +62,6 @@ using integrations::Scope;
     NSMutableArray<ADIFChoiceCard *> *_addCards;
     NSMutableArray<NSView *> *_addHeadings;  // a heading per group of services, hidden when the search leaves it empty
     BOOL _addDirect;                         // opened at one service's form (Settings opened for it): Back closes it
-    // An account card being dragged: its picture above the list, where it was grabbed, and whether it was open.
-    NSView<ADIFDraggableCard> *_dragCard;  // the card being dragged: an account's or a spot source's
-    ADIFDragGhost *_dragGhost;
-    NSPoint _dragGrab;
-    BOOL _dragWasExpanded;
     // Profiles: a card for each station profile.
     NSStackView *_profileList;
     NSMutableArray<ADIFProfileCard *> *_profileCards;
@@ -89,7 +86,7 @@ using integrations::Scope;
     NSStackView *_spotsView;
     NSSwitch *_spotsSpothole, *_spotsPsk, *_spotsClubsota, *_spotsHrdlog;  // the sources' switches (the nodes' are below)
     NSMutableDictionary<NSString *, NSSwitch *> *_spotsNodeSwitches;    // each node's, by its id
-    NSStackView *_spotsCards;                                       // a card a source, rebuilt by rebuildSpotCards
+    ADIFCardColumn *_spotsCards;                                    // a card a source, rebuilt by rebuildSpotCards
     NSMutableDictionary<NSString *, ADIFSourceCard *> *_spotCards;   // the cards, by key
     NSButton *_spotsAdd;                                            // Add... in the heading
     NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_spotsPills;  // what each source does, and whether it can now
@@ -112,7 +109,8 @@ using integrations::Scope;
     NSTextField *_outlinesNone, *_outlinesStatus, *_outlinesSummary;
     NSTextField *_spotsPskCall;
     id _spotsObserver;
-    NSStackView *_appsView, *_appsCards;                                      // Applications: its group, its cards
+    NSStackView *_appsView;                                                   // Applications: its group
+    ADIFCardColumn *_appsCards;                                               // its cards
     NSMutableDictionary<NSString *, ADIFSourceCard *> *_appCards;              // by key, "app.<id>"
     NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_appPills;
     NSMutableDictionary<NSString *, NSDictionary<NSString *, NSControl *> *> *_appFields;  // each card's fields, by instance id
@@ -168,15 +166,15 @@ using integrations::Scope;
 
 @interface ADIFSettingsPanel (SettingsInternal)
 // Accounts: the cards' actions, and dragging one into place (points in the list's coordinates).
-- (NSStackView *)listForCard:(NSView *)card;
-- (void)beginDragOf:(NSView<ADIFDraggableCard> *)card at:(NSPoint)point;
-- (void)dragOf:(NSView<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event;
-- (void)endDragOf:(NSView<ADIFDraggableCard> *)card;
-- (void)moveCard:(NSView<ADIFDraggableCard> *)card by:(NSInteger)steps;
+- (ADIFCardColumn *)listForCard:(NSView *)card;
+- (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point;
+- (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event;
+- (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card;
+- (void)moveCard:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move;
 - (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point;
 - (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event;
 - (void)accountCardEndDrag:(ADIFAccountCard *)card;
-- (void)accountCard:(ADIFAccountCard *)card movedBy:(NSInteger)steps;
+- (void)accountCard:(ADIFAccountCard *)card movedBy:(ADIFCardMove)move;
 - (void)accountCardDropped:(ADIFAccountCard *)card;
 - (void)accountCardSave:(ADIFAccountCard *)card;
 - (void)accountCardTest:(ADIFAccountCard *)card;
@@ -229,8 +227,8 @@ using integrations::Scope;
 
 namespace settingsinternal {
 
-// SettingsPanel.mm: a category's symbol, and the rows, sections and cards the pages are made of.
-NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize);
+using ui::settingsGlyph;  // UI/Pills.h: a category's symbol
+// SettingsPanel.mm: the rows, sections and cards the pages are made of.
 NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control);
 NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier);
 NSString *colon(NSString *label);
@@ -242,9 +240,6 @@ NSView *explained(NSString *text, NSString *details);
 ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,
                            NSString *footnote, NSView *graphic, NSButton *remove);
 
-// Cards/SettingsCard.mm
-void animate(NSView *view, NSTimeInterval duration, void (^changes)(void), void (^done)(void));
-
 // Pages/AccountsPage.mm
 NSString *accountKey(const std::string &integration, NSString *label);
 NSString *accountIdentifier(const std::string &integration, NSString *label);
@@ -255,6 +250,7 @@ BOOL canTest(const Integration &in);
 std::vector<ai::Account> accountsOf(const Integration &in);
 std::string lookupKey();
 NSStackView *cardList(NSString *identifier);
+ADIFCardColumn *reorderableList(NSString *identifier);
 
 // Pages/SpotSourcesPage.mm
 ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *ident);

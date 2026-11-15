@@ -1,6 +1,6 @@
 // The Map's panes: the sidebar, the list under the map and the selected panel; their dividers and Focus Map.
 #import "Panels/Map/MapInternal.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "PluginHost.h"
 #import "Panels.h"
 #import "ToolWindow.h"

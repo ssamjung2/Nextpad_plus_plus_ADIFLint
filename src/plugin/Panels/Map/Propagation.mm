@@ -5,6 +5,8 @@
 #import "Network.h"
 #import "Solar.h"
 #import "ToolWindow.h"
+#import "UI/Timers.h"
+#import "UI/Presenting.h"
 
 #include <algorithm>
 #include <cmath>
@@ -135,14 +137,13 @@ NSView *solarPopoverView() {
 
 void showSolarPopover() {
     if (!mw.solarTile) return;
-    if (!mw.solarPopover) {
-        mw.solarPopover = [[NSPopover alloc] init];
-        mw.solarPopover.behavior = NSPopoverBehaviorTransient;
-        mw.solarPopover.contentViewController = [[NSViewController alloc] init];
-    }
     NSView *content = solarPopoverView();
-    mw.solarPopover.contentViewController.view = content;
-    theme::hostPopover(mw.solarPopover);
+    if (!mw.solarPopover) {
+        mw.solarPopover = ui::popover(NSPopoverBehaviorTransient, content);
+    } else {
+        mw.solarPopover.contentViewController.view = content;
+        theme::hostPopover(mw.solarPopover);  // tinted again: its content is new
+    }
     [content layoutSubtreeIfNeeded];
     NSSize fit = content.fittingSize;
     mw.solarPopover.contentSize = NSMakeSize(std::max<CGFloat>(fit.width, 320) + 16, fit.height);  // room for the checkbox's whole title
@@ -156,16 +157,14 @@ void updatePropagation() {
     solar::setWanted(open && flag("mapSolar", false), open && flag("mapAurora", false));
     if (open && flag("mapBeacons", false)) {
         if (!mw.beaconTimer)
-            mw.beaconTimer = [NSTimer scheduledTimerWithTimeInterval:1
-                                                             repeats:YES
-                                                               block:^(NSTimer *) {
-                                                                   static long long slot = -1;
-                                                                   long long now = (long long)std::floor([[NSDate date] timeIntervalSince1970] / 10);
-                                                                   if (now == slot) return;
-                                                                   slot = now;
-                                                                   mw.view.needsDisplay = YES;
-                                                                   if (mw.view.selectedHit.kind == ADIFMapHit::Beacon) showChosenFacts(mw.view.selectedHit);
-                                                               }];
+            mw.beaconTimer = ui::every(1, nil, ^(NSTimer *) {
+                static long long slot = -1;
+                long long now = (long long)std::floor([[NSDate date] timeIntervalSince1970] / 10);
+                if (now == slot) return;
+                slot = now;
+                mw.view.needsDisplay = YES;
+                if (mw.view.selectedHit.kind == ADIFMapHit::Beacon) showChosenFacts(mw.view.selectedHit);
+            });
     } else {
         [mw.beaconTimer invalidate];
         mw.beaconTimer = nil;

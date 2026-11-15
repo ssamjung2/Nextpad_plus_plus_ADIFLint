@@ -7,6 +7,7 @@
 #import "Spots.h"
 #import "ToolWindow.h"
 #import "Workspace.h"
+#import "UI/Presenting.h"
 #include "adif_styles.h"
 #include "adif_world.h"
 
@@ -395,12 +396,7 @@ void showStyleInfo() {
     body.identifier = @"map.operatingStyle.info";
     for (NSView *v in parts)
         if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).cell.wraps) [body setCustomSpacing:8 afterView:v];
-    NSViewController *vc = [[NSViewController alloc] init];
-    vc.view = body;
-    pop = [[NSPopover alloc] init];
-    pop.behavior = NSPopoverBehaviorTransient;
-    pop.contentViewController = vc;
-    theme::hostPopover(pop);
+    pop = ui::popover(NSPopoverBehaviorTransient, body);
     [body layoutSubtreeIfNeeded];
     CGFloat wide = 0;
     for (NSView *v in parts) wide = std::max(wide, std::min<CGFloat>(380, v.fittingSize.width));

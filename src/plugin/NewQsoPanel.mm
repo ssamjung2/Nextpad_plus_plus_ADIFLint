@@ -5,6 +5,8 @@
 #import "ToolWindow.h"
 #import "Workspace.h"
 #import "UI/WrapRow.h"
+#import "UI/Observe.h"
+#import "UI/Timers.h"
 
 #include "adif_layout.h"
 
@@ -522,10 +524,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     for (NSView *v in @[ _target, _stationRow, _scroll, _currentTime, _lookupRow, _facts, _note, _summary, _spotGrid, _spotStatus, buttons ])
         [root addSubview:v];
     __weak ADIFNewQsoPanel *me = self;  // the link follows QSO Details opening and closing
-    [[NSNotificationCenter defaultCenter] addObserverForName:ADIFPanelShownNotification
-                                                      object:nil
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *) { [me showDetailsLink]; }];
+    ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [me showDetailsLink]; });
     const CGFloat m = kADIFMargin;
     _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
     _logAfterStatus = [buttons.topAnchor constraintEqualToAnchor:_spotStatus.bottomAnchor constant:8];
@@ -951,8 +950,8 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     _timer = nil;
     if (!editable) {
         [self refreshTime];
-        _timer = [NSTimer timerWithTimeInterval:1.0 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
-        [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
+        __weak ADIFNewQsoPanel *me = self;
+        _timer = ui::every(1.0, self, ^(NSTimer *timer) { [me tick:timer]; }, ui::TimerModes::Common);
     }
 }
 

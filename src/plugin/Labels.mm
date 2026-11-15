@@ -4,6 +4,7 @@
 #import "Families.h"
 #import "PluginHost.h"
 #import "ToolWindow.h"
+#import "UI/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "Scintilla.h"
 #include "adif_labels.h"
@@ -228,10 +229,7 @@ void cmdQslLabels() {
         [w addOptionRow:@[ ADIFLabel(@"Start at label:"), lw.start, ADIFLabel(@"From:"), lw.from, ADIFLabel(@"Closing:"), lw.closing ]];
         for (NSControl *c in @[ lw.which, lw.sheet ]) ADIFOnAction(c, ^{ plan(); });
         for (NSTextField *f in @[ lw.start, lw.from, lw.closing ])
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidChangeNotification
-                                                              object:f
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *) { plan(); }];
+            ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { plan(); });
         [w setColumns:std::vector<ADIFToolColumn>{{"n", "Label", 50}, {"call", "To", 90}, {"via", "Via", 80}, {"qsos", "QSOs", 560}}
             checkboxes:NO
               sortable:NO];

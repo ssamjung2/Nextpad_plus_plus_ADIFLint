@@ -1,4 +1,5 @@
-#import "Accordion.h"
+// The cards and the card column: see Cards.h.
+#import "UI/Cards.h"
 #import "Theme.h"
 
 #import "L10n.h"
@@ -14,6 +15,23 @@ static const CGFloat kDragStartDistance = 3;
 
 static bool reduceMotion() {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+}
+
+// Changes animated as AppKit animates a layout, or made at once when the user asked for less motion or
+// the window isn't on screen (a test, a snapshot), so their end is never left waiting.
+static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void), void (^done)(void)) {
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion || !view.window.visible) {
+        changes();
+        if (done) done();
+        return;
+    }
+    [NSAnimationContext
+        runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = duration;
+            context.allowsImplicitAnimation = YES;
+            changes();
+        }
+        completionHandler:done];
 }
 
 @interface ADIFAccordionHeader () <NSDraggingSource, NSMenuItemValidation>
@@ -136,7 +154,7 @@ static bool reduceMotion() {
 
 // A card's header dragged a few points starts moving the card; a click anywhere on it toggles.
 - (void)mouseDragged:(NSEvent *)event {
-    ADIFAccordion *card = self.card;
+    ADIFCard *card = self.card;
     if (!_reorderable || !_pressed || !card) return;
     NSPoint at = event.locationInWindow;
     if (std::hypot(at.x - _downAt.x, at.y - _downAt.y) < kDragStartDistance) return;
@@ -248,8 +266,8 @@ static bool reduceMotion() {
 
 #pragma mark Moving the card
 
-- (ADIFAccordion *)card {
-    return [self.superview isKindOfClass:ADIFAccordion.class] ? (ADIFAccordion *)self.superview : nil;
+- (ADIFCard *)card {
+    return [self.superview isKindOfClass:ADIFCard.class] ? (ADIFCard *)self.superview : nil;
 }
 
 - (ADIFCardColumn *)column {
@@ -297,7 +315,7 @@ static bool reduceMotion() {
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
-    ADIFAccordion *card = self.card;
+    ADIFCard *card = self.card;
     ADIFCardColumn *column = self.column;
     if (!card || !column) return NO;
     SEL action = item.action;
@@ -310,7 +328,7 @@ static bool reduceMotion() {
 }
 
 - (BOOL)moveBy:(ADIFCardMove)move {
-    ADIFAccordion *card = self.card;
+    ADIFCard *card = self.card;
     ADIFCardColumn *column = self.column;
     if (!card || !column || ![column moveCard:card by:move]) return NO;
     NSInteger place = 0, count = 0;
@@ -351,7 +369,7 @@ static bool reduceMotion() {
 }
 
 - (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
-    ADIFAccordion *card = self.card;
+    ADIFCard *card = self.card;
     ADIFCardColumn *column = self.column;
     if (!_reorderable || !card || !column) return @[];
     NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
@@ -414,7 +432,7 @@ static bool reduceMotion() {
 
 @end
 
-@implementation ADIFAccordion {
+@implementation ADIFCard {
     NSInteger _level;
     NSLayoutConstraint *_openBottom, *_closedBottom, *_bodyLeading, *_bodyTrailing;
     NSColor *_cardTint;
@@ -427,9 +445,9 @@ static bool reduceMotion() {
     _header = [[ADIFAccordionHeader alloc] initWithTitle:title symbol:symbol level:level];
     _header.identifier = [ident stringByAppendingString:@".header"];
     _body = body;
-    __weak ADIFAccordion *weak = self;
+    __weak ADIFCard *weak = self;
     _header.onToggle = ^(BOOL open) {
-        ADIFAccordion *me = weak;
+        ADIFCard *me = weak;
         if (!me) return;
         [me showBody:open];
         [me setNeedsDisplay:YES];
@@ -561,6 +579,103 @@ static bool reduceMotion() {
 
 @end
 
+@implementation ADIFAccordion
+@end
+
+@implementation ADIFSettingsCard
+// Not flipped, as it was before it was a card (a card with a header is): its kinds lay out their own heading and body.
+- (BOOL)isFlipped {
+    return NO;
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
+    [[NSColor.labelColor colorWithAlphaComponent:0.045] setFill];
+    [path fill];
+    [NSColor.separatorColor setStroke];
+    [path stroke];
+}
+@end
+
+@implementation ADIFChoiceCard {
+    BOOL _hover, _pressed;
+    NSTrackingArea *_tracking;
+}
+- (BOOL)acceptsFirstResponder {
+    return YES;
+}
+- (BOOL)canBecomeKeyView {
+    return YES;
+}
+- (BOOL)becomeFirstResponder {
+    [self setNeedsDisplay:YES];
+    return YES;
+}
+- (BOOL)resignFirstResponder {
+    [self setNeedsDisplay:YES];
+    return YES;
+}
+// Its labels and icon are its own: a click anywhere on it is the card's.
+- (NSView *)hitTest:(NSPoint)point {
+    return [super hitTest:point] ? self : nil;
+}
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_tracking) [self removeTrackingArea:_tracking];
+    _tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+                                               owner:self
+                                            userInfo:nil];
+    [self addTrackingArea:_tracking];
+}
+- (void)mouseEntered:(NSEvent *)event {
+    _hover = YES;
+    [self setNeedsDisplay:YES];
+}
+- (void)mouseExited:(NSEvent *)event {
+    _hover = NO;
+    [self setNeedsDisplay:YES];
+}
+- (void)mouseDown:(NSEvent *)event {
+    _pressed = YES;
+    [self setNeedsDisplay:YES];
+}
+- (void)mouseUp:(NSEvent *)event {
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+    if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds)) [self performClick:self];
+}
+- (void)keyDown:(NSEvent *)event {
+    if ([event.charactersIgnoringModifiers isEqualToString:@" "] || [event.charactersIgnoringModifiers isEqualToString:@"\r"]) [self performClick:self];
+    else [super keyDown:event];
+}
+- (void)performClick:(id)sender {
+    if (self.onPress) self.onPress();
+}
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityButtonRole;
+}
+- (BOOL)accessibilityPerformPress {
+    [self performClick:self];
+    return YES;
+}
+- (NSRect)focusRingMaskBounds {
+    return self.bounds;
+}
+- (void)drawFocusRingMask {
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10] fill];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
+    [[NSColor.labelColor colorWithAlphaComponent:_pressed ? 0.12 : _hover ? 0.08 : 0.045] setFill];
+    [path fill];
+    [(_hover ? [NSColor.controlAccentColor colorWithAlphaComponent:0.6] : NSColor.separatorColor) setStroke];
+    [path stroke];
+}
+@end
+
 #pragma mark - Cards that move
 
 @implementation ADIFDropLine
@@ -581,6 +696,44 @@ static bool reduceMotion() {
 
 @end
 
+// A card while it is dragged with the gap look (an account's, a spot source's): a picture of it, lifted off the list (a
+// shadow, an accent edge), following the pointer. The card itself stays in the list as the gap it will drop into.
+@interface ADIFDragGhost : NSView
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image;
+@end
+
+@implementation ADIFDragGhost {
+    NSImage *_image;
+}
+- (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _image = image;
+    self.wantsLayer = YES;
+    NSShadow *shadow = [[NSShadow alloc] init];
+    shadow.shadowBlurRadius = 16;
+    shadow.shadowOffset = NSMakeSize(0, -6);
+    shadow.shadowColor = [NSColor colorWithWhite:0 alpha:0.35];
+    self.shadow = shadow;
+    self.identifier = @"settings.accounts.dragging";
+    return self;
+}
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;  // the pointer's events stay with the card being dragged
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
+    [NSColor.windowBackgroundColor setFill];
+    [path fill];
+    [NSGraphicsContext saveGraphicsState];
+    [path addClip];
+    [_image drawInRect:self.bounds];
+    [NSGraphicsContext restoreGraphicsState];
+    [[NSColor.controlAccentColor colorWithAlphaComponent:0.8] setStroke];
+    path.lineWidth = 1.5;
+    [path stroke];
+}
+@end
+
 // A card's top and bottom edges, as how far down the column they are (the column may or may not be flipped).
 static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     NSRect f = card.frame;
@@ -593,34 +746,38 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     ADIFDropLine *_line;
     NSTimer *_scroller;
     NSPoint _pointer;         // where the drag is, in the window
-    ADIFAccordion *_dragged;  // the card being dragged, while the drag is over this column
-    ADIFAccordion *_before;   // the card it would go ahead of; nil: at the end
+    ADIFCard *_dragged;       // the card being dragged, while the drag is over this column
+    ADIFCard *_before;        // the card it would go ahead of; nil: at the end
     BOOL _changes;            // dropping it now would change the order
+    // The gap look: the picture of the card lifted, above the cards; where it was grabbed; whether it was open.
+    ADIFDragGhost *_ghost;
+    NSPoint _grab;
+    BOOL _wasExpanded;
 }
 
 + (NSPasteboardType)pasteboardType {
     return kCardPasteboardType;
 }
 
-+ (instancetype)columnWithCards:(NSArray<ADIFAccordion *> *)cards spacing:(CGFloat)spacing {
++ (instancetype)columnWithCards:(NSArray<ADIFCard *> *)cards spacing:(CGFloat)spacing {
+    return [self columnWithCards:cards spacing:spacing look:ADIFCardDragLine];
+}
+
++ (instancetype)columnWithCards:(NSArray<ADIFCard *> *)cards spacing:(CGFloat)spacing look:(ADIFCardDragLook)look {
     ADIFCardColumn *column = [[self alloc] initWithFrame:NSZeroRect];
+    column->_look = look;
+    if (look == ADIFCardDragLine) [column registerForDraggedTypes:@[ kCardPasteboardType ]];  // the gap look's headings move their cards themselves
     column.orientation = NSUserInterfaceLayoutOrientationVertical;
     column.alignment = NSLayoutAttributeLeading;
     column.spacing = spacing;
     NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (ADIFAccordion *card in cards) {
+    for (ADIFCard *card in cards) {
         [column addArrangedSubview:card];
         card.header.reorderable = YES;
         [names addObject:card.identifier ?: @""];
     }
     column->_defaultOrder = names;
     return column;
-}
-
-- (instancetype)initWithFrame:(NSRect)frame {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    [self registerForDraggedTypes:@[ kCardPasteboardType ]];
-    return self;
 }
 
 - (void)dealloc {
@@ -634,28 +791,32 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 - (NSArray<NSString *> *)order {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (NSView *v in self.arrangedSubviews)
-        if ([v isKindOfClass:ADIFAccordion.class]) [names addObject:v.identifier ?: @""];
+        if ([v isKindOfClass:ADIFCard.class]) [names addObject:v.identifier ?: @""];
     return names;
 }
 
 // The cards that take room, top to bottom.
-- (NSArray<ADIFAccordion *> *)shownCards {
-    NSMutableArray<ADIFAccordion *> *shown = [NSMutableArray array];
+- (NSArray<ADIFCard *> *)shownCards {
+    NSMutableArray<ADIFCard *> *shown = [NSMutableArray array];
     for (NSView *v in self.arrangedSubviews)
-        if ([v isKindOfClass:ADIFAccordion.class] && !v.hidden) [shown addObject:(ADIFAccordion *)v];
+        if ([v isKindOfClass:ADIFCard.class] && !v.hidden) [shown addObject:(ADIFCard *)v];
     return shown;
 }
 
 #pragma mark Moving
 
 // Changes the arrangement, sliding the cards to their new places unless that would only distract.
+// The gap look's slide is a little quicker, and its cards are laid out at once either way: where a
+// lifted card would go is found from where they are.
 - (void)rearrange:(void (^)(void))change animated:(BOOL)animated {
+    bool gap = _look == ADIFCardDragGap;
     if (!animated || !self.window.visible || reduceMotion()) {
         change();
+        if (gap) [self layoutSubtreeIfNeeded];
         return;
     }
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.2;
+        context.duration = gap ? 0.18 : 0.2;
         context.allowsImplicitAnimation = YES;
         change();
         [self layoutSubtreeIfNeeded];
@@ -665,7 +826,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 // Puts the card ahead of the one given, or last when there is none. A hidden card goes with the
 // showing one above it (Spots with Quick Views): moving a card down and up again leaves everything
 // as it was, hidden cards too.
-- (void)place:(ADIFAccordion *)card before:(ADIFAccordion *)before animated:(BOOL)animated {
+- (void)place:(ADIFCard *)card before:(NSView *)before animated:(BOOL)animated {
     NSMutableArray<NSView *> *rest = [self.arrangedSubviews mutableCopy];
     NSUInteger at = [rest indexOfObject:card];
     if (at == NSNotFound) return;
@@ -682,8 +843,8 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 }
 
 // The card a move would put this one ahead of (nil: at the end); NO when there is no card showing that way.
-- (BOOL)destinationOf:(ADIFAccordion *)card by:(ADIFCardMove)move before:(ADIFAccordion **)before {
-    NSArray<ADIFAccordion *> *shown = [self shownCards];
+- (BOOL)destinationOf:(ADIFCard *)card by:(ADIFCardMove)move before:(ADIFCard **)before {
+    NSArray<ADIFCard *> *shown = [self shownCards];
     NSUInteger at = [shown indexOfObject:card];
     if (at == NSNotFound) return NO;
     bool up = move == ADIFCardMoveUp || move == ADIFCardMoveToTop;
@@ -697,13 +858,13 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     return YES;
 }
 
-- (BOOL)canMoveCard:(ADIFAccordion *)card by:(ADIFCardMove)move {
-    ADIFAccordion *before = nil;
+- (BOOL)canMoveCard:(ADIFCard *)card by:(ADIFCardMove)move {
+    ADIFCard *before = nil;
     return [self destinationOf:card by:move before:&before];
 }
 
-- (BOOL)moveCard:(ADIFAccordion *)card by:(ADIFCardMove)move {
-    ADIFAccordion *before = nil;
+- (BOOL)moveCard:(ADIFCard *)card by:(ADIFCardMove)move {
+    ADIFCard *before = nil;
     if (![self destinationOf:card by:move before:&before]) return NO;
     [self place:card before:before animated:YES];
     [self reordered];
@@ -718,7 +879,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     NSMutableArray<NSView *> *rest = [self.arrangedSubviews mutableCopy], *wanted = [NSMutableArray array];
     for (NSString *ident in identifiers) {
         NSUInteger i = [rest indexOfObjectPassingTest:^BOOL(NSView *v, NSUInteger, BOOL *) {
-            return [v isKindOfClass:ADIFAccordion.class] && [v.identifier isEqualToString:ident];
+            return [v isKindOfClass:ADIFCard.class] && [v.identifier isEqualToString:ident];
         }];
         if (i == NSNotFound) continue;
         [wanted addObject:rest[i]];
@@ -747,11 +908,11 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 #pragma mark Dropping
 
 // The card of this column being dragged, nil for anything else.
-- (ADIFAccordion *)cardDragged:(id<NSDraggingInfo>)info {
+- (ADIFCard *)cardDragged:(id<NSDraggingInfo>)info {
     NSString *ident = [info.draggingPasteboard stringForType:kCardPasteboardType];
     if (!ident.length) return nil;
     for (NSView *v in self.arrangedSubviews)
-        if ([v isKindOfClass:ADIFAccordion.class] && [v.identifier isEqualToString:ident]) return (ADIFAccordion *)v;
+        if ([v isKindOfClass:ADIFCard.class] && [v.identifier isEqualToString:ident]) return (ADIFCard *)v;
     return nil;
 }
 
@@ -759,7 +920,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 // pointer, whose middle is under it), and the line between the cards that shows it. Nothing shows
 // where the card would stay as it is.
 - (void)showDestination {
-    NSArray<ADIFAccordion *> *shown = [self shownCards];
+    NSArray<ADIFCard *> *shown = [self shownCards];
     NSUInteger at = _dragged ? [shown indexOfObject:_dragged] : NSNotFound;
     if (at == NSNotFound) {
         _changes = NO;
@@ -769,7 +930,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     NSPoint p = [self convertPoint:_pointer fromView:nil];
     CGFloat y = self.isFlipped ? p.y : NSHeight(self.bounds) - p.y;
     _before = nil;
-    for (ADIFAccordion *c in shown) {
+    for (ADIFCard *c in shown) {
         if (c == _dragged) continue;
         CGFloat top, bottom;
         edges(self, c, &top, &bottom);
@@ -811,7 +972,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 }
 
 - (NSDragOperation)trackDrag:(id<NSDraggingInfo>)info {
-    ADIFAccordion *card = [self cardDragged:info];
+    ADIFCard *card = [self cardDragged:info];
     if (!card) {  // another column's card, or something else: no drop here
         [self finishDrag];
         return NSDragOperationNone;
@@ -860,7 +1021,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     _dragged = [self cardDragged:info];
     _pointer = info.draggingLocation;
     [self showDestination];
-    ADIFAccordion *card = _dragged, *before = _before;
+    ADIFCard *card = _dragged, *before = _before;
     BOOL changes = _changes;
     [self finishDrag];
     if (!card || !changes) return NO;
@@ -912,6 +1073,81 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     [clip scrollToPoint:origin];
     [scroll reflectScrolledClipView:clip];
     [self showDestination];
+}
+
+#pragma mark Lifting a card (the gap look)
+
+// The card lifted, in whichever column: one at a time, as there is one pointer.
+static ADIFCard<ADIFDraggableCard> *gLifted;
+
++ (ADIFCard<ADIFDraggableCard> *)liftedCard {
+    return gLifted;
+}
+
+// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap.
+- (void)liftCard:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point {
+    if (self.arrangedSubviews.count < 2 || [self.arrangedSubviews indexOfObject:card] == NSNotFound) return;
+    gLifted = card;
+    _wasExpanded = card.expanded;
+    if (card.expanded) [card setExpanded:NO];  // lifted closed, its heading under the pointer
+    [self layoutSubtreeIfNeeded];
+    NSRect frame = card.frame;
+    NSImage *picture = nil;
+    if (NSBitmapImageRep *rep = [card bitmapImageRepForCachingDisplayInRect:card.bounds]) {
+        [card cacheDisplayInRect:card.bounds toBitmapImageRep:rep];
+        picture = [[NSImage alloc] initWithSize:card.bounds.size];
+        [picture addRepresentation:rep];
+    }
+    ADIFDragGhost *ghost = [[ADIFDragGhost alloc] initWithFrame:frame image:picture];
+    [self addSubview:ghost positioned:NSWindowAbove relativeTo:nil];
+    _ghost = ghost;
+    _grab = NSMakePoint(point.x - NSMinX(frame), MAX(0, MIN(NSHeight(frame), point.y - NSMinY(frame))));
+    card.placeholder = YES;
+    [NSCursor.closedHandCursor push];
+    animate(self, 0.12, ^{ ghost.frame = NSInsetRect(frame, -3, -2); }, nil);
+}
+
+// The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
+// would drop.
+- (BOOL)dragCard:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event scrolling:(NSScrollView *)scroll {
+    if (card != gLifted) return NO;
+    if (event && [scroll.contentView autoscroll:event]) point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSRect f = _ghost.frame;
+    f.origin.y = MAX(-NSHeight(f) / 2, MIN(NSHeight(self.bounds) - NSHeight(f) / 2, point.y - _grab.y));
+    _ghost.frame = f;
+    CGFloat middle = NSMidY(f);
+    NSInteger index = 0;
+    for (NSView *v in self.arrangedSubviews) {
+        if (v == card) continue;
+        CGFloat m = NSMidY(v.frame);
+        if (self.isFlipped ? m < middle : m > middle) ++index;
+    }
+    NSInteger from = (NSInteger)[self.arrangedSubviews indexOfObject:card];
+    if (from == NSNotFound || from == index) return NO;
+    NSMutableArray<NSView *> *others = [self.arrangedSubviews mutableCopy];
+    [others removeObject:card];
+    [self place:card before:index < (NSInteger)others.count ? others[(NSUInteger)index] : nil animated:YES];
+    [self addSubview:_ghost positioned:NSWindowAbove relativeTo:nil];  // still above the cards
+    return YES;
+}
+
+// Dropped: the picture settles into the gap, and the card shows again.
+- (BOOL)dropCard:(ADIFCard<ADIFDraggableCard> *)card {
+    if (card != gLifted) return NO;
+    [NSCursor pop];
+    ADIFDragGhost *ghost = _ghost;
+    BOOL reopen = _wasExpanded;
+    gLifted = nil;
+    _ghost = nil;
+    [self layoutSubtreeIfNeeded];
+    NSRect target = card.frame;
+    animate(self, 0.15, ^{ ghost.frame = target; },
+            ^{
+                [ghost removeFromSuperview];
+                card.placeholder = NO;
+                if (reopen) [card setExpanded:YES];
+            });
+    return YES;
 }
 
 @end

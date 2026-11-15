@@ -1,6 +1,6 @@
 // Map Appearance (Style Options): how the map looks, in groups; each choice applies at once and is kept.
 #import "Panels/Map/MapInternal.h"
-#import "Accordion.h"
+#import "UI/Cards.h"
 #import "Night.h"
 #import "ParkOutlines.h"
 #import "L10n.h"
