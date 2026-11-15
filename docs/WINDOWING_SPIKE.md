@@ -150,6 +150,11 @@ under the ground rules.
   `logtools::internal` for that reason.
 - **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
   checked for an implementation by the compiler; H8's page view controllers end that.
+- **Night Mode misses Settings' info popovers (bug fix, after wave C).** `ADIFInfoButton`'s popover
+  (`Settings/Cards/SettingsCard.mm`) is never hosted (`theme::hostPopover`), and the Night sweep skips
+  popover windows, so with Night Mode on those popovers keep the normal look: a gap in Night Mode for the
+  whole application (2026-11-13's change). The lead fixes it, with a harness check, once wave C (which
+  owns that file) is in.
 - **An eighth list of section panels (H6).** `Settings/SettingsWindow.mm` maps `settings.spots` and
   `settings.station` to their panels by hand; it can read `panels::Spec::section`.
 - **A layer inversion (H4b).** `UI/Controls.mm` imports `Settings/Cards/SettingsCards.h` for
