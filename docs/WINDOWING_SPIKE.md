@@ -151,7 +151,16 @@ about 6):
   project layout describes the folders.
 - **2026-11-16.** H6's renames, by script, on a restore point. The moves are plain moves on disk (the
   index is the owner's), so `git status` shows moved and renamed files as deleted and untracked until
-  they are staged.
+  they are staged. The suite on the result: build clean, `layer_check` passing, `lang_check` the
+  baseline's 39 stale keys, `host_harness` the two baseline failures, `lang_layout` clean.
+- **2026-11-16.** How H8 is staged. First what changes no contract: one window host and one way to make
+  a panel's window, in place of three window classes and a macro (wave E, agent E2), then the tool
+  window split into the records table and the task window (decision 16). Containment itself (panels as
+  view controllers that the console adopts, so no window answers for a frame: G2, decisions 6 and 15)
+  changes what AppKit, VoiceOver and the harness see of a docked panel, and decision 6 says to prototype
+  it behind a flag and decide on the VoiceOver, key-window and restoration results; it is built that way,
+  for the owner to try. Wave E also splits Monitor into `Services/Capture` and the Sync Activity panel
+  (agent E1), the last of H6.
 
 ## Follow-ups found on the way
 
