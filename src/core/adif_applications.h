@@ -6,7 +6,7 @@
 //   the instances  the user's: which programs are added, in what order, switched on or off, and their port, multicast
 //                  group, file or address. Kept in ADIFLint.ini ("applications" lists them; "application.<id>.<key>").
 //
-// It only describes; Monitor.mm and Radio.mm listen and ask. Instances on the same protocol and port share one listener:
+// It only describes; Capture.mm and Radio.mm listen and ask. Instances on the same protocol and port share one listener:
 // a datagram is told apart by what it says (a WSJT-X message by its sender's Id), never by its port alone
 // (docs/ADIF-Lint-macOS-application-integrations.md, section 6). Plain C++17.
 #pragma once

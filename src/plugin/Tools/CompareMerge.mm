@@ -1,7 +1,7 @@
 // Compare and Merge Logs: this log against another (or WSJT-X's own), and what to copy across (logtools::cmdCompareLogs).
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "Tools/ToolWindow.h"
@@ -294,7 +294,7 @@ void cmdCompareLogs() {
 }
 
 void cmdImportWsjtxLog() {
-    std::string p = monitor::wsjtxLogPath();
+    std::string p = capture::wsjtxLogPath();
     bool there = [[NSFileManager defaultManager] fileExistsAtPath:ADIFString(p)];
     if (there) cmp.path = p;
     cmdCompareLogs();

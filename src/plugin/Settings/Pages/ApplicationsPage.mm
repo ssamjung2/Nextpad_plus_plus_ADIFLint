@@ -9,7 +9,7 @@
 #import "Foundation/L10n.h"
 
 #import "Services/Applications.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Services/Radio.h"
 
 #include "Foundation/PluginHost.h"
@@ -329,7 +329,7 @@ static std::string chooseWatchedFile() {
 - (void)appsOptionChanged:(id)sender {
     if (sender == _appsRemote) {
         adifhost::setSetting("monitorRemote", _appsRemote.state == NSControlStateValueOn ? "1" : "0");
-        monitor::applicationsChanged();
+        capture::applicationsChanged();
     }
     if (sender == _appsFollow) radio::setFollow(_appsFollow.state == NSControlStateValueOn);
 }

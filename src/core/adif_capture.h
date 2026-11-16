@@ -1,5 +1,5 @@
 // QSOs other programs announce over the network or append to a file: the
-// payloads, parsed into ADIF fields. No sockets here; Monitor.mm listens.
+// payloads, parsed into ADIF fields. No sockets here; Capture.mm listens.
 //
 // Formats (checked 2026-10-09/10):
 //   WSJT-X UDP (WSJT-X, JTDX, JS8Call): Network/NetworkMessage.hpp, github.com/WSJTX/wsjtx

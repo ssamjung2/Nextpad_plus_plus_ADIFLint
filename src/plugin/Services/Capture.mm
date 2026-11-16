@@ -1,4 +1,5 @@
-#import "Panels/SyncActivity/Monitor.h"
+// The capture engine: see Capture.h.
+#import "Services/Capture.h"
 #import "Services/Applications.h"
 #import "Foundation/L10n.h"
 
@@ -7,12 +8,6 @@
 #import "Services/Spots.h"
 #import "Services/Sync.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
-#import "UI/Controls.h"
-#import "Windowing/Panels.h"
-#import "Windowing/Console.h"
-#import "Foundation/Observe.h"
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_capture.h"
 #include "adif_tools.h"
 
@@ -34,7 +29,7 @@
 
 using namespace adifhost;
 
-namespace monitor {
+namespace capture {
 namespace {
 
 constexpr size_t kMaxMessage = 64 * 1024;  // a datagram, or what one TCP connection may send
@@ -49,7 +44,6 @@ constexpr off_t kMaxFileRead = 8 << 20;
 using adif::apps::Protocol;
 
 bool remoteAllowed() { return setting("monitorRemote") == "1"; }
-std::string target() { return setting("monitorTarget"); }
 std::string baseName(const std::string &p) {
     size_t slash = p.find_last_of('/');
     return slash == std::string::npos ? p : p.substr(slash + 1);
@@ -77,11 +71,6 @@ std::vector<std::pair<std::string, std::string>> watchedFileApps() {
         const adif::apps::App *a = adif::apps::find(i.app);
         if (i.on && a && a->protocol == Protocol::FileWatch && !i.path.empty()) out.emplace_back(i.path, i.id);
     }
-    return out;
-}
-std::vector<std::string> watchedFiles() {
-    std::vector<std::string> out;
-    for (const auto &f : watchedFileApps()) out.push_back(f.first);
     return out;
 }
 
@@ -115,15 +104,6 @@ struct Watch {
     bool seen = false;  // the file existed when last looked at
     std::string status;
 };
-struct Row {
-    std::string when, source, call, date, time, band, mode, result;
-    int severity = -1;
-    adif::CapturedQso qso;
-    bool queued = false;
-    std::string log;  // where it went
-    int record = 0;
-    std::string app;  // the application it came from (Settings → Applications)
-};
 struct Pending {
     uint64_t id = 0;
     adif::CapturedQso qso;
@@ -145,16 +125,7 @@ struct State {
     int noteSeverity = -1;
     int closing = 0;  // listening sockets still closing: a restart waits for their ports
     bool startWhenClosed = false;
-
-    ADIFToolWindow *w = nil;
-    NSTextField *targetLabel = nil, *appsLabel = nil;
-    NSStackView *sources = nil;      // All, then each application: the list's filter
-    std::string sourcesKey;          // the applications the strip was built for
-    std::string filter;              // the application whose rows show ("" all)
-    std::vector<size_t> shown;       // the rows shown, as indexes into rows
-    NSButton *autoStart = nil, *startStop = nil, *flush = nil;
-    NSTextField *syncLine = nil;  // what Sync's online logbooks are doing
-    NSButton *syncSend = nil;
+    void (^changed)(void) = nil;  // what shows it (Sync Activity, once its window is made): called by refresh()
 } m;
 
 double now() { return CFAbsoluteTimeGetCurrent(); }
@@ -189,7 +160,6 @@ bool isLocal(const sockaddr_in &a) {
     return std::find(m.local.begin(), m.local.end(), a.sin_addr.s_addr) != m.local.end();
 }
 
-void refresh();
 void route(std::vector<adif::CapturedQso> qsos, bool quietDuplicates);
 void startAll();
 
@@ -228,13 +198,6 @@ void saveQueue(const std::vector<adif::CapturedQso> &q) {
     }
     std::string text = adif::queueText(q, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
     [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(p) options:NSDataWritingAtomic error:nil];
-}
-
-size_t queuedCount() {
-    std::string p = queuePath();
-    if (p.empty()) return m.memoryQueue.size();
-    if (![[NSFileManager defaultManager] fileExistsAtPath:ADIFString(p)]) return 0;
-    return loadQueue().size();
 }
 
 // ── Writing to the logs: Sync Activity's own, or the one a QSO's Sync pipeline chose ──
@@ -1002,78 +965,6 @@ void restartIfRunning() {
     else refresh();
 }
 
-// ── The window ──
-
-std::string chooseFile(const char *testVariable, NSString *message) {
-    if (const char *test = getenv(testVariable)) return test;
-    NSOpenPanel *p = [NSOpenPanel openPanel];
-    p.message = T(message);
-    p.canChooseFiles = YES;
-    p.canChooseDirectories = NO;
-    p.allowsMultipleSelection = NO;
-    NSMutableArray<UTType *> *types = [NSMutableArray array];
-    for (NSString *ext in @[ @"adi", @"adif" ])
-        if (UTType *t = [UTType typeWithFilenameExtension:ext]) [types addObject:t];
-    p.allowedContentTypes = types;
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
-}
-
-void setTarget(const std::string &p) {
-    if (p.empty()) return;
-    std::vector<std::string> files = watchedFiles();
-    if (std::find(files.begin(), files.end(), p) != files.end()) {
-        m.note = trf("{file} is a watched file: QSOs added to it would come straight back. Choose another log.", {{"file", baseName(p)}});
-        m.noteSeverity = 2;
-        refresh();
-        return;
-    }
-    setSetting("monitorTarget", p);
-    m.note = trf("Captured QSOs go into {file}.", {{"file", baseName(p)}});
-    m.noteSeverity = -1;
-    deliver({}, false);
-    refresh();
-}
-
-void copyRows() {
-    std::string out;
-    for (NSInteger r : [m.w selectedRows])
-        if (r >= 0 && (size_t)r < m.shown.size() && m.rows[m.shown[(size_t)r]].qso.kind == adif::CapturedQso::Kind::Add)
-            out += adif::buildRecord(m.rows[m.shown[(size_t)r]].qso.fields, adif::Layout::RecordPerLine, "\n", lengthUnit(), true).text;
-    if (out.empty()) {
-        m.note = tr("Select the QSOs to copy.");
-        m.noteSeverity = 1;
-    } else {
-        [[NSPasteboard generalPasteboard] clearContents];
-        [[NSPasteboard generalPasteboard] setString:ADIFString(out) forType:NSPasteboardTypeString];
-        m.note = tr("Copied as ADIF records.");
-        m.noteSeverity = -1;
-    }
-    refresh();
-}
-
-void goToRow(NSInteger row) {
-    if (row < 0 || (size_t)row >= m.shown.size()) return;
-    const Row &r = m.rows[m.shown[(size_t)row]];
-    if (!r.record || r.log.empty()) return;
-    if (path() != r.log) {
-        m.note = trf("Open {file} to see record {n}.", {{"file", baseName(r.log)}, {"n", std::to_string(r.record)}});
-        m.noteSeverity = -1;
-        refresh();
-        return;
-    }
-    NppHandle h = scintilla();
-    const adif::LintResult &lr = lint(h);
-    int n = 0;
-    for (const adif::ModelGroup &g : lr.model.groups) {
-        if (g.header) continue;
-        if (++n == r.record) {
-            goTo(h, adif::groupStart(lr.model, g), true);
-            return;
-        }
-    }
-}
-
 // What each application is doing, for its card in Settings: listening, its listener's problem, its file, or stopped.
 void publishStatus() {
     for (const adif::apps::Instance &i : applications::instances()) {
@@ -1114,252 +1005,18 @@ void publishStatus() {
     }
 }
 
-// A dot of a state's colour, for a source's button.
-NSImage *dot(NSColor *c) {
-    return [NSImage imageWithSize:NSMakeSize(8, 8) flipped:NO drawingHandler:^BOOL(NSRect r) {
-        [c setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(r, 0.5, 0.5)] fill];
-        return YES;
-    }];
-}
+}  // namespace
 
-// The sources above the list: All, then each application that sends QSOs, with its state's dot (green hearing, blue
-// listening, orange needing attention, grey stopped or off) and how many of the rows are its; one chosen shows only its.
-void fillSources() {
-    if (!m.sources) return;
-    std::vector<const adif::apps::Instance *> apps;
-    std::string key;
-    for (const adif::apps::Instance &i : applications::instances())
-        if (const adif::apps::App *a = adif::apps::find(i.app))
-            if (a->gives & adif::apps::kQsos) apps.push_back(&i), key += i.id + "|" + i.app + ",";
-    if (std::none_of(apps.begin(), apps.end(), [](const adif::apps::Instance *i) { return i->id == m.filter; })) m.filter.clear();
-    auto button = ^NSButton *(NSString *ident, std::string filter) {
-        NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:nil];
-        [b setButtonType:NSButtonTypePushOnPushOff];
-        b.bezelStyle = NSBezelStyleRecessed;
-        b.controlSize = NSControlSizeSmall;
-        b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-        b.imagePosition = NSImageLeading;
-        b.identifier = ident;
-        ADIFOnAction(b, ^{
-            m.filter = m.filter == filter ? std::string() : filter;
-            refresh();
-        });
-        return b;
-    };
-    if (key != m.sourcesKey) {  // the applications changed: the buttons afresh
-        m.sourcesKey = key;
-        for (NSView *v in [m.sources.arrangedSubviews copy]) {
-            [m.sources removeArrangedSubview:v];
-            [v removeFromSuperview];
-        }
-        [m.sources addArrangedSubview:button(@"activity.source.all", "")];
-        for (const adif::apps::Instance *i : apps) [m.sources addArrangedSubview:button([@"activity.source." stringByAppendingString:ADIFString(i->id)], i->id)];
-    }
-    NSArray<NSView *> *buttons = m.sources.arrangedSubviews;
-    auto rowsOf = [](const std::string &id) {
-        return (size_t)std::count_if(m.rows.begin(), m.rows.end(), [&](const Row &r) { return id.empty() || r.app == id; });
-    };
-    NSButton *all = buttons.count ? (NSButton *)buttons[0] : nil;
-    all.title = TF(@"All {n}", @{@"n" : @(rowsOf(""))});
-    all.state = m.filter.empty() ? NSControlStateValueOn : NSControlStateValueOff;
-    all.toolTip = T(@"Every QSO that arrived");
-    for (size_t k = 0; k < apps.size() && k + 1 < buttons.count; ++k) {
-        const adif::apps::Instance &i = *apps[k];
-        const adif::apps::App *a = adif::apps::find(i.app);
-        NSButton *b = (NSButton *)buttons[k + 1];
-        std::string name = a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name;
-        b.title = [NSString stringWithFormat:@"%s %zu", name.c_str(), rowsOf(i.id)];
-        applications::Status st = applications::status(i.id);
-        NSColor *c = !i.on ? NSColor.tertiaryLabelColor
-                     : st.state == applications::kHearing   ? NSColor.systemGreenColor
-                     : st.state == applications::kListening ? NSColor.controlAccentColor
-                     : st.state == applications::kProblem   ? NSColor.systemOrangeColor
-                                                            : NSColor.tertiaryLabelColor;
-        b.image = dot(c);
-        b.state = m.filter == i.id ? NSControlStateValueOn : NSControlStateValueOff;
-        b.toolTip = ADIFString(!i.on ? tr("Switched off in Settings, Applications.") : st.line.empty() ? std::string(a->summary) : st.line);
-    }
-}
-
+// Something changed: each application's status for its card in Settings, then what shows the capture, at once.
 void refresh() {
     publishStatus();
-    if (!m.w) return;
-    fillSources();
-    std::vector<std::string> names;
-    size_t off = 0;
-    for (const adif::apps::Instance &i : applications::instances())
-        if (const adif::apps::App *a = adif::apps::find(i.app)) {
-            if (a->protocol == Protocol::Rigctld) continue;
-            if (!i.on) ++off;
-            else names.push_back(a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name);
-        }
-    std::string apps = names.empty() ? tr("nothing yet: add the programs in Settings, Applications") : join(names, ", ");
-    if (off) apps += " · " + trf("{n} switched off", {{"n", std::to_string(off)}});
-    m.appsLabel.stringValue = ADIFString(apps);
-    std::string t = target();
-    m.targetLabel.stringValue = t.empty() ? T(@"(none chosen)") : ADIFString(t).stringByAbbreviatingWithTildeInPath;
-    [m.w setTarget:t.empty() ? T(@"Log: none chosen")
-                             : TF(path() == t ? @"Log: {name} (open)" : @"Log: {name}", @{@"name" : ADIFString(baseName(t))})];
-    m.startStop.title = m.running ? T(@"Stop") : T(@"Start");
-    {  // Sync: each online logbook's state, in a line; Send Now when one has QSOs waiting.
-        std::vector<std::string> parts;
-        long long waiting = 0;
-        bool stopped = false;
-        std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
-        for (const syncengine::Status &st : syncengine::status()) {
-            if (st.state == syncengine::State::Off) continue;
-            waiting += st.waiting;
-            stopped |= st.state == syncengine::State::Stopped;
-            std::string pipeName;
-            for (const adif::sync::Pipeline &p : pipes)
-                if (p.id == st.pipeline && pipes.size() > 1) pipeName = syncengine::pipelineName(p) + ": ";
-            parts.push_back(pipeName + st.name + " " + (st.state == syncengine::State::Stopped ? tr("stopped")
-                                                        : st.waiting                           ? trf("{n} waiting", {{"n", std::to_string(st.waiting)}})
-                                                                                               : trf("{n} sent", {{"n", std::to_string(st.sent)}})));
-        }
-        m.syncLine.stringValue = parts.empty() ? (pipes.empty() ? T(@"no pipelines: QSOs go into the log above") : T(@"no online logbook chosen"))
-                                               : ADIFString(join(parts, " · "));
-        m.syncLine.textColor = stopped ? NSColor.systemOrangeColor : NSColor.labelColor;
-        m.syncSend.enabled = waiting > 0 || stopped;
-    }
-    size_t queued = queuedCount();
-    m.flush.enabled = queued > 0;
-    m.flush.title = queued ? ADIFString("Add " + plural(queued, "Queued QSO")) : T(@"Add Queued QSOs");
-
-    std::vector<std::string> on, problems;
-    for (const ListenerRef &l : m.listeners)
-        if (!l->status.empty()) (l->severity == 2 ? problems : on).push_back(l->status);
-    for (const auto &w : m.watches) on.push_back(trf("file {status}", {{"status", w->status}}));
-    if (m.running && on.empty() && problems.empty()) problems.push_back(tr("nothing to listen to: add the programs in Settings, Applications"));
-    if (m.running) [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", join(on, " · ")}})) severity:on.empty() ? 2 : 3];
-    else [m.w setHeadline:@"Stopped" severity:-1];
-    std::string status = join(problems, "; ");
-    int severity = problems.empty() ? m.noteSeverity : 2;
-    if (!m.note.empty()) status += (status.empty() ? "" : ". ") + m.note;
-    else if (problems.empty()) severity = -1;
-    if (status.empty())
-        status = m.running ? tr("Waiting for QSOs. Log one in WSJT-X (or the program you set up) and it appears here.")
-                           : tr("Choose the log captured QSOs go into, add the programs in Settings, Applications, then Start. It only listens on "
-                                "this Mac unless you allow other computers there; it never sends anything.");
-    [m.w setStatus:ADIFString(status) severity:severity];
-
-    std::vector<std::vector<std::string>> rows;
-    std::vector<int> severities;
-    std::vector<std::string> keys;
-    m.shown.clear();
-    for (size_t i = 0; i < m.rows.size(); ++i) {
-        const Row &r = m.rows[i];
-        if (!m.filter.empty() && r.app != m.filter) continue;
-        m.shown.push_back(i);
-        rows.push_back({r.when, r.source, r.call, r.date, r.time, r.band, r.mode, r.result});
-        severities.push_back(r.severity);
-        keys.push_back(std::to_string(m.rows.size() - i) + r.when);
-    }
-    [m.w setRows:rows severities:severities keys:keys ticks:std::vector<bool>() keepTicks:NO];
+    if (m.changed) m.changed();
 }
-
-}  // namespace
 
 std::string wsjtxLogPath() {
     if (const char *test = getenv("ADIFLINT_TEST_WSJTX_LOG")) return test;
     // WSJT-X User Guide v3.2.0-rc1, p.120 (log directory on macOS) and p.45 (wsjtx_log.adi).
     return ADIFStd(NSHomeDirectory()) + "/Library/Application Support/WSJT-X/wsjtx_log.adi";
-}
-
-void cmdMonitor() {
-    if (!m.w) {
-        // Sync Activity: an operating panel, a window of its own or a frame of the Operating Console.
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Sync Activity" size:NSMakeSize(900, 560) headline:YES normal:YES];
-        m.w = w;
-        ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockActivity;
-        w.window.title = T(@"Sync Activity");
-        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Panels menu follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
-        m.targetLabel = ADIFLabel(@"");
-        m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-        [m.targetLabel.widthAnchor constraintLessThanOrEqualToConstant:380].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
-        ADIFOnAction(choose, ^{ setTarget(chooseFile("ADIFLINT_TEST_TARGET", N(@"Choose the log captured QSOs go into"))); });
-        NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:nil action:nil];
-        ADIFOnAction(useOpen, ^{
-            if (path().empty()) {
-                m.note = tr("Save this document as an .adi file first.");
-                m.noteSeverity = 2;
-                refresh();
-                return;
-            }
-            setTarget(path());
-        });
-        [w addOptionRow:@[ ADIFLabel(@"Add QSOs to:"), m.targetLabel, choose, useOpen ]];
-
-        // What it listens to: the applications in Settings.
-        m.appsLabel = ADIFLabel(@"");
-        m.appsLabel.identifier = @"monitor.applications";
-        m.appsLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        [m.appsLabel.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
-        NSButton *apps = [NSButton buttonWithTitle:T(@"Applications...") target:nil action:nil];
-        apps.identifier = @"monitor.applications.open";
-        apps.toolTip = T(@"Settings, Applications: the programs Sync Activity listens to, their ports, the files it watches and the radio New QSO follows");
-        ADIFOnAction(apps, ^{ openSettings(-5); });
-        [w addOptionRow:@[ ADIFLabel(@"Listens to:"), m.appsLabel, apps ]];
-        m.sources = [NSStackView stackViewWithViews:@[]];
-        m.sources.spacing = 6;
-        m.sources.identifier = @"activity.sources";
-        [w addOptionRow:@[ ADIFLabel(@"Show:"), m.sources ]];
-        ui::observeOnMain(ADIFApplicationsChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && m.w.window.visible) refresh();
-        });
-        m.syncLine = ADIFLabel(@"");
-        m.syncLine.identifier = @"activity.sync";
-        m.syncLine.lineBreakMode = NSLineBreakByTruncatingTail;
-        [m.syncLine.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
-        m.syncSend = [NSButton buttonWithTitle:T(@"Send Now") target:nil action:nil];
-        m.syncSend.identifier = @"activity.sync.sendnow";
-        m.syncSend.toolTip = T(@"Send every online logbook its waiting QSOs now, whatever their timing, within each service's limits");
-        ADIFOnAction(m.syncSend, ^{
-            for (const syncengine::Status &st : syncengine::status())
-                if (st.state == syncengine::State::Stopped) syncengine::retry(st.pipeline, st.account);
-            syncengine::sendNow("", "");
-            refresh();
-        });
-        NSButton *syncSettings = [NSButton buttonWithTitle:T(@"Sync Settings...") target:nil action:nil];
-        syncSettings.identifier = @"activity.sync.settings";
-        syncSettings.toolTip = T(@"Settings, Sync: the pipelines that take your applications' QSOs into logs, local logbooks and online logbooks");
-        ADIFOnAction(syncSettings, ^{ openSettings(-6); });
-        [w addOptionRow:@[ ADIFLabel(@"Sync:"), m.syncLine, m.syncSend, syncSettings ]];
-        ui::observeOnMain(ADIFSyncChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && m.w.window.visible) refresh();
-        });
-        m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", setting("monitorAutoStart") == "1");
-        ADIFOnAction(m.autoStart, ^{ setSetting("monitorAutoStart", m.autoStart.state == NSControlStateValueOn ? "1" : "0"); });
-        [w addOptionRow:@[ m.autoStart ]];
-
-        [w setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},
-                                                  {"date", "Date", 72}, {"time", "UTC", 44}, {"band", "Band", 44},
-                                                  {"mode", "Mode", 52}, {"result", "Result", 380}}
-            checkboxes:NO
-              sortable:NO];
-        w.onActivateRow = ^(NSInteger row) { goToRow(row); };
-        m.flush = [w addButton:@"Add Queued QSOs" trailing:NO action:^{
-            m.note.clear();
-            deliver({}, false);
-            refresh();
-        }];
-        [w addButton:@"Copy as ADIF" trailing:NO action:^{ copyRows(); }];
-        [w addButton:@"Clear List" trailing:NO action:^{
-            m.rows.clear();
-            m.note.clear();
-            refresh();
-        }];
-        m.startStop = [w addButton:@"Start" trailing:YES action:^{
-            if (m.running) stop();
-            else start();
-        }];
-        [w setDefaultButton:m.startStop];
-    }
-    refresh();
-    [m.w show];
 }
 
 void startIfWanted() {
@@ -1388,7 +1045,7 @@ void stop() {
 }
 
 void documentActivated() {
-    if (m.w) refresh();
+    if (m.changed) refresh();  // only once Sync Activity has been opened
     syncengine::documentActivated();
     std::string now = path();
     if (now.empty()) return;
@@ -1406,9 +1063,45 @@ void shutdown() { stopAll(true); }
 
 void applicationsChanged() { restartIfRunning(); }
 
-bool shown() { return m.w && m.w.window.visible; }
-void closePanel() {
-    if (shown()) [m.w.window performClose:nil];  // docked: its frame closes
+// ── For what shows it (Sync Activity) ──
+
+void onChange(void (^block)(void)) { m.changed = block; }
+
+const std::deque<Row> &rows() { return m.rows; }
+void clearRows() { m.rows.clear(); }
+
+std::vector<ListenerStatus> listenerStatus() {
+    std::vector<ListenerStatus> out;
+    for (const ListenerRef &l : m.listeners) out.push_back({l->status, l->severity});
+    return out;
+}
+std::vector<std::string> watchStatus() {
+    std::vector<std::string> out;
+    for (const auto &w : m.watches) out.push_back(w->status);
+    return out;
 }
 
-}  // namespace monitor
+std::string target() { return setting("monitorTarget"); }
+std::vector<std::string> watchedFiles() {
+    std::vector<std::string> out;
+    for (const auto &f : watchedFileApps()) out.push_back(f.first);
+    return out;
+}
+
+size_t queuedCount() {
+    std::string p = queuePath();
+    if (p.empty()) return m.memoryQueue.size();
+    if (![[NSFileManager defaultManager] fileExistsAtPath:ADIFString(p)]) return 0;
+    return loadQueue().size();
+}
+void flush() { deliver({}, false); }
+
+const std::string &note() { return m.note; }
+int noteSeverity() { return m.noteSeverity; }
+void setNote(const std::string &text, int severity) {
+    m.note = text;
+    m.noteSeverity = severity;
+}
+void clearNote() { m.note.clear(); }
+
+}  // namespace capture

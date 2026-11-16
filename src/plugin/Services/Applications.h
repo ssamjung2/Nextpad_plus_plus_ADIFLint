@@ -20,7 +20,7 @@ const adif::apps::Instance *instance(const std::string &id);
 // with New QSO follows its radio ticked, else none), and Monitor listens again as they say when it is running.
 void setInstances(const std::vector<adif::apps::Instance> &list);
 int testBase();  // ADIFLINT_TEST_PORTS: the tests' ports (0 none)
-std::string wsjtxLogPath();  // WSJT-X's own log (Monitor.h)
+std::string wsjtxLogPath();  // WSJT-X's own log (Capture.h)
 
 // What one is doing, for its card.
 enum State { kOff, kStopped, kListening, kHearing, kProblem };

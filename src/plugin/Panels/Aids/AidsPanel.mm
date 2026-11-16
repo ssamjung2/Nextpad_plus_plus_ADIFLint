@@ -18,12 +18,13 @@
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #include "Scintilla.h"
 #include "adif_aids.h"
 #include "adif_contest.h"
 #include "adif_edit.h"
+#include "adif_layout.h"
 #include "adif_profiles.h"
 #include "adif_scripts.h"
 #include "adif_styles.h"
@@ -54,7 +55,7 @@ static void aidPressed(NSString *action, NSInteger row);
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
 
 static struct {
-    ADIFDockPanel *window;
+    ADIFHostPanel *window;
     ADIFAidsView *view;
     ADIFAidsPage *page;
     NSTextField *empty;  // why there are none: no style chosen, or New QSO not open
@@ -62,14 +63,9 @@ static struct {
 
 static void makeAidsPanel() {
     if (gAidsPanel.window) return;
-    ADIFDockPanel *w = [[ADIFDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 360, 280)
-                                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                                          backing:NSBackingStoreBuffered
-                                                            defer:YES];
-    w.dockItem = kDockAids;
-    w.title = T(@"Operating Aids");
-    w.identifier = @"aids.window";
-    w.releasedWhenClosed = NO;
+    ADIFHostPanel *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 280),
+                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, T(@"Operating Aids"),
+                                           @"aids.window");
     w.floatingPanel = YES;  // links to press, nothing to type: a panel (HIG)
     w.hidesOnDeactivate = YES;
     w.contentMinSize = NSMakeSize(280, 140);

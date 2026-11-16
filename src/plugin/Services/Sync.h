@@ -1,7 +1,7 @@
 // Sync: the Logs pipelines Settings → Sync keeps (adif_sync.h, docs/SYNC_PLAN.md), run while Nextpad++ runs, whether
 // or not a window shows them.
 //
-// A QSO an application logs (Sync Activity hears it: Monitor.h) goes to the pipelines that take that application's
+// A QSO an application logs (Capture hears it: Capture.h) goes to the pipelines that take that application's
 // QSOs. Each runs its steps on it (Station fields, Country data), writes it into its log (the outbox: nothing goes to
 // a service without being in a log), adds it to its local logbooks, and keeps it in the local database's outbox for each
 // of its accounts. Each account is sent its QSOs when its timing says (as logged, at the end of a session, every N

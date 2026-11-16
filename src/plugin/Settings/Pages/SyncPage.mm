@@ -8,10 +8,12 @@
 
 #import "Services/LocalDB.h"
 #import "Services/Applications.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Services/Sync.h"
+#import "Windowing/Panels.h"
 
 #include "Foundation/PluginHost.h"
+#include "adif_layout.h"
 
 #include <algorithm>
 #include <map>
@@ -397,7 +399,7 @@ std::string idPart(NSView *v, NSUInteger n) {
 // Start/Stop, each card's state, and each online logbook's sub-card and line.
 - (void)fillSyncStatus {
     if (!_syncView) return;
-    bool running = monitor::running();
+    bool running = capture::running();
     _syncStart.title = running ? T(@"Stop Sync") : T(@"Start Sync");
     _syncAuto.state = adifhost::setting("monitorAutoStart") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
     _syncState.stringValue = running ? T(@"Running: listening to your applications. Stop ends the session: what waits for \"At the end of a session\" is sent.")
@@ -453,8 +455,8 @@ std::string idPart(NSView *v, NSUInteger n) {
 }
 
 - (void)syncStartStop:(id)sender {
-    if (monitor::running()) monitor::stop();
-    else monitor::start();
+    if (capture::running()) capture::stop();
+    else capture::start();
     [self fillSyncStatus];
 }
 
@@ -463,7 +465,7 @@ std::string idPart(NSView *v, NSUInteger n) {
 }
 
 - (void)syncShowActivity:(id)sender {
-    monitor::cmdMonitor();
+    if (const panels::Spec *activity = panels::find(adif::layout::kActivity)) activity->open();  // Sync Activity, by the panel table
 }
 
 // Add: a Logs pipeline from every application that logs QSOs, with station fields and country data, into Sync Activity's

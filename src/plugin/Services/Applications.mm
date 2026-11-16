@@ -1,6 +1,6 @@
 #import "Services/Applications.h"
 
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Radio.h"
 
@@ -54,7 +54,7 @@ int testBase() {
     return base ? std::atoi(base) : 0;
 }
 
-std::string wsjtxLogPath() { return monitor::wsjtxLogPath(); }
+std::string wsjtxLogPath() { return capture::wsjtxLogPath(); }
 
 const std::vector<adif::apps::Instance> &instances() {
     if (!gList) {
@@ -83,7 +83,7 @@ void setInstances(const std::vector<adif::apps::Instance> &list) {
     gList = list;
     adif::apps::save(list, [](const std::string &k, const std::string &v) { adifhost::setSetting(k, v); });
     chooseRadio(list);
-    monitor::applicationsChanged();
+    capture::applicationsChanged();
     changed();
 }
 

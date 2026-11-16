@@ -16,36 +16,28 @@ Settings/SectionPanels.mm -> PluginState.h
 Settings/SettingsWindow.mm -> PluginState.h
 Tools/EnrichLog.mm -> PluginState.h
 
-# H6: the capture engine (sockets, file watching, the queue) leaves Sync Activity's file for Services/Capture.
-Panels/SyncActivity/Monitor.mm -> Tools/ToolWindow.h
-Services/Applications.mm -> Panels/SyncActivity/Monitor.h
-Services/Sync.mm -> Panels/SyncActivity/Monitor.h
-Settings/Pages/ApplicationsPage.mm -> Panels/SyncActivity/Monitor.h
-Settings/Pages/SyncPage.mm -> Panels/SyncActivity/Monitor.h
-Settings/SettingsPanel.mm -> Panels/SyncActivity/Monitor.h
-Tools/CompareMerge.mm -> Panels/SyncActivity/Monitor.h
-Windowing/Panels.mm -> Panels/SyncActivity/Monitor.h
-
 # H8, decision 16: ADIFToolWindow is the Log Table's and Activations & Spots' table as well as the task window; it splits into ADIFRecordsTable (UI) and ADIFTaskWindow.
 Panels/LogTable/LogTable.mm -> Tools/ToolWindow.h
 Panels/LogTable/LogTableInternal.h -> Tools/ToolWindow.h
 Panels/Spots/ActivationsSpots.mm -> Tools/ToolWindow.h
+Panels/SyncActivity/SyncActivity.mm -> Tools/ToolWindow.h
 Services/Station.mm -> Tools/ToolWindow.h
 
 # H8: windowing holds no content. The panel table names each panel's own calls until it holds a make function; Workspace.mm makes the Static Map's and QSO Details' windows and keeps their state.
-Windowing/Panels.mm -> Panels/Clocks/Clocks.h
-Windowing/Panels.mm -> Panels/Map/Map.h
-Windowing/Panels.mm -> Tools/LogTools.h
 Windowing/Console.mm -> Panels/Map/Map.h
 Windowing/Console.mm -> Panels/QsoDetails/QsoDetailsView.h
 Windowing/Console.mm -> Panels/StaticMap/StaticMapInternal.h
 Windowing/Console.mm -> Panels/StaticMap/StaticMapView.h
+Windowing/Panels.mm -> Panels/Clocks/Clocks.h
+Windowing/Panels.mm -> Panels/Map/Map.h
+Windowing/Panels.mm -> Panels/SyncActivity/SyncActivity.h
+Windowing/Panels.mm -> Tools/LogTools.h
 
 # H6, H8: services with windows or UI of their own (Station's Start Activation, LogSpot, Shortcuts).
 Foundation/PluginHost.mm -> Panels/Qso/QsoPanel.h
 Foundation/PluginHost.mm -> Settings/SettingsPanel.h
-Foundation/PluginHost.mm -> Windowing/Panels.h
 Foundation/PluginHost.mm -> Windowing/Console.h
+Foundation/PluginHost.mm -> Windowing/Panels.h
 Services/Lookup.mm -> Tools/Uploads.h
 Services/Station.mm -> Tools/CheckLog.h
 Services/Station.mm -> Tools/LogTools.h

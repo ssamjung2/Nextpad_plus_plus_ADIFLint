@@ -239,8 +239,9 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/QsoDetails/QsoDetailsView.mm
         src/plugin/Panels/Spots/ActivationsSpots.mm
         src/plugin/Panels/StaticMap/StaticMapView.mm
-        src/plugin/Panels/SyncActivity/Monitor.mm
+        src/plugin/Panels/SyncActivity/SyncActivity.mm
         src/plugin/Services/Applications.mm
+        src/plugin/Services/Capture.mm
         src/plugin/Services/Country.mm
         src/plugin/Services/Integrations.mm
         src/plugin/Services/IotaGroups.mm
@@ -315,6 +316,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/WrapRow.mm
         src/plugin/Windowing/Console.mm
         src/plugin/Windowing/Panels.mm
+        src/plugin/Windowing/WindowHost.mm
     )
     target_include_directories(ADIFLint PRIVATE
         src/plugin  # its headers by name from any folder under it (WINDOWING_ARCHITECTURE.md, section 10.4)

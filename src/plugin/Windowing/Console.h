@@ -73,7 +73,7 @@ bool staticMapShown();  // the Contact Map is open, docked or not
 void toggleStaticMap();  // open it, or close it when it shows (the Map's toolbar button)
 void toggleQsoDetails();  // QSO Details the same
 
-// The docked windows' own calls (ADIF_DOCKABLE_WINDOW): true when the layout answered.
+// The docked windows' own calls (the window host's overrides, WindowHost.mm): true when the layout answered.
 bool show(NSWindow<ADIFDockable> *window);
 bool hide(NSWindow<ADIFDockable> *window, bool closing);
 bool visible(NSWindow<ADIFDockable> *window);
@@ -82,49 +82,3 @@ void retitle(NSWindow<ADIFDockable> *window);
 NSView *content(NSWindow<ADIFDockable> *window);
 
 }  // namespace console
-
-// The panel the tool windows are.
-@interface ADIFDockPanel : NSPanel <ADIFDockable>
-@end
-
-// A normal window that docks: New QSO (HIG: no typing in floating panels).
-@interface ADIFDockWindow : NSWindow <ADIFDockable>
-@end
-
-// For an NSWindow or NSPanel subclass that docks: declare <ADIFDockable> and put this in its
-// @implementation.
-#define ADIF_DOCKABLE_WINDOW                                                                                    \
-    @synthesize dockItem = _dockItem;                                                                          \
-    @synthesize dockHost = _dockHost;                                                                          \
-    -(NSView *)contentView {                                                                                   \
-        NSView *docked = _dockHost ? console::content(self) : nil;                                           \
-        return docked ?: [super contentView];                                                                  \
-    }                                                                                                          \
-    -(BOOL)isVisible { return _dockHost ? console::visible(self) : [super isVisible]; }                      \
-    -(void)makeKeyAndOrderFront : (id)sender {                                                                 \
-        if (!console::show(self)) [super makeKeyAndOrderFront:sender];                                       \
-    }                                                                                                          \
-    -(void)orderFront : (id)sender {                                                                           \
-        if (!console::show(self)) [super orderFront:sender];                                                 \
-    }                                                                                                          \
-    -(void)orderOut : (id)sender {                                                                             \
-        if (!console::hide(self, false)) [super orderOut:sender];                                            \
-    }                                                                                                          \
-    -(void)close {                                                                                             \
-        if (!console::hide(self, true)) [super close];                                                       \
-    }                                                                                                          \
-    -(void)performClose : (id)sender {                                                                         \
-        if (!console::hide(self, true)) [super performClose:sender];                                         \
-    }                                                                                                          \
-    -(BOOL)makeFirstResponder : (NSResponder *)responder {                                                     \
-        return _dockHost ? [_dockHost makeFirstResponder:responder] : [super makeFirstResponder:responder];    \
-    }                                                                                                          \
-    -(NSScreen *)screen { return _dockHost ? _dockHost.screen : [super screen]; }                              \
-    -(void)orderWindow : (NSWindowOrderingMode)place relativeTo : (NSInteger)other {                           \
-        if (place != NSWindowOut) theme::host(self); /* themed by being shown, with no call of its own */      \
-        [super orderWindow:place relativeTo:other];                                                            \
-    }                                                                                                          \
-    -(void)setTitle : (NSString *)title {                                                                      \
-        [super setTitle:title];                                                                                \
-        console::retitle(self);                                                                              \
-    }

@@ -1,5 +1,5 @@
 // What other programs on this Mac say about the QSOs and the radio, read-only: MacLoggerDX's UDP reports, N1MM
-// Logger+'s RadioInfo, and Hamlib's rigctld. No sockets here: Monitor.mm and Radio.mm listen and ask.
+// Logger+'s RadioInfo, and Hamlib's rigctld. No sockets here: Capture.mm and Radio.mm listen and ask.
 //
 // Sources (read 2026-11-07):
 //   MacLoggerDX: dogparksoftware.com/MacLoggerDX Help/mldxfc_script.html (for v6.43 and v6.58b11+). "UDP Broadcast"

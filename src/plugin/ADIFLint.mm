@@ -38,6 +38,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "Tools/Awards.h"
+#import "Services/Capture.h"
 #import "Tools/CheckLog.h"
 #import "Tools/Contest.h"
 #import "Tools/EnrichPanel.h"
@@ -49,7 +50,6 @@
 #import "Services/Lookup.h"
 #import "Panels/Map/Map.h"
 #import "Panels/Map/MapDetail.h"
-#import "Panels/SyncActivity/Monitor.h"
 #import "Foundation/Network.h"
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
@@ -62,6 +62,7 @@
 #import "Services/SpecUpdate.h"
 #import "Services/Station.h"
 #import "Services/Sync.h"
+#import "Panels/SyncActivity/SyncActivity.h"
 #import "Foundation/Strings.h"
 #import "Tools/Uploads.h"
 #import "Windowing/Console.h"
@@ -521,7 +522,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kSepIntegrations, "", nullptr);
     setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdQslSync);
     setItem(kCmdEnrich, "Enrich Log...", cmdEnrich);
-    setItem(kCmdMonitor, "Sync Activity...", monitor::cmdMonitor);
+    setItem(kCmdMonitor, "Sync Activity...", syncactivity::cmdMonitor);
     setItem(kSepPreferences, "", nullptr);
     setItem(kCmdSettings, "Settings...", cmdSettings);
     setItem(kCmdRecordPanel, "Record Panel", cmdRecordPanel, g.panelWanted);
@@ -598,7 +599,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
                 if (g.panelWanted) showPanel(true);
                 schedule(0.1);
-                dispatch_async(dispatch_get_main_queue(), ^{ monitor::startIfWanted(); });
+                dispatch_async(dispatch_get_main_queue(), ^{ capture::startIfWanted(); });
                 ui::observeOnMain(ADIFRadioChangedNotification, nil, nil, ^(NSNotification *) { followRadio(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ radio::startIfWanted(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ localdb::startIfWanted(); });
@@ -627,7 +628,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 break;
             case NPPN_SHUTDOWN:
                 g.ready = false;
-                monitor::shutdown();
+                capture::shutdown();
                 syncengine::shutdown();
                 radio::shutdown();
                 localdb::shutdown();
@@ -654,7 +655,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 imports::documentChanged();
                 checklog::documentChanged();
                 awards::documentChanged();
-                monitor::documentActivated();
+                capture::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.
                 if (n->nmhdr.code == NPPN_BUFFERACTIVATED && g.openedBuffers.insert(currentBuffer()).second && g.ready && g.checkLogOnOpen &&
                     isAdiPath(currentPath()))

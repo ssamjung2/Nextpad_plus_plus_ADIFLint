@@ -9,9 +9,10 @@
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "UI/Cards.h"  // ADIFDropLine
-#import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
+#include "adif_layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -903,7 +904,7 @@ static const CGFloat kGap = 10, kLeast = 110;  // between clocks; a clock's leas
 namespace {
 
 struct {
-    ADIFDockPanel *window;
+    ADIFHostPanel *window;
     NSView *root;
     ADIFClockShelf *shelf;
 } gClocks;
@@ -1197,7 +1198,7 @@ NSMenu *clockMenu(const std::string &zone) {
 // As its own window, the panel as tall as its clocks need (a large or analog clock is taller),
 // never shorter than you made it; docked, its frame's size is the console's.
 void fitHeight() {
-    ADIFDockPanel *w = gClocks.window;
+    ADIFHostPanel *w = gClocks.window;
     if (!w || w.dockHost || !w.visible) return;
     [gClocks.root layoutSubtreeIfNeeded];
     NSSize now = gClocks.root.frame.size;
@@ -1224,14 +1225,9 @@ void fill() {
 
 void make() {
     if (gClocks.window) return;
-    ADIFDockPanel *w = [[ADIFDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 460, 150)
-                                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                                          backing:NSBackingStoreBuffered
-                                                            defer:YES];
-    w.dockItem = kDockClocks;
-    w.title = T(@"Clocks");
-    w.identifier = @"clocks.window";
-    w.releasedWhenClosed = NO;
+    ADIFHostPanel *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::Panel, NSMakeRect(0, 0, 460, 150),
+                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, T(@"Clocks"),
+                                           @"clocks.window");
     w.floatingPanel = YES;  // to look at, chosen from menus: a panel (HIG)
     w.hidesOnDeactivate = NO;  // a clock is wanted in sight
     w.contentMinSize = NSMakeSize(220, 90);

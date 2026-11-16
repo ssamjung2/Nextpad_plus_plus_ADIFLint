@@ -13,11 +13,12 @@
 #import "Services/Spots.h"
 #import "Tools/Uploads.h"
 #import "Foundation/Strings.h"
-#import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "UI/Controls.h"
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
+#include "adif_layout.h"
 #include "adif_styles.h"
 
 #include <algorithm>
@@ -81,15 +82,10 @@ const MapRegion kMapRegions[] = {
 
 void cmdMap() {
     if (!mw.window) {
-        mw.window = [[ADIFMapWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1460, 900)
-                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                         NSWindowStyleMaskMiniaturizable
-                                                 backing:NSBackingStoreBuffered
-                                                   defer:NO];
-        ((ADIFMapWindow *)mw.window).dockItem = kDockMap;
-        mw.window.title = T(@"Interactive Map");
-        mw.window.identifier = @"map.window";  // its title names the log
-        mw.window.releasedWhenClosed = NO;
+        mw.window = windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
+                                        NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                            NSWindowStyleMaskMiniaturizable,
+                                        T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
         mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
         mw.window.contentMinSize = NSMakeSize(1100, 700);
         NSView *root = mw.window.contentView;
@@ -583,7 +579,7 @@ void cmdMap() {
             showHover(d.empty() ? idleStatus() : d);
         };
         mw.view.onSelect = ^(const ADIFMapHit &h) { selected(h); };
-        ((ADIFMapWindow *)mw.window).shortcut = ^BOOL(NSEvent *e) { return mapShortcut(e); };
+        ((ADIFHostWindow *)mw.window).keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
         mw.view.onStep = ^(int by) { stepList(by); };
         mw.view.onReturn = ^{  // a spot: New QSO; one QSO: its record
             ADIFMapHit h = mw.view.selectedHit;
@@ -1539,14 +1535,9 @@ void cmdMap() {
             page.orientation = NSUserInterfaceLayoutOrientationVertical;
             page.edgeInsets = NSEdgeInsetsMake(12, 12, 12, 12);
             [options.widthAnchor constraintEqualToAnchor:page.widthAnchor constant:-24].active = YES;
-            ADIFDockPanel *w = [[ADIFDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 340, 640)
-                                                                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                                                  backing:NSBackingStoreBuffered
-                                                                    defer:YES];
-            w.dockItem = kDockMapStyle;
-            w.title = T(@"Map Appearance");
-            w.identifier = @"map.style.window";
-            w.releasedWhenClosed = NO;
+            ADIFHostPanel *w = windowing::makeHost(adif::layout::kMapStyle, windowing::HostKind::Panel, NSMakeRect(0, 0, 340, 640),
+                                                   NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
+                                                   T(@"Map Appearance"), @"map.style.window");
             w.floatingPanel = YES;
             w.hidesOnDeactivate = YES;
             w.contentMinSize = NSMakeSize(300, 240);

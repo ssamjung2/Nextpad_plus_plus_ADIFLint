@@ -6,6 +6,7 @@
 #import "UI/Controls.h"
 #import "UI/Theme.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
@@ -373,14 +374,9 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
 
     // A normal window, not a floating panel: Apple's guidelines keep typing out of panels, and a
     // window stays in sight when you switch to another app to look something up.
-    _window = [[ADIFDockWindow alloc] initWithContentRect:NSMakeRect(0, 0, 560, 480)
-                                          styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                    NSWindowStyleMaskMiniaturizable
-                                            backing:NSBackingStoreBuffered
-                                              defer:YES];
-    ((ADIFDockWindow *)_window).dockItem = kDockNewQso;
-    _window.title = T(@"QSO");
-    _window.releasedWhenClosed = NO;
+    _window = windowing::makeHost(adif::layout::kNewQso, windowing::HostKind::Window, NSMakeRect(0, 0, 560, 480),
+                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable,
+                                  T(@"QSO"), nil);
     _window.tabbingMode = NSWindowTabbingModeDisallowed;
     _window.delegate = self;
     _window.autorecalculatesKeyViewLoop = YES;

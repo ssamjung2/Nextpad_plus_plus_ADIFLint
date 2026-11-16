@@ -12,7 +12,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/PotaParks.h"
 #import "Services/Spots.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
@@ -505,7 +505,7 @@ void scanFileSources() {
                     q.log = logDest->target;
                     qsos.push_back(std::move(q));
                 }
-                monitor::take(std::move(qsos));
+                capture::take(std::move(qsos));
             }
         }
     }

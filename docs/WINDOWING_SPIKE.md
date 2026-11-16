@@ -71,9 +71,9 @@ about 6):
 | H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
 | H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column) |
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
-| H6 | The vocabulary of section 10.1 | G25 | Names done 2026-11-16; Monitor's split to do | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel` (`Panels/Qso/QsoPanel.*`). Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Still to do: Monitor into Sync Activity and `Services/Capture`; the classes H8 replaces keep their names until then |
+| H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Next | |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **Wave F:** the tool window split (decision 16); containment behind a flag with Clocks as the pilot (decision 6) |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -161,6 +161,15 @@ about 6):
   it behind a flag and decide on the VoiceOver, key-window and restoration results; it is built that way,
   for the owner to try. Wave E also splits Monitor into `Services/Capture` and the Sync Activity panel
   (agent E1), the last of H6.
+
+- **2026-11-16.** Wave E integrated (no file in common but CMake). Both agents were stopped by the usage
+  limit after testing and before reporting; their work was reviewed and merged by the lead rather than
+  resumed. Layer exceptions 72 → 66: the services no longer import a panel. The suite on the result:
+  build clean, `layer_check` passing, `lang_check` the baseline's 39 stale keys, `host_harness` the two
+  baseline failures, `lang_layout` clean. Wave F: F1 splits the tool window (decision 16) into the
+  records table and a tool pane in the UI kit and the task window in Tools, so the Log Table,
+  Activations & Spots and Sync Activity stop importing Tools; F3 builds containment behind a flag
+  (decision 6), with Clocks as the pilot and a harness mode of its own.
 
 ## Follow-ups found on the way
 

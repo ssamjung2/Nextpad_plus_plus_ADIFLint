@@ -43,11 +43,6 @@ struct ADIFViewRow {
 @property(nonatomic, copy) void (^fillMenu)(NSMenu *menu);  // the header's menu: which columns show
 @end
 
-// The Map's window: its shortcuts before the app's menus see them.
-@interface ADIFMapWindow : NSWindow <ADIFDockable>
-@property(nonatomic, copy) BOOL (^shortcut)(NSEvent *event);
-@end
-
 // A panel floating on the map (its bar, the cards under it, the zoom buttons): translucent and
 // rounded, with a hairline edge, light or dark as the map is so that its controls read against
 // it. Clicks, scrolls and pinches on it stay on it, off the map.

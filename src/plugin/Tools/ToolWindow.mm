@@ -2,7 +2,7 @@
 #import "Tools/ToolWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
-#import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "UI/WrapRow.h"
 
 #import "Foundation/L10n.h"
@@ -106,23 +106,19 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     _actions = [NSMutableArray array];
     NSRect rect = NSMakeRect(0, 0, size.width, size.height);
     if (normal) {
-        _window = [[ADIFDockWindow alloc] initWithContentRect:rect
-                                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                              NSWindowStyleMaskMiniaturizable
-                                                      backing:NSBackingStoreBuffered
-                                                        defer:YES];
+        _window = windowing::makeHost(nullptr, windowing::HostKind::Window, rect,
+                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                          NSWindowStyleMaskMiniaturizable,
+                                      nil, nil);
         _window.tabbingMode = NSWindowTabbingModeDisallowed;
     } else {
-        NSPanel *panel = [[ADIFDockPanel alloc] initWithContentRect:rect
-                                                          styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                                            backing:NSBackingStoreBuffered
-                                                              defer:YES];
+        NSPanel *panel = windowing::makeHost(nullptr, windowing::HostKind::Panel, rect,
+                                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
         panel.floatingPanel = YES;
         panel.hidesOnDeactivate = YES;
         _window = panel;
     }
     _window.title = T(title);
-    _window.releasedWhenClosed = NO;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(MIN(size.width, 520), MIN(size.height, 320));
     [_window center];

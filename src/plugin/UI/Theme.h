@@ -1,6 +1,6 @@
 // One look for every panel (docs/WINDOWING_ARCHITECTURE.md, "Theming"): the spacing, type and
 // colour tokens panels draw with, and the appearance (the system's light or dark, Night Mode's
-// red) applied by whatever hosts a panel. A window that docks (ADIF_DOCKABLE_WINDOW) is hosted
+// red) applied by whatever hosts a panel. A window that docks (a window host, WindowHost.h) is hosted
 // when it shows, with no call of its own; docked in the Operating Console it takes the
 // console's look, so its content is themed once, by the console.
 #pragma once

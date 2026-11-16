@@ -5,6 +5,7 @@
 #import "Panels/Map/Map.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
+#import "Windowing/WindowHost.h"
 #import "Panels/QsoDetails/QsoDetailsView.h"
 #import "Panels/StaticMap/StaticMapInternal.h"
 #import "Panels/StaticMap/StaticMapView.h"
@@ -567,35 +568,24 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 @end
 
-@implementation ADIFDockPanel
-ADIF_DOCKABLE_WINDOW
-@end
-
-@implementation ADIFDockWindow
-ADIF_DOCKABLE_WINDOW
-@end
-
 namespace console {
 std::vector<std::pair<std::string, std::string>> gQsoFields;
 std::string gLookupGrid, gLookupGridCall;  // the lookup's grid square for a call (setLookupGrid)
 }  // namespace console
 
 namespace {
-ADIFDockPanel *gStaticMapWindow;
-ADIFDockPanel *gQsoDetailsWindow;
+ADIFHostPanel *gStaticMapWindow;
+ADIFHostPanel *gQsoDetailsWindow;
 console::QsoDetails gQsoDetails;  // what QSO Details shows, kept for when it opens
 }  // namespace
 
 namespace {
 void openAuxWindow(int item) {
-    ADIFDockPanel *window = item == kDockStaticMap ? gStaticMapWindow : gQsoDetailsWindow;
+    ADIFHostPanel *window = item == kDockStaticMap ? gStaticMapWindow : gQsoDetailsWindow;
     if (!window) {
-        window = [[ADIFDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 360, 250)
-                                                 styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                                   backing:NSBackingStoreBuffered defer:YES];
-        window.releasedWhenClosed = NO;
+        window = windowing::makeHost(panelOf(item), windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
+                                     NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
         window.contentMinSize = NSMakeSize(240, 160);
-        window.dockItem = item;
         window.title = item == kDockStaticMap ? T(@"Static Map") : T(@"QSO Details");
         window.contentView = item == kDockStaticMap ? [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)]
                                                      : [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];

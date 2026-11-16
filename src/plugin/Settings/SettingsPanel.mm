@@ -11,7 +11,7 @@
 
 #import "Services/Spots.h"
 #import "Services/Applications.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Capture.h"
 #import "Services/Sync.h"
 #import "Services/ParkOutlines.h"
 #import "Services/Country.h"
@@ -806,7 +806,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
         std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
         size_t pipesOn = (size_t)std::count_if(pipes.begin(), pipes.end(), [](const adif::sync::Pipeline &p) { return p.on; });
         say(@"settings.sync", pipes.empty() ? T(@"none yet") : TP(@"{n} pipeline", @"{n} pipelines", (long long)pipes.size()));
-        [self markGroup:@"settings.sync" positive:pipesOn > 0 && monitor::running()];
+        [self markGroup:@"settings.sync" positive:pipesOn > 0 && capture::running()];
         [self markGroup:@"settings.applications" positive:appsOn > 0];
     }
     // The accounts: how many are set up; each card's pills follow its store and the order.

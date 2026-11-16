@@ -10,6 +10,7 @@
 #import "Services/Spots.h"
 #import "Foundation/Strings.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "UI/WrapRow.h"
 #include "adif_layout.h"
 #include "adif_beacons.h"
@@ -29,14 +30,6 @@
 using namespace adifhost;
 
 using namespace mapview;
-
-@implementation ADIFMapWindow
-ADIF_DOCKABLE_WINDOW
-- (BOOL)performKeyEquivalent:(NSEvent *)event {
-    if (self.shortcut && self.shortcut(event)) return YES;
-    return [super performKeyEquivalent:event];
-}
-@end
 
 @implementation ADIFMapPanel
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -724,9 +717,9 @@ bool mapStyleShown() { return mw.styleWindow && mw.styleWindow.visible; }
 
 void openMapStyle() {
     if (!mw.styleWindow) cmdMap();  // made with the Map, whose look it sets
-    ADIFDockPanel *w = (ADIFDockPanel *)mw.styleWindow;
+    ADIFHostPanel *w = (ADIFHostPanel *)mw.styleWindow;
     if (!w.visible && !w.dockHost) {  // at the Map's top right, as an inspector
-        NSWindow *anchor = ((ADIFMapWindow *)mw.window).dockHost ?: mw.window;
+        NSWindow *anchor = ((ADIFHostWindow *)mw.window).dockHost ?: mw.window;
         NSRect a = anchor.frame;
         [w setFrameTopLeftPoint:NSMakePoint(std::max(NSMinX(a), NSMaxX(a) - NSWidth(w.frame) - 24), NSMaxY(a) - 70)];
     }

@@ -2,7 +2,7 @@
 #import "Windowing/Panels.h"
 
 #import "Panels/Clocks/Clocks.h"
-#import "Panels/SyncActivity/Monitor.h"
+#import "Panels/SyncActivity/SyncActivity.h"
 #import "Foundation/L10n.h"
 #import "Tools/LogTools.h"
 #import "Panels/Map/Map.h"
@@ -95,7 +95,7 @@ const std::vector<Spec> &all() {
          kDockAids, {300, 160}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false,
          kDockActivity, {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
-         monitor::shown, monitor::cmdMonitor, monitor::closePanel, nil},
+         syncactivity::shown, syncactivity::cmdMonitor, syncactivity::closePanel, nil},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
          N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true,
          kDockClocks, {220, 100}, NSZeroSize, clocks::shown, clocks::open, clocks::close, nil},

@@ -9,7 +9,7 @@
 #import "PluginState.h"
 #import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
-#import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #include "adif_layout.h"
 
@@ -25,7 +25,7 @@ namespace pluginstate {
 // controls move into the panel; closed, they go back to Settings.
 struct SectionPanel {
     const char *id;  // its panel's (adif_layout.h); its Settings group, dock item and title are in the panel table (Panels.mm)
-    ADIFDockWindow *window;
+    ADIFHostWindow *window;
 };
 static SectionPanel gSectionPanels[] = {
     {adif::layout::kSpotSources, nil},
@@ -36,15 +36,10 @@ static void openSectionPanel(SectionPanel &p) {
     ensureSettings();
     const panels::Spec &spec = *panels::find(p.id);
     if (!p.window) {
-        ADIFDockWindow *w = [[ADIFDockWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 460)
-                                                              styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                                                        NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
-                                                                backing:NSBackingStoreBuffered
-                                                                  defer:YES];
-        w.dockItem = spec.item;
-        w.title = T(spec.title);
-        w.identifier = [@"settings.panel." stringByAppendingString:@(spec.id)];
-        w.releasedWhenClosed = NO;
+        ADIFHostWindow *w = windowing::makeHost(spec.id, windowing::HostKind::Window, NSMakeRect(0, 0, 400, 460),
+                                                NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                    NSWindowStyleMaskMiniaturizable,
+                                                T(spec.title), [@"settings.panel." stringByAppendingString:@(spec.id)]);
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
         NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
