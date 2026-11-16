@@ -7,7 +7,7 @@
 
 #import "Tools/EnrichPanel.h"
 #import "Services/Lookup.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "Tools/QsoFieldsPanel.h"
 #import "Editor/RecordPanel.h"
 #import "Settings/SettingsPanel.h"
@@ -180,7 +180,7 @@ struct PluginState {
     ADIFSettingsPanel *settings = nil;
 
     // New QSO window
-    ADIFNewQsoPanel *qso = nil;
+    ADIFQsoPanel *qso = nil;
     ADIFQsoFieldsPanel *qsoFieldsPanel = nil;
     std::vector<adif::QsoField> qsoFields;  // the rows, with which ones carry over
     std::string qsoMode;                    // MODE at the last check, to follow mode changes

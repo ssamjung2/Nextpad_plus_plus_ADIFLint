@@ -10,7 +10,7 @@
 // the files split from it share through PluginState.h (the editor glue in
 // Editor/, New QSO in Panels/Qso/, Operating Aids in Panels/Aids/, the Settings
 // window in Settings/, Enrich Log in Tools/, the host helpers and PluginHost.h
-// in Foundation/PluginHost.mm). RecordPanel.mm, NewQsoPanel.mm, EnrichPanel.mm
+// in Foundation/PluginHost.mm). RecordPanel.mm, QsoPanel.mm, EnrichPanel.mm
 // and SettingsPanel.mm are the AppKit views, Lookup.mm does the network and
 // Keychain work, and LogTools.mm runs the log tools through PluginHost.h.
 //
@@ -51,7 +51,7 @@
 #import "Panels/Map/MapDetail.h"
 #import "Panels/SyncActivity/Monitor.h"
 #import "Foundation/Network.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
@@ -64,7 +64,7 @@
 #import "Services/Sync.h"
 #import "Foundation/Strings.h"
 #import "Tools/Uploads.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "adif_spec.h"
 
@@ -156,7 +156,7 @@ static std::string menuSectionName(NSString *identifier) {
 // the menu from the names it was given at start and has no message to rename one, so they are
 // found in the app's menus: in the ADIF Lint menu and its submenus, by the names they have now.
 static void retitleMenus() {
-    workspace::retitleMenu();
+    console::retitleMenu();
     std::function<void(NSMenu *, bool)> walk = [&](NSMenu *menu, bool ours) {
         for (NSMenuItem *item in menu.itemArray) {
             if (ours)
@@ -253,7 +253,7 @@ static void installPluginMenuStructure() {
     commands[kCmdNewQso].hidden = YES;
     if (@available(macOS 13.0, *)) commands[kCmdNewQso].allowsKeyEquivalentWhenHidden = YES;
     add(kCmdNewQso);
-    [pluginMenu addItem:workspace::optionsMenuItem()];
+    [pluginMenu addItem:console::optionsMenuItem()];
     [pluginMenu addItem:panels::menuItem()];  // Show or Hide each panel
 
     // Seeing what is out there: the log on the Map, who is on the air now, and the spots to hunt.
@@ -385,7 +385,7 @@ void refreshMapDetail() {
     if (!g.settings) return;
     std::array<double, 4> box{};
     NSMutableArray *choices = [NSMutableArray array], *levels = [NSMutableArray array], *have = [NSMutableArray array];
-    for (const mapdetail::Choice &c : mapdetail::choices(worldmap::shownArea(&box))) [choices addObject:@[ @(c.id.c_str()), @(c.name.c_str()) ]];
+    for (const mapdetail::Choice &c : mapdetail::choices(map::shownArea(&box))) [choices addObject:@[ @(c.id.c_str()), @(c.name.c_str()) ]];
     for (const mapdetail::Level &l : mapdetail::levels())
         [levels addObject:@[ @(l.zoom), @(tr(l.title).c_str()), @(tr(l.word).c_str()), @(tr(l.what).c_str()) ]];
     for (const mapdetail::Region &r : mapdetail::regions()) {
@@ -398,12 +398,12 @@ void refreshMapDetail() {
     [g.settings setMapDetailChoices:choices levels:levels installed:have];
 }
 static void cmdStartLogging() {
-    if (workspace::openLogging()) worldmap::showForLogging();
+    if (console::openLogging()) map::showForLogging();
 }
 
 // Start Contest...: as Start Activation, the logging layout first, then the contest's setup.
 static void cmdStartContest() {
-    workspace::openContest();
+    console::openContest();
     contest::cmdContest();
 }
 
@@ -516,7 +516,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdLogTable, "Log Table...", logtools::cmdLogTable);
     setItem(kCmdSummary, "Log Summary...", logtools::cmdSummary);
     setItem(kCmdWorkedBefore, "Worked Before...", logtools::cmdWorkedBefore);
-    setItem(kCmdMap, "Map & Explorer...", worldmap::cmdMap);
+    setItem(kCmdMap, "Map & Explorer...", map::cmdMap);
     setItem(kCmdTracker, "Activation Tracker...", logtools::cmdActivationTracker);
     setItem(kSepIntegrations, "", nullptr);
     setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdQslSync);
@@ -530,7 +530,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdNight, "Night Mode", cmdToggleNight, ADIFNightMode());
     setItem(kSepHelp, "", nullptr);
     setItem(kCmdAbout, "About ADIF Lint...", cmdAbout);
-    setItem(kCmdLiveMap, "Live Map...", worldmap::cmdLiveMap);
+    setItem(kCmdLiveMap, "Live Map...", map::cmdLiveMap);
     setItem(kCmdStartContest, "Start Contest...", cmdStartContest);
     setItem(kCmdAwards, "Awards...", awards::cmdAwards);
     setItem(kCmdOpenLog, "Open Log...", cmdOpenLog);
@@ -576,7 +576,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 static id detailObserver;
                 if (!detailObserver)
                     detailObserver = ui::observe(ADIFMapDetailChangedNotification, nil, nil, ^(NSNotification *) {
-                        worldmap::detailChanged();
+                        map::detailChanged();
                         refreshMapDetail();
                     });
                 static id offlineObserver;
@@ -595,7 +595,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     if (qsoVisible()) scheduleQsoCheck();
                 });
                 logtools::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
-                worldmap::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
+                map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
                 if (g.panelWanted) showPanel(true);
                 schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ monitor::startIfWanted(); });

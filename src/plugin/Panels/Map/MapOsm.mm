@@ -17,7 +17,7 @@
 #include <map>
 #include <tuple>
 
-using namespace mapkit;
+using namespace mapview;
 namespace pm = adif::pmtiles;
 
 namespace {

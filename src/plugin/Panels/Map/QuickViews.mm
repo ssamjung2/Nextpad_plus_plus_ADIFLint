@@ -14,7 +14,7 @@
 
 using namespace adifhost;
 
-using namespace mapkit;
+using namespace mapview;
 
 @implementation ADIFQuickViews
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t {
@@ -76,7 +76,7 @@ using namespace mapkit;
 }
 @end
 
-namespace worldmap {
+namespace map {
 
 // ── Quick Views ──
 
@@ -119,8 +119,8 @@ bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool wat
         case 2: return !sp.heardMe && st.need == adif::SpotNeed::NewDxcc;
         case 3: return !sp.heardMe && st.need == adif::SpotNeed::NewBand;
         case 4: return !sp.heardMe && st.need == adif::SpotNeed::NewMode;
-        case 5: return mapkit::potaSpot(sp) && st.newPark;
-        case 6: return mapkit::potaSpot(sp);
+        case 5: return mapview::potaSpot(sp) && st.newPark;
+        case 6: return mapview::potaSpot(sp);
         case kWatchView: return watched;
         case 8: return !sp.heardMe && (st.need == adif::SpotNeed::Worked || st.need == adif::SpotNeed::Confirmed);
         default: return true;
@@ -392,4 +392,4 @@ void chooseQuickView(NSInteger row) {
     mw.applyingView = false;
 }
 
-}  // namespace worldmap
+}  // namespace map

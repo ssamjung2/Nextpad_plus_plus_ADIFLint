@@ -35,10 +35,10 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
         completionHandler:done];
 }
 
-@interface ADIFAccordionHeader () <NSDraggingSource, NSMenuItemValidation>
+@interface ADIFCardHeader () <NSDraggingSource, NSMenuItemValidation>
 @end
 
-@implementation ADIFAccordionHeader {
+@implementation ADIFCardHeader {
     NSInteger _level;
     NSString *_spoken;
     NSImageView *_chevron, *_icon, *_grip;
@@ -376,7 +376,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
     NSArray<NSString *> *names = @[ T(@"Move Up"), T(@"Move Down"), T(@"Move to Top"), T(@"Move to Bottom") ];
     const ADIFCardMove moves[] = { ADIFCardMoveUp, ADIFCardMoveDown, ADIFCardMoveToTop, ADIFCardMoveToBottom };
-    __weak ADIFAccordionHeader *weak = self;
+    __weak ADIFCardHeader *weak = self;
     for (NSUInteger i = 0; i < names.count; i++) {
         ADIFCardMove move = moves[i];
         if (![column canMoveCard:card by:move]) continue;
@@ -443,7 +443,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (!(self = [super initWithFrame:NSZeroRect])) return nil;
     _level = level;
     self.identifier = ident;
-    _header = [[ADIFAccordionHeader alloc] initWithTitle:title symbol:symbol level:level];
+    _header = [[ADIFCardHeader alloc] initWithTitle:title symbol:symbol level:level];
     _header.identifier = [ident stringByAppendingString:@".header"];
     _body = body;
     __weak ADIFCard *weak = self;
@@ -578,9 +578,6 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     self.needsDisplay = YES;
 }
 
-@end
-
-@implementation ADIFAccordion
 @end
 
 @implementation ADIFSettingsCard

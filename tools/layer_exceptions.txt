@@ -36,22 +36,22 @@ Services/Station.mm -> Tools/ToolWindow.h
 Windowing/Panels.mm -> Panels/Clocks/Clocks.h
 Windowing/Panels.mm -> Panels/Map/Map.h
 Windowing/Panels.mm -> Tools/LogTools.h
-Windowing/Workspace.mm -> Panels/Map/Map.h
-Windowing/Workspace.mm -> Panels/QsoDetails/QsoDetailsView.h
-Windowing/Workspace.mm -> Panels/StaticMap/StaticMapInternal.h
-Windowing/Workspace.mm -> Panels/StaticMap/StaticMapView.h
+Windowing/Console.mm -> Panels/Map/Map.h
+Windowing/Console.mm -> Panels/QsoDetails/QsoDetailsView.h
+Windowing/Console.mm -> Panels/StaticMap/StaticMapInternal.h
+Windowing/Console.mm -> Panels/StaticMap/StaticMapView.h
 
 # H6, H8: services with windows or UI of their own (Station's Start Activation, LogSpot, Shortcuts).
-Foundation/PluginHost.mm -> Panels/Qso/NewQsoPanel.h
+Foundation/PluginHost.mm -> Panels/Qso/QsoPanel.h
 Foundation/PluginHost.mm -> Settings/SettingsPanel.h
 Foundation/PluginHost.mm -> Windowing/Panels.h
-Foundation/PluginHost.mm -> Windowing/Workspace.h
+Foundation/PluginHost.mm -> Windowing/Console.h
 Services/Lookup.mm -> Tools/Uploads.h
 Services/Station.mm -> Tools/CheckLog.h
 Services/Station.mm -> Tools/LogTools.h
 Services/Station.mm -> UI/Controls.h
 Services/Station.mm -> UI/Theme.h
-Services/Station.mm -> Windowing/Workspace.h
+Services/Station.mm -> Windowing/Console.h
 
 # H8: content reaching other content directly. Each goes through panels::, a command, a notification or a model in Services.
 Editor/Lint.mm -> Panels/Map/Map.h
@@ -63,9 +63,9 @@ Editor/Lint.mm -> Tools/Labels.h
 Editor/Lint.mm -> Tools/LogTools.h
 Editor/Lint.mm -> Tools/Uploads.h
 Editor/RecordPanelGlue.mm -> Settings/SettingsPanel.h
-Panels/Aids/Aids.mm -> Panels/Qso/NewQsoPanel.h
+Panels/Aids/Aids.mm -> Panels/Qso/QsoPanel.h
 Panels/Aids/AidsPanel.mm -> Panels/Map/Map.h
-Panels/Aids/AidsPanel.mm -> Panels/Qso/NewQsoPanel.h
+Panels/Aids/AidsPanel.mm -> Panels/Qso/QsoPanel.h
 Panels/Aids/AidsPanel.mm -> Tools/Contest.h
 Panels/Aids/AidsPanel.mm -> Tools/Scripts.h
 Panels/LogTable/LogTable.mm -> Tools/LogTools.h

@@ -13,7 +13,7 @@
 #import "Services/Spots.h"
 #import "Tools/Uploads.h"
 #import "Foundation/Strings.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "UI/Controls.h"
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
@@ -27,7 +27,7 @@
 
 using namespace adifhost;
 
-using namespace mapkit;
+using namespace mapview;
 
 // A filter's popup that names what it filters while it filters ("Band: 20m"; "All bands" as it is).
 @interface ADIFPrefixPopUpCell : NSPopUpButtonCell
@@ -66,7 +66,7 @@ using namespace mapkit;
 }
 @end
 
-namespace worldmap {
+namespace map {
 
 struct MapRegion {
     NSString *name;
@@ -112,8 +112,8 @@ void cmdMap() {
         // A sub-card of the Layers section: an outlined card in the card, its header opening and closing it (remembered).
         mw.layerGroupCards = [NSMutableDictionary dictionary];
         mw.layerMenus = [NSMutableArray array];
-        auto subCard = [&](NSString *name, NSString *title, NSString *symbol, NSView *body) -> ADIFAccordion * {
-            ADIFAccordion *card = [[ADIFAccordion alloc] initWithIdentifier:[@"map.layergroup." stringByAppendingString:name] title:title symbol:symbol body:body level:2];
+        auto subCard = [&](NSString *name, NSString *title, NSString *symbol, NSView *body) -> ADIFCard * {
+            ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.layergroup." stringByAppendingString:name] title:title symbol:symbol body:body level:2];
             card.onToggle = ^(BOOL open) { setLayerGroupOpen(name, open); };
             mw.layerGroupCards[name] = card;
             return card;
@@ -1086,7 +1086,7 @@ void cmdMap() {
         for (const std::string &n : splitSetting("mapSectionsClosed", ',')) closedSections.insert(n);
         for (const std::string &n : splitSetting("mapSectionsOpen", ',')) openedSections.insert(n);
         auto section = [&](NSString *name, NSString *title, NSString *symbol, NSView *body) -> NSView * {
-            ADIFAccordion *card = [[ADIFAccordion alloc] initWithIdentifier:[@"map.group." stringByAppendingString:name] title:title symbol:symbol body:body level:0];
+            ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.group." stringByAppendingString:name] title:title symbol:symbol body:body level:0];
             card.header.identifier = [@"map.section." stringByAppendingString:name];
             mw.sections[name] = body, mw.sectionCards[name] = card;
             card.open = closedAtFirst(name) ? openedSections.count(ADIFStd(name)) > 0 : !closedSections.count(ADIFStd(name));
@@ -1290,7 +1290,7 @@ void cmdMap() {
         // names, comma-separated; nothing saved while it is the order they came in). The cards
         // keep the width of the column less its margins.
         auto cardColumn = [](NSArray<NSView *> *cards, const char *key) {
-            ADIFCardColumn *column = [ADIFCardColumn columnWithCards:(NSArray<ADIFAccordion *> *)cards spacing:8];
+            ADIFCardColumn *column = [ADIFCardColumn columnWithCards:(NSArray<ADIFCard *> *)cards spacing:8];
             column.edgeInsets = NSEdgeInsetsMake(10, 8, 16, 8);
             for (NSView *v in cards) [v.widthAnchor constraintEqualToAnchor:column.widthAnchor constant:-16].active = YES;
             NSString *prefix = @"map.group.";
@@ -1451,7 +1451,7 @@ void cmdMap() {
         mw.detailsText.selectable = YES;
         mw.detailsText.identifier = @"map.details";
         mw.detailsBody = mw.detailsText;
-        ADIFAccordion *detailsSection = [[ADIFAccordion alloc] initWithIdentifier:@"map.details.section" title:N(@"Details") symbol:nil body:mw.detailsText level:1];
+        ADIFCard *detailsSection = [[ADIFCard alloc] initWithIdentifier:@"map.details.section" title:N(@"Details") symbol:nil body:mw.detailsText level:1];
         detailsSection.header.identifier = @"map.details.toggle";
         detailsSection.hidden = YES;
         detailsSection.open = flag("mapDetailsOpen", false);
@@ -1475,7 +1475,7 @@ void cmdMap() {
         allSpots.contentTintColor = NSColor.linkColor;
         allSpots.identifier = @"map.recent.all";
         mw.recentHost = [[NSView alloc] initWithFrame:NSZeroRect];
-        ADIFAccordion *recentSection = [[ADIFAccordion alloc] initWithIdentifier:@"map.recent.section" title:N(@"Recent spots") symbol:nil body:mw.recentHost level:1];
+        ADIFCard *recentSection = [[ADIFCard alloc] initWithIdentifier:@"map.recent.section" title:N(@"Recent spots") symbol:nil body:mw.recentHost level:1];
         recentSection.header.identifier = @"map.recent.toggle";
         [recentSection.header addAccessory:allSpots];
         recentSection.hidden = YES;
@@ -1492,7 +1492,7 @@ void cmdMap() {
         bandBody.identifier = @"map.bands.body";
         [mw.bandLine.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
         [mw.bandHost.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
-        ADIFAccordion *bandSection = [[ADIFAccordion alloc] initWithIdentifier:@"map.bands.section" title:N(@"Band conditions") symbol:nil body:bandBody level:1];
+        ADIFCard *bandSection = [[ADIFCard alloc] initWithIdentifier:@"map.bands.section" title:N(@"Band conditions") symbol:nil body:bandBody level:1];
         bandSection.header.identifier = @"map.bands.toggle";
         mw.bandCaption = bandSection.header.titleField;
         mw.bandCaption.identifier = @"map.bands.caption";
@@ -1525,7 +1525,7 @@ void cmdMap() {
         NSView *chosenCard = section(@"selected", N(@"Selected"), @"scope", chosenBody);
         [mw.sectionCards[@"selected"].header addAccessory:closeChosen];
         NSView *situationCard = section(@"situation", N(@"Situation"), @"chart.bar", situationBody);
-        ADIFAccordion *awardsCard = (ADIFAccordion *)section(@"awards", N(@"Awards"), @"rosette", mw.awardsHost);
+        ADIFCard *awardsCard = (ADIFCard *)section(@"awards", N(@"Awards"), @"rosette", mw.awardsHost);
         awardsCard.header.identifier = @"map.awards.toggle";
         awardsCard.hidden = YES;
         awardsCard.open = !flag("mapAwardsClosed", false);
@@ -1738,4 +1738,4 @@ void cmdMap() {
     updatePropagation();
 }
 
-}  // namespace worldmap
+}  // namespace map

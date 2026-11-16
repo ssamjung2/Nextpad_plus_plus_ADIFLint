@@ -55,7 +55,7 @@ struct ADIFAidRow {
 @property(nonatomic, strong) NSColor *tint;
 @end
 
-@interface ADIFNewQsoPanel : NSObject <NSWindowDelegate, NSTextFieldDelegate, NSComboBoxDelegate>
+@interface ADIFQsoPanel : NSObject <NSWindowDelegate, NSTextFieldDelegate, NSComboBoxDelegate>
 
 @property(nonatomic, readonly) NSWindow *window;  // a normal window (docks in the Operating Console)
 @property(nonatomic, copy) void (^onChange)(void);  // any value edited

@@ -234,8 +234,8 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm
         src/plugin/Panels/Qso/NewQso.mm
-        src/plugin/Panels/Qso/NewQsoPanel.mm
         src/plugin/Panels/Qso/QsoLookup.mm
+        src/plugin/Panels/Qso/QsoPanel.mm
         src/plugin/Panels/QsoDetails/QsoDetailsView.mm
         src/plugin/Panels/Spots/ActivationsSpots.mm
         src/plugin/Panels/StaticMap/StaticMapView.mm
@@ -313,8 +313,8 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/Presenting.mm
         src/plugin/UI/Theme.mm
         src/plugin/UI/WrapRow.mm
+        src/plugin/Windowing/Console.mm
         src/plugin/Windowing/Panels.mm
-        src/plugin/Windowing/Workspace.mm
     )
     target_include_directories(ADIFLint PRIVATE
         src/plugin  # its headers by name from any folder under it (WINDOWING_ARCHITECTURE.md, section 10.4)

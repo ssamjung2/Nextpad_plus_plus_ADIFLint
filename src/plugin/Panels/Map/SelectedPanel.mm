@@ -29,9 +29,9 @@
 
 using namespace adifhost;
 
-using namespace mapkit;
+using namespace mapview;
 
-namespace worldmap {
+namespace map {
 
 // The contact panel's second line: the band slots of a DXCC entity (green confirmed, orange
 // worked, grey not yet), its mode groups the same way, and your QSOs with the call.
@@ -338,7 +338,7 @@ void showChosenFacts(const ADIFMapHit &h) {
                 if (!sp.refs.empty()) {
                     details += "# " + tr("References") + "\n";
                     for (const std::string &ref : sp.refs) {
-                        const adif::PotaPark *p = mapkit::potaSpot(sp) ? ADIFPotaParks().find(ref) : nullptr;
+                        const adif::PotaPark *p = mapview::potaSpot(sp) ? ADIFPotaParks().find(ref) : nullptr;
                         details += ref + (p ? "  " + p->name + (p->location.empty() ? "" : " (" + p->location + ")") : "") + "\n";
                     }
                 }
@@ -1194,4 +1194,4 @@ void showSituation() {
     fillAwards();
 }
 
-}  // namespace worldmap
+}  // namespace map

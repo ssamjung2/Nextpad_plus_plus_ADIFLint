@@ -9,5 +9,5 @@
 // places it, else in its country (roughly); your station
 // at MY_LAT and MY_LON, else MY_GRIDSQUARE (a station profile's, a park's), else Your Station's grid.
 // The map shows both.
-@interface ADIFContactMapView : NSView
+@interface ADIFStaticMapView : NSView
 @end

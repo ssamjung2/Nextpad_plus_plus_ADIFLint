@@ -87,7 +87,7 @@ bool area(const std::string &choice, Area *out) {
     };
     if (choice == "view") {
         std::array<double, 4> b{};
-        if (!worldmap::shownArea(&b)) return false;
+        if (!map::shownArea(&b)) return false;
         char name[64];
         snprintf(name, sizeof name, "Map area %.2f%c %.2f%c", std::fabs((b[1] + b[3]) / 2), (b[1] + b[3]) >= 0 ? 'N' : 'S',
                  std::fabs((b[0] + b[2]) / 2), (b[0] + b[2]) >= 0 ? 'E' : 'W');

@@ -25,7 +25,7 @@
 #include <tuple>
 
 using namespace adifhost;
-using namespace mapkit;
+using namespace mapview;
 
 namespace {
 
@@ -1102,7 +1102,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // ── POTA ──
 
 // A conifer, as on POTA's own map: three tiers over a trunk, h tall, its middle at c.
-NSBezierPath *mapkit::ADIFTreePath(NSPoint c, double h) {
+NSBezierPath *mapview::ADIFTreePath(NSPoint c, double h) {
     NSBezierPath *t = [NSBezierPath bezierPath];
     auto tier = [&](double base, double top, double half) {
         [t moveToPoint:NSMakePoint(c.x - half * h, c.y + base * h)];
@@ -1117,7 +1117,7 @@ NSBezierPath *mapkit::ADIFTreePath(NSPoint c, double h) {
     return t;
 }
 
-bool mapkit::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
+bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 - (NSBezierPath *)treeAt:(NSPoint)c size:(double)h {
     return ADIFTreePath(c, h);

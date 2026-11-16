@@ -7,7 +7,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 NSBitmapImageRep *mapImage();
 
@@ -65,4 +65,4 @@ NSBitmapImageRep *mapImage() {
     return rep;
 }
 
-}  // namespace worldmap
+}  // namespace map

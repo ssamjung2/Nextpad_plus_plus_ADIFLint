@@ -10,7 +10,7 @@
 #import "Tools/ToolWindow.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_capture.h"

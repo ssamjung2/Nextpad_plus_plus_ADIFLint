@@ -9,7 +9,7 @@
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "Tools/LogToolsInternal.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
 #include "adif_enrich.h"

@@ -4,7 +4,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
 #import "UI/Theme.h"

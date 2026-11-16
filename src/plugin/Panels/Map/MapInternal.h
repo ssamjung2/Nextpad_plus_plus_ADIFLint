@@ -5,7 +5,7 @@
 #import "Services/Lookup.h"
 #import "Panels/Map/MapView.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #include "adif_styles.h"
@@ -81,7 +81,7 @@ struct ADIFQuickRow {
 @property(nonatomic, copy) NSArray<NSString *> *candidates;
 @end
 
-namespace worldmap {
+namespace map {
 
 // What the list under the map lists.
 enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
@@ -134,10 +134,10 @@ struct MapWindowState {
     NSMutableArray<NSButton *> *panelButtons = nil;  // the toolbar's: New QSO, the Log Table, Spots, Contact Map, QSO Details (kPanels)
     bool focusRestore[3] = {};      // the panes Focus Map hid, to show again
     NSMutableDictionary<NSString *, NSView *> *sections = nil;  // a section's body, by its name
-    NSMutableDictionary<NSString *, ADIFAccordion *> *sectionCards = nil;
+    NSMutableDictionary<NSString *, ADIFCard *> *sectionCards = nil;
     // The Layers section's groups (areas, programs, places, contacts, sun), each closed on its
     // own: its grid rows or views, and its triangle.
-    NSMutableDictionary<NSString *, ADIFAccordion *> *layerGroupCards = nil;  // the Layers sub-cards
+    NSMutableDictionary<NSString *, ADIFCard *> *layerGroupCards = nil;  // the Layers sub-cards
     NSButton *otherBox = nil;              // Other programs' row: any of them shown
     NSMutableArray<NSMenu *> *layerMenus = nil;  // each layer name's own (right-click)
     NSSegmentedControl *paletteBar = nil;  // the Map section's palettes, one click each
@@ -477,4 +477,4 @@ void chooseSpot(const std::string &call, const std::string &band);
 // Search.mm
 void findTyped();
 
-}  // namespace worldmap
+}  // namespace map

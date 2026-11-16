@@ -1,4 +1,4 @@
-// What a window that docks in the Operating Console answers to (ADIF_DOCKABLE_WINDOW, Workspace.h).
+// What a window that docks in the Operating Console answers to (ADIF_DOCKABLE_WINDOW, Console.h).
 #pragma once
 
 #import <Cocoa/Cocoa.h>

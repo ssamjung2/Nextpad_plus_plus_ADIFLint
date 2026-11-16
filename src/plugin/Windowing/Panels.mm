@@ -7,7 +7,7 @@
 #import "Tools/LogTools.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/PluginHost.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #include "adif_layout.h"
 
 #include <iterator>
@@ -24,11 +24,11 @@ void closeLogTable() {
 void closeSpots() {
     if (logtools::spotsShown()) logtools::toggleSpots();
 }
-void closeContactMap() {
-    if (workspace::contactMapShown()) workspace::toggleContactMap();
+void closeStaticMap() {
+    if (console::staticMapShown()) console::toggleStaticMap();
 }
 void closeQsoDetails() {
-    if (workspace::qsoDetailsShown()) workspace::toggleQsoDetails();
+    if (console::qsoDetailsShown()) console::toggleQsoDetails();
 }
 
 }  // namespace
@@ -76,19 +76,19 @@ const std::vector<Spec> &all() {
         // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
-         kDockMap, {720, 460}, {720, 600}, worldmap::mapShown, worldmap::cmdMap, worldmap::closeMap, nil},
+         kDockMap, {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
          N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
          kDockSpots, {400, 220}, NSZeroSize, logtools::spotsShown, logtools::cmdPotaSpots, closeSpots, nil},
         {adif::layout::kContactMap, N(@"Static Map"), @"mappin.and.ellipse",
          N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true,
-         kDockContactMap, {240, 200}, NSZeroSize, workspace::contactMapShown, workspace::openContactMap, closeContactMap, nil},
+         kDockStaticMap, {240, 200}, NSZeroSize, console::staticMapShown, console::openStaticMap, closeStaticMap, nil},
         {adif::layout::kQsoDetails, N(@"QSO Details"), @"person.text.rectangle",
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
          @"map.qsodetails", true,
-         kDockQsoInfo, {320, 200}, NSZeroSize, workspace::qsoDetailsShown, adifhost::openQsoDetails, closeQsoDetails, nil},
+         kDockQsoDetails, {320, 200}, NSZeroSize, console::qsoDetailsShown, adifhost::openQsoDetails, closeQsoDetails, nil},
         {adif::layout::kMapStyle, N(@"Map Appearance"), @"paintpalette", nil, nil, false,  // the Interactive Map's own button opens it
-         kDockMapStyle, {300, 260}, NSZeroSize, worldmap::mapStyleShown, worldmap::openMapStyle, worldmap::closeMapStyle, nil},
+         kDockMapStyle, {300, 260}, NSZeroSize, map::mapStyleShown, map::openMapStyle, map::closeMapStyle, nil},
         {adif::layout::kAids, N(@"Operating Aids"), @"text.bubble",
          N(@"Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)"),
          @"map.aids", true,
@@ -105,7 +105,7 @@ const std::vector<Spec> &all() {
         {adif::layout::kStation, N(@"Your Station"), @"house", nil, nil, false,
          kDockStation, {320, 220}, NSZeroSize, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station"},
     };
-    static_assert(std::size(table) == size_t(kDockCount - 1), "an entry for each dock item (Workspace.h)");
+    static_assert(std::size(table) == size_t(kDockCount - 1), "an entry for each dock item (Console.h)");
     static const std::vector<Spec> specs(std::begin(table), std::end(table));
     return specs;
 }

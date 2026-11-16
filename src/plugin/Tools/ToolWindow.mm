@@ -2,7 +2,7 @@
 #import "Tools/ToolWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "UI/WrapRow.h"
 
 #import "Foundation/L10n.h"

@@ -21,7 +21,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── Home: your station in the middle, or the view you set as Home (mapHomeView: lon, lat, zoom) ──
 
@@ -322,4 +322,4 @@ void fillDxccPotaBars() {
         if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
 }
 
-}  // namespace worldmap
+}  // namespace map

@@ -1,5 +1,5 @@
-// The Operating Console: see Workspace.h.
-#import "Windowing/Workspace.h"
+// The Operating Console: see Console.h.
+#import "Windowing/Console.h"
 
 #import "Foundation/L10n.h"
 #import "Panels/Map/Map.h"
@@ -118,7 +118,7 @@ NSSize contentMinimum(int item) { return itemMinimum(item); }
 
 // ── A frame: its header (title, what it shows, close) over the item's content ──
 
-@interface ADIFDockFrame : NSView <NSMenuDelegate>
+@interface ADIFConsoleFrame : NSView <NSMenuDelegate>
 @property(nonatomic) int index;                              // its stack's place among the console's (left to right, top to bottom)
 @property(nonatomic, readonly) int item;                     // the panel in front
 @property(nonatomic, readonly) NSArray<NSNumber *> *items;   // its panels, as tabs
@@ -145,11 +145,11 @@ NSSize contentMinimum(int item) { return itemMinimum(item); }
 // 3 bottom.
 static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.frame";
 
-@interface ADIFDockHeader : NSView <NSDraggingSource>
+@interface ADIFConsoleHeader : NSView <NSDraggingSource>
 @property(nonatomic) int index;
 @end
 
-@implementation ADIFDockHeader {
+@implementation ADIFConsoleHeader {
     NSPoint _down;
 }
 - (void)mouseDown:(NSEvent *)event {
@@ -176,25 +176,25 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 @end
 
-@interface ADIFDockBody : NSView
+@interface ADIFConsoleBody : NSView
 @end
-@implementation ADIFDockBody
+@implementation ADIFConsoleBody
 - (BOOL)isFlipped { return YES; }
 @end
-@interface ADIFDockClip : NSClipView
+@interface ADIFConsoleClip : NSClipView
 @end
-@implementation ADIFDockClip
+@implementation ADIFConsoleClip
 - (BOOL)isFlipped { return YES; }
 @end
 
-@implementation ADIFDockFrame {
+@implementation ADIFConsoleFrame {
     NSTextField *_title;
     NSPopUpButton *_choice;
     NSSegmentedControl *_tabs;
     NSButton *_close;
     NSPopUpButton *_more;  // the frame's actions: Add Tab, Move to Its Own Frame, Close
     NSScrollView *_scroll;
-    ADIFDockHeader *_header;
+    ADIFConsoleHeader *_header;
     NSView *_body;  // the scroll view's document: as big as the frame, or the content's least size when that is more
     NSView *_content;
     NSArray<NSLayoutConstraint *> *_least;  // the content's least width and height while it is here (on the content view itself)
@@ -207,7 +207,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (!(self = [super initWithFrame:frame])) return nil;
     _item = kDockNone;
     _items = @[];
-    ADIFDockHeader *header = [[ADIFDockHeader alloc] initWithFrame:NSZeroRect];
+    ADIFConsoleHeader *header = [[ADIFConsoleHeader alloc] initWithFrame:NSZeroRect];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
                         @"edges to put it beside that frame there");
@@ -292,8 +292,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _scroll.autohidesScrollers = YES;
     _scroll.borderType = NSNoBorder;
     _scroll.drawsBackground = NO;
-    _scroll.contentView = [[ADIFDockClip alloc] initWithFrame:NSZeroRect];
-    _body = [[ADIFDockBody alloc] initWithFrame:NSZeroRect];
+    _scroll.contentView = [[ADIFConsoleClip alloc] initWithFrame:NSZeroRect];
+    _body = [[ADIFConsoleBody alloc] initWithFrame:NSZeroRect];
     _body.translatesAutoresizingMaskIntoConstraints = NO;
     _scroll.documentView = _body;
     NSClipView *clip = _scroll.contentView;
@@ -575,20 +575,20 @@ ADIF_DOCKABLE_WINDOW
 ADIF_DOCKABLE_WINDOW
 @end
 
-namespace workspace {
+namespace console {
 std::vector<std::pair<std::string, std::string>> gQsoFields;
 std::string gLookupGrid, gLookupGridCall;  // the lookup's grid square for a call (setLookupGrid)
-}  // namespace workspace
+}  // namespace console
 
 namespace {
-ADIFDockPanel *gContactMapWindow;
-ADIFDockPanel *gQsoInfoWindow;
-workspace::QsoDetails gQsoDetails;  // what QSO Details shows, kept for when it opens
+ADIFDockPanel *gStaticMapWindow;
+ADIFDockPanel *gQsoDetailsWindow;
+console::QsoDetails gQsoDetails;  // what QSO Details shows, kept for when it opens
 }  // namespace
 
 namespace {
 void openAuxWindow(int item) {
-    ADIFDockPanel *window = item == kDockContactMap ? gContactMapWindow : gQsoInfoWindow;
+    ADIFDockPanel *window = item == kDockStaticMap ? gStaticMapWindow : gQsoDetailsWindow;
     if (!window) {
         window = [[ADIFDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 360, 250)
                                                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
@@ -596,15 +596,15 @@ void openAuxWindow(int item) {
         window.releasedWhenClosed = NO;
         window.contentMinSize = NSMakeSize(240, 160);
         window.dockItem = item;
-        window.title = item == kDockContactMap ? T(@"Static Map") : T(@"QSO Details");
-        window.contentView = item == kDockContactMap ? [[ADIFContactMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)]
+        window.title = item == kDockStaticMap ? T(@"Static Map") : T(@"QSO Details");
+        window.contentView = item == kDockStaticMap ? [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)]
                                                      : [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
         ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
-        if (item == kDockContactMap) gContactMapWindow = window;
-        else gQsoInfoWindow = window;
+        if (item == kDockStaticMap) gStaticMapWindow = window;
+        else gQsoDetailsWindow = window;
     }
-    if (item == kDockQsoInfo) [(ADIFQsoDetailsView *)window.contentView show:gQsoDetails];
+    if (item == kDockQsoDetails) [(ADIFQsoDetailsView *)window.contentView show:gQsoDetails];
     else [window.contentView setNeedsDisplay:YES];
     [window makeKeyAndOrderFront:nil];
     ADIFPanelShownChanged();
@@ -613,18 +613,18 @@ void openAuxWindow(int item) {
 
 // ── The layout's window ──
 
-@interface ADIFWorkspaceWindow : NSWindow
+@interface ADIFConsoleWindow : NSWindow
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
 @end
 
-@implementation ADIFWorkspaceWindow
+@implementation ADIFConsoleWindow
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     if (self.keyEquivalent && self.keyEquivalent(event)) return YES;
     return [super performKeyEquivalent:event];
 }
 @end
 
-@interface ADIFWorkspace : NSObject <NSWindowDelegate, NSSplitViewDelegate, NSMenuDelegate>
+@interface ADIFConsole : NSObject <NSWindowDelegate, NSSplitViewDelegate, NSMenuDelegate>
 @property(nonatomic, readonly) BOOL active;
 @property(nonatomic, readonly) NSWindow *host;
 @property(nonatomic, copy) void (^onChange)(BOOL active);
@@ -655,8 +655,8 @@ void openAuxWindow(int item) {
 // from the console: then it goes back to its place there (kept in the arrangement). Each layout
 // keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as big
 // as their panels need.
-@implementation ADIFWorkspace {
-    ADIFWorkspaceWindow *_host;
+@implementation ADIFConsole {
+    ADIFConsoleWindow *_host;
     NSView *_treeHolder;
     NSTextField *_statusText, *_statusClock;
     NSTimer *_clock;
@@ -674,7 +674,7 @@ void openAuxWindow(int item) {
     BOOL _active, _batching, _closing, _sizing, _saveQueued;
     std::string _builtShape;  // the tree the frames were built for
     NSView *_root;            // the frames' tree
-    NSMutableArray<ADIFDockFrame *> *_frames;               // one per stack shown, in order
+    NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
     NSMutableDictionary<NSNumber *, NSValue *> *_window;   // by item (not retained: each is owned by its own module)
     NSMutableDictionary<NSNumber *, NSView *> *_content;   // the docked windows' content, while docked
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
@@ -683,8 +683,8 @@ void openAuxWindow(int item) {
 }
 
 + (instancetype)shared {
-    static ADIFWorkspace *ws;
-    if (!ws) ws = [[ADIFWorkspace alloc] init];
+    static ADIFConsole *ws;
+    if (!ws) ws = [[ADIFConsole alloc] init];
     return ws;
 }
 
@@ -824,18 +824,18 @@ void openAuxWindow(int item) {
 
 - (void)makeHost {
     if (_host) return;
-    _host = [[ADIFWorkspaceWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 800)
+    _host = [[ADIFConsoleWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 800)
                                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                                      backing:NSBackingStoreBuffered
                                                        defer:NO];
     _host.title = T(@"Operating Console");
-    _host.identifier = @"loggingLayout.window";
+    _host.identifier = @"console.window";
     _host.releasedWhenClosed = NO;
     _host.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     _host.autorecalculatesKeyViewLoop = YES;
     _host.delegate = self;
     theme::host(_host);  // the console themes its frames, once
-    __weak ADIFWorkspace *me = self;
+    __weak ADIFConsole *me = self;
     _host.keyEquivalent = ^BOOL(NSEvent *e) { return [me keyEquivalent:e]; };
     if (![_host setFrameUsingName:@"ADIFLoggingLayout"]) [_host setFrame:(_host.screen ?: NSScreen.mainScreen).visibleFrame display:NO];
     [_host setFrameAutosaveName:@"ADIFLoggingLayout"];
@@ -853,13 +853,13 @@ void openAuxWindow(int item) {
     _statusText.font = theme::small();
     _statusText.textColor = theme::faint();
     _statusText.lineBreakMode = NSLineBreakByTruncatingTail;
-    _statusText.identifier = @"loggingLayout.status";
+    _statusText.identifier = @"console.status";
     _statusText.translatesAutoresizingMaskIntoConstraints = NO;
     [_statusText setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _statusClock = [NSTextField labelWithString:@""];
     _statusClock.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
     _statusClock.textColor = theme::faint();
-    _statusClock.identifier = @"loggingLayout.clock";
+    _statusClock.identifier = @"console.clock";
     _statusClock.translatesAutoresizingMaskIntoConstraints = NO;
     [_statusClock setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     [_statusClock setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
@@ -931,7 +931,7 @@ void openAuxWindow(int item) {
     _layout = *a;
     if (!mine) _layout.panes = panes;
     _presetId = id;
-    if (mine) worldmap::applyPanes();
+    if (mine) map::applyPanes();
 }
 
 - (BOOL)openPreset:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
@@ -981,7 +981,7 @@ void openAuxWindow(int item) {
 - (void)startClock {
     [self tickClock];
     if (_clock) return;
-    __weak ADIFWorkspace *me = self;
+    __weak ADIFConsole *me = self;
     _clock = ui::every(1, self, ^(NSTimer *) { [me tickClock]; });
 }
 
@@ -1036,12 +1036,12 @@ void openAuxWindow(int item) {
         [self undock:item];
         if (shown && closed) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
     }
-    for (ADIFDockFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
+    for (ADIFConsoleFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
     [_frames removeAllObjects];
     [_root removeFromSuperview];
     _root = nil;
     _builtShape.clear();
-    worldmap::setListSuppressed(false);
+    map::setListSuppressed(false);
     _closing = NO;
 }
 
@@ -1109,7 +1109,7 @@ void openAuxWindow(int item) {
 }
 
 - (void)retitle:(NSWindow<ADIFDockable> *)w {
-    for (ADIFDockFrame *f in _frames)
+    for (ADIFConsoleFrame *f in _frames)
         if (f.item == w.dockItem && w.dockHost) [f showItems:f.items front:f.item title:w.title content:_content[@(w.dockItem)]];
 }
 
@@ -1246,7 +1246,7 @@ void openAuxWindow(int item) {
     _layout = next;
     _presetId = id;
     [self saveSettings];
-    if (panes) worldmap::applyPanes();
+    if (panes) map::applyPanes();
     if (!_active) return;
     _batching = YES;
     for (int item = 1; item < kDockCount; ++item) {
@@ -1418,17 +1418,17 @@ void openAuxWindow(int item) {
     NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:nil action:nil];
     save.keyEquivalent = @"\r";
     save.identifier = @"layouts.save";
-    __weak ADIFWorkspace *me = self;
+    __weak ADIFConsole *me = self;
     __weak NSWindow *weakSheet = sheet;
     auto retitle = [=] {  // Replace when the name is one of yours
-        ADIFWorkspace *ws = me;
+        ADIFConsole *ws = me;
         save.title = ws && layout::findNamed(ws->_mine, layout::cleanName(name.stringValue.UTF8String ?: "")) ? T(@"Replace") : T(@"Save");
     };
     retitle();
     id observer = ui::observe(NSControlTextDidChangeNotification, name, nil, ^(NSNotification *) { retitle(); });
     ADIFOnAction(cancel, ^{ [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseCancel]; });
     ADIFOnAction(save, ^{
-        ADIFWorkspace *ws = me;
+        ADIFConsole *ws = me;
         std::string clean = layout::cleanName(name.stringValue.UTF8String ?: "");
         if (!ws || clean.empty()) return NSBeep();
         [ws keepLayoutAs:clean];
@@ -1572,9 +1572,9 @@ void openAuxWindow(int item) {
     NSMenuItem *visible = [_optionsMenu addItemWithTitle:T(@"VISIBLE PANELS") action:nil keyEquivalent:@""];
     visible.identifier = @"org.nextpad.adiflint.layouts.visible";
     visible.enabled = NO;
-    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockContactMap, kDockQsoInfo, kDockMap, kDockMapStyle, kDockAids, kDockClocks,
+    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockStaticMap, kDockQsoDetails, kDockMap, kDockMapStyle, kDockAids, kDockClocks,
                      kDockSpotSources, kDockStation}) {
-        if (item == kDockLog || item == kDockSpots || item == kDockContactMap || item == kDockMap || item == kDockMapStyle || item == kDockClocks)
+        if (item == kDockLog || item == kDockSpots || item == kDockStaticMap || item == kDockMap || item == kDockMapStyle || item == kDockClocks)
             [_optionsMenu addItem:NSMenuItem.separatorItem];
         NSMenuItem *mi = [_optionsMenu addItemWithTitle:itemName(item) action:@selector(frameToggled:) keyEquivalent:@""];
         mi.target = self;
@@ -1594,8 +1594,8 @@ void openAuxWindow(int item) {
 
 - (void)retitleMenu {
     if (_host) _host.title = T(@"Operating Console");
-    if (gContactMapWindow) gContactMapWindow.title = T(@"Static Map");
-    if (gQsoInfoWindow) gQsoInfoWindow.title = T(@"QSO Details");
+    if (gStaticMapWindow) gStaticMapWindow.title = T(@"Static Map");
+    if (gQsoDetailsWindow) gQsoDetailsWindow.title = T(@"QSO Details");
     if (!_optionsMenuItem) return;
     _optionsMenuItem.title = T(@"Console Layout Options");
     _optionsMenu.title = _optionsMenuItem.title;
@@ -1628,7 +1628,7 @@ void openAuxWindow(int item) {
 // ── The frames' tree ──
 
 static NSSize minimumOf(NSView *v) {
-    if ([v isKindOfClass:ADIFDockFrame.class]) return [(ADIFDockFrame *)v leastSize];
+    if ([v isKindOfClass:ADIFConsoleFrame.class]) return [(ADIFConsoleFrame *)v leastSize];
     if (![v isKindOfClass:NSSplitView.class]) return NSZeroSize;
     NSSplitView *s = (NSSplitView *)v;
     NSSize m = NSZeroSize;
@@ -1648,13 +1648,13 @@ static double weightOf(NSView *v, bool width) {
     return std::max<CGFloat>(width ? m.width : m.height, 1);
 }
 
-- (ADIFDockFrame *)newFrame:(int)index {
-    __weak ADIFWorkspace *me = self;
-    ADIFDockFrame *f = [[ADIFDockFrame alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
+- (ADIFConsoleFrame *)newFrame:(int)index {
+    __weak ADIFConsole *me = self;
+    ADIFConsoleFrame *f = [[ADIFConsoleFrame alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
     f.index = index;
     f.onChoose = ^(int at, int item) { [me assign:item to:at]; };
     f.onClose = ^(int at) {
-        ADIFWorkspace *ws = me;
+        ADIFConsole *ws = me;
         [ws closeItem:[ws frontOf:at]];
     };
     f.onSwap = ^(int from, int to) { [me swap:from with:to]; };
@@ -1672,7 +1672,7 @@ static double weightOf(NSView *v, bool width) {
 // A node as views: a stack its frame; a row or column a split view (named by its path, for its shares).
 - (NSView *)buildNode:(const layout::Node &)n path:(NSString *)path {
     if (n.kind == layout::Node::Kind::Stack) {
-        ADIFDockFrame *f = [self newFrame:(int)_frames.count];
+        ADIFConsoleFrame *f = [self newFrame:(int)_frames.count];
         [_frames addObject:f];
         if (n.share > 0) [_shares setObject:@(n.share) forKey:f];
         return f;
@@ -1755,7 +1755,7 @@ static double weightOf(NSView *v, bool width) {
     std::string shape = shapeOf(shown.console);
     if (shape != _builtShape) {
         _builtShape = shape;
-        for (ADIFDockFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
+        for (ADIFConsoleFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
         [_frames removeAllObjects];
         [_root removeFromSuperview];
         _root = nil;
@@ -1804,7 +1804,7 @@ static double weightOf(NSView *v, bool width) {
         [_host.contentView layoutSubtreeIfNeeded];  // the panels in the frames moved, laid out too
     }
     // Keep the standalone Map's list in its normal state; the static contact map has no log list.
-    worldmap::setListSuppressed(listBeside);
+    map::setListSuppressed(listBeside);
     _rebuilding = NO;
 }
 
@@ -1842,15 +1842,15 @@ static double weightOf(NSView *v, bool width) {
 
 // ── What the docked windows and the menu call ──
 
-namespace workspace {
+namespace console {
 
 static std::function<void(bool)> gOnChange;
 
-bool active() { return ADIFWorkspace.shared.active; }
+bool active() { return ADIFConsole.shared.active; }
 
 bool open() {
-    if (ADIFWorkspace.shared.active) return true;
-    ADIFWorkspace *ws = ADIFWorkspace.shared;
+    if (ADIFConsole.shared.active) return true;
+    ADIFConsole *ws = ADIFConsole.shared;
     ws.onChange = ^(BOOL on) {
         if (gOnChange) gOnChange(on);
     };
@@ -1858,7 +1858,7 @@ bool open() {
 }
 
 bool openActivation() {
-    ADIFWorkspace *ws = ADIFWorkspace.shared;
+    ADIFConsole *ws = ADIFConsole.shared;
     ws.onChange = ^(BOOL on) {
         if (gOnChange) gOnChange(on);
     };
@@ -1866,7 +1866,7 @@ bool openActivation() {
 }
 
 bool openContest() {
-    ADIFWorkspace *ws = ADIFWorkspace.shared;
+    ADIFConsole *ws = ADIFConsole.shared;
     ws.onChange = ^(BOOL on) {
         if (gOnChange) gOnChange(on);
     };
@@ -1874,105 +1874,105 @@ bool openContest() {
 }
 
 bool openLogging() {
-    ADIFWorkspace *ws = ADIFWorkspace.shared;
+    ADIFConsole *ws = ADIFConsole.shared;
     ws.onChange = ^(BOOL on) {
         if (gOnChange) gOnChange(on);
     };
     return [ws openLogging];
 }
 
-void abandon() { [ADIFWorkspace.shared abandon]; }
+void abandon() { [ADIFConsole.shared abandon]; }
 
-void close() { [ADIFWorkspace.shared closeLayout]; }
+void close() { [ADIFConsole.shared closeLayout]; }
 
-NSMenuItem *optionsMenuItem() { return [ADIFWorkspace.shared optionsMenuItem]; }
+NSMenuItem *optionsMenuItem() { return [ADIFConsole.shared optionsMenuItem]; }
 
-void retitleMenu() { [ADIFWorkspace.shared retitleMenu]; }
+void retitleMenu() { [ADIFConsole.shared retitleMenu]; }
 
 void setStatus(const std::string &text) {
     gStatus = text;
-    [ADIFWorkspace.shared setStatus:ADIFString(text)];
+    [ADIFConsole.shared setStatus:ADIFString(text)];
 }
 
 void setQsoFields(const std::vector<std::pair<std::string, std::string>> &fields) {
     gQsoFields = fields;
-    [gContactMapWindow.contentView setNeedsDisplay:YES];
+    [gStaticMapWindow.contentView setNeedsDisplay:YES];
 }
 
 void setLookupGrid(const std::string &call, const std::string &grid) {
     gLookupGridCall = call, gLookupGrid = grid;
-    [gContactMapWindow.contentView setNeedsDisplay:YES];
+    [gStaticMapWindow.contentView setNeedsDisplay:YES];
 }
 
 void setQsoDetails(const QsoDetails &details) {
     gQsoDetails = details;
-    if (gQsoInfoWindow) [(ADIFQsoDetailsView *)gQsoInfoWindow.contentView show:details];
+    if (gQsoDetailsWindow) [(ADIFQsoDetailsView *)gQsoDetailsWindow.contentView show:details];
 }
 
-bool qsoDetailsShown() { return gQsoInfoWindow && gQsoInfoWindow.visible; }
+bool qsoDetailsShown() { return gQsoDetailsWindow && gQsoDetailsWindow.visible; }
 
-void openContactMap() { openAuxWindow(kDockContactMap); }
+void openStaticMap() { openAuxWindow(kDockStaticMap); }
 
-void openQsoInfo() { openAuxWindow(kDockQsoInfo); }
+void openQsoDetailsWindow() { openAuxWindow(kDockQsoDetails); }
 
-bool contactMapShown() { return gContactMapWindow && gContactMapWindow.visible; }
+bool staticMapShown() { return gStaticMapWindow && gStaticMapWindow.visible; }
 
-void toggleContactMap() {
-    if (!contactMapShown()) return openContactMap();
-    [gContactMapWindow performClose:nil];  // docked: its frame closes
+void toggleStaticMap() {
+    if (!staticMapShown()) return openStaticMap();
+    [gStaticMapWindow performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 
 void toggleQsoDetails() {
-    if (!qsoDetailsShown()) return openQsoInfo();
-    [gQsoInfoWindow performClose:nil];
+    if (!qsoDetailsShown()) return openQsoDetailsWindow();
+    [gQsoDetailsWindow performClose:nil];
     ADIFPanelShownChanged();
 }
 
 void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onChange); }
 
-bool show(NSWindow<ADIFDockable> *window) { return [ADIFWorkspace.shared dock:window]; }
+bool show(NSWindow<ADIFDockable> *window) { return [ADIFConsole.shared dock:window]; }
 
-bool hide(NSWindow<ADIFDockable> *window, bool closing) { return [ADIFWorkspace.shared hide:window closing:closing]; }
+bool hide(NSWindow<ADIFDockable> *window, bool closing) { return [ADIFConsole.shared hide:window closing:closing]; }
 
-bool paneShown(const char *panel, const char *pane) { return [ADIFWorkspace.shared paneShown:panel pane:pane]; }
+bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 
 bool stylesArrange() { return adifhost::setting("stylesArrangePanels") != "0"; }
 
 void setStylesArrange(bool on) { adifhost::setSetting("stylesArrangePanels", on ? "1" : "0"); }
 
 void styleChosen(const std::string &style) {
-    if (!style.empty() && stylesArrange()) [ADIFWorkspace.shared arrangeForStyle:style];
+    if (!style.empty() && stylesArrange()) [ADIFConsole.shared arrangeForStyle:style];
 }
 
 void keepStyleLayout(const std::string &style) {
-    if (stylesArrange()) [ADIFWorkspace.shared keepStyleLayout:style];
+    if (stylesArrange()) [ADIFConsole.shared keepStyleLayout:style];
 }
 
-void forgetStyleLayout(const std::string &style) { [ADIFWorkspace.shared forgetStyleLayout:style]; }
+void forgetStyleLayout(const std::string &style) { [ADIFConsole.shared forgetStyleLayout:style]; }
 
-bool styleLayoutDiffers(const std::string &style) { return stylesArrange() && [ADIFWorkspace.shared styleLayoutDiffers:style]; }
+bool styleLayoutDiffers(const std::string &style) { return stylesArrange() && [ADIFConsole.shared styleLayoutDiffers:style]; }
 
-void restoreBeforeStyle() { [ADIFWorkspace.shared restoreBeforeStyle]; }
+void restoreBeforeStyle() { [ADIFConsole.shared restoreBeforeStyle]; }
 
 std::string styleLayoutName(const std::string &style) {
     if (!stylesArrange()) return tr("Not arranged: Arrange Panels is off");
-    if ([ADIFWorkspace.shared styleLayoutIsOwn:style]) return tr("Yours, kept with Save");
+    if ([ADIFConsole.shared styleLayoutIsOwn:style]) return tr("Yours, kept with Save");
     const adif::layout::Preset *p = adif::layout::preset(style);
     return p ? tr(p->description) : std::string();
 }
 
-void setPane(const char *panel, const char *pane, bool shown) { [ADIFWorkspace.shared setPane:panel pane:pane shown:shown]; }
+void setPane(const char *panel, const char *pane, bool shown) { [ADIFConsole.shared setPane:panel pane:pane shown:shown]; }
 
 bool visible(NSWindow<ADIFDockable> *window) {
-    ADIFWorkspace *ws = ADIFWorkspace.shared;
+    ADIFConsole *ws = ADIFConsole.shared;
     return ws.active && ws.host.isVisible && [ws shows:window.dockItem];
 }
 
-NSView *content(NSWindow<ADIFDockable> *window) { return [ADIFWorkspace.shared contentOf:window.dockItem]; }
+NSView *content(NSWindow<ADIFDockable> *window) { return [ADIFConsole.shared contentOf:window.dockItem]; }
 
 void retitle(NSWindow<ADIFDockable> *window) {
-    if (window.dockHost) [ADIFWorkspace.shared retitle:window];
+    if (window.dockHost) [ADIFConsole.shared retitle:window];
 }
 
-}  // namespace workspace
+}  // namespace console

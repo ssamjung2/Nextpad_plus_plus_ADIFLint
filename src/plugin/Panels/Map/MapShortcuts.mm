@@ -10,7 +10,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── Shortcuts: ⌘] and ⌘[ the list's next and previous row (chosen on the map); ⌘↩ New QSO with
 // the spot chosen; ⌘L the map centred on what is chosen; ⌘D watch it, or stop; ⌘F the search ──
@@ -117,4 +117,4 @@ void fillLayerMenu(NSMenu *menu) {
     }
 }
 
-}  // namespace worldmap
+}  // namespace map

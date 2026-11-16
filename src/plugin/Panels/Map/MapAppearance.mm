@@ -17,7 +17,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // Style Options: how the map looks, in sections; each choice applies at once and is kept.
 struct StyleChoice {
@@ -64,7 +64,7 @@ void fillStyle() {
 // sidebar that is also here).
 std::vector<std::pair<StyleChoice, NSControl *>> styleControls;
 // Each group's card, with the popups whose choices its heading sums up.
-std::vector<std::pair<ADIFAccordion *, NSArray<NSPopUpButton *> *>> styleGroups;
+std::vector<std::pair<ADIFCard *, NSArray<NSPopUpButton *> *>> styleGroups;
 
 void syncStyleControls() {
     for (const auto &[c, control] : styleControls) {
@@ -224,7 +224,7 @@ NSView *buildStyleOptions() {
                 [body setCustomSpacing:3 afterView:v];  // a name, close to its popup or boxes
             }
         }
-        ADIFAccordion *group = [[ADIFAccordion alloc] initWithIdentifier:[@"map.stylegroup." stringByAppendingString:g.ident] title:g.title symbol:g.symbol body:body level:1];
+        ADIFCard *group = [[ADIFCard alloc] initWithIdentifier:[@"map.stylegroup." stringByAppendingString:g.ident] title:g.title symbol:g.symbol body:body level:1];
         NSMutableArray<NSPopUpButton *> *popups = [NSMutableArray array];
         for (NSView *v in g.views)
             if ([v isKindOfClass:NSPopUpButton.class]) [popups addObject:(NSPopUpButton *)v];
@@ -260,4 +260,4 @@ NSView *buildStyleOptions() {
 // The Map Style button: its panel shown (Panels.h, as the Panels menu does it).
 void showStyleOptions() { panels::setShown(adif::layout::kMapStyle, true); }
 
-}  // namespace worldmap
+}  // namespace map

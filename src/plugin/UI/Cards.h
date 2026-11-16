@@ -31,7 +31,7 @@
 @interface ADIFDropLine : NSView
 @end
 
-@interface ADIFAccordionHeader : NSControl
+@interface ADIFCardHeader : NSControl
 - (instancetype)initWithTitle:(NSString *)title symbol:(NSString *)symbol level:(NSInteger)level;
 @property(nonatomic) BOOL open;                       // setting it doesn't call onToggle
 @property(nonatomic, copy) NSString *summary;         // after the title, dimmed ("3 on"); nil or "" none
@@ -50,7 +50,7 @@
 // states; a Settings card is made with initWithFrame: and lays out its own.
 @interface ADIFCard : NSView
 - (instancetype)initWithIdentifier:(NSString *)ident title:(NSString *)title symbol:(NSString *)symbol body:(NSView *)body level:(NSInteger)level;
-@property(nonatomic, readonly) ADIFAccordionHeader *header;
+@property(nonatomic, readonly) ADIFCardHeader *header;
 @property(nonatomic, readonly) NSView *body;
 @property(nonatomic) BOOL open;  // shows or hides the body; doesn't call onToggle
 @property(nonatomic) BOOL rule;  // the header's hairline
@@ -59,10 +59,6 @@
 // sets less: the cards in it have the padding of their own.
 @property(nonatomic) CGFloat bodyInset;
 @property(nonatomic, copy) void (^onToggle)(BOOL open);
-@end
-
-// A card with a header, as the Map names it.
-@interface ADIFAccordion : ADIFCard
 @end
 
 // A group of settings: a rounded card with a faint fill and a hairline edge, as System Settings groups its rows.

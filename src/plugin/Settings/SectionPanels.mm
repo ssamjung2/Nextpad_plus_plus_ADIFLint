@@ -9,7 +9,7 @@
 #import "PluginState.h"
 #import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "adif_layout.h"
 

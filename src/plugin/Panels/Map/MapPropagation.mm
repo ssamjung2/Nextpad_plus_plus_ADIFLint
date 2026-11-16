@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-using namespace mapkit;
+using namespace mapview;
 
 namespace {
 

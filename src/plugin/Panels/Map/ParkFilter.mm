@@ -15,7 +15,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── POTA parks in: the park filter ──
 
@@ -181,4 +181,4 @@ void showParkPlaces() {
     [mw.parkPlacesPopover showRelativeToRect:mw.parkPlacesButton.bounds ofView:mw.parkPlacesButton preferredEdge:NSRectEdgeMaxX];
 }
 
-}  // namespace worldmap
+}  // namespace map

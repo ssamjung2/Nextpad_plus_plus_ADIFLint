@@ -177,7 +177,7 @@ struct ADIFParkSpot {
     bool outlined = false;   // its outline drawn instead of a badge (Style Options: outline only)
 };
 
-namespace mapkit {
+namespace mapview {
 
 constexpr double kMaxZoom = 1024;   // city level: a kilometre is some 30 points across
 constexpr double kMaxDetailZoom = 16384;  // where Map Detail is downloaded: its zoom 15, and closer
@@ -223,7 +223,7 @@ inline adif::Overlay layerOverlay(int layer) {
                                  : adif::Overlay::ItuZones;
 }
 
-}  // namespace mapkit
+}  // namespace mapview
 
 // What drawRect's layers share: set up by drawBase, read by the rest.
 struct MapDrawCtx {

@@ -23,7 +23,7 @@
 }
 @end
 
-namespace worldmap {
+namespace map {
 
 NSImage *swatch(NSColor *color, bool diamond) {
     return [NSImage imageWithSize:NSMakeSize(12, 12)
@@ -53,4 +53,4 @@ NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void
     return i;
 }
 
-}  // namespace worldmap
+}  // namespace map

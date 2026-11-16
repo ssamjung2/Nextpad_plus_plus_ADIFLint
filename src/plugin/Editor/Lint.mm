@@ -199,7 +199,7 @@ const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics) {
     awards::documentChanged();
     contest::documentChanged();
     labels::documentChanged();
-    worldmap::documentChanged();
+    map::documentChanged();
     return r;
 }
 

@@ -17,7 +17,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── The watch list: the calls, references and DXCC entities you want to know are on the air ──
 
@@ -223,4 +223,4 @@ void fillBellMenu(NSMenu *menu) {
     fillBell();
 }
 
-}  // namespace worldmap
+}  // namespace map

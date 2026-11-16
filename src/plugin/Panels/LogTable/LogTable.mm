@@ -10,7 +10,7 @@
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "Tools/LogToolsInternal.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
@@ -70,7 +70,7 @@ void tableRefresh() {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         [table.w setTarget:@""];
-        workspace::setStatus(ADIFStd(logLine()));
+        console::setStatus(ADIFStd(logLine()));
         table.buffer = buffer();
         table.recs = adif::records(text, r.model);
         table.all = adif::tableColumns(table.recs);

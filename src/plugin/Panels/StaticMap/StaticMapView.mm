@@ -21,9 +21,9 @@
 #include <utility>
 #include <vector>
 
-using workspace::gLookupGrid;
-using workspace::gLookupGridCall;
-using workspace::gQsoFields;
+using console::gLookupGrid;
+using console::gLookupGridCall;
+using console::gQsoFields;
 
 namespace {
 std::string fieldValue(const char *name) {
@@ -66,7 +66,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 }
 }  // namespace
 
-@implementation ADIFContactMapView
+@implementation ADIFStaticMapView
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     NSButton *info = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"info.circle" accessibilityDescription:nil] target:self
@@ -83,7 +83,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     info.frame = NSMakeRect(NSWidth(frame) - 26, 3, 20, 20);
     info.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;  // top right (flipped)
     [self addSubview:info];
-    __weak ADIFContactMapView *me = self;  // a new spot of the station: its card again
+    __weak ADIFStaticMapView *me = self;  // a new spot of the station: its card again
     ui::observe(ADIFOpportunitiesChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
     return self;
 }
@@ -108,7 +108,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     if (!located && adif::gridToLatLon(lookupGrid, &lat, &lon)) located = true, grid = lookupGrid;  // the callbook's
     if (!located) {  // a spotted station: where its spot places it
         std::string spotGrid;
-        if (worldmap::spotPlaceFor(call, &lat, &lon, &spotGrid)) located = true, grid = spotGrid;
+        if (map::spotPlaceFor(call, &lat, &lon, &spotGrid)) located = true, grid = spotGrid;
     }
     adif::CountryInfo entity;
     bool hasEntity = !ADIFCountries().empty() && ADIFCountries().lookup(call, &entity);
@@ -122,7 +122,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     double hlat = 0, hlon = 0;
     bool home = (adif::locationToDegrees(fieldValue("MY_LAT"), true, &hlat) && adif::locationToDegrees(fieldValue("MY_LON"), false, &hlon)) ||
                 adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), &hlat, &hlon) || adif::gridToLatLon(adifhost::setting("stationGrid"), &hlat, &hlon) ||
-                adif::gridToLatLon(worldmap::stationHome(), &hlat, &hlon);
+                adif::gridToLatLon(map::stationHome(), &hlat, &hlon);
 
     NSRect map = NSInsetRect(bounds, 12, 12);
     map.origin.y += 22;
@@ -260,7 +260,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 - (void)drawSpotCardIn:(NSRect)map clearOf:(const std::vector<NSPoint> &)marked {
     if (adifhost::setting("contactMapSpotInfo") == "0") return;
     std::string call = fieldValue("CALL");
-    std::vector<std::pair<std::string, std::string>> rows = worldmap::spotInfoFor(call, 6);
+    std::vector<std::pair<std::string, std::string>> rows = map::spotInfoFor(call, 6);
     if (rows.empty()) return;
     NSDictionary *head = @{NSFontAttributeName : theme::small(NSFontWeightSemibold), NSForegroundColorAttributeName : NSColor.labelColor};
     NSDictionary *label = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : theme::faint()};

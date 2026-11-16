@@ -4,12 +4,12 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "PluginState.h"
 #import "Settings/SettingsPanel.h"
 #import "Foundation/Strings.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_adx.h"
@@ -414,7 +414,7 @@ std::vector<std::string> openFiles(bool *known) {
 
 void openNewQso() { cmdNewQso(); }
 void openQsoDetails() {
-    workspace::openQsoInfo();
+    console::openQsoDetailsWindow();
     updateQsoDetails();  // worked out only while it is open
 }
 bool newQsoShown() { return qsoVisible(); }

@@ -8861,7 +8861,7 @@ int main(int argc, char **argv) {
                         NSClipView *clip = qc.enclosingScrollView.contentView;
                         CGFloat seen = clip ? NSWidth(clip.bounds) : NSWidth(qc.bounds);
                         NSRect nr = note ? [note convertRect:note.bounds toView:qc] : NSZeroRect;
-                        // What it needs fits the Operating Console's least frame (420; Workspace.mm's itemMinimum): at 493 (the
+                        // What it needs fits the Operating Console's least frame (420; the panel table's least sizes, Windowing/Panels.mm): at 493 (the
                         // problems' column 150 wide) the clocks and notes ran past a narrow frame's edge.
                         CHECK(qc.fittingSize.width <= 420, "New QSO needs no more than its least frame: %.0f wide", qc.fittingSize.width);
                         CHECK(clip && NSWidth(qc.frame) <= seen + 0.5 && note && NSMaxX(nr) <= seen &&
@@ -8950,7 +8950,7 @@ int main(int argc, char **argv) {
                     {  // every layout at the window's least size: no button or menu cut off in any frame
                         std::function<void(NSView *, std::string &)> cut = [&](NSView *v, std::string &out) {
                             if (v.hidden) return;
-                            if ([v isKindOfClass:NSScrollView.class] && ![NSStringFromClass([((NSScrollView *)v).documentView class]) isEqualToString:@"ADIFDockBody"]) return;
+                            if ([v isKindOfClass:NSScrollView.class] && ![NSStringFromClass([((NSScrollView *)v).documentView class]) isEqualToString:@"ADIFConsoleBody"]) return;
                             if ([v isKindOfClass:NSButton.class] || [v isKindOfClass:NSPopUpButton.class]) {
                                 NSRect vr = v.visibleRect;
                                 if (v.bounds.size.width > 4 && (vr.size.width < v.bounds.size.width - 0.5 || vr.size.height < v.bounds.size.height - 0.5))
@@ -8985,8 +8985,8 @@ int main(int argc, char **argv) {
                                 bad += std::string(" ") + title.UTF8String;
                         }
                         CHECK(bad.empty(), "Operating Console at its least size: New QSO's buttons all in view (%s)", bad.c_str());
-                        NSTextField *st = (NSTextField *)viewWithIdentifier(host.contentView, @"loggingLayout.status");
-                        NSTextField *clk = (NSTextField *)viewWithIdentifier(host.contentView, @"loggingLayout.clock");
+                        NSTextField *st = (NSTextField *)viewWithIdentifier(host.contentView, @"console.status");
+                        NSTextField *clk = (NSTextField *)viewWithIdentifier(host.contentView, @"console.clock");
                         CHECK(st && clk && st.stringValue.length > 0 && [clk.stringValue hasSuffix:@"UTC"] && NSMinY(st.frame) >= 0,
                               "Operating Console: a status bar with the log and the UTC time (%s; %s)", st.stringValue.UTF8String, clk.stringValue.UTF8String);
                         [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
@@ -9010,7 +9010,7 @@ int main(int argc, char **argv) {
                         auto framesOf = [&]() {
                             std::vector<NSView *> out;
                             std::function<void(NSView *)> seek = [&](NSView *v) {
-                                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFDockFrame"]) out.push_back(v);
+                                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"]) out.push_back(v);
                                 for (NSView *k in v.subviews) seek(k);
                             };
                             seek(host.contentView);
@@ -9018,7 +9018,7 @@ int main(int argc, char **argv) {
                         };
                         auto headerOf = [&](NSView *f) -> NSView * {
                             for (NSView *k in f.subviews)
-                                if ([NSStringFromClass(k.class) isEqualToString:@"ADIFDockHeader"]) return k;
+                                if ([NSStringFromClass(k.class) isEqualToString:@"ADIFConsoleHeader"]) return k;
                             return nil;
                         };
                         auto frameShowing = [&](NSWindow *w) -> NSView * {  // the frame whose front panel is that window's
@@ -9422,7 +9422,7 @@ int main(int argc, char **argv) {
                                     ++n;
                             return n;
                         };
-                        int mapLeft = leftover(mapw0, 720), logLeft = leftover(tw, 380);  // Workspace.mm's itemMinimum
+                        int mapLeft = leftover(mapw0, 720), logLeft = leftover(tw, 380);  // the panel table's least sizes, Windowing/Panels.mm
                         CHECK(mapLeft == 0 && logLeft == 0, "Undocked, the Map and the Log Table keep none of the console's least sizes (%d, %d left)",
                               mapLeft, logLeft);
                     }
@@ -10948,7 +10948,7 @@ int main(int argc, char **argv) {
                     auto frameOf = [&](NSWindow *w) -> NSView * {
                         NSView *found = nil;
                         std::function<void(NSView *)> seek = [&](NSView *v) {
-                            if ([NSStringFromClass(v.class) isEqualToString:@"ADIFDockFrame"] && [w.contentView isDescendantOf:v]) found = v;
+                            if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"] && [w.contentView isDescendantOf:v]) found = v;
                             for (NSView *k in v.subviews) seek(k);
                         };
                         seek(console.contentView);

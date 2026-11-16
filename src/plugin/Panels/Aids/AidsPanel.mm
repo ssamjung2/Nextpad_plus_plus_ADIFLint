@@ -7,7 +7,7 @@
 #import "Foundation/L10n.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/Network.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
@@ -18,7 +18,7 @@
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "Scintilla.h"
 #include "adif_aids.h"
@@ -260,7 +260,7 @@ void updateAids(bool pause, bool logged) {
         if (level != aids::Level::Off) {
             if (*style == adif::styles::OperatingStyle::Chasing) {  // the opportunities (adif_chase.h, ranked on the Map)
                 if (adifhost::setting("aidsOpportunities") != "0")
-                    for (const worldmap::ChaseLine &l : worldmap::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
+                    for (const map::ChaseLine &l : map::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
                         ADIFAidRow r;
                         r.text = l.text, r.severity = l.severity, r.symbol = ADIFString(l.symbol), r.next = l.next;
                         rows.push_back(r);
@@ -447,7 +447,7 @@ void aidPressed(NSString *action, NSInteger row) {
         return aidsAfresh();
     }
     if ([action isEqualToString:@"next"]) {  // Chasing: the next opportunity, chosen on the map
-        worldmap::nextOpportunity(1);
+        map::nextOpportunity(1);
         return updateAids(false, false);
     }
     if ([action isEqualToString:@"dismiss"] && row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty())

@@ -21,7 +21,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── Spots ──
 
@@ -193,8 +193,8 @@ void refreshSpots() {
         auto legendHides = [&](const adif::Spot &sp, const adif::SpotStatus &st) {
             const std::set<std::string> &off = look.legendHidden;
             if (!look.legend || off.empty()) return false;
-            if (mapkit::potaSpot(sp) && off.count("spot.pota")) return true;
-            if (mapkit::potaSpot(sp) && look.colorBy == 0) return off.count(st.newPark ? "spot.pota.new" : "spot.pota.hunted") > 0;  // by its park
+            if (mapview::potaSpot(sp) && off.count("spot.pota")) return true;
+            if (mapview::potaSpot(sp) && look.colorBy == 0) return off.count(st.newPark ? "spot.pota.new" : "spot.pota.hunted") > 0;  // by its park
             if (look.colorBy == 1) return off.count("band." + sp.band) > 0;
             if (look.colorBy != 0) return false;
             switch (st.need) {
@@ -575,4 +575,4 @@ void layerChanged(MapLayerId id, int which) {
     }
 }
 
-}  // namespace worldmap
+}  // namespace map

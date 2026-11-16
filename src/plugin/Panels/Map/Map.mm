@@ -9,7 +9,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
 #import "Foundation/Strings.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "UI/WrapRow.h"
 #include "adif_layout.h"
 #include "adif_beacons.h"
@@ -28,7 +28,7 @@
 
 using namespace adifhost;
 
-using namespace mapkit;
+using namespace mapview;
 
 @implementation ADIFMapWindow
 ADIF_DOCKABLE_WINDOW
@@ -75,7 +75,7 @@ ADIF_DOCKABLE_WINDOW
 NSString *const ADIFOperatingStyleChangedNotification = @"ADIFOperatingStyleChangedNotification";
 NSString *const ADIFOpportunitiesChangedNotification = @"ADIFOpportunitiesChangedNotification";
 
-namespace worldmap {
+namespace map {
 
 MapWindowState mw;
 
@@ -790,7 +790,7 @@ void setListSuppressed(bool on) {
         wasShown = !mw.listPanel.hidden;
         if (wasShown) {
             showPane(1, false);
-            workspace::setPane(adif::layout::kMap, kPaneNames[1], true);  // hidden for now, still wanted
+            console::setPane(adif::layout::kMap, kPaneNames[1], true);  // hidden for now, still wanted
         }
     } else if (wasShown && mw.listPanel.hidden) {
         showPane(1, true);
@@ -890,4 +890,4 @@ std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &
     return out;
 }
 
-}  // namespace worldmap
+}  // namespace map

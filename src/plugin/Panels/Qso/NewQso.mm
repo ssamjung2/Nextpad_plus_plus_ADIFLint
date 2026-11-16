@@ -11,7 +11,7 @@
 #import "Services/Lookup.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/Network.h"
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
 #import "Services/PotaParks.h"
@@ -21,7 +21,7 @@
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
 #import "Windowing/Panels.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
@@ -252,7 +252,7 @@ static void showQsoCheck(const QsoCheck &c) {
 }
 
 void scheduleQsoCheck() {
-    if (g.qso) workspace::setQsoFields([g.qso values]);
+    if (g.qso) console::setQsoFields([g.qso values]);
     updateQsoDetails();
     int64_t mine = ++g.qsoToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -348,13 +348,13 @@ static void logQso() {
         [g.qso setRowStatus:std::vector<std::pair<int, std::string>>(g.qsoFields.size(), {-1, std::string()})];
         [g.qso setSummary:done severity:c.severity == 1 ? 1 : -1];
         refreshQsoTarget();
-        workspace::setStatus(done + "  ·  " + g.qsoTargetLine);
+        console::setStatus(done + "  ·  " + g.qsoTargetLine);
         [g.qso focusField:"CALL"];
         updateAids(true, true);
         for (const auto &f : c.fields)  // Chasing: on to the next opportunity
-            if (f.first == "CALL") worldmap::qsoLogged(f.second);
-        if (workspace::active()) {  // the new QSO chosen on the Map and in the Log Table
-            worldmap::showRecord((int)adif::recordCount(after.model));
+            if (f.first == "CALL") map::qsoLogged(f.second);
+        if (console::active()) {  // the new QSO chosen on the Map and in the Log Table
+            map::showRecord((int)adif::recordCount(after.model));
             logtools::showRecordInTable(start);
         }
         // Spot it, as its boxes say: the station worked on the DX cluster, yourself on pota.app when activating.
@@ -451,9 +451,9 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         rows.push_back(std::move(row));
     }
     if (!g.qso) {
-        g.qso = [[ADIFNewQsoPanel alloc] init];
+        g.qso = [[ADIFQsoPanel alloc] init];
         g.qso.onChange = ^{
-            workspace::setQsoFields([g.qso values]);
+            console::setQsoFields([g.qso values]);
             scheduleQsoCheck();
             scheduleLookup();
         };
@@ -681,7 +681,7 @@ void refreshQsoTarget() {
     }
     [g.qso setTarget:line];
     g.qsoTargetLine = line;
-    workspace::setStatus(line);
+    console::setStatus(line);
 }
 
 void cmdNewQso() {
@@ -696,7 +696,7 @@ void cmdNewQso() {
         }
         g.manualBuffers.insert(currentBuffer());
         loadQsoRows(h, r, false);
-        workspace::setQsoFields([g.qso values]);
+        console::setQsoFields([g.qso values]);
         refreshQsoTarget();
         [g.qso setSummary:"" severity:-1];
         [g.qso show];

@@ -3,7 +3,7 @@
 #import "Panels/Map/MapView.h"
 #import "Foundation/Strings.h"
 
-namespace worldmap {
+namespace map {
 
 // ── The footer: what is under the pointer, and the workflow's state ──
 
@@ -23,4 +23,4 @@ void centerChosen() {
     [mw.view centerOnLon:lon lat:lat];
 }
 
-}  // namespace worldmap
+}  // namespace map

@@ -19,7 +19,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── More Filters: places ──
 
@@ -594,4 +594,4 @@ void showDateRange() {
     [mw.datesPopover showRelativeToRect:mw.dates.bounds ofView:mw.dates preferredEdge:NSRectEdgeMaxY];
 }
 
-}  // namespace worldmap
+}  // namespace map

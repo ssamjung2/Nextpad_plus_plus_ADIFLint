@@ -29,7 +29,7 @@
         [_stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [_stack.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor],
     ]];
-    [self show:workspace::QsoDetails()];
+    [self show:console::QsoDetails()];
     return self;
 }
 
@@ -64,7 +64,7 @@ static NSString *reasonSymbol(int kind, NSColor **colour) {
     return symbol;
 }
 
-- (void)show:(const workspace::QsoDetails &)d {
+- (void)show:(const console::QsoDetails &)d {
     for (NSView *v in [_stack.arrangedSubviews copy]) [v removeFromSuperview];
     NSFont *small = theme::small();
     if (d.call.empty()) {

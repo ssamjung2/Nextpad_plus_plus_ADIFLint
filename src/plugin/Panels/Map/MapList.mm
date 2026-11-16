@@ -18,7 +18,7 @@
 
 using namespace adifhost;
 
-using namespace mapkit;
+using namespace mapview;
 
 // A list row's mark: POTA's tree in a colour, as text (an attachment), for a POTA activator's spot.
 static NSAttributedString *treeMark(NSColor *color) {
@@ -91,7 +91,7 @@ static NSAttributedString *treeMark(NSColor *color) {
 }
 @end
 
-namespace worldmap {
+namespace map {
 
 // ── The list beside the map: the QSOs chosen; the contacts, parks or spots in view ──
 
@@ -975,4 +975,4 @@ void openRow(const ADIFViewRow &r) {
     mw.choosingFromList = false;
 }
 
-}  // namespace worldmap
+}  // namespace map

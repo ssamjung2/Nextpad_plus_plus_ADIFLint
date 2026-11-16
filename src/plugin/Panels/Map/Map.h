@@ -18,7 +18,7 @@ extern NSString *const ADIFOperatingStyleChangedNotification;
 extern NSString *const ADIFOpportunitiesChangedNotification;  // Chasing's opportunities ranked afresh (the spots, or Next)
 #endif
 
-namespace worldmap {
+namespace map {
 
 void cmdMap();
 void cmdLiveMap();
@@ -73,4 +73,4 @@ NSWindow *mapWindow();  // nil before the Map opens
 // listed in Selected, its square chosen.
 void showRecord(int record);
 
-}  // namespace worldmap
+}  // namespace map

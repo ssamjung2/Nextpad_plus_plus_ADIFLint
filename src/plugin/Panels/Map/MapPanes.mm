@@ -4,7 +4,7 @@
 #import "Foundation/PluginHost.h"
 #import "Windowing/Panels.h"
 #import "Foundation/Strings.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #include "adif_layout.h"
 
 #include <algorithm>
@@ -41,7 +41,7 @@ using namespace adifhost;
 }
 @end
 
-namespace worldmap {
+namespace map {
 
 // Focus Map: the map alone (the sidebar, the list and the selected panel hidden); again, the
 // panes it hid come back.
@@ -65,7 +65,7 @@ void focusMap() {
 // The panes by their names in the console's arrangement (adif_layout.h), where they are kept:
 // with your layouts, and for the Map on its own.
 const char *const kPaneNames[3] = {"sidebar", "list", "selected"};
-bool paneWanted(int pane) { return workspace::paneShown(adif::layout::kMap, kPaneNames[pane]); }
+bool paneWanted(int pane) { return console::paneShown(adif::layout::kMap, kPaneNames[pane]); }
 bool gListSuppressed = false;  // the list hidden while the Log Table shows the same records beside the Map
 
 // A pane at the size it was left, else its first size; the sidebar's and the selected panel's
@@ -106,7 +106,7 @@ void syncPanelButtons() {
 }
 
 void showPane(int pane, bool on) {
-    workspace::setPane(adif::layout::kMap, kPaneNames[pane], on);
+    console::setPane(adif::layout::kMap, kPaneNames[pane], on);
     mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
     NSView *v = pane == 0 ? mw.sidebar : pane == 1 ? mw.listPanel : mw.selectedPanel;
     bool restored = mw.splitsRestored;
@@ -140,7 +140,7 @@ bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [
 // A card in the sidebar or the selected panel open or closed (its header's chevron); remembered:
 // the cards closed (the others open at first), or opened (those closed at first).
 void setSectionOpen(NSString *name, bool open) {
-    ADIFAccordion *card = mw.sectionCards[name];
+    ADIFCard *card = mw.sectionCards[name];
     if (!card) return;
     card.open = open;
     bool listOpen = closedAtFirst(name);
@@ -179,4 +179,4 @@ void revealSection(NSString *name) {
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
 }
 
-}  // namespace worldmap
+}  // namespace map

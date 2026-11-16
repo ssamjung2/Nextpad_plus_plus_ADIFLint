@@ -17,14 +17,14 @@
 #include <optional>
 #include <set>
 
-namespace worldmap {
+namespace map {
 
 // How good a chance a spot is, by the workflow's goal (the lower the better): Chasing's order
 // (adif_chase.h: every need a spot meets, weighed); in POTA your watch list, the parks you haven't
 // hunted, then the other activators, then the rest. Your own signal last.
 int opportunity(const ADIFMapSpot &ms) {
     if (ms.spot.heardMe) return 99;
-    if (workflow() == 3) return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapkit::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
+    if (workflow() == 3) return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapview::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
     return ms.rank ? (int)ms.rank - 100000 : 0;
 }
 
@@ -143,4 +143,4 @@ std::vector<ChaseLine> chaseLinesFor(const std::string &call, const std::string 
     return out;
 }
 
-}  // namespace worldmap
+}  // namespace map

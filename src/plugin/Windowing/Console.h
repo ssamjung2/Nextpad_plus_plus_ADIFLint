@@ -15,10 +15,10 @@
 #include <vector>
 
 // Each panel's number in the console: the panel table (Panels.mm) gives each entry its own, and checks it has one entry for each.
-enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockContactMap, kDockQsoInfo, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
+enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
 
-namespace workspace {
+namespace console {
 
 bool active();  // the layout's window is open
 // The menu command: open the layout, or close it. open() puts up the window and shows each panel
@@ -67,10 +67,10 @@ struct QsoDetails {
 };
 void setQsoDetails(const QsoDetails &details);
 bool qsoDetailsShown();  // QSO Details is open, docked or not: worth working out
-void openContactMap();
-void openQsoInfo();
-bool contactMapShown();  // the Contact Map is open, docked or not
-void toggleContactMap();  // open it, or close it when it shows (the Map's toolbar button)
+void openStaticMap();
+void openQsoDetailsWindow();
+bool staticMapShown();  // the Contact Map is open, docked or not
+void toggleStaticMap();  // open it, or close it when it shows (the Map's toolbar button)
 void toggleQsoDetails();  // QSO Details the same
 
 // The docked windows' own calls (ADIF_DOCKABLE_WINDOW): true when the layout answered.
@@ -81,7 +81,7 @@ void retitle(NSWindow<ADIFDockable> *window);
 // What the window shows: while docked its content sits in a frame, not in the window.
 NSView *content(NSWindow<ADIFDockable> *window);
 
-}  // namespace workspace
+}  // namespace console
 
 // The panel the tool windows are.
 @interface ADIFDockPanel : NSPanel <ADIFDockable>
@@ -97,24 +97,24 @@ NSView *content(NSWindow<ADIFDockable> *window);
     @synthesize dockItem = _dockItem;                                                                          \
     @synthesize dockHost = _dockHost;                                                                          \
     -(NSView *)contentView {                                                                                   \
-        NSView *docked = _dockHost ? workspace::content(self) : nil;                                           \
+        NSView *docked = _dockHost ? console::content(self) : nil;                                           \
         return docked ?: [super contentView];                                                                  \
     }                                                                                                          \
-    -(BOOL)isVisible { return _dockHost ? workspace::visible(self) : [super isVisible]; }                      \
+    -(BOOL)isVisible { return _dockHost ? console::visible(self) : [super isVisible]; }                      \
     -(void)makeKeyAndOrderFront : (id)sender {                                                                 \
-        if (!workspace::show(self)) [super makeKeyAndOrderFront:sender];                                       \
+        if (!console::show(self)) [super makeKeyAndOrderFront:sender];                                       \
     }                                                                                                          \
     -(void)orderFront : (id)sender {                                                                           \
-        if (!workspace::show(self)) [super orderFront:sender];                                                 \
+        if (!console::show(self)) [super orderFront:sender];                                                 \
     }                                                                                                          \
     -(void)orderOut : (id)sender {                                                                             \
-        if (!workspace::hide(self, false)) [super orderOut:sender];                                            \
+        if (!console::hide(self, false)) [super orderOut:sender];                                            \
     }                                                                                                          \
     -(void)close {                                                                                             \
-        if (!workspace::hide(self, true)) [super close];                                                       \
+        if (!console::hide(self, true)) [super close];                                                       \
     }                                                                                                          \
     -(void)performClose : (id)sender {                                                                         \
-        if (!workspace::hide(self, true)) [super performClose:sender];                                         \
+        if (!console::hide(self, true)) [super performClose:sender];                                         \
     }                                                                                                          \
     -(BOOL)makeFirstResponder : (NSResponder *)responder {                                                     \
         return _dockHost ? [_dockHost makeFirstResponder:responder] : [super makeFirstResponder:responder];    \
@@ -126,5 +126,5 @@ NSView *content(NSWindow<ADIFDockable> *window);
     }                                                                                                          \
     -(void)setTitle : (NSString *)title {                                                                      \
         [super setTitle:title];                                                                                \
-        workspace::retitle(self);                                                                              \
+        console::retitle(self);                                                                              \
     }

@@ -8,7 +8,7 @@
 
 using namespace adifhost;
 
-namespace worldmap {
+namespace map {
 
 // ── The workflows: History (the log, what it reached on each layer) and Live (the spots, and
 // which of them to work), with Live's two presets, DX Chase and POTA ──
@@ -111,4 +111,4 @@ void syncControls() {
     refreshSpots();  // the feeds start or stop with the Spots layer
 }
 
-}  // namespace worldmap
+}  // namespace map

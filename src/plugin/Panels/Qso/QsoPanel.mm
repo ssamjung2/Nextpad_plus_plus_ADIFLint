@@ -1,11 +1,11 @@
-#import "Panels/Qso/NewQsoPanel.h"
+#import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
@@ -339,7 +339,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
 
 @end
 
-@implementation ADIFNewQsoPanel {
+@implementation ADIFQsoPanel {
     NSWindow *_window;
     NSTextField *_target, *_summary, *_note;
     NSScrollView *_scroll;
@@ -466,7 +466,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     _stationSummary.textColor = theme::faint();
     _stationSummary.lineBreakMode = NSLineBreakByTruncatingTail;
     _stationSummary.identifier = @"qso.station.summary";
-    // Cut short (its tooltip has it all) before it widens the panel: below a docked frame's fit (Workspace.mm).
+    // Cut short (its tooltip has it all) before it widens the panel: below a docked frame's fit (Console.mm).
     [_stationSummary setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     _station.identifier = @"qso.station";
     _stationRow = [NSStackView stackViewWithViews:@[ [NSTextField labelWithString:T(@"Station:")], _station, _stationSummary ]];
@@ -525,7 +525,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     [buttons addLeading:_log];
     for (NSView *v in @[ _target, _stationRow, _scroll, _currentTime, _lookupRow, _facts, _note, _summary, _spotGrid, _spotStatus, buttons ])
         [root addSubview:v];
-    __weak ADIFNewQsoPanel *me = self;  // the link follows QSO Details opening and closing
+    __weak ADIFQsoPanel *me = self;  // the link follows QSO Details opening and closing
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [me showDetailsLink]; });
     const CGFloat m = kADIFMargin;
     _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
@@ -885,7 +885,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
 }
 
 - (void)showDetailsLink {
-    _detailsButton.hidden = !_hasFacts || workspace::qsoDetailsShown();
+    _detailsButton.hidden = !_hasFacts || console::qsoDetailsShown();
 }
 
 - (void)showDetails:(id)sender {
@@ -952,7 +952,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
     _timer = nil;
     if (!editable) {
         [self refreshTime];
-        __weak ADIFNewQsoPanel *me = self;
+        __weak ADIFQsoPanel *me = self;
         _timer = ui::every(1.0, self, ^(NSTimer *timer) { [me tick:timer]; }, ui::TimerModes::Common);
     }
 }

@@ -70,10 +70,10 @@ about 6):
 | Night fix | Settings' info popovers follow Night Mode | — | Done 2026-11-15 | `ADIFInfoButton` hosts its popover each time it shows; the new harness check fails without the fix and passes with it |
 | H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
 | H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column) |
-| H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Helpers and most sites done 2026-11-15 (wave C); the rest in wave D | `UI/Observe`, `UI/Timers`, `UI/Presenting`; 48 observers, 16 timers, 8 popovers and 3 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left for wave D, in the files the cards step owned: 16 observers, 3 timers, 3 sheets |
-| H6 | The vocabulary of section 10.1 | G25 | After H7 | |
-| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | After wave D | |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | After H6 | |
+| H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
+| H6 | The vocabulary of section 10.1 | G25 | Names done 2026-11-16; Monitor's split to do | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel` (`Panels/Qso/QsoPanel.*`). Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Still to do: Monitor into Sync Activity and `Services/Capture`; the classes H8 replaces keep their names until then |
+| H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Next | |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -140,6 +140,19 @@ about 6):
   and 10.2 are corrected. Next: a small wave D for the call sites left in the cards step's files, then
   H7 (folders, by script, since it moves every file), H6 and H8.
 
+- **2026-11-16.** Wave D integrated: the call sites left in the cards step's files converted, the observer
+  and timer helpers moved to `Foundation/` (services use them), `ADIFWrappingCheckbox` to `UI/Controls`,
+  and the Settings window reading the section panels from the panel table. Then H7, by script (it moves
+  every file, so it ran alone): the folders, the imports, `ToolWindow.h` unmixed, and the layer check.
+  The check found 126 imports going up a layer or across content; unmixing the tool window's header
+  removed 47 and moving the helpers 7, and the 72 that remain are listed as exceptions, each under the
+  step that removes it. The suite on the result: build clean, `layer_check` passing, `lang_check` the
+  baseline's 39 stale keys, `host_harness` the two baseline failures, `lang_layout` clean. CONTRIBUTING's
+  project layout describes the folders.
+- **2026-11-16.** H6's renames, by script, on a restore point. The moves are plain moves on disk (the
+  index is the owner's), so `git status` shows moved and renamed files as deleted and untracked until
+  they are staged.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -167,14 +180,12 @@ under the ground rules.
   chevron is a trailing button, not a leading disclosure triangle. Clocks has no keyboard move.
 - **A possible bug (after the spike).** Dragging a card in Spot Sources autoscrolls Settings' own scroll
   view even when Spot Sources is shown as a panel in another window.
-- **Helpers in the wrong layer (H7).** Six services import `UI/Observe.h` or `UI/Timers.h`; both use only
-  Foundation and move to `Foundation/`. `ADIFWrappingCheckbox` is in `UI/Cards` and belongs in
-  `UI/Controls`; `ADIFAccountHeader` and `ADIFAccountGrip` (the gap look's drag source) are still in
-  Settings.
-- **An eighth list of section panels (H6).** `Settings/SettingsWindow.mm` maps `settings.spots` and
-  `settings.station` to their panels by hand; it can read `panels::Spec::section`.
-- **A layer inversion (H4b).** `UI/Controls.mm` imports `Settings/Cards/SettingsCards.h` for
-  `ADIFStatusLine`, which `ui::wrapping` makes; `ADIFStatusLine` belongs in the UI kit.
+- **The gap look's drag source (H8).** `ADIFAccountHeader` and `ADIFAccountGrip` are still in Settings.
+- **A possible retain cycle (after the spike).** Spot Sources' spots observer block holds the panel
+  strongly while the panel keeps the token (`Settings/Pages/SpotSourcesPage.mm`).
+- **Debug builds (I).** `ui::observe` asserts the main thread; it is new for five notifications
+  (`ADIFParkOutlinesChanged` among them, whose posters were not all traced). Only Release builds run in
+  the suite: a debug run of the harness belongs with G17.
 - **The Record panel's tooltips (after the spike).** `symbolButton`'s tips there ("Previous record",
   "Next record", "Add a field to this record", "Remove the selected field") are never translated and are
   not in the strings list: a bug, left alone under the ground rules.

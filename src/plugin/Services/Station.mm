@@ -11,7 +11,7 @@
 #import "UI/Controls.h"
 #import "Services/PotaParks.h"
 #import "Services/Lookup.h"
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #include "adif_lint.h"
 
@@ -314,7 +314,7 @@ void startActivation() {
     }
     stationChanged();
     starterShow();
-    workspace::openActivation();
+    console::openActivation();
 }
 
 void finishActivation() {
@@ -344,7 +344,7 @@ void finishActivation() {
 }  // namespace
 
 void cmdStartActivation() {
-    workspace::openActivation();
+    console::openActivation();
     if (!st.w) {
         ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Start Activation" size:NSMakeSize(760, 460) headline:NO];
         st.w = w;

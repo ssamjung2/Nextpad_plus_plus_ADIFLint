@@ -21,9 +21,9 @@
 #include <sstream>
 
 using namespace adifhost;
-using namespace mapkit;
+using namespace mapview;
 
-namespace mapkit {
+namespace mapview {
 
 // ── Colours ──
 
@@ -150,7 +150,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     return p;
 }
 
-}  // namespace mapkit
+}  // namespace mapview
 
 @implementation ADIFMapView
 

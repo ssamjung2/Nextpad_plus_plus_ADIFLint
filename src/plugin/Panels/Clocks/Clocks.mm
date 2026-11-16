@@ -9,7 +9,7 @@
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "UI/Cards.h"  // ADIFDropLine
-#import "Windowing/Workspace.h"
+#import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
 

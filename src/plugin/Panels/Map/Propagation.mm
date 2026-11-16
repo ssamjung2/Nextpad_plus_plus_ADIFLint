@@ -13,7 +13,7 @@
 #include <cmath>
 #include <tuple>
 
-namespace worldmap {
+namespace map {
 
 // ── Propagation: space weather (NOAA SWPC) and the NCDXF beacons ──
 
@@ -172,4 +172,4 @@ void updatePropagation() {
     }
 }
 
-}  // namespace worldmap
+}  // namespace map

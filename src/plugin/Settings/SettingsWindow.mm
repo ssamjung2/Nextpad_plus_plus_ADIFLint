@@ -36,13 +36,13 @@ void ensureSettings() {
         g.settings.onPotaUpdate = ^{
             ADIFUpdatePotaParks(^(BOOL ok, NSString *message) {
                 [g.settings setPotaStatus:message ok:ok];
-                if (ok) worldmap::parkListChanged();
+                if (ok) map::parkListChanged();
             });
         };
         g.settings.onIotaUpdate = ^{
             ADIFUpdateIotaGroups(^(BOOL ok, NSString *message) {
                 [g.settings setIotaStatus:message ok:ok];
-                if (ok) worldmap::iotaGroupsChanged();
+                if (ok) map::iotaGroupsChanged();
             });
         };
         g.settings.onCountryUpdate = ^{
