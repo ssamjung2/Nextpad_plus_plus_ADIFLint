@@ -3,14 +3,14 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
-#import "Panels.h"
-#import "PluginHost.h"
+#import "Foundation/L10n.h"
+#import "Windowing/Panels.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "SettingsPanel.h"
-#import "ToolWindow.h"
-#import "Workspace.h"
-#import "UI/Observe.h"
+#import "Settings/SettingsPanel.h"
+#import "UI/Theme.h"
+#import "Windowing/Workspace.h"
+#import "Foundation/Observe.h"
 #include "adif_layout.h"
 
 

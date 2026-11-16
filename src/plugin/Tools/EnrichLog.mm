@@ -1,11 +1,11 @@
 // Enrich Log: the lookups, the changes they propose, and applying them (EnrichPanel.h is its window).
 #import <Cocoa/Cocoa.h>
 
-#import "Country.h"
-#import "EnrichPanel.h"
-#import "L10n.h"
-#import "Lookup.h"
-#import "PluginHost.h"
+#import "Services/Country.h"
+#import "Tools/EnrichPanel.h"
+#import "Foundation/L10n.h"
+#import "Services/Lookup.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
 #include "Scintilla.h"
 #include "adif_country.h"

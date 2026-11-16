@@ -1,8 +1,9 @@
 // The cards and the card column: see Cards.h.
 #import "UI/Cards.h"
-#import "Theme.h"
+#import "UI/Theme.h"
 
-#import "L10n.h"
+#import "Foundation/Timers.h"
+#import "Foundation/L10n.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1035,12 +1036,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 - (void)startScrolling {
     if (_scroller || !self.enclosingScrollView) return;
     __weak ADIFCardColumn *weak = self;
-    _scroller = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
-        ADIFCardColumn *me = weak;
-        if (me) [me scrollTowardPointer];
-        else [timer invalidate];
-    }];
-    [NSRunLoop.mainRunLoop addTimer:_scroller forMode:NSRunLoopCommonModes];  // a drag runs in its own mode
+    _scroller = ui::every(1.0 / 60, self, ^(NSTimer *) { [weak scrollTowardPointer]; }, ui::TimerModes::Common);  // a drag runs in its own mode
 }
 
 - (void)stopScrolling {
@@ -1215,39 +1211,6 @@ static ADIFCard<ADIFDraggableCard> *gLifted;
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     self.needsDisplay = YES;
-}
-
-@end
-
-@implementation ADIFWrappingCheckbox {
-    CGFloat _laidOutWidth;
-}
-
-+ (instancetype)boxWithTitle:(NSString *)title target:(id)target action:(SEL)action {
-    ADIFWrappingCheckbox *b = [[ADIFWrappingCheckbox alloc] initWithFrame:NSZeroRect];
-    [b setButtonType:NSButtonTypeSwitch];
-    b.title = T(title);
-    b.target = target;
-    b.action = action;
-    ((NSButtonCell *)b.cell).wraps = YES;
-    b.cell.lineBreakMode = NSLineBreakByWordWrapping;
-    b.cell.usesSingleLineMode = NO;
-    [b setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return b;
-}
-
-- (NSSize)intrinsicContentSize {
-    CGFloat w = NSWidth(self.bounds);
-    if (w < 40) return [super intrinsicContentSize];  // not laid out yet: one line
-    return NSMakeSize(NSViewNoIntrinsicMetric, std::ceil([self.cell cellSizeForBounds:NSMakeRect(0, 0, w, 10000)].height));
-}
-
-- (void)layout {
-    [super layout];
-    if (NSWidth(self.bounds) != _laidOutWidth) {
-        _laidOutWidth = NSWidth(self.bounds);
-        [self invalidateIntrinsicContentSize];
-    }
 }
 
 @end

@@ -1,21 +1,23 @@
 // The Map's window, made once: its header and toolbar, the sidebar, the list, the selected panel, the map and the footer.
 #import "Panels/Map/MapInternal.h"
-#import "Map.h"
+#import "Panels/Map/Map.h"
 #import "UI/Cards.h"
-#import "Night.h"
-#import "ParkOutlines.h"
-#import "L10n.h"
-#import "MapView.h"
-#import "Network.h"
-#import "PluginHost.h"
-#import "Solar.h"
-#import "Panels.h"
-#import "Spots.h"
-#import "Uploads.h"
-#import "ToolWindow.h"
-#import "Workspace.h"
+#import "UI/Night.h"
+#import "Services/ParkOutlines.h"
+#import "Foundation/L10n.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/Network.h"
+#import "Foundation/PluginHost.h"
+#import "Services/Solar.h"
+#import "Windowing/Panels.h"
+#import "Services/Spots.h"
+#import "Tools/Uploads.h"
+#import "Foundation/Strings.h"
+#import "Windowing/Workspace.h"
 #import "UI/Controls.h"
 #import "UI/WrapRow.h"
+#import "Foundation/Observe.h"
+#import "Foundation/Timers.h"
 #include "adif_styles.h"
 
 #include <algorithm>
@@ -588,13 +590,12 @@ void cmdMap() {
             if (h.kind == ADIFMapHit::Spot) useSelectedSpot();
             else if (mw.listed.size() == 1) goToQso(mw.listed[0]);
         };
-        [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
-                                                                    object:nil
-                                                                     queue:NSOperationQueue.mainQueue
-                                                                usingBlock:^(NSNotification *) {  // Increase contrast: the faint text again
-                                                                    labelsFollow();
-                                                                    refresh();
-                                                                }];
+        ui::observeOnMain(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, nil, nil,
+                          ^(NSNotification *) {  // Increase contrast: the faint text again
+                              labelsFollow();
+                              refresh();
+                          },
+                          NSWorkspace.sharedWorkspace.notificationCenter);
         // A legend entry clicked: another program's references (as Other programs' menu), or a kind
         // or band of spots, off or on.
         mw.view.onLegendToggle = ^(const std::string &id) {
@@ -935,10 +936,7 @@ void cmdMap() {
         // Any window closed, shown or hidden, or made key: one of them, perhaps (a window hidden doesn't close).
         for (NSNotificationName name in @[ ADIFPanelShownNotification, NSWindowWillCloseNotification, NSWindowDidChangeOcclusionStateNotification,
                                            NSWindowDidBecomeKeyNotification ])
-            [[NSNotificationCenter defaultCenter] addObserverForName:name
-                                                              object:nil
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *) { dispatch_async(dispatch_get_main_queue(), ^{ syncPanelButtons(); }); }];
+            ui::observe(name, nil, nil, ^(NSNotification *) { dispatch_async(dispatch_get_main_queue(), ^{ syncPanelButtons(); }); });
         NSButton *settings = smallButton(@"Settings", @"ADIF Lint's Settings: your station, the spot sources, park and map data", ^{ openSettings(-1); });
         toolbarIcon(settings, @"gearshape");
         settings.identifier = @"map.settings";
@@ -1553,10 +1551,8 @@ void cmdMap() {
             w.hidesOnDeactivate = YES;
             w.contentMinSize = NSMakeSize(300, 240);
             w.contentView = scrolling(page, @"map.style.pane", NO);
-            [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification  // closed (or its frame): its button follows
-                                                              object:w
-                                                               queue:nil
-                                                          usingBlock:^(NSNotification *) { ADIFPanelShownChanged(); }];
+            ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): its button follows
+                        ^(NSNotification *) { ADIFPanelShownChanged(); });
             mw.styleWindow = w;
         }
         NSMutableArray<NSView *> *cards = [NSMutableArray arrayWithArray:@[ chosenCard, situationCard, awardsCard ]];
@@ -1696,56 +1692,39 @@ void cmdMap() {
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         [mw.window center];
         // New spots redraw the layer; closing the window stops the feeds.
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFParkOutlinesChangedNotification
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) {
-                                                          mw.view.needsDisplay = YES;
-                                                          fillStyle();  // outline only needs outlines
-                                                          queueViewList();
-                                                      }];
-        [[NSNotificationCenter defaultCenter] addObserverForName:ADIFNightModeChangedNotification
-                                                          object:nil
-                                                           queue:nil
-                                                      usingBlock:^(NSNotification *) {
-                                                          applyStyle();
-                                                          fillStyle();
-                                                          fillPrograms();
-                                                      }];
-        mw.spotsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
-                                                                             object:nil
-                                                                              queue:nil
-                                                                         usingBlock:^(NSNotification *) { refreshSpots(); }];
-        mw.closeObserver = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowWillCloseNotification
-                                                                             object:mw.window
-                                                                              queue:nil
-                                                                         usingBlock:^(NSNotification *) {
-                                                                             spotfeeds::setWanted(false);
-                                                                             solar::setWanted(false, false);
-                                                                             [mw.beaconTimer invalidate];
-                                                                             mw.beaconTimer = nil;
-                                                                         }];
-        mw.solarObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSolarChangedNotification
-                                                                             object:nil
-                                                                              queue:NSOperationQueue.mainQueue
-                                                                         usingBlock:^(NSNotification *) {
-                                                                             fillSolarTile();
-                                                                             fillBandConditions();
-                                                                             if (mw.solarPopover.shown) showSolarPopover();
-                                                                             mw.view.needsDisplay = YES;  // the aurora, its legend
-                                                                         }];
+        ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, ^(NSNotification *) {
+            mw.view.needsDisplay = YES;
+            fillStyle();  // outline only needs outlines
+            queueViewList();
+        });
+        ui::observe(ADIFNightModeChangedNotification, nil, nil, ^(NSNotification *) {
+            applyStyle();
+            fillStyle();
+            fillPrograms();
+        });
+        mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
+        mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, ^(NSNotification *) {
+            spotfeeds::setWanted(false);
+            solar::setWanted(false, false);
+            [mw.beaconTimer invalidate];
+            mw.beaconTimer = nil;
+        });
+        mw.solarObserver = ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
+            fillSolarTile();
+            fillBandConditions();
+            if (mw.solarPopover.shown) showSolarPopover();
+            mw.view.needsDisplay = YES;  // the aurora, its legend
+        });
     }
     if (!mw.sunTimer)
-        mw.sunTimer = [NSTimer scheduledTimerWithTimeInterval:60
-                                                      repeats:YES
-                                                        block:^(NSTimer *) {
-                                                            ADIFMapStyle st = mw.view.style;
-                                                            if (mw.window.visible && (st.dayNight || st.greyLine) && st.sunTime == 0)
-                                                                mw.view.needsDisplay = YES;
-                                                            // Spots age: their filter, fading and labels follow.
-                                                            if (mw.window.visible && st[kLayerSpots].show) refreshSpots();
-                                                            else if (mw.window.visible) showSituation();  // the sun moves on
-                                                        }];
+        mw.sunTimer = ui::every(60, nil, ^(NSTimer *) {
+            ADIFMapStyle st = mw.view.style;
+            if (mw.window.visible && (st.dayNight || st.greyLine) && st.sunTime == 0)
+                mw.view.needsDisplay = YES;
+            // Spots age: their filter, fading and labels follow.
+            if (mw.window.visible && st[kLayerSpots].show) refreshSpots();
+            else if (mw.window.visible) showSituation();  // the sun moves on
+        });
     refresh();
     [mw.window makeKeyAndOrderFront:nil];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height

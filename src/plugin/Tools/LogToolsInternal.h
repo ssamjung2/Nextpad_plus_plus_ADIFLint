@@ -1,9 +1,9 @@
 // What the log tools' files share (from LogTools.mm): helpers, and the state of a tool another file reads.
 #pragma once
 
-#import "Charts.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "UI/Charts.h"
+#import "Foundation/PluginHost.h"
+#import "Tools/ToolWindow.h"
 #include "adif_compare.h"
 #include "adif_spots.h"
 #include "adif_tools.h"

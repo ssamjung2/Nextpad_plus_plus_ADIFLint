@@ -1,18 +1,21 @@
 // Settings' Spot Sources page: a card for each source, and Add Spot Source with a DX cluster node's form.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/Cards.h"
-#import "L10n.h"
+#import "UI/Controls.h"
+#import "UI/Presenting.h"
+#import "Foundation/Observe.h"
+#import "Foundation/L10n.h"
 
-#import "Lookup.h"
-#import "Spots.h"
+#import "Services/Lookup.h"
+#import "Services/Spots.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 #include "adif_spec.h"
 
 #include <algorithm>
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 
@@ -173,10 +176,7 @@ using namespace settingsinternal;
     _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
     if (!_spotsObserver)
-        _spotsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFSpotsChangedNotification
-                                                                           object:nil
-                                                                            queue:nil
-                                                                       usingBlock:^(NSNotification *) { [self fillSpotsStatus]; }];
+        _spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { [self fillSpotsStatus]; });
     // Spothole's settings: which of its spots to ask for.
     _spotsSpotholePrograms = [ADIFWrappingCheckbox boxWithTitle:@"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)"
                                                          target:self
@@ -714,10 +714,7 @@ static std::string nodeIdOf(NSButton *b) {
         [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-22],
         [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18]
     ]];
-    theme::host(sheet);
-    NSWindow *parent = self.view.window;
-    if (parent) [parent beginSheet:sheet completionHandler:^(NSModalResponse) { [weakSelf spotSheetEnded]; }];
-    else {
+    if (!ui::sheet(sheet, self.view.window, ^(NSModalResponse) { [weakSelf spotSheetEnded]; })) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }

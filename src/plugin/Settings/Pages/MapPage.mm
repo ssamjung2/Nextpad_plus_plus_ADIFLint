@@ -1,11 +1,11 @@
 // Settings' Map page: Map Detail, a card for each region downloaded.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/WrapRow.h"
-#import "L10n.h"
+#import "Foundation/L10n.h"
 
-#import "ToolWindow.h"
+#import "UI/Controls.h"
 
 using namespace settingsinternal;
 

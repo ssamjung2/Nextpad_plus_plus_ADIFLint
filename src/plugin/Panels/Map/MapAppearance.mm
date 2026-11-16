@@ -1,13 +1,14 @@
 // Map Appearance (Style Options): how the map looks, in groups; each choice applies at once and is kept.
 #import "Panels/Map/MapInternal.h"
 #import "UI/Cards.h"
-#import "Night.h"
-#import "ParkOutlines.h"
-#import "L10n.h"
-#import "MapView.h"
-#import "PluginHost.h"
-#import "Panels.h"
-#import "ToolWindow.h"
+#import "UI/Night.h"
+#import "Services/ParkOutlines.h"
+#import "Foundation/L10n.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/PluginHost.h"
+#import "Windowing/Panels.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
 #include "adif_layout.h"
 
 #include <algorithm>

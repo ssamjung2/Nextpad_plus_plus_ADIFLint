@@ -1,14 +1,15 @@
 // The host and Scintilla helpers, and what PluginHost.h offers the other plugin files.
-#import "PluginHost.h"
+#import "Foundation/PluginHost.h"
 
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
-#import "NewQsoPanel.h"
+#import "Foundation/L10n.h"
+#import "Panels/Qso/NewQsoPanel.h"
 #import "PluginState.h"
-#import "SettingsPanel.h"
-#import "ToolWindow.h"
-#import "Workspace.h"
+#import "Settings/SettingsPanel.h"
+#import "Foundation/Strings.h"
+#import "Windowing/Panels.h"
+#import "Windowing/Workspace.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_adx.h"

@@ -1,10 +1,12 @@
 // Log Summary: the log's numbers, as text or as charts (logtools::cmdSummary).
-#import "LogTools.h"
-#import "Charts.h"
-#import "Country.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Tools/LogTools.h"
+#import "UI/Charts.h"
+#import "Services/Country.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "Tools/ToolWindow.h"
+#import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_stats.h"

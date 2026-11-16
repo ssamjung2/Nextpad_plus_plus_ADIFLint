@@ -1,7 +1,7 @@
 // The pills, the info button and the status line: see Pills.h.
 #import "UI/Pills.h"
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
 #include <cmath>
 

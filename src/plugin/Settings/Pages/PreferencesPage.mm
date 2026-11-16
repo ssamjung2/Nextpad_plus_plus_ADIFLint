@@ -1,12 +1,12 @@
 // Settings' Preferences page: language, Offline Mode, a slow connection and Night Mode (its shortcuts: ShortcutsPage.mm).
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "Night.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "UI/Night.h"
+#import "Foundation/L10n.h"
 
-#import "Network.h"
-#import "UI/Observe.h"
+#import "Foundation/Network.h"
+#import "Foundation/Observe.h"
 
 using namespace settingsinternal;
 

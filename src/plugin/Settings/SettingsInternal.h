@@ -2,14 +2,14 @@
 // another, and the helpers they use.
 #pragma once
 
-#import "SettingsPanel.h"
+#import "Settings/SettingsPanel.h"
 #import "Settings/Cards/SettingsCards.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #import "UI/Pills.h"
 
-#import "Integrations.h"
-#import "TqslCertificate.h"
+#import "Services/Integrations.h"
+#import "Tools/TqslCertificate.h"
 
 #include <string>
 #include <vector>

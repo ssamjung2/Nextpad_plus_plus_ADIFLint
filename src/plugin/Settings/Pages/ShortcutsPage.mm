@@ -1,13 +1,13 @@
 // Settings' Keyboard Shortcuts (on Preferences): the list, and the sheet that adds or changes one.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
-#import "Shortcuts.h"
+#import "Services/Shortcuts.h"
 
-#import "ToolWindow.h"
-#import "UI/Observe.h"
+#import "Foundation/Strings.h"
+#import "Foundation/Observe.h"
 #import "UI/Presenting.h"
 
 using namespace settingsinternal;

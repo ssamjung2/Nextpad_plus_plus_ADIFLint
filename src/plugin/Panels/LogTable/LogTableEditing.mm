@@ -1,8 +1,8 @@
 // The Log Table's editing, as in a spreadsheet: cells, copy and paste, fill down, rows and fields.
-#import "L10n.h"
+#import "Foundation/L10n.h"
 #import "Panels/LogTable/LogTableInternal.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_formats.h"
 #include "adif_spec.h"

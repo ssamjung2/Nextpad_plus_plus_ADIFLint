@@ -3,11 +3,11 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
-#import "NewQsoPanel.h"
-#import "PluginHost.h"
+#import "Foundation/L10n.h"
+#import "Panels/Qso/NewQsoPanel.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "Theme.h"
+#import "UI/Theme.h"
 #include "adif_aids.h"
 #include "adif_enrich.h"
 #include "adif_scripts.h"

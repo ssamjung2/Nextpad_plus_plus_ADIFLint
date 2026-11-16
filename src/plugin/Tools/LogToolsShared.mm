@@ -1,8 +1,8 @@
 // The log tools' shared helpers: see Tools/LogToolsInternal.h.
 #import "Tools/LogToolsInternal.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "Scintilla.h"
 #include "adif_tools.h"

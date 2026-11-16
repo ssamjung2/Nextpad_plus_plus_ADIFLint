@@ -1,7 +1,7 @@
 // The Log Table's state, and the functions its two files (LogTable.mm, LogTableEditing.mm) share.
 #pragma once
 
-#import "ToolWindow.h"
+#import "Tools/ToolWindow.h"
 #include "adif_tools.h"
 
 #include <set>

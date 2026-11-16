@@ -1,17 +1,17 @@
 // Settings' POTA page: POTA parks and their outlines.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/WrapRow.h"
-#import "L10n.h"
+#import "Foundation/L10n.h"
 
-#import "ParkOutlines.h"
-#import "PotaParks.h"
+#import "Services/ParkOutlines.h"
+#import "Services/PotaParks.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 #include "adif_geo.h"
 
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 

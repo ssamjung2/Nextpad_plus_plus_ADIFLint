@@ -28,6 +28,13 @@ void ADIFOnClick(NSView *view, void (^block)(void));
 // The same for a menu item.
 void ADIFBlockMenuItem(NSMenuItem *item, void (^block)(void));
 
+// Narrow panels' building blocks.
+// A checkbox whose title wraps to the width it is given (Auto Layout sets the width; its height
+// follows).
+@interface ADIFWrappingCheckbox : NSButton
++ (instancetype)boxWithTitle:(NSString *)title target:(id)target action:(SEL)action;  // the title is translated
+@end
+
 namespace ui {
 
 // A push button, its title and tip in the user's language, that runs `action` (the Map's toolbars and panels).

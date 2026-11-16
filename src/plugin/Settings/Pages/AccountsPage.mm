@@ -1,10 +1,11 @@
 // Settings' Online Accounts page, and Add Account.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "UI/Presenting.h"
+#import "Foundation/L10n.h"
 
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 
@@ -181,12 +182,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     }
     _addForm.hidden = YES;
     if (direct) [self showAddForm:direct];
-    theme::host(sheet);
-    NSWindow *parent = self.view.window;
-    if (parent) {
-        __weak ADIFSettingsPanel *weakSelf = self;
-        [parent beginSheet:sheet completionHandler:^(NSModalResponse) { [weakSelf addSheetEnded:sheet]; }];
-    } else {
+    __weak ADIFSettingsPanel *weakSelf = self;
+    if (!ui::sheet(sheet, self.view.window, ^(NSModalResponse) { [weakSelf addSheetEnded:sheet]; })) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }

@@ -1,8 +1,8 @@
 // Settings' QSO Data page: country data, LoTW users and IOTA groups (POTA parks show here too: PotaPage.mm).
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
 using namespace settingsinternal;
 

@@ -1,7 +1,7 @@
 // Autocomplete: field names after '<', values after a field's tag, and the lengths they need.
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
+#import "Foundation/L10n.h"
 #import "PluginState.h"
 #include "Scintilla.h"
 #include "adif_edit.h"

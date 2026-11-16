@@ -3,8 +3,8 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
-#import "PluginHost.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
 #include "Scintilla.h"
 #include "adif_edit.h"

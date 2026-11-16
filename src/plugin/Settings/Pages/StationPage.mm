@@ -1,16 +1,16 @@
 // Settings' Station page: Your Station, and the profile in use.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/WrapRow.h"
-#import "L10n.h"
+#import "Foundation/L10n.h"
 
-#import "Station.h"
+#import "Services/Station.h"
 
 #include "adif_profiles.h"
 
-#import "ToolWindow.h"
-#import "UI/Observe.h"
+#import "Foundation/Strings.h"
+#import "Foundation/Observe.h"
 
 using namespace settingsinternal;
 

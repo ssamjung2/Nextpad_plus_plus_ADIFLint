@@ -1,9 +1,10 @@
 // Quick Views: History's layers, Live's kinds of spots, and your own (Save View...).
 #import "Panels/Map/MapInternal.h"
-#import "L10n.h"
-#import "MapView.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/L10n.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
 #import "UI/Presenting.h"
 #include "adif_world.h"
 

@@ -1,9 +1,10 @@
 // QSO Details' content: see QsoDetailsView.h.
 #import "Panels/QsoDetails/QsoDetailsView.h"
 
-#import "L10n.h"
-#import "Theme.h"
-#import "ToolWindow.h"
+#import "Foundation/L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
 
 #include <string>
 

@@ -1,16 +1,16 @@
 // Settings' Profiles page: a card for each station profile.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
-#import "Lookup.h"
-#import "Station.h"
+#import "Services/Lookup.h"
+#import "Services/Station.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 #include "adif_profiles.h"
 
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 

@@ -1,8 +1,8 @@
 // The map as a picture: Export PNG and Copy Map.
 #import "Panels/Map/MapInternal.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 using namespace adifhost;

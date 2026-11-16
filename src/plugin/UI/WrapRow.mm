@@ -1,6 +1,6 @@
 // The wrapping row (ADIFWrapRow): one layout for Settings' rows, the windows' button rows and the Map's toolbars.
 #import "UI/WrapRow.h"
-#import "Theme.h"
+#import "UI/Theme.h"
 
 #include <algorithm>
 #include <cmath>

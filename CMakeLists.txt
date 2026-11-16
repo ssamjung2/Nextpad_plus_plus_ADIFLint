@@ -181,6 +181,8 @@ add_test(NAME adiflint_official_adx COMMAND adiflint_cli --quiet ${OFFICIAL_ADX}
 find_program(PYTHON3 python3)
 if(PYTHON3)
     add_test(NAME lang_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/extract_strings.py --check)
+    # The plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3).
+    add_test(NAME layer_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/check_layers.py)
 endif()
 add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $<TARGET_FILE:adiflint_cli> ${OFFICIAL_ADI}
          ${CMAKE_BINARY_DIR}/cli_tools)
@@ -189,55 +191,36 @@ add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $
 if(NOT ADIF_SANITIZE)
     add_library(ADIFLint SHARED
         src/plugin/ADIFLint.mm
-        src/plugin/Applications.mm
-        src/plugin/Awards.mm
-        src/plugin/BadgeArt.mm
-        src/plugin/Charts.mm
-        src/plugin/CheckLog.mm
-        src/plugin/Clocks.mm
-        src/plugin/Contest.mm
-        src/plugin/Country.mm
         src/plugin/Editor/Autocomplete.mm
         src/plugin/Editor/Lint.mm
         src/plugin/Editor/LintCommands.mm
+        src/plugin/Editor/RecordPanel.mm
         src/plugin/Editor/RecordPanelGlue.mm
-        src/plugin/EnrichPanel.mm
-        src/plugin/Families.mm
+        src/plugin/Foundation/L10n.mm
+        src/plugin/Foundation/Network.mm
+        src/plugin/Foundation/Observe.mm
         src/plugin/Foundation/PluginHost.mm
         src/plugin/Foundation/Strings.mm
-        src/plugin/Imports.mm
-        src/plugin/Integrations.mm
-        src/plugin/IotaGroups.mm
-        src/plugin/L10n.mm
-        src/plugin/Labels.mm
-        src/plugin/LocalDB.mm
-        src/plugin/LogSpot.mm
-        src/plugin/LogTools.mm
-        src/plugin/Lookup.mm
-        src/plugin/LotwUsers.mm
-        src/plugin/Map.mm
-        src/plugin/MapDetail.mm
-        src/plugin/MapLayers.mm
-        src/plugin/MapOsm.mm
-        src/plugin/MapPropagation.mm
-        src/plugin/MapRelief.mm
-        src/plugin/MapView.mm
-        src/plugin/Monitor.mm
-        src/plugin/Network.mm
-        src/plugin/NewQsoPanel.mm
-        src/plugin/Night.mm
-        src/plugin/Panels.mm
+        src/plugin/Foundation/Timers.mm
         src/plugin/Panels/Aids/Aids.mm
         src/plugin/Panels/Aids/AidsPanel.mm
+        src/plugin/Panels/Clocks/Clocks.mm
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
+        src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAppearance.mm
         src/plugin/Panels/Map/MapControls.mm
+        src/plugin/Panels/Map/MapDetail.mm
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFooter.mm
+        src/plugin/Panels/Map/MapLayers.mm
         src/plugin/Panels/Map/MapList.mm
+        src/plugin/Panels/Map/MapOsm.mm
         src/plugin/Panels/Map/MapPanes.mm
+        src/plugin/Panels/Map/MapPropagation.mm
+        src/plugin/Panels/Map/MapRelief.mm
         src/plugin/Panels/Map/MapShortcuts.mm
+        src/plugin/Panels/Map/MapView.mm
         src/plugin/Panels/Map/MapWindow.mm
         src/plugin/Panels/Map/OperatingStyles.mm
         src/plugin/Panels/Map/Opportunities.mm
@@ -251,16 +234,29 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm
         src/plugin/Panels/Qso/NewQso.mm
+        src/plugin/Panels/Qso/NewQsoPanel.mm
         src/plugin/Panels/Qso/QsoLookup.mm
         src/plugin/Panels/QsoDetails/QsoDetailsView.mm
         src/plugin/Panels/Spots/ActivationsSpots.mm
         src/plugin/Panels/StaticMap/StaticMapView.mm
-        src/plugin/ParkOutlines.mm
-        src/plugin/PotaParks.mm
-        src/plugin/QsoFieldsPanel.mm
-        src/plugin/Radio.mm
-        src/plugin/RecordPanel.mm
-        src/plugin/Scripts.mm
+        src/plugin/Panels/SyncActivity/Monitor.mm
+        src/plugin/Services/Applications.mm
+        src/plugin/Services/Country.mm
+        src/plugin/Services/Integrations.mm
+        src/plugin/Services/IotaGroups.mm
+        src/plugin/Services/LocalDB.mm
+        src/plugin/Services/LogSpot.mm
+        src/plugin/Services/Lookup.mm
+        src/plugin/Services/LotwUsers.mm
+        src/plugin/Services/ParkOutlines.mm
+        src/plugin/Services/PotaParks.mm
+        src/plugin/Services/Radio.mm
+        src/plugin/Services/Shortcuts.mm
+        src/plugin/Services/Solar.mm
+        src/plugin/Services/SpecUpdate.mm
+        src/plugin/Services/Spots.mm
+        src/plugin/Services/Station.mm
+        src/plugin/Services/Sync.mm
         src/plugin/Settings/CardLists.mm
         src/plugin/Settings/Cards/AccountCard.mm
         src/plugin/Settings/Cards/ProfileCard.mm
@@ -279,40 +275,46 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/StationPage.mm
         src/plugin/Settings/Pages/SyncPage.mm
         src/plugin/Settings/SectionPanels.mm
+        src/plugin/Settings/SettingsPanel.mm
         src/plugin/Settings/SettingsSections.mm
         src/plugin/Settings/SettingsWindow.mm
-        src/plugin/SettingsPanel.mm
-        src/plugin/Shortcuts.mm
-        src/plugin/Solar.mm
-        src/plugin/SpecUpdate.mm
-        src/plugin/Spots.mm
-        src/plugin/Station.mm
-        src/plugin/Sync.mm
-        src/plugin/Theme.mm
         src/plugin/Tools/ActivationTracker.mm
+        src/plugin/Tools/Awards.mm
         src/plugin/Tools/BulkEdit.mm
+        src/plugin/Tools/CheckLog.mm
         src/plugin/Tools/CompareMerge.mm
+        src/plugin/Tools/Contest.mm
         src/plugin/Tools/EnrichLog.mm
+        src/plugin/Tools/EnrichPanel.mm
         src/plugin/Tools/ExportCabrillo.mm
         src/plugin/Tools/ExportCsv.mm
+        src/plugin/Tools/Families.mm
         src/plugin/Tools/ImportCsv.mm
+        src/plugin/Tools/Imports.mm
+        src/plugin/Tools/Labels.mm
+        src/plugin/Tools/LogTools.mm
         src/plugin/Tools/LogToolsShared.mm
         src/plugin/Tools/Organize.mm
         src/plugin/Tools/PotaExport.mm
+        src/plugin/Tools/QsoFieldsPanel.mm
         src/plugin/Tools/RemoveDuplicates.mm
+        src/plugin/Tools/Scripts.mm
         src/plugin/Tools/Summary.mm
+        src/plugin/Tools/ToolWindow.mm
+        src/plugin/Tools/TqslCertificate.mm
+        src/plugin/Tools/Uploads.mm
         src/plugin/Tools/WorkedBefore.mm
-        src/plugin/ToolWindow.mm
-        src/plugin/TqslCertificate.mm
+        src/plugin/UI/BadgeArt.mm
         src/plugin/UI/Cards.mm
+        src/plugin/UI/Charts.mm
         src/plugin/UI/Controls.mm
-        src/plugin/UI/Observe.mm
+        src/plugin/UI/Night.mm
         src/plugin/UI/Pills.mm
         src/plugin/UI/Presenting.mm
-        src/plugin/UI/Timers.mm
+        src/plugin/UI/Theme.mm
         src/plugin/UI/WrapRow.mm
-        src/plugin/Uploads.mm
-        src/plugin/Workspace.mm
+        src/plugin/Windowing/Panels.mm
+        src/plugin/Windowing/Workspace.mm
     )
     target_include_directories(ADIFLint PRIVATE
         src/plugin  # its headers by name from any folder under it (WINDOWING_ARCHITECTURE.md, section 10.4)

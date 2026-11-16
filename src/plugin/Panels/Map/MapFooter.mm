@@ -1,7 +1,7 @@
 // The Map's footer: what is under the pointer; and the map centred on what was chosen.
 #import "Panels/Map/MapInternal.h"
-#import "MapView.h"
-#import "ToolWindow.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/Strings.h"
 
 namespace worldmap {
 

@@ -1,9 +1,10 @@
 // The Map's keyboard shortcuts, and a layer's own menu (right-click its name).
 #import "Panels/Map/MapInternal.h"
-#import "L10n.h"
-#import "MapView.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Foundation/L10n.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
 
 #include <algorithm>
 

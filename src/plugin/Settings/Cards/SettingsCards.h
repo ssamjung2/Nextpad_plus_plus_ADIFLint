@@ -5,7 +5,7 @@
 
 #import "UI/Cards.h"
 #import "UI/Pills.h"
-#import "Integrations.h"
+#import "Services/Integrations.h"
 
 #include "adif_profiles.h"
 

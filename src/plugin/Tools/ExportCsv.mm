@@ -1,9 +1,11 @@
 // Export CSV: the log's records as a CSV file, a column per field (logtools::cmdExportCsv).
-#import "LogTools.h"
-#import "Families.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Tools/LogTools.h"
+#import "Tools/Families.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "Tools/ToolWindow.h"
+#import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_tools.h"
 

@@ -1,10 +1,12 @@
 // Sort and Organize: the records by any fields, and each record's fields in any order (logtools::cmdOrganize).
-#import "LogTools.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Tools/LogTools.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "Tools/ToolWindow.h"
+#import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
-#import "UI/Observe.h"
+#import "Foundation/Observe.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 

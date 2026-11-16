@@ -1,15 +1,15 @@
 // Settings' Editor page: editing, ADX files and the ADIF version the checks follow.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
-#import "SpecUpdate.h"
+#import "Services/SpecUpdate.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 
-#import "ToolWindow.h"
-#import "UI/Observe.h"
+#import "Foundation/Strings.h"
+#import "Foundation/Observe.h"
 
 using namespace settingsinternal;
 

@@ -3,12 +3,12 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "L10n.h"
-#import "PluginHost.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "RecordPanel.h"
-#import "SettingsPanel.h"
-#import "Theme.h"
+#import "Editor/RecordPanel.h"
+#import "Settings/SettingsPanel.h"
+#import "UI/Theme.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_edit.h"

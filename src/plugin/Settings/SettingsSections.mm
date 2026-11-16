@@ -1,10 +1,10 @@
 // Settings' sections in panels of their own (Spot Sources, Your Station): see SettingsPanel.h.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
-#import "ToolWindow.h"
+#import "UI/Controls.h"
 
 using namespace settingsinternal;
 

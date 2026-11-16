@@ -3,7 +3,7 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Workspace.h"
+#import "Windowing/Workspace.h"
 
 // QSO Details: who you are working, and why it is worth having, as the Map's selected panel says it
 // for a spot. A column of sections that wrap at the frame's width: the call and who it is; the

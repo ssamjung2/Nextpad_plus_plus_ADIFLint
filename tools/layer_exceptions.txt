@@ -1,0 +1,87 @@
+# Imports that break the layers of docs/WINDOWING_ARCHITECTURE.md (section 10.3) today, for tools/check_layers.py.
+# One "importer -> imported" a line, under the step of docs/WINDOWING_SPIKE.md that removes it. The check fails on
+# an import that breaks the rule and is not here, and on a line here whose import is gone: the list only shrinks.
+
+# H8: panels own their state. PluginState.h is the shell's state, shared with the content moved out of ADIFLint.mm.
+Editor/Autocomplete.mm -> PluginState.h
+Editor/Lint.mm -> PluginState.h
+Editor/LintCommands.mm -> PluginState.h
+Editor/RecordPanelGlue.mm -> PluginState.h
+Foundation/PluginHost.mm -> PluginState.h
+Panels/Aids/Aids.mm -> PluginState.h
+Panels/Aids/AidsPanel.mm -> PluginState.h
+Panels/Qso/NewQso.mm -> PluginState.h
+Panels/Qso/QsoLookup.mm -> PluginState.h
+Settings/SectionPanels.mm -> PluginState.h
+Settings/SettingsWindow.mm -> PluginState.h
+Tools/EnrichLog.mm -> PluginState.h
+
+# H6: the capture engine (sockets, file watching, the queue) leaves Sync Activity's file for Services/Capture.
+Panels/SyncActivity/Monitor.mm -> Tools/ToolWindow.h
+Services/Applications.mm -> Panels/SyncActivity/Monitor.h
+Services/Sync.mm -> Panels/SyncActivity/Monitor.h
+Settings/Pages/ApplicationsPage.mm -> Panels/SyncActivity/Monitor.h
+Settings/Pages/SyncPage.mm -> Panels/SyncActivity/Monitor.h
+Settings/SettingsPanel.mm -> Panels/SyncActivity/Monitor.h
+Tools/CompareMerge.mm -> Panels/SyncActivity/Monitor.h
+Windowing/Panels.mm -> Panels/SyncActivity/Monitor.h
+
+# H8, decision 16: ADIFToolWindow is the Log Table's and Activations & Spots' table as well as the task window; it splits into ADIFRecordsTable (UI) and ADIFTaskWindow.
+Panels/LogTable/LogTable.mm -> Tools/ToolWindow.h
+Panels/LogTable/LogTableInternal.h -> Tools/ToolWindow.h
+Panels/Spots/ActivationsSpots.mm -> Tools/ToolWindow.h
+Services/Station.mm -> Tools/ToolWindow.h
+
+# H8: windowing holds no content. The panel table names each panel's own calls until it holds a make function; Workspace.mm makes the Static Map's and QSO Details' windows and keeps their state.
+Windowing/Panels.mm -> Panels/Clocks/Clocks.h
+Windowing/Panels.mm -> Panels/Map/Map.h
+Windowing/Panels.mm -> Tools/LogTools.h
+Windowing/Workspace.mm -> Panels/Map/Map.h
+Windowing/Workspace.mm -> Panels/QsoDetails/QsoDetailsView.h
+Windowing/Workspace.mm -> Panels/StaticMap/StaticMapInternal.h
+Windowing/Workspace.mm -> Panels/StaticMap/StaticMapView.h
+
+# H6, H8: services with windows or UI of their own (Station's Start Activation, LogSpot, Shortcuts).
+Foundation/PluginHost.mm -> Panels/Qso/NewQsoPanel.h
+Foundation/PluginHost.mm -> Settings/SettingsPanel.h
+Foundation/PluginHost.mm -> Windowing/Panels.h
+Foundation/PluginHost.mm -> Windowing/Workspace.h
+Services/Lookup.mm -> Tools/Uploads.h
+Services/Station.mm -> Tools/CheckLog.h
+Services/Station.mm -> Tools/LogTools.h
+Services/Station.mm -> UI/Controls.h
+Services/Station.mm -> UI/Theme.h
+Services/Station.mm -> Windowing/Workspace.h
+
+# H8: content reaching other content directly. Each goes through panels::, a command, a notification or a model in Services.
+Editor/Lint.mm -> Panels/Map/Map.h
+Editor/Lint.mm -> Tools/Awards.h
+Editor/Lint.mm -> Tools/CheckLog.h
+Editor/Lint.mm -> Tools/Contest.h
+Editor/Lint.mm -> Tools/Imports.h
+Editor/Lint.mm -> Tools/Labels.h
+Editor/Lint.mm -> Tools/LogTools.h
+Editor/Lint.mm -> Tools/Uploads.h
+Editor/RecordPanelGlue.mm -> Settings/SettingsPanel.h
+Panels/Aids/Aids.mm -> Panels/Qso/NewQsoPanel.h
+Panels/Aids/AidsPanel.mm -> Panels/Map/Map.h
+Panels/Aids/AidsPanel.mm -> Panels/Qso/NewQsoPanel.h
+Panels/Aids/AidsPanel.mm -> Tools/Contest.h
+Panels/Aids/AidsPanel.mm -> Tools/Scripts.h
+Panels/LogTable/LogTable.mm -> Tools/LogTools.h
+Panels/LogTable/LogTable.mm -> Tools/LogToolsInternal.h
+Panels/LogTable/LogTableEditing.mm -> Tools/LogToolsInternal.h
+Panels/Map/MapWindow.mm -> Tools/Uploads.h
+Panels/Qso/NewQso.mm -> Panels/Map/Map.h
+Panels/Qso/NewQso.mm -> Tools/Contest.h
+Panels/Qso/NewQso.mm -> Tools/LogTools.h
+Panels/Qso/NewQso.mm -> Tools/QsoFieldsPanel.h
+Panels/Qso/QsoLookup.mm -> Tools/LogTools.h
+Panels/Spots/ActivationsSpots.mm -> Tools/LogTools.h
+Panels/Spots/ActivationsSpots.mm -> Tools/LogToolsInternal.h
+Panels/StaticMap/StaticMapView.mm -> Panels/Map/Map.h
+Settings/Cards/ProfileCard.mm -> Tools/Uploads.h
+Settings/SettingsInternal.h -> Tools/TqslCertificate.h
+Settings/SettingsWindow.mm -> Panels/Map/Map.h
+Settings/SettingsWindow.mm -> Panels/Map/MapDetail.h
+Settings/SettingsWindow.mm -> Tools/EnrichPanel.h

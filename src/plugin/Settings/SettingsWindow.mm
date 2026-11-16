@@ -3,23 +3,22 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Country.h"
-#import "EnrichPanel.h"
-#import "IotaGroups.h"
-#import "L10n.h"
-#import "LotwUsers.h"
-#import "Map.h"
-#import "MapDetail.h"
-#import "Network.h"
-#import "Panels.h"
-#import "PluginHost.h"
+#import "Services/Country.h"
+#import "Tools/EnrichPanel.h"
+#import "Services/IotaGroups.h"
+#import "Foundation/L10n.h"
+#import "Services/LotwUsers.h"
+#import "Panels/Map/Map.h"
+#import "Panels/Map/MapDetail.h"
+#import "Foundation/Network.h"
+#import "Windowing/Panels.h"
+#import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "PotaParks.h"
-#import "SettingsPanel.h"
-#import "Station.h"
-#import "Theme.h"
-#import "ToolWindow.h"
-#include "adif_layout.h"
+#import "Services/PotaParks.h"
+#import "Settings/SettingsPanel.h"
+#import "Services/Station.h"
+#import "UI/Theme.h"
+#import "Foundation/Strings.h"
 #include "adif_lint.h"
 
 #include <cstdlib>
@@ -83,8 +82,11 @@ void ensureSettings() {
         g.settings.onStationProfiles = ^{ station::cmdStationProfiles(); };
         // Spot Sources and Your Station as panels of their own (through the Panels menu's calls).
         g.settings.onShowSection = ^(NSString *ident) {
-            if ([ident isEqualToString:@"settings.spots"]) panels::setShown(adif::layout::kSpotSources, true);
-            else if ([ident isEqualToString:@"settings.station"]) panels::setShown(adif::layout::kStation, true);
+            for (const panels::Spec &s : panels::all())  // the panel that is this section (the panel table's)
+                if (s.section && [ident isEqualToString:s.section]) {
+                    panels::setShown(s.id, true);
+                    break;
+                }
         };
         [g.settings offerPanel:@"settings.spots" tip:T(@"Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console")];
         [g.settings offerPanel:@"settings.station" tip:T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console")];

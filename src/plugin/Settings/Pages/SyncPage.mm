@@ -1,20 +1,21 @@
 // Settings' Sync page: a card for each pipeline, with its sources, steps and destinations.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 #import "UI/Controls.h"
+#import "Foundation/Observe.h"
 
-#import "LocalDB.h"
-#import "Applications.h"
-#import "Monitor.h"
-#import "Sync.h"
+#import "Services/LocalDB.h"
+#import "Services/Applications.h"
+#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Sync.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 
 #include <algorithm>
 #include <map>
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 
@@ -54,11 +55,9 @@ using namespace settingsinternal;
         __weak ADIFSettingsPanel *weakSelf = self;
         void (^update)(NSNotification *) = ^(NSNotification *) { [weakSelf fillSyncStatus]; };
         _syncObserver = @[
-            [NSNotificationCenter.defaultCenter addObserverForName:ADIFSyncChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:update],
-            [NSNotificationCenter.defaultCenter addObserverForName:ADIFApplicationsChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                        usingBlock:update],
-            [NSNotificationCenter.defaultCenter addObserverForName:ADIFAccountsChangedNotification object:nil queue:NSOperationQueue.mainQueue
-                                                        usingBlock:update],
+            ui::observeOnMain(ADIFSyncChangedNotification, nil, self, update),
+            ui::observeOnMain(ADIFApplicationsChangedNotification, nil, self, update),
+            ui::observeOnMain(ADIFAccountsChangedNotification, nil, self, update),
         ];
     }
     _syncView = sectionGroup(N(@"Pipelines"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);

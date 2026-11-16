@@ -1,11 +1,11 @@
 // The Interactive Map's parts (Panels/Map): the window's state and what the parts share. Not for outside the Map.
 #pragma once
 
-#import "Map.h"
-#import "Lookup.h"
-#import "MapView.h"
-#import "Panels.h"
-#import "Workspace.h"
+#import "Panels/Map/Map.h"
+#import "Services/Lookup.h"
+#import "Panels/Map/MapView.h"
+#import "Windowing/Panels.h"
+#import "Windowing/Workspace.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #include "adif_styles.h"

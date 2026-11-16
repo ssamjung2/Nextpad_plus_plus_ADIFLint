@@ -1,7 +1,7 @@
 // The Map's workflows: History (the log) and Live (the spots), with Live's presets DX Chase and POTA.
 #import "Panels/Map/MapInternal.h"
-#import "MapView.h"
-#import "PluginHost.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/PluginHost.h"
 
 #include <algorithm>
 #include <map>

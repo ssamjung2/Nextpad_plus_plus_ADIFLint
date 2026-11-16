@@ -1,10 +1,10 @@
 // The Map's panes: the sidebar, the list under the map and the selected panel; their dividers and Focus Map.
 #import "Panels/Map/MapInternal.h"
 #import "UI/Cards.h"
-#import "PluginHost.h"
-#import "Panels.h"
-#import "ToolWindow.h"
-#import "Workspace.h"
+#import "Foundation/PluginHost.h"
+#import "Windowing/Panels.h"
+#import "Foundation/Strings.h"
+#import "Windowing/Workspace.h"
 #include "adif_layout.h"
 
 #include <algorithm>

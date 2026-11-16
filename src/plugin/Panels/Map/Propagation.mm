@@ -1,11 +1,12 @@
 // The Map's propagation: space weather (NOAA SWPC) in the header and its popover, and the beacons' timer.
 #import "Panels/Map/MapInternal.h"
-#import "L10n.h"
-#import "MapView.h"
-#import "Network.h"
-#import "Solar.h"
-#import "ToolWindow.h"
-#import "UI/Timers.h"
+#import "Foundation/L10n.h"
+#import "Panels/Map/MapView.h"
+#import "Foundation/Network.h"
+#import "Services/Solar.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
+#import "Foundation/Timers.h"
 #import "UI/Presenting.h"
 
 #include <algorithm>

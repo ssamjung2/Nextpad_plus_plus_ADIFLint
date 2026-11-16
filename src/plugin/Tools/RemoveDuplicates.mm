@@ -1,10 +1,12 @@
 // Remove Duplicates: the QSOs logged more than once, and the record each keeps (logtools::cmdRemoveDuplicates).
-#import "LogTools.h"
-#import "L10n.h"
-#import "PluginHost.h"
-#import "ToolWindow.h"
+#import "Tools/LogTools.h"
+#import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "Tools/ToolWindow.h"
+#import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
-#import "UI/Observe.h"
+#import "Foundation/Observe.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
 

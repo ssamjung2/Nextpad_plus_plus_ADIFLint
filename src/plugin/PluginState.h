@@ -5,12 +5,12 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "EnrichPanel.h"
-#import "Lookup.h"
-#import "NewQsoPanel.h"
-#import "QsoFieldsPanel.h"
-#import "RecordPanel.h"
-#import "SettingsPanel.h"
+#import "Tools/EnrichPanel.h"
+#import "Services/Lookup.h"
+#import "Panels/Qso/NewQsoPanel.h"
+#import "Tools/QsoFieldsPanel.h"
+#import "Editor/RecordPanel.h"
+#import "Settings/SettingsPanel.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_edit.h"
 #include "adif_enrich.h"

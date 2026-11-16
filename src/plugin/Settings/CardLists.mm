@@ -1,11 +1,11 @@
 // Settings' card lists (Accounts, Spot Sources, Applications): filling them, dragging a card into place, an account card's actions.
 #import "Settings/SettingsInternal.h"
 
-#import "L10n.h"
+#import "Foundation/L10n.h"
 
-#import "Spots.h"
+#import "Services/Spots.h"
 
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 

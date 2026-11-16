@@ -1,10 +1,11 @@
 // A spot source's card, which applications, logbooks and Sync's pipelines use too: see SettingsCards.h.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/Cards.h"
+#import "UI/Controls.h"
 #import "UI/WrapRow.h"
-#import "L10n.h"
+#import "Foundation/L10n.h"
 
 using namespace settingsinternal;
 

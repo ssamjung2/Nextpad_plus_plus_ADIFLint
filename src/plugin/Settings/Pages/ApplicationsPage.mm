@@ -1,19 +1,22 @@
 // Settings' Applications page, and Add Application.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
+#import "UI/Theme.h"
 #import "UI/Cards.h"
-#import "L10n.h"
+#import "UI/Controls.h"
+#import "UI/Presenting.h"
+#import "Foundation/Observe.h"
+#import "Foundation/L10n.h"
 
-#import "Applications.h"
-#import "Monitor.h"
-#import "Radio.h"
+#import "Services/Applications.h"
+#import "Panels/SyncActivity/Monitor.h"
+#import "Services/Radio.h"
 
-#include "PluginHost.h"
+#include "Foundation/PluginHost.h"
 
 #include <algorithm>
 #include <map>
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 
@@ -49,10 +52,8 @@ using namespace settingsinternal;
     options.spacing = 18;
     if (!_appsObserver) {
         __weak ADIFSettingsPanel *weakSelf = self;
-        _appsObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFApplicationsChangedNotification object:nil queue:nil
-                                                                      usingBlock:^(NSNotification *) { [weakSelf fillAppsStatus]; }];
-        _appsRadioObserver = [[NSNotificationCenter defaultCenter] addObserverForName:ADIFRadioChangedNotification object:nil queue:nil
-                                                                           usingBlock:^(NSNotification *) { [weakSelf fillAppsStatus]; }];
+        _appsObserver = ui::observe(ADIFApplicationsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
+        _appsRadioObserver = ui::observe(ADIFRadioChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
     }
     _appsView = sectionGroup(N(@"Configured Applications"), @"macwindow.on.rectangle", @[ help, options, _appsCards ], @"settings.applications", NO,
                              _appsAdd);
@@ -444,10 +445,7 @@ static std::string chooseWatchedFile() {
         [cancel.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:12], [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
         [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
     ]];
-    theme::host(sheet);
-    NSWindow *parent = self.view.window;
-    if (parent) [parent beginSheet:sheet completionHandler:nil];
-    else {
+    if (!ui::sheet(sheet, self.view.window)) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }

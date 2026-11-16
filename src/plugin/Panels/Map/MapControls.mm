@@ -1,6 +1,6 @@
 // The Map's controls: the token fields' completions, and menu items and swatches made alike.
 #import "Panels/Map/MapInternal.h"
-#import "L10n.h"
+#import "Foundation/L10n.h"
 #import "UI/Controls.h"
 
 #include <algorithm>

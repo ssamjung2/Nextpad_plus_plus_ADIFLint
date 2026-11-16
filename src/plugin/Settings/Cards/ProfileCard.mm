@@ -1,16 +1,16 @@
 // A station profile's card: see SettingsCards.h.
 #import "Settings/SettingsInternal.h"
 
-#import "Theme.h"
-#import "L10n.h"
+#import "UI/Theme.h"
+#import "Foundation/L10n.h"
 
-#import "Lookup.h"
-#import "Station.h"
-#import "Uploads.h"
+#import "Services/Lookup.h"
+#import "Services/Station.h"
+#import "Tools/Uploads.h"
 
 #include "adif_profiles.h"
 
-#import "ToolWindow.h"
+#import "Foundation/Strings.h"
 
 using namespace settingsinternal;
 

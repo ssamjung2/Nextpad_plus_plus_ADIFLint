@@ -144,10 +144,3 @@ typedef NS_ENUM(NSInteger, ADIFCardDragLook) {
 @interface ADIFInsetBox : NSView
 - (instancetype)initWithTint:(NSColor *)tint;  // nil: the neutral fill of a card in a card
 @end
-
-// Narrow panels' building blocks.
-// A checkbox whose title wraps to the width it is given (Auto Layout sets the width; its height
-// follows).
-@interface ADIFWrappingCheckbox : NSButton
-+ (instancetype)boxWithTitle:(NSString *)title target:(id)target action:(SEL)action;  // the title is translated
-@end
