@@ -185,6 +185,8 @@ about 6):
   found by reading the code, not by a test: a behaviour change limited to the docked spreadsheet, and a
   fix. Layer exceptions 66 → 62 (`Services/Station.mm` now names `Tools/TaskWindow.h`: Start Activation is
   a task window).
+  The suite on the result: build clean, `layer_check` passing, `lang_check` the baseline's 39 stale
+  keys, `host_harness` the two baseline failures, `lang_layout` clean.
 
 ## Follow-ups found on the way
 
