@@ -4,6 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Panels/Map/Map.h"
 #import "UI/Night.h"
+#import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
 #import "Panels/QsoDetails/QsoDetailsView.h"
@@ -667,6 +668,7 @@ void openAuxWindow(int item) {
     NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
     NSMutableDictionary<NSNumber *, NSValue *> *_window;   // by item (not retained: each is owned by its own module)
     NSMutableDictionary<NSNumber *, NSView *> *_content;   // the docked windows' content, while docked
+    NSMapTable<NSNumber *, ADIFPanelHost *> *_hosts;       // the contained panels' hosts, by item, while contained (PanelHost.h)
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
@@ -685,6 +687,7 @@ void openAuxWindow(int item) {
     if (!(self = [super init])) return nil;
     _window = [NSMutableDictionary dictionary];
     _content = [NSMutableDictionary dictionary];
+    _hosts = [NSMapTable strongToWeakObjectsMapTable];
     _shares = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
     return self;
@@ -882,6 +885,7 @@ void openAuxWindow(int item) {
         if (!responder || ![responder isDescendantOf:_content[key]]) continue;
         NSWindow *w = [self windowOf:key.intValue];
         if (w && [w performKeyEquivalent:event]) return YES;  // the Map's shortcuts
+        if ([[_hosts objectForKey:key] keyEquivalent:event]) return YES;  // a contained panel's, through its host
         if ([_content[key] performKeyEquivalent:event]) return YES;
         // Return and Escape belong to the frame with the focus, not to another frame's buttons.
         NSString *k = event.charactersIgnoringModifiers;
@@ -1002,6 +1006,7 @@ void openAuxWindow(int item) {
 
 // A window's own content back in it, no longer docked.
 - (void)undock:(int)item {
+    if ([_hosts objectForKey:@(item)]) return [self disown:item];  // a contained panel
     NSWindow<ADIFDockable> *w = [self windowOf:item];
     NSView *content = _content[@(item)];
     if (w && content) {
@@ -1021,6 +1026,10 @@ void openAuxWindow(int item) {
     _closing = YES;
     for (int item = 1; item < kDockCount; ++item) {
         NSWindow<ADIFDockable> *w = [self windowOf:item];
+        if (!w && [_hosts objectForKey:@(item)]) {  // a contained panel: back in its own window, not shown
+            [self disown:item];
+            continue;
+        }
         if (!w || !_content[@(item)]) continue;
         BOOL shown = [self shows:item];
         [self undock:item];
@@ -1101,6 +1110,81 @@ void openAuxWindow(int item) {
 - (void)retitle:(NSWindow<ADIFDockable> *)w {
     for (ADIFConsoleFrame *f in _frames)
         if (f.item == w.dockItem && w.dockHost) [f showItems:f.items front:f.item title:w.title content:_content[@(w.dockItem)]];
+}
+
+// ── Containment (windowing::containment(), PanelHost.h): a panel's view controller a child of the console's, its view in its
+// frame. The same steps as dock:, undock:, hide:closing: and retitle: above, through the panel's host, not its window. ──
+
+// The console window's view controller, the parent of the contained panels': given one over the content view it has, which stays.
+- (NSViewController *)controller {
+    if (!_host.contentViewController) {
+        NSViewController *root = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+        NSRect was = _host.frame;
+        root.view = _host.contentView;
+        _host.contentViewController = root;
+        [_host setFrame:was display:NO];
+    }
+    return _host.contentViewController;
+}
+
+// As dock:. Its place in the arrangement, or the one it was closed from (back there); with neither it stays in its own window.
+- (BOOL)adopt:(ADIFPanelHost *)h {
+    int item = h.item;
+    if (!_active || _closing || item == kDockNone) return NO;
+    if (!layout::inConsole(_layout, panelOf(item))) {
+        if (!_layout.closed.count(panelOf(item))) return NO;
+        _layout = layout::reopenPanel(_layout, panelOf(item));
+        [self saveSettings];
+    }
+    if (!_content[@(item)]) {
+        [h movedToConsole];
+        [[self controller] addChildViewController:h.content];
+        _content[@(item)] = h.content.view;
+        [_hosts setObject:h forKey:@(item)];
+    }
+    if (!_batching) {  // shown: its tab to the front
+        _layout = layout::bringToFront(_layout, panelOf(item));
+        [self saveSettings];
+    }
+    [self rebuild];
+    if (!_batching) [_host makeKeyAndOrderFront:nil];
+    ADIFPanelShownChanged();
+    return YES;
+}
+
+// As undock:. Out of its frame and no longer the console's child: its own window's content again, not shown.
+- (void)disown:(int)item {
+    ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+    [_content[@(item)] removeFromSuperview];
+    [h.content removeFromParentViewController];
+    [h movedToWindow];
+    [_content removeObjectForKey:@(item)];
+    [_hosts removeObjectForKey:@(item)];
+    ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow (a window would have posted its closing)
+}
+
+// As hide:closing:. Its frame closed, its place kept.
+- (BOOL)hideHost:(ADIFPanelHost *)h {
+    if ([_hosts objectForKey:@(h.item)] != h || _closing) return [_hosts objectForKey:@(h.item)] == h;
+    [self closeItem:h.item];
+    return YES;
+}
+
+- (BOOL)hostShows:(ADIFPanelHost *)h {
+    return _active && _host.isVisible && [_hosts objectForKey:@(h.item)] == h && [self shows:h.item];
+}
+
+// As retitle:.
+- (void)retitleHost:(ADIFPanelHost *)h {
+    for (ADIFConsoleFrame *f in _frames)
+        if (f.item == h.item && [_hosts objectForKey:@(h.item)] == h) [f showItems:f.items front:f.item title:h.title content:_content[@(h.item)]];
+}
+
+// A frame's title: its panel's window's, or its host's.
+- (NSString *)titleOf:(int)item {
+    if (ADIFPanelHost *h = [_hosts objectForKey:@(item)]) return h.title;
+    NSWindow<ADIFDockable> *w = [self windowOf:item];
+    return w ? w.title : @"";
 }
 
 - (int)frontOf:(int)index {
@@ -1776,8 +1860,7 @@ static double weightOf(NSView *v, bool width) {
         NSMutableArray<NSNumber *> *items = [NSMutableArray array];
         for (const std::string &id : stacks[i]->panels) [items addObject:@(itemOf(id))];
         int front = itemOf(stacks[i]->panels[std::min(stacks[i]->front, stacks[i]->panels.size() - 1)]);
-        NSWindow<ADIFDockable> *w = [self windowOf:front];
-        [_frames[i] showItems:items front:front title:w ? w.title : @"" content:_content[@(front)]];
+        [_frames[i] showItems:items front:front title:[self titleOf:front] content:_content[@(front)]];
         layout::Node::Kind in = layout::splitOf(shown, stacks[i]->panels.front());
         _frames[i].split = in == layout::Node::Kind::Row ? 1 : in == layout::Node::Kind::Column ? 2 : 0;
     }
@@ -1964,5 +2047,13 @@ NSView *content(NSWindow<ADIFDockable> *window) { return [ADIFConsole.shared con
 void retitle(NSWindow<ADIFDockable> *window) {
     if (window.dockHost) [ADIFConsole.shared retitle:window];
 }
+
+bool adopt(ADIFPanelHost *host) { return [ADIFConsole.shared adopt:host]; }
+
+bool hide(ADIFPanelHost *host) { return [ADIFConsole.shared hideHost:host]; }
+
+bool visible(ADIFPanelHost *host) { return [ADIFConsole.shared hostShows:host]; }
+
+void retitle(ADIFPanelHost *host) { [ADIFConsole.shared retitleHost:host]; }
 
 }  // namespace console

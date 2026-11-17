@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+@class ADIFPanelHost;
+
 // Each panel's number in the console: the panel table (Panels.mm) gives each entry its own, and checks it has one entry for each.
 enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
@@ -80,5 +82,11 @@ bool visible(NSWindow<ADIFDockable> *window);
 void retitle(NSWindow<ADIFDockable> *window);
 // What the window shows: while docked its content sits in a frame, not in the window.
 NSView *content(NSWindow<ADIFDockable> *window);
+
+// The same for a panel host (PanelHost.h; windowing::containment()): the console adopts its view controller into its frame.
+bool adopt(ADIFPanelHost *host);   // shown in its frame, its tab in front: true when the console holds its place (as show)
+bool hide(ADIFPanelHost *host);    // its frame closed, its place kept: true when it was in the console
+bool visible(ADIFPanelHost *host);
+void retitle(ADIFPanelHost *host);
 
 }  // namespace console

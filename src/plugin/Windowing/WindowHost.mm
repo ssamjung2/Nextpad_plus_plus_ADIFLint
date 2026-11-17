@@ -5,30 +5,32 @@
 #import "Windowing/Console.h"
 #import "Windowing/Panels.h"
 
-// For an NSWindow or NSPanel subclass that docks: declare <ADIFDockable> and put this in its
-// @implementation. The last is the Map's: its shortcuts before the app's menus see them (keyEquivalent).
+// For an NSWindow or NSPanel subclass that docks: declare <ADIFWindowHost> and put this in its
+// @implementation. The last is the Map's: its shortcuts before the app's menus see them (keyEquivalent). A hosted
+// window (PanelHost.h) never calls the console: its dockHost stays nil, and the others go to NSWindow's own.
 #define ADIF_DOCKABLE_WINDOW                                                                                    \
     @synthesize dockItem = _dockItem;                                                                          \
     @synthesize dockHost = _dockHost;                                                                          \
+    @synthesize hosted = _hosted;                                                                              \
     -(NSView *)contentView {                                                                                   \
         NSView *docked = _dockHost ? console::content(self) : nil;                                           \
         return docked ?: [super contentView];                                                                  \
     }                                                                                                          \
     -(BOOL)isVisible { return _dockHost ? console::visible(self) : [super isVisible]; }                      \
     -(void)makeKeyAndOrderFront : (id)sender {                                                                 \
-        if (!console::show(self)) [super makeKeyAndOrderFront:sender];                                       \
+        if (_hosted || !console::show(self)) [super makeKeyAndOrderFront:sender];                            \
     }                                                                                                          \
     -(void)orderFront : (id)sender {                                                                           \
-        if (!console::show(self)) [super orderFront:sender];                                                 \
+        if (_hosted || !console::show(self)) [super orderFront:sender];                                      \
     }                                                                                                          \
     -(void)orderOut : (id)sender {                                                                             \
-        if (!console::hide(self, false)) [super orderOut:sender];                                            \
+        if (_hosted || !console::hide(self, false)) [super orderOut:sender];                                 \
     }                                                                                                          \
     -(void)close {                                                                                             \
-        if (!console::hide(self, true)) [super close];                                                       \
+        if (_hosted || !console::hide(self, true)) [super close];                                            \
     }                                                                                                          \
     -(void)performClose : (id)sender {                                                                         \
-        if (!console::hide(self, true)) [super performClose:sender];                                         \
+        if (_hosted || !console::hide(self, true)) [super performClose:sender];                              \
     }                                                                                                          \
     -(BOOL)makeFirstResponder : (NSResponder *)responder {                                                     \
         return _dockHost ? [_dockHost makeFirstResponder:responder] : [super makeFirstResponder:responder];    \
@@ -40,7 +42,7 @@
     }                                                                                                          \
     -(void)setTitle : (NSString *)title {                                                                      \
         [super setTitle:title];                                                                                \
-        console::retitle(self);                                                                              \
+        if (!_hosted) console::retitle(self);                                                                \
     }                                                                                                          \
     -(BOOL)performKeyEquivalent : (NSEvent *)event {                                                           \
         if (self.keyEquivalent && self.keyEquivalent(event)) return YES;                                       \

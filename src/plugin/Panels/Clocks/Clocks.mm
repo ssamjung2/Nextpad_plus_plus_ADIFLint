@@ -9,6 +9,7 @@
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "UI/Cards.h"  // ADIFDropLine
+#import "Windowing/PanelHost.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
@@ -907,6 +908,7 @@ struct {
     ADIFHostPanel *window;
     NSView *root;
     ADIFClockShelf *shelf;
+    ADIFPanelHost *host;  // with windowing::containment(): the panel's content a view controller, shown through its host
 } gClocks;
 
 const char *const kZonesKey = "clockZones", *const kLooksKey = "clockLooks";
@@ -1245,7 +1247,13 @@ void make() {
         [gClocks.shelf.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
         [gClocks.shelf.bottomAnchor constraintLessThanOrEqualToAnchor:root.bottomAnchor constant:-m],
     ]];
-    w.contentView = root;
+    if (windowing::containment()) {  // the pilot (decision 6): its content a view controller, in this window or a console frame
+        NSViewController *panel = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+        panel.view = root;
+        gClocks.host = [[ADIFPanelHost alloc] initWithContent:panel window:w];
+    } else {
+        w.contentView = root;
+    }
     [w center];
     ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
@@ -1257,17 +1265,23 @@ void make() {
 
 namespace clocks {
 
-bool shown() { return gClocks.window && gClocks.window.visible; }
+// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
+bool shown() {
+    if (gClocks.host) return gClocks.host.shown;
+    return gClocks.window && gClocks.window.visible;
+}
 
 void open() {
     make();
-    [gClocks.window makeKeyAndOrderFront:nil];
+    if (gClocks.host) [gClocks.host show];
+    else [gClocks.window makeKeyAndOrderFront:nil];
     fitHeight();
     ADIFPanelShownChanged();
 }
 
 void close() {
-    if (shown()) [gClocks.window performClose:nil];  // docked: its frame closes
+    if (gClocks.host && shown()) [gClocks.host hide];  // in the console: its frame closes
+    else if (shown()) [gClocks.window performClose:nil];  // docked: its frame closes
 }
 
 std::vector<std::string> zones() { return savedZones(); }

@@ -654,7 +654,7 @@ K, and 17 goes with I.
 
 | # | Decision | Proposal | Gaps |
 |---|---|---|---|
-| 6 | **Window host.** Keep the `NSWindow` overrides with a written contract and tests, or move the frames to controller containment | Containment (decision 15), prototyped behind a flag, decided on the VoiceOver, key-window and restoration results | G2 |
+| 6 | **Window host.** Keep the `NSWindow` overrides with a written contract and tests, or move the frames to controller containment | Containment (decision 15), prototyped behind a flag, decided on the VoiceOver, key-window and restoration results. **Prototype built 2026-11-17** (`windowContainment`, Clocks the pilot; WINDOWING_SPIKE.md lists what to try by hand). Key window and first responder hold in the harness; VoiceOver and restoration are the owner's to try | G2 |
 | 7 | **Toolbars.** Adopt `NSToolbar` for the console and Map windows, with three groups and a More menu | Yes. Frame headers stay custom | G9 |
 | 8 | **Map Appearance.** Decision 4 makes it a panel, but the backlog asks for it in Settings | Keep the panel, and add a Settings entry point that opens it | — |
 | 9 | **Night Mode.** The HIG says "Avoid offering an app-specific appearance setting", and Night Mode now tints Nextpad++'s windows too | Keep it, documented as the night-vision exception, with the system appearance as the default; status never shown by colour alone under it (HIG Toggles: "Avoid relying solely on different colors to communicate state") | — |

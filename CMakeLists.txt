@@ -317,6 +317,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/ToolPane.mm
         src/plugin/UI/WrapRow.mm
         src/plugin/Windowing/Console.mm
+        src/plugin/Windowing/PanelHost.mm
         src/plugin/Windowing/Panels.mm
         src/plugin/Windowing/WindowHost.mm
     )
@@ -368,6 +369,9 @@ if(NOT ADIF_SANITIZE)
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    # The same harness, only its checks of controller containment (windowing::containment(), docs/WINDOWING_ARCHITECTURE.md decision 6).
+    add_test(NAME host_harness_containment COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    set_tests_properties(host_harness_containment PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTAINMENT=1)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
     add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(lang_layout PROPERTIES LABELS slow)
