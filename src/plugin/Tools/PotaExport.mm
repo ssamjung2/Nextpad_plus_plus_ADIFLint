@@ -4,7 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #import "Foundation/Observe.h"
@@ -29,7 +29,7 @@ void potaPlan() {
         const adif::LintResult &r = lint(h);
         pota.buffer = buffer();
         pota.confirmReplace.clear();
-        [pota.w setTarget:logLine()];
+        [pota.w.pane setTarget:logLine()];
         std::string dir = setting("potaFolder");
         pota.folder.stringValue = dir.empty() ? T(@"(choose a folder)") : tilde(dir);
         NSInteger pi = pota.program.indexOfSelectedItem;
@@ -48,16 +48,16 @@ void potaPlan() {
             sev.push_back(f.station.empty() ? 2 : f.qsos < needed ? 1 : -1);
             noStation |= f.station.empty();
         }
-        [pota.w setRows:rows severities:sev];
+        [pota.w.pane.table setRows:rows severities:sev];
         pota.save.enabled = !pota.files.empty();
         pota.save.title = TP(T(@"Save {n} File"), T(@"Save {n} Files"), (long long)pota.files.size());
         if (pota.files.empty()) {
-            [pota.w setStatus:prog == adif::Program::WWFF   ? N(@"No WWFF activations in this log: records need MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.")
-                              : prog == adif::Program::SOTA ? N(@"No SOTA activations in this log: records need MY_SOTA_REF, or MY_SIG SOTA and MY_SIG_INFO.")
-                                                            : N(@"No POTA activations in this log: records need MY_SIG POTA and MY_SIG_INFO, or MY_POTA_REF.")
+            [pota.w.pane setStatus:prog == adif::Program::WWFF   ? N(@"No WWFF activations in this log: records need MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.")
+                                   : prog == adif::Program::SOTA ? N(@"No SOTA activations in this log: records need MY_SOTA_REF, or MY_SIG SOTA and MY_SIG_INFO.")
+                                                                 : N(@"No POTA activations in this log: records need MY_SIG POTA and MY_SIG_INFO, or MY_POTA_REF.")
                       severity:2];
         } else if (r.structuralErrors) {
-            [pota.w setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first."
+            [pota.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first."
                       severity:2];
         } else {
             std::string what = prog == adif::Program::WWFF
@@ -67,9 +67,9 @@ void potaPlan() {
             std::string where = prog == adif::Program::WWFF ? tr("Send them to your national WWFF log manager.")
                                 : prog == adif::Program::SOTA ? tr("Upload them at sotadata.org.uk.")
                                                               : tr("Upload them at pota.app, My Log Uploads.");
-            [pota.w setStatus:ADIFString(what + " " +
-                                         (noStation ? tr("Some records have no STATION_CALLSIGN or OPERATOR: enter your callsign above.") + " " : "") +
-                                         where)
+            [pota.w.pane setStatus:ADIFString(what + " " +
+                                              (noStation ? tr("Some records have no STATION_CALLSIGN or OPERATOR: enter your callsign above.") + " " : "") +
+                                              where)
                       severity:noStation ? 1 : -1];
         }
     } catch (...) {
@@ -80,7 +80,7 @@ static void potaSave() {
     try {
         if (pota.buffer != buffer()) {
             potaPlan();
-            [pota.w setStatus:@"The log changed; check the list, then Save again." severity:1];
+            [pota.w.pane setStatus:@"The log changed; check the list, then Save again." severity:1];
             return;
         }
         std::string dir = setting("potaFolder");
@@ -92,17 +92,17 @@ static void potaSave() {
         }
         std::string station = ADIFStd(pota.station.stringValue);
         setSetting("potaStation", station);
-        std::vector<bool> ticked = [pota.w ticked];
+        std::vector<bool> ticked = [pota.w.pane.table ticked];
         std::vector<const adif::PotaFile *> chosen;
         for (size_t i = 0; i < pota.files.size(); ++i)
             if (i < ticked.size() && ticked[i]) chosen.push_back(&pota.files[i]);
         if (chosen.empty()) {
-            [pota.w setStatus:@"Nothing is ticked." severity:1];
+            [pota.w.pane setStatus:@"Nothing is ticked." severity:1];
             return;
         }
         for (const adif::PotaFile *f : chosen)
             if (f->station.empty()) {
-                [pota.w setStatus:@"Enter your callsign for the records without STATION_CALLSIGN or OPERATOR." severity:2];
+                [pota.w.pane setStatus:@"Enter your callsign for the records without STATION_CALLSIGN or OPERATOR." severity:2];
                 return;
             }
         std::string existing;
@@ -112,7 +112,7 @@ static void potaSave() {
         }
         if (!existing.empty() && existing != pota.confirmReplace) {
             pota.confirmReplace = existing;
-            [pota.w setStatus:ADIFString(trf("Already in the folder: {files}. Press Save again to replace them.", {{"files", existing}}))
+            [pota.w.pane setStatus:ADIFString(trf("Already in the folder: {files}. Press Save again to replace them.", {{"files", existing}}))
                       severity:1];
             return;
         }
@@ -120,19 +120,19 @@ static void potaSave() {
         for (const adif::PotaFile *f : chosen) {
             std::string error;
             if (!writeFile(dir + "/" + f->name, f->text, &error)) {
-                [pota.w setStatus:ADIFString(trf("Could not save {file}: {why}", {{"file", f->name}, {"why", error}})) severity:2];
+                [pota.w.pane setStatus:ADIFString(trf("Could not save {file}: {why}", {{"file", f->name}, {"why", error}})) severity:2];
                 return;
             }
             ++saved;
         }
         pota.confirmReplace.clear();
-        [pota.w setStatus:ADIFString(trf("Saved {files} to {folder}.", {{"files", plural(saved, "file")}, {"folder", ADIFStd(tilde(dir))}}) + " " +
-                                     (pota.shown == adif::Program::WWFF   ? tr("Send them to your national WWFF log manager.")
-                                      : pota.shown == adif::Program::SOTA ? tr("Upload them at sotadata.org.uk.")
-                                                                          : tr("Upload them at pota.app, My Log Uploads.")))
+        [pota.w.pane setStatus:ADIFString(trf("Saved {files} to {folder}.", {{"files", plural(saved, "file")}, {"folder", ADIFStd(tilde(dir))}}) + " " +
+                                          (pota.shown == adif::Program::WWFF   ? tr("Send them to your national WWFF log manager.")
+                                           : pota.shown == adif::Program::SOTA ? tr("Upload them at sotadata.org.uk.")
+                                                                               : tr("Upload them at pota.app, My Log Uploads.")))
                   severity:3];
     } catch (...) {
-        [pota.w setStatus:@"Something went wrong saving the files." severity:2];
+        [pota.w.pane setStatus:@"Something went wrong saving the files." severity:2];
     }
 }
 
@@ -166,14 +166,14 @@ void openPotaExport(adif::Program program) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!pota.w) {
-            ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Export Activation Logs" size:NSMakeSize(900, 500) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Activation Logs" size:NSMakeSize(900, 500) headline:NO];
             pota.w = w;
-            [w addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportActivations) ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportActivations) ]];
             pota.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
             ADIFOnAction(pota.program, ^{ potaPlan(); });
-            [w addOptionRow:@[ ADIFLabel(@"Program:"), pota.program ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), pota.program ]];
             pota.station = ADIFTextField(@"e.g. K1ABC", 120);
-            [w addOptionRow:@[ ADIFLabel(@"Callsign for records without STATION_CALLSIGN or OPERATOR:"), pota.station ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Callsign for records without STATION_CALLSIGN or OPERATOR:"), pota.station ]];
             pota.folder = ADIFLabel(@"");
             pota.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
             [pota.folder.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
@@ -184,13 +184,13 @@ void openPotaExport(adif::Program program) {
                 setSetting("potaFolder", dir);
                 potaPlan();
             });
-            [w addOptionRow:@[ ADIFLabel(@"Save to:"), pota.folder, choose ]];
-            [w setColumns:std::vector<ADIFToolColumn>{{"file", "File", 250}, {"park", "Reference", 100}, {"date", "UTC Date", 84}, {"records", "Records", 60},
-                           {"qsos", "QSOs", 48}, {"notes", "Notes", 300}}
+            [w.pane addOptionRow:@[ ADIFLabel(@"Save to:"), pota.folder, choose ]];
+            [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"file", "File", 250}, {"park", "Reference", 100}, {"date", "UTC Date", 84}, {"records", "Records", 60},
+                                      {"qsos", "QSOs", 48}, {"notes", "Notes", 300}}
                 checkboxes:YES
                   sortable:NO];
-            pota.save = [w addButton:@"Save Files" trailing:YES action:^{ potaSave(); }];
-            [w setDefaultButton:pota.save];
+            pota.save = [w.pane addButton:@"Save Files" trailing:YES action:^{ potaSave(); }];
+            [w.pane setDefaultButton:pota.save];
             ui::observe(NSControlTextDidChangeNotification, pota.station, nil, ^(NSNotification *n) { potaPlan(); });
         }
         [pota.program selectItemAtIndex:program == adif::Program::WWFF ? 1 : program == adif::Program::SOTA ? 2 : 0];

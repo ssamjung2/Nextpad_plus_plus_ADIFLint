@@ -6,7 +6,7 @@
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #include "adif_import.h"
 #include "adif_tools.h"
@@ -44,7 +44,7 @@ std::string dashed(const std::string &d) { return d.size() == 8 ? d.substr(0, 4)
 
 struct Import {
     adif::ImportSite site = adif::ImportSite::LoTW;
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *account = nil;
     NSPopUpButton *dates = nil;
     NSButton *includeInLog = nil, *sort = nil, *download = nil, *apply = nil;
@@ -95,7 +95,7 @@ std::string changeSummary(const adif::ImportItem &i) {
 }
 
 size_t countTicked(Import &u) {
-    std::vector<bool> ticks = [u.w ticked];
+    std::vector<bool> ticks = [u.w.pane.table ticked];
     size_t n = 0;
     for (size_t row = 0; row < ticks.size() && row < u.rowItem.size(); ++row) {
         const adif::ImportItem &i = u.items[u.rowItem[row]];
@@ -118,14 +118,14 @@ std::string itemKey(const adif::SiteQso &q) { return q.call + "|" + q.date + "|"
 // keepTicks: re-planned after an edit, so rows you unticked stay unticked.
 void plan(Import &u, bool keepTicks) {
     if (!u.w || u.running) return;
-    [u.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+    [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
     u.account.stringValue = accountLine(u.site);
     if (!u.downloaded) {
         u.items.clear();
         u.rowItem.clear();
         static const std::vector<std::vector<std::string>> noRows;
         static const std::vector<int> noSeverities;
-        [u.w setRows:noRows severities:noSeverities];
+        [u.w.pane.table setRows:noRows severities:noSeverities];
         updateApplyButton(u);
         return;
     }
@@ -181,7 +181,7 @@ void plan(Import &u, bool keepTicks) {
                             (i.kind == adif::ImportItem::Kind::Add && q.problem.empty() && q.addByDefault));
             u.rowItem.push_back(k);
         }
-        [u.w setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
+        [u.w.pane.table setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
         std::string from = u.from.empty() ? trf("{qsos} downloaded from {site}", {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)}})
                                           : trf("{qsos} downloaded from {site} from {from} to {to}",
                                                 {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)}, {"from", dashed(u.from)}, {"to", dashed(u.to)}});
@@ -190,9 +190,9 @@ void plan(Import &u, bool keepTicks) {
                              {{"add", plural(add, "QSO")}, {"update", plural(update, "record")}, {"n", std::to_string(inLog)}}) +
                          (cannot ? ", " + trf("{n} that can't be added", {{"n", std::to_string(cannot)}}) : "") + ". " +
                          tr("Untick any you don't want, then Apply.");
-        [u.w setStatus:ADIFString(st) severity:-1];
+        [u.w.pane setStatus:ADIFString(st) severity:-1];
     } catch (...) {
-        [u.w setStatus:@"Something went wrong comparing the download with the log." severity:2];
+        [u.w.pane setStatus:@"Something went wrong comparing the download with the log." severity:2];
     }
     updateApplyButton(u);
 }
@@ -207,8 +207,8 @@ void setRunning(Import &u, bool running) {
 void startDownload(Import &u) {
     if (u.running) return;
     if (!hasAccount(u.site)) {
-        [u.w setStatus:TF(@"No {site} account yet. Add it in Settings, then press Download.", @{@"site" : ADIFString(adif::importSiteName(u.site))})
-              severity:2];
+        [u.w.pane setStatus:TF(@"No {site} account yet. Add it in Settings, then press Download.", @{@"site" : ADIFString(adif::importSiteName(u.site))})
+                   severity:2];
         return;
     }
     u.from.clear();
@@ -224,12 +224,12 @@ void startDownload(Import &u) {
         }
     }
     setRunning(u, true);
-    [u.w setStatus:ADIFString(trf("Downloading your QSOs from {site}...", {{"site", adif::importSiteName(u.site)}})) severity:-1];
+    [u.w.pane setStatus:ADIFString(trf("Downloading your QSOs from {site}...", {{"site", adif::importSiteName(u.site)}})) severity:-1];
     Import *pu = &u;
     ADIFDownloadSiteQsos(u.site, ADIFString(u.from), ADIFString(u.to), ^(NSString *adifText, NSString *error) {
         setRunning(*pu, false);
         if (error) {
-            [pu->w setStatus:error severity:2];
+            [pu->w.pane setStatus:error severity:2];
             return;
         }
         std::string body = adifText.UTF8String ?: "";
@@ -254,7 +254,7 @@ void applyImport(Import &u) {
     try {
         NppHandle h = scintilla();
         if (readOnly(h)) {
-            [u.w setStatus:@"This document is read-only." severity:2];
+            [u.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         plan(u, true);  // against the log as it is now
@@ -263,10 +263,10 @@ void applyImport(Import &u) {
         bool blank = text.find_first_not_of(" \t\r\n") == std::string_view::npos;
         std::string problem = structureProblem(r);
         if (!blank && !problem.empty()) {
-            [u.w setStatus:ADIFString("This log: " + problem) severity:2];
+            [u.w.pane setStatus:ADIFString("This log: " + problem) severity:2];
             return;
         }
-        std::vector<bool> ticks = [u.w ticked];
+        std::vector<bool> ticks = [u.w.pane.table ticked];
         std::vector<adif::EnrichChange> changes;
         std::vector<int> changedData;  // records whose QSO data changed: an earlier upload is out of date
         std::vector<size_t> adds;
@@ -283,7 +283,7 @@ void applyImport(Import &u) {
             }
         }
         if (adds.empty() && changes.empty()) {
-            [u.w setStatus:@"Nothing ticked to apply." severity:1];
+            [u.w.pane setStatus:@"Nothing ticked to apply." severity:1];
             return;
         }
         std::string eolText = eol(h);
@@ -320,9 +320,9 @@ void applyImport(Import &u) {
         u.downloaded = false;  // applied: download again to compare afresh
         u.qsos.clear();
         plan(u, false);
-        [u.w setStatus:ADIFString(st) severity:-1];
+        [u.w.pane setStatus:ADIFString(st) severity:-1];
     } catch (...) {
-        [u.w setStatus:@"Something went wrong applying the import." severity:2];
+        [u.w.pane setStatus:@"Something went wrong applying the import." severity:2];
     }
 }
 
@@ -331,49 +331,49 @@ void openImport(adif::ImportSite s) {
     u.site = s;
     if (!u.w) {
         NSString *title = [NSString stringWithFormat:T(@"Import from %s"), adif::importSiteName(s)];
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:title size:NSMakeSize(900, 560) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title size:NSMakeSize(900, 560) headline:NO];
         u.w = w;
         Import *pu = &u;
-        [w addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites
+        [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites
         u.account = ADIFLabel(@"");
         u.account.lineBreakMode = NSLineBreakByTruncatingTail;
         NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
         ADIFOnAction(settings, ^{ openSiteSettings(pu->site); });
-        [w addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
         u.dates = ADIFPopup(@[ @"QSOs on the log's dates", @"All your QSOs" ]);
         u.dates.toolTip = T(@"Which QSOs to download: those on the dates this log covers (all of them for an empty log), or "
                           @"every QSO the site holds for you");
         u.includeInLog = ADIFCheckbox(@"Also list QSOs already in the log", NO);
         u.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
         ADIFOnAction(u.includeInLog, ^{ plan(*pu, true); });
-        [w addOptionRow:@[ ADIFLabel(@"Download:"), u.dates, u.includeInLog, u.sort ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"action", "Action", 70}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                  {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
-                                                  {"confirmed", "Confirmed", 70}, {"record", "Record", 56},
-                                                  {"changes", "Changes", 300}}
+        [w.pane addOptionRow:@[ ADIFLabel(@"Download:"), u.dates, u.includeInLog, u.sort ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"action", "Action", 70}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
+                                                             {"confirmed", "Confirmed", 70}, {"record", "Record", 56},
+                                                             {"changes", "Changes", 300}}
             checkboxes:YES
               sortable:NO];
-        u.download = [w addButton:@"Download" trailing:NO action:^{ startDownload(*pu); }];
-        [w addButton:@"Tick All" trailing:NO action:^{
-            [pu->w setAllTicked:YES];
+        u.download = [w.pane addButton:@"Download" trailing:NO action:^{ startDownload(*pu); }];
+        [w.pane addButton:@"Tick All" trailing:NO action:^{
+            [pu->w.pane.table setAllTicked:YES];
             updateApplyButton(*pu);
         }];
-        [w addButton:@"Untick All" trailing:NO action:^{
-            [pu->w setAllTicked:NO];
+        [w.pane addButton:@"Untick All" trailing:NO action:^{
+            [pu->w.pane.table setAllTicked:NO];
             updateApplyButton(*pu);
         }];
-        u.apply = [w addButton:@"Apply Changes" trailing:YES action:^{ applyImport(*pu); }];
-        [w setDefaultButton:u.download];
-        w.onTicksChanged = ^{ updateApplyButton(*pu); };
-        [w setStatus:ADIFString(s == adif::ImportSite::EqslInfo
-                                    ? tr("Download your QSOs from eQSL.info: QSOs this log lacks are added, and the ones it has are marked as on "
-                                         "eQSL.info. Nothing changes until you press Apply.")
-                                : s == adif::ImportSite::DxQSO
-                                    ? tr("Download your QSOs from DxQSO: QSOs this log lacks are added, and the ones it has are marked as in "
-                                         "DxQSO. DxQSO sends your whole log; only the dates asked for are kept. Nothing changes until you press Apply.")
-                                    : trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's "
-                                          "confirmation. Nothing changes until you press Apply.",
-                                          {{"site", adif::importSiteName(s)}}))
+        u.apply = [w.pane addButton:@"Apply Changes" trailing:YES action:^{ applyImport(*pu); }];
+        [w.pane setDefaultButton:u.download];
+        w.pane.table.onTicksChanged = ^{ updateApplyButton(*pu); };
+        [w.pane setStatus:ADIFString(s == adif::ImportSite::EqslInfo
+                                         ? tr("Download your QSOs from eQSL.info: QSOs this log lacks are added, and the ones it has are marked as on "
+                                              "eQSL.info. Nothing changes until you press Apply.")
+                                     : s == adif::ImportSite::DxQSO
+                                         ? tr("Download your QSOs from DxQSO: QSOs this log lacks are added, and the ones it has are marked as in "
+                                              "DxQSO. DxQSO sends your whole log; only the dates asked for are kept. Nothing changes until you press Apply.")
+                                         : trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's "
+                                               "confirmation. Nothing changes until you press Apply.",
+                                               {{"site", adif::importSiteName(s)}}))
               severity:-1];
         setRunning(u, false);
     }

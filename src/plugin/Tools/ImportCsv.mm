@@ -4,7 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_formats.h"
@@ -16,7 +16,7 @@ using namespace logtools::internal;
 namespace logtools::internal {
 
 static struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *from = nil;
     NSButton *sort = nil, *add = nil;
     std::string path;
@@ -28,18 +28,18 @@ static void csvPlan() {
     if (!csvIn.w) return;
     csvIn.add.enabled = NO;
     csvIn.add.title = T(@"Add QSOs");
-    [csvIn.w setTarget:logLine()];
+    [csvIn.w.pane setTarget:logLine()];
     csvIn.from.stringValue = csvIn.path.empty() ? T(@"(choose a CSV file)") : tilde(csvIn.path);
-    [csvIn.w setRows:kNoRows severities:kNoSev];
+    [csvIn.w.pane.table setRows:kNoRows severities:kNoSev];
     if (csvIn.path.empty()) {
-        [csvIn.w setStatus:@"Choose a CSV file whose first row names the columns: ADIF field names, or names such as "
-                           @"Callsign, Date, UTC, Frequency, Mode, RST Sent, RST Rcvd, Grid, Park, Notes."
-                  severity:-1];
+        [csvIn.w.pane setStatus:@"Choose a CSV file whose first row names the columns: ADIF field names, or names such as "
+                                @"Callsign, Date, UTC, Frequency, Mode, RST Sent, RST Rcvd, Grid, Park, Notes."
+                       severity:-1];
         return;
     }
     std::string text, error;
     if (!readFile(csvIn.path, kMaxLogBytes, &text, &error)) {
-        [csvIn.w setStatus:ADIFString(trf("Could not read it: {why}.", {{"why", error}})) severity:2];
+        [csvIn.w.pane setStatus:ADIFString(trf("Could not read it: {why}.", {{"why", error}})) severity:2];
         return;
     }
     csvIn.data = adif::importCsv(text);
@@ -55,7 +55,7 @@ static void csvPlan() {
                         adif::effectiveBand(r), adif::effectiveMode(r), std::to_string(r.fields.size())});
         sev.push_back(ok ? -1 : 1);
     }
-    [csvIn.w setRows:rows severities:sev];
+    [csvIn.w.pane.table setRows:rows severities:sev];
     std::string used, left;
     for (const auto &c : csvIn.data.columns)
         if (c.second.empty()) left += (left.empty() ? "" : ", ") + c.first;
@@ -66,11 +66,11 @@ static void csvPlan() {
     for (size_t i = 0; i < csvIn.data.notes.size() && i < 3; ++i) st += " " + csvIn.data.notes[i] + ".";
     if (csvIn.data.notes.size() > 3) st += " " + trf("And {n} more.", {{"n", std::to_string(csvIn.data.notes.size() - 3)}});
     st += " " + tr("Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.");
-    [csvIn.w setStatus:ADIFString(st) severity:csvIn.data.notes.empty() ? -1 : 1];
+    [csvIn.w.pane setStatus:ADIFString(st) severity:csvIn.data.notes.empty() ? -1 : 1];
     if (!csvIn.data.records.empty()) {
         csvIn.add.enabled = YES;
         csvIn.add.title = TP(T(@"Add {n} QSO"), T(@"Add {n} QSOs"), (long long)csvIn.data.records.size());
-        [csvIn.w setDefaultButton:csvIn.add];
+        [csvIn.w.pane setDefaultButton:csvIn.add];
     }
 }
 
@@ -78,7 +78,7 @@ static void csvAdd() {
     try {
         NppHandle h = scintilla();
         if (csvIn.buffer != buffer() || readOnly(h)) {
-            [csvIn.w setStatus:@"Switch back to the log you were adding to (and make sure it isn't read-only)." severity:2];
+            [csvIn.w.pane setStatus:@"Switch back to the log you were adding to (and make sure it isn't read-only)." severity:2];
             return;
         }
         adif::LintResult r = lint(h);
@@ -86,7 +86,7 @@ static void csvAdd() {
         bool blank = text.find_first_not_of(" \t\r\n") == std::string_view::npos;
         std::string problem = structureProblem(r);
         if (!blank && !problem.empty()) {
-            [csvIn.w setStatus:ADIFString(trf("This log: {problem}", {{"problem", problem}})) severity:2];
+            [csvIn.w.pane setStatus:ADIFString(trf("This log: {problem}", {{"problem", problem}})) severity:2];
             return;
         }
         std::string eolText = eol(h);
@@ -112,13 +112,13 @@ static void csvAdd() {
         size_t n = csvIn.data.records.size();
         adifhost::apply(h, {adif::TextEdit{0, text.size(), merged}});
         csvIn.add.enabled = NO;
-        [csvIn.w setRows:kNoRows severities:kNoSev];
-        [csvIn.w setStatus:ADIFString(trf(note.empty() ? "Added {qsos} from {file} (one undo step)."
-                                                       : "Added {qsos} from {file} and sorted by date and time (one undo step).",
-                                          {{"qsos", plural(n, "QSO")}, {"file", fileName(csvIn.path)}}))
-                  severity:-1];
+        [csvIn.w.pane.table setRows:kNoRows severities:kNoSev];
+        [csvIn.w.pane setStatus:ADIFString(trf(note.empty() ? "Added {qsos} from {file} (one undo step)."
+                                                            : "Added {qsos} from {file} and sorted by date and time (one undo step).",
+                                               {{"qsos", plural(n, "QSO")}, {"file", fileName(csvIn.path)}}))
+                       severity:-1];
     } catch (...) {
-        [csvIn.w setStatus:@"Something went wrong adding the QSOs." severity:2];
+        [csvIn.w.pane setStatus:@"Something went wrong adding the QSOs." severity:2];
     }
 }
 
@@ -128,9 +128,9 @@ namespace logtools {
 
 void cmdImportCsv() {
     if (!csvIn.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Import CSV" size:NSMakeSize(860, 520) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Import CSV" size:NSMakeSize(860, 520) headline:NO];
         csvIn.w = w;
-        [w addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, families::kImportCsv) ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, families::kImportCsv) ]];
         csvIn.from = ADIFLabel(@"");
         csvIn.from.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [csvIn.from.widthAnchor constraintLessThanOrEqualToConstant:480].active = YES;
@@ -141,14 +141,14 @@ void cmdImportCsv() {
             csvIn.path = p;
             csvPlan();
         });
-        [w addOptionRow:@[ ADIFLabel(@"From:"), csvIn.from, choose ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"From:"), csvIn.from, choose ]];
         csvIn.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
-        [w addOptionRow:@[ csvIn.sort ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"call", "Call", 90}, {"date", "Date", 84}, {"time", "Time", 64},
-                                                  {"band", "Band", 50}, {"mode", "Mode", 60}, {"fields", "Fields", 50}}
+        [w.pane addOptionRow:@[ csvIn.sort ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"call", "Call", 90}, {"date", "Date", 84}, {"time", "Time", 64},
+                                                             {"band", "Band", 50}, {"mode", "Mode", 60}, {"fields", "Fields", 50}}
             checkboxes:NO
               sortable:NO];
-        csvIn.add = [w addButton:@"Add QSOs" trailing:YES action:^{ csvAdd(); }];
+        csvIn.add = [w.pane addButton:@"Add QSOs" trailing:YES action:^{ csvAdd(); }];
     }
     csvPlan();
     [csvIn.w show];

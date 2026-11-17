@@ -4,7 +4,7 @@
 #import "Tools/Families.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -20,7 +20,7 @@ namespace labels {
 namespace {
 
 struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *which = nil, *sheet = nil;
     NSTextField *start = nil, *from = nil, *closing = nil;
     NSButton *save = nil, *mark = nil;
@@ -50,7 +50,7 @@ void plan() {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         lw.buffer = buffer();
-        [lw.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        [lw.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         if (lw.which.indexOfSelectedItem == 1) {  // the records the editor selection touches
             size_t b = (size_t)sci(h, SCI_GETSELECTIONSTART), e = (size_t)sci(h, SCI_GETSELECTIONEND);
             lw.groups.clear();
@@ -73,7 +73,7 @@ void plan() {
             for (size_t k = 1; k + (closing.empty() && me.empty() ? 0 : 1) < lines.size(); ++k) qsos += (qsos.empty() ? "" : "  ·  ") + lines[k];
             rows.push_back({std::to_string(i + 1), lw.labels[i].call, lw.labels[i].via, qsos});
         }
-        [lw.w setRows:rows severities:std::vector<int>()];
+        [lw.w.pane.table setRows:rows severities:std::vector<int>()];
         long start = std::max(1L, (long)lw.start.integerValue);
         size_t perPage = (size_t)(sheet.columns * sheet.rows);
         size_t pages = lw.labels.empty() ? 0 : ((size_t)start - 1 + lw.labels.size() + perPage - 1) / perPage;
@@ -88,7 +88,7 @@ void plan() {
                                    " " +
                                    tr("Save PDF... and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then "
                                       "sets QSL_SENT Y and QSLSDATE today (one undo step).");
-        [lw.w setStatus:ADIFString(st) severity:lw.labels.empty() ? 1 : -1];
+        [lw.w.pane setStatus:ADIFString(st) severity:lw.labels.empty() ? 1 : -1];
     } catch (...) {
     }
 }
@@ -170,17 +170,17 @@ void savePdf() {
         const adif::LabelSheet &sheet = chosenSheet();
         size_t start = (size_t)std::max(1L, (long)lw.start.integerValue) - 1;
         if (!writePdf(path, sheet, start % (size_t)(sheet.columns * sheet.rows), me, ADIFStd(lw.closing.stringValue), &error)) {
-            [lw.w setStatus:ADIFString(trf("Could not save the labels: {why}.", {{"why", error}})) severity:2];
+            [lw.w.pane setStatus:ADIFString(trf("Could not save the labels: {why}.", {{"why", error}})) severity:2];
             return;
         }
         setSetting("labelSheet", std::to_string(lw.sheet.indexOfSelectedItem));
         setSetting("labelClosing", ADIFStd(lw.closing.stringValue));
         if (!getenv("ADIFLINT_TEST_SAVE_DIR")) [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:ADIFString(path)]];
-        [lw.w setStatus:ADIFString(trf("Saved {labels} to {file}. Print it at 100%, then Mark as Sent.",
-                                       {{"labels", plural(lw.labels.size(), "label")}, {"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
+        [lw.w.pane setStatus:ADIFString(trf("Saved {labels} to {file}. Print it at 100%, then Mark as Sent.",
+                                            {{"labels", plural(lw.labels.size(), "label")}, {"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
                 severity:3];
     } catch (...) {
-        [lw.w setStatus:@"Something went wrong saving the labels." severity:2];
+        [lw.w.pane setStatus:@"Something went wrong saving the labels." severity:2];
     }
 }
 
@@ -188,11 +188,11 @@ void markSent() {
     try {
         NppHandle h = scintilla();
         if (lw.buffer != buffer()) {
-            [lw.w setStatus:@"Switch back to the log the labels are for." severity:2];
+            [lw.w.pane setStatus:@"Switch back to the log the labels are for." severity:2];
             return;
         }
         if (readOnly(h)) {
-            [lw.w setStatus:@"This document is read-only." severity:2];
+            [lw.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         adif::LintResult r = lint(h);
@@ -201,10 +201,10 @@ void markSent() {
         if (groups.empty()) return;
         adifhost::apply(h, adif::cellEdits(text, r.model, adif::qslSentChanges(groups, utcNow("%Y%m%d")), lengthUnit(), utf8(h)));
         plan();
-        [lw.w setStatus:ADIFString(trf("Marked {qsos} QSL_SENT Y with today's QSLSDATE (one undo step).", {{"qsos", plural(groups.size(), "QSO")}}))
+        [lw.w.pane setStatus:ADIFString(trf("Marked {qsos} QSL_SENT Y with today's QSLSDATE (one undo step).", {{"qsos", plural(groups.size(), "QSO")}}))
                 severity:3];
     } catch (...) {
-        [lw.w setStatus:@"Something went wrong marking the QSOs." severity:2];
+        [lw.w.pane setStatus:@"Something went wrong marking the QSOs." severity:2];
     }
 }
 
@@ -212,32 +212,32 @@ void markSent() {
 
 void cmdQslLabels() {
     if (!lw.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Print QSL Labels" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Print QSL Labels" size:NSMakeSize(860, 480) headline:NO];
         lw.w = w;
-        [w addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportLabels) ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportLabels) ]];
         lw.which = ADIFPopup(@[ @"Cards to send (QSL_SENT R or Q)", @"Records in the editor selection" ]);
         NSMutableArray *sheets = [NSMutableArray array];
         for (const adif::LabelSheet &s : adif::labelSheets()) [sheets addObject:ADIFString(tr(s.name))];
         lw.sheet = ADIFPopup(sheets);
         NSInteger keep = (NSInteger)std::atoi(setting("labelSheet").c_str());
         if (keep > 0 && keep < lw.sheet.numberOfItems) [lw.sheet selectItemAtIndex:keep];
-        [w addOptionRow:@[ ADIFLabel(@"QSOs:"), lw.which, ADIFLabel(@"Sheet:"), lw.sheet ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"QSOs:"), lw.which, ADIFLabel(@"Sheet:"), lw.sheet ]];
         lw.start = ADIFTextField(@"1", 40);
         lw.start.stringValue = @"1";
         lw.start.toolTip = T(@"The first free label on the sheet (counting across, then down), to use a sheet already started");
         lw.from = ADIFTextField(@"your callsign", 100);
         lw.closing = ADIFTextField(@"TNX QSO 73", 160);
         lw.closing.stringValue = setting("labelClosing").empty() ? T(@"TNX QSO 73") : ADIFString(setting("labelClosing"));
-        [w addOptionRow:@[ ADIFLabel(@"Start at label:"), lw.start, ADIFLabel(@"From:"), lw.from, ADIFLabel(@"Closing:"), lw.closing ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Start at label:"), lw.start, ADIFLabel(@"From:"), lw.from, ADIFLabel(@"Closing:"), lw.closing ]];
         for (NSControl *c in @[ lw.which, lw.sheet ]) ADIFOnAction(c, ^{ plan(); });
         for (NSTextField *f in @[ lw.start, lw.from, lw.closing ])
             ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { plan(); });
-        [w setColumns:std::vector<ADIFToolColumn>{{"n", "Label", 50}, {"call", "To", 90}, {"via", "Via", 80}, {"qsos", "QSOs", 560}}
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"n", "Label", 50}, {"call", "To", 90}, {"via", "Via", 80}, {"qsos", "QSOs", 560}}
             checkboxes:NO
               sortable:NO];
-        lw.mark = [w addButton:@"Mark as Sent" trailing:NO action:^{ markSent(); }];
-        lw.save = [w addButton:@"Save PDF..." trailing:YES action:^{ savePdf(); }];
-        [w setDefaultButton:lw.save];
+        lw.mark = [w.pane addButton:@"Mark as Sent" trailing:NO action:^{ markSent(); }];
+        lw.save = [w.pane addButton:@"Save PDF..." trailing:YES action:^{ savePdf(); }];
+        [w.pane setDefaultButton:lw.save];
     }
     plan();
     [lw.w show];

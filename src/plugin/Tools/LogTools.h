@@ -1,7 +1,7 @@
 // Log tools in the plugin: Log Table, Summary, Activation Tracker, Worked
 // Before, Bulk Edit and Time Shift, Sort, Remove Duplicates, Compare and Merge Logs,
 // CSV and POTA export. The ADIF work is in src/core/adif_tools; this file
-// builds the windows (ToolWindow) and edits the document through PluginHost.
+// builds the windows (TaskWindow) and edits the document through PluginHost.
 #pragma once
 
 #include "adif_tools.h"

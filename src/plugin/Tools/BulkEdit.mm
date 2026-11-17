@@ -4,7 +4,7 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #import "Foundation/Observe.h"
@@ -32,7 +32,7 @@ const size_t kFilterKindCount = sizeof(kFilterKinds) / sizeof(kFilterKinds[0]);
 enum { kShiftToUtc, kShiftFromUtc, kShiftFixed };
 
 static struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *action = nil, *scope = nil, *filterKind = nil, *shiftMode = nil, *textCase = nil;
     NSComboBox *field = nil, *newName = nil, *filterField = nil, *zone = nil;
     NSTextField *zoneInfo = nil;
@@ -48,11 +48,11 @@ void bulkClear(NSString *why) {
     if (!bulk.w) return;
     bool had = bulk.previewCount > 0;
     bulk.previewCount = 0;
-    [bulk.w setRows:kNoRows severities:kNoSev];
+    [bulk.w.pane.table setRows:kNoRows severities:kNoSev];
     bulk.apply.enabled = NO;
     bulk.apply.title = T(@"Apply Changes");
-    [bulk.w setDefaultButton:bulk.preview];
-    if (why && had) [bulk.w setStatus:why severity:-1];
+    [bulk.w.pane setDefaultButton:bulk.preview];
+    if (why && had) [bulk.w.pane setStatus:why severity:-1];
 }
 
 // A zone by IANA name ("America/Chicago"), else by abbreviation ("CST"); nil if unknown.
@@ -246,9 +246,9 @@ static void bulkPreview() {
         std::string error;
         bulkClear(nil);
         bulk.buffer = buffer();
-        [bulk.w setTarget:logLine()];
+        [bulk.w.pane setTarget:logLine()];
         if (!bulkPlan(h, r, &plan, &error)) {
-            [bulk.w setStatus:ADIFString(error) severity:2];
+            [bulk.w.pane setStatus:ADIFString(error) severity:2];
             return;
         }
         std::vector<std::vector<std::string>> rows;
@@ -262,7 +262,7 @@ static void bulkPreview() {
             }
             rows.push_back({std::to_string(c.record), c.call, field, now, next});
         }
-        [bulk.w setRows:rows severities:kNoSev];
+        [bulk.w.pane.table setRows:rows severities:kNoSev];
         bulk.previewCount = plan.changes.size();
         // What the validator would say afterwards.
         std::string_view text = adifhost::text(h);
@@ -283,12 +283,12 @@ static void bulkPreview() {
         } else {
             status += " " + tr("No new problems. Untick any you don't want, then Apply.");
         }
-        [bulk.w setStatus:ADIFString(status) severity:sev];
+        [bulk.w.pane setStatus:ADIFString(status) severity:sev];
         bulk.apply.enabled = YES;
         bulk.apply.title = TP(T(@"Apply {n} Change"), T(@"Apply {n} Changes"), (long long)plan.changes.size());
-        [bulk.w setDefaultButton:bulk.apply];
+        [bulk.w.pane setDefaultButton:bulk.apply];
     } catch (...) {
-        [bulk.w setStatus:@"Something went wrong preparing the changes." severity:2];
+        [bulk.w.pane setStatus:@"Something went wrong preparing the changes." severity:2];
     }
 }
 
@@ -297,11 +297,11 @@ static void bulkApply() {
         if (!bulk.previewCount) return;
         NppHandle h = scintilla();
         if (bulk.buffer != buffer()) {
-            [bulk.w setStatus:@"Switch back to the log you previewed, then Apply." severity:2];
+            [bulk.w.pane setStatus:@"Switch back to the log you previewed, then Apply." severity:2];
             return;
         }
         if (readOnly(h)) {
-            [bulk.w setStatus:@"This document is read-only." severity:2];
+            [bulk.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         adif::LintResult r = lint(h);  // a copy: the edit below changes the document
@@ -309,10 +309,10 @@ static void bulkApply() {
         std::string error;
         if (!bulkPlan(h, r, &plan, &error) || plan.changes.size() != bulk.previewCount) {
             bulkClear(nil);
-            [bulk.w setStatus:@"The log changed since the preview. Preview again." severity:1];
+            [bulk.w.pane setStatus:@"The log changed since the preview. Preview again." severity:1];
             return;
         }
-        std::vector<bool> ticked = [bulk.w ticked];
+        std::vector<bool> ticked = [bulk.w.pane.table ticked];
         std::vector<adif::PlannedChange> chosen;
         std::set<int> records;
         for (size_t i = 0; i < plan.changes.size(); ++i)
@@ -321,7 +321,7 @@ static void bulkApply() {
                 records.insert(plan.changes[i].group);
             }
         if (chosen.empty()) {
-            [bulk.w setStatus:@"Nothing is ticked." severity:1];
+            [bulk.w.pane setStatus:@"Nothing is ticked." severity:1];
             return;
         }
         std::string_view text = adifhost::text(h);
@@ -336,11 +336,11 @@ static void bulkApply() {
         edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, lengthUnit(), utf8(h)));
         bulkClear(nil);
         adifhost::apply(h, edits);
-        [bulk.w setStatus:ADIFString(trf("Applied {changes} to {records} (one undo step).",
-                                         {{"changes", plural(chosen.size(), "change")}, {"records", plural(records.size(), "record")}}))
-                 severity:-1];
+        [bulk.w.pane setStatus:ADIFString(trf("Applied {changes} to {records} (one undo step).",
+                                              {{"changes", plural(chosen.size(), "change")}, {"records", plural(records.size(), "record")}}))
+                      severity:-1];
     } catch (...) {
-        [bulk.w setStatus:@"Something went wrong applying the changes." severity:2];
+        [bulk.w.pane setStatus:@"Something went wrong applying the changes." severity:2];
     }
 }
 
@@ -349,32 +349,32 @@ void openBulkEdit(bool shift, bool fromTable) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!bulk.w) {
-            ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Bulk Edit" size:NSMakeSize(760, 620) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Bulk Edit" size:NSMakeSize(760, 620) headline:NO];
             bulk.w = w;
             bulk.action = ADIFPopup(@[ @"Set a field", @"Replace text in a field", @"Change case", @"Remove a field",
                                        @"Rename a field", @"Shift date and time", @"Fill DISTANCE from grid squares" ]);
-            [w addOptionRow:@[ ADIFLabel(@"Action:"), bulk.action ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Action:"), bulk.action ]];
             bulk.field = ADIFComboBox(@[], 240);
             bulk.field.placeholderString = T(@"e.g. MY_GRIDSQUARE, or NAME, QTH");
             bulk.field.toolTip = T(@"One field, or several separated by commas (not for Rename).");
-            bulk.rowField = [w addOptionRow:@[ ADIFLabel(@"Field:"), bulk.field ]];
+            bulk.rowField = [w.pane addOptionRow:@[ ADIFLabel(@"Field:"), bulk.field ]];
             bulk.value = ADIFTextField(@"new value", 220);
             bulk.onlyMissing = ADIFCheckbox(@"Only where it is missing or empty", NO);
-            bulk.rowSet = [w addOptionRow:@[ ADIFLabel(@"Value:"), bulk.value, bulk.onlyMissing ]];
+            bulk.rowSet = [w.pane addOptionRow:@[ ADIFLabel(@"Value:"), bulk.value, bulk.onlyMissing ]];
             bulk.find = ADIFTextField(@"text to find", 160);
             bulk.replace = ADIFTextField(@"replacement", 160);
-            bulk.rowReplace = [w addOptionRow:@[ ADIFLabel(@"Find:"), bulk.find, ADIFLabel(@"Replace with:"), bulk.replace,
-                                                  ADIFLabel(@"(any case)") ]];
+            bulk.rowReplace = [w.pane addOptionRow:@[ ADIFLabel(@"Find:"), bulk.find, ADIFLabel(@"Replace with:"), bulk.replace,
+                                                       ADIFLabel(@"(any case)") ]];
             bulk.textCase = ADIFPopup(@[ @"UPPER CASE", @"lower case", @"Title Case (names and places)" ]);
             bulk.textCase.toolTip = T(@"Title Case writes O'Brien, McDonald and Smith-Jones, keeps II, III and IV, and leaves words "
                                     @"with digits (3RD, W1AW) alone.");
-            bulk.rowCase = [w addOptionRow:@[ ADIFLabel(@"Case:"), bulk.textCase ]];
+            bulk.rowCase = [w.pane addOptionRow:@[ ADIFLabel(@"Case:"), bulk.textCase ]];
             bulk.newName = ADIFComboBox(@[], 200);
-            bulk.rowRename = [w addOptionRow:@[ ADIFLabel(@"New name:"), bulk.newName ]];
+            bulk.rowRename = [w.pane addOptionRow:@[ ADIFLabel(@"New name:"), bulk.newName ]];
             bulk.shiftMode = ADIFPopup(@[ @"From local time to UTC", @"From UTC to local time", @"By a fixed amount" ]);
             bulk.shiftMode.toolTip = T(@"ADIF times are UTC. Use local time to UTC for a log written in local time; UTC to local "
                                      @"time undoes that.");
-            bulk.rowShiftMode = [w addOptionRow:@[ ADIFLabel(@"Convert:"), bulk.shiftMode ]];
+            bulk.rowShiftMode = [w.pane addOptionRow:@[ ADIFLabel(@"Convert:"), bulk.shiftMode ]];
             NSMutableArray *zones = [NSTimeZone.knownTimeZoneNames mutableCopy];
             [zones sortUsingSelector:@selector(compare:)];
             bulk.zone = ADIFComboBox(zones, 200);
@@ -384,16 +384,16 @@ void openBulkEdit(bool shift, bool fromTable) {
             bulk.zoneInfo.lineBreakMode = NSLineBreakByTruncatingTail;
             [bulk.zoneInfo setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                                     forOrientation:NSLayoutConstraintOrientationHorizontal];
-            bulk.rowZone = [w addOptionRow:@[ ADIFLabel(@"Time zone:"), bulk.zone, bulk.zoneInfo ]];
+            bulk.rowZone = [w.pane addOptionRow:@[ ADIFLabel(@"Time zone:"), bulk.zone, bulk.zoneInfo ]];
             bulk.days = ADIFTextField(@"0", 50);
             bulk.hours = ADIFTextField(@"0", 50);
             bulk.minutes = ADIFTextField(@"0", 50);
-            bulk.rowShift = [w addOptionRow:@[ ADIFLabel(@"Shift by:"), bulk.days, ADIFLabel(@"days"), bulk.hours,
-                                                ADIFLabel(@"hours"), bulk.minutes, ADIFLabel(@"minutes (negative: earlier)") ]];
+            bulk.rowShift = [w.pane addOptionRow:@[ ADIFLabel(@"Shift by:"), bulk.days, ADIFLabel(@"days"), bulk.hours,
+                                                     ADIFLabel(@"hours"), bulk.minutes, ADIFLabel(@"minutes (negative: earlier)") ]];
             bulk.rowShift.toolTip = T(@"Moves QSO_DATE and TIME_ON, and QSO_DATE_OFF and TIME_OFF, across midnight as needed. "
                                     @"Times keep their HHMM or HHMMSS form.");
             bulk.scope = ADIFPopup(@[ @"All records", @"Records in the editor selection", @"Records selected in the Log Table" ]);
-            [w addOptionRow:@[ ADIFLabel(@"Records:"), bulk.scope ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Records:"), bulk.scope ]];
             bulk.useFilter = ADIFCheckbox(@"Only where", NO);
             bulk.filterField = ADIFComboBox(@[], 140);
             bulk.filterField.placeholderString = T(@"field");
@@ -406,15 +406,15 @@ void openBulkEdit(bool shift, bool fromTable) {
                                       @"A pattern matches the whole value (* any run, ? one character); a regular expression "
                                       @"is found anywhere (use ^ and $ to anchor it).");
             bulk.filterValue = ADIFTextField(@"value", 150);
-            [w addOptionRow:@[ bulk.useFilter, bulk.filterField, bulk.filterNot, bulk.filterKind, bulk.filterValue ]];
-            [w setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130}, {"now", "Now", 150},
-                           {"new", "New", 200}}
+            [w.pane addOptionRow:@[ bulk.useFilter, bulk.filterField, bulk.filterNot, bulk.filterKind, bulk.filterValue ]];
+            [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130}, {"now", "Now", 150},
+                                      {"new", "New", 200}}
                 checkboxes:YES
                   sortable:NO];
-            bulk.preview = [w addButton:@"Preview" trailing:NO action:^{ bulkPreview(); }];
-            [w addButton:@"Tick All" trailing:NO action:^{ [bulk.w setAllTicked:YES]; }];
-            [w addButton:@"Untick All" trailing:NO action:^{ [bulk.w setAllTicked:NO]; }];
-            bulk.apply = [w addButton:@"Apply Changes" trailing:YES action:^{ bulkApply(); }];
+            bulk.preview = [w.pane addButton:@"Preview" trailing:NO action:^{ bulkPreview(); }];
+            [w.pane addButton:@"Tick All" trailing:NO action:^{ [bulk.w.pane.table setAllTicked:YES]; }];
+            [w.pane addButton:@"Untick All" trailing:NO action:^{ [bulk.w.pane.table setAllTicked:NO]; }];
+            bulk.apply = [w.pane addButton:@"Apply Changes" trailing:YES action:^{ bulkApply(); }];
             for (NSControl *c in @[ bulk.action, bulk.scope, bulk.filterKind, bulk.onlyMissing, bulk.useFilter, bulk.shiftMode, bulk.zone,
                                     bulk.textCase, bulk.filterNot ])
                 ADIFOnAction(c, ^{
@@ -451,12 +451,12 @@ void openBulkEdit(bool shift, bool fromTable) {
         bulkLayout();
         bulkClear(nil);
         bulk.buffer = buffer();
-        [bulk.w setTarget:logLine()];
-        [bulk.w setStatus:shift ? N(@"ADIF dates and times are UTC. Convert a log written in local time to UTC (or back), "
-                                    @"with daylight saving taken from each QSO's date, or move times by a fixed amount. "
-                                    @"Preview shows each change before anything is written.")
-                                : N(@"Preview shows each change before anything is written. Apply is one undo step.")
-                 severity:-1];
+        [bulk.w.pane setTarget:logLine()];
+        [bulk.w.pane setStatus:shift ? N(@"ADIF dates and times are UTC. Convert a log written in local time to UTC (or back), "
+                                         @"with daylight saving taken from each QSO's date, or move times by a fixed amount. "
+                                         @"Preview shows each change before anything is written.")
+                                     : N(@"Preview shows each change before anything is written. Apply is one undo step.")
+                      severity:-1];
         [bulk.w show];
     } catch (...) {
     }

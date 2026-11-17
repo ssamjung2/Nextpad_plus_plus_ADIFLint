@@ -7,13 +7,15 @@
 #import "Foundation/PluginHost.h"
 #import "Services/Sync.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_capture.h"
+#include "adif_layout.h"
 #include "adif_tools.h"
 
 #include <algorithm>
@@ -38,7 +40,8 @@ std::string join(const std::vector<std::string> &v, const char *sep) {
 }
 
 struct State {
-    ADIFToolWindow *w = nil;
+    NSWindow *window = nil;  // the panel's window
+    ADIFToolPane *w = nil;   // the window's content
     NSTextField *targetLabel = nil, *appsLabel = nil;
     NSStackView *sources = nil;      // All, then each application: the list's filter
     std::string sourcesKey;          // the applications the strip was built for
@@ -83,7 +86,7 @@ void setTarget(const std::string &p) {
 
 void copyRows() {
     std::string out;
-    for (NSInteger r : [m.w selectedRows])
+    for (NSInteger r : [m.w.table selectedRows])
         if (r >= 0 && (size_t)r < m.shown.size() && capture::rows()[m.shown[(size_t)r]].qso.kind == adif::CapturedQso::Kind::Add)
             out += adif::buildRecord(capture::rows()[m.shown[(size_t)r]].qso.fields, adif::Layout::RecordPerLine, "\n", lengthUnit(), true).text;
     if (out.empty()) {
@@ -260,7 +263,7 @@ void refresh() {
         severities.push_back(r.severity);
         keys.push_back(std::to_string(capture::rows().size() - i) + r.when);
     }
-    [m.w setRows:rows severities:severities keys:keys ticks:std::vector<bool>() keepTicks:NO];
+    [m.w.table setRows:rows severities:severities keys:keys ticks:std::vector<bool>() keepTicks:NO];
 }
 
 }  // namespace
@@ -268,12 +271,23 @@ void refresh() {
 void cmdMonitor() {
     if (!m.w) {
         // Sync Activity: an operating panel, a window of its own or a frame of the Operating Console.
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Sync Activity" size:NSMakeSize(900, 560) headline:YES normal:YES];
+        // A normal window, as the operating panels are.
+        NSWindow *window = windowing::makeHost(adif::layout::kActivity, windowing::HostKind::Window, NSMakeRect(0, 0, 900, 560),
+                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                   NSWindowStyleMaskMiniaturizable,
+                                               nil, nil);
+        window.tabbingMode = NSWindowTabbingModeDisallowed;
+        window.title = T(@"Sync Activity");
+        window.contentMinSize = NSMakeSize(520, 320);
+        [window center];
+        ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
+        window.contentView = w.view;
+        w.onClosePressed = ^{ [window performClose:nil]; };  // docked: its frame closes
+        m.window = window;
         m.w = w;
         capture::onChange(^{ refresh(); });  // from now on the engine's changes show here
-        ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockActivity;
-        w.window.title = T(@"Sync Activity");
-        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Panels menu follows
+        window.title = T(@"Sync Activity");
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Panels menu follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -306,7 +320,7 @@ void cmdMonitor() {
         m.sources.identifier = @"activity.sources";
         [w addOptionRow:@[ ADIFLabel(@"Show:"), m.sources ]];
         ui::observeOnMain(ADIFApplicationsChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && m.w.window.visible) capture::refresh();
+            if (m.w && m.window.visible) capture::refresh();
         });
         m.syncLine = ADIFLabel(@"");
         m.syncLine.identifier = @"activity.sync";
@@ -327,18 +341,18 @@ void cmdMonitor() {
         ADIFOnAction(syncSettings, ^{ openSettings(-6); });
         [w addOptionRow:@[ ADIFLabel(@"Sync:"), m.syncLine, m.syncSend, syncSettings ]];
         ui::observeOnMain(ADIFSyncChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && m.w.window.visible) capture::refresh();
+            if (m.w && m.window.visible) capture::refresh();
         });
         m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", setting("monitorAutoStart") == "1");
         ADIFOnAction(m.autoStart, ^{ setSetting("monitorAutoStart", m.autoStart.state == NSControlStateValueOn ? "1" : "0"); });
         [w addOptionRow:@[ m.autoStart ]];
 
-        [w setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},
-                                                  {"date", "Date", 72}, {"time", "UTC", 44}, {"band", "Band", 44},
-                                                  {"mode", "Mode", 52}, {"result", "Result", 380}}
+        [w.table setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},
+                                                        {"date", "Date", 72}, {"time", "UTC", 44}, {"band", "Band", 44},
+                                                        {"mode", "Mode", 52}, {"result", "Result", 380}}
             checkboxes:NO
               sortable:NO];
-        w.onActivateRow = ^(NSInteger row) { goToRow(row); };
+        w.table.onActivateRow = ^(NSInteger row) { goToRow(row); };
         m.flush = [w addButton:@"Add Queued QSOs" trailing:NO action:^{
             capture::clearNote();
             capture::flush();
@@ -357,12 +371,12 @@ void cmdMonitor() {
         [w setDefaultButton:m.startStop];
     }
     capture::refresh();
-    [m.w show];
+    [m.window makeKeyAndOrderFront:nil];
 }
 
-bool shown() { return m.w && m.w.window.visible; }
+bool shown() { return m.w && m.window.visible; }
 void closePanel() {
-    if (shown()) [m.w.window performClose:nil];  // docked: its frame closes
+    if (shown()) [m.window performClose:nil];  // docked: its frame closes
 }
 
 }  // namespace syncactivity

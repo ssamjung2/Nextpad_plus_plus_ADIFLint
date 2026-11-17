@@ -34,8 +34,8 @@ static bool tableEditable(NppHandle h, const adif::LintResult &r) {
 
 // The selected rows (model rows) in the order shown.
 static std::vector<NSInteger> tableSelection() {
-    std::vector<NSInteger> sel = [table.w selectedRows], out;
-    for (NSInteger row : [table.w shownRows])
+    std::vector<NSInteger> sel = [table.w.table selectedRows], out;
+    for (NSInteger row : [table.w.table shownRows])
         if (std::find(sel.begin(), sel.end(), row) != sel.end()) out.push_back(row);
     return out;
 }
@@ -117,7 +117,7 @@ void tableCopy() {
         return;
     }
     std::vector<size_t> cols;
-    for (size_t c : [table.w columnOrder])
+    for (size_t c : [table.w.table columnOrder])
         if (c >= 1 && c <= table.columns.size()) cols.push_back(c);
     std::vector<std::vector<std::string>> out(1);
     for (size_t c : cols) out[0].push_back(table.columns[c - 1]);
@@ -186,8 +186,8 @@ void tablePaste(NSString *pasted) {
             for (const std::string &c : rows[0]) fields.push_back(upperName(c));
             rows.erase(rows.begin());
         } else {  // else column by column from the active cell, as shown
-            std::vector<size_t> order = [table.w columnOrder];
-            auto it = std::find(order.begin(), order.end(), (size_t)std::max<NSInteger>(table.w.activeColumn, 1));
+            std::vector<size_t> order = [table.w.table columnOrder];
+            auto it = std::find(order.begin(), order.end(), (size_t)std::max<NSInteger>(table.w.table.activeColumn, 1));
             for (; it != order.end(); ++it)
                 if (*it >= 1 && *it <= table.columns.size()) fields.push_back(table.columns[*it - 1]);
         }
@@ -196,7 +196,7 @@ void tablePaste(NSString *pasted) {
             return;
         }
         // From the first selected row down; rows past the end of the log become new QSOs.
-        std::vector<NSInteger> shown = [table.w shownRows], sel = tableSelection();
+        std::vector<NSInteger> shown = [table.w.table shownRows], sel = tableSelection();
         size_t anchor = shown.size();
         if (!sel.empty()) anchor = (size_t)(std::find(shown.begin(), shown.end(), sel.front()) - shown.begin());
         std::vector<adif::CellChange> changes;
@@ -235,14 +235,14 @@ void tablePaste(NSString *pasted) {
 
 void tableFillDown() {
     std::vector<NSInteger> rows = tableSelection();
-    std::string field = tableField(table.w.activeColumn);
+    std::string field = tableField(table.w.table.activeColumn);
     if (rows.size() < 2 || field.empty()) {
         [table.w setStatus:@"Select two or more rows and click the column: the first row's value is copied down to the others."
                   severity:1];
         return;
     }
     const std::vector<std::string> &first = table.cells[(size_t)rows[0]];
-    std::string value = adif::cellValue(field, (size_t)table.w.activeColumn < first.size() ? first[(size_t)table.w.activeColumn] : "");
+    std::string value = adif::cellValue(field, (size_t)table.w.table.activeColumn < first.size() ? first[(size_t)table.w.table.activeColumn] : "");
     std::vector<adif::CellChange> changes;
     for (size_t i = 1; i < rows.size(); ++i) changes.push_back({table.recs[(size_t)rows[i]].group, field, value});
     if (tableChange(changes, {}, {}))
@@ -255,7 +255,7 @@ void tableFillDown() {
 
 void tableClearCells() {
     std::vector<NSInteger> rows = tableSelection();
-    std::string field = tableField(table.w.activeColumn);
+    std::string field = tableField(table.w.table.activeColumn);
     if (rows.empty() || field.empty()) {
         [table.w setStatus:@"Click a cell to clear (or select rows and click a column)." severity:1];
         return;
@@ -315,7 +315,7 @@ void tableAddRow() {
         [table.w setStatus:@"Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL."
                   severity:-1];
         if (last >= 0 && call != table.columns.end())
-            [table.w beginEditingRow:last column:(size_t)(call - table.columns.begin()) + 1];
+            [table.w.table beginEditingRow:last column:(size_t)(call - table.columns.begin()) + 1];
     } catch (...) {
     }
 }
@@ -333,7 +333,7 @@ void tableShowAddField() {
     [table.addName addItemsWithObjectValues:names];
     table.addName.stringValue = @"";
     table.addRow.hidden = NO;
-    [table.w.window makeFirstResponder:table.addName];
+    [table.window makeFirstResponder:table.addName];
 }
 
 void tableAddField() {
@@ -357,15 +357,15 @@ void tableAddField() {
     table.addRow.hidden = YES;
     tableRefresh();
     auto it = std::find(table.columns.begin(), table.columns.end(), f);
-    if (it != table.columns.end()) table.w.activeColumn = (NSInteger)(it - table.columns.begin()) + 1;
-    [table.w.window makeFirstResponder:nil];
+    if (it != table.columns.end()) table.w.table.activeColumn = (NSInteger)(it - table.columns.begin()) + 1;
+    [table.window makeFirstResponder:nil];
     [table.w setStatus:ADIFString(trf("Added the column {field}: select a row and type its value (or paste a column of values).", {{"field", f}}))
               severity:-1];
 }
 
 // Remove a column's field from every record (one undo step).
 void tableRemoveField(NSInteger column) {
-    std::string field = tableField(column >= 1 ? column : table.w.activeColumn);
+    std::string field = tableField(column >= 1 ? column : table.w.table.activeColumn);
     if (field.empty()) {
         [table.w setStatus:@"Right-click the heading of the column to remove." severity:1];
         return;
@@ -387,7 +387,7 @@ void tableRemoveField(NSInteger column) {
 // Groups (DocModel indices) of the rows selected in the Log Table, when it shows the active log.
 bool tableSelection(std::vector<int> *groups) {
     if (!tableVisible() || table.buffer != buffer()) return false;
-    for (NSInteger row : [table.w selectedRows])
+    for (NSInteger row : [table.w.table selectedRows])
         if ((size_t)row < table.recs.size()) groups->push_back(table.recs[(size_t)row].group);
     return !groups->empty();
 }

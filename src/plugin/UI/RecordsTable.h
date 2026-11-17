@@ -1,7 +1,4 @@
-// A general window for the log tools: a "Log:" line, rows of options, an
-// optional headline, a status line, a table (sortable, filterable, with
-// optional tick boxes) or a read-only text report, and a row of buttons.
-// AppKit only; LogTools.mm builds each tool from it and does the ADIF work.
+// The records table: a table (sortable, filterable, with optional tick boxes and a spreadsheet mode) in a scroll view to place.
 //
 // Rows are given and reported by their index in the vector passed to
 // setRows (the "model row"), whatever the current sort and filter.
@@ -17,13 +14,12 @@ struct ADIFToolColumn {
     CGFloat width = 80;
 };
 
-@interface ADIFToolWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSTextFieldDelegate, NSMenuDelegate>
+@interface ADIFRecordsTable : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSMenuDelegate>
 
-@property(nonatomic, readonly) NSWindow *window;  // a floating panel, or a normal window (initWithTitle:...normal:)
+@property(nonatomic, readonly) NSScrollView *view;  // the table in its scroll view, to place in a layout
 @property(nonatomic, copy) void (^onActivateRow)(NSInteger row);  // double-click
 @property(nonatomic, copy) void (^onSelectionChanged)(void);  // the user changed the selection (never for restores)
 @property(nonatomic, copy) void (^onTicksChanged)(void);
-@property(nonatomic, copy) void (^onClose)(void);
 // A cell of an editable column was edited (model row, column index, new text).
 @property(nonatomic, copy) void (^onEditCell)(NSInteger row, size_t column, NSString *text);
 // The user sorted by a column (-1: unsorted).
@@ -31,21 +27,6 @@ struct ADIFToolColumn {
 // How to order two cells of a column when sorting (-1, 0, 1); empty cells then go
 // last either way. Unset: ADIFNaturalCompare.
 @property(nonatomic, copy) int (^compareCells)(size_t column, const std::string &a, const std::string &b);
-
-// `headline`: reserve a line of large text above the status. A floating panel (a tool beside the
-// log); `normal`: a normal window instead, for what you type into and keep open while operating
-// (HIG: no typing in floating panels): it stays in sight when you switch apps and minimizes to
-// the Dock.
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline;
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline normal:(BOOL)normal;
-
-- (void)setTarget:(NSString *)text;  // e.g. "Log: US-7929.adi"
-- (NSView *)addOptionRow:(NSArray<NSView *> *)views;  // hide the returned row to remove it from the layout
-- (NSButton *)addButton:(NSString *)title trailing:(BOOL)trailing action:(void (^)(void))action;
-- (void)setDefaultButton:(NSButton *)button;  // Return presses it
-
-- (void)setHeadline:(NSString *)text severity:(int)severity;
-- (void)setStatus:(NSString *)text severity:(int)severity;
 
 - (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable;
 // Replaces the rows; tick boxes start ticked and the selection is cleared.
@@ -94,13 +75,5 @@ struct ADIFToolColumn {
 - (void)beginEditingRow:(NSInteger)row column:(size_t)column;  // model row, editable column
 - (void)selectRows:(const std::vector<NSInteger> &)rows;       // model rows
 - (void)setRowMenu:(NSMenu *)menu;                             // the rows' right-click menu
-
-// Show a monospaced, read-only report instead of the table.
-- (void)setText:(NSString *)text;
-// Show a view of your own instead (flipped; as wide as the window, its own height): charts.
-- (void)setDocumentView:(NSView *)view;
-- (NSString *)text;
-
-- (void)show;
 
 @end

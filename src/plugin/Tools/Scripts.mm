@@ -3,7 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
 #include "adif_aids.h"
@@ -49,7 +49,7 @@ std::string modesText(unsigned modes) {
 // ── Edit Scripts ──
 
 struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     std::vector<sc::Script> list;  // the table's rows
     NSTextField *name = nil, *text = nil;
     NSPopUpButton *when = nil, *insert = nil;
@@ -57,7 +57,7 @@ struct {
 } ed;
 
 sc::Script *chosen() {
-    std::vector<NSInteger> sel = [ed.w selectedRows];
+    std::vector<NSInteger> sel = [ed.w.pane.table selectedRows];
     return sel.size() == 1 && (size_t)sel[0] < ed.list.size() ? &ed.list[(size_t)sel[0]] : nullptr;
 }
 
@@ -75,16 +75,16 @@ void showList(const std::string &select) {
         keys.push_back(s.id);
         ticks.push_back(s.shown);
     }
-    [ed.w setRows:rows severities:std::vector<int>() keys:keys ticks:ticks keepTicks:NO];
+    [ed.w.pane.table setRows:rows severities:std::vector<int>() keys:keys ticks:ticks keepTicks:NO];
     for (size_t i = 0; i < ed.list.size(); ++i)
-        if (!select.empty() && ed.list[i].id == select) [ed.w selectRow:(NSInteger)i];
+        if (!select.empty() && ed.list[i].id == select) [ed.w.pane.table selectRow:(NSInteger)i];
 }
 
 // What the chosen script says now, written out with New QSO's and the station's values.
 void preview(NSString *typed) {
     sc::Script *s = chosen();
     if (!s) {
-        [ed.w setStatus:T(@"Choose a script to change it, or New Script for one of your own. Tick a script to show it in Operating Aids.") severity:-1];
+        [ed.w.pane setStatus:T(@"Choose a script to change it, or New Script for one of your own. Tick a script to show it in Operating Aids.") severity:-1];
         return;
     }
     std::vector<std::string> missing;
@@ -94,7 +94,7 @@ void preview(NSString *typed) {
     std::string said = trf("Now: {text}", {{"text", written}});
     if (!missing.empty())
         said += "  ·  " + trf("Not known yet: {variables} (New QSO, or the profile's Station Facts)", {{"variables", list}});
-    [ed.w setStatus:ADIFString(said) severity:missing.empty() ? -1 : 1];
+    [ed.w.pane setStatus:ADIFString(said) severity:missing.empty() ? -1 : 1];
 }
 
 void fillFields() {
@@ -136,14 +136,14 @@ void apply() {
 }
 
 void make() {
-    ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Scripts" size:NSMakeSize(1000, 560) headline:NO normal:YES];  // typed into
+    ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Scripts" size:NSMakeSize(1000, 560) headline:NO normal:YES];  // typed into
     ed.w = w;
-    [w setTarget:T(@"Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's")];
+    [w.pane setTarget:T(@"Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's")];
     ed.name = ADIFTextField(T(@"Its name"), 220);
     ed.name.identifier = @"scripts.name";
     ed.when = ADIFPopup(@[ T(@"During a contact"), T(@"Before a contact (calling CQ)") ]);
     ed.when.identifier = @"scripts.when";
-    [w addOptionRow:@[ ADIFLabel(T(@"Name:")), ed.name, ADIFLabel(T(@"When:")), ed.when ]];
+    [w.pane addOptionRow:@[ ADIFLabel(T(@"Name:")), ed.name, ADIFLabel(T(@"When:")), ed.when ]];
     ed.styles = [NSMutableArray array];
     NSMutableArray<NSView *> *styleRow = [NSMutableArray arrayWithObject:ADIFLabel(T(@"Styles:"))];
     for (adif::styles::OperatingStyle st : kStyles) {
@@ -153,7 +153,7 @@ void make() {
         [ed.styles addObject:b];
         [styleRow addObject:b];
     }
-    [w addOptionRow:styleRow];
+    [w.pane addOptionRow:styleRow];
     ed.modes = [NSMutableArray array];
     NSMutableArray<NSView *> *modeRow = [NSMutableArray arrayWithObject:ADIFLabel(T(@"Modes:"))];
     for (int i = 0; i < sc::kModeGroupCount; ++i) {
@@ -163,7 +163,7 @@ void make() {
         [ed.modes addObject:b];
         [modeRow addObject:b];
     }
-    [w addOptionRow:modeRow];
+    [w.pane addOptionRow:modeRow];
     ed.text = ADIFTextField(T(@"What to say or send: {CALL} DE {MYCALL}..."), 600);
     ed.text.identifier = @"scripts.text";
     ed.text.cell.wraps = YES;
@@ -189,24 +189,24 @@ void make() {
             apply();
         });
     }
-    [w addOptionRow:@[ ADIFLabel(T(@"Script:")), ed.text, ed.insert ]];
+    [w.pane addOptionRow:@[ ADIFLabel(T(@"Script:")), ed.text, ed.insert ]];
     for (NSControl *c : @[ ed.name, ed.text ]) {
         ((NSTextField *)c).cell.sendsActionOnEndEditing = YES;
         ADIFOnAction(c, ^{ apply(); });
     }
     ADIFOnAction(ed.when, ^{ apply(); });
     ui::observe(NSControlTextDidChangeNotification, ed.text, nil, ^(NSNotification *) { preview(ed.text.stringValue); });
-    [w setColumns:std::vector<ADIFToolColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
-                                              {"text", "Text", 420}}
+    [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
+                                                         {"text", "Text", 420}}
         checkboxes:YES
           sortable:NO];
-    w.onSelectionChanged = ^{ fillFields(); };
-    w.onTicksChanged = ^{
-        std::vector<bool> ticks = [ed.w ticked];
+    w.pane.table.onSelectionChanged = ^{ fillFields(); };
+    w.pane.table.onTicksChanged = ^{
+        std::vector<bool> ticks = [ed.w.pane.table ticked];
         for (size_t i = 0; i < ed.list.size() && i < ticks.size(); ++i) ed.list[i].shown = ticks[i];
         save(ed.list);
     };
-    [w addButton:@"New Script" trailing:NO action:^{
+    [w.pane addButton:@"New Script" trailing:NO action:^{
         sc::Script s;
         s.id = sc::newId(ed.list);
         s.title = tr("New script");
@@ -220,9 +220,9 @@ void make() {
         fillFields();
         [ed.w.window makeFirstResponder:ed.name];
     }];
-    [w addButton:@"Duplicate" trailing:NO action:^{
+    [w.pane addButton:@"Duplicate" trailing:NO action:^{
         sc::Script *s = chosen();
-        if (!s) return [ed.w setStatus:T(@"Choose the script to copy.") severity:1];
+        if (!s) return [ed.w.pane setStatus:T(@"Choose the script to copy.") severity:1];
         sc::Script copy = *s;
         copy.id = sc::newId(ed.list);
         copy.title = titleOf(*s) + " " + tr("copy");
@@ -234,9 +234,9 @@ void make() {
         showList(copy.id);
         fillFields();
     }];
-    [w addButton:@"Remove" trailing:NO action:^{
-        std::vector<NSInteger> sel = [ed.w selectedRows];
-        if (sel.empty()) return [ed.w setStatus:T(@"Choose the scripts to remove.") severity:1];
+    [w.pane addButton:@"Remove" trailing:NO action:^{
+        std::vector<NSInteger> sel = [ed.w.pane.table selectedRows];
+        if (sel.empty()) return [ed.w.pane setStatus:T(@"Choose the scripts to remove.") severity:1];
         std::sort(sel.rbegin(), sel.rend());
         bool builtIn = false;
         for (NSInteger r : sel)
@@ -250,9 +250,9 @@ void make() {
         fillFields();
         std::string said = trp("Removed {n} script.", "Removed {n} scripts.", (long long)sel.size());
         if (builtIn) said += " " + tr("Restore Built-in Scripts brings back the built-in ones.");
-        [ed.w setStatus:ADIFString(said) severity:-1];
+        [ed.w.pane setStatus:ADIFString(said) severity:-1];
     }];
-    [w addButton:@"Restore Built-in Scripts" trailing:NO action:^{
+    [w.pane addButton:@"Restore Built-in Scripts" trailing:NO action:^{
         NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = T(@"Restore the built-in scripts?");
         alert.informativeText = T(@"Each built-in script comes back as it was, shown in Operating Aids; your changes to them are lost. Your own scripts stay.");

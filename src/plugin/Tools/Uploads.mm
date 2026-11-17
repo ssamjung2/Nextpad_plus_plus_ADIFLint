@@ -8,7 +8,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #include "Scintilla.h"
 #include "adif_spec.h"
@@ -43,7 +43,7 @@ NSString *agent() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_V
 
 struct Upload {
     adif::UploadService service = adif::UploadService::QRZ;
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *account = nil, *callsign = nil, *nickname = nil, *tqsl = nil;
     NSComboBox *location = nil, *certificate = nil;
     NSPopUpButton *station = nil;  // Wavelog: the station location QSOs go to (its station_id as representedObject)
@@ -277,7 +277,7 @@ void openAccountSettings(adif::UploadService s) {
 
 // "Upload N QSOs" for the ticked rows that can be sent; returns N.
 size_t updateUploadButton(Upload &u) {
-    std::vector<bool> ticks = [u.w ticked];
+    std::vector<bool> ticks = [u.w.pane.table ticked];
     size_t n = 0;
     for (size_t i = 0; i < ticks.size() && i < u.items.size(); ++i) n += ticks[i] && u.items[i].problem.empty();
     u.upload.title = TP(@"Upload {n} QSO", @"Upload {n} QSOs", (long long)n);
@@ -303,7 +303,7 @@ void plan(Upload &u, bool keepTicks = false) {
         std::string_view text = adifhost::text(h);
         u.buffer = buffer();
         u.results = false;
-        [u.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         if (u.account) u.account.stringValue = accountLine(u.service);
         if (u.tqsl) {
             std::string p = tqslPath();
@@ -396,7 +396,7 @@ void plan(Upload &u, bool keepTicks = false) {
         for (size_t k = 0; k < recs.size(); ++k) keyOf[recs[k].group] = allKeys[k];
         std::vector<std::string> keys;
         for (const adif::UploadItem &i : u.items) keys.push_back(keyOf[i.group]);
-        [u.w setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
+        [u.w.pane.table setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
         wanted = updateUploadButton(u);
         std::string st;
         std::string service = adif::uploadServiceName(u.service);
@@ -434,9 +434,9 @@ void plan(Upload &u, bool keepTicks = false) {
                              {"file", ADIFStd(ADIFString(certificateFile).stringByAbbreviatingWithTildeInPath)}});
             severity = std::max(severity, 1);
         }
-        [u.w setStatus:ADIFString(st) severity:severity];
+        [u.w.pane setStatus:ADIFString(st) severity:severity];
         if (r.structuralErrors)
-            [u.w setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first." severity:2];
+            [u.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first." severity:2];
     } catch (...) {
     }
 }
@@ -476,7 +476,7 @@ void finish(Upload &u, const std::string &summary, int severity) {
     std::string st = summary;
     if (!groups.empty()) st += " " + trf("Marked {records} {status} Y (one undo step).", {{"records", plural(groups.size(), "record")}, {"status", f.status}});
     if (moved) st += " " + trf("{records} changed or were in another document, so their status was not set.", {{"records", plural(moved, "record")}});
-    [u.w setStatus:ADIFString(st) severity:severity];
+    [u.w.pane setStatus:ADIFString(st) severity:severity];
 }
 
 void sendNext(Upload &u);
@@ -495,7 +495,7 @@ void loadWavelogStations(Upload &u) {
         if (error || !stations.count) {
             [pu->station addItemWithTitle:error ? T(@"None: see below") : T(@"None in Wavelog")];
             pu->station.enabled = NO;
-            if (error) [pu->w setStatus:error severity:2];
+            if (error) [pu->w.pane setStatus:error severity:2];
             return;
         }
         std::string saved = setting("wavelogStation");
@@ -563,8 +563,8 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
     size_t to = std::min(u.sent.size(), from + adif::services::kEqslInfoBatch);
     std::string file = header;
     for (size_t i = from; i < to; ++i) file += u.sent[i].adi + "\n";
-    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to eQSL.info...",
-                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+    [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to eQSL.info...",
+                                       {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
     ADIFEqslInfoImport(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
@@ -642,8 +642,8 @@ void clublogBatch(Upload &u, const std::string &call, size_t from, int waits) {
     size_t to = std::min(u.sent.size(), from + adif::services::kClubLogBatch);
     std::vector<adif::services::ClubLogQso> qsos;
     for (size_t i = from; i < to; ++i) qsos.push_back({call, u.sent[i].adi});
-    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to Club Log...",
-                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+    [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to Club Log...",
+                                       {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
     ADIFClubLogBatch(agent(), ADIFString(adif::services::clublogBatchJson(qsos)), ^(NSInteger status, NSString *body, long long retryAfter, NSString *error) {
         if (pu->run != run) return;
@@ -656,9 +656,9 @@ void clublogBatch(Upload &u, const std::string &call, size_t from, int waits) {
         adif::services::ClubLogReply r = adif::services::parseClubLogReply((int)status, ADIFStd(body));
         long long wait = r.retryAfter > 0 ? r.retryAfter : retryAfter;
         if ((r.code == "rate_limited" || r.http == 429) && wait > 0 && wait <= 120 && waits < 3) {
-            [pu->w setStatus:ADIFString(trf("Club Log asks ADIF Lint to wait {n} seconds (its allowance is per account)...",
-                                            {{"n", std::to_string(wait)}}))
-                    severity:-1];
+            [pu->w.pane setStatus:ADIFString(trf("Club Log asks ADIF Lint to wait {n} seconds (its allowance is per account)...",
+                                                 {{"n", std::to_string(wait)}}))
+                         severity:-1];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)wait * (int64_t)NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 if (pu->run == run) clublogBatch(*pu, call, from, waits + 1);
             });
@@ -737,7 +737,7 @@ void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog
             if (s.group == g) file += s.adi + "\n";
     std::string park = log.park;
     std::vector<int> groups = log.groups;
-    [u.w setStatus:ADIFString(trf("Sending the log for {park} ({qsos}) to ClubsOTA...", {{"park", park}, {"qsos", plural(groups.size(), "QSO")}}))
+    [u.w.pane setStatus:ADIFString(trf("Sending the log for {park} ({qsos}) to ClubsOTA...", {{"park", park}, {"qsos", plural(groups.size(), "QSO")}}))
              severity:-1];
     ADIFClubsotaLog(agent(), ADIFString(adif::services::clubsotaLogJson(file, park)), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
@@ -753,9 +753,9 @@ void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog
                 for (Upload::Sent &s : pu->sent)
                     if (s.group == g) s.ok = true;  // sent, not all taken: "see below"
             pu->fatal.clear();
-            [pu->w setStatus:ADIFString(trf("ClubsOTA found {n} problems in the log for {park}: see it on clubsota.app.",
-                                            {{"n", std::to_string(r.parseErrors)}, {"park", park}}))
-                     severity:1];
+            [pu->w.pane setStatus:ADIFString(trf("ClubsOTA found {n} problems in the log for {park}: see it on clubsota.app.",
+                                                 {{"n", std::to_string(r.parseErrors)}, {"park", park}}))
+                          severity:1];
         } else {
             for (int g : groups) ++(*taken)[g];
             if (pu->lockedUntil.empty()) pu->lockedUntil = r.mutableUntil;
@@ -790,8 +790,8 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
     size_t to = std::min(u.sent.size(), from + adif::services::kDxqsoBatch);
     std::string file = header;
     for (size_t i = from; i < to; ++i) file += u.sent[i].adi + "\n";
-    [u.w setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to DxQSO...",
-                                  {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
+    [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to DxQSO...",
+                                       {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
     ADIFDxqsoUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
@@ -845,13 +845,13 @@ void qrzcqSend(Upload &u, const std::string &file) {
     long long now = (long long)time(nullptr), last = std::atoll(setting("qrzcqLastUpload").c_str());
     if (last > 0 && last <= now && now - last < adif::services::kQrzcqUploadEvery) {
         setRunning(u, false);
-        [u.w setStatus:ADIFString(trf("QRZCQ asks for no more than one upload a minute: upload again in {n} seconds.",
-                                      {{"n", std::to_string(adif::services::kQrzcqUploadEvery - (now - last))}}))
+        [u.w.pane setStatus:ADIFString(trf("QRZCQ asks for no more than one upload a minute: upload again in {n} seconds.",
+                                           {{"n", std::to_string(adif::services::kQrzcqUploadEvery - (now - last))}}))
                  severity:1];
         return;
     }
     setSetting("qrzcqLastUpload", std::to_string(now));
-    [u.w setStatus:ADIFString(trf("Sending {qsos} to QRZCQ...", {{"qsos", plural(u.sent.size(), "QSO")}})) severity:-1];
+    [u.w.pane setStatus:ADIFString(trf("Sending {qsos} to QRZCQ...", {{"qsos", plural(u.sent.size(), "QSO")}})) severity:-1];
     ADIFQrzcqLogUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
         adif::services::QrzcqReply r = adif::services::parseQrzcqReply(ADIFStd(reply));
@@ -888,7 +888,7 @@ void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime start
             finish(*pu, ADIFStd(error) + " " + tr("The file was sent: World Radio League's Activity Log shows how the import went. Records were not marked."), 1);
             return;
         }
-        if (!error) [pu->w setStatus:ADIFString(adif::wrlImportSummary(imp)) severity:-1];
+        if (!error) [pu->w.pane setStatus:ADIFString(adif::wrlImportSummary(imp)) severity:-1];
         bool late = CFAbsoluteTimeGetCurrent() - started > 15 * 60;
         if (pu->cancelled || late) {
             finish(*pu, (pu->cancelled ? tr("Stopped watching.") : tr("World Radio League is still working on the import.")) + " " +
@@ -903,8 +903,8 @@ void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime start
 
 void recordResult(Upload &u, size_t i, bool ok, const std::string &text, int severity) {
     u.sent[i].ok = ok;
-    [u.w setCell:text row:(NSInteger)u.sent[i].row column:kColResult];
-    [u.w setRowSeverity:severity row:(NSInteger)u.sent[i].row];
+    [u.w.pane.table setCell:text row:(NSInteger)u.sent[i].row column:kColResult];
+    [u.w.pane.table setRowSeverity:severity row:(NSInteger)u.sent[i].row];
 }
 
 // HRDLog: one QSO; an update of one HRDLog doesn't have ("Unable to find QSO") is sent as new.
@@ -989,8 +989,8 @@ void sendNext(Upload &u) {
     if (u.inFlight >= limit) return;
     size_t i = u.next++;
     ++u.inFlight;
-    [u.w setStatus:ADIFString(trf(qrz ? "Sending {n} of {count}: {call} (3 at a time)..." : "Sending {n} of {count}: {call}...",
-                                  {{"n", std::to_string(i + 1)}, {"count", std::to_string(u.sent.size())}, {"call", u.sent[i].call}}))
+    [u.w.pane setStatus:ADIFString(trf(qrz ? "Sending {n} of {count}: {call} (3 at a time)..." : "Sending {n} of {count}: {call}...",
+                                       {{"n", std::to_string(i + 1)}, {"count", std::to_string(u.sent.size())}, {"call", u.sent[i].call}}))
              severity:-1];
     Upload *pu = &u;
     unsigned run = u.run;
@@ -1064,12 +1064,12 @@ void startUpload(Upload &u) {
         NppHandle h = scintilla();
         if (buffer() != u.buffer) {
             plan(u);
-            [u.w setStatus:@"The log changed; check the list, then Upload again." severity:1];
+            [u.w.pane setStatus:@"The log changed; check the list, then Upload again." severity:1];
             return;
         }
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
-        std::vector<bool> ticks = [u.w ticked];
+        std::vector<bool> ticks = [u.w.pane.table ticked];
         u.sent.clear();
         u.next = u.inFlight = 0;
         ++u.run;
@@ -1086,7 +1086,7 @@ void startUpload(Upload &u) {
             if (i.group < 0 || (size_t)i.group >= r.model.groups.size() ||
                 !adif::equalsNoCase(adif::groupValue(text, r.model, r.model.groups[(size_t)i.group], "CALL"), i.call)) {
                 plan(u);
-                [u.w setStatus:@"The log changed; check the list, then Upload again." severity:1];
+                [u.w.pane setStatus:@"The log changed; check the list, then Upload again." severity:1];
                 return;
             }
             Upload::Sent s;
@@ -1105,10 +1105,10 @@ void startUpload(Upload &u) {
                 s.adi = header + s.adi + "\n";
             }
             u.sent.push_back(s);
-            [u.w setCell:"" row:(NSInteger)row column:kColResult];
+            [u.w.pane.table setCell:"" row:(NSInteger)row column:kColResult];
         }
         if (u.sent.empty()) {
-            [u.w setStatus:@"Nothing is ticked." severity:1];
+            [u.w.pane setStatus:@"Nothing is ticked." severity:1];
             return;
         }
         setRunning(u, true);
@@ -1124,7 +1124,7 @@ void startUpload(Upload &u) {
                 NSString *station = u.station.selectedItem.representedObject;
                 if (!station.length) {
                     setRunning(u, false);
-                    [u.w setStatus:@"Choose the Wavelog station location to add the QSOs to (Refresh asks Wavelog for them)." severity:2];
+                    [u.w.pane setStatus:@"Choose the Wavelog station location to add the QSOs to (Refresh asks Wavelog for them)." severity:2];
                     return;
                 }
                 setSetting("wavelogStation", ADIFStd(station));
@@ -1151,7 +1151,7 @@ void startUpload(Upload &u) {
                 for (char &c : call) c = (char)std::toupper((unsigned char)c);
                 if (call.empty()) {
                     setRunning(u, false);
-                    [u.w setStatus:@"Enter the Club Log callsign to upload into." severity:2];
+                    [u.w.pane setStatus:@"Enter the Club Log callsign to upload into." severity:2];
                     return;
                 }
                 setSetting("clublogCall", call);
@@ -1162,12 +1162,12 @@ void startUpload(Upload &u) {
                 std::string file = adif::uploadFile(text, r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
                 if ((long long)file.size() > adif::kWrlMaxBytes) {
                     setRunning(u, false);
-                    [u.w setStatus:ADIFString(trf("The file would be {size} MB, and World Radio League takes up to 10 MB at a time: tick fewer QSOs.",
-                                                  {{"size", std::to_string((file.size() + 524288) / 1048576)}}))
+                    [u.w.pane setStatus:ADIFString(trf("The file would be {size} MB, and World Radio League takes up to 10 MB at a time: tick fewer QSOs.",
+                                                       {{"size", std::to_string((file.size() + 524288) / 1048576)}}))
                              severity:2];
                     return;
                 }
-                [u.w setStatus:ADIFString(trf("Starting an import of {qsos} at World Radio League...", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
+                [u.w.pane setStatus:ADIFString(trf("Starting an import of {qsos} at World Radio League...", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
                 unsigned run = u.run;
                 NSString *adi = ADIFString(file);
                 ADIFWrlStartImport(agent(), ^(const adif::WrlImport &imp, NSString *error) {
@@ -1177,7 +1177,7 @@ void startUpload(Upload &u) {
                         finish(*pu, error ? ADIFStd(error) : tr("Stopped before the file was sent; nothing was imported."), error ? 2 : 1);
                         return;
                     }
-                    [pu->w setStatus:ADIFString(trf("Sending {qsos} to World Radio League...", {{"qsos", plural(pu->sent.size(), "QSO")}})) severity:-1];
+                    [pu->w.pane setStatus:ADIFString(trf("Sending {qsos} to World Radio League...", {{"qsos", plural(pu->sent.size(), "QSO")}})) severity:-1];
                     std::string importId = imp.id;
                     ADIFWrlUploadFile(agent(), ADIFString(imp.uploadUrl), adi, ^(NSString *err) {
                         if (pu->run != run) return;
@@ -1199,12 +1199,12 @@ void startUpload(Upload &u) {
                 std::string loc = ADIFStd(u.location.stringValue);
                 if (tq.empty() || access(tq.c_str(), X_OK) != 0) {
                     setRunning(u, false);
-                    [u.w setStatus:@"TQSL was not found. Install it from lotw.arrl.org, or choose where it is." severity:2];
+                    [u.w.pane setStatus:@"TQSL was not found. Install it from lotw.arrl.org, or choose where it is." severity:2];
                     return;
                 }
                 if (loc.empty()) {
                     setRunning(u, false);
-                    [u.w setStatus:@"Enter the TQSL Station Location to sign with (as named in TQSL)." severity:2];
+                    [u.w.pane setStatus:@"Enter the TQSL Station Location to sign with (as named in TQSL)." severity:2];
                     return;
                 }
                 setSetting(lastLocationKey(), loc);
@@ -1215,11 +1215,11 @@ void startUpload(Upload &u) {
                     stringByAppendingPathComponent:[NSString stringWithFormat:@"adiflint-lotw-%@.adi", [NSUUID UUID].UUIDString]];
                 if (![[NSData dataWithBytes:file.data() length:file.size()] writeToFile:tmp atomically:YES]) {
                     setRunning(u, false);
-                    [u.w setStatus:@"Could not write the file for TQSL." severity:2];
+                    [u.w.pane setStatus:@"Could not write the file for TQSL." severity:2];
                     return;
                 }
                 chmod(tmp.fileSystemRepresentation, 0600);
-                [u.w setStatus:ADIFString(trf("TQSL is signing and uploading {qsos}...", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
+                [u.w.pane setStatus:ADIFString(trf("TQSL is signing and uploading {qsos}...", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
                 // -x batch, -d no date dialog, -u upload, -a compliant: sign valid QSOs, skip duplicates and out-of-range ones.
                 NSMutableArray *args = [@[ @"-x", @"-d", @"-u", @"-a", @"compliant", @"-l", ADIFString(loc) ] mutableCopy];
                 // -c: sign with this callsign's certificate (and the location's DXCC entity) in place of the location's callsign.
@@ -1252,7 +1252,7 @@ void startUpload(Upload &u) {
         }
     } catch (...) {
         setRunning(u, false);
-        [u.w setStatus:@"Something went wrong preparing the upload." severity:2];
+        [u.w.pane setStatus:@"Something went wrong preparing the upload." severity:2];
     }
 }
 
@@ -1262,56 +1262,56 @@ void openUpload(adif::UploadService s) {
     if (!u.w) {
         NSString *title = [NSString stringWithFormat:T(@"Upload to %s"), adif::uploadServiceName(s)];
         if (s == adif::UploadService::LoTW) title = @"Upload to LoTW (TQSL)";
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:title size:NSMakeSize(860, 560) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title size:NSMakeSize(860, 560) headline:NO];
         u.w = w;
         Upload *pu = &u;
-        [w addOptionRow:@[ ADIFLabel(@"Upload to:"), families::popup(families::kUpload, (NSInteger)s) ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Upload to:"), families::popup(families::kUpload, (NSInteger)s) ]];
         if (s != adif::UploadService::LoTW) {
             u.account = ADIFLabel(@"");
             u.account.lineBreakMode = NSLineBreakByTruncatingTail;
             NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
             ADIFOnAction(settings, ^{ openAccountSettings(s); });
-            [w addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
         }
         if (s == adif::UploadService::ClubsOTA) {
             NSTextField *note = ADIFLabel(@"Only QSOs from parks you activated are listed. Each park's QSOs go as one log; "
                                           @"clubsota.app lets you withdraw or replace a log for 30 days, then locks it.");
             note.textColor = NSColor.secondaryLabelColor;
-            [w addOptionRow:@[ note ]];
+            [w.pane addOptionRow:@[ note ]];
         }
         if (s == adif::UploadService::Wavelog) {
             u.station = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
             u.station.identifier = @"wavelog.station";
             u.station.toolTip = T(@"The station location in your Wavelog the QSOs are added to");
             ADIFOnAction(u.station, ^{ setSetting("wavelogStation", ADIFStd(pu->station.selectedItem.representedObject ?: @"")); });
-            [w addOptionRow:@[ ADIFLabel(@"Station location:"), u.station ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Station location:"), u.station ]];
         }
         if (s == adif::UploadService::QRZCQ) {
             NSTextField *note = ADIFLabel(@"QRZCQ calls this upload alpha (\"use at your own risk\") and asks for no more than one upload "
                                           @"a minute. It queues the file and doesn't say what it took, QSO by QSO.");
             note.textColor = NSColor.secondaryLabelColor;
-            [w addOptionRow:@[ note ]];
+            [w.pane addOptionRow:@[ note ]];
         }
         if (s == adif::UploadService::DxQSO) {
             NSTextField *note = ADIFLabel(@"DxQSO may pass the QSOs on to LoTW and QRZ.com Logbook, as your DxQSO settings say.");
             note.textColor = NSColor.secondaryLabelColor;
-            [w addOptionRow:@[ note ]];
+            [w.pane addOptionRow:@[ note ]];
         }
         if (s == adif::UploadService::EqslInfo) {
             NSTextField *note = ADIFLabel(@"eQSL.info is a different service from eQSL.cc: QSOs sent here don't reach eQSL.cc.");
             note.textColor = NSColor.secondaryLabelColor;
-            [w addOptionRow:@[ note ]];
+            [w.pane addOptionRow:@[ note ]];
         }
         if (s == adif::UploadService::ClubLog) {
             u.callsign = ADIFTextField(@"e.g. K1ABC", 120);
-            [w addOptionRow:@[ ADIFLabel(@"Upload into the Club Log log for callsign:"), u.callsign ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Upload into the Club Log log for callsign:"), u.callsign ]];
         }
         if (s == adif::UploadService::EQSL) {
             u.nickname = ADIFTextField(@"optional", 160);
             u.nickname.stringValue = ADIFString(setting("eqslNickname"));
             u.nickname.toolTip = T(@"Only when you have several eQSL accounts with the same callsign: the QTH Nickname of the "
                                  @"one to upload into (sent as APP_EQSL_QTH_NICKNAME).");
-            [w addOptionRow:@[ ADIFLabel(@"QTH Nickname:"), u.nickname ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"QTH Nickname:"), u.nickname ]];
         }
         if (s == adif::UploadService::LoTW) {
             u.tqsl = ADIFLabel(@"");
@@ -1333,62 +1333,62 @@ void openUpload(adif::UploadService s) {
                 setSetting("tqslPath", p);
                 plan(*pu);
             });
-            [w addOptionRow:@[ ADIFLabel(@"TQSL:"), u.tqsl, choose ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"TQSL:"), u.tqsl, choose ]];
             u.location = ADIFComboBox(tqslLocations(), 220);
             u.location.stringValue = ADIFString(offeredLocation());
             u.locationFor = lastLocationKey();
             u.location.placeholderString = T(@"as named in TQSL");
             u.location.identifier = @"lotw.location";
             ADIFOnAction(u.location, ^{ plan(*pu, true); });
-            [w addOptionRow:@[ ADIFLabel(@"Station Location:"), u.location ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Station Location:"), u.location ]];
             u.certificate = ADIFComboBox(@[], 150);
             u.certificate.stringValue = ADIFString(offeredCertificate());
             u.certificate.placeholderString = T(@"the location's call");
             u.certificate.identifier = @"lotw.certificate";
             ADIFOnAction(u.certificate, ^{ plan(*pu, true); });
-            [w addOptionRow:@[ ADIFLabel(@"Certificate:"), u.certificate,
-                               ADIFLabel(@"(the callsign certificate TQSL signs with, if not the location's own)") ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Certificate:"), u.certificate,
+                                    ADIFLabel(@"(the callsign certificate TQSL signs with, if not the location's own)") ]];
         }
         u.includeDone = ADIFCheckbox(@"Also list QSOs already sent", NO);
         u.selectionOnly = ADIFCheckbox(@"Only the records in the editor selection", NO);
         ADIFOnAction(u.includeDone, ^{ plan(*pu); });
         ADIFOnAction(u.selectionOnly, ^{ plan(*pu); });
-        [w addOptionRow:@[ u.includeDone, u.selectionOnly ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                  {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
-                                                  {"status", "Status", 140}, {"result", "Result", 250}}
+        [w.pane addOptionRow:@[ u.includeDone, u.selectionOnly ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
+                                                             {"status", "Status", 140}, {"result", "Result", 250}}
             checkboxes:YES
               sortable:NO];
-        [w addButton:@"Refresh" trailing:NO action:^{
+        [w.pane addButton:@"Refresh" trailing:NO action:^{
             if (pu->station) loadWavelogStations(*pu);
             plan(*pu);
         }];
-        [w addButton:@"Tick All" trailing:NO action:^{ [pu->w setAllTicked:YES]; }];
-        [w addButton:@"Untick All" trailing:NO action:^{ [pu->w setAllTicked:NO]; }];
-        [w addButton:@"Copy ADIF" trailing:NO action:^{
+        [w.pane addButton:@"Tick All" trailing:NO action:^{ [pu->w.pane.table setAllTicked:YES]; }];
+        [w.pane addButton:@"Untick All" trailing:NO action:^{ [pu->w.pane.table setAllTicked:NO]; }];
+        [w.pane addButton:@"Copy ADIF" trailing:NO action:^{
             try {
                 NppHandle h = scintilla();
                 const adif::LintResult &r = lint(h);
-                std::vector<bool> ticks = [pu->w ticked];
+                std::vector<bool> ticks = [pu->w.pane.table ticked];
                 std::vector<int> groups;
                 for (size_t i = 0; i < pu->items.size() && i < ticks.size(); ++i)
                     if (ticks[i] && pu->items[i].problem.empty()) groups.push_back(pu->items[i].group);
                 std::string file = adif::uploadFile(adifhost::text(h), r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
                 [NSPasteboard.generalPasteboard clearContents];
                 [NSPasteboard.generalPasteboard setString:ADIFString(file) forType:NSPasteboardTypeString];
-                [pu->w setStatus:ADIFString(trf("Copied the ADIF of the {qsos}, as it would be sent (without passwords or keys).",
-                                                {{"qsos", plural(groups.size(), "ticked QSO")}}))
-                         severity:-1];
+                [pu->w.pane setStatus:ADIFString(trf("Copied the ADIF of the {qsos}, as it would be sent (without passwords or keys).",
+                                                     {{"qsos", plural(groups.size(), "ticked QSO")}}))
+                              severity:-1];
             } catch (...) {
             }
         }];
-        u.stop = [w addButton:@"Stop" trailing:YES action:^{
+        u.stop = [w.pane addButton:@"Stop" trailing:YES action:^{
             pu->cancelled = true;
             if (pu->task.running) [pu->task terminate];
         }];
-        u.upload = [w addButton:@"Upload" trailing:YES action:^{ startUpload(*pu); }];
-        [w setDefaultButton:u.upload];
-        w.onTicksChanged = ^{ updateUploadButton(*pu); };
+        u.upload = [w.pane addButton:@"Upload" trailing:YES action:^{ startUpload(*pu); }];
+        [w.pane setDefaultButton:u.upload];
+        w.pane.table.onTicksChanged = ^{ updateUploadButton(*pu); };
         w.onClose = ^{
             pu->cancelled = true;  // a QRZ or eQSL run stops after the current QSO
         };
@@ -1414,7 +1414,7 @@ void openUpload(adif::UploadService s) {
 // ── Uploads & Confirmations (was QSL Sync): every service at a glance ──
 
 struct QslSync {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSButton *upload = nil, *download = nil;
 } qsl;
 
@@ -1460,13 +1460,13 @@ const char *downloadKey(adif::UploadService s) {
 }
 
 adif::UploadService syncSelected() {
-    std::vector<NSInteger> sel = [qsl.w selectedRows];
+    std::vector<NSInteger> sel = [qsl.w.pane.table selectedRows];
     NSInteger row = sel.empty() ? -1 : sel.front();
     return row >= 0 && row < (NSInteger)std::size(kSyncOrder) ? kSyncOrder[row] : adif::UploadService::QRZ;
 }
 
 void syncButtons() {
-    std::vector<NSInteger> sel = [qsl.w selectedRows];
+    std::vector<NSInteger> sel = [qsl.w.pane.table selectedRows];
     bool any = !sel.empty();
     qsl.upload.enabled = any;
     qsl.download.enabled = any && hasDownload(syncSelected());
@@ -1478,7 +1478,7 @@ void syncRefresh() {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
-        [qsl.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        [qsl.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         std::vector<std::vector<std::string>> rows;
         std::vector<int> sev;
         std::vector<std::string> keys;
@@ -1498,13 +1498,13 @@ void syncRefresh() {
             if (sum.toUpload)
                 waiting += (waiting.empty() ? "" : ", ") + trf("{n} for {service}", {{"n", std::to_string(sum.toUpload)}, {"service", adif::uploadServiceName(s)}});
         }
-        [qsl.w setRows:rows severities:sev keys:keys ticks:std::vector<bool>() keepTicks:NO];
+        [qsl.w.pane.table setRows:rows severities:sev keys:keys ticks:std::vector<bool>() keepTicks:NO];
         std::string st = !adif::recordCount(r.model) ? tr("This document has no ADIF records.")
                          : waiting.empty()           ? tr("Everything is uploaded.")
                                                      : trf("QSOs waiting: {list}.", {{"list", waiting}});
         st += " " + tr("Select a service, then Upload... (it lists what would be sent first) or Download... (it lists what would "
                        "change first). LoTW, QRZ.com Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.");
-        [qsl.w setStatus:ADIFString(st) severity:-1];
+        [qsl.w.pane setStatus:ADIFString(st) severity:-1];
         syncButtons();
     } catch (...) {
     }
@@ -1559,21 +1559,21 @@ void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
 void cmdQslSync() {
     if (!qsl.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Uploads & Confirmations" size:NSMakeSize(900, 330) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" size:NSMakeSize(900, 330) headline:NO];
         qsl.w = w;
-        [w setColumns:std::vector<ADIFToolColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
-                                                  {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},
-                                                  {"confirmed", "Confirmed", 72}, {"last", "Last upload", 90},
-                                                  {"download", "Last download", 130}}
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
+                                                             {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},
+                                                             {"confirmed", "Confirmed", 72}, {"last", "Last upload", 90},
+                                                             {"download", "Last download", 130}}
             checkboxes:NO
               sortable:NO];
-        w.onSelectionChanged = ^{ syncButtons(); };
-        w.onActivateRow = ^(NSInteger) { syncOpen(false); };
-        qsl.download = [w addButton:@"Download..." trailing:NO action:^{ syncOpen(true); }];
+        w.pane.table.onSelectionChanged = ^{ syncButtons(); };
+        w.pane.table.onActivateRow = ^(NSInteger) { syncOpen(false); };
+        qsl.download = [w.pane addButton:@"Download..." trailing:NO action:^{ syncOpen(true); }];
         qsl.download.toolTip = T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
-        [w addButton:@"Settings..." trailing:NO action:^{ openAccountSettings(syncSelected()); }];
-        qsl.upload = [w addButton:@"Upload..." trailing:YES action:^{ syncOpen(false); }];
-        [w setDefaultButton:qsl.upload];
+        [w.pane addButton:@"Settings..." trailing:NO action:^{ openAccountSettings(syncSelected()); }];
+        qsl.upload = [w.pane addButton:@"Upload..." trailing:YES action:^{ syncOpen(false); }];
+        [w.pane setDefaultButton:qsl.upload];
     }
     syncRefresh();
     [qsl.w show];

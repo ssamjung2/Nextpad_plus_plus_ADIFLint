@@ -3,7 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_programs.h"
@@ -24,7 +24,7 @@ void trackerRefresh() {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
-        [tracker.w setTarget:logLine()];
+        [tracker.w.pane setTarget:logLine()];
         adif::Program prog = trackerProgram();
         bool wwff = prog == adif::Program::WWFF, sota = prog == adif::Program::SOTA;
         tracker.acts = adif::programActivations(text, r.model, prog);
@@ -49,7 +49,7 @@ void trackerRefresh() {
             const adif::ModelGroup &g = r.model.groups[(size_t)a.groups.front()];
             tracker.starts.push_back(adif::groupStart(r.model, g));
         }
-        [tracker.w setRows:rows severities:sev];
+        [tracker.w.pane.table setRows:rows severities:sev];
         // Headline: today's activations, else the latest one.
         std::string head;
         int headSev = -1;
@@ -73,25 +73,25 @@ void trackerRefresh() {
         headSev = allDone ? 3 : 1;
         if (tracker.acts.empty()) {
             const char *name = adif::programName(prog);
-            [tracker.w setHeadline:[NSString stringWithFormat:T(@"No %s activations in this log"), name] severity:-1];
-            [tracker.w setStatus:wwff   ? N(@"The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.")
-                                 : sota ? N(@"The tracker counts records with MY_SOTA_REF, or MY_SIG SOTA and MY_SIG_INFO.")
-                                        : N(@"The tracker counts records with MY_SIG POTA and MY_SIG_INFO (or MY_POTA_REF) set to "
-                                            @"your park. New QSO carries them from one contact to the next.")
-                        severity:-1];
+            [tracker.w.pane setHeadline:[NSString stringWithFormat:T(@"No %s activations in this log"), name] severity:-1];
+            [tracker.w.pane setStatus:wwff   ? N(@"The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.")
+                                      : sota ? N(@"The tracker counts records with MY_SOTA_REF, or MY_SIG SOTA and MY_SIG_INFO.")
+                                             : N(@"The tracker counts records with MY_SIG POTA and MY_SIG_INFO (or MY_POTA_REF) set to "
+                                                 @"your park. New QSO carries them from one contact to the next.")
+                             severity:-1];
             return;
         }
-        [tracker.w setHeadline:ADIFString(head) severity:headSev];
-        [tracker.w setStatus:wwff ? N(@"WWFF: 44 QSOs per reference, gathered over any number of days; the same call counts "
-                                      @"again on another band, mode or date (WWFF Global Rules 5.10, 4.6-4.7). Double-click a "
-                                      @"row to go to its first record.")
-                             : sota ? N(@"SOTA: one QSO activates a summit; four different stations score its points (from "
-                                        @"SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a "
-                                        @"row to go to its first record.")
-                                    : N(@"An activation is 10 QSOs from one park in one UTC day. Each CALL counts once per "
-                                        @"band, mode and park-to-park park; repeats and records missing CALL, TIME_ON, BAND or "
-                                        @"MODE don't count (POTA rules, 2026-10-04). Double-click a row to go to its first record.")
-                    severity:-1];
+        [tracker.w.pane setHeadline:ADIFString(head) severity:headSev];
+        [tracker.w.pane setStatus:wwff ? N(@"WWFF: 44 QSOs per reference, gathered over any number of days; the same call counts "
+                                           @"again on another band, mode or date (WWFF Global Rules 5.10, 4.6-4.7). Double-click a "
+                                           @"row to go to its first record.")
+                                  : sota ? N(@"SOTA: one QSO activates a summit; four different stations score its points (from "
+                                             @"SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a "
+                                             @"row to go to its first record.")
+                                         : N(@"An activation is 10 QSOs from one park in one UTC day. Each CALL counts once per "
+                                             @"band, mode and park-to-park park; repeats and records missing CALL, TIME_ON, BAND or "
+                                             @"MODE don't count (POTA rules, 2026-10-04). Double-click a row to go to its first record.")
+                         severity:-1];
     } catch (...) {
     }
 }
@@ -107,7 +107,7 @@ namespace logtools {
 
 void cmdActivationTracker() {
     if (!tracker.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Activation Tracker" size:NSMakeSize(940, 480) headline:YES];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker" size:NSMakeSize(940, 480) headline:YES];
         tracker.w = w;
         tracker.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string saved = setting("trackerProgram");
@@ -116,16 +116,16 @@ void cmdActivationTracker() {
             setSetting("trackerProgram", adif::programName(trackerProgram()));
             trackerRefresh();
         });
-        [w addOptionRow:@[ ADIFLabel(@"Program:"), tracker.program ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72}, {"qsos", "QSOs", 44},
-                       {"need", "Needed", 60}, {"p2p", "P2P", 36}, {"dupes", "Dupes", 46}, {"rejected", "Rejected", 62},
-                       {"bands", "Bands", 104}, {"modes", "Modes", 92}, {"first", "First", 56}, {"last", "Last", 56}}
+        [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), tracker.program ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72}, {"qsos", "QSOs", 44},
+                                  {"need", "Needed", 60}, {"p2p", "P2P", 36}, {"dupes", "Dupes", 46}, {"rejected", "Rejected", 62},
+                                  {"bands", "Bands", 104}, {"modes", "Modes", 92}, {"first", "First", 56}, {"last", "Last", 56}}
             checkboxes:NO
               sortable:YES];
-        w.onActivateRow = ^(NSInteger row) {
+        w.pane.table.onActivateRow = ^(NSInteger row) {
             if ((size_t)row < tracker.starts.size()) goTo(scintilla(), tracker.starts[(size_t)row], true);
         };
-        [w addButton:@"Export Logs..." trailing:NO action:^{ openPotaExport(trackerProgram()); }];
+        [w.pane addButton:@"Export Logs..." trailing:NO action:^{ openPotaExport(trackerProgram()); }];
     }
     trackerRefresh();
     [tracker.w show];

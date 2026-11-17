@@ -3,7 +3,7 @@
 
 #import "UI/Charts.h"
 #import "Foundation/PluginHost.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #include "adif_compare.h"
 #include "adif_spots.h"
 #include "adif_tools.h"
@@ -47,7 +47,7 @@ bool tableSelection(std::vector<int> *groups);
 
 // Tools/Summary.mm
 struct Summary {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSSegmentedControl *view = nil;  // Text or Charts (remembered: summaryView)
     ADIFChartsView *charts = nil;
     NSButton *exportPng = nil;
@@ -57,7 +57,7 @@ void summaryRefresh();
 
 // Tools/ActivationTracker.mm
 struct Tracker {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *program = nil;
     std::vector<adif::Activation> acts;
     std::vector<size_t> starts;
@@ -96,7 +96,7 @@ void dupesClear(NSString *why);
 
 // Tools/CompareMerge.mm
 struct Cmp {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *from = nil;
     NSPopUpButton *show = nil;
     NSButton *replace = nil, *sort = nil, *apply = nil;
@@ -113,7 +113,7 @@ void cmpPlan(bool keepTicks);
 
 // Tools/PotaExport.mm
 struct Pota {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *program = nil;
     adif::Program shown = adif::Program::POTA;
     NSTextField *station = nil, *folder = nil;
@@ -129,7 +129,8 @@ void openPotaExport(adif::Program p);
 
 // Panels/Spots/ActivationsSpots.mm
 struct Spots {
-    ADIFToolWindow *w = nil;
+    NSWindow *window = nil;  // its panel's window
+    ADIFToolPane *w = nil;   // the window's content
     NSSearchField *search = nil;
     NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
     NSButton *use = nil;
@@ -152,7 +153,7 @@ void spotsShow();
 const size_t kSortKeys = 3;
 
 struct Org {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSButton *doSort = nil, *doFields = nil, *apply = nil;
     NSComboBox *key[kSortKeys] = {nil, nil, nil};
     NSPopUpButton *dir[kSortKeys] = {nil, nil, nil};
@@ -164,9 +165,9 @@ void orgRefresh();
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
 
 // Tools/ExportCsv.mm
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolWindow *w);
+void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w);
 struct CsvOut {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSButton *save = nil;
     std::vector<adif::Record> recs;
     std::vector<std::string> columns;

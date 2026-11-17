@@ -18,7 +18,7 @@ void documentChanged() {
         dupesClear(N(@"The log changed. Find Duplicates again."));
         if (cmp.w && cmp.w.window.visible && cmp.ready) cmpPlan(true);
         if (pota.w && pota.w.window.visible) potaPlan();
-        if (spots.w && spots.w.window.visible && !spots.all.empty()) spotsShow();
+        if (spots.w && spots.window.visible && !spots.all.empty()) spotsShow();
         if (org.w && org.w.window.visible) orgRefresh();
         if (csvOut.w && csvOut.w.window.visible) csvOutPlan();
     });

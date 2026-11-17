@@ -73,7 +73,7 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **Wave F:** the tool window split (decision 16); containment behind a flag with Clocks as the pilot (decision 6) |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Next:** containment behind a flag, Clocks the pilot (decision 6) |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -176,6 +176,16 @@ about 6):
   spends it again. F1 (the tool window split) first; F3 (containment behind a flag, Clocks the pilot)
   when F1 is in.
 
+- **2026-11-17.** F1 integrated: the tool window is three classes (H8, decision 16). Two things it
+  changed on purpose. The tool pane's Close and Esc ask the pane's owner (`onClosePressed`), so in a
+  docked panel they close that panel's frame, as today, not the console. And the records table asks the
+  window its view is in, not a window of its own: so a docked Log Table now sees the cell being edited
+  (rows arriving mid-edit are held back, and the first character typed to start an edit is no longer
+  dropped) and works out the heading menu's column in the console's window. The old behaviour there was
+  found by reading the code, not by a test: a behaviour change limited to the docked spreadsheet, and a
+  fix. Layer exceptions 66 → 62 (`Services/Station.mm` now names `Tools/TaskWindow.h`: Start Activation is
+  a task window).
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -197,6 +207,9 @@ under the ground rules.
   `logtools::internal` for that reason.
 - **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
   checked for an implementation by the compiler; H8's page view controllers end that.
+- **A test for the docked spreadsheet (I or J).** The Log Table's editing is checked undocked; a harness
+  check that types into a cell of the docked Log Table, and receives rows mid-edit, would pin down the
+  fix F1 brought.
 - **Reordering without a pointer (J).** Accounts, Spot Sources and Applications have no Option-Up or
   Option-Down, their heading can't take the keyboard, their menu has no Move to Bottom and is never
   disabled at the ends, their VoiceOver actions sit on the grip and announce no new position, and their

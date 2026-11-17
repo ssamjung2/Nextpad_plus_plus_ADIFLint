@@ -1,7 +1,7 @@
 // The Log Table's state, and the functions its two files (LogTable.mm, LogTableEditing.mm) share.
 #pragma once
 
-#import "Tools/ToolWindow.h"
+#import "UI/ToolPane.h"
 #include "adif_tools.h"
 
 #include <set>
@@ -11,7 +11,8 @@
 namespace logtools::internal {
 
 struct Table {
-    ADIFToolWindow *w = nil;
+    NSWindow *window = nil;  // its panel's window
+    ADIFToolPane *w = nil;   // the window's content
     NSSearchField *search = nil;
     NSTextField *count = nil;
     intptr_t buffer = 0;

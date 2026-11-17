@@ -16,13 +16,6 @@ Settings/SectionPanels.mm -> PluginState.h
 Settings/SettingsWindow.mm -> PluginState.h
 Tools/EnrichLog.mm -> PluginState.h
 
-# H8, decision 16: ADIFToolWindow is the Log Table's and Activations & Spots' table as well as the task window; it splits into ADIFRecordsTable (UI) and ADIFTaskWindow.
-Panels/LogTable/LogTable.mm -> Tools/ToolWindow.h
-Panels/LogTable/LogTableInternal.h -> Tools/ToolWindow.h
-Panels/Spots/ActivationsSpots.mm -> Tools/ToolWindow.h
-Panels/SyncActivity/SyncActivity.mm -> Tools/ToolWindow.h
-Services/Station.mm -> Tools/ToolWindow.h
-
 # H8: windowing holds no content. The panel table names each panel's own calls until it holds a make function; Workspace.mm makes the Static Map's and QSO Details' windows and keeps their state.
 Windowing/Console.mm -> Panels/Map/Map.h
 Windowing/Console.mm -> Panels/QsoDetails/QsoDetailsView.h
@@ -41,6 +34,7 @@ Foundation/PluginHost.mm -> Windowing/Panels.h
 Services/Lookup.mm -> Tools/Uploads.h
 Services/Station.mm -> Tools/CheckLog.h
 Services/Station.mm -> Tools/LogTools.h
+Services/Station.mm -> Tools/TaskWindow.h
 Services/Station.mm -> UI/Controls.h
 Services/Station.mm -> UI/Theme.h
 Services/Station.mm -> Windowing/Console.h

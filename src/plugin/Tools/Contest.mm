@@ -4,7 +4,7 @@
 
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
 #include "adif_spec.h"
@@ -18,7 +18,7 @@ namespace contest {
 namespace {
 
 struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *preset = nil;
     NSTextField *sent = nil, *contestId = nil, *idLabel = nil;
     NSTextField *rules = nil;  // a contest's bands, what to keep in mind, and where its rules were read
@@ -66,7 +66,7 @@ void refresh() {
     cw.contestId.placeholderString = isParty(s) ? T(@"e.g. IL QSO Party, CA-QSO-PARTY") : T(@"e.g. CQ-WPX-SSB (optional)");
     bool running = setting("contestActive") == "1";
     cw.start.title = running ? T(@"Stop") : T(@"Start");
-    [cw.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+    [cw.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
     // This log's contest QSOs per band and mode.
     std::string id = adif::contestIdFor(s);
     std::map<std::string, std::map<std::string, size_t>> count;
@@ -96,7 +96,7 @@ void refresh() {
         for (const auto &kv : modes) sum += kv.second;
         rows.push_back({entry.first.empty() ? "?" : entry.first, n("CW"), n("PH"), n("DG"), std::to_string(sum)});
     }
-    [cw.w setRows:rows severities:std::vector<int>()];
+    [cw.w.pane.table setRows:rows severities:std::vector<int>()];
     std::string problem = adif::sentProblem(s);
     if (s.preset == adif::ContestPreset::Serial && running)
         problem.clear();
@@ -134,7 +134,7 @@ void refresh() {
     }
     cw.rules.stringValue = ADIFString(rules);
     cw.rules.superview.hidden = rules.empty();
-    [cw.w setStatus:ADIFString(st) severity:severity];
+    [cw.w.pane setStatus:ADIFString(st) severity:severity];
     cw.start.enabled = running || problem.empty();
 }
 
@@ -183,7 +183,7 @@ void documentChanged() {
 
 void cmdContest() {
     if (!cw.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Contest" size:NSMakeSize(660, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Contest" size:NSMakeSize(660, 480) headline:NO];
         cw.w = w;
         // The Field Days and serial numbers, then the contests known by their rules.
         cw.preset = ADIFPopup(@[ @"ARRL Field Day", @"Winter Field Day", @"Serial numbers" ]);
@@ -197,34 +197,34 @@ void cmdContest() {
         NSString *want = p == adif::ContestPreset::Defined ? ADIFString(setting("contestDef")) : @(presetKey(p));
         NSInteger at = [cw.preset indexOfItemWithRepresentedObject:want];
         [cw.preset selectItemAtIndex:at >= 0 ? at : 0];
-        [w addOptionRow:@[ ADIFLabel(@"Contest:"), cw.preset ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Contest:"), cw.preset ]];
         cw.sent = ADIFTextField(@"e.g. 1D IL", 120);
         cw.sent.stringValue = ADIFString(setting("contestSent"));
-        cw.sentRow = [w addOptionRow:@[ ADIFLabel(@"Your exchange:"), cw.sent ]];
+        cw.sentRow = [w.pane addOptionRow:@[ ADIFLabel(@"Your exchange:"), cw.sent ]];
         cw.sent.identifier = @"contest.sent";
         cw.contestId = ADIFTextField(@"e.g. CQ-WPX-SSB (optional)", 220);
         cw.contestId.identifier = @"contest.id";
         cw.contestId.stringValue = ADIFString(setting(p == adif::ContestPreset::Defined ? "contestParty" : "contestId"));
-        cw.idRow = [w addOptionRow:@[ ADIFLabel(@"CONTEST_ID:"), cw.contestId ]];
+        cw.idRow = [w.pane addOptionRow:@[ ADIFLabel(@"CONTEST_ID:"), cw.contestId ]];
         cw.rules = [NSTextField wrappingLabelWithString:@""];
         cw.rules.font = theme::small();
         cw.rules.textColor = theme::faint();
         cw.rules.preferredMaxLayoutWidth = 580;
         [cw.rules.widthAnchor constraintEqualToConstant:580].active = YES;
         cw.rules.identifier = @"contest.rules";
-        [w addOptionRow:@[ cw.rules ]];
+        [w.pane addOptionRow:@[ cw.rules ]];
         ADIFOnAction(cw.preset, ^{
             if (setting("contestActive") == "1") setSetting("contestActive", "0"), setSetting("contestStopped", "1"), stationChanged();
             refresh();
         });
         for (NSTextField *f in @[ cw.sent, cw.contestId ])
             ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { refresh(); });
-        [w setColumns:std::vector<ADIFToolColumn>{{"band", "Band", 70}, {"cw", "CW", 60}, {"ph", "Phone", 60}, {"dg", "Digital", 60},
-                                                  {"total", "Total", 60}}
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"band", "Band", 70}, {"cw", "CW", 60}, {"ph", "Phone", 60}, {"dg", "Digital", 60},
+                                                             {"total", "Total", 60}}
             checkboxes:NO
               sortable:NO];
-        cw.start = [w addButton:@"Start" trailing:YES action:^{ startStop(); }];
-        [w setDefaultButton:cw.start];
+        cw.start = [w.pane addButton:@"Start" trailing:YES action:^{ startStop(); }];
+        [w.pane setDefaultButton:cw.start];
     }
     refresh();
     [cw.w show];

@@ -3,7 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #import "Foundation/Observe.h"
@@ -19,7 +19,7 @@ using namespace logtools::internal;
 namespace logtools::internal {
 
 static struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *window = nil;
     NSButton *fill = nil, *remove = nil, *find = nil;
     size_t found = 0;
@@ -37,11 +37,11 @@ void dupesClear(NSString *why) {
     if (!dupes.w) return;
     bool had = dupes.found > 0;
     dupes.found = 0;
-    [dupes.w setRows:kNoRows severities:kNoSev];
+    [dupes.w.pane.table setRows:kNoRows severities:kNoSev];
     dupes.remove.enabled = NO;
     dupes.remove.title = T(@"Remove Duplicates");
-    [dupes.w setDefaultButton:dupes.find];
-    if (why && had) [dupes.w setStatus:why severity:-1];
+    [dupes.w.pane setDefaultButton:dupes.find];
+    if (why && had) [dupes.w.pane setStatus:why severity:-1];
 }
 
 static void dupesFind() {
@@ -51,10 +51,10 @@ static void dupesFind() {
         std::string_view text = adifhost::text(h);
         dupesClear(nil);
         dupes.buffer = buffer();
-        [dupes.w setTarget:logLine()];
+        [dupes.w.pane setTarget:logLine()];
         std::string problem = structureProblem(r);
         if (!hasRecords(r) || !problem.empty()) {
-            [dupes.w setStatus:ADIFString(hasRecords(r) ? problem : "This document has no ADIF records.") severity:2];
+            [dupes.w.pane setStatus:ADIFString(hasRecords(r) ? problem : "This document has no ADIF records.") severity:2];
             return;
         }
         std::vector<adif::DupeSet> sets = adif::findDuplicates(text, r.model, dupeOptions(dupes.window));
@@ -72,23 +72,23 @@ static void dupesFind() {
                             adif::displayTime(k.get("TIME_ON")), adif::effectiveBand(k), adif::effectiveMode(k), adds});
             records += d.remove.size();
         }
-        [dupes.w setRows:rows severities:kNoSev];
+        [dupes.w.pane.table setRows:rows severities:kNoSev];
         dupes.found = sets.size();
         if (sets.empty()) {
-            [dupes.w setStatus:@"No duplicates found. Lines repeated for each park of a park-to-park contact (different "
-                               @"SIG_INFO), or with a different STATION_CALLSIGN or MY_SIG_INFO, are not duplicates."
-                      severity:-1];
+            [dupes.w.pane setStatus:@"No duplicates found. Lines repeated for each park of a park-to-park contact (different "
+                                    @"SIG_INFO), or with a different STATION_CALLSIGN or MY_SIG_INFO, are not duplicates."
+                           severity:-1];
             return;
         }
         dupes.remove.enabled = YES;
         dupes.remove.title = TP(T(@"Remove {n} Record"), T(@"Remove {n} Records"), (long long)records);
-        [dupes.w setDefaultButton:dupes.remove];
-        [dupes.w setStatus:ADIFString(trf("{qsos} logged more than once: {records} to remove. Each keeps the record with the most fields. "
-                                          "Untick any to leave alone.",
-                                          {{"qsos", plural(sets.size(), "QSO")}, {"records", plural(records, "record")}}))
-                  severity:1];
+        [dupes.w.pane setDefaultButton:dupes.remove];
+        [dupes.w.pane setStatus:ADIFString(trf("{qsos} logged more than once: {records} to remove. Each keeps the record with the most fields. "
+                                               "Untick any to leave alone.",
+                                               {{"qsos", plural(sets.size(), "QSO")}, {"records", plural(records, "record")}}))
+                       severity:1];
     } catch (...) {
-        [dupes.w setStatus:@"Something went wrong looking for duplicates." severity:2];
+        [dupes.w.pane setStatus:@"Something went wrong looking for duplicates." severity:2];
     }
 }
 
@@ -97,11 +97,11 @@ static void dupesRemove() {
         if (!dupes.found) return;
         NppHandle h = scintilla();
         if (dupes.buffer != buffer()) {
-            [dupes.w setStatus:@"Switch back to the log you checked, then try again." severity:2];
+            [dupes.w.pane setStatus:@"Switch back to the log you checked, then try again." severity:2];
             return;
         }
         if (readOnly(h)) {
-            [dupes.w setStatus:@"This document is read-only." severity:2];
+            [dupes.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         adif::LintResult r = lint(h);
@@ -109,10 +109,10 @@ static void dupesRemove() {
         std::vector<adif::DupeSet> sets = adif::findDuplicates(text, r.model, dupeOptions(dupes.window));
         if (sets.size() != dupes.found || !structureProblem(r).empty()) {
             dupesClear(nil);
-            [dupes.w setStatus:@"The log changed. Find Duplicates again." severity:1];
+            [dupes.w.pane setStatus:@"The log changed. Find Duplicates again." severity:1];
             return;
         }
-        std::vector<bool> ticked = [dupes.w ticked];
+        std::vector<bool> ticked = [dupes.w.pane.table ticked];
         std::vector<adif::DupeSet> chosen;
         size_t removed = 0;
         for (size_t i = 0; i < sets.size(); ++i)
@@ -121,7 +121,7 @@ static void dupesRemove() {
                 removed += sets[i].remove.size();
             }
         if (chosen.empty()) {
-            [dupes.w setStatus:@"Nothing is ticked." severity:1];
+            [dupes.w.pane setStatus:@"Nothing is ticked." severity:1];
             return;
         }
         bool fill = dupes.fill.state == NSControlStateValueOn;
@@ -135,9 +135,9 @@ static void dupesRemove() {
         }
         dupesClear(nil);
         adifhost::apply(h, edits);
-        [dupes.w setStatus:ADIFString("Removed " + plural(removed, "duplicate record") + " (one undo step).") severity:-1];
+        [dupes.w.pane setStatus:ADIFString("Removed " + plural(removed, "duplicate record") + " (one undo step).") severity:-1];
     } catch (...) {
-        [dupes.w setStatus:@"Something went wrong removing the duplicates." severity:2];
+        [dupes.w.pane setStatus:@"Something went wrong removing the duplicates." severity:2];
     }
 }
 
@@ -147,19 +147,19 @@ namespace logtools {
 
 void cmdRemoveDuplicates() {
     if (!dupes.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Remove Duplicates" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Remove Duplicates" size:NSMakeSize(860, 480) headline:NO];
         dupes.w = w;
         dupes.window = ADIFTextField(@"2", 44);
         dupes.window.stringValue = @"2";
-        [w addOptionRow:@[ ADIFLabel(@"Same CALL, band and mode, starting within"), dupes.window, ADIFLabel(@"minutes") ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Same CALL, band and mode, starting within"), dupes.window, ADIFLabel(@"minutes") ]];
         dupes.fill = ADIFCheckbox(@"Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept", YES);
-        [w addOptionRow:@[ dupes.fill ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90}, {"date", "Date", 84},
-                       {"time", "Time", 64}, {"band", "Band", 50}, {"mode", "Mode", 60}, {"adds", "Adds", 200}}
+        [w.pane addOptionRow:@[ dupes.fill ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90}, {"date", "Date", 84},
+                                  {"time", "Time", 64}, {"band", "Band", 50}, {"mode", "Mode", 60}, {"adds", "Adds", 200}}
             checkboxes:YES
               sortable:NO];
-        dupes.find = [w addButton:@"Find Duplicates" trailing:NO action:^{ dupesFind(); }];
-        dupes.remove = [w addButton:@"Remove Duplicates" trailing:YES action:^{ dupesRemove(); }];
+        dupes.find = [w.pane addButton:@"Find Duplicates" trailing:NO action:^{ dupesFind(); }];
+        dupes.remove = [w.pane addButton:@"Remove Duplicates" trailing:YES action:^{ dupesRemove(); }];
         ui::observe(NSControlTextDidChangeNotification, dupes.window, nil, ^(NSNotification *n) { dupesClear(N(@"Settings changed. Find again.")); });
     }
     dupesFind();

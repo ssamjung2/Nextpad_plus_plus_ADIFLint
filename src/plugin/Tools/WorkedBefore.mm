@@ -3,7 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_enrich.h"
@@ -151,7 +151,7 @@ static std::string indexStatus() {
 }
 
 static struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSTextField *folder = nil;
     NSSearchField *call = nil;
     std::vector<adif::WorkedHit> hits;
@@ -170,13 +170,13 @@ static void workedRefresh() {
     for (const adif::WorkedHit &hit : worked.hits)
         rows.push_back({hit.log, adif::displayDate(hit.contact.date), adif::displayTime(hit.contact.time), hit.contact.call,
                         hit.contact.band, hit.contact.mode, hit.contact.myPark, hit.contact.theirPark});
-    [worked.w setRows:rows severities:kNoSev];
+    [worked.w.pane.table setRows:rows severities:kNoSev];
     std::string status = indexStatus();
     if (!call.empty() && !idx.building)
         status = (worked.hits.empty() ? trf("{call}: not in the other logs.", {{"call", adif::lookupCall(call)}})
                                       : adif::workedSummary(adif::lookupCall(call), worked.hits)) +
                  "\n" + status;
-    [worked.w setStatus:ADIFString(status) severity:-1];
+    [worked.w.pane setStatus:ADIFString(status) severity:-1];
 }
 
 }  // namespace logtools::internal
@@ -185,7 +185,7 @@ namespace logtools {
 
 void cmdWorkedBefore() {
     if (!worked.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Worked Before" size:NSMakeSize(880, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Worked Before" size:NSMakeSize(880, 480) headline:NO];
         worked.w = w;
         worked.folder = ADIFLabel(@"");
         worked.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -203,19 +203,19 @@ void cmdWorkedBefore() {
             indexRebuild();
             workedRefresh();
         });
-        [w addOptionRow:@[ ADIFLabel(@"Logs folder:"), worked.folder, choose, rescan ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Logs folder:"), worked.folder, choose, rescan ]];
         worked.call = [[NSSearchField alloc] initWithFrame:NSZeroRect];
         worked.call.placeholderString = T(@"Callsign");
         worked.call.sendsSearchStringImmediately = NO;
         [worked.call.widthAnchor constraintEqualToConstant:200].active = YES;
         ADIFOnAction(worked.call, ^{ workedRefresh(); });
-        [w addOptionRow:@[ ADIFLabel(@"Call:"), worked.call, ADIFLabel(@"(portable forms match: VE3/K1ABC/P finds K1ABC)") ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64}, {"call", "Call", 100}, {"band", "Band", 50},
-                       {"mode", "Mode", 60}, {"mypark", "My Park", 90}, {"park", "Their Park", 90}}
+        [w.pane addOptionRow:@[ ADIFLabel(@"Call:"), worked.call, ADIFLabel(@"(portable forms match: VE3/K1ABC/P finds K1ABC)") ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64}, {"call", "Call", 100}, {"band", "Band", 50},
+                                  {"mode", "Mode", 60}, {"mypark", "My Park", 90}, {"park", "Their Park", 90}}
             checkboxes:NO
               sortable:YES];
     }
-    [worked.w setTarget:logLine()];
+    [worked.w.pane setTarget:logLine()];
     indexRebuild();
     workedRefresh();
     [worked.w show];

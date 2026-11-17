@@ -5,14 +5,16 @@
 #import "Services/LotwUsers.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "Tools/LogToolsInternal.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
 #include "adif_enrich.h"
+#include "adif_layout.h"
 #include "adif_programs.h"
 #include "adif_services.h"
 #include "adif_spots.h"
@@ -100,8 +102,8 @@ void spotsShow() {
         keys.push_back(sp.key);
         spots.rowSpot.push_back(i);
     }
-    [spots.w setRows:rows severities:sev keys:keys ticks:kNoTicks keepTicks:NO];
-    spots.use.enabled = [spots.w selectedRows].size() == 1;
+    [spots.w.table setRows:rows severities:sev keys:keys ticks:kNoTicks keepTicks:NO];
+    spots.use.enabled = [spots.w.table selectedRows].size() == 1;
     NSInteger source = spots.program.indexOfSelectedItem;
     bool wwff = spots.shown == adif::Program::WWFF || spots.spothole;
     std::string status;
@@ -357,11 +359,22 @@ namespace logtools {
 
 void cmdPotaSpots() {
     if (!spots.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Spots" size:NSMakeSize(1060, 520) headline:NO normal:YES];  // its filters are typed in
+        // A normal window, not a floating panel: its filters are typed in.
+        NSWindow *window = windowing::makeHost(adif::layout::kSpots, windowing::HostKind::Window, NSMakeRect(0, 0, 1060, 520),
+                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                   NSWindowStyleMaskMiniaturizable,
+                                               nil, nil);
+        window.tabbingMode = NSWindowTabbingModeDisallowed;
+        window.title = T(@"Spots");
+        window.contentMinSize = NSMakeSize(520, 320);
+        [window center];
+        ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(1060, 520) headline:NO];
+        window.contentView = w.view;
+        w.onClosePressed = ^{ [window performClose:nil]; };  // docked: its frame closes
+        spots.window = window;
         spots.w = w;
-        ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockSpots;
-        w.window.title = T(@"Activations & Spots");
-        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Map's button follows
+        window.title = T(@"Activations & Spots");
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
@@ -393,7 +406,7 @@ void cmdPotaSpots() {
         spots.search.placeholderString = T(@"Filter: call, park, state...");
         spots.search.sendsSearchStringImmediately = YES;
         [spots.search.widthAnchor constraintEqualToConstant:220].active = YES;
-        ADIFOnAction(spots.search, ^{ [spots.w setFilter:spots.search.stringValue]; });
+        ADIFOnAction(spots.search, ^{ [spots.w.table setFilter:spots.search.stringValue]; });
         NSMutableArray *bands = [NSMutableArray arrayWithObject:@"All bands"];
         for (const char *b : kSpotBands) [bands addObject:@(b)];
         spots.band = ADIFPopup(bands);
@@ -401,23 +414,23 @@ void cmdPotaSpots() {
         ADIFOnAction(spots.band, ^{ spotsShow(); });
         ADIFOnAction(spots.mode, ^{ spotsShow(); });
         [w addOptionRow:@[ spots.program, spots.activity, spots.search, spots.band, spots.mode ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"time", "UTC", 50}, {"call", "Activator", 90}, {"khz", "kHz", 70},
-                                                  {"mode", "Mode", 50}, {"park", "Reference", 84}, {"name", "Name", 230},
-                                                  {"loc", "Area / Program", 96}, {"worked", "Worked", 56}, {"lotw", "LoTW", 84},
-                                                  {"comments", "Comments", 200}}
+        [w.table setColumns:std::vector<ADIFToolColumn>{{"time", "UTC", 50}, {"call", "Activator", 90}, {"khz", "kHz", 70},
+                                                        {"mode", "Mode", 50}, {"park", "Reference", 84}, {"name", "Name", 230},
+                                                        {"loc", "Area / Program", 96}, {"worked", "Worked", 56}, {"lotw", "LoTW", 84},
+                                                        {"comments", "Comments", 200}}
             checkboxes:NO
               sortable:YES];
-        w.onActivateRow = ^(NSInteger row) { spotsUse(row); };
-        w.onSelectionChanged = ^{ spots.use.enabled = [spots.w selectedRows].size() == 1; };
+        w.table.onActivateRow = ^(NSInteger row) { spotsUse(row); };
+        w.table.onSelectionChanged = ^{ spots.use.enabled = [spots.w.table selectedRows].size() == 1; };
         [w addButton:@"Refresh" trailing:NO action:^{ spotsFetch(); }];
         spots.use = [w addButton:@"Use in New QSO" trailing:YES action:^{
-            std::vector<NSInteger> sel = [spots.w selectedRows];
+            std::vector<NSInteger> sel = [spots.w.table selectedRows];
             if (sel.size() == 1) spotsUse(sel[0]);
         }];
         spots.use.enabled = NO;
         [w setDefaultButton:spots.use];
         spots.timer = ui::every(60, nil, ^(NSTimer *t) {
-            if (!spots.w.window.visible) return;
+            if (!spots.window.visible) return;
             // Spothole every 2 minutes, as it asks; POTA and WWFF every minute.
             if (spots.program.indexOfSelectedItem == kSpotsSpothole &&
                 CFAbsoluteTimeGetCurrent() - spots.lastSpothole < 115)
@@ -426,7 +439,7 @@ void cmdPotaSpots() {
         }, ui::TimerModes::Common);
     }
     [spots.w setTarget:logLine()];
-    [spots.w show];
+    [spots.window makeKeyAndOrderFront:nil];
     spotsFetch();
     ADIFPanelShownChanged();
 }
@@ -435,11 +448,11 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
     spots.handler = handler;
 }
 
-bool spotsShown() { return spots.w && spots.w.window.visible; }
+bool spotsShown() { return spots.w && spots.window.visible; }
 
 void toggleSpots() {
     if (!spotsShown()) return cmdPotaSpots();
-    [spots.w.window performClose:nil];  // docked: its frame closes
+    [spots.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 

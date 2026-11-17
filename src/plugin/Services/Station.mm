@@ -7,7 +7,7 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Services/PotaParks.h"
 #import "Services/Lookup.h"
@@ -204,7 +204,7 @@ std::string activationProgress(std::string_view text, const adif::DocModel &m) {
 namespace {
 
 struct Starter {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     NSPopUpButton *program = nil, *profile = nil, *target = nil;
     NSTextField *refs = nil, *folder = nil, *file = nil;
     NSButton *start = nil, *finish = nil, *pota = nil;
@@ -234,7 +234,7 @@ std::string callFor(NSInteger profileIndex) {
 // Refresh the window: what was typed, the file it would start, and the references' history.
 void starterShow() {
     if (!st.w) return;
-    [st.w setTarget:TF(@"Open log: {name}", @{@"name" : ADIFString(documentName())})];
+    [st.w.pane setTarget:TF(@"Open log: {name}", @{@"name" : ADIFString(documentName())})];
     std::vector<adif::StationProfile> list = profiles();
     NSInteger keep = st.profile.indexOfSelectedItem;
     [st.profile removeAllItems];
@@ -253,7 +253,7 @@ void starterShow() {
     st.file.stringValue = newFile ? (refs.empty() ? @"" : ADIFString(name)) : ADIFString("into " + documentName());
     std::vector<std::vector<std::string>> rows;
     for (const std::string &r : refs) rows.push_back({r, logtools::referenceLine(r)});
-    [st.w setRows:rows severities:std::vector<int>()];
+    [st.w.pane.table setRows:rows severities:std::vector<int>()];
     st.start.enabled = !refs.empty() && why.empty();
     Activation a = activation();
     st.finish.enabled = a.active;
@@ -267,7 +267,7 @@ void starterShow() {
     else status = tr("Choose the program and the references, then Start: New QSO opens with your station and the activation's fields filled in.");
     if (call.empty() && newFile && severity < 0)
         status += " " + tr("No callsign yet: add it in Settings (Your Station) or a profile."), severity = 1;
-    [st.w setStatus:ADIFString(status) severity:severity];
+    [st.w.pane setStatus:ADIFString(status) severity:severity];
 }
 
 void startActivation() {
@@ -276,7 +276,7 @@ void startActivation() {
     std::string why;
     std::vector<std::string> refs = adif::parseReferences(p, ADIFStd(st.refs.stringValue), &bad, &why);
     if (!why.empty() || refs.empty()) {
-        [st.w setStatus:ADIFString(why.empty() ? tr("Type a reference.") : why) severity:2];
+        [st.w.pane setStatus:ADIFString(why.empty() ? tr("Type a reference.") : why) severity:2];
         return;
     }
     NSInteger profile = st.profile.indexOfSelectedItem;
@@ -295,18 +295,18 @@ void startActivation() {
             NSData *data = [NSData dataWithBytes:header.data() length:header.size()];
             NSError *error = nil;
             if (![data writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error]) {
-                [st.w setStatus:TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"})
+                [st.w.pane setStatus:TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"})
                         severity:2];
                 return;
             }
         }
         setSetting("activationLog", path);
         if (!openFile(path, true)) {
-            [st.w setStatus:@"Nextpad++ did not open the new log. Open it from the folder, then New QSO." severity:2];
+            [st.w.pane setStatus:@"Nextpad++ did not open the new log. Open it from the folder, then New QSO." severity:2];
             return;
         }
-        [st.w setStatus:ADIFString(trf(existed ? "Opened {file}; New QSO opens on it." : "Started {file}; New QSO opens on it.",
-                                       {{"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
+        [st.w.pane setStatus:ADIFString(trf(existed ? "Opened {file}; New QSO opens on it." : "Started {file}; New QSO opens on it.",
+                                            {{"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
                 severity:3];
     } else {
         setSetting("activationLog", path());
@@ -322,7 +322,7 @@ void finishActivation() {
     if (!a.active) return;
     std::string log = setting("activationLog");
     if (!log.empty() && log != path()) {
-        [st.w setStatus:ADIFString(trf("Switch to the activation's log ({file}) first, then Finish.", {{"file", ADIFStd(ADIFString(log).lastPathComponent)}}))
+        [st.w.pane setStatus:ADIFString(trf("Switch to the activation's log ({file}) first, then Finish.", {{"file", ADIFStd(ADIFString(log).lastPathComponent)}}))
                 severity:2];
         return;
     }
@@ -333,9 +333,9 @@ void finishActivation() {
     std::string next = a.program == adif::Program::POTA ? tr("upload each park's file on pota.app (My Log Uploads)")
                        : a.program == adif::Program::WWFF ? tr("send the file to your national WWFF log manager")
                                                           : tr("upload the file to the SOTA database");
-    [st.w setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload... sends the QSOs "
-                                   "to QRZ.com, LoTW, Club Log or eQSL.",
-                                   {{"refs", joined(a.refs, ", ")}, {"next", next}}))
+    [st.w.pane setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload... sends the QSOs "
+                                        "to QRZ.com, LoTW, Club Log or eQSL.",
+                                        {{"refs", joined(a.refs, ", ")}, {"next", next}}))
             severity:3];
     starterShow();
     st.pota.hidden = a.program != adif::Program::POTA;
@@ -346,7 +346,7 @@ void finishActivation() {
 void cmdStartActivation() {
     console::openActivation();
     if (!st.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Start Activation" size:NSMakeSize(760, 460) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" size:NSMakeSize(760, 460) headline:NO];
         st.w = w;
         st.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string last = setting("activationProgram");
@@ -358,11 +358,11 @@ void cmdStartActivation() {
         ADIFSuggestAsYouType(refs, ^(NSString *part) { return chosenProgram() == adif::Program::POTA ? ADIFParkSuggestions(part) : @[]; });
         st.refs = refs;
         st.refs.stringValue = ADIFString(joined(activation().refs, ", "));
-        [w addOptionRow:@[ ADIFLabel(@"Program:"), st.program, ADIFLabel(@"References:"), st.refs ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), st.program, ADIFLabel(@"References:"), st.refs ]];
         st.profile = ADIFPopup(@[ @"Your Station (Settings)" ]);
         NSButton *edit = [NSButton buttonWithTitle:T(@"Profiles...") target:nil action:nil];
         ADIFOnAction(edit, ^{ cmdStationProfiles(); });
-        [w addOptionRow:@[ ADIFLabel(@"Station:"), st.profile, edit ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Station:"), st.profile, edit ]];
         st.target = ADIFPopup(@[ @"A new log file", @"The log that's open" ]);
         st.folder = ADIFLabel(@"");
         st.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -381,20 +381,20 @@ void cmdStartActivation() {
             setSetting("activationFolder", dir);
             starterShow();
         });
-        [w addOptionRow:@[ ADIFLabel(@"Log to:"), st.target, ADIFLabel(@"in"), st.folder, choose ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Log to:"), st.target, ADIFLabel(@"in"), st.folder, choose ]];
         st.file = ADIFLabel(@"");
         st.file.lineBreakMode = NSLineBreakByTruncatingMiddle;
-        [w addOptionRow:@[ ADIFLabel(@"File:"), st.file ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"File:"), st.file ]];
         for (NSControl *c in @[ st.program, st.profile, st.target ]) ADIFOnAction(c, ^{ starterShow(); });
         ui::observe(NSControlTextDidChangeNotification, st.refs, nil, ^(NSNotification *n) { starterShow(); });
-        [w setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
-        st.finish = [w addButton:@"Finish..." trailing:NO action:^{ finishActivation(); }];
-        st.pota = [w addButton:@"Open pota.app Uploads" trailing:NO action:^{
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
+        st.finish = [w.pane addButton:@"Finish..." trailing:NO action:^{ finishActivation(); }];
+        st.pota = [w.pane addButton:@"Open pota.app Uploads" trailing:NO action:^{
             // docs.pota.app "Submitting logs" (checked 2026-10-09) links this page.
             ADIFOpenURL(@"https://pota.app/#/user/logs");
         }];
-        st.start = [w addButton:@"Start" trailing:YES action:^{ startActivation(); }];
-        [w setDefaultButton:st.start];
+        st.start = [w.pane addButton:@"Start" trailing:YES action:^{ startActivation(); }];
+        [w.pane setDefaultButton:st.start];
     }
     NSInteger chosen = chosenProfile();
     starterShow();

@@ -7,7 +7,7 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 
 #include "adif_services.h"
@@ -284,7 +284,7 @@ constexpr size_t kSites = sizeof sites / sizeof sites[0];
 enum { kClubsota, kEqslInfo, kLotw, kPota, kQrz };
 
 struct {
-    ADIFToolWindow *w = nil;
+    ADIFTaskWindow *w = nil;
     ADIFAwardsView *view = nil;
     NSPopUpButton *site = nil, *show = nil;
     NSButton *website = nil, *settings = nil;
@@ -329,7 +329,7 @@ void refreshView() {
     [win.view setSections:secs];
     status += std::string(status.empty() ? "" : ". ") +
               tr("Each site's awards are its own. Hover over a badge for what it takes; Refresh asks the sites again.");
-    [win.w setStatus:ADIFString(status) severity:worst >= 2 ? 1 : -1];
+    [win.w.pane setStatus:ADIFString(status) severity:worst >= 2 ? 1 : -1];
     win.website.enabled = which >= 0;
     win.website.toolTip = which >= 0 ? ADIFString(sites[which].website) : T(@"Choose a site to open its awards page");
 }
@@ -562,7 +562,7 @@ namespace awards {
 
 void cmdAwards() {
     if (!win.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Awards" size:NSMakeSize(860, 620) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Awards" size:NSMakeSize(860, 620) headline:NO];
         win.w = w;
         NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"All sites"];
         for (size_t k = 0; k < kSites; ++k) [names addObject:@(sites[k].name)];
@@ -584,12 +584,12 @@ void cmdAwards() {
             setSetting("awardsShow", std::to_string(win.show.indexOfSelectedItem));
             refreshView();
         });
-        [w addOptionRow:@[ ADIFLabel(@"Site:"), win.site, ADIFLabel(@"Show:"), win.show ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Site:"), win.site, ADIFLabel(@"Show:"), win.show ]];
         win.view = [[ADIFAwardsView alloc] initWithFrame:NSMakeRect(0, 0, 820, 400)];
         win.view.identifier = @"awards.view";
-        [w setDocumentView:win.view];
-        [w addButton:@"Refresh" trailing:NO action:^{ fetchAll(); }];
-        win.settings = [w addButton:@"Settings..." trailing:NO action:^{
+        [w.pane setDocumentView:win.view];
+        [w.pane addButton:@"Refresh" trailing:NO action:^{ fetchAll(); }];
+        win.settings = [w.pane addButton:@"Settings..." trailing:NO action:^{
             int k = chosenSite();
             if (k < 0)  // all: the first site with something to set up, else the first
                 for (size_t i = 0; i < kSites && k < 0; ++i)
@@ -598,7 +598,7 @@ void cmdAwards() {
             openAccount(sites[k < 0 ? 0 : k].id);
         }];
         win.settings.toolTip = T(@"The site's account in Settings (its token, key or sign-in), or Your Station for POTA");
-        win.website = [w addButton:@"Open Awards Page" trailing:YES action:^{
+        win.website = [w.pane addButton:@"Open Awards Page" trailing:YES action:^{
             int k = chosenSite();
             if (k >= 0)
                 if (NSURL *u = [NSURL URLWithString:ADIFString(sites[k].website)]) [NSWorkspace.sharedWorkspace openURL:u];

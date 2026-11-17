@@ -301,7 +301,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/RemoveDuplicates.mm
         src/plugin/Tools/Scripts.mm
         src/plugin/Tools/Summary.mm
-        src/plugin/Tools/ToolWindow.mm
+        src/plugin/Tools/TaskWindow.mm
         src/plugin/Tools/TqslCertificate.mm
         src/plugin/Tools/Uploads.mm
         src/plugin/Tools/WorkedBefore.mm
@@ -312,7 +312,9 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/Night.mm
         src/plugin/UI/Pills.mm
         src/plugin/UI/Presenting.mm
+        src/plugin/UI/RecordsTable.mm
         src/plugin/UI/Theme.mm
+        src/plugin/UI/ToolPane.mm
         src/plugin/UI/WrapRow.mm
         src/plugin/Windowing/Console.mm
         src/plugin/Windowing/Panels.mm

@@ -3,7 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #import "Foundation/Observe.h"
@@ -73,7 +73,7 @@ static void orgStatus() {
     if (fields) st += tr("Puts the fields of every record in the order below (select one and move it).") + " ";
     if (st.empty()) st = tr("Tick what to do: sort the records, put their fields in order, or both.") + " ";
     st += tr("Data is copied byte for byte; nothing changes until Apply (one undo step).");
-    [org.w setStatus:ADIFString(st) severity:-1];
+    [org.w.pane setStatus:ADIFString(st) severity:-1];
     org.apply.enabled = (sort && !keys.empty()) || fields;
 }
 
@@ -84,10 +84,10 @@ static void orgShow(const std::vector<std::string> &select) {
         const adif::FieldDef *d = adif::findField(f);
         rows.push_back({std::to_string(i + 1), f, std::to_string(org.uses[f]), d && d->description ? d->description : ""});
     }
-    [org.w setRows:rows severities:kNoSev keys:org.fields ticks:kNoTicks keepTicks:NO];
+    [org.w.pane.table setRows:rows severities:kNoSev keys:org.fields ticks:kNoTicks keepTicks:NO];
     for (const std::string &f : select) {
         auto it = std::find(org.fields.begin(), org.fields.end(), f);
-        if (it != org.fields.end()) [org.w selectRow:(NSInteger)(it - org.fields.begin())];
+        if (it != org.fields.end()) [org.w.pane.table selectRow:(NSInteger)(it - org.fields.begin())];
     }
 }
 
@@ -98,7 +98,7 @@ void orgRefresh() {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         std::vector<adif::Record> recs = adif::records(adifhost::text(h), r.model);
-        [org.w setTarget:logLine()];
+        [org.w.pane setTarget:logLine()];
         org.uses.clear();
         for (const adif::Record &rec : recs)
             for (const auto &kv : rec.fields) ++org.uses[kv.first];
@@ -111,7 +111,7 @@ void orgRefresh() {
             [org.key[i] addItemsWithObjectValues:names];
         }
         std::vector<std::string> selected;
-        for (NSInteger row : [org.w selectedRows])
+        for (NSInteger row : [org.w.pane.table selectedRows])
             if ((size_t)row < org.fields.size()) selected.push_back(org.fields[(size_t)row]);
         orgShow(selected);
     } catch (...) {
@@ -120,9 +120,9 @@ void orgRefresh() {
 }
 
 static void orgMove(int step) {
-    std::vector<NSInteger> sel = [org.w selectedRows];
+    std::vector<NSInteger> sel = [org.w.pane.table selectedRows];
     if (sel.size() != 1 || (size_t)sel[0] >= org.fields.size()) {
-        [org.w setStatus:@"Select one field to move." severity:1];
+        [org.w.pane setStatus:@"Select one field to move." severity:1];
         return;
     }
     size_t i = (size_t)sel[0];
@@ -139,23 +139,23 @@ static void orgApply() {
         NppHandle h = scintilla();
         adif::LintResult r = lint(h);  // a copy: the edit changes the document
         if (!hasRecords(r)) {
-            [org.w setStatus:@"This document has no ADIF records." severity:2];
+            [org.w.pane setStatus:@"This document has no ADIF records." severity:2];
             return;
         }
         std::string problem = structureProblem(r);
         if (!problem.empty()) {
-            [org.w setStatus:ADIFString(problem) severity:2];
+            [org.w.pane setStatus:ADIFString(problem) severity:2];
             return;
         }
         if (readOnly(h)) {
-            [org.w setStatus:@"This document is read-only." severity:2];
+            [org.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         bool sort = org.doSort.state == NSControlStateValueOn, fields = org.doFields.state == NSControlStateValueOn;
         std::vector<adif::SortKey> keys = orgKeys();
         for (const adif::SortKey &k : keys)
             if (!adif::findField(k.field) && !org.uses.count(k.field)) {
-                [org.w setStatus:ADIFString(trf("{field} is not an ADIF field or one this log uses.", {{"field", k.field}})) severity:2];
+                [org.w.pane setStatus:ADIFString(trf("{field} is not an ADIF field or one this log uses.", {{"field", k.field}})) severity:2];
                 return;
             }
         std::string text(adifhost::text(h)), merged = text;
@@ -174,7 +174,7 @@ static void orgApply() {
         if (fields) setSetting("organizeFields", fieldSetting);  // only an order you chose to apply
         setSetting("organizeDo", std::string(sort ? "sort" : "") + (fields ? "fields" : ""));
         if (merged == text) {
-            [org.w setStatus:@"Already in this order: nothing changed." severity:-1];
+            [org.w.pane setStatus:@"Already in this order: nothing changed." severity:-1];
             return;
         }
         adifhost::apply(h, {adif::TextEdit{0, text.size(), merged}});
@@ -184,9 +184,9 @@ static void orgApply() {
         if (skipped)
             st += trf("{records} with a wrong length or text between fields left as they were.", {{"records", plural(skipped, "record")}}) + " ";
         st += tr("One undo step.");
-        [org.w setStatus:ADIFString(st) severity:skipped ? 1 : -1];
+        [org.w.pane setStatus:ADIFString(st) severity:skipped ? 1 : -1];
     } catch (...) {
-        [org.w setStatus:@"Something went wrong sorting the log." severity:2];
+        [org.w.pane setStatus:@"Something went wrong sorting the log." severity:2];
     }
 }
 
@@ -194,7 +194,7 @@ static void orgApply() {
 // arguments (the Log Table's), else from the last time.
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
     if (!org.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Sort and Organize" size:NSMakeSize(760, 600) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Sort and Organize" size:NSMakeSize(760, 600) headline:NO];
         org.w = w;
         org.doSort = ADIFCheckbox(@"Sort the records by:", YES);
         for (size_t i = 0; i < kSortKeys; ++i) {
@@ -217,20 +217,20 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
             }
             orgStatus();
         });
-        [w addOptionRow:@[ org.doSort, org.key[0], org.dir[0], byTime ]];
-        [w addOptionRow:@[ ADIFLabel(@"then by:"), org.key[1], org.dir[1] ]];
-        [w addOptionRow:@[ ADIFLabel(@"then by:"), org.key[2], org.dir[2] ]];
+        [w.pane addOptionRow:@[ org.doSort, org.key[0], org.dir[0], byTime ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"then by:"), org.key[1], org.dir[1] ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"then by:"), org.key[2], org.dir[2] ]];
         org.doFields = ADIFCheckbox(@"Put the fields of every record in this order:", NO);
         ADIFOnAction(org.doSort, ^{ orgStatus(); });
         ADIFOnAction(org.doFields, ^{ orgStatus(); });
-        [w addOptionRow:@[ org.doFields ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"pos", "#", 36}, {"field", "Field", 170}, {"records", "Records", 64},
-                                                  {"about", "Description", 420}}
+        [w.pane addOptionRow:@[ org.doFields ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"pos", "#", 36}, {"field", "Field", 170}, {"records", "Records", 64},
+                                                             {"about", "Description", 420}}
             checkboxes:NO
               sortable:NO];
-        [w addButton:@"Move Up" trailing:NO action:^{ orgMove(-1); }];
-        [w addButton:@"Move Down" trailing:NO action:^{ orgMove(1); }];
-        [w addButton:@"Log Table Order" trailing:NO action:^{
+        [w.pane addButton:@"Move Up" trailing:NO action:^{ orgMove(-1); }];
+        [w.pane addButton:@"Move Down" trailing:NO action:^{ orgMove(1); }];
+        [w.pane addButton:@"Log Table Order" trailing:NO action:^{
             try {
                 NppHandle h = scintilla();
                 org.fields = adif::tableColumns(adif::records(adifhost::text(h), lint(h).model));
@@ -239,8 +239,8 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
             } catch (...) {
             }
         }];
-        org.apply = [w addButton:@"Apply" trailing:YES action:^{ orgApply(); }];
-        [w setDefaultButton:org.apply];
+        org.apply = [w.pane addButton:@"Apply" trailing:YES action:^{ orgApply(); }];
+        [w.pane setDefaultButton:org.apply];
     }
     std::vector<adif::SortKey> keys = seedKeys;
     if (!seeded) {

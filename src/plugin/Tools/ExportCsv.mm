@@ -4,7 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_tools.h"
@@ -14,7 +14,7 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolWindow *w) {
+void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w) {
     try {
         NppHandle h = scintilla();
         std::string name = documentName();
@@ -41,27 +41,27 @@ void csvOutPlan() {
     try {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
-        [csvOut.w setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        [csvOut.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         csvOut.recs = adif::records(adifhost::text(h), r.model);
         csvOut.columns = adif::tableColumns(csvOut.recs);
         std::vector<ADIFToolColumn> cols;
         for (size_t i = 0; i < csvOut.columns.size(); ++i) cols.push_back({std::to_string(i), csvOut.columns[i], 90});
-        [csvOut.w setColumns:cols checkboxes:NO sortable:NO];
+        [csvOut.w.pane.table setColumns:cols checkboxes:NO sortable:NO];
         std::vector<std::vector<std::string>> rows;
         for (size_t i = 0; i < csvOut.recs.size() && i < 200; ++i) {
             std::vector<std::string> row;
             for (const std::string &c : csvOut.columns) row.push_back(csvOut.recs[i].get(c));
             rows.push_back(std::move(row));
         }
-        [csvOut.w setRows:rows severities:std::vector<int>()];
+        [csvOut.w.pane.table setRows:rows severities:std::vector<int>()];
         csvOut.save.enabled = !csvOut.recs.empty();
-        [csvOut.w setStatus:csvOut.recs.empty()
-                                ? N(@"This document has no ADIF records to export.")
-                                : ADIFString(trf(csvOut.recs.size() > 200 ? "{records}, {columns} (the first 200 shown): a column per field, for "
-                                                                            "Numbers or Excel. The Log Table's Export CSV saves its own rows and columns."
-                                                                          : "{records}, {columns}: a column per field, for Numbers or Excel. The Log "
-                                                                            "Table's Export CSV saves its own rows and columns.",
-                                                 {{"records", plural(csvOut.recs.size(), "record")}, {"columns", plural(csvOut.columns.size(), "column")}}))
+        [csvOut.w.pane setStatus:csvOut.recs.empty()
+                                     ? N(@"This document has no ADIF records to export.")
+                                     : ADIFString(trf(csvOut.recs.size() > 200 ? "{records}, {columns} (the first 200 shown): a column per field, for "
+                                                                                 "Numbers or Excel. The Log Table's Export CSV saves its own rows and columns."
+                                                                               : "{records}, {columns}: a column per field, for Numbers or Excel. The Log "
+                                                                                 "Table's Export CSV saves its own rows and columns.",
+                                                      {{"records", plural(csvOut.recs.size(), "record")}, {"columns", plural(csvOut.columns.size(), "column")}}))
                       severity:-1];
     } catch (...) {
     }
@@ -73,11 +73,11 @@ namespace logtools {
 
 void cmdExportCsv() {
     if (!csvOut.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Export CSV" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export CSV" size:NSMakeSize(860, 480) headline:NO];
         csvOut.w = w;
-        [w addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCsv) ]];
-        csvOut.save = [w addButton:@"Save CSV..." trailing:YES action:^{ exportCsv(csvOut.recs, csvOut.columns, csvOut.w); }];
-        [w setDefaultButton:csvOut.save];
+        [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCsv) ]];
+        csvOut.save = [w.pane addButton:@"Save CSV..." trailing:YES action:^{ exportCsv(csvOut.recs, csvOut.columns, csvOut.w.pane); }];
+        [w.pane setDefaultButton:csvOut.save];
     }
     csvOutPlan();
     [csvOut.w show];

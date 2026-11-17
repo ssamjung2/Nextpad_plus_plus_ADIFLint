@@ -6,12 +6,14 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
 #import "Tools/LogToolsInternal.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
+#include "adif_layout.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -53,11 +55,11 @@ static bool isTimeField(const std::string &f) {
     return d && d->type == adif::DataType::Time;
 }
 
-bool tableVisible() { return table.w && table.w.window.visible; }
+bool tableVisible() { return table.w && table.window.visible; }
 
 static void tableUpdateCount() {
     if (!table.w) return;
-    size_t shown = [table.w shownRows].size();
+    size_t shown = [table.w.table shownRows].size();
     table.count.stringValue = shown == table.recs.size()
                                   ? ADIFString(plural(table.recs.size(), "record"))
                                   : [NSString stringWithFormat:T(@"%zu of %@"), shown, ADIFString(plural(table.recs.size(), "record"))];
@@ -81,7 +83,7 @@ void tableRefresh() {
         for (const std::string &c : table.all)
             if (!hidden.count(c)) cols.push_back(c);
         bool lotw = tableLotwWanted();
-        if (cols != table.columns || lotw != table.lotwShown || table.w.window.isVisible == NO) {
+        if (cols != table.columns || lotw != table.lotwShown || table.window.isVisible == NO) {
             table.columns = cols;
             table.lotwShown = lotw;
             std::vector<ADIFToolColumn> tc{{"#", "#", 44}};
@@ -91,10 +93,10 @@ void tableRefresh() {
                 tc.push_back({c, c, w});
             }
             if (lotw) tc.push_back({"lotw", "LoTW", 84});  // not a field: read only, left out of copy, export and Organize
-            [table.w setColumns:tc checkboxes:NO sortable:YES];
+            [table.w.table setColumns:tc checkboxes:NO sortable:YES];
             std::vector<size_t> editable;
             for (size_t i = 1; i <= cols.size(); ++i) editable.push_back(i);
-            [table.w setEditableColumns:editable];
+            [table.w.table setEditableColumns:editable];
             // The remembered sort: "FIELD:a" or "FIELD:d".
             std::string sort = setting("tableSort");
             size_t colon = sort.find(':');
@@ -102,7 +104,7 @@ void tableRefresh() {
                 std::string field = sort.substr(0, colon);
                 auto it = std::find(cols.begin(), cols.end(), field);
                 NSInteger col = field == "#" ? 0 : it == cols.end() ? -1 : (NSInteger)(it - cols.begin()) + 1;
-                if (col >= 0) [table.w setSortColumn:col ascending:sort.substr(colon + 1) != "d"];
+                if (col >= 0) [table.w.table setSortColumn:col ascending:sort.substr(colon + 1) != "d"];
             }
         }
         // The headings' menu lists every field; ticked ones are shown.
@@ -147,7 +149,7 @@ void tableRefresh() {
         }
         table.cells = rows;
         // Keys keep the selection on the same record when others are added, removed or reordered.
-        [table.w setRows:rows severities:kNoSev keys:adif::recordKeys(table.recs) ticks:kNoTicks keepTicks:NO];
+        [table.w.table setRows:rows severities:kNoSev keys:adif::recordKeys(table.recs) ticks:kNoTicks keepTicks:NO];
         if (!hasRecords(r))
             [table.w setStatus:@"No records. Open an ADIF log (.adi), or add one with New QSO." severity:-1];
         else if (r.structuralErrors)
@@ -172,7 +174,7 @@ static void openOrganizeFromTable() {
     if (colon != std::string::npos && sort.substr(0, colon) != "#")
         keys.push_back({sort.substr(0, colon), sort.substr(colon + 1) == "d"});
     std::vector<std::string> fields;
-    for (size_t c : [table.w columnOrder])
+    for (size_t c : [table.w.table columnOrder])
         if (c > 0 && c <= table.columns.size()) fields.push_back(table.columns[c - 1]);
     for (const std::string &f : table.all)
         if (std::find(fields.begin(), fields.end(), f) == fields.end()) fields.push_back(f);
@@ -183,21 +185,32 @@ static void openOrganizeFromTable() {
 
 namespace logtools {
 
-NSWindow *logTableWindow() { return table.w ? table.w.window : nil; }
+NSWindow *logTableWindow() { return table.w ? table.window : nil; }
 
 void showRecordInTable(size_t start) {
     if (!tableVisible()) return;
     tableRefresh();
     for (size_t row = 0; row < table.starts.size(); ++row)
-        if (table.starts[row] == start) return [table.w selectRow:(NSInteger)row];
+        if (table.starts[row] == start) return [table.w.table selectRow:(NSInteger)row];
 }
 
 void cmdLogTable() {
     if (!table.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Log Table" size:NSMakeSize(980, 560) headline:NO normal:YES];  // its cells are edited
+        // A normal window, not a floating panel: its cells are edited (HIG: no typing in floating panels).
+        NSWindow *window = windowing::makeHost(adif::layout::kLogTable, windowing::HostKind::Window, NSMakeRect(0, 0, 980, 560),
+                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                   NSWindowStyleMaskMiniaturizable,
+                                               nil, nil);
+        window.tabbingMode = NSWindowTabbingModeDisallowed;
+        window.title = T(@"Log Table");
+        window.contentMinSize = NSMakeSize(520, 320);
+        [window center];
+        ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(980, 560) headline:NO];
+        window.contentView = w.view;
+        w.onClosePressed = ^{ [window performClose:nil]; };  // docked: its frame closes
+        table.window = window;
         table.w = w;
-        ((NSWindow<ADIFDockable> *)w.window).dockItem = kDockLog;
-        ui::observe(NSWindowWillCloseNotification, w.window, nil,  // closed (or its frame): the Map's button follows
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         table.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
         table.search.placeholderString = T(@"Filter: call, park, mode...");
@@ -207,26 +220,26 @@ void cmdLogTable() {
         table.count.textColor = theme::faint();
         [w addOptionRow:@[ table.search, table.count ]];
         ADIFOnAction(table.search, ^{
-            [table.w setFilter:table.search.stringValue];
+            [table.w.table setFilter:table.search.stringValue];
             tableUpdateCount();
         });
-        w.onSelectionChanged = ^{
-            std::vector<NSInteger> sel = [table.w selectedRows];
+        w.table.onSelectionChanged = ^{
+            std::vector<NSInteger> sel = [table.w.table selectedRows];
             if (sel.size() != 1 || table.buffer != buffer() || (size_t)sel[0] >= table.starts.size()) return;
             goTo(scintilla(), table.starts[(size_t)sel[0]], false);
         };
-        w.onActivateRow = ^(NSInteger row) {
+        w.table.onActivateRow = ^(NSInteger row) {
             if (table.buffer == buffer() && (size_t)row < table.starts.size()) goTo(scintilla(), table.starts[(size_t)row], true);
         };
-        w.onEditCell = ^(NSInteger row, size_t column, NSString *text) { tableEdit(row, column, text); };
+        w.table.onEditCell = ^(NSInteger row, size_t column, NSString *text) { tableEdit(row, column, text); };
         // A spreadsheet: keyboard editing, copy and paste, fill down, rows and columns.
-        w.spreadsheet = YES;
-        w.onCopy = ^{ tableCopy(); };
-        w.onPaste = ^(NSString *text) { tablePaste(text); };
-        w.onFillDown = ^{ tableFillDown(); };
-        w.onClearCells = ^{ tableClearCells(); };
-        w.onDeleteRows = ^{ tableDeleteRows(); };
-        w.onHeaderMenuOpen = ^(NSInteger column) {
+        w.table.spreadsheet = YES;
+        w.table.onCopy = ^{ tableCopy(); };
+        w.table.onPaste = ^(NSString *text) { tablePaste(text); };
+        w.table.onFillDown = ^{ tableFillDown(); };
+        w.table.onClearCells = ^{ tableClearCells(); };
+        w.table.onDeleteRows = ^{ tableDeleteRows(); };
+        w.table.onHeaderMenuOpen = ^(NSInteger column) {
             table.menuColumn = column;
             std::string field = tableField(column);
             table.removeItem.title = field.empty() ? T(@"Remove Field from Every Record")
@@ -260,19 +273,19 @@ void cmdLogTable() {
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
         rowItem(@"Add Field...", @"", 0, ^{ tableShowAddField(); });
         rowItem(@"Remove This Column's Field from Every Record", @"", 0, ^{ tableRemoveField(-1); });
-        [w setRowMenu:rowMenu];
-        w.onSortChanged = ^(NSInteger column, BOOL ascending) {
+        [w.table setRowMenu:rowMenu];
+        w.table.onSortChanged = ^(NSInteger column, BOOL ascending) {
             std::string field = column == 0 ? "#" : column > 0 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : "";
             setSetting("tableSort", field.empty() ? "" : field + (ascending ? ":a" : ":d"));
         };
         // Bands by frequency, dates and times in time order, numbers by value: the order Sort and Organize writes.
-        w.compareCells = ^int(size_t column, const std::string &a, const std::string &b) {
+        w.table.compareCells = ^int(size_t column, const std::string &a, const std::string &b) {
             if (column == 0 || column > table.columns.size()) return adif::naturalCompare(a, b);
             return adif::compareFieldValues(table.columns[column - 1], a, b);
         };
         table.menu = [[NSMenu alloc] initWithTitle:@"Columns"];
         table.menu.autoenablesItems = NO;  // the Remove item is enabled for a column's heading only
-        [w setHeaderMenu:table.menu];
+        [w.table setHeaderMenu:table.menu];
         [w addButton:@"New File..." trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newFile";
         [w addButton:@"Open File..." trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openFile";
         [w addButton:@"Bulk Edit Selected..." trailing:NO action:^{ openBulkEdit(false, true); }];
@@ -280,14 +293,14 @@ void cmdLogTable() {
         [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }];
         [w addButton:@"Export CSV..." trailing:NO action:^{
             std::vector<adif::Record> shown;
-            for (NSInteger row : [table.w shownRows])
+            for (NSInteger row : [table.w.table shownRows])
                 if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);
             exportCsv(shown, table.columns, table.w);
         }];
     }
     table.columns.clear();
     tableRefresh();
-    [table.w show];
+    [table.window makeKeyAndOrderFront:nil];
     ADIFPanelShownChanged();
 }
 
@@ -295,7 +308,7 @@ bool logTableShown() { return tableVisible(); }
 
 void toggleLogTable() {
     if (!tableVisible()) return cmdLogTable();
-    [table.w.window performClose:nil];  // docked: its frame closes
+    [table.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 

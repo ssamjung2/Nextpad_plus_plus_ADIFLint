@@ -4,7 +4,7 @@
 #import "Services/Capture.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_capture.h"
@@ -45,7 +45,7 @@ static std::string cmpWhat(const adif::CompareRow &r) {
 
 static void cmpUpdateButton() {
     size_t n = 0;
-    std::vector<bool> ticks = [cmp.w ticked];
+    std::vector<bool> ticks = [cmp.w.pane.table ticked];
     for (size_t i = 0; i < ticks.size() && i < cmp.shown.size(); ++i) n += ticks[i] && cmpTickable(cmp.rows[cmp.shown[i]]);
     cmp.apply.enabled = cmp.ready && n > 0;
     cmp.apply.title = n ? [NSString stringWithFormat:T(@"Apply %zu"), n] : T(@"Apply");
@@ -87,21 +87,21 @@ static void cmpShow(bool keepTicks) {
         tickable.push_back(t);
         cmp.shown.push_back(i);
     }
-    [cmp.w setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
-    [cmp.w setTickable:tickable];
+    [cmp.w.pane.table setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
+    [cmp.w.pane.table setTickable:tickable];
     cmpUpdateButton();
 }
 
 void cmpPlan(bool keepTicks) {
     cmp.ready = false;
     cmp.rows.clear();
-    [cmp.w setTarget:logLine()];
+    [cmp.w.pane setTarget:logLine()];
     cmp.from.stringValue = cmp.path.empty() ? T(@"(choose a log)") : tilde(cmp.path);
     if (cmp.path.empty()) {
-        [cmp.w setRows:kNoRows severities:kNoSev];
+        [cmp.w.pane.table setRows:kNoRows severities:kNoSev];
         cmpUpdateButton();
-        [cmp.w setStatus:@"Choose the log to compare this one with. QSOs only that log has can be added, and for QSOs both "
-                         @"have, the fields this log lacks (a confirmation, a grid) can be copied over."
+        [cmp.w.pane setStatus:@"Choose the log to compare this one with. QSOs only that log has can be added, and for QSOs both "
+                              @"have, the fields this log lacks (a confirmation, a grid) can be copied over."
                   severity:-1];
         return;
     }
@@ -111,9 +111,9 @@ void cmpPlan(bool keepTicks) {
         cmp.buffer = buffer();
         std::string error;
         auto fail = [&](const std::string &why) {
-            [cmp.w setRows:kNoRows severities:kNoSev];
+            [cmp.w.pane.table setRows:kNoRows severities:kNoSev];
             cmpUpdateButton();
-            [cmp.w setStatus:ADIFString(why) severity:2];
+            [cmp.w.pane setStatus:ADIFString(why) severity:2];
         };
         if (!readFile(cmp.path, kMaxLogBytes, &cmp.text, &error)) return fail(trf("Could not read it: {why}.", {{"why", error}}));
         if (cmp.path == path()) return fail(tr("That is this log. Choose another one."));
@@ -152,9 +152,9 @@ void cmpPlan(bool keepTicks) {
                             {{"fields", undefinedFields}});
             s = 1;
         }
-        [cmp.w setStatus:ADIFString(st) severity:s];
+        [cmp.w.pane setStatus:ADIFString(st) severity:s];
     } catch (...) {
-        [cmp.w setStatus:@"Something went wrong reading that log." severity:2];
+        [cmp.w.pane setStatus:@"Something went wrong reading that log." severity:2];
     }
 }
 
@@ -163,18 +163,18 @@ static void cmpApply() {
         if (!cmp.ready) return;
         NppHandle h = scintilla();
         if (cmp.buffer != buffer()) {
-            [cmp.w setStatus:@"Switch back to the log you were comparing." severity:2];
+            [cmp.w.pane setStatus:@"Switch back to the log you were comparing." severity:2];
             return;
         }
         if (readOnly(h)) {
-            [cmp.w setStatus:@"This document is read-only." severity:2];
+            [cmp.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
         cmpPlan(true);  // against the log as it is now
         if (!cmp.ready) return;
         adif::LintResult r = lint(h);  // a copy: the edits below change the document
         std::string text(adifhost::text(h));
-        std::vector<bool> ticks = [cmp.w ticked];
+        std::vector<bool> ticks = [cmp.w.pane.table ticked];
         std::vector<int> adds, changedData;
         std::vector<adif::CellChange> changes;
         std::set<int> updated;
@@ -189,7 +189,7 @@ static void cmpApply() {
             }
         }
         if (adds.empty() && changes.empty()) {
-            [cmp.w setStatus:@"Nothing ticked to apply." severity:1];
+            [cmp.w.pane setStatus:@"Nothing ticked to apply." severity:1];
             return;
         }
         std::string eolText = eol(h);
@@ -229,9 +229,9 @@ static void cmpApply() {
         std::string done = trf(note.empty() ? "From {file}: {what} (one undo step)." : "From {file}: {what}, sorted by date and time (one undo step).",
                                {{"file", fileName(cmp.path)}, {"what", what}});
         cmpPlan(false);
-        [cmp.w setStatus:ADIFString(done) severity:3];
+        [cmp.w.pane setStatus:ADIFString(done) severity:3];
     } catch (...) {
-        [cmp.w setStatus:@"Something went wrong applying the changes." severity:2];
+        [cmp.w.pane setStatus:@"Something went wrong applying the changes." severity:2];
     }
 }
 
@@ -241,7 +241,7 @@ namespace logtools {
 
 void cmdCompareLogs() {
     if (!cmp.w) {
-        ADIFToolWindow *w = [[ADIFToolWindow alloc] initWithTitle:@"Compare and Merge Logs" size:NSMakeSize(940, 560) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Compare and Merge Logs" size:NSMakeSize(940, 560) headline:NO];
         cmp.w = w;
         cmp.from = ADIFLabel(@"");
         cmp.from.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -253,7 +253,7 @@ void cmdCompareLogs() {
             cmp.path = p;
             cmpPlan(false);
         });
-        [w addOptionRow:@[ ADIFLabel(@"With:"), cmp.from, choose ]];
+        [w.pane addOptionRow:@[ ADIFLabel(@"With:"), cmp.from, choose ]];
         cmp.show = ADIFPopup(@[ @"Differences", @"Only in that log", @"Only in this log", @"In both, different", @"The same", @"Everything" ]);
         ADIFOnAction(cmp.show, ^{
             if (cmp.ready) cmpShow(true);
@@ -261,14 +261,14 @@ void cmdCompareLogs() {
         cmp.replace = ADIFCheckbox(@"Also replace values that differ", NO);
         ADIFOnAction(cmp.replace, ^{ cmpPlan(true); });
         cmp.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
-        [w addOptionRow:@[ ADIFLabel(@"Show:"), cmp.show, cmp.replace, cmp.sort ]];
-        [w setColumns:std::vector<ADIFToolColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                  {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 56},
-                                                  {"what", "Difference (here | there)", 360}}
+        [w.pane addOptionRow:@[ ADIFLabel(@"Show:"), cmp.show, cmp.replace, cmp.sort ]];
+        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 56},
+                                                             {"what", "Difference (here | there)", 360}}
             checkboxes:YES
               sortable:NO];
-        w.onTicksChanged = ^{ cmpUpdateButton(); };
-        w.onActivateRow = ^(NSInteger row) {  // every difference, and the record in this log
+        w.pane.table.onTicksChanged = ^{ cmpUpdateButton(); };
+        w.pane.table.onActivateRow = ^(NSInteger row) {  // every difference, and the record in this log
             if (row < 0 || (size_t)row >= cmp.shown.size()) return;
             const adif::CompareRow &c = cmp.rows[cmp.shown[(size_t)row]];
             if (c.here >= 0) {
@@ -276,18 +276,18 @@ void cmdCompareLogs() {
                 const adif::LintResult &r = lint(h);
                 if ((size_t)c.here < r.model.groups.size()) goTo(h, adif::groupStart(r.model, r.model.groups[(size_t)c.here]), false);
             }
-            [cmp.w setStatus:ADIFString(cmpWhat(c)) severity:-1];
+            [cmp.w.pane setStatus:ADIFString(cmpWhat(c)) severity:-1];
         };
-        [w addButton:@"Tick All" trailing:NO action:^{
-            [cmp.w setAllTicked:YES];
+        [w.pane addButton:@"Tick All" trailing:NO action:^{
+            [cmp.w.pane.table setAllTicked:YES];
             cmpUpdateButton();
         }];
-        [w addButton:@"Untick All" trailing:NO action:^{
-            [cmp.w setAllTicked:NO];
+        [w.pane addButton:@"Untick All" trailing:NO action:^{
+            [cmp.w.pane.table setAllTicked:NO];
             cmpUpdateButton();
         }];
-        cmp.apply = [w addButton:@"Apply" trailing:YES action:^{ cmpApply(); }];
-        [w setDefaultButton:cmp.apply];
+        cmp.apply = [w.pane addButton:@"Apply" trailing:YES action:^{ cmpApply(); }];
+        [w.pane setDefaultButton:cmp.apply];
     }
     cmpPlan(false);
     [cmp.w show];
@@ -299,9 +299,9 @@ void cmdImportWsjtxLog() {
     if (there) cmp.path = p;
     cmdCompareLogs();
     if (!there)
-        [cmp.w setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose... the wsjtx_log.adi to compare with.",
-                                        {{"path", ADIFStd(ADIFString(p).stringByAbbreviatingWithTildeInPath)}}))
-                severity:1];
+        [cmp.w.pane setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose... the wsjtx_log.adi to compare with.",
+                                             {{"path", ADIFStd(ADIFString(p).stringByAbbreviatingWithTildeInPath)}}))
+                     severity:1];
 }
 
 }  // namespace logtools

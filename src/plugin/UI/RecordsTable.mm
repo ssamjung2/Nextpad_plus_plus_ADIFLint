@@ -1,9 +1,7 @@
+// The records table: see RecordsTable.h.
 #import "Foundation/Strings.h"
-#import "Tools/ToolWindow.h"
+#import "UI/RecordsTable.h"
 #import "UI/Theme.h"
-#import "UI/Night.h"
-#import "Windowing/WindowHost.h"
-#import "UI/WrapRow.h"
 
 #import "Foundation/L10n.h"
 
@@ -14,17 +12,17 @@
 #include <map>
 #include <set>
 
-// What the table asks of its window in spreadsheet mode.
-@interface ADIFToolWindow (Grid)
+// What the table asks of its owner in spreadsheet mode.
+@interface ADIFRecordsTable (Grid)
 - (BOOL)gridKeyDown:(NSEvent *)event;
 - (BOOL)gridKeyEquivalent:(NSEvent *)event;
 - (BOOL)gridActive;
 @end
 
 // The table: in spreadsheet mode, keys and the Edit menu's Copy, Paste and
-// Delete go to the window; otherwise it is a plain NSTableView.
+// Delete go to its owner; otherwise it is a plain NSTableView.
 @interface ADIFGridTable : NSTableView
-@property(nonatomic, weak) ADIFToolWindow *owner;
+@property(nonatomic, weak) ADIFRecordsTable *owner;
 @end
 
 @implementation ADIFGridTable
@@ -67,15 +65,9 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     return false;
 }
 
-@implementation ADIFToolWindow {
-    NSWindow *_window;
-    NSTextField *_target, *_headline, *_status;
-    NSLayoutConstraint *_targetTop, *_targetGap, *_targetHeight;
-    NSStackView *_options;
-    ADIFWrapRow *_bottom;
+@implementation ADIFRecordsTable {
     NSScrollView *_scroll;
     NSTableView *_table;
-    NSTextView *_textView;
     std::vector<ADIFToolColumn> _columns;
     bool _checkboxes;
     std::vector<std::vector<std::string>> _rows;
@@ -94,59 +86,10 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     BOOL _pendingKeep;
     std::vector<NSInteger> _shown;  // display order -> model row
     std::string _filter;            // upper case
-    NSMutableArray *_actions;       // button blocks, by tag
 }
 
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline {
-    return [self initWithTitle:title size:size headline:headline normal:NO];
-}
-
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline normal:(BOOL)normal {
+- (instancetype)init {
     if (!(self = [super init])) return nil;
-    _actions = [NSMutableArray array];
-    NSRect rect = NSMakeRect(0, 0, size.width, size.height);
-    if (normal) {
-        _window = windowing::makeHost(nullptr, windowing::HostKind::Window, rect,
-                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                          NSWindowStyleMaskMiniaturizable,
-                                      nil, nil);
-        _window.tabbingMode = NSWindowTabbingModeDisallowed;
-    } else {
-        NSPanel *panel = windowing::makeHost(nullptr, windowing::HostKind::Panel, rect,
-                                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
-        panel.floatingPanel = YES;
-        panel.hidesOnDeactivate = YES;
-        _window = panel;
-    }
-    _window.title = T(title);
-    _window.delegate = self;
-    _window.contentMinSize = NSMakeSize(MIN(size.width, 520), MIN(size.height, 320));
-    [_window center];
-    NSView *root = _window.contentView;
-
-    _target = [NSTextField labelWithString:@""];
-    _target.textColor = theme::faint();
-    _target.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    [_target setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
-                                      forOrientation:NSLayoutConstraintOrientationHorizontal];
-
-    _options = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    _options.orientation = NSUserInterfaceLayoutOrientationVertical;
-    _options.alignment = NSLayoutAttributeLeading;
-    _options.spacing = 8;
-
-    if (headline) {
-        _headline = [NSTextField wrappingLabelWithString:@""];
-        _headline.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 4 weight:NSFontWeightSemibold];
-        _headline.maximumNumberOfLines = 2;
-        [_headline setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
-                                            forOrientation:NSLayoutConstraintOrientationHorizontal];
-    }
-    _status = [NSTextField wrappingLabelWithString:@""];
-    _status.maximumNumberOfLines = 4;
-    [_status setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
-                                      forOrientation:NSLayoutConstraintOrientationHorizontal];
-
     ADIFGridTable *grid = [[ADIFGridTable alloc] initWithFrame:NSZeroRect];
     grid.owner = self;
     _table = grid;
@@ -167,97 +110,11 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     _scroll.hasHorizontalScroller = YES;
     _scroll.autohidesScrollers = YES;
     _scroll.borderType = NSBezelBorder;
-
-    _bottom = [ADIFWrapRow buttonRow];
-    NSButton *close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
-    close.keyEquivalent = @"\033";
-    [_bottom addTrailing:close];
-
-    NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObjects:_target, _options, nil];
-    if (_headline) [views addObject:_headline];
-    [views addObjectsFromArray:@[ _status, _scroll, _bottom ]];
-    for (NSView *v in views) {
-        v.translatesAutoresizingMaskIntoConstraints = NO;
-        [root addSubview:v];
-    }
-    const CGFloat m = kADIFMargin;
-    NSMutableArray *c = [NSMutableArray array];
-    NSView *above = nil;
-    for (NSView *v in views) {
-        [c addObject:[v.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m]];
-        [c addObject:[v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m]];
-        if (v == _target) {
-            _targetTop = [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m];
-            [c addObject:_targetTop];
-        } else if (above == _target) {
-            _targetGap = [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:10];
-            [c addObject:_targetGap];
-        } else {
-            [c addObject:above ? [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:v == _scroll ? 6 : 10]
-                              : [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m]];
-        }
-        above = v;
-    }
-    _targetHeight = [_target.heightAnchor constraintEqualToConstant:0];
-    [c addObject:_targetHeight];
-    [c addObject:[_bottom.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-m]];
-    [c addObject:[_scroll.heightAnchor constraintGreaterThanOrEqualToConstant:120]];
-    [NSLayoutConstraint activateConstraints:c];
     return self;
 }
 
-- (NSWindow *)window {
-    return _window;
-}
-
-- (void)setTarget:(NSString *)text {
-    _target.stringValue = text ?: @"";
-    BOOL empty = _target.stringValue.length == 0;
-    _target.hidden = empty;
-    _targetTop.constant = empty ? 0 : kADIFMargin;
-    _targetGap.constant = empty ? 0 : 10;
-    _targetHeight.active = empty;
-}
-
-- (NSView *)addOptionRow:(NSArray<NSView *> *)views {
-    ADIFWrapRow *row = [ADIFWrapRow buttonRow];
-    row.spacing = 6;
-    for (NSView *v in views) [row addLeading:v];
-    [_options addArrangedSubview:row];
-    [row.widthAnchor constraintEqualToAnchor:_options.widthAnchor].active = YES;
-    return row;
-}
-
-- (NSButton *)addButton:(NSString *)title trailing:(BOOL)trailing action:(void (^)(void))action {
-    NSButton *b = [NSButton buttonWithTitle:T(title) target:self action:@selector(buttonPressed:)];
-    b.tag = (NSInteger)_actions.count;
-    [_actions addObject:action ? [action copy] : [NSNull null]];
-    if (trailing) [_bottom addTrailing:b];  // after Close: rightmost
-    else [_bottom addLeading:b];
-    return b;
-}
-
-- (void)setDefaultButton:(NSButton *)button {
-    for (NSView *v in _bottom.items)
-        if ([v isKindOfClass:NSButton.class] && [((NSButton *)v).keyEquivalent isEqualToString:@"\r"])
-            ((NSButton *)v).keyEquivalent = @"";
-    button.keyEquivalent = @"\r";
-}
-
-- (void)buttonPressed:(NSButton *)sender {
-    if (sender.tag < 0 || sender.tag >= (NSInteger)_actions.count) return;
-    id block = _actions[(NSUInteger)sender.tag];
-    if (block != [NSNull null]) ((void (^)(void))block)();
-}
-
-- (void)setHeadline:(NSString *)text severity:(int)severity {
-    _headline.stringValue = T(text);
-    _headline.textColor = ADIFSeverityColor(severity);
-}
-
-- (void)setStatus:(NSString *)text severity:(int)severity {
-    _status.stringValue = T(text);
-    _status.textColor = severity < 0 ? theme::faint() : ADIFSeverityColor(severity);
+- (NSScrollView *)view {
+    return _scroll;
 }
 
 // ── Table ───────────────────────────────────────────────────────────────────
@@ -543,7 +400,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 // The table cell being edited, or nil. (A view-based table doesn't set editedRow:
 // the field editor's delegate is the cell's text field.)
 - (NSTextField *)editedCell {
-    id responder = _window.firstResponder;
+    id responder = _table.window.firstResponder;
     if (![responder isKindOfClass:NSTextView.class]) return nil;
     id field = ((NSTextView *)responder).delegate;
     if ([field isKindOfClass:NSTextField.class] && [(NSView *)field isDescendantOf:_table]) return field;
@@ -569,7 +426,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 // ── Spreadsheet mode ────────────────────────────────────────────────────────
 
 - (BOOL)gridActive {
-    return _spreadsheet && _window.isVisible;
+    return _spreadsheet && _table.window.isVisible;
 }
 
 - (void)refreshVisibleRows {
@@ -635,7 +492,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     [_table scrollColumnToVisible:col];
     [_table editColumn:col row:shown withEvent:nil select:YES];
     if (text.length && [self editedCell])
-        [(NSTextView *)_window.firstResponder insertText:text replacementRange:NSMakeRange(NSNotFound, 0)];
+        [(NSTextView *)_table.window.firstResponder insertText:text replacementRange:NSMakeRange(NSNotFound, 0)];
 }
 
 - (void)selectRows:(const std::vector<NSInteger> &)rows {
@@ -737,7 +594,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     size_t col = (size_t)_table.tableColumns[(NSUInteger)column].identifier.integerValue;
     NSString *text = [textView.string copy];
     [control abortEditing];
-    [_window makeFirstResponder:_table];
+    [_table.window makeFirstResponder:_table];
     if (cancel) {
         [self showPendingRows];
         [self refreshVisibleRows];
@@ -768,7 +625,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 // The heading menu opens: say over which column.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     if (menu != _table.headerView.menu || !self.onHeaderMenuOpen) return;
-    NSPoint p = [_table.headerView convertPoint:[_window mouseLocationOutsideOfEventStream] fromView:nil];
+    NSPoint p = [_table.headerView convertPoint:[_table.window mouseLocationOutsideOfEventStream] fromView:nil];
     NSInteger c = [_table.headerView columnAtPoint:p];
     NSInteger model = -1;
     if (c >= 0) {
@@ -797,49 +654,6 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
         }
     }
     if (self.onActivateRow) self.onActivateRow(_shown[(size_t)row]);
-}
-
-// ── Text report ─────────────────────────────────────────────────────────────
-
-- (void)setText:(NSString *)text {
-    if (!_textView) {
-        _textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
-        _textView.editable = NO;
-        _textView.selectable = YES;
-        _textView.richText = NO;
-        _textView.font = [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize - 1 weight:NSFontWeightRegular];
-        _textView.textContainerInset = NSMakeSize(6, 6);
-        _textView.verticallyResizable = YES;
-        _textView.horizontallyResizable = NO;
-        _textView.autoresizingMask = NSViewWidthSizable;
-        _textView.textContainer.widthTracksTextView = YES;
-    }
-    _scroll.documentView = _textView;
-    _textView.string = text ?: @"";
-    _textView.textColor = NSColor.textColor;
-}
-
-- (NSString *)text {
-    return _textView.string ?: @"";
-}
-
-- (void)setDocumentView:(NSView *)view {
-    view.frame = NSMakeRect(0, 0, NSWidth(_scroll.contentView.bounds), NSHeight(view.frame));
-    view.autoresizingMask = NSViewWidthSizable;
-    _scroll.documentView = view;
-}
-
-- (void)show {
-    [_window makeKeyAndOrderFront:nil];
-}
-
-- (void)closePressed:(id)sender {
-    if (NSWindow *parent = _window.sheetParent) [parent endSheet:_window];  // shown on a sheet (TQSL Certificate)
-    else [_window performClose:nil];
-}
-
-- (void)windowWillClose:(NSNotification *)notification {
-    if (self.onClose) self.onClose();
 }
 
 @end
