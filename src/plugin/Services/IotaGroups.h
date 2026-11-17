@@ -15,3 +15,4 @@ const std::vector<adif::IotaGroup> &ADIFIotaGroups(void);
 NSString *ADIFIotaGroupsStatus(void);
 // Download the list, check it, save it, use it. Completion on the main queue.
 void ADIFUpdateIotaGroups(void (^done)(BOOL ok, NSString *message));
+extern NSString *const ADIFIotaGroupsChangedNotification;  // a download of the list succeeded (Settings posts it)

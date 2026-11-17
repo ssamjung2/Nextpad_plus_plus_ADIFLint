@@ -4,6 +4,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Services/Country.h"
+#import "Services/CurrentQso.h"
 #import "Foundation/L10n.h"
 #import "Tools/LogTools.h"
 #import "Services/Lookup.h"
@@ -13,12 +14,13 @@
 #import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Foundation/Strings.h"
-#import "Windowing/Console.h"
+#import "Windowing/Panels.h"
 #include "adif_country.h"
 #include "adif_edit.h"
 #include "adif_enrich.h"
 #include "adif_facts.h"
 #include "adif_geo.h"
+#include "adif_layout.h"
 #include "adif_lint.h"
 #include "adif_needs.h"
 #include "adif_tools.h"
@@ -111,7 +113,7 @@ void showLookupInfo() {
     for (const adif::LookupFact &f : facts) [rows addObject:@[ ADIFString(f.label), ADIFString(f.value), ADIFString(f.tip) ]];
     [g.qso setLookupFacts:rows message:ADIFString(g.lookup.message) severity:-1];
     gDetailsLookup = {call, s.name, s.qth, s.state, s.country.empty() && s.entity ? s.entity->name : s.country, facts};
-    console::setLookupGrid(call, s.gridFromCallbook ? s.grid : "");
+    currentqso::setLookupGrid(call, s.gridFromCallbook ? s.grid : "");
     updateQsoDetails();
     updateAids(true, false);  // the lookup filled what it could: a natural pause
 }
@@ -120,11 +122,11 @@ void showLookupInfo() {
 // having (adif::contactInterest, against this log, as the Map's selected panel says it for a spot),
 // the lookup's facts, this QSO, and your QSOs with the call. Worked out only while it is open.
 void updateQsoDetails() {
-    if (!g.qso || !console::qsoDetailsShown()) return;
-    console::QsoDetails d;
+    if (!g.qso || !panels::shown(adif::layout::kQsoDetails)) return;
+    currentqso::Details d;
     std::string call = qsoValue("CALL");
     for (char &c : call) c = (char)std::toupper((unsigned char)c);
-    if (call.empty()) return console::setQsoDetails(d);
+    if (call.empty()) return currentqso::setDetails(d);
     d.call = call;
     bool looked = gDetailsLookup.call == call;  // the lookup's facts are for this call
     std::string name = qsoValue("NAME"), qth = qsoValue("QTH"), state = qsoValue("STATE");
@@ -195,7 +197,7 @@ void updateQsoDetails() {
     for (size_t i = 0; i < mine.size() && i < 6; ++i)
         d.history.push_back(mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode + (mine[i]->confirmed ? "  \u2713" : ""));
     if (mine.size() > 6) d.history.push_back(trf("and {n} more", {{"n", std::to_string(mine.size() - 6)}}));
-    console::setQsoDetails(d);
+    currentqso::setDetails(d);
 }
 
 void runLookup() {

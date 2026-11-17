@@ -1,6 +1,6 @@
-// Station profiles (named sets of your station's fields) and activations (Start
-// Activation: a program's references, a profile, a new log; Finish: Check Log and
-// the export). New QSO asks this module which station fields to write.
+// Station profiles (named sets of your station's fields) and the running activation
+// (started and finished in Start Activation, Tools/StartActivation.h). New QSO asks
+// this module which station fields to write.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -26,7 +26,15 @@ void cmdStationFacts();
 // The profile whose log `call` is (its STATION_CALLSIGN): New QSO's profile when it has that callsign
 // (or `call` is empty), else the first with it. False when none.
 bool profileForCall(const std::string &call, adif::StationProfile *out);
-void cmdStartActivation();                     // the Start Activation window
+
+// The running activation, kept in ADIFLint.ini so it survives a restart (Start Activation keeps it): never active without
+// references.
+struct Activation {
+    bool active = false;
+    adif::Program program = adif::Program::POTA;
+    std::vector<std::string> refs;
+};
+Activation activation();
 
 // The active profile, the one in use for operating now: New QSO's Station popup, the Settings Station page's control,
 // and a profile's Activate. 0 the log's own fields, 1... the profiles. ADIFStationProfileChangedNotification follows.

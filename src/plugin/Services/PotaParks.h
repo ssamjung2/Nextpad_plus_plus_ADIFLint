@@ -16,3 +16,4 @@ NSString *ADIFPotaParksStatus(void);
 NSArray<NSArray<NSString *> *> *ADIFParkSuggestions(NSString *part);
 // Download the list, check it, save it, use it. Completion on the main queue.
 void ADIFUpdatePotaParks(void (^done)(BOOL ok, NSString *message));
+extern NSString *const ADIFPotaParksChangedNotification;  // a download of the list succeeded (Settings posts it)

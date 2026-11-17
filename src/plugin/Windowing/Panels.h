@@ -12,7 +12,7 @@
 #include <vector>
 
 // A window that can be a frame of the Operating Console opened or closed (New QSO, the Log Table,
-// Activations & Spots, the Contact Map, QSO Details): ADIFPanelShownChanged posts
+// Activations & Spots, the Static Map, QSO Details): ADIFPanelShownChanged posts
 // ADIFPanelShownNotification, once for a run of changes, so the Map's toolbar buttons follow.
 extern NSString *const ADIFPanelShownNotification;
 void ADIFPanelShownChanged(void);
@@ -34,7 +34,7 @@ struct Spec {
     void (*close)();       // and close it
     NSString *section;     // the Settings section it is (Settings/SectionPanels.mm), for the two that are; nil for the others
 };
-const std::vector<Spec> &all();  // in the Panels menu's order
+const std::vector<Spec> &all();  // in the Panels menu's order; the shell defines it (PanelTable.mm), naming each panel's module
 const Spec *find(const std::string &id);
 
 bool shown(const std::string &id);

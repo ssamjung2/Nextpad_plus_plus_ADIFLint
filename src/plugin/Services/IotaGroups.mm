@@ -8,6 +8,8 @@
 
 #include <ctime>
 
+NSString *const ADIFIotaGroupsChangedNotification = @"ADIFIotaGroupsChanged";
+
 namespace {
 
 std::vector<adif::IotaGroup> groups;

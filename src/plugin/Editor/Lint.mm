@@ -3,17 +3,9 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Tools/Awards.h"
-#import "Tools/CheckLog.h"
-#import "Tools/Contest.h"
-#import "Tools/Imports.h"
 #import "Foundation/L10n.h"
-#import "Tools/Labels.h"
-#import "Tools/LogTools.h"
-#import "Panels/Map/Map.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "Tools/Uploads.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_adx.h"
@@ -26,6 +18,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+NSString *const ADIFDocumentChangedNotification = @"ADIFDocumentChanged";
+NSString *const ADIFDocumentIsAdiKey = @"adi";
 
 namespace pluginstate {
 
@@ -166,6 +161,12 @@ void schedulePaint() {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
+// The modules that follow the active document are the shell's to tell (ADIFDocumentChangedNotification); adi: an ADI log,
+// checked as one.
+static void postDocumentChanged(bool adi) {
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFDocumentChangedNotification object:nil userInfo:@{ADIFDocumentIsAdiKey : @(adi)}];
+}
+
 // An ADX buffer: its problems marked and the panel and Check Log told; none of the
 // ADI tools (colours, log tools, uploads, maps) look at it.
 static const adif::LintResult &validateAdx(NppHandle h, bool showDiagnostics) {
@@ -175,11 +176,7 @@ static const adif::LintResult &validateAdx(NppHandle h, bool showDiagnostics) {
     else clearDiagnosticMarks(h);
     clearColours(h);
     refreshPanel();
-    logtools::documentChanged();
-    uploads::documentChanged();
-    imports::documentChanged();
-    checklog::documentChanged();
-    awards::documentChanged();
+    postDocumentChanged(false);
     return r;
 }
 
@@ -192,14 +189,7 @@ const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics) {
     else clearDiagnosticMarks(h);
     paintColours(h);
     refreshPanel();
-    logtools::documentChanged();
-    uploads::documentChanged();
-    imports::documentChanged();
-    checklog::documentChanged();
-    awards::documentChanged();
-    contest::documentChanged();
-    labels::documentChanged();
-    map::documentChanged();
+    postDocumentChanged(true);
     return r;
 }
 
@@ -252,11 +242,7 @@ void runScheduled() {
         }
         if (!isAdifBuffer(currentBuffer())) {
             refreshPanel();
-            logtools::documentChanged();
-            uploads::documentChanged();
-            imports::documentChanged();
-            checklog::documentChanged();
-            awards::documentChanged();
+            postDocumentChanged(false);
             return;
         }
         if (sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !g.manualBuffers.count(currentBuffer())) return;

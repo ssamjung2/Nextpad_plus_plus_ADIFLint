@@ -4,7 +4,7 @@
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/Map.h"
-#import "Panels/StaticMap/StaticMapInternal.h"
+#import "Services/CurrentQso.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
@@ -21,13 +21,9 @@
 #include <utility>
 #include <vector>
 
-using console::gLookupGrid;
-using console::gLookupGridCall;
-using console::gQsoFields;
-
 namespace {
 std::string fieldValue(const char *name) {
-    for (const auto &field : gQsoFields)
+    for (const auto &field : currentqso::fields())
         if (field.first == name) return field.second;
     return {};
 }
@@ -85,6 +81,9 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     [self addSubview:info];
     __weak ADIFStaticMapView *me = self;  // a new spot of the station: its card again
     ui::observe(ADIFOpportunitiesChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
+    ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *note) {  // New QSO's fields, or the lookup's grid: drawn again
+        if (currentqso::partOf(note) != currentqso::Part::Details) [me setNeedsDisplay:YES];
+    });
     return self;
 }
 - (void)spotInfoToggled:(NSButton *)sender {
@@ -104,7 +103,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     if (!located)
         located = adif::locationToDegrees(fieldValue("LAT"), true, &lat) &&
                   adif::locationToDegrees(fieldValue("LON"), false, &lon);
-    std::string lookupGrid = adif::sameStation(gLookupGridCall, call) ? gLookupGrid : "";
+    std::string lookupGrid = adif::sameStation(currentqso::lookupGridCall(), call) ? currentqso::lookupGrid() : "";
     if (!located && adif::gridToLatLon(lookupGrid, &lat, &lon)) located = true, grid = lookupGrid;  // the callbook's
     if (!located) {  // a spotted station: where its spot places it
         std::string spotGrid;

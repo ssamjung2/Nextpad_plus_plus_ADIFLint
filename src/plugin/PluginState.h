@@ -308,7 +308,7 @@ void cmdNewQso();  // Foundation/PluginHost.mm, ADIFLint.mm
 // ── Panels/Qso/QsoLookup.mm ──
 
 std::string qsoValue(const char *name);  // Panels/Aids/*
-void updateQsoDetails();  // Foundation/PluginHost.mm, Panels/Qso/NewQso.mm
+void updateQsoDetails();  // PanelTable.mm, Panels/Qso/NewQso.mm
 void runLookup();  // Panels/Qso/NewQso.mm, ADIFLint.mm
 
 // ── Panels/Aids ──

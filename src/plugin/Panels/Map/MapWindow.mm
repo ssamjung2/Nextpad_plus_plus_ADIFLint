@@ -11,7 +11,6 @@
 #import "Services/Solar.h"
 #import "Windowing/Panels.h"
 #import "Services/Spots.h"
-#import "Tools/Uploads.h"
 #import "Foundation/Strings.h"
 #import "Windowing/WindowHost.h"
 #import "UI/Controls.h"
@@ -960,7 +959,7 @@ void cmdMap() {
         mw.synced.image = [NSImage imageWithSystemSymbolName:@"arrow.triangle.2.circlepath" accessibilityDescription:nil];
         mw.synced.imagePosition = NSImageLeading;
         mw.synced.identifier = @"map.synced";
-        ADIFOnAction(mw.synced, ^{ uploads::cmdQslSync(); });
+        ADIFOnAction(mw.synced, ^{ adifhost::openUploads(); });
         [mw.synced setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
         mw.findField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
         mw.findField.placeholderString = T(@"Find a call, grid, DXCC entity or park");

@@ -1,6 +1,7 @@
-#import "Panels/Map/MapDetail.h"
+#import "Services/MapDetail.h"
 
-#import "Panels/Map/Map.h"
+#import <Cocoa/Cocoa.h>
+
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
@@ -73,6 +74,8 @@ std::string fileSafe(std::string s) {
     return s.empty() ? "Region" : s;
 }
 
+bool (^gShownArea)(std::array<double, 4> *box) = nil;  // setShownAreaHandler's
+
 struct Area {
     std::string name;
     std::vector<std::vector<std::pair<double, double>>> rings;
@@ -87,7 +90,7 @@ bool area(const std::string &choice, Area *out) {
     };
     if (choice == "view") {
         std::array<double, 4> b{};
-        if (!map::shownArea(&b)) return false;
+        if (!gShownArea || !gShownArea(&b)) return false;
         char name[64];
         snprintf(name, sizeof name, "Map area %.2f%c %.2f%c", std::fabs((b[1] + b[3]) / 2), (b[1] + b[3]) >= 0 ? 'N' : 'S',
                  std::fabs((b[0] + b[2]) / 2), (b[0] + b[2]) >= 0 ? 'E' : 'W');
@@ -288,6 +291,8 @@ void pump() {
 }
 
 }  // namespace
+
+void setShownAreaHandler(bool (^handler)(std::array<double, 4> *box)) { gShownArea = handler; }
 
 // A downloaded region's outline for its Settings card: the state's or country's rings, north up, the longitude narrowed by
 // the latitude; nil when it has none (the area shown on the Map).

@@ -8,8 +8,7 @@
 #import "Services/IotaGroups.h"
 #import "Foundation/L10n.h"
 #import "Services/LotwUsers.h"
-#import "Panels/Map/Map.h"
-#import "Panels/Map/MapDetail.h"
+#import "Services/MapDetail.h"
 #import "Foundation/Network.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
@@ -36,13 +35,13 @@ void ensureSettings() {
         g.settings.onPotaUpdate = ^{
             ADIFUpdatePotaParks(^(BOOL ok, NSString *message) {
                 [g.settings setPotaStatus:message ok:ok];
-                if (ok) map::parkListChanged();
+                if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPotaParksChangedNotification object:nil];
             });
         };
         g.settings.onIotaUpdate = ^{
             ADIFUpdateIotaGroups(^(BOOL ok, NSString *message) {
                 [g.settings setIotaStatus:message ok:ok];
-                if (ok) map::iotaGroupsChanged();
+                if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFIotaGroupsChangedNotification object:nil];
             });
         };
         g.settings.onCountryUpdate = ^{

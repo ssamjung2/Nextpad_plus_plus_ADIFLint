@@ -16,7 +16,7 @@
 
 @class ADIFPanelHost;
 
-// Each panel's number in the console: the panel table (Panels.mm) gives each entry its own, and checks it has one entry for each.
+// Each panel's number in the console: the panel table (PanelTable.mm) gives each entry its own, and checks it has one entry for each.
 enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
 
@@ -53,27 +53,11 @@ void retitleMenu();
 void setOnChange(std::function<void(bool active)> onChange);
 // The status bar's text (the log, what was last done); the UTC time sits beside it.
 void setStatus(const std::string &text);
-void setQsoFields(const std::vector<std::pair<std::string, std::string>> &fields);
-// The grid square the lookup found for a call (a callbook's; "" none): the Contact Map places the
-// contact there while New QSO has no GRIDSQUARE of its own.
-void setLookupGrid(const std::string &call, const std::string &grid);
-// What QSO Details shows of the contact being logged (ADIFLint.mm works it out from New QSO, its
-// lookup and the log): who it is and where, why it is worth having (adif::contactInterest), the
-// lookup's facts, this QSO, and your QSOs with the call.
-struct QsoDetails {
-    std::string call, who, where;                            // "K9ABC", "Ann Smith", "Madison, WI · United States"
-    std::vector<std::pair<int, std::string>> why;            // an adif::InterestKind and its text
-    std::vector<std::pair<std::string, std::string>> facts;  // the lookup's: label, value
-    std::string qso;                                         // "20m · 14.062 MHz · CW · 599 sent, 579 received"
-    std::vector<std::string> history;                        // your QSOs with the call, newest first
-};
-void setQsoDetails(const QsoDetails &details);
-bool qsoDetailsShown();  // QSO Details is open, docked or not: worth working out
-void openStaticMap();
-void openQsoDetailsWindow();
-bool staticMapShown();  // the Contact Map is open, docked or not
-void toggleStaticMap();  // open it, or close it when it shows (the Map's toolbar button)
-void toggleQsoDetails();  // QSO Details the same
+// The Map's own calls (the console names no panel), set by the shell (ADIFLint.mm) before the console arranges anything:
+// its panes as the arrangement has them now (map::applyPanes), and its own list hidden while the Log Table shows the same
+// records beside it (map::setListSuppressed). Each is called where the console called the Map, and not while unset.
+void setApplyPanesHandler(void (^handler)(void));
+void setListSuppressedHandler(void (^handler)(bool on));
 
 // The docked windows' own calls (the window host's overrides, WindowHost.mm): true when the layout answered.
 bool show(NSWindow<ADIFDockable> *window);

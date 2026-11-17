@@ -210,7 +210,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAppearance.mm
         src/plugin/Panels/Map/MapControls.mm
-        src/plugin/Panels/Map/MapDetail.mm
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFooter.mm
         src/plugin/Panels/Map/MapLayers.mm
@@ -236,19 +235,24 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Qso/NewQso.mm
         src/plugin/Panels/Qso/QsoLookup.mm
         src/plugin/Panels/Qso/QsoPanel.mm
+        src/plugin/Panels/QsoDetails/QsoDetails.mm
         src/plugin/Panels/QsoDetails/QsoDetailsView.mm
         src/plugin/Panels/Spots/ActivationsSpots.mm
+        src/plugin/Panels/StaticMap/StaticMap.mm
         src/plugin/Panels/StaticMap/StaticMapView.mm
         src/plugin/Panels/SyncActivity/SyncActivity.mm
+        src/plugin/PanelTable.mm
         src/plugin/Services/Applications.mm
         src/plugin/Services/Capture.mm
         src/plugin/Services/Country.mm
+        src/plugin/Services/CurrentQso.mm
         src/plugin/Services/Integrations.mm
         src/plugin/Services/IotaGroups.mm
         src/plugin/Services/LocalDB.mm
         src/plugin/Services/LogSpot.mm
         src/plugin/Services/Lookup.mm
         src/plugin/Services/LotwUsers.mm
+        src/plugin/Services/MapDetail.mm
         src/plugin/Services/ParkOutlines.mm
         src/plugin/Services/PotaParks.mm
         src/plugin/Services/Radio.mm
@@ -258,6 +262,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Spots.mm
         src/plugin/Services/Station.mm
         src/plugin/Services/Sync.mm
+        src/plugin/Services/Tqsl.mm
         src/plugin/Settings/CardLists.mm
         src/plugin/Settings/Cards/AccountCard.mm
         src/plugin/Settings/Cards/ProfileCard.mm
@@ -300,6 +305,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/QsoFieldsPanel.mm
         src/plugin/Tools/RemoveDuplicates.mm
         src/plugin/Tools/Scripts.mm
+        src/plugin/Tools/StartActivation.mm
         src/plugin/Tools/Summary.mm
         src/plugin/Tools/TaskWindow.mm
         src/plugin/Tools/TqslCertificate.mm

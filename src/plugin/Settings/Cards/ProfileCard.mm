@@ -6,7 +6,7 @@
 
 #import "Services/Lookup.h"
 #import "Services/Station.h"
-#import "Tools/Uploads.h"
+#import "Services/Tqsl.h"
 
 #include "adif_profiles.h"
 
@@ -159,7 +159,7 @@ static std::string trimmedStd(NSString *s) {
     }
     // LoTW uploads: the TQSL Station Location and certificate they sign with.
     [parts addObject:cardHeading(N(@"LoTW Uploads"))];
-    std::vector<std::string> locations = uploads::tqslLocationNames();
+    std::vector<std::string> locations = tqsl::locationNames();
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (const std::string &l : locations) [names addObject:ADIFString(l)];
     _tqslLocation = [[NSComboBox alloc] initWithFrame:NSZeroRect];

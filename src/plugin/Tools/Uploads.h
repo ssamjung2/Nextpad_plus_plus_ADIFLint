@@ -31,12 +31,4 @@ void downloaded(int site);
 // The active document changed or another became active.
 void documentChanged();
 
-// TQSL's folder, the one holding its certificates (certs/user): $TQSLDIR, else ~/.tqsl, else
-// the older Application Support folder; "" when none has them.
-std::string tqslFolder();
-// The TQSL application, or "" when it is not installed (Settings can name it).
-std::string tqslApplication();
-// TQSL's Station Locations (station_data in its folder), by name, for a profile to choose from.
-std::vector<std::string> tqslLocationNames();
-
 }  // namespace uploads

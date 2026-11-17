@@ -10,6 +10,8 @@
 
 #include <ctime>
 
+NSString *const ADIFPotaParksChangedNotification = @"ADIFPotaParksChanged";
+
 namespace {
 
 adif::PotaParks parks;

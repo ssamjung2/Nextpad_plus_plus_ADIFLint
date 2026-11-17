@@ -13,3 +13,9 @@ std::string ADIFStd(NSString *s) {
 }
 
 int ADIFNaturalCompare(const std::string &a, const std::string &b) { return adif::naturalCompare(a, b); }
+
+std::string ADIFJoined(const std::vector<std::string> &v, const char *sep) {
+    std::string out;
+    for (const std::string &s : v) out += (out.empty() ? "" : sep) + s;
+    return out;
+}

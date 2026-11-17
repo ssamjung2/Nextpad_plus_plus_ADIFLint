@@ -7,7 +7,7 @@
 // palette, so worked areas and markers stay readable over them.
 #import "Panels/Map/MapView.h"
 
-#import "Panels/Map/MapDetail.h"
+#import "Services/MapDetail.h"
 
 #include "adif_mvt.h"
 #include "adif_pmtiles.h"

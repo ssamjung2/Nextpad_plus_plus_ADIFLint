@@ -5,7 +5,6 @@
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
-#import "Windowing/Console.h"
 #import "Windowing/WindowHost.h"
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
@@ -881,7 +880,7 @@ static const CGFloat kAidTail = 6;  // the tail's width beside the bubble
 }
 
 - (void)showDetailsLink {
-    _detailsButton.hidden = !_hasFacts || console::qsoDetailsShown();
+    _detailsButton.hidden = !_hasFacts || panels::shown(adif::layout::kQsoDetails);
 }
 
 - (void)showDetails:(id)sender {

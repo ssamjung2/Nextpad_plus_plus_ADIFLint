@@ -2,6 +2,7 @@
 #import "Panels/QsoDetails/QsoDetailsView.h"
 
 #import "Foundation/L10n.h"
+#import "Foundation/Observe.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
@@ -29,7 +30,11 @@
         [_stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [_stack.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor],
     ]];
-    [self show:console::QsoDetails()];
+    [self show:currentqso::Details()];
+    __weak ADIFQsoDetailsView *me = self;  // worked out again (New QSO, its lookup): shown
+    ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *note) {
+        if (currentqso::partOf(note) == currentqso::Part::Details) [me show:currentqso::details()];
+    });
     return self;
 }
 
@@ -64,7 +69,7 @@ static NSString *reasonSymbol(int kind, NSColor **colour) {
     return symbol;
 }
 
-- (void)show:(const console::QsoDetails &)d {
+- (void)show:(const currentqso::Details &)d {
     for (NSView *v in [_stack.arrangedSubviews copy]) [v removeFromSuperview];
     NSFont *small = theme::small();
     if (d.call.empty()) {

@@ -8,6 +8,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
+#import "Services/TqslInternal.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #include "Scintilla.h"
@@ -78,50 +79,6 @@ Upload &up(adif::UploadService s) { return ups[(size_t)s]; }
 
 // ── TQSL ────────────────────────────────────────────────────────────────────
 
-// TQSL installs to /Applications/TrustedQSL/tqsl.app (older versions to /Applications/tqsl.app).
-std::string tqslPath() {
-    std::string p = setting("tqslPath");
-    if (!p.empty()) return p;
-    for (const char *c : {"/Applications/TrustedQSL/tqsl.app/Contents/MacOS/tqsl", "/Applications/tqsl.app/Contents/MacOS/tqsl"})
-        if (access(c, X_OK) == 0) return c;
-    return "";
-}
-
-// TQSL's folder: $TQSLDIR, else ~/.tqsl (tqsllib's tqsl_init, see adif_qsl.h); older Mac builds
-// used Application Support. The first of these holding `file` gives it.
-std::vector<std::string> tqslFolders() {
-    std::vector<std::string> dirs;
-    if (const char *test = getenv("ADIFLINT_TEST_TQSL_DIR")) dirs.push_back(test);
-    else {
-        if (const char *env = getenv("TQSLDIR"); env && *env) dirs.push_back(env);
-        dirs.push_back(ADIFStd(NSHomeDirectory()) + "/.tqsl");
-        dirs.push_back(ADIFStd(NSHomeDirectory()) + "/Library/Application Support/TrustedQSL");
-    }
-    return dirs;
-}
-
-NSData *tqslFile(const char *file, std::string *path = nullptr) {
-    for (const std::string &d : tqslFolders())
-        if (NSData *data = [NSData dataWithContentsOfFile:ADIFString(d + "/" + file)]) {
-            if (path) *path = d + "/" + file;
-            return data;
-        }
-    return nil;
-}
-
-// TQSL's Station Locations, from station_data in its folder.
-std::vector<adif::TqslLocation> tqslStationData(std::string *file = nullptr) {
-    NSData *data = tqslFile("station_data", file);
-    return data ? adif::parseStationData(std::string((const char *)data.bytes, data.length)) : std::vector<adif::TqslLocation>();
-}
-
-// The callsigns of TQSL's certificates, from certs/user in its folder (certificates only: the
-// private keys in keys/ are read only by Station Profiles' passphrase test, TqslCertificate.mm).
-std::vector<std::string> tqslCertificates(std::string *file = nullptr) {
-    NSData *data = tqslFile("certs/user", file);
-    return data ? adif::tqslCertificateCalls(std::string_view((const char *)data.bytes, data.length)) : std::vector<std::string>();
-}
-
 const adif::StationProfile *chosenProfile(std::vector<adif::StationProfile> &profiles) {
     NSInteger p = station::chosenProfile();
     profiles = station::profiles();
@@ -163,7 +120,7 @@ std::string certificateCall(Upload &u) {
 
 NSArray<NSString *> *tqslLocations() {
     NSMutableArray *out = [NSMutableArray array];
-    for (const adif::TqslLocation &l : tqslStationData()) [out addObject:ADIFString(l.name)];
+    for (const adif::TqslLocation &l : tqsl::tqslStationData()) [out addObject:ADIFString(l.name)];
     return out;
 }
 
@@ -306,7 +263,7 @@ void plan(Upload &u, bool keepTicks = false) {
         [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         if (u.account) u.account.stringValue = accountLine(u.service);
         if (u.tqsl) {
-            std::string p = tqslPath();
+            std::string p = tqsl::tqslPath();
             u.tqsl.stringValue = p.empty() ? T(@"not found: choose it") : [ADIFString(p) stringByAbbreviatingWithTildeInPath];
         }
         bool includeDone = u.includeDone.state == NSControlStateValueOn;
@@ -328,8 +285,8 @@ void plan(Upload &u, bool keepTicks = false) {
         std::string stationData, certificateFile, certificate;
         std::vector<std::string> certificates;
         if (u.service == adif::UploadService::LoTW) {
-            locations = tqslStationData(&stationData);
-            certificates = tqslCertificates(&certificateFile);
+            locations = tqsl::tqslStationData(&stationData);
+            certificates = tqsl::tqslCertificates(&certificateFile);
             [u.location removeAllItems];
             for (const adif::TqslLocation &l : locations) [u.location addItemWithObjectValue:ADIFString(l.name)];
             // The certificates TQSL holds, and the callsigns its locations name.
@@ -1195,7 +1152,7 @@ void startUpload(Upload &u) {
                 break;
             }
             case adif::UploadService::LoTW: {
-                std::string tq = tqslPath();
+                std::string tq = tqsl::tqslPath();
                 std::string loc = ADIFStd(u.location.stringValue);
                 if (tq.empty() || access(tq.c_str(), X_OK) != 0) {
                     setRunning(u, false);
@@ -1228,7 +1185,7 @@ void startUpload(Upload &u) {
                 // password Settings kept before certificates had their own, for a certificate not chosen again since.
                 std::string signer = call;
                 if (signer.empty())
-                    for (const adif::TqslLocation &l : tqslStationData())
+                    for (const adif::TqslLocation &l : tqsl::tqslStationData())
                         if (l.name == loc) signer = l.get("CALL");
                 NSString *pw = ADIFTqslPassphrase(ADIFString(signer)) ?: ADIFTqslPassword();
                 if (pw) [args addObjectsFromArray:@[ @"-p", pw ]];
@@ -1529,20 +1486,6 @@ void syncOpen(bool download) {
 }  // namespace
 
 namespace uploads {
-
-std::string tqslFolder() {
-    for (const std::string &d : tqslFolders())
-        if (access((d + "/certs/user").c_str(), R_OK) == 0) return d;
-    return "";
-}
-
-std::string tqslApplication() { return tqslPath(); }
-
-std::vector<std::string> tqslLocationNames() {
-    std::vector<std::string> out;
-    for (const adif::TqslLocation &l : tqslStationData()) out.push_back(l.name);
-    return out;
-}
 
 void cmdUploadQrz() { openUpload(adif::UploadService::QRZ); }
 void cmdUploadLotw() { openUpload(adif::UploadService::LoTW); }

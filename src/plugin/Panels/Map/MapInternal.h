@@ -126,7 +126,7 @@ struct MapWindowState {
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;
     NSButton *paneToggle[3] = {};  // the sidebar, the list, the selected panel
     NSButton *focusButton = nil;    // the toolbar's Focus Map: the panes hidden, or back
-    NSMutableArray<NSButton *> *panelButtons = nil;  // the toolbar's: New QSO, the Log Table, Spots, Contact Map, QSO Details (kPanels)
+    NSMutableArray<NSButton *> *panelButtons = nil;  // the toolbar's: New QSO, the Log Table, Spots, Static Map, QSO Details (kPanels)
     bool focusRestore[3] = {};      // the panes Focus Map hid, to show again
     NSMutableDictionary<NSString *, NSView *> *sections = nil;  // a section's body, by its name
     NSMutableDictionary<NSString *, ADIFCard *> *sectionCards = nil;

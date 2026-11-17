@@ -16,6 +16,7 @@
 #import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Tools/QsoFieldsPanel.h"
+#import "Services/CurrentQso.h"
 #import "Services/Radio.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
@@ -252,7 +253,7 @@ static void showQsoCheck(const QsoCheck &c) {
 }
 
 void scheduleQsoCheck() {
-    if (g.qso) console::setQsoFields([g.qso values]);
+    if (g.qso) currentqso::setFields([g.qso values]);
     updateQsoDetails();
     int64_t mine = ++g.qsoToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -453,7 +454,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     if (!g.qso) {
         g.qso = [[ADIFQsoPanel alloc] init];
         g.qso.onChange = ^{
-            console::setQsoFields([g.qso values]);
+            currentqso::setFields([g.qso values]);
             scheduleQsoCheck();
             scheduleLookup();
         };
@@ -696,7 +697,7 @@ void cmdNewQso() {
         }
         g.manualBuffers.insert(currentBuffer());
         loadQsoRows(h, r, false);
-        console::setQsoFields([g.qso values]);
+        currentqso::setFields([g.qso values]);
         refreshQsoTarget();
         [g.qso setSummary:"" severity:-1];
         [g.qso show];

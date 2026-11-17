@@ -8,7 +8,7 @@
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
-#import "Tools/Uploads.h"
+#import "Services/Tqsl.h"
 #import "UI/Presenting.h"
 
 #include "adif_spec.h"
@@ -23,7 +23,7 @@ namespace {
 
 // The key file's text for a certificate's callsign (keys/ in TQSL's folder), or "".
 std::string keyFile(const adif::TqslCertificate &c) {
-    std::string folder = uploads::tqslFolder();
+    std::string folder = tqsl::folder();
     if (folder.empty()) return {};
     NSData *keys = [NSData dataWithContentsOfFile:ADIFString(folder + "/keys/" + adif::tqslKeyFileName(c.call))];
     return keys ? std::string((const char *)keys.bytes, keys.length) : std::string();
@@ -138,7 +138,7 @@ void ask(NSWindow *parent, const adif::TqslCertificate &c) {
 
 std::vector<adif::TqslCertificate> certificates() {
     std::vector<adif::TqslCertificate> certs;
-    std::string folder = uploads::tqslFolder();
+    std::string folder = tqsl::folder();
     if (!folder.empty())
         if (NSData *data = [NSData dataWithContentsOfFile:ADIFString(folder + "/certs/user")])
             certs = adif::parseTqslCertificates(std::string_view((const char *)data.bytes, data.length));
@@ -212,12 +212,12 @@ void ensurePassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool ask
 }
 
 bool tqslInstalled() {
-    std::string app = uploads::tqslApplication();
+    std::string app = tqsl::application();
     return !app.empty() && app.find(".app/") != std::string::npos;
 }
 
 void openTqsl() {
-    std::string app = uploads::tqslApplication();
+    std::string app = tqsl::application();
     size_t at = app.find(".app/");
     if (app.empty() || at == std::string::npos) return;
     NSURL *url = [NSURL fileURLWithPath:ADIFString(app.substr(0, at + 4))];

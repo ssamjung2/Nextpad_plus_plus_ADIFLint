@@ -44,22 +44,26 @@
 #import "Tools/EnrichPanel.h"
 #import "Tools/Families.h"
 #import "Tools/Imports.h"
+#import "Services/IotaGroups.h"
 #import "Foundation/L10n.h"
+#import "Tools/Labels.h"
 #import "Services/LocalDB.h"
 #import "Tools/LogTools.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/Map.h"
-#import "Panels/Map/MapDetail.h"
+#import "Services/MapDetail.h"
 #import "Foundation/Network.h"
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
+#import "Services/PotaParks.h"
 #import "Services/Radio.h"
 #import "Settings/SettingsPanel.h"
 #import "Services/Shortcuts.h"
 #import "Services/SpecUpdate.h"
+#import "Tools/StartActivation.h"
 #import "Services/Station.h"
 #import "Services/Sync.h"
 #import "Panels/SyncActivity/SyncActivity.h"
@@ -476,7 +480,43 @@ static void cmdAbout() {
     if (url) ADIFOpenURL(url);
 }
 
+// ── Content reaching other content ──────────────────────────────────────────
+
+// How one module reaches another (content doesn't import content): what it posts, and the handlers a lower layer calls,
+// each turned into the calls it means, at once and in this order. Set up first in setInfo, before anything can open,
+// arrange or post.
+static void routeContentEvents() {
+    static bool routed = false;
+    if (routed) return;
+    routed = true;
+    // The Map's calls the console makes (it names no panel).
+    console::setApplyPanesHandler(^{ map::applyPanes(); });
+    console::setListSuppressedHandler(^(bool on) { map::setListSuppressed(on); });
+    // The active document was checked again, or another became active.
+    ui::observe(ADIFDocumentChangedNotification, nil, nil, ^(NSNotification *note) {
+        logtools::documentChanged();
+        uploads::documentChanged();
+        imports::documentChanged();
+        checklog::documentChanged();
+        awards::documentChanged();
+        if (![note.userInfo[ADIFDocumentIsAdiKey] boolValue]) return;  // an ADX buffer, or not a log: none of the ADI tools look at it
+        contest::documentChanged();
+        labels::documentChanged();
+        map::documentChanged();
+    });
+    // Settings downloaded POTA's park list or IOTA's groups: the Map follows, open or not.
+    ui::observe(ADIFPotaParksChangedNotification, nil, nil, ^(NSNotification *) { map::parkListChanged(); });
+    ui::observe(ADIFIotaGroupsChangedNotification, nil, nil, ^(NSNotification *) { map::iotaGroupsChanged(); });
+    mapdetail::setShownAreaHandler(^(std::array<double, 4> *box) { return map::shownArea(box); });
+}
+
 }  // namespace pluginstate
+
+namespace adifhost {
+
+void openUploads() { uploads::cmdQslSync(); }
+
+}  // namespace adifhost
 
 // ── Plugin exports ──────────────────────────────────────────────────────────
 
@@ -491,12 +531,13 @@ static void setItem(int i, const char *name, PFUNCPLUGINCMD fn, bool checked = f
 
 extern "C" NPP_EXPORT void setInfo(NppData data) {
     nppData = data;
+    routeContentEvents();
     std::memset(funcItem, 0, sizeof funcItem);
     loadSettings();
     ADIFLoadLanguage();
     setItem(kCmdNewQso, "New QSO...", cmdNewQso);
     setItem(kCmdSpots, "Spots & Hunting...", logtools::cmdPotaSpots);
-    setItem(kCmdStartActivation, "Start Activation...", station::cmdStartActivation);
+    setItem(kCmdStartActivation, "Start Activation...", startactivation::cmdStartActivation);
     setItem(kCmdStartLogging, "Start Logging", cmdStartLogging, false);
     setItem(kSepValidate, "", nullptr);
     setItem(kCmdCheckLog, "Check Log...", checklog::cmdCheckLog);

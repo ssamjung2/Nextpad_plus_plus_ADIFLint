@@ -7,7 +7,7 @@
 
 #import <Security/Security.h>
 
-#import "Tools/Uploads.h"
+#import "Services/Tqsl.h"
 #include "adif_services.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
@@ -699,7 +699,7 @@ void integrations::registerBuiltinProviders() {
             // Upload to LoTW (TQSL) signs with TQSL and a profile's certificate, not with this account.
             p.withoutAccount = kLogbookUpload;
             p.unmet = ^NSString *(const integrations::Integration &, integrations::Capability c) {
-                if (c == kLogbookUpload && uploads::tqslApplication().empty())
+                if (c == kLogbookUpload && tqsl::application().empty())
                     return T(@"TQSL is not installed: Upload to LoTW (TQSL) signs with it. Get it from lotw.arrl.org.");
                 return nil;
             };

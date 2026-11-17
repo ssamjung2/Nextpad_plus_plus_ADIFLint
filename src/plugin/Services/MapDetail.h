@@ -28,6 +28,9 @@ struct Choice {
     std::string id, name;
 };
 std::vector<Choice> choices(bool mapOpen);
+// Where "view" finds the longitudes and latitudes the Map shows (west, south, east, north); false when there is no area to
+// download (the Map's shownArea, set up by ADIFLint.mm).
+void setShownAreaHandler(bool (^handler)(std::array<double, 4> *box));
 
 // How much detail: the highest zoom kept. Its word is the Detail control's name for it; its name and what it holds are for a
 // region's card and the Detail control's description; its title is its tooltip, with the zoom.

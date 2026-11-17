@@ -2,14 +2,9 @@
 #import "Windowing/Console.h"
 
 #import "Foundation/L10n.h"
-#import "Panels/Map/Map.h"
 #import "UI/Night.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
-#import "Windowing/WindowHost.h"
-#import "Panels/QsoDetails/QsoDetailsView.h"
-#import "Panels/StaticMap/StaticMapInternal.h"
-#import "Panels/StaticMap/StaticMapView.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
@@ -106,6 +101,10 @@ void openItem(int item) {
 }
 
 bool gMapListShows = false;  // the Map in the console shows its own list (no table of the same records beside it)
+
+// The Map's calls (setApplyPanesHandler, setListSuppressedHandler): the shell's, which may name the Map.
+void (^gApplyPanes)(void);
+void (^gSetListSuppressed)(bool on);
 
 // Keep each frame large enough to use (the panel table's least sizes); longer content scrolls inside its frame.
 NSSize itemMinimum(int item) {
@@ -569,39 +568,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 @end
 
-namespace console {
-std::vector<std::pair<std::string, std::string>> gQsoFields;
-std::string gLookupGrid, gLookupGridCall;  // the lookup's grid square for a call (setLookupGrid)
-}  // namespace console
-
-namespace {
-ADIFHostPanel *gStaticMapWindow;
-ADIFHostPanel *gQsoDetailsWindow;
-console::QsoDetails gQsoDetails;  // what QSO Details shows, kept for when it opens
-}  // namespace
-
-namespace {
-void openAuxWindow(int item) {
-    ADIFHostPanel *window = item == kDockStaticMap ? gStaticMapWindow : gQsoDetailsWindow;
-    if (!window) {
-        window = windowing::makeHost(panelOf(item), windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
-                                     NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
-        window.contentMinSize = NSMakeSize(240, 160);
-        window.title = item == kDockStaticMap ? T(@"Static Map") : T(@"QSO Details");
-        window.contentView = item == kDockStaticMap ? [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)]
-                                                     : [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
-        if (item == kDockStaticMap) gStaticMapWindow = window;
-        else gQsoDetailsWindow = window;
-    }
-    if (item == kDockQsoDetails) [(ADIFQsoDetailsView *)window.contentView show:gQsoDetails];
-    else [window.contentView setNeedsDisplay:YES];
-    [window makeKeyAndOrderFront:nil];
-    ADIFPanelShownChanged();
-}
-}  // namespace
-
 // ── The layout's window ──
 
 @interface ADIFConsoleWindow : NSWindow
@@ -925,7 +891,7 @@ void openAuxWindow(int item) {
     _layout = *a;
     if (!mine) _layout.panes = panes;
     _presetId = id;
-    if (mine) map::applyPanes();
+    if (mine && gApplyPanes) gApplyPanes();
 }
 
 - (BOOL)openPreset:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
@@ -1040,7 +1006,7 @@ void openAuxWindow(int item) {
     [_root removeFromSuperview];
     _root = nil;
     _builtShape.clear();
-    map::setListSuppressed(false);
+    if (gSetListSuppressed) gSetListSuppressed(false);
     _closing = NO;
 }
 
@@ -1320,7 +1286,7 @@ void openAuxWindow(int item) {
     _layout = next;
     _presetId = id;
     [self saveSettings];
-    if (panes) map::applyPanes();
+    if (panes && gApplyPanes) gApplyPanes();
     if (!_active) return;
     _batching = YES;
     for (int item = 1; item < kDockCount; ++item) {
@@ -1668,8 +1634,6 @@ void openAuxWindow(int item) {
 
 - (void)retitleMenu {
     if (_host) _host.title = T(@"Operating Console");
-    if (gStaticMapWindow) gStaticMapWindow.title = T(@"Static Map");
-    if (gQsoDetailsWindow) gQsoDetailsWindow.title = T(@"QSO Details");
     if (!_optionsMenuItem) return;
     _optionsMenuItem.title = T(@"Console Layout Options");
     _optionsMenu.title = _optionsMenuItem.title;
@@ -1877,7 +1841,7 @@ static double weightOf(NSView *v, bool width) {
         [_host.contentView layoutSubtreeIfNeeded];  // the panels in the frames moved, laid out too
     }
     // Keep the standalone Map's list in its normal state; the static contact map has no log list.
-    map::setListSuppressed(listBeside);
+    if (gSetListSuppressed) gSetListSuppressed(listBeside);
     _rebuilding = NO;
 }
 
@@ -1967,40 +1931,9 @@ void setStatus(const std::string &text) {
     [ADIFConsole.shared setStatus:ADIFString(text)];
 }
 
-void setQsoFields(const std::vector<std::pair<std::string, std::string>> &fields) {
-    gQsoFields = fields;
-    [gStaticMapWindow.contentView setNeedsDisplay:YES];
-}
+void setApplyPanesHandler(void (^handler)(void)) { gApplyPanes = handler; }
 
-void setLookupGrid(const std::string &call, const std::string &grid) {
-    gLookupGridCall = call, gLookupGrid = grid;
-    [gStaticMapWindow.contentView setNeedsDisplay:YES];
-}
-
-void setQsoDetails(const QsoDetails &details) {
-    gQsoDetails = details;
-    if (gQsoDetailsWindow) [(ADIFQsoDetailsView *)gQsoDetailsWindow.contentView show:details];
-}
-
-bool qsoDetailsShown() { return gQsoDetailsWindow && gQsoDetailsWindow.visible; }
-
-void openStaticMap() { openAuxWindow(kDockStaticMap); }
-
-void openQsoDetailsWindow() { openAuxWindow(kDockQsoDetails); }
-
-bool staticMapShown() { return gStaticMapWindow && gStaticMapWindow.visible; }
-
-void toggleStaticMap() {
-    if (!staticMapShown()) return openStaticMap();
-    [gStaticMapWindow performClose:nil];  // docked: its frame closes
-    ADIFPanelShownChanged();
-}
-
-void toggleQsoDetails() {
-    if (!qsoDetailsShown()) return openQsoDetailsWindow();
-    [gQsoDetailsWindow performClose:nil];
-    ADIFPanelShownChanged();
-}
+void setListSuppressedHandler(void (^handler)(bool on)) { gSetListSuppressed = handler; }
 
 void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onChange); }
 

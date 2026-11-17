@@ -2,6 +2,8 @@
 // document, its lint result, edits as one undo step, and saved settings.
 #pragma once
 
+#import <Foundation/Foundation.h>
+
 #include "NppPluginInterfaceMac.h"
 #include "adif_edit.h"
 #include "adif_lint.h"
@@ -11,6 +13,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+// The active document was checked again, or another became active (the editor's lint posts it, on the main thread): the
+// shell tells the modules that follow the active document, in one order.
+extern NSString *const ADIFDocumentChangedNotification;
+extern NSString *const ADIFDocumentIsAdiKey;  // userInfo: @YES when it is an ADI log, checked as one (not ADX, not another file)
 
 namespace adifhost {
 
@@ -45,6 +52,7 @@ void validate(NppHandle h);
 void apply(NppHandle h, const std::vector<adif::TextEdit> &edits);
 bool readOnly(NppHandle h);
 void fixLengths();  // Fix Lengths on the active document (the menu command)
+void openUploads();  // Uploads & Confirmations (the menu command)
 void showTip(NppHandle h, const std::string &text);  // a call tip at the caret
 void goTo(NppHandle h, size_t pos, bool focus);  // caret to pos, scrolled into view; focus: make the editor key
 
