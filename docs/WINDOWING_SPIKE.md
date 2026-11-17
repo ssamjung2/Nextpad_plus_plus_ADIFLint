@@ -171,6 +171,11 @@ about 6):
   Activations & Spots and Sync Activity stop importing Tools; F3 builds containment behind a flag
   (decision 6), with Clocks as the pilot and a harness mode of its own.
 
+- **2026-11-17.** Wave F runs one agent at a time. With two agents and the lead, the usage allowance ran
+  out within about an hour of each reset, and each resume re-reads all of an agent's context, which
+  spends it again. F1 (the tool window split) first; F3 (containment behind a flag, Clocks the pilot)
+  when F1 is in.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
