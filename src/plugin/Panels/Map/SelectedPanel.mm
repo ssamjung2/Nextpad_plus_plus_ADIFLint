@@ -908,7 +908,7 @@ void selected(const ADIFMapHit &h) {
 // History's Awards: how far the log (as the filters keep it) is toward the awards whose rules were
 // read from their sponsors (2026-10-24): a goal where the rules say one, counting the confirmations
 // they accept; else a count of what there is to work. A name shows its layer.
-void fillAwards() {
+static void fillAwards() {
     if (!mw.awardsHost) return;
     for (NSView *v in [mw.awardsHost.subviews copy]) [v removeFromSuperview];
     mw.awardsSection.hidden = live() || mw.data.qsos.empty();

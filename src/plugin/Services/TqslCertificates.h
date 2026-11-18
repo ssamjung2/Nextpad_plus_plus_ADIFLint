@@ -1,19 +1,10 @@
-// A station profile's TQSL certificate (Settings → Profiles, LoTW Uploads): TQSL's callsign
-// certificates on this Mac to choose from, and the chosen one's passphrase. Choosing a certificate
-// whose key has a passphrase asks for it on a sheet, tests it against the certificate's own key
-// (adif_tqsl.h) and keeps it in the Keychain by callsign (Lookup.h), never in the profiles file.
-// Upload to LoTW passes it to TQSL with -p.
-//
-// The one TQSL password Settings kept before each certificate had its own is tried first: when it
-// unlocks the certificate chosen, it becomes that certificate's passphrase without asking.
+// TQSL's callsign certificates on this Mac, for a station profile to choose from, and what each one's key needs now.
 #pragma once
 
 #include "adif_tqsl.h"
 
 #include <string>
 #include <vector>
-
-@class NSWindow;
 
 namespace tqslcert {
 
@@ -35,12 +26,6 @@ enum class State {
 };
 State state(const adif::TqslCertificate &c);
 std::string describe(State s, const adif::TqslCertificate &c);  // a line for the profile, under the popup
-
-// Chosen for a profile: when its key has a passphrase none saved unlocks (or `ask`, to enter
-// another), the old TQSL password is tried, then the passphrase is asked for on a sheet over
-// `parent`. `done` gets YES when the certificate is ready to sign with (the passphrase saved, none
-// needed, or untestable), NO when the sheet was cancelled. Completion on the main queue.
-void ensurePassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool ask, void (^done)(bool ready));
 
 bool tqslInstalled();
 void openTqsl();  // TQSL, to request a certificate or load one (nothing when it isn't installed)

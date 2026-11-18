@@ -22,6 +22,8 @@ namespace pm = adif::pmtiles;
 
 namespace {
 
+constexpr double kMaxDetailZoom = 16384;  // where Map Detail is downloaded: its zoom 15, and closer
+
 enum Fill { kFillWater, kFillEarth, kFillFarm, kFillGreen, kFillBuilt, kFillLake, kFillBuildings, kFillCount };
 enum Stroke { kStrokeRiver, kStrokeStream, kStrokeBoundary, kStrokeRail, kStrokePath, kStrokeMinor, kStrokeMajor, kStrokeHighway, kStrokeCount };
 

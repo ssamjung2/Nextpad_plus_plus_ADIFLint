@@ -80,6 +80,7 @@
 #import "Services/Sync.h"
 #import "Panels/SyncActivity/SyncActivity.h"
 #import "Foundation/Strings.h"
+#import "Tools/TqslPassphrase.h"
 #import "Tools/Uploads.h"
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
@@ -651,6 +652,10 @@ void setEditorOption(long option, bool on) {
 bool recordPanelShown() { return editor::panelVisible(); }
 void lookupAccountsChanged(bool startWithDefault) { newqso::refreshLookupAccounts(startWithDefault); }
 void enrichAccountChanged(long source) { enrichlog::accountChanged(source); }
+// The passphrase of the certificate a profile chose: the Tools' sheet.
+void ensureTqslPassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool ask, void (^done)(bool ready)) {
+    tqslcert::ensurePassphrase(parent, c, ask, done);
+}
 // Spot Configuration and Your Station as panels of their own: Settings'.
 bool spotSourcesShown() { return settingswindow::spotSourcesShown(); }
 void openSpotSources() { settingswindow::openSpotSources(); }

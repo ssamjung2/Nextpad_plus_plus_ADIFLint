@@ -29,6 +29,8 @@ using namespace mapview;
 
 namespace {
 
+constexpr double kDetailZoom = 12;  // from here the 1:10m detail (map-detail.bin) replaces the 1:50m maps
+
 // A path as it can be seen: a vertex less than `tolerance` points from the one kept before is left
 // out, and so is a ring that never gets that far. A park outline of thousands of vertices, a few
 // points across on the map, would otherwise take CoreGraphics seconds to fill and stroke.

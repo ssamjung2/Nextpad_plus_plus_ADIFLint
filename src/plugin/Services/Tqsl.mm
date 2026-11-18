@@ -58,7 +58,7 @@ std::vector<adif::TqslLocation> tqslStationData(std::string *file) {
 }
 
 // The callsigns of TQSL's certificates, from certs/user in its folder (certificates only: the
-// private keys in keys/ are read only by Station Profiles' passphrase test, TqslCertificate.mm).
+// private keys in keys/ are read only by Station Profiles' passphrase test, TqslCertificates.mm).
 std::vector<std::string> tqslCertificates(std::string *file) {
     NSData *data = tqslFile("certs/user", file);
     return data ? adif::tqslCertificateCalls(std::string_view((const char *)data.bytes, data.length)) : std::vector<std::string>();

@@ -9,7 +9,7 @@
 #import "UI/Pills.h"
 
 #import "Services/Integrations.h"
-#import "Tools/TqslCertificate.h"
+#import "Services/TqslCertificates.h"
 
 #include <string>
 #include <vector>

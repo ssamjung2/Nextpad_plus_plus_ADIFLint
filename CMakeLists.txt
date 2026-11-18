@@ -269,6 +269,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Station.mm
         src/plugin/Services/Sync.mm
         src/plugin/Services/Tqsl.mm
+        src/plugin/Services/TqslCertificates.mm
         src/plugin/Settings/CardLists.mm
         src/plugin/Settings/Cards/AccountCard.mm
         src/plugin/Settings/Cards/ProfileCard.mm
@@ -313,7 +314,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/StartActivation.mm
         src/plugin/Tools/Summary.mm
         src/plugin/Tools/TaskWindow.mm
-        src/plugin/Tools/TqslCertificate.mm
+        src/plugin/Tools/TqslPassphrase.mm
         src/plugin/Tools/Uploads.mm
         src/plugin/Tools/WorkedBefore.mm
         src/plugin/UI/AidsView.mm

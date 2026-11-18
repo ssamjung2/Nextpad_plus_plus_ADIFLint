@@ -418,12 +418,12 @@ event as a notification, which the shell turns into the calls it means (`routeCo
 only where a lower layer must call up, a handler or a table of calls the shell fills
 (`console::setApplyPanesHandler`, `mapdetail::setShownAreaHandler`, `opportunities::setCalls`).
 
-Where it doesn't hold today (2026-11-18): one import, `Settings/SettingsInternal.h ->
-Tools/TqslCertificate.h` (TQSL's certificates read like a service, but their passphrase sheet uses the UI
-kit). On 2026-11-13 there were 126 (G29, G30): services importing the tool window's header, the UI kit
-importing the console, Monitor both service and panel, the console holding the Static Map's and QSO
-Details' views, and the shell holding the Settings window, the Operating Aids, New QSO's logic and the
-editor's lint. WINDOWING_SPIKE.md records how each went.
+It holds everywhere since 2026-11-18: `tools/layer_exceptions.txt` lists no exception. On 2026-11-13
+there were 126 (G29, G30): services importing the tool window's header, the UI kit importing the
+console, Monitor both service and panel, the console holding the Static Map's and QSO Details' views,
+the shell holding the Settings window, the Operating Aids, New QSO's logic and the editor's lint, and
+Settings importing TQSL's certificates from Tools, beside their passphrase sheet. WINDOWING_SPIKE.md
+records how each went.
 
 #### 10.4 Folders
 
@@ -434,12 +434,12 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 | Folder | Files (from today's; → a new name or a split) |
 |---|---|
 | `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `L10n`, `Network`, `Observe`, `Timers` |
-| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `MapDetail` (the downloads, from `Panels/Map`), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
+| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `TqslCertificates` (from `Tools/TqslCertificate`), `MapDetail` (the downloads, from `Panels/Map`), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
 | `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
 | `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
 | `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
 | `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `Pages/` (one file a page, from `SettingsPanel`), `SectionPanels` |
-| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslCertificate`, `Enrich` |
+| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslPassphrase` (the passphrase sheet, from `TqslCertificate`), `Enrich` |
 | `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |
 | (top) | `ADIFLint.mm`: the exports, the menu and the commands, and how one module reaches another; `PanelTable.mm`: the panel table |
 

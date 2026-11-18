@@ -111,6 +111,63 @@ void fillSpotsPopover() {
     mw.spotStatus.stringValue = ADIFString(st);
 }
 
+// Live's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its
+// spot; View all spots shows the list's Spots.
+static void fillRecentSpots() {
+    if (!mw.recentHost) return;
+    for (NSView *v in [mw.recentHost.subviews copy]) [v removeFromSuperview];
+    const std::vector<ADIFMapSpot> &spots = mw.view.spots;
+    bool show = live() && mw.view.style[kLayerSpots].show && !spots.empty();
+    mw.recentSection.hidden = !show;
+    if (!show) return;
+    std::vector<size_t> order(spots.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return spots[a].spot.epoch > spots[b].spot.epoch; });
+    NSGridView *g = [NSGridView gridViewWithNumberOfColumns:5 rows:0];
+    g.rowSpacing = 2;
+    g.columnSpacing = 10;
+    g.identifier = @"map.recent";
+    long long now = (long long)time(nullptr);
+    for (size_t i = 0; i < order.size() && i < 5; ++i) {
+        const adif::Spot &sp = spots[order[i]].spot;
+        bool old = sp.epoch > 0 && now - sp.epoch > 900;
+        NSColor *ink = old ? faintInk() : NSColor.labelColor;
+        std::string activator = sp.activator, band = sp.band;
+        NSButton *call = [NSButton buttonWithTitle:@"" target:nil action:nil];
+        call.bordered = NO;
+        call.attributedTitle = [[NSAttributedString alloc]
+            initWithString:ADIFString(activator)
+                attributes:@{NSFontAttributeName : theme::small(NSFontWeightSemibold),
+                             NSForegroundColorAttributeName : old ? faintInk() : NSColor.linkColor}];
+        call.identifier = [NSString stringWithFormat:@"map.recent.%zu", i];
+        ADIFOnAction(call, ^{  // the spot (found again: the spots may have changed), chosen on the map
+            const std::vector<ADIFMapSpot> &now = mw.view.spots;
+            for (size_t k = 0; k < now.size(); ++k)
+                if (now[k].spot.activator == activator && now[k].spot.band == band) {
+                    ADIFMapHit h;
+                    h.kind = ADIFMapHit::Spot, h.index = k, h.square = adif::squareAt(now[k].lon, now[k].lat);
+                    [mw.view selectHit:h];
+                    return;
+                }
+        });
+        auto cell = [&](const std::string &text, bool right) {
+            NSTextField *f = [NSTextField labelWithString:ADIFString(text)];
+            f.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
+            f.textColor = ink;
+            f.alignment = right ? NSTextAlignmentRight : NSTextAlignmentLeft;
+            return f;
+        };
+        [g addRowWithViews:@[ call, cell(sp.khz, true), cell(sp.band, false), cell(sp.mode, false), cell(adif::spotAge(sp.epoch, now), true) ]];
+    }
+    for (NSInteger r = 0; r < g.numberOfRows; ++r) [g rowAtIndex:r].yPlacement = NSGridCellPlacementCenter;
+    g.translatesAutoresizingMaskIntoConstraints = NO;
+    [mw.recentHost addSubview:g];
+    [NSLayoutConstraint activateConstraints:@[
+        [g.topAnchor constraintEqualToAnchor:mw.recentHost.topAnchor], [g.bottomAnchor constraintEqualToAnchor:mw.recentHost.bottomAnchor],
+        [g.leadingAnchor constraintEqualToAnchor:mw.recentHost.leadingAnchor], [g.trailingAnchor constraintLessThanOrEqualToAnchor:mw.recentHost.trailingAnchor]
+    ]];
+}
+
 // The spots to mark: the feeds' list through the filters, one per station and band, where each is.
 void refreshSpots() {
     if (!mw.window) return;
@@ -387,63 +444,6 @@ void fillBandConditions() {
         [g.topAnchor constraintEqualToAnchor:mw.bandHost.topAnchor], [g.bottomAnchor constraintEqualToAnchor:mw.bandHost.bottomAnchor],
         [g.leadingAnchor constraintEqualToAnchor:mw.bandHost.leadingAnchor],
         [g.trailingAnchor constraintLessThanOrEqualToAnchor:mw.bandHost.trailingAnchor]
-    ]];
-}
-
-// Live's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its
-// spot; View all spots shows the list's Spots.
-void fillRecentSpots() {
-    if (!mw.recentHost) return;
-    for (NSView *v in [mw.recentHost.subviews copy]) [v removeFromSuperview];
-    const std::vector<ADIFMapSpot> &spots = mw.view.spots;
-    bool show = live() && mw.view.style[kLayerSpots].show && !spots.empty();
-    mw.recentSection.hidden = !show;
-    if (!show) return;
-    std::vector<size_t> order(spots.size());
-    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return spots[a].spot.epoch > spots[b].spot.epoch; });
-    NSGridView *g = [NSGridView gridViewWithNumberOfColumns:5 rows:0];
-    g.rowSpacing = 2;
-    g.columnSpacing = 10;
-    g.identifier = @"map.recent";
-    long long now = (long long)time(nullptr);
-    for (size_t i = 0; i < order.size() && i < 5; ++i) {
-        const adif::Spot &sp = spots[order[i]].spot;
-        bool old = sp.epoch > 0 && now - sp.epoch > 900;
-        NSColor *ink = old ? faintInk() : NSColor.labelColor;
-        std::string activator = sp.activator, band = sp.band;
-        NSButton *call = [NSButton buttonWithTitle:@"" target:nil action:nil];
-        call.bordered = NO;
-        call.attributedTitle = [[NSAttributedString alloc]
-            initWithString:ADIFString(activator)
-                attributes:@{NSFontAttributeName : theme::small(NSFontWeightSemibold),
-                             NSForegroundColorAttributeName : old ? faintInk() : NSColor.linkColor}];
-        call.identifier = [NSString stringWithFormat:@"map.recent.%zu", i];
-        ADIFOnAction(call, ^{  // the spot (found again: the spots may have changed), chosen on the map
-            const std::vector<ADIFMapSpot> &now = mw.view.spots;
-            for (size_t k = 0; k < now.size(); ++k)
-                if (now[k].spot.activator == activator && now[k].spot.band == band) {
-                    ADIFMapHit h;
-                    h.kind = ADIFMapHit::Spot, h.index = k, h.square = adif::squareAt(now[k].lon, now[k].lat);
-                    [mw.view selectHit:h];
-                    return;
-                }
-        });
-        auto cell = [&](const std::string &text, bool right) {
-            NSTextField *f = [NSTextField labelWithString:ADIFString(text)];
-            f.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
-            f.textColor = ink;
-            f.alignment = right ? NSTextAlignmentRight : NSTextAlignmentLeft;
-            return f;
-        };
-        [g addRowWithViews:@[ call, cell(sp.khz, true), cell(sp.band, false), cell(sp.mode, false), cell(adif::spotAge(sp.epoch, now), true) ]];
-    }
-    for (NSInteger r = 0; r < g.numberOfRows; ++r) [g rowAtIndex:r].yPlacement = NSGridCellPlacementCenter;
-    g.translatesAutoresizingMaskIntoConstraints = NO;
-    [mw.recentHost addSubview:g];
-    [NSLayoutConstraint activateConstraints:@[
-        [g.topAnchor constraintEqualToAnchor:mw.recentHost.topAnchor], [g.bottomAnchor constraintEqualToAnchor:mw.recentHost.bottomAnchor],
-        [g.leadingAnchor constraintEqualToAnchor:mw.recentHost.leadingAnchor], [g.trailingAnchor constraintLessThanOrEqualToAnchor:mw.recentHost.trailingAnchor]
     ]];
 }
 

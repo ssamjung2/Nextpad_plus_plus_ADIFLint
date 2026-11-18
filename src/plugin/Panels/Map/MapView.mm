@@ -41,7 +41,7 @@ void setStroke(CGContextRef ctx, unsigned hex, CGFloat a) {
     CGContextSetRGBStrokeColor(ctx, ((hex >> 16) & 0xFF) / 255.0, ((hex >> 8) & 0xFF) / 255.0, (hex & 0xFF) / 255.0, a);
 }
 
-int bandIndex(const std::string &band) { return adif::bandOrder(band); }
+static int bandIndex(const std::string &band) { return adif::bandOrder(band); }
 
 // Whether a marker in this colour needs a light edge to show on a dark map (60m's navy).
 bool darkColour(NSColor *c) {
@@ -49,14 +49,14 @@ bool darkColour(NSColor *c) {
     return s && 0.2126 * s.redComponent + 0.7152 * s.greenComponent + 0.0722 * s.blueComponent < 0.22;
 }
 
-NSColor *ramp(double t, const MapPalette &p) {
+static NSColor *ramp(double t, const MapPalette &p) {
     return rgb(adif::viridisColour(p.rampFrom + std::clamp(t, 0.0, 1.0) * (1 - p.rampFrom) * (p.dark ? 1 : 0.9)));
 }
 
 // QSO counts in five steps: 1, 2-4, 5-9, 10-24, 25 and more.
-int countBucket(size_t n) { return n <= 1 ? 0 : n <= 4 ? 1 : n <= 9 ? 2 : n <= 24 ? 3 : 4; }
-const char *const kCountLabels[5] = {N_("1 QSO"), "2-4", "5-9", "10-24", "25+"};
-const char *const kModeLabels[3] = {"CW", N_("Phone"), N_("Data")};
+static int countBucket(size_t n) { return n <= 1 ? 0 : n <= 4 ? 1 : n <= 9 ? 2 : n <= 24 ? 3 : 4; }
+static const char *const kCountLabels[5] = {N_("1 QSO"), "2-4", "5-9", "10-24", "25+"};
+static const char *const kModeLabels[3] = {"CW", N_("Phone"), N_("Data")};
 
 // ── Programs ──
 

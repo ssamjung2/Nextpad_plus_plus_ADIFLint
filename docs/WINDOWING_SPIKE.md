@@ -73,7 +73,7 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 101 checks with the flag on; with it off, five of them fail, exactly on G2. The other panels move over once the owner has tried it (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 1, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone. **Left for H8:** Settings pages as view controllers (independent of decision 6), TQSL's last exception, and the panels' move into containment (after the owner's trial, decision 6) |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Left for H8:** Settings pages as view controllers (independent of decision 6), and the panels' move into containment (after the owner's second trial, decision 6) |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -95,6 +95,7 @@ integration, not only for faults.
 | Monitor's split into Capture and Sync Activity (E1), one window host (E2) (wave E) | Fable 5.2; both stopped by the usage limit after their tests and before reporting, so they never resumed | Fable 5.2 reviewed both worktrees and merged them |
 | The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out; those two agents never resumed) and done again by new Opus 5.5 agents in the same worktrees | Opus 5.5 |
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
+| h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
 
 ## Log
 
@@ -377,6 +378,57 @@ integration, not only for faults.
   `host_harness` the two baseline failures, the containment and unopened-Map modes and `lang_layout`
   passing.
 
+- **2026-11-18.** The rest of H8 that doesn't wait on decision 6, from snapshot `a0e99d2`: **h8f**, TQSL's
+  certificates into Services and only their passphrase sheet left in Tools (the last exception);
+  **maplink**, the "Linkage" follow-up for the Interactive Map's files (helpers one file uses go back to
+  file-private); and a read-only design pass for **Settings pages as view controllers** with a page
+  table (10.2, 10.6), which ends the follow-ups on Settings' category declarations and the gap look's
+  drag source.
+
+- **2026-11-18. The owner's containment trial (decision 6): Clocks crashed.** With `windowContainment=1`
+  and VoiceOver on, in the owner's Nextpad++ 1.1.3, opening the Clocks panel by itself crashed each time.
+  The crash reports show an Objective-C exception thrown from a view's `-drawRect:` during a Core
+  Animation commit, caught and turned into a crash by AppKit; they give no reason. The owner's clocks are
+  six analog Dial faces, which the harness's containment mode, with its default clocks, never draws, so
+  its 101 checks passed. Agent **clockfix** reproduces it with the owner's two clock settings, catches the
+  exception, fixes the cause and adds the case to the containment mode. Decision 6 waits for the fix and a
+  second trial.
+
+- **2026-11-18.** Settings pages as view controllers designed (a read-only planning pass). Each of the 12
+  pages becomes an `ADIF…Page : NSViewController` (a base `ADIFSettingsPage`) with an entry in a page
+  table (`Settings/PageTable.mm`, as `PanelTable.mm` is the panels'); `ADIFSettingsPanel` and its
+  categories go (the follow-up on unchecked category methods closes, and the compiler is made to fail on
+  an unimplemented method); the Settings window keeps the sidebar, search, heading, welcome and the window
+  itself; the shell reaches Settings through `settingswindow::` functions. A finding that changes 10.2:
+  a section panel can't host the whole page without a visible change (Settings keeps the page's heading
+  and Add… while the panel shows only the section), so the panel's content is an `ADIFSectionPanel` view
+  controller to which the page lends its section, as today. The gap look's drag source (renamed
+  `ADIFCardLiftHeader` and `ADIFCardGrip`) and its drag glue move to the card column in `UI/Cards`. Pages
+  are still all built at first open, in today's order (building each at first show is G20, Phase I). The
+  lead took all eleven recommendations. Three steps: the drag source into the UI kit and the section
+  panels' view controller (at the same time), then the pages.
+
+- **2026-11-18.** maplink integrated: the Map's header items that one file uses are file-private again
+  (build with no new warning, the hidden-symbol table 7,485 → 7,476, exactly the nine). At the merge, two
+  comments in `MapList.mm` that the split had displaced went back above their functions, with a
+  redundant declaration removed.
+
+- **2026-11-18. The Clocks crash fixed (clockfix, and the lead at review).** Both crash reports keep the
+  thrown exception: `NSInvalidArgumentException`, a nil inserted into a dictionary, from
+  `-[ADIFSegmentDisplay drawRect:]` (a build with the same UUID puts the offset on the AM/PM text's
+  attributes, a font and a colour). The entry above was wrong about the clocks: `face=dial` without
+  `style=analog` only remembers the analog face, so the owner's six are LED clocks, 12-hour, each drawing
+  AM over PM. Containment is not the cause: a display with no colour crashes the same way with the flag
+  off, and the first crash had no VoiceOver. Why the font or colour was nil is not known (see
+  Follow-ups); the harness never reached it the owner's way, across faces, both flags, VoiceOver-like
+  clients, NSZombie and the Main Thread Checker. The fix: text in a clock (the LED display's AM/PM and
+  its width, and the analog face's numbers) draws nothing without a font or colour, as a segment does,
+  and the first time is logged. The containment mode now runs with the owner's six clocks and adds four
+  checks (on its own, docked, undocked, and a display with its colour removed, which crashed with the
+  owner's stack before the fix): 106 of 106. The suite at the baseline: build clean, `lang_check` the
+  same 39 stale keys, `host_harness` 1,354 of 1,356, the unopened-Map mode 90 of 90, `lang_layout`
+  passing. The owner's second trial is next (decision 6).
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -390,8 +442,13 @@ under the ground rules.
 - **`cmdMap` (H8, J).** The Map window, its toolbar and the Map Appearance window are built by one
   1,683-line function (`Panels/Map/MapWindow.mm`); splitting it is a rewrite, due with the window host
   (H8) and the toolbar (J, G9).
-- **Linkage (H7).** Helpers used by one file only lost their internal linkage in the Map and Settings
-  splits; they can go back into anonymous namespaces file by file.
+- **Linkage (H7; the Map's header items done 2026-11-18).** Helpers used by one file only lost their
+  internal linkage in the Map and Settings splits. For the Map, the 11 items in `MapInternal.h` and
+  `MapView.h` that one file uses (and defines) are file-private again (maplink; the symbol table shows
+  exactly those 9 symbols gone, the other 2 were constants). Left: 86 Map helpers with external linkage
+  that appear in no header and no other file uses (the list builders in `MapList.mm` among them), 49
+  header items one file uses but another defines (moving the definition is more than a linkage
+  change), and the Settings files, which the pages step reshapes.
 - **Carbon's `tilde` (H6, H7).** Carbon's `Script.h` declares a global `tilde`, which makes the tools'
   `tilde()` ambiguous from an anonymous namespace or `namespace logtools`; the tools use
   `logtools::internal` for that reason.
@@ -441,6 +498,13 @@ under the ground rules.
   a contact with no grid, or Operating Aids in the Chasing style (a saved setting), before the Map has
   been opened would likely crash. Not reproduced in the plugin, because the harness opens the Map first;
   it predates the spike's changes (they call the same functions at the same moments).
+- **Why a clock's font or colour was nil (open; the crash itself fixed 2026-11-18).** Each LED display's
+  colour is set once from a fixed table and never cleared, and its AM/PM font is made at each draw, yet
+  one of them was nil while the display drew in the owner's Nextpad++. `canDrawText` in
+  `Panels/Clocks/Clocks.mm` logs the first time ("ADIF Lint: a clock's text had no …", with which, the
+  thread and whether the view is in a window); the owner's next trial reads it with
+  `log show --last 1h --predicate 'eventMessage CONTAINS "ADIF Lint: a clock"'`. The log line goes once the
+  cause is known.
 - **The Static Map after Log QSO (a possible bug, after the spike).** New QSO doesn't publish its cleared
   fields after logging (`Panels/Qso/NewQso.mm`, the logging block), so the Static Map and QSO Details keep
   showing the logged contact until the next edit; inferred from the code by the planning pass, not seen.
@@ -452,9 +516,19 @@ under the ground rules.
   keep the order they always ran in (Summary to Export Activation Logs, then Spots, then Organize and
   Export CSV). If none reads what another writes (h8c found none), they can be one call with Spots
   after them.
+- **Settings, kept exact in H8 (after the spike).** Found by the Settings design pass: the Add Spot Source
+  sheet attaches to the Settings window (or floats) when opened from the Spot Configuration panel; the
+  Station page's `stationProfiles:` fallback is dead code. (The Spot Sources autoscroll and its observer's
+  strong hold are listed above.)
 - **Two join helpers (after the spike).** `Services/SpecUpdate.mm` keeps its own `joined`, which puts a
   separator before an empty item where `ADIFJoined` doesn't; one could replace the other once the
   difference is checked.
+- **TQSL's two halves (after the spike).** h8f kept one namespace, `tqslcert`, across
+  `Services/TqslCertificates` and the passphrase sheet in `Tools/TqslPassphrase`, so the moved code is
+  unchanged; every other unit has a namespace of its own. And the harness never reaches four of the
+  sheet's paths: Enter Passphrase… with none saved (`ask` true), a second sheet while one is open,
+  `openTqsl` (no TQSL in the tests), and Save's no-passphrase, unreadable-key and Keychain-failure
+  branches. Read and built, not run.
 
 ## Exit
 

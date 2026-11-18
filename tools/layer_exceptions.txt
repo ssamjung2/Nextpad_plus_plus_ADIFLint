@@ -1,7 +1,3 @@
 # Imports that break the layers of docs/WINDOWING_ARCHITECTURE.md (section 10.3) today, for tools/check_layers.py.
 # One "importer -> imported" a line, under the step of docs/WINDOWING_SPIKE.md that removes it. The check fails on
 # an import that breaks the rule and is not here, and on a line here whose import is gone: the list only shrinks.
-
-# H8: TQSL's certificates are a service (Services/Tqsl), but their passphrase sheet uses the UI kit: the sheet stays in Tools,
-# the certificates move down.
-Settings/SettingsInternal.h -> Tools/TqslCertificate.h

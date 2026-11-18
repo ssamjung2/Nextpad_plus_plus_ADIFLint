@@ -262,9 +262,7 @@ extern MapWindowState mw;
 // Saved choices, in ADIFLint.ini.
 void revealSection(NSString *name);
 void fillOperatingStyleBar();
-void fillRecentSpots();
 void fillBandConditions();
-void fillAwards();
 void switchWorkflow(int to);
 std::string grouped(size_t n);
 int workflow();
@@ -304,8 +302,6 @@ void showDxccRow(int dxcc);
 void revealBands();
 void showPane(int pane, bool on);
 void fillFindMenu(NSMenu *menu);
-bool callLike(const std::string &q);
-void locateCall(const std::string &call);
 void goHomeView();
 
 // Map.mm

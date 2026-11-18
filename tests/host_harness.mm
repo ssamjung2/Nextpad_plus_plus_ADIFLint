@@ -823,6 +823,13 @@ int main(int argc, char **argv) {
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) setenv("ADIFLINT_CONTAINMENT", "1", 0);  // its checks: the flag on, unless set already
         [[NSFileManager defaultManager] createDirectoryAtPath:tmp withIntermediateDirectories:YES attributes:nil error:nil];
         H.configDir = tmp.UTF8String;
+        if (getenv("ADIFLINT_TEST_CONTAINMENT"))  // its checks: the owner's clocks saved before the plugin reads its settings (six,
+            // digital, 12-hour without seconds, so each shows AM or PM; `face=dial` is only their analog face remembered)
+            [@"clockZones=America/New_York,local,America/Denver,America/Los_Angeles,Pacific/Honolulu,UTC\n"
+             @"clockLooks=America/New_York face=dial hours=12 seconds=no;local face=dial hours=12 seconds=no;America/Denver face=dial hours=12 "
+             @"seconds=no;America/Los_Angeles face=dial hours=12 seconds=no;Pacific/Honolulu face=dial hours=12 seconds=no;UTC face=dial "
+             @"hours=12 seconds=no\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding
+                                         error:nil];
         if (getenv("ADIFLINT_TEST_UNOPENED_MAP"))  // its checks: the Chasing style saved before the plugin reads its settings
             [@"mapOperatingStyle=chasing\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
                                                 encoding:NSUTF8StringEncoding error:nil];
@@ -1148,6 +1155,48 @@ int main(int argc, char **argv) {
                   "Containment: Start Logging again: Clocks in its frame from the layout");
             [console performClose:nil];
             pump(0.3);
+
+            // The owner's clocks (seeded above) on their own, docked and undocked, each time on screen and ticking; then one display
+            // without its colour, the state the owner's crash report shows (2026-11-18): an AM/PM display that threw in drawRect, which
+            // AppKit makes a crash. It draws nothing then, as its segments do, and the clocks go on.
+            {
+                auto displays = [&](NSWindow *in) {  // the clocks' LED displays in a window that show AM or PM, their clocks ticking
+                    NSMutableArray<NSView *> *out = [NSMutableArray array];
+                    std::function<void(NSView *)> walk = [&](NSView *v) {
+                        if ([v.identifier isEqualToString:@"clock.digits"] && [[v valueForKey:@"meridiem"] length] == 2 &&
+                            [[v.superview.superview valueForKey:@"timer"] isValid])
+                            [out addObject:v];
+                        for (NSView *k in v.subviews) walk(k);
+                    };
+                    if (in) walk(in.contentView);
+                    return out;
+                };
+                toggleClocks();  // on its own, from the Panels menu
+                pump(3);         // on screen: each display drawn again each second
+                NSUInteger own = displays(cw).count;
+                CHECK(cw.visible && shelf.window == cw && own == 6,  // on screen, though another app's window may cover it
+                      "Containment: the owner's six 12-hour clocks on their own, on screen and ticking for 3 s (%lu showing AM or PM; %s, %s)",
+                      (unsigned long)own, cw.visible ? "visible" : "not visible", shelf.window == cw ? "its window" : shelf.window ? "another window" : "no window");
+                run("Start Logging");  // docked: in its frame from the layout
+                pump(2);
+                NSUInteger docked = displays(console).count;
+                CHECK(console.visible && shelf.window == console && docked == 6, "Containment: then docked, ticking for 2 s in the console (%lu)",
+                      (unsigned long)docked);
+                [console performClose:nil];  // undocked: back in its own window, then shown on its own again
+                pump(0.3);
+                toggleClocks();
+                pump(2);
+                NSArray<NSView *> *undocked = displays(cw);
+                CHECK(cw.visible && shelf.window == cw && undocked.count == 6 && menuTitle() == "Hide Clocks",
+                      "Containment: then undocked, on its own again and ticking for 2 s (%lu)", (unsigned long)undocked.count);
+                NSView *bare = undocked.firstObject;
+                [bare setValue:nil forKey:@"lit"];
+                [cw displayIfNeeded];  // drawn without its colour now, covered or not; then the others go on with theirs
+                pump(1.5);
+                CHECK(bare && bare.window == cw && ![bare valueForKey:@"lit"] && displays(cw).count == 6 && cw.visible,
+                      "Containment: an AM/PM display without its colour is drawn (as nothing) and the clocks go on");
+                toggleClocks();
+            }
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];

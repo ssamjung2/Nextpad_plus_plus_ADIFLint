@@ -95,6 +95,19 @@ NSString *titled(const std::string &zone) {
 
 void moveClock(const std::string &zone, int by);  // the panel's, below
 
+// Whether there is a font and a colour to draw text with: with no font or colour, a clock's text draws nothing, as a segment
+// does, since a nil in the text's attributes throws and AppKit makes an exception in drawRect a crash. Why one was nil in a
+// clock that crashed is not known yet, so the first time is logged.
+bool canDrawText(NSView *view, NSFont *font, NSColor *colour) {
+    if (font && colour) return true;
+    static bool logged = false;
+    if (!logged)
+        NSLog(@"ADIF Lint: a clock's text had no %@ (main thread %d, in a window %d)", font ? @"colour" : colour ? @"font" : @"font or colour",
+              NSThread.isMainThread, view.window != nil);
+    logged = true;
+    return false;
+}
+
 }  // namespace
 
 static NSPasteboardType const kClockPasteboardType = @"io.github.ssamjung2.adiflint.clock";
@@ -141,7 +154,8 @@ static NSPasteboardType const kClockPasteboardType = @"io.github.ssamjung2.adifl
 
 - (NSSize)intrinsicContentSize {
     CGFloat w = self.digitsWidth + _h * self.slant + 4;  // room for the slant and the glow
-    if (_meridiem) w += self.gap + std::ceil([@"PM" sizeWithAttributes:@{NSFontAttributeName : self.meridiemFont}].width);
+    NSFont *font = self.meridiemFont;
+    if (_meridiem && font) w += self.gap + std::ceil([@"PM" sizeWithAttributes:@{NSFontAttributeName : font}].width);
     return NSMakeSize(std::ceil(w), std::ceil(_h + 4));
 }
 
@@ -241,10 +255,12 @@ static NSBezierPath *segment(CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGF
         CGFloat left = x + self.gap + h * self.slant + 2, line = std::ceil(font.ascender - font.descender);
         for (NSString *which in @[ @"AM", @"PM" ]) {
             BOOL on = [which isEqualToString:_meridiem];
+            NSColor *colour = on ? _lit : off;
+            if (!canDrawText(self, font, colour)) continue;
             CGFloat y = [which isEqualToString:@"AM"] ? 2 + h - line : 2;
             [NSGraphicsContext saveGraphicsState];
             if (on) [glow set];
-            [which drawAtPoint:NSMakePoint(left, y) withAttributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : on ? _lit : off}];
+            [which drawAtPoint:NSMakePoint(left, y) withAttributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : colour}];
             [NSGraphicsContext restoreGraphicsState];
         }
     }
@@ -434,6 +450,7 @@ static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPa
         paint(p, c, true, false);
     };
     auto text = [&](NSString *s, NSPoint p, NSFont *font, NSColor *c) {
+        if (!canDrawText(self, font, c)) return;
         NSDictionary *attrs = @{NSFontAttributeName : font, NSForegroundColorAttributeName : c};
         NSSize size = [s sizeWithAttributes:attrs];
         [s drawAtPoint:NSMakePoint(p.x - size.width / 2, p.y - size.height / 2) withAttributes:attrs];

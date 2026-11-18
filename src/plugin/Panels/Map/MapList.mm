@@ -484,7 +484,6 @@ std::string entityContinent(int dxcc) {
     return it == conts.end() ? "" : it->second;
 }
 
-// A DXCC entity's name, from the country data.
 // The DXCC entity of a list row, for its flag: an entity's, a spot's, a QSO's; 0 for the others.
 int cellDxcc(int kind, const ADIFViewRow &r) {
     if (kind == kListDxcc) return r.item < mw.dxcc.size() ? mw.dxcc[r.item].dxcc : 0;
@@ -497,6 +496,7 @@ int cellDxcc(int kind, const ADIFViewRow &r) {
     return qso < mw.data.qsos.size() ? entityOf(mw.data.qsos[qso].dxcc, mw.data.qsos[qso].call) : 0;
 }
 
+// A DXCC entity's name, from the country data.
 std::string entityName(int dxcc, const std::string &call) {
     static std::map<int, std::string> names;
     static size_t namesFor = 0;
@@ -512,8 +512,6 @@ std::string entityName(int dxcc, const std::string &call) {
 }
 
 // A row's text in a column.
-int cellDxcc(int kind, const ADIFViewRow &r);
-
 std::string cellText(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "distance") return r.km < 0 ? "" : (r.rough ? "\u2248 " : "") + adif::distanceText(r.km, mw.listUnits.selectedSegment == 0);
     if (id == "bearing") {

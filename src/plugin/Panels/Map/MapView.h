@@ -180,8 +180,6 @@ struct ADIFParkSpot {
 namespace mapview {
 
 constexpr double kMaxZoom = 1024;   // city level: a kilometre is some 30 points across
-constexpr double kMaxDetailZoom = 16384;  // where Map Detail is downloaded: its zoom 15, and closer
-constexpr double kDetailZoom = 12;  // from here the 1:10m detail (map-detail.bin) replaces the 1:50m maps
 constexpr double kPin = 4;  // a contact pin's head radius (times Style's marker size); the head is 2.2 of these above the point
 
 using adif::MapPalette;
@@ -189,14 +187,9 @@ NSColor *rgb(unsigned hex, CGFloat a = 1);
 const MapPalette &paletteAt(int i);
 void setFill(CGContextRef ctx, unsigned hex, CGFloat a = 1);
 void setStroke(CGContextRef ctx, unsigned hex, CGFloat a = 1);
-int bandIndex(const std::string &band);
 bool darkColour(NSColor *c);  // needs a light edge to show on a dark map (60m's navy)
 NSBezierPath *ADIFTreePath(NSPoint c, double h);  // POTA's conifer, h tall, its middle at c
 bool potaSpot(const adif::Spot &s);              // a POTA activator's spot
-NSColor *ramp(double t, const MapPalette &p);
-int countBucket(size_t n);  // QSO counts in five steps: 1, 2-4, 5-9, 10-24, 25 and more
-extern const char *const kCountLabels[5];
-extern const char *const kModeLabels[3];
 
 // Other programs the map lists, with what their references are; any other SIG in the log follows.
 struct ProgramInfo {

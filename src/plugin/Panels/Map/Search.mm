@@ -63,7 +63,7 @@ std::string findQuery(const std::string &typed) {
 }
 
 // Typed text that is a callsign (letters, a digit, maybe a /portable part) and not a grid square.
-bool callLike(const std::string &q) {
+static bool callLike(const std::string &q) {
     if (q.size() < 3 || q.size() > 14) return false;
     bool digit = false, letter = false;
     for (char c : q) {
@@ -105,7 +105,7 @@ void placeCall(const std::string &call, double lat, double lon, const std::strin
 
 // Find a station and zoom to it with a distinct marker: the callbook New QSO uses (QRZ.com or
 // HamQTH, signed in, not Offline) gives its address or grid; failing that, what is known locally.
-void locateCall(const std::string &call) {
+static void locateCall(const std::string &call) {
     uint64_t token = ++findToken;
     std::string lookup = setting("qsoLookup");
     NSInteger source = lookup == "qrz" ? ADIFSourceQRZ : lookup == "hamqth" ? ADIFSourceHamQTH : -1;

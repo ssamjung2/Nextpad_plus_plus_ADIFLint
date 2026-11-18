@@ -241,7 +241,7 @@ using namespace settingsinternal;
         return;
     }
     adif::TqslCertificate cert = *chosen;
-    tqslcert::ensurePassphrase(self.view.window, cert, ask, ^(bool ready) {
+    adifhost::ensureTqslPassphrase(self.view.window, cert, ask, ^(bool ready) {
         if (ready) keep(cert.call, cert.serial);
         else [weakSelf rebuildProfiles];  // cancelled: the popup shows the profile's certificate again
     });
