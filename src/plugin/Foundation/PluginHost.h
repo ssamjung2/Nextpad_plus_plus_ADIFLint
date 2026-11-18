@@ -1,5 +1,6 @@
-// What ADIFLint.mm (the editor glue) offers the other plugin files: the active
-// document, its lint result, edits as one undo step, and saved settings.
+// What the plugin's files reach through Foundation: the host, the active document and the saved settings (PluginHost.mm),
+// and the calls the shell defines (ADIFLint.mm) that reach the editor, Settings and the panels: the document's lint
+// result, edits as one undo step, the windows.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -10,10 +11,13 @@
 #include "adif_scripts.h"
 #include "adif_tools.h"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+extern NppData nppData;  // the host's handles, from setInfo (the shell)
 
 // The active document was checked again, or another became active (the editor's lint posts it, on the main thread): the
 // shell tells the modules that follow the active document, in one order.
@@ -22,10 +26,12 @@ extern NSString *const ADIFDocumentIsAdiKey;  // userInfo: @YES when it is an AD
 
 namespace adifhost {
 
+intptr_t app(uint32_t msg, uintptr_t wp = 0, intptr_t lp = 0);  // a message to the host
 NppHandle scintilla();  // the active view
 intptr_t sci(NppHandle h, uint32_t msg, uintptr_t wp = 0, intptr_t lp = 0);
 intptr_t buffer();                // the active buffer id
 std::string path();               // the active document's full path ("" when untitled)
+bool isAdiPath(const std::string &path);  // an ADI file by its name (.adi, .adif)
 std::string documentName();       // its file name, or "an untitled document"
 std::string_view text(NppHandle h);
 bool utf8(NppHandle h);
@@ -33,6 +39,14 @@ adif::LengthUnit lengthUnit();
 std::string eol(NppHandle h);
 std::string utcNow(const char *strftimeFormat);
 std::string plural(size_t n, const char *word);  // "1 record", "3 records"
+
+// The host said NPPN_READY (and not yet NPPN_SHUTDOWN): the editor's work waits for it. The shell sets it.
+bool ready();
+void setReady(bool on);
+// Inserts and deletes seen in the documents (SCN_MODIFIED), counted by the shell: what is worked out from a document stays
+// good while its buffer, this count and its length are the same.
+uint64_t editCount();
+void countEdit();
 
 // Lint text that isn't the active document (another log, a download), with its model.
 adif::LintResult lintText(std::string_view text);
@@ -43,6 +57,8 @@ bool hasRecords(const adif::LintResult &r);  // the log has a QSO record
 
 // The lint result (with model) for the active document, re-linted if it changed.
 const adif::LintResult &lint(NppHandle h);
+// The active document linted now, changed or not (New QSO, Enrich Log).
+const adif::LintResult &lintNow(NppHandle h);
 // The ADIF version the checks follow (Settings, Check Log): "" the newest, "file" the version
 // each log declares, or one version ("3.1.4"). The choices are kept value and shown title,
 // newest first; choosing one keeps it and checks the active log again.
@@ -51,8 +67,12 @@ std::string adifVersionChoice();
 void chooseAdifVersion(const std::string &choice);
 // Treat the active buffer as ADIF (any extension) and re-check it now.
 void validate(NppHandle h);
-// Apply sorted, non-overlapping edits as one undo step, then re-check.
-void apply(NppHandle h, const std::vector<adif::TextEdit> &edits);
+void treatAsAdif();  // the same, without checking it now
+// Apply sorted, non-overlapping edits as one undo step, then treat the buffer as ADIF and re-check: the check's result.
+const adif::LintResult &apply(NppHandle h, const std::vector<adif::TextEdit> &edits);
+// The edits as one undo step only, and the active document checked again as typing would check it (Enrich Log's Apply).
+void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits);
+void recheck(NppHandle h);
 bool readOnly(NppHandle h);
 void fixLengths();  // Fix Lengths on the active document (the menu command)
 void openUploads();  // Uploads & Confirmations (the menu command)
@@ -63,10 +83,31 @@ void openEditScripts();  // Edit Scripts (Operating Aids' menu)
 void openBulkEdit(bool shift, bool fromTable);
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
 void showTip(NppHandle h, const std::string &text);  // a call tip at the caret
+void showTip(NppHandle h, intptr_t pos, const std::string &text);  // a call tip at pos, as written (not wrapped)
+std::string wrap(const std::string &s, size_t width = 96);  // call tips don't wrap: lines of at most width, the rest indented
 void goTo(NppHandle h, size_t pos, bool focus);  // caret to pos, scrolled into view; focus: make the editor key
 
 // The plugin config folder (where ADIFLint.ini is); "" when the host has none.
 std::string configDir();
+
+// The plugin's own settings, each under its key in ADIFLint.ini (firstRun isn't kept): their owners read and set them here,
+// and save the file when one changes.
+struct Options {
+    bool autoValidate = true;
+    bool colour = true;
+    bool autocomplete = true;
+    bool countCharacters = false;
+    bool checkAdx = true;  // ADX (XML) files are checked against the ADX schemas (Settings, Editor)
+    bool checkLogOnOpen = false;  // an ADI file's Check Log opens when the file does (Settings, Editor)
+    bool panelWanted = false;
+    bool firstRun = false;  // no ADIFLint.ini yet: show the welcome
+    std::vector<std::string> qsoFieldList;  // New QSO fields; empty: the log's own fields
+    bool qsoCarryHidden = true;             // copy station fields that are not listed
+};
+Options &options();
+bool fileVersion();  // check each log against the ADIF version it declares (Settings, Check Log)
+void loadSettings();  // ADIFLint.ini read (the shell: at setInfo, and again at NPPN_READY)
+void saveSettings();  // ADIFLint.ini written: the plugin's own settings, then the others
 
 // Settings kept in ADIFLint.ini next to the plugin's own.
 std::string setting(const std::string &key);

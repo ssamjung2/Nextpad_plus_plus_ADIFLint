@@ -7,7 +7,6 @@ Editor/Autocomplete.mm -> PluginState.h
 Editor/Lint.mm -> PluginState.h
 Editor/LintCommands.mm -> PluginState.h
 Editor/RecordPanelGlue.mm -> PluginState.h
-Foundation/PluginHost.mm -> PluginState.h
 Panels/Aids/Aids.mm -> PluginState.h
 Panels/Aids/AidsPanel.mm -> PluginState.h
 Panels/Qso/NewQso.mm -> PluginState.h
@@ -15,12 +14,6 @@ Panels/Qso/QsoLookup.mm -> PluginState.h
 Settings/SectionPanels.mm -> PluginState.h
 Settings/SettingsWindow.mm -> PluginState.h
 Tools/EnrichLog.mm -> PluginState.h
-
-# H8: Foundation/PluginHost.mm implements adifhost:: with the shell's state and windows; that part goes to the shell with
-# PluginState.h's split.
-Foundation/PluginHost.mm -> Panels/Qso/QsoPanel.h
-Foundation/PluginHost.mm -> Settings/SettingsPanel.h
-Foundation/PluginHost.mm -> Windowing/Panels.h
 
 # H8: content reaching other content directly. Each goes through panels::, a command, a notification or a model in Services.
 Editor/RecordPanelGlue.mm -> Settings/SettingsPanel.h

@@ -23,10 +23,7 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <vector>
-
-extern NppData nppData;  // ADIFLint.mm; used by Foundation/PluginHost.mm
 
 namespace pluginstate {
 
@@ -78,7 +75,7 @@ enum {
     kCmdSaveLogAs,
     kCmdCount
 };
-extern FuncItem funcItem[kCmdCount];  // Foundation/PluginHost.mm (setCheck)
+void setCheck(int item, bool on);  // the menu item's tick (Editor/RecordPanelGlue.mm)
 
 // Indicators, offset from the allocated base.
 enum { kIndError, kIndWarning, kIndNote, kIndName, kIndPunct, kIndMarker, kIndComment, kIndCount };
@@ -88,24 +85,9 @@ enum class ListKind { None, Names, Values };  // Editor/Autocomplete.mm
 
 // The plugin's state (ADIFLint.mm): used by every file split from it.
 struct PluginState {
-    bool ready = false;
-    // Settings (ADIFLint.ini)
-    bool autoValidate = true;
-    bool colour = true;
-    bool autocomplete = true;
-    bool countCharacters = false;
-    bool checkAdx = true;  // ADX (XML) files are checked against the ADX schemas (Settings, Editor)
-    bool checkLogOnOpen = false;  // an ADI file's Check Log opens when the file does (Settings, Editor)
     std::set<intptr_t> openedBuffers;  // the buffers activated so far: a buffer's first activation is its opening
-    bool fileVersion = false;  // check each log against the ADIF version it declares (Settings, Check Log)
-    bool panelWanted = false;
     std::string qsoTargetLine;  // what New QSO says it is logging to, for the layout's status bar
-    bool firstRun = false;  // no ADIFLint.ini yet: show the welcome
-    std::string pendingOpen;  // a file asked to open; New QSO opens on it when it becomes active
-    std::vector<std::string> qsoFieldList;  // New QSO fields; empty: the log's own fields
-    bool qsoCarryHidden = true;             // copy station fields that are not listed
     adif::FieldList qsoSpotFields;          // New QSO's fields at its last check, for its spot boxes
-    std::map<std::string, std::string> extra;  // other key=value settings (PluginHost setting())
 
     // Places you edited by hand: once the log reads cleanly again, an uploaded
     // record's QRZ.com/Club Log status Y there becomes M (ADIF: modified since upload).
@@ -124,7 +106,6 @@ struct PluginState {
     intptr_t lastBuffer = 0;
     uint64_t lastEdit = ~0ull;
     intptr_t lastLength = -1;
-    uint64_t editCount = 0;  // SCN_MODIFIED insert/delete seen
     // The Record Panel's line about the whole log, for (buffer, edit).
     intptr_t healthBuffer = 0, healthLength = -1;
     uint64_t healthEdit = ~0ull;
@@ -209,48 +190,20 @@ void setAutocomplete(bool on);
 void setCountCharacters(bool on);
 void setCheckAdx(bool on);
 void setCheckLogOnOpen(bool on);
-void refreshLookupAccounts(bool startWithDefault);  // Panels/Qso/NewQso.mm, Settings/SettingsWindow.mm
-void refreshMapDetail();                            // Settings/SettingsWindow.mm
-
-// ── Foundation/PluginHost.mm: the host and Scintilla helpers ──
-// Content's use of these is downward (Foundation); they are kept here beside PluginHost.h's own until H8.
-
-intptr_t app(uint32_t msg, uintptr_t wp = 0, intptr_t lp = 0);  // Editor/Lint.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm
-// Editor/*, Panels/Qso/*, Panels/Aids/AidsPanel.mm, Tools/EnrichLog.mm, ADIFLint.mm:
-NppHandle currentScintilla();
-intptr_t sci(NppHandle h, uint32_t msg, uintptr_t wp = 0, intptr_t lp = 0);
-intptr_t currentBuffer();  // also Panels/Aids/Aids.mm
-std::string currentPath();  // Panels/Qso/NewQso.mm, ADIFLint.mm
-bool isAdiPath(const std::string &path);  // ADIFLint.mm
-std::string_view docText(NppHandle h);  // Editor/*, Panels/Qso/*, Panels/Aids/*, Tools/EnrichLog.mm
-bool isAdxBuffer(intptr_t buffer);   // Editor/Lint.mm, Editor/RecordPanelGlue.mm
-bool isAdifBuffer(intptr_t buffer);  // Editor/Lint.mm, Editor/Autocomplete.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm
-// Editor/Lint.mm, Editor/Autocomplete.mm, Editor/RecordPanelGlue.mm, Panels/Qso/NewQso.mm, Tools/EnrichLog.mm:
-bool docUtf8(NppHandle h);
-adif::LengthUnit lengthUnit();
-std::string eolString(NppHandle h);  // Editor/LintCommands.mm, Panels/Qso/NewQso.mm
-void loadSettings();  // ADIFLint.mm
-void saveSettings();  // Editor/RecordPanelGlue.mm, Panels/Qso/NewQso.mm, ADIFLint.mm
-std::string upperAscii(std::string s);    // Settings/SettingsWindow.mm
-std::string trimmed(std::string_view s);  // Settings/SettingsWindow.mm
-void setCheck(int item, bool on);  // Editor/RecordPanelGlue.mm, ADIFLint.mm
-// Editor/Lint.mm, Editor/LintCommands.mm, Editor/Autocomplete.mm (showTip also Panels/Qso/NewQso.mm, severityLabel also
-// Editor/RecordPanelGlue.mm):
-std::string wrap(const std::string &s, size_t width = 96);
-void showTip(NppHandle h, intptr_t pos, const std::string &text);
-std::string severityLabel(adif::Severity s);
-bool refuseAdx(NppHandle h);  // Editor/LintCommands.mm
-// Editor/*, Panels/Qso/NewQso.mm, Tools/EnrichLog.mm:
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser = false);
-void noteEdit(const SCNotification *n);  // ADIFLint.mm
+void refreshMapDetail();  // Settings/SettingsWindow.mm
 
 // ── Editor/Lint.mm ──
 
-const adif::LintResult &lintNow(NppHandle h);  // Editor/*, Panels/Qso/NewQso.mm, Tools/EnrichLog.mm
-// Editor/RecordPanelGlue.mm, Foundation/PluginHost.mm, Panels/Qso/*, Panels/Aids/*, ADIFLint.mm:
-const adif::LintResult &freshLint(NppHandle h);
-// Editor/LintCommands.mm, Editor/RecordPanelGlue.mm, Foundation/PluginHost.mm, Panels/Qso/NewQso.mm, Tools/EnrichLog.mm,
-// ADIFLint.mm:
+bool isAdxBuffer(intptr_t buffer);   // Editor/RecordPanelGlue.mm, ADIFLint.mm
+bool isAdifBuffer(intptr_t buffer);  // Editor/Autocomplete.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm
+std::string severityLabel(adif::Severity s);  // Editor/LintCommands.mm, Editor/RecordPanelGlue.mm
+bool refuseAdx(NppHandle h);  // Editor/LintCommands.mm
+// Editor/*, ADIFLint.mm (adifhost::apply and applyEdits):
+void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser = false);
+void noteEdit(const SCNotification *n);  // ADIFLint.mm
+const adif::LintResult &lintNow(NppHandle h);  // Editor/*, ADIFLint.mm (adifhost::lintNow)
+const adif::LintResult &freshLint(NppHandle h);  // Editor/RecordPanelGlue.mm, ADIFLint.mm (and adifhost::lint)
+// Editor/LintCommands.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm (and adifhost::validate, apply, recheck):
 const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics = true);
 // ADIFLint.mm:
 void styleIndicators(NppHandle h);
@@ -262,7 +215,7 @@ void schedule(double seconds);
 void onDwellStart(intptr_t pos);
 void onDwellEnd();
 
-// ── Editor/LintCommands.mm: the menu's commands (ADIFLint.mm; cmdFixLengths also Foundation/PluginHost.mm) ──
+// ── Editor/LintCommands.mm: the menu's commands (ADIFLint.mm; cmdFixLengths also adifhost::fixLengths) ──
 
 void cmdFixLengths();
 void cmdNextProblem();
@@ -287,9 +240,7 @@ void cmdRecordPanel();        // Settings/SettingsWindow.mm, ADIFLint.mm
 
 // ── Panels/Qso/NewQso.mm ──
 
-std::string utcNow(const char *format);  // Editor/RecordPanelGlue.mm, Foundation/PluginHost.mm
-std::string documentName();  // Foundation/PluginHost.mm, Tools/EnrichLog.mm, ADIFLint.mm
-bool qsoVisible();  // Foundation/PluginHost.mm, Panels/Qso/QsoLookup.mm, ADIFLint.mm
+bool qsoVisible();  // Panels/Qso/QsoLookup.mm, ADIFLint.mm (and adifhost::newQsoShown)
 // The last check of New QSO's values, for Operating Aids: whether it is a duplicate, what is missing.
 // Panels/Aids/AidsPanel.mm.
 struct QsoState {
@@ -297,19 +248,22 @@ struct QsoState {
     std::vector<std::string> missing;
 };
 extern QsoState gQsoState;
-void scheduleQsoCheck();  // Foundation/PluginHost.mm, Panels/Qso/QsoLookup.mm, ADIFLint.mm
+void scheduleQsoCheck();  // Panels/Qso/QsoLookup.mm, ADIFLint.mm
 // keepStation false: the station changed, so station fields come from it, not the window.
-void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation = true);  // Foundation/PluginHost.mm
+void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation = true);
 void followRadio();  // ADIFLint.mm
 void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);  // ADIFLint.mm
-void refreshQsoTarget();  // Foundation/PluginHost.mm, ADIFLint.mm
-void cmdNewQso();  // Foundation/PluginHost.mm, ADIFLint.mm
+void refreshQsoTarget();  // ADIFLint.mm
+void cmdNewQso();  // ADIFLint.mm (and adifhost::openNewQso)
+void toggleNewQso();    // ADIFLint.mm (adifhost::toggleNewQso)
+void stationChanged();  // ADIFLint.mm (adifhost::stationChanged)
 
 // ── Panels/Qso/QsoLookup.mm ──
 
 std::string qsoValue(const char *name);  // Panels/Aids/*
 void updateQsoDetails();  // PanelTable.mm, Panels/Qso/NewQso.mm
-void runLookup();  // Panels/Qso/NewQso.mm, ADIFLint.mm
+void runLookup();  // Panels/Qso/NewQso.mm
+void refreshLookupAccounts(bool startWithDefault);  // Panels/Qso/NewQso.mm, Settings/SettingsWindow.mm
 
 // ── Panels/Aids ──
 
@@ -324,8 +278,8 @@ void cmdEnrich();  // ADIFLint.mm
 
 // ── Settings/SettingsWindow.mm ──
 
-NSWindow *settingsWindow();  // Foundation/PluginHost.mm
-void openSettings(NSInteger source);  // Foundation/PluginHost.mm, Panels/Qso/NewQso.mm, Tools/EnrichLog.mm, ADIFLint.mm
+NSWindow *settingsWindow();  // ADIFLint.mm (adifhost::openAccount, openProfiles)
+void openSettings(NSInteger source);  // ADIFLint.mm (and adifhost::openSettings)
 void refreshSettingsOptions();  // ADIFLint.mm
 
 }  // namespace pluginstate

@@ -36,7 +36,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <ctime>
 #include <map>
 #include <set>
 #include <string>
@@ -47,21 +46,6 @@
 namespace pluginstate {
 
 // ── New QSO ─────────────────────────────────────────────────────────────────
-
-std::string utcNow(const char *format) {
-    std::time_t now = std::time(nullptr);
-    std::tm utc{};
-    gmtime_r(&now, &utc);
-    char buf[32];
-    std::strftime(buf, sizeof buf, format, &utc);
-    return buf;
-}
-
-std::string documentName() {
-    std::string path = currentPath();
-    size_t slash = path.find_last_of('/');
-    return path.empty() ? adif::i18n::tr("an untitled document") : path.substr(slash == std::string::npos ? 0 : slash + 1);
-}
 
 static bool isBlank(std::string_view text) {
     for (char c : text)
@@ -92,7 +76,7 @@ static QsoCheck checkQso(NppHandle h) {
     std::string fromFreq = adif::bandForFrequency(freq);
     if (!fromFreq.empty() && !adif::equalsNoCase(band, fromFreq)) [g.qso setValue:fromFreq forField:"BAND"];
     std::string mode = [g.qso valueForField:"MODE"];
-    const adif::LintResult &doc = freshLint(h);
+    const adif::LintResult &doc = adifhost::lint(h);
     if (!adif::equalsNoCase(mode, g.qsoMode)) {
         auto lookup = [&](std::string_view k) { return k == "MODE" ? mode : std::string(); };
         [g.qso setChoices:adif::valueChoicesWith(doc.model, "SUBMODE", lookup) forField:"SUBMODE"];
@@ -128,7 +112,7 @@ static QsoCheck checkQso(NppHandle h) {
     }
 
     // Lint the record after this log's header, so USERDEF fields are known.
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     std::string header;
     if (!doc.model.groups.empty() && doc.model.groups.front().header && doc.model.groups.front().markerE != adif::kNoPos)
         header = std::string(text.substr(0, doc.model.groups.front().markerE)) + "\n";
@@ -140,12 +124,12 @@ static QsoCheck checkQso(NppHandle h) {
     std::vector<std::string> drops = adif::contestDrops(contestNow, c.fields);
     for (auto &f : lintFields)
         if (std::find(drops.begin(), drops.end(), f.first) != drops.end()) f.second.clear();
-    adif::BuiltRecord br = adif::buildRecord(lintFields, adif::Layout::RecordPerLine, "\n", lengthUnit(), docUtf8(h));
+    adif::BuiltRecord br = adif::buildRecord(lintFields, adif::Layout::RecordPerLine, "\n", adifhost::lengthUnit(), adifhost::utf8(h));
     adif::LintOptions opt;
-    opt.lengthUnit = lengthUnit();
-    opt.utf8 = docUtf8(h);
+    opt.lengthUnit = adifhost::lengthUnit();
+    opt.utf8 = adifhost::utf8(h);
     opt.today = adifhost::utcNow("%Y%m%d");
-    opt.fileVersion = g.fileVersion;
+    opt.fileVersion = adifhost::fileVersion();
     adif::LintResult r = adif::lint(header + br.text, opt);
     std::vector<std::string> recordProblems;
     for (const adif::Diagnostic &d : r.diagnostics) {
@@ -222,11 +206,11 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
     adif::FieldList fields = shown;
     for (const auto &f : station::stationFields()) fields.push_back(f);
     try {
-        NppHandle h = currentScintilla();
+        NppHandle h = adifhost::scintilla();
         std::vector<std::string> names;
         for (const auto &f : shown) names.push_back(f.first);
-        if (g.qsoCarryHidden)
-            for (auto &f : adif::hiddenStationFields(docText(h), freshLint(h).model, names)) fields.push_back(std::move(f));
+        if (adifhost::options().qsoCarryHidden)
+            for (auto &f : adif::hiddenStationFields(adifhost::text(h), adifhost::lint(h).model, names)) fields.push_back(std::move(f));
     } catch (...) {
     }
     logspot::Ready r = logspot::ready(fields, runningcontest::setup().preset != adif::ContestPreset::None);
@@ -260,7 +244,7 @@ void scheduleQsoCheck() {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (mine != g.qsoToken || !qsoVisible()) return;
         try {
-            showQsoCheck(checkQso(currentScintilla()));
+            showQsoCheck(checkQso(adifhost::scintilla()));
         } catch (...) {
         }
     });
@@ -269,8 +253,8 @@ void scheduleQsoCheck() {
 static void logQso() {
     ++g.qsoToken;  // a check scheduled before the click must not overwrite this result
     try {
-        NppHandle h = currentScintilla();
-        if (sci(h, SCI_GETREADONLY)) {
+        NppHandle h = adifhost::scintilla();
+        if (adifhost::sci(h, SCI_GETREADONLY)) {
             [g.qso setSummary:"This document is read-only." severity:2];
             NSBeep();
             return;
@@ -282,9 +266,9 @@ static void logQso() {
             NSBeep();
             return;
         }
-        std::string_view text = docText(h);
+        std::string_view text = adifhost::text(h);
         bool blank = isBlank(text);
-        adif::LintResult r = lintNow(h);  // a copy: the edit below changes the document
+        adif::LintResult r = adifhost::lintNow(h);  // a copy: the edit below changes the document
         if (!blank && r.model.fields.empty() && r.model.groups.empty()) {
             [g.qso setSummary:"This document is not an ADIF log. Open an .adi file, or start a new empty document." severity:2];
             NSBeep();
@@ -300,7 +284,7 @@ static void logQso() {
         std::vector<std::string> shown;
         for (const auto &f : c.fields) shown.push_back(f.first);
         adif::FieldList hidden;
-        if (g.qsoCarryHidden) hidden = adif::hiddenStationFields(text, r.model, shown);
+        if (adifhost::options().qsoCarryHidden) hidden = adif::hiddenStationFields(text, r.model, shown);
         // The station profile and activation win over the last record, for the fields not shown.
         for (const auto &f : station::stationFields())
             if (std::find(shown.begin(), shown.end(), f.first) == shown.end()) hidden = adif::overlay(hidden, {f});
@@ -316,22 +300,20 @@ static void logQso() {
                            c.fields.end());
             c.fields = adif::overlay(c.fields, extra);  // the contest's own values win over carried ones
         }
-        std::string eol = eolString(h);
-        adif::BuiltRecord br = adif::buildRecord(c.fields, adif::recordLayout(text, r.model), eol, lengthUnit(), docUtf8(h));
+        std::string eol = adifhost::eol(h);
+        adif::BuiltRecord br = adif::buildRecord(c.fields, adif::recordLayout(text, r.model), eol, adifhost::lengthUnit(), adifhost::utf8(h));
         adif::TextEdit edit;
         size_t start = 0;
         if (blank) {
-            std::string headerText = adif::newLogHeader(ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"), eol);
+            std::string headerText = adif::newLogHeader(ADIFLINT_VERSION, adifhost::utcNow("%Y%m%d %H%M%S"), eol);
             edit = {0, text.size(), headerText + br.text};
             start = headerText.size();
         } else {
             edit = adif::appendRecord(text, r.model, br.text, eol, &start);
         }
-        applyEdits(h, {edit});
-        g.manualBuffers.insert(currentBuffer());
-        const adif::LintResult &after = validateNow(h, g.autoValidate);
-        sci(h, SCI_GOTOPOS, start);
-        sci(h, SCI_SCROLLCARET);
+        const adif::LintResult &after = adifhost::apply(h, {edit});
+        adifhost::sci(h, SCI_GOTOPOS, start);
+        adifhost::sci(h, SCI_SCROLLCARET);
 
         std::string call, mode;
         for (const auto &f : c.fields) {
@@ -380,14 +362,15 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r);
 // (Re)build the New QSO rows from the field list (or the log's own fields).
 // With keepValues, what the user has typed into fields that remain is kept.
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation) {
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     std::map<std::string, std::string> typed;
     if (keepValues && g.qso)
         for (const auto &v : [g.qso values])
             if (!v.second.empty() && (keepStation || !adif::isStationField(v.first))) typed[v.first] = v.second;
-    g.qsoFields = g.qsoFieldList.empty()
-                      ? adif::newQsoTemplate(text, r.model, utcNow("%Y%m%d"), utcNow("%H%M%S"))
-                      : adif::newQsoTemplateFor(text, r.model, utcNow("%Y%m%d"), utcNow("%H%M%S"), g.qsoFieldList);
+    g.qsoFields = adifhost::options().qsoFieldList.empty()
+                      ? adif::newQsoTemplate(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"))
+                      : adif::newQsoTemplateFor(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"),
+                                                adifhost::options().qsoFieldList);
     for (adif::QsoField &q : g.qsoFields) {
         auto it = typed.find(q.name);
         if (it != typed.end() && q.name != "QSO_DATE" && q.name != "TIME_ON") q.value = it->second;
@@ -401,7 +384,7 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
         auto row = std::find_if(g.qsoFields.begin(), g.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; });
         if (row != g.qsoFields.end()) {
             if (row->value.empty()) row->value = value;
-        } else if (g.qsoFieldList.empty()) {
+        } else if (adifhost::options().qsoFieldList.empty()) {
             g.qsoFields.push_back(adif::QsoField{name, value, true});
         }
     }
@@ -433,7 +416,7 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
 
 // Give the New QSO window one row per g.qsoFields entry.
 static void showQsoRows(NppHandle h, const adif::LintResult &r) {
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     std::string mode;
     for (const adif::QsoField &q : g.qsoFields)
         if (q.name == "MODE") mode = q.value;
@@ -467,7 +450,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             runLookup();
         };
         g.qso.onEditLookupSettings = ^(NSInteger source) {
-            openSettings(source == 2 ? ADIFSourceQRZ : source == 3 ? ADIFSourceHamQTH : source == 1 ? -3 : -1);
+            adifhost::openSettings(source == 2 ? ADIFSourceQRZ : source == 3 ? ADIFSourceHamQTH : source == 1 ? -3 : -1);
         };
         {
             std::string s = adifhost::setting("qsoLookup");
@@ -521,7 +504,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     for (const auto &f : mine)
         if (std::find(shown.begin(), shown.end(), f.first) == shown.end())
             fromStation += (fromStation.empty() ? "" : ", ") + f.first + " " + f.second;
-    if (g.qsoCarryHidden)
+    if (adifhost::options().qsoCarryHidden)
         for (const auto &f : adif::hiddenStationFields(text, r.model, shown))
             if (std::none_of(mine.begin(), mine.end(), [&](const auto &m) { return m.first == f.first; }))
                 note += (note.empty() ? "" : ", ") + f.first + " " + f.second;
@@ -539,7 +522,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
                 if (q.name == name && !q.value.empty()) return q.value;
             for (const auto &f : mine)
                 if (f.first == name && !f.second.empty()) return f.second;
-            if (g.qsoCarryHidden)
+            if (adifhost::options().qsoCarryHidden)
                 for (const auto &f : carried)
                     if (f.first == name && !f.second.empty()) return f.second;
             return "";
@@ -566,17 +549,17 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
 
 static void openQsoFields() {
     try {
-        NppHandle h = currentScintilla();
-        const adif::LintResult &r = freshLint(h);
+        NppHandle h = adifhost::scintilla();
+        const adif::LintResult &r = adifhost::lint(h);
         if (!g.qsoFieldsPanel) {
             g.qsoFieldsPanel = [[ADIFQsoFieldsWindow alloc] init];
             g.qsoFieldsPanel.onSave = ^(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden) {
-                g.qsoFieldList = automatic ? std::vector<std::string>() : fields;
-                g.qsoCarryHidden = carryHidden;
-                saveSettings();
+                adifhost::options().qsoFieldList = automatic ? std::vector<std::string>() : fields;
+                adifhost::options().qsoCarryHidden = carryHidden;
+                adifhost::saveSettings();
                 try {
-                    NppHandle hh = currentScintilla();
-                    loadQsoRows(hh, freshLint(hh), true);
+                    NppHandle hh = adifhost::scintilla();
+                    loadQsoRows(hh, adifhost::lint(hh), true);
                     scheduleQsoCheck();
                 } catch (...) {
                 }
@@ -593,7 +576,7 @@ static void openQsoFields() {
         };
         for (const std::string &n : adif::fieldNameChoices(r.model, false)) addChoice(n);
         for (const std::string &n : current) addChoice(n);  // e.g. a field already in the list
-        [g.qsoFieldsPanel showFields:current carryHidden:g.qsoCarryHidden choices:choices];
+        [g.qsoFieldsPanel showFields:current carryHidden:adifhost::options().qsoCarryHidden choices:choices];
     } catch (...) {
     }
 }
@@ -641,7 +624,7 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
     try {
         if (!qsoVisible()) cmdNewQso();
         if (!qsoVisible()) return;
-        NppHandle h = currentScintilla();
+        NppHandle h = adifhost::scintilla();
         bool program = std::any_of(fields.begin(), fields.end(), [](const auto &f) { return f.first == "SIG"; });  // not a plain DX spot
         if (program && !qsoHasField("SIG_INFO") && !qsoHasField("POTA_REF") && !qsoHasField("WWFF_REF")) {
             std::map<std::string, std::string> typed;
@@ -650,7 +633,7 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
                 if (!qsoHasField(name)) g.qsoFields.push_back({name, "", false});
             for (adif::QsoField &q : g.qsoFields)
                 if (typed.count(q.name)) q.value = typed[q.name];
-            showQsoRows(h, freshLint(h));
+            showQsoRows(h, adifhost::lint(h));
         }
         bool mode = false, submode = false;
         for (const auto &f : fields) {
@@ -670,14 +653,15 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
 // "Logging to: log.adi  ·  US-7929 today: 8 of 10".
 void refreshQsoTarget() {
     if (!g.qso) return;
-    std::string line = documentName();
+    std::string line = adifhost::documentName();
     try {
-        NppHandle h = currentScintilla();
-        std::string progress = station::activationProgress(docText(h), freshLint(h).model);
+        NppHandle h = adifhost::scintilla();
+        std::string progress = station::activationProgress(adifhost::text(h), adifhost::lint(h).model);
         if (!progress.empty()) line += "  ·  " + progress;
         adif::ContestSetup cs = runningcontest::setup();
         if (adif::contestSerial(cs))
-            line += "  ·  " + runningcontest::label() + ": STX " + std::to_string(adif::nextSerial(docText(h), freshLint(h).model, adif::contestIdFor(cs))) + " next";
+            line += "  ·  " + runningcontest::label() + ": STX " +
+                    std::to_string(adif::nextSerial(adifhost::text(h), adifhost::lint(h).model, adif::contestIdFor(cs))) + " next";
         else if (cs.preset != adif::ContestPreset::None)
             line += "  ·  " + runningcontest::label();
     } catch (...) {
@@ -689,15 +673,15 @@ void refreshQsoTarget() {
 
 void cmdNewQso() {
     try {
-        NppHandle h = currentScintilla();
-        std::string_view text = docText(h);
-        const adif::LintResult &r = lintNow(h);
+        NppHandle h = adifhost::scintilla();
+        std::string_view text = adifhost::text(h);
+        const adif::LintResult &r = adifhost::lintNow(h);
         if (!isBlank(text) && r.model.fields.empty() && r.model.groups.empty()) {
-            showTip(h, sci(h, SCI_GETCURRENTPOS),
+            adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS),
                     tr("ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document."));
             return;
         }
-        g.manualBuffers.insert(currentBuffer());
+        adifhost::treatAsAdif();
         loadQsoRows(h, r, false);
         currentqso::setFields([g.qso values]);
         refreshQsoTarget();
@@ -706,6 +690,23 @@ void cmdNewQso() {
         [g.qso focusField:"CALL"];
         scheduleQsoCheck();
         ADIFPanelShownChanged();
+    } catch (...) {
+    }
+}
+
+void toggleNewQso() {
+    if (!qsoVisible()) return cmdNewQso();
+    [g.qso.window performClose:nil];  // docked: its frame closes
+    ADIFPanelShownChanged();
+}
+
+void stationChanged() {
+    if (!qsoVisible()) return;
+    try {
+        NppHandle h = adifhost::scintilla();
+        loadQsoRows(h, adifhost::lint(h), true, false);
+        refreshQsoTarget();
+        scheduleQsoCheck();
     } catch (...) {
     }
 }

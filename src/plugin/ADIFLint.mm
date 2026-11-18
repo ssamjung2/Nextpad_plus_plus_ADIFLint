@@ -63,6 +63,7 @@
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/PluginHostInternal.h"
 #import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Services/Radio.h"
@@ -96,13 +97,11 @@
 static const char kPluginName[] = "ADIF Lint";
 static const char kProjectUrl[] = "https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint";
 
-NppData nppData;
-
 using namespace pluginstate;
 
 namespace pluginstate {
 
-FuncItem funcItem[kCmdCount];
+static FuncItem funcItem[kCmdCount];
 static std::string gMenuNames[kCmdCount];    // as the host shows them
 static const char *gMenuEnglish[kCmdCount];  // the same in English, the tables' keys
 
@@ -123,33 +122,36 @@ static std::string menuName(const char *english) { return menuNameText(adif::i18
 static const int kDwellMs = 500;
 
 PluginState g;
+static std::string gPendingOpen;  // a file asked to open; New QSO opens on it when it becomes active
+
+void setCheck(int item, bool on) { adifhost::app(NPPM_SETMENUITEMCHECK, (uintptr_t)funcItem[item]._cmdID, on); }
 
 static void cmdSettings() { openSettings(-1); }
 
 // ── Commands: settings and about ────────────────────────────────────────────
 
 void setCheckAdx(bool on) {
-    g.checkAdx = on;
-    saveSettings();
+    adifhost::options().checkAdx = on;
+    adifhost::saveSettings();
     schedule(0.05);
     refreshSettingsOptions();
 }
 
 void setCheckLogOnOpen(bool on) {
-    g.checkLogOnOpen = on;
-    saveSettings();
+    adifhost::options().checkLogOnOpen = on;
+    adifhost::saveSettings();
     refreshSettingsOptions();
 }
 
 void setAutoValidate(bool on) {
-    g.autoValidate = on;
+    adifhost::options().autoValidate = on;
     setCheck(kCmdAutoValidate, on);
-    saveSettings();
+    adifhost::saveSettings();
     schedule(0.05);
     refreshSettingsOptions();
 }
 
-static void cmdToggleAutoValidate() { setAutoValidate(!g.autoValidate); }
+static void cmdToggleAutoValidate() { setAutoValidate(!adifhost::options().autoValidate); }
 
 static std::string menuSectionName(NSString *identifier) {
     if ([identifier isEqualToString:@"org.nextpad.adiflint.section.operating"]) return menuNameText(tr("Logging & Operating"));
@@ -348,7 +350,7 @@ static void cmdOpenLog() {
 
 static void cmdSaveLogAs() {
     std::string file;
-    std::string now = currentPath();
+    std::string now = adifhost::path();
     if (const char *test = getenv("ADIFLINT_TEST_SAVE_LOG")) file = test;
     else {
         NSSavePanel *p = [NSSavePanel savePanel];
@@ -360,7 +362,7 @@ static void cmdSaveLogAs() {
         if ([p runModal] != NSModalResponseOK || !p.URL) return;
         file = ADIFStd(p.URL.path);
     }
-    if (!file.empty() && !app(NPPM_SAVECURRENTFILEAS, 0, (intptr_t)file.c_str()) && !getenv("ADIFLINT_TEST_SAVE_LOG")) {
+    if (!file.empty() && !adifhost::app(NPPM_SAVECURRENTFILEAS, 0, (intptr_t)file.c_str()) && !getenv("ADIFLINT_TEST_SAVE_LOG")) {
         NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = T(@"Nextpad++ didn't save the log there.");
         alert.informativeText = T(@"Use File, Save As in Nextpad++ instead.");
@@ -372,27 +374,6 @@ static void cmdSaveLogAs() {
 static void cmdToggleOffline() { ADIFSetOffline(!ADIFOffline()); }
 
 // Settings → Map Detail: the regions to choose from, and the ones downloaded.
-// Look up's callbooks in the order of Accounts, with the default marked: the first callbook account that is on, which
-// Look up starts with (dragging another above it in Settings changes it).
-void refreshLookupAccounts(bool startWithDefault) {
-    if (!g.qso) return;
-    NSMutableArray<NSNumber *> *order = [NSMutableArray array];
-    for (const ADIFAccountRef &a : ADIFAccounts())
-        if (a.label.empty() && (a.source == ADIFSourceQRZ || a.source == ADIFSourceHamQTH))
-            [order addObject:@(a.source == ADIFSourceQRZ ? 2 : 3)];
-    for (NSNumber *tag in @[ @2, @3 ])
-        if (![order containsObject:tag]) [order addObject:tag];
-    int source = ADIFLookupDefault();
-    NSInteger tag = source == ADIFSourceQRZ ? 2 : source == ADIFSourceHamQTH ? 3 : -1;
-    [g.qso setLookupOrder:order default:tag];
-    if (startWithDefault && tag > 0 && g.qso.lookupSource != tag) {
-        g.qso.lookupSource = tag;
-        adifhost::setSetting("qsoLookup", tag == 2 ? "qrz" : "hamqth");
-        g.lookup.call.clear();
-        runLookup();
-    }
-}
-
 void refreshMapDetail() {
     if (!g.settings) return;
     std::array<double, 4> box{};
@@ -427,12 +408,12 @@ static void offlineChanged() {
 }
 
 void setColour(bool on) {
-    g.colour = on;
-    saveSettings();
+    adifhost::options().colour = on;
+    adifhost::saveSettings();
     try {
-        NppHandle h = currentScintilla();
-        if (!g.colour) clearColours(h);
-        else if (isAdifBuffer(currentBuffer())) {
+        NppHandle h = adifhost::scintilla();
+        if (!adifhost::options().colour) clearColours(h);
+        else if (isAdifBuffer(adifhost::buffer())) {
             freshLint(h);
             styleIndicators(h);
             paintColours(h);
@@ -442,18 +423,18 @@ void setColour(bool on) {
 }
 
 void setAutocomplete(bool on) {
-    g.autocomplete = on;
-    saveSettings();
+    adifhost::options().autocomplete = on;
+    adifhost::saveSettings();
     endList();
     g.pending.active = false;
 }
 
 void setCountCharacters(bool on) {
-    g.countCharacters = on;
-    saveSettings();
-    if (isAdifBuffer(currentBuffer())) {
+    adifhost::options().countCharacters = on;
+    adifhost::saveSettings();
+    if (isAdifBuffer(adifhost::buffer())) {
         try {
-            validateNow(currentScintilla(), true);
+            validateNow(adifhost::scintilla(), true);
         } catch (...) {
         }
     }
@@ -558,6 +539,68 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
     logtools::openOrganize(seeded, seedKeys, seedFields);
 }
 
+// What PluginHost.h's calls reach in the editor, Settings and New QSO: their owners' own functions.
+const adif::LintResult &lint(NppHandle h) { return freshLint(h); }
+const adif::LintResult &lintNow(NppHandle h) { return pluginstate::lintNow(h); }
+void chooseAdifVersion(const std::string &choice) {
+    if (choice == setting("adifVersion")) return;
+    setSetting("adifVersion", choice);
+    applySpecVersion();
+    g.lastLength = -1;  // checked against another version: check again
+    [g.settings setAdifVersion:ADIFString(choice)];
+    if (isAdifBuffer(buffer()) || isAdxBuffer(buffer())) {
+        try {
+            validateNow(scintilla(), true);
+        } catch (...) {
+        }
+    }
+}
+void specTablesChanged() {
+    applySpecVersion();
+    g.lastLength = -1;  // checked against the tables as they are now
+    [g.settings refreshAdifVersions];
+    if (isAdifBuffer(buffer()) || isAdxBuffer(buffer())) {
+        try {
+            validateNow(scintilla(), true);
+        } catch (...) {
+        }
+    }
+}
+void validate(NppHandle h) {
+    g.manualBuffers.insert(buffer());
+    validateNow(h, options().autoValidate);
+}
+void treatAsAdif() { g.manualBuffers.insert(buffer()); }
+const adif::LintResult &apply(NppHandle h, const std::vector<adif::TextEdit> &edits) {
+    pluginstate::applyEdits(h, edits);
+    g.manualBuffers.insert(buffer());
+    return validateNow(h, options().autoValidate);
+}
+void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits) { pluginstate::applyEdits(h, edits); }
+void recheck(NppHandle h) { validateNow(h, options().autoValidate); }
+void fixLengths() { cmdFixLengths(); }
+void openSettings(long source) { ::openSettings((NSInteger)source); }
+void openAccount(const std::string &integration) {
+    [settingsWindow() makeKeyAndOrderFront:nil];
+    [g.settings showIntegration:ADIFString(integration)];
+}
+void openProfiles(const std::string &profile, bool facts) {
+    [settingsWindow() makeKeyAndOrderFront:nil];
+    [g.settings showProfile:ADIFString(profile) facts:facts];
+}
+
+bool openFile(const std::string &file, bool newQso) {
+    if (newQso) gPendingOpen = file;
+    if (app(NPPM_DOOPEN, 0, (intptr_t)file.c_str())) return true;
+    gPendingOpen.clear();
+    return false;
+}
+
+void openNewQso() { cmdNewQso(); }
+bool newQsoShown() { return qsoVisible(); }
+void toggleNewQso() { pluginstate::toggleNewQso(); }
+void stationChanged() { pluginstate::stationChanged(); }
+
 }  // namespace adifhost
 
 // ── Plugin exports ──────────────────────────────────────────────────────────
@@ -575,7 +618,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     nppData = data;
     routeContentEvents();
     std::memset(funcItem, 0, sizeof funcItem);
-    loadSettings();
+    adifhost::loadSettings();
     ADIFLoadLanguage();
     setItem(kCmdNewQso, "New QSO...", cmdNewQso);
     setItem(kCmdSpots, "Spots & Hunting...", activationsspots::open);
@@ -608,8 +651,8 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdMonitor, "Sync Activity...", syncactivity::cmdMonitor);
     setItem(kSepPreferences, "", nullptr);
     setItem(kCmdSettings, "Settings...", cmdSettings);
-    setItem(kCmdRecordPanel, "Record Panel", cmdRecordPanel, g.panelWanted);
-    setItem(kCmdAutoValidate, "Check ADI Files While Typing", cmdToggleAutoValidate, g.autoValidate);
+    setItem(kCmdRecordPanel, "Record Panel", cmdRecordPanel, adifhost::options().panelWanted);
+    setItem(kCmdAutoValidate, "Check ADI Files While Typing", cmdToggleAutoValidate, adifhost::options().autoValidate);
     setItem(kCmdOffline, "Offline Mode", cmdToggleOffline, ADIFOffline());
     setItem(kCmdNight, "Night Mode", cmdToggleNight, ADIFNightMode());
     setItem(kSepHelp, "", nullptr);
@@ -634,10 +677,10 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
         switch (n->nmhdr.code) {
             case NPPN_READY: {
                 int start = 0;
-                if (app(NPPM_ALLOCATEINDICATOR, kIndCount, (intptr_t)&start)) g.indicatorBase = start;
-                loadSettings();  // in case the config dir was not ready during setInfo
-                setCheck(kCmdAutoValidate, g.autoValidate);
-                setCheck(kCmdRecordPanel, g.panelWanted);
+                if (adifhost::app(NPPM_ALLOCATEINDICATOR, kIndCount, (intptr_t)&start)) g.indicatorBase = start;
+                adifhost::loadSettings();  // in case the config dir was not ready during setInfo
+                setCheck(kCmdAutoValidate, adifhost::options().autoValidate);
+                setCheck(kCmdRecordPanel, adifhost::options().panelWanted);
                 setCheck(kCmdOffline, ADIFOffline());
                 setCheck(kCmdNight, ADIFNightMode());
                 installPluginMenuStructure();
@@ -671,16 +714,16 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     nightObserver = ui::observe(ADIFNightModeChangedNotification, nil, nil,
                                                 ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) {
-                    sci(h, SCI_SETMOUSEDWELLTIME, kDwellMs);
+                    adifhost::sci(h, SCI_SETMOUSEDWELLTIME, kDwellMs);
                     styleIndicators(h);
                 }
-                g.ready = true;
+                adifhost::setReady(true);
                 logsfolder::setIndexListener(^{
                     if (qsoVisible()) scheduleQsoCheck();
                 });
                 activationsspots::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
                 map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
-                if (g.panelWanted) showPanel(true);
+                if (adifhost::options().panelWanted) showPanel(true);
                 schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ capture::startIfWanted(); });
                 ui::observeOnMain(ADIFRadioChangedNotification, nil, nil, ^(NSNotification *) { followRadio(); });
@@ -692,8 +735,8 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 ADIFNightStart();
                 // First run: a welcome in Settings, asking for the station (never during the tests'
                 // offline runs unless they ask for it).
-                if (g.firstRun && (!ADIFLookupFakeMode() || getenv("ADIFLINT_TEST_WELCOME"))) {
-                    g.firstRun = false;
+                if (adifhost::options().firstRun && (!ADIFLookupFakeMode() || getenv("ADIFLINT_TEST_WELCOME"))) {
+                    adifhost::options().firstRun = false;
                     adifhost::setSetting("firstRunDone", "1");
                     dispatch_async(dispatch_get_main_queue(), ^{
                         openSettings(-1);
@@ -704,18 +747,18 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
             }
             case NPPN_TBMODIFICATION:
                 // Toolbar buttons: <hint>.png and <hint>_dark.png in the plugin folder.
-                app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdNewQso]._cmdID, (intptr_t) "toolbar-newqso.png");
-                app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdLogTable]._cmdID, (intptr_t) "toolbar-table.png");
-                app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdCheckLog]._cmdID, (intptr_t) "toolbar-check.png");
-                app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdSpots]._cmdID, (intptr_t) "toolbar-spots.png");
+                adifhost::app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdNewQso]._cmdID, (intptr_t) "toolbar-newqso.png");
+                adifhost::app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdLogTable]._cmdID, (intptr_t) "toolbar-table.png");
+                adifhost::app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdCheckLog]._cmdID, (intptr_t) "toolbar-check.png");
+                adifhost::app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdSpots]._cmdID, (intptr_t) "toolbar-spots.png");
                 break;
             case NPPN_SHUTDOWN:
-                g.ready = false;
+                adifhost::setReady(false);
                 capture::shutdown();
                 syncengine::shutdown();
                 radio::shutdown();
                 localdb::shutdown();
-                if (g.panelHandle) app(NPPM_DMM_UNREGISTERPANEL, (uintptr_t)g.panelHandle);
+                if (g.panelHandle) adifhost::app(NPPM_DMM_UNREGISTERPANEL, (uintptr_t)g.panelHandle);
                 g.panelHandle = 0;
                 break;
             case NPPN_BUFFERACTIVATED:
@@ -728,11 +771,11 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     scheduleQsoCheck();
                 }
                 // A file opened for an activation: New QSO opens on it.
-                if (!g.pendingOpen.empty() && currentPath() == g.pendingOpen) {
-                    g.pendingOpen.clear();
+                if (!gPendingOpen.empty() && adifhost::path() == gPendingOpen) {
+                    gPendingOpen.clear();
                     cmdNewQso();
                 }
-                if (enrichVisible() && !g.enrich.running) [g.enrich.panel setTarget:documentName()];
+                if (enrichVisible() && !g.enrich.running) [g.enrich.panel setTarget:adifhost::documentName()];
                 followDocumentSoon();
                 uploads::documentChanged();
                 imports::documentChanged();
@@ -740,8 +783,8 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 awards::documentChanged();
                 capture::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.
-                if (n->nmhdr.code == NPPN_BUFFERACTIVATED && g.openedBuffers.insert(currentBuffer()).second && g.ready && g.checkLogOnOpen &&
-                    isAdiPath(currentPath()))
+                if (n->nmhdr.code == NPPN_BUFFERACTIVATED && g.openedBuffers.insert(adifhost::buffer()).second && adifhost::ready() &&
+                    adifhost::options().checkLogOnOpen && adifhost::isAdiPath(adifhost::path()))
                     checklog::cmdCheckLog();
                 break;
             case NPPN_FILECLOSED:  // the buffer's id may be reused by a later file, which must count as opened again
@@ -751,14 +794,14 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) styleIndicators(h);
                 break;
             case SCN_MODIFIED:
-                if (g.ready && (n->modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) {
-                    ++g.editCount;
+                if (adifhost::ready() && (n->modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) {
+                    adifhost::countEdit();
                     noteEdit(n);
                     schedule(0.4);
                 }
                 break;
             case SCN_UPDATEUI:
-                if (!g.ready) break;
+                if (!adifhost::ready()) break;
                 if (n->updated & SC_UPDATE_V_SCROLL) schedulePaint();
                 if (n->updated & SC_UPDATE_SELECTION) {
                     schedulePanelRefresh();
@@ -766,7 +809,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 }
                 break;
             case SCN_CHARADDED:
-                if (g.ready) onCharAdded(n->ch);
+                if (adifhost::ready()) onCharAdded(n->ch);
                 break;
             case SCN_AUTOCSELECTION:
                 onListSelection(n->text, n->position);

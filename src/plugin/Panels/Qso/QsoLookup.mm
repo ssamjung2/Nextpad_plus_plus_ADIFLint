@@ -55,8 +55,8 @@ static std::string myGrid() {
     std::string grid = qsoValue("MY_GRIDSQUARE");
     if (!grid.empty()) return grid;
     try {
-        NppHandle h = currentScintilla();
-        for (const auto &f : adif::hiddenStationFields(docText(h), freshLint(h).model, {}))
+        NppHandle h = adifhost::scintilla();
+        for (const auto &f : adif::hiddenStationFields(adifhost::text(h), adifhost::lint(h).model, {}))
             if (f.first == "MY_GRIDSQUARE") return f.second;
     } catch (...) {
     }
@@ -150,15 +150,15 @@ void updateQsoDetails() {
         adif::WorkedIndex worked;
     } log;
     try {
-        NppHandle h = currentScintilla();
-        if (log.buffer != currentBuffer() || log.edit != g.editCount) {
-            const adif::LintResult &r = freshLint(h);
+        NppHandle h = adifhost::scintilla();
+        if (log.buffer != adifhost::buffer() || log.edit != adifhost::editCount()) {
+            const adif::LintResult &r = adifhost::lint(h);
             adif::MapContext context;
             context.countries = &ADIFCountries();
             context.parks = &ADIFPotaParks();
-            log.qsos = adif::mapData(docText(h), r.model, adif::MapFilter(), context).qsos;
+            log.qsos = adif::mapData(adifhost::text(h), r.model, adif::MapFilter(), context).qsos;
             log.worked = adif::workedIndex(log.qsos, &ADIFCountries());
-            log.buffer = currentBuffer(), log.edit = g.editCount;
+            log.buffer = adifhost::buffer(), log.edit = adifhost::editCount();
         }
     } catch (...) {
     }
@@ -271,6 +271,27 @@ void scheduleLookup() {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (mine == g.lookup.token) runLookup();
     });
+}
+
+// Look up's callbooks in the order of Accounts, with the default marked: the first callbook account that is on, which
+// Look up starts with (dragging another above it in Settings changes it).
+void refreshLookupAccounts(bool startWithDefault) {
+    if (!g.qso) return;
+    NSMutableArray<NSNumber *> *order = [NSMutableArray array];
+    for (const ADIFAccountRef &a : ADIFAccounts())
+        if (a.label.empty() && (a.source == ADIFSourceQRZ || a.source == ADIFSourceHamQTH))
+            [order addObject:@(a.source == ADIFSourceQRZ ? 2 : 3)];
+    for (NSNumber *tag in @[ @2, @3 ])
+        if (![order containsObject:tag]) [order addObject:tag];
+    int source = ADIFLookupDefault();
+    NSInteger tag = source == ADIFSourceQRZ ? 2 : source == ADIFSourceHamQTH ? 3 : -1;
+    [g.qso setLookupOrder:order default:tag];
+    if (startWithDefault && tag > 0 && g.qso.lookupSource != tag) {
+        g.qso.lookupSource = tag;
+        adifhost::setSetting("qsoLookup", tag == 2 ? "qrz" : "hamqth");
+        g.lookup.call.clear();
+        runLookup();
+    }
 }
 
 }  // namespace pluginstate

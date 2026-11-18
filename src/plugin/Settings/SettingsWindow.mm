@@ -20,10 +20,22 @@
 #import "Foundation/Strings.h"
 #include "adif_lint.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 namespace pluginstate {
+
+static std::string upperAscii(std::string s) {
+    for (char &c : s) c = (char)std::toupper((unsigned char)c);
+    return s;
+}
+
+static std::string trimmed(std::string_view s) {
+    size_t b = s.find_first_not_of(" \t\r\n"), e = s.find_last_not_of(" \t\r\n");
+    return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
+}
 
 // ADIF Lint Settings: made once, for the Map's Settings card, with what they say now.
 void ensureSettings() {
@@ -224,9 +236,12 @@ void openSettings(NSInteger source) {
 }
 
 void refreshSettingsOptions() {
-    [g.settings setEditorValidate:g.autoValidate colour:g.colour autocomplete:g.autocomplete characters:g.countCharacters];
-    [g.settings setAdxCheck:g.checkAdx];
-    [g.settings setCheckLogOnOpen:g.checkLogOnOpen];
+    [g.settings setEditorValidate:adifhost::options().autoValidate
+                           colour:adifhost::options().colour
+                     autocomplete:adifhost::options().autocomplete
+                       characters:adifhost::options().countCharacters];
+    [g.settings setAdxCheck:adifhost::options().checkAdx];
+    [g.settings setCheckLogOnOpen:adifhost::options().checkLogOnOpen];
     [g.settings setRecordPanel:panelVisible()];
 }
 

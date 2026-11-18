@@ -149,9 +149,9 @@ sc::Values scriptValues() {
     std::string_view text;
     try {
         if (g.qso) {
-            NppHandle h = currentScintilla();
-            text = docText(h);
-            if (g.qsoCarryHidden) carried = adif::hiddenStationFields(text, freshLint(h).model, {});
+            NppHandle h = adifhost::scintilla();
+            text = adifhost::text(h);
+            if (adifhost::options().qsoCarryHidden) carried = adif::hiddenStationFields(text, adifhost::lint(h).model, {});
         }
     } catch (...) {
     }
@@ -204,8 +204,8 @@ sc::Values scriptValues() {
         v["CONTEST"] = adif::contestName(cs);
         int serial = 0;
         try {
-            NppHandle h = currentScintilla();
-            if (adif::contestSerial(cs)) serial = adif::nextSerial(docText(h), freshLint(h).model, adif::contestIdFor(cs));
+            NppHandle h = adifhost::scintilla();
+            if (adif::contestSerial(cs)) serial = adif::nextSerial(adifhost::text(h), adifhost::lint(h).model, adif::contestIdFor(cs));
         } catch (...) {
         }
         std::string rest;
@@ -249,7 +249,7 @@ void updateAids(bool pause, bool logged) {
     std::vector<ADIFAidRow> rows;
     std::vector<std::string> scriptIds;
     try {
-        NppHandle h = currentScintilla();
+        NppHandle h = adifhost::scintilla();
         std::string call = qsoValue("CALL");
         for (char &c : call) c = (char)std::toupper((unsigned char)c);
         aidsEarlier(h, call);
@@ -270,11 +270,11 @@ void updateAids(bool pause, bool logged) {
             } else if (*style == adif::styles::OperatingStyle::Portable) {
                 aidsSync(h);
                 aids::PortableState ps;
-                ps.activation = station::activationProgress(docText(h), freshLint(h).model);
+                ps.activation = station::activationProgress(adifhost::text(h), adifhost::lint(h).model);
                 ps.callEntered = !call.empty();
                 ps.duplicate = gQsoState.duplicate;
                 ps.missing = gQsoState.missing;
-                ps.saved = !sci(h, SCI_GETMODIFY);
+                ps.saved = !adifhost::sci(h, SCI_GETMODIFY);
                 ps.offline = ADIFOffline();
                 ps.services = gAids.services;
                 ps.waiting = gAids.waiting;

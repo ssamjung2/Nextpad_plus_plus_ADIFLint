@@ -1,4 +1,5 @@
-// The editor's lint: indicators, the lint cache, colouring, validation and hover.
+// The editor's lint: the buffers it checks and edits as one undo step, indicators, the lint cache, colouring, validation
+// and hover.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -19,19 +20,85 @@
 #include <string_view>
 #include <vector>
 
-NSString *const ADIFDocumentChangedNotification = @"ADIFDocumentChanged";
-NSString *const ADIFDocumentIsAdiKey = @"adi";
-
 namespace pluginstate {
 
 static const intptr_t kAutoValidateMaxBytes = 64 << 20;  // larger files: Validate Now only
+
+// ── The buffers checked, and edits ──────────────────────────────────────────
+
+// ADIF §IV.B: ADX files use .adx. One checked on request is ADX when it reads as XML.
+// ADIF Lint checks ADX files (adif_adx.h); its tools that read and change records
+// work on ADI files, so an ADX buffer is never an ADIF buffer to them.
+bool isAdxBuffer(intptr_t buffer) {
+    std::string path = adifhost::path();
+    size_t dot = path.find_last_of('.');
+    if (dot != std::string::npos && path.find('/', dot) == std::string::npos && adif::equalsNoCase(path.substr(dot + 1), "adx")) return true;
+    return g.manualBuffers.count(buffer) && adif::isAdx(adifhost::text(adifhost::scintilla()));
+}
+
+bool isAdifBuffer(intptr_t buffer) { return (g.manualBuffers.count(buffer) || adifhost::isAdiPath(adifhost::path())) && !isAdxBuffer(buffer); }
+
+std::string severityLabel(adif::Severity s) {
+    switch (s) {
+        case adif::Severity::Error: return tr("Error: ");
+        case adif::Severity::Warning: return tr("Warning: ");
+        case adif::Severity::Info: return tr("Note: ");
+    }
+    return "";
+}
+
+// ADX files are checked, not changed: the tools that change a log work on ADI records.
+bool refuseAdx(NppHandle h) {
+    if (!isAdxBuffer(adifhost::buffer())) return false;
+    adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS),
+            adifhost::wrap(tr("ADIF Lint: this is an ADX file. ADIF Lint checks it, but the tools that change a log work on ADI (.adi) files.")));
+    return true;
+}
+
+// Apply edits (sorted by position, non-overlapping) as one undo step.
+// `byUser`: an edit you made through the plugin (Record Panel, autocomplete), which
+// counts as hand editing for the upload status; other plugin edits mark it themselves.
+void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser) {
+    if (refuseAdx(h)) return;  // the edits come from ADI records
+    g.ownEdit = !byUser;
+    adifhost::sci(h, SCI_BEGINUNDOACTION);
+    for (auto it = edits.rbegin(); it != edits.rend(); ++it) {  // from the end: earlier offsets stay valid
+        adifhost::sci(h, SCI_SETTARGETRANGE, (uintptr_t)it->start, (intptr_t)it->end);
+        adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)it->text.size(), (intptr_t)it->text.data());
+    }
+    adifhost::sci(h, SCI_ENDUNDOACTION);
+    g.ownEdit = false;
+}
+
+// Keep the hand-edit places in step with every change; note the ones you made.
+void noteEdit(const SCNotification *n) {
+    intptr_t p = n->position, len = n->length;
+    bool insert = (n->modificationType & SC_MOD_INSERTTEXT) != 0;
+    for (intptr_t &q : g.touched.pos) {
+        if (insert) {
+            if (q >= p) q += len;
+        } else if (q >= p + len) {
+            q -= len;
+        } else if (q > p) {
+            q = p;
+        }
+    }
+    int mod = n->modificationType;
+    if (g.ownEdit || !(mod & SC_PERFORMED_USER) || (mod & (SC_PERFORMED_UNDO | SC_PERFORMED_REDO))) return;
+    intptr_t b = adifhost::buffer();
+    if (g.touched.buffer != b) {
+        g.touched.pos.clear();
+        g.touched.buffer = b;
+    }
+    if (g.touched.pos.size() < 256) g.touched.pos.push_back(p);
+}
 
 // ── Indicators ──────────────────────────────────────────────────────────────
 
 static int ind(int which) { return g.indicatorBase + which; }
 
 void styleIndicators(NppHandle h) {
-    bool dark = app(NPPM_ISDARKMODEENABLED) != 0;
+    bool dark = adifhost::app(NPPM_ISDARKMODEENABLED) != 0;
     // Scintilla colours are 0xBBGGRR.
     struct { int style; int light; int dark; } spec[kIndCount] = {
         {INDIC_SQUIGGLEPIXMAP, 0x241BE0, 0x6B6BFF},  // error: red
@@ -43,59 +110,59 @@ void styleIndicators(NppHandle h) {
         {INDIC_TEXTFORE, 0x4E8A26, 0x8FD49A},        // text outside fields: green
     };
     for (int i = 0; i < kIndCount; ++i) {
-        sci(h, SCI_INDICSETSTYLE, (uintptr_t)ind(i), spec[i].style);
-        sci(h, SCI_INDICSETFORE, (uintptr_t)ind(i), dark ? spec[i].dark : spec[i].light);
-        sci(h, SCI_INDICSETUNDER, (uintptr_t)ind(i), 0);
+        adifhost::sci(h, SCI_INDICSETSTYLE, (uintptr_t)ind(i), spec[i].style);
+        adifhost::sci(h, SCI_INDICSETFORE, (uintptr_t)ind(i), dark ? spec[i].dark : spec[i].light);
+        adifhost::sci(h, SCI_INDICSETUNDER, (uintptr_t)ind(i), 0);
     }
 }
 
 static void clearIndicatorRange(NppHandle h, int first, int last, intptr_t from, intptr_t to) {
     if (to <= from) return;
-    intptr_t old = sci(h, SCI_GETINDICATORCURRENT);
+    intptr_t old = adifhost::sci(h, SCI_GETINDICATORCURRENT);
     for (int i = first; i <= last; ++i) {
-        sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)ind(i));
-        sci(h, SCI_INDICATORCLEARRANGE, (uintptr_t)from, to - from);
+        adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)ind(i));
+        adifhost::sci(h, SCI_INDICATORCLEARRANGE, (uintptr_t)from, to - from);
     }
-    sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
+    adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
 }
 
-static void clearDiagnosticMarks(NppHandle h) { clearIndicatorRange(h, kIndError, kIndNote, 0, sci(h, SCI_GETLENGTH)); }
-void clearColours(NppHandle h) { clearIndicatorRange(h, kIndName, kIndComment, 0, sci(h, SCI_GETLENGTH)); }
+static void clearDiagnosticMarks(NppHandle h) { clearIndicatorRange(h, kIndError, kIndNote, 0, adifhost::sci(h, SCI_GETLENGTH)); }
+void clearColours(NppHandle h) { clearIndicatorRange(h, kIndName, kIndComment, 0, adifhost::sci(h, SCI_GETLENGTH)); }
 
 static void paintDiagnostics(NppHandle h, const adif::LintResult &r) {
     clearDiagnosticMarks(h);
-    intptr_t old = sci(h, SCI_GETINDICATORCURRENT);
+    intptr_t old = adifhost::sci(h, SCI_GETINDICATORCURRENT);
     int current = -1;
     for (const adif::Diagnostic &d : r.diagnostics) {
         int i = ind(d.severity == adif::Severity::Error ? kIndError : d.severity == adif::Severity::Warning ? kIndWarning : kIndNote);
         if (i != current) {
-            sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)i);
+            adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)i);
             current = i;
         }
-        sci(h, SCI_INDICATORFILLRANGE, (uintptr_t)d.start, (intptr_t)(d.end - d.start));
+        adifhost::sci(h, SCI_INDICATORFILLRANGE, (uintptr_t)d.start, (intptr_t)(d.end - d.start));
     }
-    sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
+    adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
 }
 
 // ── Lint cache ──────────────────────────────────────────────────────────────
 
 static bool lastIsFresh(NppHandle h) {
-    return g.lastBuffer == currentBuffer() && g.lastEdit == g.editCount && g.lastLength == sci(h, SCI_GETLENGTH);
+    return g.lastBuffer == adifhost::buffer() && g.lastEdit == adifhost::editCount() && g.lastLength == adifhost::sci(h, SCI_GETLENGTH);
 }
 
 const adif::LintResult &lintNow(NppHandle h) {
     adif::LintOptions opt;
-    opt.lengthUnit = lengthUnit();
-    opt.utf8 = docUtf8(h);
+    opt.lengthUnit = adifhost::lengthUnit();
+    opt.utf8 = adifhost::utf8(h);
     opt.buildModel = true;
     opt.today = adifhost::utcNow("%Y%m%d");
-    opt.fileVersion = g.fileVersion;
-    if (!isAdxBuffer(currentBuffer())) g.last = adif::lint(docText(h), opt);
-    else if (g.checkAdx) g.last = adif::lintAdx(docText(h), opt);
+    opt.fileVersion = adifhost::fileVersion();
+    if (!isAdxBuffer(adifhost::buffer())) g.last = adif::lint(adifhost::text(h), opt);
+    else if (adifhost::options().checkAdx) g.last = adif::lintAdx(adifhost::text(h), opt);
     else g.last = adif::LintResult();
-    g.lastBuffer = currentBuffer();
-    g.lastEdit = g.editCount;
-    g.lastLength = sci(h, SCI_GETLENGTH);
+    g.lastBuffer = adifhost::buffer();
+    g.lastEdit = adifhost::editCount();
+    g.lastLength = adifhost::sci(h, SCI_GETLENGTH);
     return g.last;
 }
 
@@ -104,25 +171,25 @@ const adif::LintResult &freshLint(NppHandle h) { return lastIsFresh(h) ? g.last 
 // ── Colouring (visible lines only) ──────────────────────────────────────────
 
 void paintColours(NppHandle h) {
-    if (!g.colour || !lastIsFresh(h)) return;
+    if (!adifhost::options().colour || !lastIsFresh(h)) return;
     const adif::DocModel &m = g.last.model;
-    intptr_t len = sci(h, SCI_GETLENGTH);
-    intptr_t firstVisible = sci(h, SCI_GETFIRSTVISIBLELINE);
-    intptr_t onScreen = sci(h, SCI_LINESONSCREEN);
-    intptr_t firstDoc = sci(h, SCI_DOCLINEFROMVISIBLE, (uintptr_t)std::max<intptr_t>(0, firstVisible - onScreen));
-    intptr_t lastDoc = sci(h, SCI_DOCLINEFROMVISIBLE, (uintptr_t)(firstVisible + 2 * onScreen + 1));
-    intptr_t from = sci(h, SCI_POSITIONFROMLINE, (uintptr_t)firstDoc);
-    intptr_t to = sci(h, SCI_GETLINEENDPOSITION, (uintptr_t)lastDoc);
+    intptr_t len = adifhost::sci(h, SCI_GETLENGTH);
+    intptr_t firstVisible = adifhost::sci(h, SCI_GETFIRSTVISIBLELINE);
+    intptr_t onScreen = adifhost::sci(h, SCI_LINESONSCREEN);
+    intptr_t firstDoc = adifhost::sci(h, SCI_DOCLINEFROMVISIBLE, (uintptr_t)std::max<intptr_t>(0, firstVisible - onScreen));
+    intptr_t lastDoc = adifhost::sci(h, SCI_DOCLINEFROMVISIBLE, (uintptr_t)(firstVisible + 2 * onScreen + 1));
+    intptr_t from = adifhost::sci(h, SCI_POSITIONFROMLINE, (uintptr_t)firstDoc);
+    intptr_t to = adifhost::sci(h, SCI_GETLINEENDPOSITION, (uintptr_t)lastDoc);
     if (from < 0) from = 0;
     if (to > len || to < from) to = len;
 
     clearIndicatorRange(h, kIndName, kIndComment, from, to);
-    intptr_t old = sci(h, SCI_GETINDICATORCURRENT);
+    intptr_t old = adifhost::sci(h, SCI_GETINDICATORCURRENT);
     auto fill = [&](int which, size_t b, size_t e) {
         size_t lo = std::max<size_t>(b, (size_t)from), hi = std::min<size_t>(e, (size_t)to);
         if (hi <= lo) return;
-        sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)ind(which));
-        sci(h, SCI_INDICATORFILLRANGE, (uintptr_t)lo, (intptr_t)(hi - lo));
+        adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)ind(which));
+        adifhost::sci(h, SCI_INDICATORFILLRANGE, (uintptr_t)lo, (intptr_t)(hi - lo));
     };
     // Fields are in document order; start just before the visible range.
     auto it = std::lower_bound(m.fields.begin(), m.fields.end(), (size_t)from,
@@ -144,16 +211,16 @@ void paintColours(NppHandle h) {
         if ((intptr_t)t.first >= to) break;
         fill(kIndComment, t.first, t.second);
     }
-    sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
+    adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
 }
 
 void schedulePaint() {
     int64_t mine = ++g.paintToken;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (mine != g.paintToken || !g.ready) return;
+        if (mine != g.paintToken || !adifhost::ready()) return;
         try {
-            NppHandle h = currentScintilla();
-            if (isAdifBuffer(currentBuffer())) paintColours(h);
+            NppHandle h = adifhost::scintilla();
+            if (isAdifBuffer(adifhost::buffer())) paintColours(h);
         } catch (...) {
         }
     });
@@ -182,7 +249,7 @@ static const adif::LintResult &validateAdx(NppHandle h, bool showDiagnostics) {
 
 // Lint the active buffer, mark its problems and colour it.
 const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics) {
-    if (isAdxBuffer(currentBuffer())) return validateAdx(h, showDiagnostics);
+    if (isAdxBuffer(adifhost::buffer())) return validateAdx(h, showDiagnostics);
     const adif::LintResult &r = lintNow(h);
     styleIndicators(h);
     if (showDiagnostics) paintDiagnostics(h, r);
@@ -208,13 +275,13 @@ std::string summary(const adif::LintResult &r) {
 // once the log reads cleanly (no wrong lengths), as its own undo step.
 static void markHandEdits(NppHandle h) {
     if (g.touched.pos.empty()) return;
-    if (g.touched.buffer != currentBuffer()) {
+    if (g.touched.buffer != adifhost::buffer()) {
         g.touched.pos.clear();
         return;
     }
     const adif::LintResult &r = g.last;
     if (!lastIsFresh(h) || r.structuralErrors || !r.fixes.empty() || g.pending.active) return;  // wait for a clean read
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     std::vector<int> groups;
     for (intptr_t p : g.touched.pos) {
         int gi = adif::groupAt(r.model, (size_t)p);
@@ -226,27 +293,28 @@ static void markHandEdits(NppHandle h) {
         groups.push_back(gi);
     }
     g.touched.pos.clear();
-    std::vector<adif::TextEdit> edits = adif::markModified(text, r.model, groups, lengthUnit(), docUtf8(h));
-    if (edits.empty() || sci(h, SCI_GETREADONLY)) return;
+    std::vector<adif::TextEdit> edits = adif::markModified(text, r.model, groups, adifhost::lengthUnit(), adifhost::utf8(h));
+    if (edits.empty() || adifhost::sci(h, SCI_GETREADONLY)) return;
     applyEdits(h, edits);
-    validateNow(h, g.autoValidate);
+    validateNow(h, adifhost::options().autoValidate);
 }
 
 void runScheduled() {
-    if (!g.ready) return;
+    if (!adifhost::ready()) return;
     try {
-        NppHandle h = currentScintilla();
-        if (isAdxBuffer(currentBuffer())) {
-            if (sci(h, SCI_GETLENGTH) <= kAutoValidateMaxBytes || g.manualBuffers.count(currentBuffer())) validateAdx(h, g.autoValidate);
+        NppHandle h = adifhost::scintilla();
+        if (isAdxBuffer(adifhost::buffer())) {
+            if (adifhost::sci(h, SCI_GETLENGTH) <= kAutoValidateMaxBytes || g.manualBuffers.count(adifhost::buffer()))
+                validateAdx(h, adifhost::options().autoValidate);
             return;
         }
-        if (!isAdifBuffer(currentBuffer())) {
+        if (!isAdifBuffer(adifhost::buffer())) {
             refreshPanel();
             postDocumentChanged(false);
             return;
         }
-        if (sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !g.manualBuffers.count(currentBuffer())) return;
-        validateNow(h, g.autoValidate);
+        if (adifhost::sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !g.manualBuffers.count(adifhost::buffer())) return;
+        validateNow(h, adifhost::options().autoValidate);
         markHandEdits(h);
     } catch (...) {
         // Never let a C++ exception unwind into the host.
@@ -264,9 +332,9 @@ void schedule(double seconds) {
 // ── Hover ───────────────────────────────────────────────────────────────────
 
 void onDwellStart(intptr_t pos) {
-    if (pos < 0 || g.lastBuffer != currentBuffer() || g.last.diagnostics.empty()) return;
-    NppHandle h = currentScintilla();
-    if (!lastIsFresh(h) || sci(h, SCI_AUTOCACTIVE)) return;
+    if (pos < 0 || g.lastBuffer != adifhost::buffer() || g.last.diagnostics.empty()) return;
+    NppHandle h = adifhost::scintilla();
+    if (!lastIsFresh(h) || adifhost::sci(h, SCI_AUTOCACTIVE)) return;
     std::string text;
     int shown = 0;
     for (const adif::Diagnostic &d : g.last.diagnostics) {
@@ -276,18 +344,18 @@ void onDwellStart(intptr_t pos) {
             text += "\n" + tr("(more problems here)");
             break;
         }
-        text += (text.empty() ? "" : "\n") + wrap(severityLabel(d.severity) + d.message);
+        text += (text.empty() ? "" : "\n") + adifhost::wrap(severityLabel(d.severity) + d.message);
         ++shown;
     }
     if (text.empty()) return;
-    showTip(h, pos, text);
+    adifhost::showTip(h, pos, text);
     g.tipFromDwell = true;
 }
 
 void onDwellEnd() {
     if (!g.tipFromDwell) return;
     g.tipFromDwell = false;
-    sci(currentScintilla(), SCI_CALLTIPCANCEL);
+    adifhost::sci(adifhost::scintilla(), SCI_CALLTIPCANCEL);
 }
 
 }  // namespace pluginstate

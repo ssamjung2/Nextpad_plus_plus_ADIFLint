@@ -299,6 +299,29 @@ integration, not only for faults.
   `lang_check` the baseline's 39 stale keys, `host_harness` the two baseline failures,
   `host_harness_containment` and `lang_layout` passing.
 
+- **2026-11-17.** Two agents from snapshot `8e14c83`. **h8e1**, step 1 of `PluginState.h`'s split:
+  `Foundation/PluginHost.mm` keeps only what needs the host (and the settings file, byte for byte); what
+  reaches content or the shell's state moves to the shell; content's duplicates of `adifhost::` calls go.
+  **mapnil**, a bug fix the owner asked for during the spike (an exception to the ground rules, for this
+  bug only): the Map's spot queries guard the view that exists only once the Map has opened. Found by
+  h8d; it is worse than first recorded: with Chasing the saved operating style, any Operating Aids update
+  before the Map opens would crash (opening New QSO from its toolbar button is enough), since the
+  opportunities are asked even for an empty call. The fix answers as a Map with no spots does; a new
+  short harness mode (`host_harness_unopened_map`) seeds the Chasing style and never opens the Map.
+
+- **2026-11-17.** h8e1 integrated (step 1 of `PluginState.h`'s split). `Foundation/PluginHost.mm` now holds
+  only what needs the host and Foundation's own state: the host and Scintilla calls, the settings file
+  (byte for byte: every one of 2,282 saved texts identical across runs, and a seeded ini with CRLF,
+  junk and retired keys read and written the same), `nppData`, `adifhost::Options` (the nine typed
+  settings), `ready`, `editCount`, `fileVersion`, and the document notification's names (that follow-up
+  closed). The `adifhost::` calls that reach content are defined in the shell (`lint`, `validate`,
+  `apply`, `chooseAdifVersion`, `openSettings`, `openFile`, `openNewQso` and the rest); the editor took
+  its helpers (`applyEdits`, `noteEdit`, `isAdifBuffer`…); content calls `adifhost::` where
+  `pluginstate::` duplicated it (by script where exactly equivalent; by hand where not: Log QSO's
+  `apply` now returns its result, `lintNow`, `treatAsAdif`, Enrich's `applyEdits` then `recheck`, and a
+  tip that doesn't wrap). Proved by traces of the ini, every lint, validate and apply call with its
+  caller, every call tip and every spec-version change. Layer exceptions 18 → 14.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -357,10 +380,7 @@ under the ground rules.
   translatable: Remove Duplicates' "Removed …", Cabrillo's "Could not save: …" and "Saved … to …", the
   headings menu's "Remove FIELD from Every Record", and "This document has no ADIF records." set without
   `tr()` in Bulk Edit and Remove Duplicates. To check whether `setStatus:` translates.
-- **The document notification's home (H8).** `ADIFDocumentChangedNotification` and its userInfo key are
-  declared in `Foundation/PluginHost.h` but defined in `Editor/Lint.mm`, which posts them; they move to
-  Foundation with `PluginHost.mm`'s split.
-- **A likely crash before the Interactive Map first opens (a bug, after the spike; to fix first).** The
+- **A likely crash before the Interactive Map first opens (a bug; being fixed, 2026-11-17, see Log).** The
   Map's view is made only by `cmdMap()`, and `map::chaseLines`, `nextOpportunity`, `spotPlaceFor` and
   `spotInfoFor` read `mw.view.spots` without checking for it: a message to nil returning a C++ reference
   gives a null reference (h8d built a toy of the same shape, which segfaults). So the Static Map showing

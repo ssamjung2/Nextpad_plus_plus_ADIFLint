@@ -74,15 +74,15 @@ static void enrichFinish() {
     g.enrich.running = false;
     [g.enrich.panel setBusy:NO];
     try {
-        if (g.enrich.buffer != currentBuffer()) {
+        if (g.enrich.buffer != adifhost::buffer()) {
             [g.enrich.panel setStatus:@"The log is no longer the active document. Switch back to it and press Find Data again: "
                                        @"the calls looked up are kept, so it takes moments."
                              severity:2];
             return;
         }
-        NppHandle h = currentScintilla();
-        const adif::LintResult &r = lintNow(h);
-        std::string_view text = docText(h);
+        NppHandle h = adifhost::scintilla();
+        const adif::LintResult &r = adifhost::lintNow(h);
+        std::string_view text = adifhost::text(h);
         adif::EnrichOptions opt;
         opt.fields = g.enrich.fields;
         opt.perQsoData = perQsoSource(g.enrich.source);
@@ -196,9 +196,9 @@ static void enrichNextLookup() {
 static void enrichFind() {
     if (g.enrich.running) return;
     try {
-        NppHandle h = currentScintilla();
-        const adif::LintResult &r = lintNow(h);
-        std::string_view text = docText(h);
+        NppHandle h = adifhost::scintilla();
+        const adif::LintResult &r = adifhost::lintNow(h);
+        std::string_view text = adifhost::text(h);
         if (r.model.groups.empty()) {
             [g.enrich.panel setStatus:@"This document has no ADIF records." severity:2];
             return;
@@ -208,8 +208,8 @@ static void enrichFind() {
         e.fields = [e.panel selectedFields];
         e.selectionOnly = e.panel.selectionOnly;
         e.skipAway = e.panel.skipAwayFromHome;
-        e.selB = (size_t)sci(h, SCI_GETSELECTIONSTART);
-        e.selE = (size_t)sci(h, SCI_GETSELECTIONEND);
+        e.selB = (size_t)adifhost::sci(h, SCI_GETSELECTIONSTART);
+        e.selE = (size_t)adifhost::sci(h, SCI_GETSELECTIONEND);
         if (e.fields.empty()) {
             [e.panel setStatus:@"Tick at least one field to add." severity:2];
             return;
@@ -233,7 +233,7 @@ static void enrichFind() {
             [e.panel setStatus:@"No records to enrich." severity:2];
             return;
         }
-        e.buffer = currentBuffer();
+        e.buffer = adifhost::buffer();
         e.running = true;
         e.cancelled = false;
         e.next = e.notFound = e.failed = e.inFlight = e.done = e.recordsComplete = 0;
@@ -282,18 +282,18 @@ static void enrichApply() {
     auto &e = g.enrich;
     if (e.running) return;
     try {
-        if (e.buffer != currentBuffer()) {
+        if (e.buffer != adifhost::buffer()) {
             [e.panel setStatus:@"Switch back to the log these changes are for, then Apply." severity:2];
             return;
         }
-        NppHandle h = currentScintilla();
-        if (sci(h, SCI_GETREADONLY)) {
+        NppHandle h = adifhost::scintilla();
+        if (adifhost::sci(h, SCI_GETREADONLY)) {
             [e.panel setStatus:@"This document is read-only." severity:2];
             return;
         }
         std::vector<bool> accepted = [e.panel accepted];
-        adif::LintResult r = lintNow(h);  // a copy: the edits below change the document
-        std::string_view text = docText(h);
+        adif::LintResult r = adifhost::lintNow(h);  // a copy: the edits below change the document
+        std::string_view text = adifhost::text(h);
         std::vector<adif::EnrichChange> verified;
         size_t skipped = 0;
         for (size_t i = 0; i < e.changes.size() && i < accepted.size(); ++i) {
@@ -308,13 +308,13 @@ static void enrichApply() {
         }
         std::set<int> records;
         for (const adif::EnrichChange &c : verified) records.insert(c.group);
-        std::vector<adif::TextEdit> edits = adif::enrichmentEdits(text, r.model, verified, lengthUnit(), docUtf8(h));
+        std::vector<adif::TextEdit> edits = adif::enrichmentEdits(text, r.model, verified, adifhost::lengthUnit(), adifhost::utf8(h));
         std::vector<int> changedData;  // records whose QSO data changed: an earlier upload is out of date
         for (const adif::EnrichChange &c : verified)
             if (!adif::isTrackingField(c.field)) changedData.push_back(c.group);
-        edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, lengthUnit(), docUtf8(h)));
-        if (!edits.empty()) applyEdits(h, edits);
-        validateNow(h, g.autoValidate);
+        edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, adifhost::lengthUnit(), adifhost::utf8(h)));
+        if (!edits.empty()) adifhost::applyEdits(h, edits);
+        adifhost::recheck(h);
         std::string status = trf("Applied {changes} changes to {records} records (one undo step).",
                                  {{"changes", std::to_string(verified.size())}, {"records", std::to_string(records.size())}});
         if (skipped) status += " " + trf("Skipped {n} whose record changed since Find Data.", {{"n", std::to_string(skipped)}});
@@ -331,7 +331,7 @@ static void openEnrich(ADIFSource source) {
         if (!g.enrich.panel) {
             g.enrich.panel = [[ADIFEnrichPanel alloc] init];
             g.enrich.panel.onOpenSettings = ^{
-                openSettings(g.enrich.panel.source == ADIFSourceCountryData ? -3 : g.enrich.panel.source);
+                adifhost::openSettings(g.enrich.panel.source == ADIFSourceCountryData ? -3 : g.enrich.panel.source);
             };
             g.enrich.panel.onFind = ^{ enrichFind(); };
             g.enrich.panel.onCancel = ^{
@@ -355,8 +355,8 @@ static void openEnrich(ADIFSource source) {
             g.enrich.client = nil;
             g.enrich.changes.clear();
         }
-        g.manualBuffers.insert(currentBuffer());
-        [g.enrich.panel setTarget:documentName()];
+        adifhost::treatAsAdif();
+        [g.enrich.panel setTarget:adifhost::documentName()];
         enrichUpdateAccount();
         [g.enrich.panel show];
     } catch (...) {

@@ -106,12 +106,12 @@ NSColor *aidsTint(adif::styles::OperatingStyle s) {
 
 // The earlier QSOs with the call in this log (worked out again when the log changes).
 void aidsEarlier(NppHandle h, const std::string &call) {
-    if (call == gAids.earlierFor && g.editCount == gAids.earlierEdit && currentBuffer() == gAids.earlierBuffer) return;
-    gAids.earlierFor = call, gAids.earlierEdit = g.editCount, gAids.earlierBuffer = currentBuffer();
+    if (call == gAids.earlierFor && adifhost::editCount() == gAids.earlierEdit && adifhost::buffer() == gAids.earlierBuffer) return;
+    gAids.earlierFor = call, gAids.earlierEdit = adifhost::editCount(), gAids.earlierBuffer = adifhost::buffer();
     gAids.earlier = 0, gAids.earlierNotes.clear(), gAids.lastQso.clear(), gAids.history.clear();
     if (call.empty()) return;
     std::string me = adif::lookupCall(call), lastWhen;
-    for (const adif::Record &rec : adif::records(docText(h), freshLint(h).model)) {
+    for (const adif::Record &rec : adif::records(adifhost::text(h), adifhost::lint(h).model)) {
         if (adif::lookupCall(rec.get("CALL")) != me) continue;
         ++gAids.earlier;
         AidsEarlierQso q;
@@ -137,11 +137,11 @@ void aidsEarlier(NppHandle h, const std::string &call) {
 
 // The upload services this log uses (any QSO uploaded to it), and the QSOs not yet uploaded to them.
 void aidsSync(NppHandle h) {
-    if (g.editCount == gAids.syncEdit && currentBuffer() == gAids.syncBuffer && gAids.syncBuffer) return;
-    gAids.syncEdit = g.editCount, gAids.syncBuffer = currentBuffer();
+    if (adifhost::editCount() == gAids.syncEdit && adifhost::buffer() == gAids.syncBuffer && gAids.syncBuffer) return;
+    gAids.syncEdit = adifhost::editCount(), gAids.syncBuffer = adifhost::buffer();
     gAids.services.clear(), gAids.waiting = 0;
-    std::string_view text = docText(h);
-    const adif::DocModel &m = freshLint(h).model;
+    std::string_view text = adifhost::text(h);
+    const adif::DocModel &m = adifhost::lint(h).model;
     std::set<int> waiting;
     for (size_t k = 0; k < adif::kUploadServices; ++k) {
         adif::UploadService s = (adif::UploadService)k;

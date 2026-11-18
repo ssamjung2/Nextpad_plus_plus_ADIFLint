@@ -35,8 +35,8 @@ bool panelVisible() {
 // The whole log in a line: its problems, the QSOs waiting for each upload service it
 // uses, and today's POTA activation. Rebuilt only when the document changes.
 static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line, int *severity) {
-    intptr_t length = sci(h, SCI_GETLENGTH);
-    if (g.healthBuffer == currentBuffer() && g.healthEdit == g.editCount && g.healthLength == length) {
+    intptr_t length = adifhost::sci(h, SCI_GETLENGTH);
+    if (g.healthBuffer == adifhost::buffer() && g.healthEdit == adifhost::editCount() && g.healthLength == length) {
         *line = g.health;
         *severity = g.healthSeverity;
         return;
@@ -46,7 +46,7 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
     if (r.errors || r.warnings) out = plural(r.errors, "error") + ", " + plural(r.warnings, "warning");
     else out = r.infos ? plural(r.infos, "note") : std::string("No problems");
     int sev = r.errors ? 2 : r.warnings ? 1 : -1;
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     if (r.structuralErrors == 0 && r.records) {
         // Uploads: only the services this log has been sent to.
         std::string waiting;
@@ -63,7 +63,7 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
         }
         if (!waiting.empty()) out += "  ·  " + trf("to upload: {services}", {{"services", waiting}});
         // Today's activation.
-        std::string today = utcNow("%Y%m%d");
+        std::string today = adifhost::utcNow("%Y%m%d");
         for (const adif::Activation &a : adif::activations(text, r.model, adifhost::setting("stationCall"))) {
             if (a.date != today) continue;
             out += "  ·  " + (a.activated() ? trf("{park} today: {n} QSOs, activated", {{"park", a.park}, {"n", std::to_string(a.qsos)}})
@@ -71,8 +71,8 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
             break;
         }
     }
-    g.healthBuffer = currentBuffer();
-    g.healthEdit = g.editCount;
+    g.healthBuffer = adifhost::buffer();
+    g.healthEdit = adifhost::editCount();
     g.healthLength = length;
     g.health = out;
     g.healthSeverity = sev;
@@ -84,7 +84,7 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     ADIFPanelSnapshot s;
     g.panelGroupStart = -1;
     g.panelNames.clear();
-    if (isAdxBuffer(currentBuffer())) {
+    if (isAdxBuffer(adifhost::buffer())) {
         // No fields to list: the panel's record tools are ADI's. The two checks, apart.
         const adif::LintResult &r = freshLint(h);
         using adifhost::plural;
@@ -98,15 +98,15 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
         s.healthSeverity = r.errors ? 2 : r.warnings ? 1 : r.infos ? 0 : -1;
         return s;
     }
-    if (!isAdifBuffer(currentBuffer())) {
+    if (!isAdifBuffer(adifhost::buffer())) {
         s.title = tr("Not an ADIF document (.adi or .adx). Use Check Log to treat it as one.");
         return s;
     }
     const adif::LintResult &r = freshLint(h);
     const adif::DocModel &m = r.model;
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     logHealth(h, r, &s.health, &s.healthSeverity);
-    intptr_t caret = sci(h, SCI_GETCURRENTPOS);
+    intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
     int gi = adif::groupAt(m, (size_t)caret);
     if (gi < 0 && !m.groups.empty()) gi = 0;
     if (gi < 0) {
@@ -115,7 +115,7 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     }
     const adif::ModelGroup &grp = m.groups[(size_t)gi];
     size_t start = adif::groupStart(m, grp);
-    intptr_t line = sci(h, SCI_LINEFROMPOSITION, start) + 1;
+    intptr_t line = adifhost::sci(h, SCI_LINEFROMPOSITION, start) + 1;
     s.hasGroup = true;
     s.title = grp.header ? tr("Header")
                          : trf("Record {n} of {count}", {{"n", std::to_string(adif::recordNumber(m, gi))}, {"count", std::to_string(adif::recordCount(m))}});
@@ -165,9 +165,9 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
 }
 
 void refreshPanel() {
-    if (!g.ready || !panelVisible()) return;
+    if (!adifhost::ready() || !panelVisible()) return;
     try {
-        [g.panel update:buildSnapshot(currentScintilla())];
+        [g.panel update:buildSnapshot(adifhost::scintilla())];
     } catch (...) {
     }
 }
@@ -188,7 +188,7 @@ static const adif::ModelGroup *panelGroup(NppHandle h, const adif::LintResult &r
     if (gi < 0) return nullptr;
     const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
     if ((intptr_t)adif::groupStart(r.model, grp) != g.panelGroupStart || grp.fieldCount != g.panelNames.size()) return nullptr;
-    std::string_view text = docText(h);
+    std::string_view text = adifhost::text(h);
     for (size_t i = 0; i < grp.fieldCount; ++i)
         if (adif::fieldName(text, r.model.fields[grp.firstField + i]) != g.panelNames[i]) return nullptr;
     return &grp;
@@ -199,8 +199,8 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
     // Deferred: never change the table from inside its own delegate callback.
     dispatch_async(dispatch_get_main_queue(), ^{
         try {
-            NppHandle h = currentScintilla();
-            if (sci(h, SCI_GETREADONLY)) {
+            NppHandle h = adifhost::scintilla();
+            if (adifhost::sci(h, SCI_GETREADONLY)) {
                 NSBeep();
                 return;
             }
@@ -213,12 +213,12 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
             }
             std::vector<adif::TextEdit> edits;
             make(h, r, *grp, edits);
-            std::string_view text = docText(h);
+            std::string_view text = adifhost::text(h);
             edits.erase(std::remove_if(edits.begin(), edits.end(),
                                        [&](const adif::TextEdit &e) { return text.substr(e.start, e.end - e.start) == e.text; }),
                         edits.end());
             if (!edits.empty()) applyEdits(h, edits, true);
-            validateNow(h, g.autoValidate);
+            validateNow(h, adifhost::options().autoValidate);
         } catch (...) {
         }
     });
@@ -231,20 +231,20 @@ static void createPanel() {
         std::string v = [ADIFRecordPanel valueFromDisplay:value];
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             if (row < 0 || (size_t)row >= grp.fieldCount) return;
-            edits.push_back(adif::setFieldValue(docText(h), r.model.fields[grp.firstField + (size_t)row], v, lengthUnit(),
-                                                docUtf8(h)));
+            edits.push_back(adif::setFieldValue(adifhost::text(h), r.model.fields[grp.firstField + (size_t)row], v, adifhost::lengthUnit(),
+                                                adifhost::utf8(h)));
         });
     };
     g.panel.onAddField = ^(NSString *name, NSString *value) {
         std::string n = name.UTF8String ?: "", v = [ADIFRecordPanel valueFromDisplay:value];
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
-            edits.push_back(adif::insertField(docText(h), r.model, grp, n, v, lengthUnit(), docUtf8(h)));
+            edits.push_back(adif::insertField(adifhost::text(h), r.model, grp, n, v, adifhost::lengthUnit(), adifhost::utf8(h)));
         });
     };
     g.panel.onRemoveField = ^(NSInteger row) {
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             if (row < 0 || (size_t)row >= grp.fieldCount) return;
-            edits.push_back(adif::removeField(docText(h), r.model, grp, (size_t)row));
+            edits.push_back(adif::removeField(adifhost::text(h), r.model, grp, (size_t)row));
         });
     };
     g.panel.onRepairRow = ^(NSInteger row) {
@@ -262,41 +262,41 @@ static void createPanel() {
             std::vector<adif::Diagnostic> mine;
             for (const adif::Diagnostic &d : r.diagnostics)
                 if (!d.fixes.empty() && d.start < e && d.end > b) mine.push_back(d);
-            edits = adif::quickFixEdits(docText(h), r.model, mine, lengthUnit(), docUtf8(h));
+            edits = adif::quickFixEdits(adifhost::text(h), r.model, mine, adifhost::lengthUnit(), adifhost::utf8(h));
         });
     };
     g.panel.onGoToRecord = ^(NSInteger delta) {
         try {
-            NppHandle h = currentScintilla();
+            NppHandle h = adifhost::scintilla();
             const adif::LintResult &r = freshLint(h);
             int gi = adif::groupAt(r.model, (size_t)std::max<intptr_t>(0, g.panelGroupStart));
             int target = gi + (int)delta;
             if (target < 0 || (size_t)target >= r.model.groups.size()) return;
-            sci(h, SCI_GOTOPOS, adif::groupStart(r.model, r.model.groups[(size_t)target]));
-            sci(h, SCI_SCROLLCARET);
+            adifhost::sci(h, SCI_GOTOPOS, adif::groupStart(r.model, r.model.groups[(size_t)target]));
+            adifhost::sci(h, SCI_SCROLLCARET);
             refreshPanel();
         } catch (...) {
         }
     };
     g.panel.onRevealRow = ^(NSInteger row) {
         try {
-            NppHandle h = currentScintilla();
+            NppHandle h = adifhost::scintilla();
             const adif::LintResult &r = freshLint(h);
             const adif::ModelGroup *grp = panelGroup(h, r);
             if (!grp || row < 0 || (size_t)row >= grp->fieldCount) return;
             const adif::ModelField &f = r.model.fields[grp->firstField + (size_t)row];
-            sci(h, SCI_SETSEL, f.gt + 1, (intptr_t)f.valueE);
-            sci(h, SCI_SCROLLCARET);
+            adifhost::sci(h, SCI_SETSEL, f.gt + 1, (intptr_t)f.valueE);
+            adifhost::sci(h, SCI_SCROLLCARET);
         } catch (...) {
         }
     };
     g.panel.valuesForField = ^NSArray<NSString *> *(NSString *name) {
         NSMutableArray *out = [NSMutableArray array];
         try {
-            NppHandle h = currentScintilla();
+            NppHandle h = adifhost::scintilla();
             const adif::LintResult &r = freshLint(h);
             const adif::ModelGroup *grp = panelGroup(h, r);
-            for (const std::string &v : adif::valueChoices(docText(h), r.model, grp, name.UTF8String ?: ""))
+            for (const std::string &v : adif::valueChoices(adifhost::text(h), r.model, grp, name.UTF8String ?: ""))
                 [out addObject:@(v.c_str())];
         } catch (...) {
         }
@@ -311,7 +311,7 @@ static void createPanel() {
         if (colon != std::string::npos)
             [g.panel setSortColumn:@(sort.substr(0, colon).c_str()) ascending:sort.substr(colon + 1) != "d"];
     }
-    g.panelHandle = (uint64_t)app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)g.panel.view, (intptr_t)"ADIF Record");
+    g.panelHandle = (uint64_t)adifhost::app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)g.panel.view, (intptr_t)"ADIF Record");
     if (!g.panelHandle) {
         // Older host: a floating utility window instead of a docked panel.
         g.panelWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(200, 200, 360, 440)
@@ -331,22 +331,22 @@ static void createPanel() {
 void showPanel(bool show) {
     if (show) {
         createPanel();
-        if (g.panelHandle) app(NPPM_DMM_SHOWPANEL, (uintptr_t)g.panelHandle);
+        if (g.panelHandle) adifhost::app(NPPM_DMM_SHOWPANEL, (uintptr_t)g.panelHandle);
         else [g.panelWindow orderFront:nil];
         refreshPanel();
     } else if (g.panel) {
-        if (g.panelHandle) app(NPPM_DMM_HIDEPANEL, (uintptr_t)g.panelHandle);
+        if (g.panelHandle) adifhost::app(NPPM_DMM_HIDEPANEL, (uintptr_t)g.panelHandle);
         else [g.panelWindow orderOut:nil];
     }
 }
 
 void cmdRecordPanel() {
     bool show = !panelVisible();  // the panel may have been closed from its own close button
-    g.panelWanted = show;
+    adifhost::options().panelWanted = show;
     showPanel(show);
     setCheck(kCmdRecordPanel, show);
     if (g.settings) [g.settings setRecordPanel:show];
-    saveSettings();
+    adifhost::saveSettings();
 }
 
 }  // namespace pluginstate
