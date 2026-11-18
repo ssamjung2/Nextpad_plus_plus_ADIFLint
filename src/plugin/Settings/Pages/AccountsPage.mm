@@ -125,6 +125,9 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 // The Accounts section: a card for each account set up, in order, and Add beside its heading to set one up.
 - (NSStackView *)accountsSection {
     _accountList = reorderableList(@"settings.accounts.list");
+    __weak ADIFSettingsPanel *panel = self;
+    _accountList.onOrderChanged = ^{ [panel refreshLookupPills]; };  // Used for lookup follows a card being dragged
+    _accountList.onDropped = ^(ADIFCard *card) { [panel accountCardDropped:(ADIFAccountCard *)card]; };
     _accountEmpty = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _accountEmpty.identifier = @"settings.accounts.none";
     _accountProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());

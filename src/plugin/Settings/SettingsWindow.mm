@@ -12,6 +12,7 @@
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
 #import "Services/PotaParks.h"
+#import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPanel.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
@@ -145,16 +146,6 @@ void ensureSettings() {
     refreshMapDetail();
 }
 
-}  // namespace settingswindow
-
-// Settings: the Map's Settings card, with that source's group open (-1 none in particular).
-// Settings' window host and dockable sections use simple top-aligned documents.
-@implementation ADIFSettingsPage
-- (BOOL)isFlipped { return YES; }
-@end
-
-namespace settingswindow {
-
 NSWindow *settingsWindow() {
     static NSWindow *w;
     if (w) return w;
@@ -175,7 +166,7 @@ NSWindow *settingsWindow() {
     host.borderType = NSNoBorder;
     host.frame = NSMakeRect(0, 0, 720, 700);
     host.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    ADIFSettingsPage *page = [[ADIFSettingsPage alloc] initWithFrame:NSZeroRect];
+    ADIFSettingsDocument *page = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
     page.translatesAutoresizingMaskIntoConstraints = NO;
     NSView *settings = gSettings.view;
     settings.translatesAutoresizingMaskIntoConstraints = NO;

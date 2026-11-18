@@ -1,4 +1,4 @@
-// Settings' card lists (Accounts, Spot Sources, Applications): filling them, dragging a card into place, an account card's actions.
+// Settings' account list: filling it, keeping the order its cards are dragged into, an account card's actions.
 #import "Settings/SettingsInternal.h"
 
 #import "Foundation/L10n.h"
@@ -81,64 +81,7 @@ using namespace settingsinternal;
     }
 }
 
-- (ADIFCardColumn *)listForCard:(NSView *)card {
-    if ([card.identifier hasPrefix:@"settings.db."] || [card.identifier hasPrefix:@"settings.sync."]) return nil;  // not dragged
-    if (card.superview == _appsCards) return _appsCards;
-    return [card isKindOfClass:ADIFAccountCard.class] ? _accountList : _spotsCards;
-}
-
-// ── Dragging a card into place (Accounts and Spot Sources) ──
-
-- (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point {
-    if (!card.isNew) [self beginDragOf:card at:point];
-}
-- (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event {
-    [self dragOf:card to:point event:event];
-}
-- (void)accountCardEndDrag:(ADIFAccountCard *)card {
-    [self endDragOf:card];
-}
-- (void)accountCard:(ADIFAccountCard *)card movedBy:(ADIFCardMove)move {
-    if (!card.isNew) [self moveCard:card by:move];
-}
-
-// The order changed while dragging: the pills that follow the order (Used for lookup, Used for spotting) follow it.
-- (void)orderChangedIn:(NSStackView *)list {
-    if (list == _accountList) [self refreshLookupPills];
-    else if (list == _appsCards) return;  // kept when dropped
-    else [self refreshSpotPostingPills];
-}
-
-// A card was dropped or moved: its list's order is kept.
-- (void)cardDropped:(NSView *)card {
-    if ([card isKindOfClass:ADIFAccountCard.class]) [self accountCardDropped:(ADIFAccountCard *)card];
-    else if (card.superview == _appsCards) [self appCardsReordered];
-    else [self spotCardsReordered];
-}
-
-// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap (the list's
-// card column does it).
-- (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point {
-    if (ADIFCardColumn.liftedCard) [self endDragOf:ADIFCardColumn.liftedCard];  // one left unfinished (its release never came): dropped where it is
-    [[self listForCard:card] liftCard:card at:point];
-}
-
-// The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
-// would drop.
-- (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event {
-    ADIFCardColumn *list = [self listForCard:card];
-    if ([list dragCard:card to:point event:event scrolling:_settingsScroll]) [self orderChangedIn:list];
-}
-
-// Dropped: the picture settles into the gap, the card shows again, and the order is kept.
-- (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card {
-    if ([[self listForCard:card] dropCard:card]) [self cardDropped:card];
-}
-
-// The heading's menu (and VoiceOver's actions): a step up or down, or to the top.
-- (void)moveCard:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move {
-    if (!ADIFCardColumn.liftedCard && [[self listForCard:card] moveCard:card by:move]) [self cardDropped:card];
-}
+// ── Dragging a card into place ──
 
 // The order on screen is kept (the accounts not on this page keep theirs, after them).
 - (void)accountCardDropped:(ADIFAccountCard *)card {

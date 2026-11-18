@@ -35,7 +35,7 @@ static std::string trimmedStd(NSString *s) {
 @implementation ADIFProfileCard {
     adif::StationProfile _saved;
     BOOL _chosen, _expanded;
-    ADIFAccountHeader *_header;
+    ADIFCardLiftHeader *_header;
     NSButton *_chevron;
     NSTextField *_title, *_subtitle, *_certificateNote, *_status;
     NSPopUpButton *_certificate;                       // TQSL's certificates; the profile's chosen
@@ -113,7 +113,7 @@ static std::string trimmedStd(NSString *s) {
     _defaultPill.identifier = @"profile.default";
     _chevron = chevronButton(self, @selector(toggleExpanded:));
     _chevron.identifier = @"profile.chevron";
-    _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
+    _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
     _header.translatesAutoresizingMaskIntoConstraints = NO;
     __weak ADIFProfileCard *card = self;
     _header.onClick = ^{ [card toggleExpanded:nil]; };

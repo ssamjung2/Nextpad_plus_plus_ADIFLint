@@ -173,6 +173,9 @@ using namespace settingsinternal;
     _spotsNodePost = [NSMutableDictionary dictionary];
     _spotCards = [NSMutableDictionary dictionary];
     _spotsCards = reorderableList(@"settings.spots.cards");
+    __weak ADIFSettingsPanel *panel = self;
+    _spotsCards.onOrderChanged = ^{ [panel refreshSpotPostingPills]; };  // Used for spotting follows a card being dragged
+    _spotsCards.onDropped = ^(ADIFCard *) { [panel spotCardsReordered]; };
     _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
     if (!_spotsObserver)

@@ -2905,7 +2905,7 @@ int main(int argc, char **argv) {
             NSString *firstId = ((NSView *)list.arrangedSubviews[0]).identifier;
             NSString *secondId = ((NSView *)list.arrangedSubviews[1]).identifier;
             NSMutableArray *handles = [NSMutableArray array];
-            collect(viewWithIdentifier(list, firstId), NSClassFromString(@"ADIFAccountGrip"), handles);
+            collect(viewWithIdentifier(list, firstId), NSClassFromString(@"ADIFCardGrip"), handles);
             [handles.firstObject performSelector:@selector(moveDown:) withObject:nil];
             pump(0.3);
             CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:secondId] &&
@@ -8296,7 +8296,7 @@ int main(int argc, char **argv) {
                     NSMutableArray *imgs = [NSMutableArray array];
                     collect(c2, NSImageView.class, imgs);
                     for (NSView *v in imgs)
-                        if ([NSStringFromClass(v.class) isEqualToString:@"ADIFAccountGrip"]) grip2 = v;
+                        if ([NSStringFromClass(v.class) isEqualToString:@"ADIFCardGrip"]) grip2 = v;
                     if (grip2) [grip2 performSelector:@selector(moveToTop:) withObject:nil];
                     pump(0.3);
                     NSString *ini2 = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding

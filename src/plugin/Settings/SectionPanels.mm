@@ -6,6 +6,7 @@
 #import "Foundation/L10n.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
+#import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
 #import "Windowing/WindowHost.h"
@@ -15,6 +16,36 @@
 
 // ── Settings sections as panels of their own ──
 
+// A section panel's content (its window's, or its console frame's while docked): a scroll view with a top-aligned document,
+// which the section's controls move into while the panel is open. Settings is still their target.
+@interface ADIFSectionPanel : NSViewController
+@property(nonatomic, readonly) NSView *document;  // where the section's controls go
+@end
+
+@implementation ADIFSectionPanel
+
+- (void)loadView {
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    scroll.documentView = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
+    scroll.documentView.translatesAutoresizingMaskIntoConstraints = NO;
+    NSClipView *clip = scroll.contentView;
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.documentView.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
+        [scroll.documentView.topAnchor constraintEqualToAnchor:clip.topAnchor],
+        [scroll.documentView.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
+    ]];
+    self.view = scroll;
+}
+
+- (NSView *)document {
+    return ((NSScrollView *)self.view).documentView;
+}
+
+@end
+
 namespace settingswindow {
 
 // Spot Sources (Settings' Spots section) and Your Station: normal windows (they have fields to
@@ -23,10 +54,11 @@ namespace settingswindow {
 struct SectionPanel {
     const char *id;  // its panel's (adif_layout.h); its Settings group, dock item and title are in the panel table (Panels.mm)
     ADIFHostWindow *window;
+    ADIFSectionPanel *content;  // the window's content view's controller
 };
 static SectionPanel gSectionPanels[] = {
-    {adif::layout::kSpotSources, nil},
-    {adif::layout::kStation, nil},
+    {adif::layout::kSpotSources, nil, nil},
+    {adif::layout::kStation, nil, nil},
 };
 
 static void openSectionPanel(SectionPanel &p) {
@@ -39,19 +71,8 @@ static void openSectionPanel(SectionPanel &p) {
                                                 T(spec.title), [@"settings.panel." stringByAppendingString:@(spec.id)]);
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
-        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-        scroll.hasVerticalScroller = YES;
-        scroll.autohidesScrollers = YES;
-        scroll.drawsBackground = NO;
-        scroll.documentView = [[ADIFSettingsPage alloc] initWithFrame:NSZeroRect];
-        scroll.documentView.translatesAutoresizingMaskIntoConstraints = NO;
-        NSClipView *clip = scroll.contentView;
-        [NSLayoutConstraint activateConstraints:@[
-            [scroll.documentView.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
-            [scroll.documentView.topAnchor constraintEqualToAnchor:clip.topAnchor],
-            [scroll.documentView.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
-        ]];
-        w.contentView = scroll;
+        ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
+        w.contentView = content.view;
         [w center];
         NSString *section = spec.section;
         ui::observe(NSWindowWillCloseNotification, w, nil, ^(NSNotification *) {  // closed (or its frame): the controls back in Settings
@@ -59,8 +80,9 @@ static void openSectionPanel(SectionPanel &p) {
             ADIFPanelShownChanged();
         });
         p.window = w;
+        p.content = content;
     }
-    NSView *page = ((NSScrollView *)p.window.contentView).documentView;  // docked too: the window answers with its frame's content
+    NSView *page = p.content.document;  // docked too: its frame shows this same view
     if (NSView *controls = [panel() takeSection:spec.section]; controls && controls.superview != page) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];

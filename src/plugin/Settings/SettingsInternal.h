@@ -165,16 +165,8 @@ using integrations::Scope;
 @end
 
 @interface ADIFSettingsPanel (SettingsInternal)
-// Accounts: the cards' actions, and dragging one into place (points in the list's coordinates).
-- (ADIFCardColumn *)listForCard:(NSView *)card;
-- (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point;
-- (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event;
-- (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card;
-- (void)moveCard:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move;
-- (void)accountCard:(ADIFAccountCard *)card beginDragAt:(NSPoint)point;
-- (void)accountCard:(ADIFAccountCard *)card dragTo:(NSPoint)point event:(NSEvent *)event;
-- (void)accountCardEndDrag:(ADIFAccountCard *)card;
-- (void)accountCard:(ADIFAccountCard *)card movedBy:(ADIFCardMove)move;
+// Accounts: the cards' actions, and the order one is dragged into (the pills that follow it while dragging).
+- (void)refreshLookupPills;
 - (void)accountCardDropped:(ADIFAccountCard *)card;
 - (void)accountCardSave:(ADIFAccountCard *)card;
 - (void)accountCardTest:(ADIFAccountCard *)card;

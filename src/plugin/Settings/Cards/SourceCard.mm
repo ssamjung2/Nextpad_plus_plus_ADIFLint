@@ -12,8 +12,8 @@ using namespace settingsinternal;
 // ── A spot source's card ──
 
 @implementation ADIFSourceCard {
-    ADIFAccountHeader *_header;
-    ADIFAccountGrip *_grip;
+    ADIFCardLiftHeader *_header;
+    ADIFCardGrip *_grip;
     NSButton *_chevron;
     NSStackView *_root, *_body;
     BOOL _expanded;
@@ -39,10 +39,9 @@ using namespace settingsinternal;
                                                                                                                                   : @"settings.spots.";
     self.identifier = [base stringByAppendingFormat:@"card.%@", key];
     __weak ADIFSourceCard *card = self;
-    __weak ADIFSettingsPanel *panel = owner;
 
-    _grip = [[ADIFAccountGrip alloc] initWithFrame:NSZeroRect];
-    _grip.onMove = ^(ADIFCardMove move) { [panel moveCard:card by:move]; };
+    _grip = [[ADIFCardGrip alloc] initWithFrame:NSZeroRect];
+    _grip.onMove = ^(ADIFCardMove move) { [ADIFCardColumn move:card by:move]; };
     _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
     _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
     _grip.contentTintColor = theme::faint();
@@ -75,22 +74,14 @@ using namespace settingsinternal;
     _chevron = chevronButton(self, @selector(toggleExpanded:));
     _chevron.identifier = [base stringByAppendingFormat:@"chevron.%@", key];
 
-    _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
+    _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
     _header.translatesAutoresizingMaskIntoConstraints = NO;
     _header.grip = _grip;
     _header.onClick = ^{ [card toggleExpanded:nil]; };
     _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
-    _header.onDragBegin = ^(NSPoint windowPoint) {
-        ADIFSourceCard *c = card;
-        NSStackView *list = [panel listForCard:c];
-        [panel beginDragOf:c at:[list convertPoint:windowPoint fromView:nil]];
-    };
-    _header.onDragMove = ^(NSEvent *event) {
-        ADIFSourceCard *c = card;
-        NSStackView *list = [panel listForCard:c];
-        [panel dragOf:c to:[list convertPoint:event.locationInWindow fromView:nil] event:event];
-    };
-    _header.onDragEnd = ^{ [panel endDragOf:card]; };
+    _header.onDragBegin = ^(NSPoint windowPoint) { [ADIFCardColumn beginDragOf:card at:windowPoint]; };
+    _header.onDragMove = ^(NSEvent *event) { [ADIFCardColumn dragOf:card event:event]; };
+    _header.onDragEnd = ^{ [ADIFCardColumn endDragOf:card]; };
     NSStackView *head = [[NSStackView alloc] initWithFrame:NSZeroRect];
     head.translatesAutoresizingMaskIntoConstraints = NO;
     head.orientation = NSUserInterfaceLayoutOrientationHorizontal;

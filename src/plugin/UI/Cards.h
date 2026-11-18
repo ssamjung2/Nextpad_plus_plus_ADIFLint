@@ -116,17 +116,36 @@ typedef NS_ENUM(NSInteger, ADIFCardDragLook) {
 - (BOOL)canMoveCard:(ADIFCard *)card by:(ADIFCardMove)move;
 - (BOOL)moveCard:(ADIFCard *)card by:(ADIFCardMove)move;  // NO when it is there already
 - (void)resetOrder;
-// The gap look: the card's heading follows the pointer and tells the column, in the column's
-// coordinates. Pressed and moved, the card is lifted (one left lifted is dropped first by the
-// caller); moved, it follows the pointer and the cards make room, YES when they moved (a drag held
-// past the edge of `scroll` scrolls it); released, it drops into its place, YES when it was the card
-// lifted. One card is lifted at a time, in whichever column.
-- (void)liftCard:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point;
-- (BOOL)dragCard:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event scrolling:(NSScrollView *)scroll;
-- (BOOL)dropCard:(ADIFCard<ADIFDraggableCard> *)card;
+// The gap look: a card's heading (ADIFCardLiftHeader) lifts it, moves it and drops it, and its menu and handle
+// (ADIFCardGrip) move it a step, through the column the card is in (the one it was lifted from, while it is lifted). A
+// card in no column (a database's or Sync's, in a plain list) isn't moved. The column's owner keeps the order.
+@property(nonatomic, weak) NSScrollView *scrollView;           // held past its edge, a drag scrolls it (Settings': its own)
+@property(nonatomic, copy) void (^onOrderChanged)(void);       // while dragging, the cards moved
+@property(nonatomic, copy) void (^onDropped)(ADIFCard *card);  // dropped or moved: keep the order
++ (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)windowPoint;  // a stale lifted card is dropped first, in its own column
++ (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card event:(NSEvent *)event;
++ (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card;
++ (void)move:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move;          // not while one is lifted
 @property(class, nonatomic, readonly) ADIFCard<ADIFDraggableCard> *liftedCard;
 // The pasteboard type of a card being dragged (the line look): its identifier.
 + (NSPasteboardType)pasteboardType;
+@end
+
+// A card's heading. A click on it, away from its switch and buttons, opens or closes the card; pressed and moved, it picks
+// the card up (onDragBegin) and moves it (onDragMove) until released (onDragEnd). Control-click: its menu.
+@interface ADIFCardLiftHeader : NSView
+@property(nonatomic, copy) void (^onClick)(void);
+@property(nonatomic, copy) void (^onDragBegin)(NSPoint windowPoint);
+@property(nonatomic, copy) void (^onDragMove)(NSEvent *event);
+@property(nonatomic, copy) void (^onDragEnd)(void);
+@property(nonatomic, copy) NSMenu * (^menuMaker)(void);
+@property(nonatomic, weak) NSView *grip;  // the open hand shows over it
+@end
+
+// The handle at a card's leading edge: it shows the card can be dragged (a press on it is the heading's). Its moves are
+// the heading's menu's, and VoiceOver's actions.
+@interface ADIFCardGrip : NSImageView
+@property(nonatomic, copy) void (^onMove)(ADIFCardMove move);  // its card's to make (ADIFCardColumn's move:by:)
 @end
 
 // The scroll view round a card column: a card dropped anywhere in it, even in the empty space

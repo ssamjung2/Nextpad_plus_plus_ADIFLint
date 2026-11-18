@@ -69,7 +69,7 @@ about 6):
 | H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Done 2026-11-14 (wave B) | `panels::all()` holds each panel's dock item, least sizes, calls and Settings section; `callsFor()` and the console's switches are gone; a compile-time check ties `kDockCount` to the table; a harness check that the table, the layout ids, the Panels menu and the frame popup agree, and shows and hides every panel; the console's dump (37,057 lines) unchanged |
 | Night fix | Settings' info popovers follow Night Mode | — | Done 2026-11-15 | `ADIFInfoButton` hosts its popover each time it shows; the new harness check fails without the fix and passes with it |
 | H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
-| H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column) |
+| H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column). The gap look's drag source (heading, handle and drag glue) joined the column in `UI/Cards` on 2026-11-18 (sp1) |
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
@@ -429,6 +429,51 @@ integration, not only for faults.
   same 39 stale keys, `host_harness` 1,354 of 1,356, the unopened-Map mode 90 of 90, `lang_layout`
   passing. The owner's second trial is next (decision 6).
 
+- **2026-11-18. h8f integrated: no layer exception left (126 on 2026-11-13).** TQSL's certificates are a
+  service, `Services/TqslCertificates` (which there are, their details, and what each one's key needs,
+  with `tqslInstalled` and `openTqsl`); only the passphrase sheet stays in Tools, renamed for it
+  (`Tools/TqslPassphrase`), and Settings reaches it through the shell, `adifhost::ensureTqslPassphrase`.
+  The passphrase test both halves use is declared in `Services/TqslCertificatesInternal.h`. The moved code
+  is byte for byte as it was. Proof: every call into the certificates and the sheet traced, with
+  arguments, results and callers, and every profile card's TQSL rows and the sheet dumped as the harness
+  goes (596 calls, 49 dumps, the sheet refusing a wrong passphrase and keeping the right one): the
+  unchanged code twice and the change once, byte-identical. The suite on maplink, clockfix and h8f
+  together: build clean, `layer_check` passing with none listed, `lang_check` the baseline's 39 stale
+  keys, `host_harness` 1,354 of 1,356 (the two baseline failures), containment 106 of 106, the
+  unopened-Map mode 90 of 90, `lang_layout` passing. Snapshot `1bc3d3b` (base16); Settings pages steps 1
+  and 2 start from it.
+
+- **2026-11-18. Settings pages step 2 integrated (sp2): the section panels' content is a view
+  controller.** `ADIFSectionPanel : NSViewController` (file-private in `Settings/SectionPanels.mm`) makes
+  the scroll view and its document, moved verbatim, and answers `document`, which replaces the cast
+  through the window's content view. Settings' window and the section panels share one flipped document
+  class, `ADIFSettingsDocument`; `ADIFSettingsPage` is gone, which frees the name for step 3's page view
+  controllers. The one difference anywhere: the controller now sits in the panels' responder chain (it
+  answers no action the plugin or the tests send). Proof: the section panels dumped through open, close,
+  Night Mode, docked, Show It while docked, hidden and shown, and the console closed (the harness alone
+  never docks one), and the Settings window at all 1,388 checks, the unchanged code twice and the change
+  once: equal but for what also differs between the two unchanged runs; 15 of 21 images byte-identical,
+  the other 6 differing only in PSKReporter's timed status. At the merge, a comment orphaned since an
+  earlier move ("Settings: the Map's Settings card, …") went: the function it described is gone. The
+  suite runs on steps 1 and 2 together.
+
+- **2026-11-18. Settings pages step 1 integrated (sp1): the gap look complete in the UI kit.** The card
+  heading and handle moved verbatim from Settings to `UI/Cards`, renamed `ADIFCardLiftHeader` and
+  `ADIFCardGrip` (decision 4; the harness's two class names with them), and the drag glue that
+  `CardLists.mm` routed by `listForCard:` is now the card column's: class methods `beginDragOf:at:`,
+  `dragOf:event:`, `endDragOf:` and `move:by:`, a weak `scrollView`, and `onOrderChanged` and `onDropped`
+  blocks that Accounts, Spot Sources and Applications set. A card's column is its superview, or, while it
+  is lifted, the column it was lifted from (`gLiftedFrom`, the one addition beyond a move: Spot Sources
+  and Applications refill their lists without checking for a lifted card, and the router's lists still
+  dropped it). Settings still passes its own scroll to all three columns, so a drag in the Spot
+  Configuration panel still scrolls Settings (a bug kept, decision 11). Proof: every lift, drag, drop and
+  move with its column, card, point and scroll view, and every order callback with the order after it
+  (extra drags in all three lists, a stale lift across columns, a Database card, and a drag in the panel),
+  and every card's heading, grip, menu and VoiceOver actions at each check, across unchanged, changed,
+  unchanged: the calls identical, the dumps and 145 snapshots differing only where the two unchanged runs
+  do. At the merge the column's class method `moveCard:by:` became `move:by:`, since an instance method
+  of the same selector returns `BOOL`.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -478,7 +523,8 @@ under the ground rules.
   chevron is a trailing button, not a leading disclosure triangle. Clocks has no keyboard move.
 - **A possible bug (after the spike).** Dragging a card in Spot Sources autoscrolls Settings' own scroll
   view even when Spot Sources is shown as a panel in another window.
-- **The gap look's drag source (H8).** `ADIFAccountHeader` and `ADIFAccountGrip` are still in Settings.
+- **The gap look's drag source (H8): done 2026-11-18.** The heading and the handle are in `UI/Cards`
+  (`ADIFCardLiftHeader`, `ADIFCardGrip`), and the drag glue is the card column's (sp1, see Log).
 - **A possible retain cycle (after the spike).** Spot Sources' spots observer block holds the panel
   strongly while the panel keeps the token (`Settings/Pages/SpotSourcesPage.mm`).
 - **Debug builds (I).** `ui::observe` asserts the main thread; it is new for five notifications

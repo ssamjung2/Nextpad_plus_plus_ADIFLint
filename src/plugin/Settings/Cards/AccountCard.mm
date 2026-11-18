@@ -1,4 +1,4 @@
-// An account's card, its heading and its handle (the other cards' too): see SettingsCards.h.
+// An account's card: see SettingsCards.h.
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -8,71 +8,6 @@
 #import "Foundation/Strings.h"
 
 using namespace settingsinternal;
-
-@implementation ADIFAccountHeader {
-    NSPoint _down;
-    BOOL _dragging;
-}
-- (BOOL)acceptsFirstMouse:(NSEvent *)event {
-    return YES;
-}
-- (void)mouseDown:(NSEvent *)event {
-    _down = event.locationInWindow;
-    _dragging = NO;
-}
-- (void)mouseDragged:(NSEvent *)event {
-    if (!self.onDragBegin) return;
-    NSPoint p = event.locationInWindow;
-    if (!_dragging) {
-        if (hypot(p.x - _down.x, p.y - _down.y) < 4) return;  // a click that wobbled, not a drag
-        _dragging = YES;
-        self.onDragBegin(_down);
-    }
-    if (self.onDragMove) self.onDragMove(event);
-}
-- (void)mouseUp:(NSEvent *)event {
-    if (_dragging) {
-        _dragging = NO;
-        if (self.onDragEnd) self.onDragEnd();
-    } else if (self.onClick) {
-        self.onClick();
-    }
-}
-- (NSMenu *)menuForEvent:(NSEvent *)event {
-    return self.menuMaker ? self.menuMaker() : nil;
-}
-- (void)resetCursorRects {
-    if (self.grip && !self.grip.hidden && self.onDragBegin)
-        [self addCursorRect:NSInsetRect([self convertRect:self.grip.bounds fromView:self.grip], -4, -6) cursor:NSCursor.openHandCursor];
-}
-@end
-
-@implementation ADIFAccountGrip
-- (NSView *)hitTest:(NSPoint)point {
-    return nil;
-}
-- (void)moveBy:(ADIFCardMove)move {
-    if (self.onMove) self.onMove(move);
-    else [self.card.owner accountCard:self.card movedBy:move];
-}
-- (void)moveUp:(id)sender {
-    [self moveBy:ADIFCardMoveUp];
-}
-- (void)moveDown:(id)sender {
-    [self moveBy:ADIFCardMoveDown];
-}
-- (void)moveToTop:(id)sender {
-    [self moveBy:ADIFCardMoveToTop];
-}
-- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
-    __weak ADIFAccountGrip *grip = self;
-    return @[
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Up") handler:^BOOL { [grip moveUp:nil]; return YES; }],
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Down") handler:^BOOL { [grip moveDown:nil]; return YES; }],
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move to Top") handler:^BOOL { [grip moveToTop:nil]; return YES; }],
-    ];
-}
-@end
 
 namespace settingsinternal {
 
@@ -102,8 +37,8 @@ void setChevron(NSButton *chevron, BOOL expanded) {
 
 @implementation ADIFAccountCard {
     const integrations::Integration *_integration;
-    ADIFAccountHeader *_header;
-    ADIFAccountGrip *_grip;
+    ADIFCardLiftHeader *_header;
+    ADIFCardGrip *_grip;
     NSImageView *_icon;
     NSButton *_chevron;
     NSTextField *_title, *_subtitle, *_failure;
@@ -152,8 +87,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
 
 - (void)buildCard {
     const integrations::Integration &in = *_integration;
-    _grip = [[ADIFAccountGrip alloc] initWithFrame:NSZeroRect];
-    _grip.card = self;
+    _grip = [[ADIFCardGrip alloc] initWithFrame:NSZeroRect];
     _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
     _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
     _grip.contentTintColor = theme::faint();
@@ -209,11 +143,15 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _toggle.hidden = _chevron.hidden = self.inSheet;
     _grip.hidden = self.inSheet || in.scope != integrations::Scope::Account;  // only the Accounts list has an order to set
 
-    _header = [[ADIFAccountHeader alloc] initWithFrame:NSZeroRect];
+    _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
     _header.translatesAutoresizingMaskIntoConstraints = NO;
     _header.identifier = @"account.header";
     _header.grip = _grip;
     __weak ADIFAccountCard *card = self;
+    _grip.onMove = ^(ADIFCardMove move) {
+        ADIFAccountCard *c = card;
+        if (!c.isNew) [ADIFCardColumn move:c by:move];
+    };
     if (!self.inSheet) {
         _header.onClick = ^{ [card toggleExpanded:nil]; };
         _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
@@ -221,15 +159,10 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     if (!self.inSheet && !self.isNew) {
         _header.onDragBegin = ^(NSPoint windowPoint) {
             ADIFAccountCard *c = card;
-            NSStackView *list = [c.owner listForCard:c];
-            [c.owner accountCard:c beginDragAt:[list convertPoint:windowPoint fromView:nil]];
+            if (!c.isNew) [ADIFCardColumn beginDragOf:c at:windowPoint];
         };
-        _header.onDragMove = ^(NSEvent *event) {
-            ADIFAccountCard *c = card;
-            NSStackView *list = [c.owner listForCard:c];
-            [c.owner accountCard:c dragTo:[list convertPoint:event.locationInWindow fromView:nil] event:event];
-        };
-        _header.onDragEnd = ^{ [card.owner accountCardEndDrag:card]; };
+        _header.onDragMove = ^(NSEvent *event) { [ADIFCardColumn dragOf:card event:event]; };
+        _header.onDragEnd = ^{ [ADIFCardColumn endDragOf:card]; };
     }
     NSStackView *head = [[NSStackView alloc] initWithFrame:NSZeroRect];
     head.translatesAutoresizingMaskIntoConstraints = NO;

@@ -37,6 +37,8 @@ using namespace settingsinternal;
     _appPills = [NSMutableDictionary dictionary];
     _appFields = [NSMutableDictionary dictionary];
     _appsCards = reorderableList(@"settings.applications.cards");
+    __weak ADIFSettingsPanel *panel = self;
+    _appsCards.onDropped = ^(ADIFCard *) { [panel appCardsReordered]; };  // the order is kept when dropped, not while dragging
     _appsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
     // Plain checkboxes, side by side: a wrapping one needs a width a row doesn't give it (its height follows its width).

@@ -739,6 +739,17 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
     *bottom = *top + NSHeight(f);
 }
 
+@interface ADIFCardColumn ()
+// The gap look: the card's heading follows the pointer and tells the column, in the column's
+// coordinates. Pressed and moved, the card is lifted (one left lifted is dropped first by the
+// caller); moved, it follows the pointer and the cards make room, YES when they moved (a drag held
+// past the edge of `scroll` scrolls it); released, it drops into its place, YES when it was the card
+// lifted. One card is lifted at a time, in whichever column.
+- (void)liftCard:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point;
+- (BOOL)dragCard:(ADIFCard<ADIFDraggableCard> *)card to:(NSPoint)point event:(NSEvent *)event scrolling:(NSScrollView *)scroll;
+- (BOOL)dropCard:(ADIFCard<ADIFDraggableCard> *)card;
+@end
+
 @implementation ADIFCardColumn {
     NSArray<NSString *> *_defaultOrder;
     ADIFDropLine *_line;
@@ -1072,6 +1083,7 @@ static void edges(NSView *column, NSView *card, CGFloat *top, CGFloat *bottom) {
 
 // The card lifted, in whichever column: one at a time, as there is one pointer.
 static ADIFCard<ADIFDraggableCard> *gLifted;
+static __weak ADIFCardColumn *gLiftedFrom;  // its column, which still drops it when a list filled afresh has let it go
 
 + (ADIFCard<ADIFDraggableCard> *)liftedCard {
     return gLifted;
@@ -1081,6 +1093,7 @@ static ADIFCard<ADIFDraggableCard> *gLifted;
 - (void)liftCard:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)point {
     if (self.arrangedSubviews.count < 2 || [self.arrangedSubviews indexOfObject:card] == NSNotFound) return;
     gLifted = card;
+    gLiftedFrom = self;
     _wasExpanded = card.expanded;
     if (card.expanded) [card setExpanded:NO];  // lifted closed, its heading under the pointer
     [self layoutSubtreeIfNeeded];
@@ -1131,6 +1144,7 @@ static ADIFCard<ADIFDraggableCard> *gLifted;
     ADIFDragGhost *ghost = _ghost;
     BOOL reopen = _wasExpanded;
     gLifted = nil;
+    gLiftedFrom = nil;
     _ghost = nil;
     [self layoutSubtreeIfNeeded];
     NSRect target = card.frame;
@@ -1143,6 +1157,108 @@ static ADIFCard<ADIFDraggableCard> *gLifted;
     return YES;
 }
 
+#pragma mark Dragging a card by its heading (the gap look)
+
+// The column a card is dragged or moved in: while it is lifted, the one it was lifted from; else the one it is in. None
+// for a card in a plain list (a database's, Sync's): it isn't moved.
+static ADIFCardColumn *columnOf(ADIFCard *card) {
+    if (card && card == gLifted) return gLiftedFrom;
+    return [card.superview isKindOfClass:ADIFCardColumn.class] ? (ADIFCardColumn *)card.superview : nil;
+}
+
+// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap (the list's
+// card column does it).
++ (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)windowPoint {
+    ADIFCardColumn *column = columnOf(card);
+    NSPoint point = [column convertPoint:windowPoint fromView:nil];
+    if (gLifted) [self endDragOf:gLifted];  // one left unfinished (its release never came): dropped where it is
+    [column liftCard:card at:point];
+}
+
+// The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
+// would drop.
++ (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card event:(NSEvent *)event {
+    ADIFCardColumn *column = columnOf(card);
+    NSPoint point = [column convertPoint:event.locationInWindow fromView:nil];
+    if ([column dragCard:card to:point event:event scrolling:column.scrollView] && column.onOrderChanged) column.onOrderChanged();
+}
+
+// Dropped: the picture settles into the gap, the card shows again, and the order is kept.
++ (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card {
+    ADIFCardColumn *column = columnOf(card);
+    if ([column dropCard:card] && column.onDropped) column.onDropped(card);
+}
+
+// The heading's menu (and VoiceOver's actions): a step up or down, or to the top.
++ (void)move:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move {
+    ADIFCardColumn *column = columnOf(card);
+    if (!gLifted && [column moveCard:card by:move] && column.onDropped) column.onDropped(card);
+}
+
+@end
+
+@implementation ADIFCardLiftHeader {
+    NSPoint _down;
+    BOOL _dragging;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    return YES;
+}
+- (void)mouseDown:(NSEvent *)event {
+    _down = event.locationInWindow;
+    _dragging = NO;
+}
+- (void)mouseDragged:(NSEvent *)event {
+    if (!self.onDragBegin) return;
+    NSPoint p = event.locationInWindow;
+    if (!_dragging) {
+        if (hypot(p.x - _down.x, p.y - _down.y) < 4) return;  // a click that wobbled, not a drag
+        _dragging = YES;
+        self.onDragBegin(_down);
+    }
+    if (self.onDragMove) self.onDragMove(event);
+}
+- (void)mouseUp:(NSEvent *)event {
+    if (_dragging) {
+        _dragging = NO;
+        if (self.onDragEnd) self.onDragEnd();
+    } else if (self.onClick) {
+        self.onClick();
+    }
+}
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    return self.menuMaker ? self.menuMaker() : nil;
+}
+- (void)resetCursorRects {
+    if (self.grip && !self.grip.hidden && self.onDragBegin)
+        [self addCursorRect:NSInsetRect([self convertRect:self.grip.bounds fromView:self.grip], -4, -6) cursor:NSCursor.openHandCursor];
+}
+@end
+
+@implementation ADIFCardGrip
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+- (void)moveBy:(ADIFCardMove)move {
+    if (self.onMove) self.onMove(move);
+}
+- (void)moveUp:(id)sender {
+    [self moveBy:ADIFCardMoveUp];
+}
+- (void)moveDown:(id)sender {
+    [self moveBy:ADIFCardMoveDown];
+}
+- (void)moveToTop:(id)sender {
+    [self moveBy:ADIFCardMoveToTop];
+}
+- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
+    __weak ADIFCardGrip *grip = self;
+    return @[
+        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Up") handler:^BOOL { [grip moveUp:nil]; return YES; }],
+        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Down") handler:^BOOL { [grip moveDown:nil]; return YES; }],
+        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move to Top") handler:^BOOL { [grip moveToTop:nil]; return YES; }],
+    ];
+}
 @end
 
 @implementation ADIFCardScrollView

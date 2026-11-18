@@ -503,6 +503,10 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     _settingsScroll.drawsBackground = NO;
     _settingsScroll.borderType = NSNoBorder;
     _settingsScroll.translatesAutoresizingMaskIntoConstraints = NO;
+    // A card dragged in Accounts, Spot Sources or Applications and held past the edge scrolls the pages (from a section panel too).
+    _accountList.scrollView = _settingsScroll;
+    _spotsCards.scrollView = _settingsScroll;
+    _appsCards.scrollView = _settingsScroll;
     ADIFSettingsDocument *document = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
     document.translatesAutoresizingMaskIntoConstraints = NO;
     _settingsDocument = document;

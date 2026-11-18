@@ -358,7 +358,7 @@ autosave name) never change; the panel table maps each id to its name.
 | Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |
 | Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel`; its view `UI/AidsView` |
 | Settings | `ADIFSettingsPanel` (an `NSObject`, `SettingsPanel.mm`); its window made in `ADIFLint.mm`; `ADIFSettingsPage` (`ADIFLint.mm`) | `Settings/`: `ADIFSettingsWindow` and an `ADIF…Page` per page |
-| Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels` |
+| Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels`: each panel's content an `ADIFSectionPanel` view controller (its scroll view and flipped document), done 2026-11-18 |
 | Log Table, Activations & Spots | `logtools::` in `LogTools.mm` beside 13 task windows; `ADIFToolWindow` | `Panels/LogTable/`, `Panels/Spots/`; the table as `ADIFRecordsTable` |
 | Task window | `ADIFToolWindow`; `NSPanel` made directly (Enrich, QSO Fields); `NSWindow` (TQSL) | `ADIFTaskWindow` |
 | Card | `ADIFAccordion` (level 0), `ADIFSettingsCard`, `ADIFChoiceCard`, `ADIFAccountCard`, `ADIFSourceCard`, `ADIFProfileCard` | `ADIFCard` and its kinds (G27) |
