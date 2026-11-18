@@ -1,9 +1,10 @@
 // The Log Table's editing, as in a spreadsheet: cells, copy and paste, fill down, rows and fields.
 #import "Foundation/L10n.h"
+#import "Panels/LogTable/LogTable.h"
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/PluginHost.h"
+#import "UI/Presenting.h"
 #import "Foundation/Strings.h"
-#import "Tools/LogToolsInternal.h"
 #include "adif_formats.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
@@ -13,9 +14,9 @@
 #include <set>
 
 using namespace adifhost;
-using namespace logtools::internal;
+using namespace logtable::internal;
 
-namespace logtools::internal {
+namespace logtable::internal {
 
 // The log the table shows, ready for an edit; otherwise a message in the table and false.
 static bool tableEditable(NppHandle h, const adif::LintResult &r) {
@@ -283,7 +284,7 @@ void tableDeleteRows() {
 // New File...: a new log (its header only), saved where you choose and opened in Nextpad++; the
 // table then shows it, as it shows whichever log is active. Open File...: a log already made.
 void tableNewFile() {
-    std::string path = chooseSave(ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ]);
+    std::string path = ui::chooseSave(ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ]);
     if (path.empty()) return;
     std::string header = adif::newLogHeader(ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"), "\n");
     NSError *error = nil;
@@ -295,7 +296,7 @@ void tableNewFile() {
 }
 
 void tableOpenFile() {
-    std::string path = chooseOpen(@"Choose a log to open.", false);
+    std::string path = ui::chooseOpen(@"Choose a log to open.", false);
     if (!path.empty() && !openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the log.") severity:2];
 }
 
@@ -384,12 +385,16 @@ void tableRemoveField(NSInteger column) {
                   severity:-1];
 }
 
+}  // namespace logtable::internal
+
+namespace logtable {
+
 // Groups (DocModel indices) of the rows selected in the Log Table, when it shows the active log.
-bool tableSelection(std::vector<int> *groups) {
+bool selection(std::vector<int> *groups) {
     if (!tableVisible() || table.buffer != buffer()) return false;
     for (NSInteger row : [table.w.table selectedRows])
         if ((size_t)row < table.recs.size()) groups->push_back(table.recs[(size_t)row].group);
     return !groups->empty();
 }
 
-}  // namespace logtools::internal
+}  // namespace logtable

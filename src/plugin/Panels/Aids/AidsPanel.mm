@@ -3,15 +3,15 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Tools/Contest.h"
+#import "Services/AidScripts.h"
+#import "UI/AidsView.h"
 #import "Foundation/L10n.h"
-#import "Panels/Map/Map.h"
 #import "Foundation/Network.h"
-#import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
+#import "Services/Opportunities.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
-#import "Tools/Scripts.h"
+#import "Services/RunningContest.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
@@ -199,7 +199,7 @@ sc::Values scriptValues() {
     if (!v["CALL"].empty()) v["CALL_PHONETIC"] = sc::phonetic(v["CALL"]);
     if (!v["MYCALL"].empty()) v["MYCALL_PHONETIC"] = sc::phonetic(v["MYCALL"]);
     // The running contest: the report when its exchange has one, the next serial, the rest (twice, for keyboard contests).
-    adif::ContestSetup cs = contest::setup();
+    adif::ContestSetup cs = runningcontest::setup();
     if (cs.preset != adif::ContestPreset::None && g.qso) {
         v["CONTEST"] = adif::contestName(cs);
         int serial = 0;
@@ -256,7 +256,7 @@ void updateAids(bool pause, bool logged) {
         if (level != aids::Level::Off) {
             if (*style == adif::styles::OperatingStyle::Chasing) {  // the opportunities (adif_chase.h, ranked on the Map)
                 if (adifhost::setting("aidsOpportunities") != "0")
-                    for (const map::ChaseLine &l : map::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
+                    for (const opportunities::ChaseLine &l : opportunities::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
                         ADIFAidRow r;
                         r.text = l.text, r.severity = l.severity, r.symbol = ADIFString(l.symbol), r.next = l.next;
                         rows.push_back(r);
@@ -287,7 +287,7 @@ void updateAids(bool pause, bool logged) {
                     rows.push_back(r);
                 }
             } else if (*style == adif::styles::OperatingStyle::Contest) {  // the contest, its exchange, a duplicate
-                adif::ContestSetup cs = contest::setup();
+                adif::ContestSetup cs = runningcontest::setup();
                 ADIFAidRow r;
                 r.symbol = @"flag.checkered";
                 if (cs.preset == adif::ContestPreset::None) {
@@ -295,7 +295,7 @@ void updateAids(bool pause, bool logged) {
                     r.severity = 1;
                     rows.push_back(r);
                 } else {
-                    r.text = contest::label();
+                    r.text = runningcontest::label();
                     rows.push_back(r);
                     std::string theirs;
                     for (const std::string &f : adif::contestRows(cs)) theirs += (theirs.empty() ? "" : ", ") + f;
@@ -359,7 +359,7 @@ void updateAids(bool pause, bool logged) {
                                             {{"mode", mode}});
                 rows.push_back(r);
             } else {
-                std::vector<sc::Script> all = scriptsui::all();
+                std::vector<sc::Script> all = aidscripts::all();
                 std::vector<const sc::Script *> list = sc::applicable(all, aids::styleBit(*style), *group, call.empty());
                 if (!list.empty()) {
                     ADIFAidRow head;
@@ -373,8 +373,8 @@ void updateAids(bool pause, bool logged) {
                     for (const sc::Script *s : list) {
                         std::vector<std::string> missing;
                         ADIFAidRow r;
-                        r.title = scriptsui::titleOf(*s);
-                        r.text = sc::fill(scriptsui::textOf(*s), values, &missing);
+                        r.title = aidscripts::titleOf(*s);
+                        r.text = sc::fill(aidscripts::textOf(*s), values, &missing);
                         if (!missing.empty()) {
                             std::string names;
                             for (const std::string &m : missing) names += (names.empty() ? "{" : ", {") + m + "}";
@@ -443,11 +443,11 @@ void aidPressed(NSString *action, NSInteger row) {
         return aidsAfresh();
     }
     if ([action isEqualToString:@"next"]) {  // Chasing: the next opportunity, chosen on the map
-        map::nextOpportunity(1);
+        opportunities::nextOpportunity(1);
         return updateAids(false, false);
     }
     if ([action isEqualToString:@"dismiss"] && row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty())
-        return scriptsui::setShown(gAids.scriptIds[(size_t)row], false);  // a script: not shown (the menu's Scripts ticks it again)
+        return aidscripts::setShown(gAids.scriptIds[(size_t)row], false);  // a script: not shown (the menu's Scripts ticks it again)
     if (!style || row < (NSInteger)gAids.facts || (size_t)row - gAids.facts >= gAids.shown.size()) return;
     const aids::Prompt &p = *gAids.shown[(size_t)row - gAids.facts].prompt;
     if ([action isEqualToString:@"skip"]) {
@@ -535,14 +535,14 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     std::string chosenMode = adifhost::setting("aidsScriptsMode");
     if (group) {
         heading(scripts, TF(@"For {style}, {mode}", @{@"style" : T(ADIFString(adif::styles::title(style))), @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
-        std::vector<sc::Script> all = scriptsui::all();
+        std::vector<sc::Script> all = aidscripts::all();
         size_t listed = 0;
         for (const sc::Script &s : all) {
             if (!(s.styles & aids::styleBit(style)) || !(s.modes & sc::modeBit(*group))) continue;
             std::string id = s.id;
             bool shown = s.shown;
-            NSMenuItem *mi = choice(scripts, ADIFString(scriptsui::titleOf(s)), shown, ^{ scriptsui::setShown(id, !shown); });
-            mi.toolTip = ADIFString(scriptsui::textOf(s));
+            NSMenuItem *mi = choice(scripts, ADIFString(aidscripts::titleOf(s)), shown, ^{ aidscripts::setShown(id, !shown); });
+            mi.toolTip = ADIFString(aidscripts::textOf(s));
             mi.indentationLevel = 1;
             ++listed;
         }
@@ -559,7 +559,7 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
         choice(mode, T(ADIFString(sc::modeGroupTitle(m))), chosenMode == sc::modeGroupId(m), setting("aidsScriptsMode", std::string(sc::modeGroupId(m))));
     }
     NSMenuItem *edit = [scripts addItemWithTitle:T(@"Edit Scripts...") action:nil keyEquivalent:@""];
-    ADIFBlockMenuItem(edit, ^{ scriptsui::cmdEditScripts(); });
+    ADIFBlockMenuItem(edit, ^{ adifhost::openEditScripts(); });
     NSMenuItem *facts = [scripts addItemWithTitle:T(@"Station Facts...") action:nil keyEquivalent:@""];
     facts.toolTip = T(@"Your name, QTH, rig, antenna, weather and more, as the scripts say them: in the station profile New QSO uses");
     ADIFBlockMenuItem(facts, ^{ station::cmdStationFacts(); });

@@ -7,16 +7,12 @@
 #import <Cocoa/Cocoa.h>
 #endif
 
+#import "Services/Opportunities.h"
+
 #include <array>
 #include <string>
 #include <utility>
 #include <vector>
-
-#ifdef __OBJC__
-// Posted when the Map's operating style changes (or a change is undone): New QSO's Operating Aids follow.
-extern NSString *const ADIFOperatingStyleChangedNotification;
-extern NSString *const ADIFOpportunitiesChangedNotification;  // Chasing's opportunities ranked afresh (the spots, or Next)
-#endif
 
 namespace map {
 
@@ -35,13 +31,7 @@ void closeMapStyle();
 bool nextOpportunity(int step);
 void qsoLogged(const std::string &call);
 // What Operating Aids say in the Chasing style for New QSO's call (empty: the next opportunity).
-struct ChaseLine {
-    std::string text;
-    int severity = 0;    // 0 a fact, 1 a note, 2 a warning
-    std::string symbol;  // an SF Symbol's name
-    bool next = false;   // the next opportunity: its Next chooses it
-};
-std::vector<ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode);
+std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode);
 // The newest spot of a call on the map, in short: its first rows of the spot's information (what
 // to tune, why it's worth having, its park, how fresh), as label and value; none when it isn't spotted.
 std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &call, size_t most);

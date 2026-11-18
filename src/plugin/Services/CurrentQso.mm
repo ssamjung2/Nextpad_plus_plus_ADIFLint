@@ -2,6 +2,10 @@
 #import "Services/CurrentQso.h"
 
 NSString *const ADIFCurrentQsoChangedNotification = @"ADIFCurrentQsoChanged";
+NSString *const ADIFQsoLoggedNotification = @"ADIFQsoLogged";
+NSString *const ADIFQsoLoggedCallsKey = @"calls";
+NSString *const ADIFQsoLoggedRecordKey = @"record";
+NSString *const ADIFQsoLoggedStartKey = @"start";
 
 namespace {
 

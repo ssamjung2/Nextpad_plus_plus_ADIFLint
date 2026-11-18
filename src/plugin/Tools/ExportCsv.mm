@@ -14,25 +14,6 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w) {
-    try {
-        NppHandle h = scintilla();
-        std::string name = documentName();
-        std::string dest = chooseSave(ADIFString(stem(path().empty() ? std::string("log") : name) + ".csv"), @[ @"csv" ]);
-        if (dest.empty()) return;
-        std::string error;
-        if (!writeFile(dest, adif::toCsv(recs, columns), &error)) {
-            if (w) [w setStatus:ADIFString(trf("Could not save: {why}", {{"why", error}})) severity:2];
-            else showTip(h, trf("ADIF Lint: could not save the CSV file: {why}", {{"why", error}}));
-            return;
-        }
-        std::string done = trf("Saved {records} to {file}.", {{"records", plural(recs.size(), "record")}, {"file", fileName(dest)}});
-        if (w) [w setStatus:ADIFString(done) severity:-1];
-        else showTip(h, "ADIF Lint: " + done);
-    } catch (...) {
-    }
-}
-
 CsvOut csvOut;
 
 // The log's records as the CSV will have them: a column per field, the first 200 rows shown.

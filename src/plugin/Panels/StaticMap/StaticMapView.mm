@@ -3,7 +3,7 @@
 
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
-#import "Panels/Map/Map.h"
+#import "Services/Opportunities.h"
 #import "Services/CurrentQso.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
@@ -107,7 +107,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     if (!located && adif::gridToLatLon(lookupGrid, &lat, &lon)) located = true, grid = lookupGrid;  // the callbook's
     if (!located) {  // a spotted station: where its spot places it
         std::string spotGrid;
-        if (map::spotPlaceFor(call, &lat, &lon, &spotGrid)) located = true, grid = spotGrid;
+        if (opportunities::spotPlaceFor(call, &lat, &lon, &spotGrid)) located = true, grid = spotGrid;
     }
     adif::CountryInfo entity;
     bool hasEntity = !ADIFCountries().empty() && ADIFCountries().lookup(call, &entity);
@@ -121,7 +121,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     double hlat = 0, hlon = 0;
     bool home = (adif::locationToDegrees(fieldValue("MY_LAT"), true, &hlat) && adif::locationToDegrees(fieldValue("MY_LON"), false, &hlon)) ||
                 adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), &hlat, &hlon) || adif::gridToLatLon(adifhost::setting("stationGrid"), &hlat, &hlon) ||
-                adif::gridToLatLon(map::stationHome(), &hlat, &hlon);
+                adif::gridToLatLon(opportunities::stationHome(), &hlat, &hlon);
 
     NSRect map = NSInsetRect(bounds, 12, 12);
     map.origin.y += 22;
@@ -259,7 +259,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 - (void)drawSpotCardIn:(NSRect)map clearOf:(const std::vector<NSPoint> &)marked {
     if (adifhost::setting("contactMapSpotInfo") == "0") return;
     std::string call = fieldValue("CALL");
-    std::vector<std::pair<std::string, std::string>> rows = map::spotInfoFor(call, 6);
+    std::vector<std::pair<std::string, std::string>> rows = opportunities::spotInfoFor(call, 6);
     if (rows.empty()) return;
     NSDictionary *head = @{NSFontAttributeName : theme::small(NSFontWeightSemibold), NSForegroundColorAttributeName : NSColor.labelColor};
     NSDictionary *label = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : theme::faint()};

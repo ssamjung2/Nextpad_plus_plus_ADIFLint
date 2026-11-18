@@ -657,3 +657,10 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 }
 
 @end
+
+namespace ui {
+
+const std::vector<int> kNoSev;
+const std::vector<bool> kNoTicks;
+
+}  // namespace ui

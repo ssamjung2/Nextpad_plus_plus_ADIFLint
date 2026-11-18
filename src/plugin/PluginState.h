@@ -8,7 +8,7 @@
 #import "Tools/EnrichPanel.h"
 #import "Services/Lookup.h"
 #import "Panels/Qso/QsoPanel.h"
-#import "Tools/QsoFieldsPanel.h"
+#import "Panels/Qso/QsoFieldsWindow.h"
 #import "Editor/RecordPanel.h"
 #import "Settings/SettingsPanel.h"
 #include "NppPluginInterfaceMac.h"
@@ -181,7 +181,7 @@ struct PluginState {
 
     // New QSO window
     ADIFQsoPanel *qso = nil;
-    ADIFQsoFieldsPanel *qsoFieldsPanel = nil;
+    ADIFQsoFieldsWindow *qsoFieldsPanel = nil;
     std::vector<adif::QsoField> qsoFields;  // the rows, with which ones carry over
     std::string qsoMode;                    // MODE at the last check, to follow mode changes
     int64_t qsoToken = 0;

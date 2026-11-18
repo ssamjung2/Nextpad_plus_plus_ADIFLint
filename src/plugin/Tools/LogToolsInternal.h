@@ -2,7 +2,11 @@
 #pragma once
 
 #import "UI/Charts.h"
+#import "Foundation/Files.h"
+#import "Services/LogsFolder.h"
 #import "Foundation/PluginHost.h"
+#import "UI/Presenting.h"
+#import "UI/RecordsTable.h"
 #import "Tools/TaskWindow.h"
 #include "adif_compare.h"
 #include "adif_spots.h"
@@ -18,32 +22,24 @@
 
 namespace logtools::internal {
 
-// Tools/LogToolsShared.mm
+// Tools/LogToolsShared.mm, and what moved down to be shared with the panels and the logs folder: logLine and hasRecords
+// to adifhost (Foundation/PluginHost.h), and those named here.
 extern const std::vector<std::vector<std::string>> kNoRows;
-extern const std::vector<int> kNoSev;
-extern const std::vector<bool> kNoTicks;
-NSString *logLine();
-bool hasRecords(const adif::LintResult &r);
+using ui::kNoSev;  // UI/RecordsTable.h
+using ui::kNoTicks;
 std::vector<int> allRecords(const adif::DocModel &m);
 std::vector<int> selectionRecords(NppHandle h, const adif::DocModel &m);
-std::string fileName(const std::string &path);
-std::string stem(const std::string &name);
+using files::fileName;  // Foundation/Files.h
+using files::stem;
 NSString *tilde(const std::string &path);
-bool writeFile(const std::string &path, const std::string &data, std::string *error);
-bool readFile(const std::string &path, size_t limit, std::string *out, std::string *error);
-std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions);
-std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *extensions = nil);
+using files::writeFile;
+using files::readFile;
+using ui::chooseSave;  // UI/Presenting.h
+using ui::chooseOpen;
 NSArray<NSString *> *nsList(const std::vector<std::string> &v);
 std::vector<std::string> fieldChoices(std::string_view text, const adif::DocModel &m);
 long parseLong(NSTextField *f);
 bool isInteger(NSTextField *f);
-
-// Panels/LogTable/LogTable.mm
-bool tableVisible();
-void tableRefresh();
-
-// Panels/LogTable/LogTableEditing.mm: the records selected in the Log Table, for Bulk Edit
-bool tableSelection(std::vector<int> *groups);
 
 // Tools/Summary.mm
 struct Summary {
@@ -66,30 +62,11 @@ extern Tracker tracker;
 void trackerRefresh();
 adif::Program trackerProgram();
 
-// Tools/WorkedBefore.mm
-struct IndexedLog {
-    std::string path, name;
-    long long mtime = 0, size = 0;
-    std::vector<adif::Contact> contacts;
-};
-
-struct Idx {
-    std::string folder;  // indexed folder
-    std::string buildingFolder;
-    std::vector<std::shared_ptr<const IndexedLog>> logs;
-    std::unordered_map<std::string, std::vector<std::pair<size_t, size_t>>> byBase;  // base call -> (log, contact)
-    size_t qsos = 0, skipped = 0;
-    bool building = false, again = false;
-    double builtAt = 0;
-    std::string error;
-    void (^listener)(void) = nil;
-};
-extern Idx idx;
-extern const size_t kMaxLogBytes;
+// Services/LogsFolder.h (the logs folder's index, from Tools/WorkedBefore.mm)
+using logsfolder::kMaxLogBytes;
 
 // Tools/BulkEdit.mm
 void bulkClear(NSString *why);
-void openBulkEdit(bool shift, bool fromTable);
 
 // Tools/RemoveDuplicates.mm
 void dupesClear(NSString *why);
@@ -127,28 +104,6 @@ void potaPlan();
 std::string usualStation(std::string_view text, const adif::DocModel &m);
 void openPotaExport(adif::Program p);
 
-// Panels/Spots/ActivationsSpots.mm
-struct Spots {
-    NSWindow *window = nil;  // its panel's window
-    ADIFToolPane *w = nil;   // the window's content
-    NSSearchField *search = nil;
-    NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
-    NSButton *use = nil;
-    adif::Program shown = adif::Program::POTA;  // the program of `all`
-    bool spothole = false;                      // `all` came from Spothole
-    bool clubsota = false;                      // `all` came from ClubsOTA's board
-    std::vector<std::string> programs;          // Spothole's programs ADIF Lint asks for
-    double lastSpothole = 0;                    // when Spothole was last asked
-    std::vector<adif::Spot> all;
-    std::vector<size_t> rowSpot;  // model row -> index into all
-    NSTimer *timer = nil;
-    bool loading = false;
-    std::string fetched;  // UTC time of the last good fetch
-    void (^handler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
-};
-extern Spots spots;
-void spotsShow();
-
 // Tools/Organize.mm
 const size_t kSortKeys = 3;
 
@@ -162,10 +117,9 @@ struct Org {
 };
 extern Org org;
 void orgRefresh();
-void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
 
 // Tools/ExportCsv.mm
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w);
+using ui::exportCsv;  // UI/Presenting.h
 struct CsvOut {
     ADIFTaskWindow *w = nil;
     NSButton *save = nil;

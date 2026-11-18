@@ -37,10 +37,13 @@
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#import "Panels/Spots/ActivationsSpots.h"
+#import "Services/AidScripts.h"
 #import "Tools/Awards.h"
 #import "Services/Capture.h"
 #import "Tools/CheckLog.h"
 #import "Tools/Contest.h"
+#import "Services/CurrentQso.h"
 #import "Tools/EnrichPanel.h"
 #import "Tools/Families.h"
 #import "Tools/Imports.h"
@@ -48,11 +51,14 @@
 #import "Foundation/L10n.h"
 #import "Tools/Labels.h"
 #import "Services/LocalDB.h"
+#import "Services/LogsFolder.h"
+#import "Panels/LogTable/LogTable.h"
 #import "Tools/LogTools.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/Map.h"
 #import "Services/MapDetail.h"
 #import "Foundation/Network.h"
+#import "Services/Opportunities.h"
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
@@ -60,6 +66,7 @@
 #import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Services/Radio.h"
+#import "Tools/Scripts.h"
 #import "Settings/SettingsPanel.h"
 #import "Services/Shortcuts.h"
 #import "Services/SpecUpdate.h"
@@ -482,6 +489,20 @@ static void cmdAbout() {
 
 // ── Content reaching other content ──────────────────────────────────────────
 
+// The Log Table, the log tools' windows and Activations & Spots follow the active document a quarter of a second after it last
+// changed or another became active, in one pass, in the order they always have (from logtools::documentChanged).
+static void followDocumentSoon() {
+    static int64_t token = 0;
+    int64_t mine = ++token;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (mine != token) return;
+        logtable::documentChanged();
+        logtools::documentChanged();
+        activationsspots::documentChanged();
+        logtools::documentChangedLast();
+    });
+}
+
 // How one module reaches another (content doesn't import content): what it posts, and the handlers a lower layer calls,
 // each turned into the calls it means, at once and in this order. Set up first in setInfo, before anything can open,
 // arrange or post.
@@ -492,9 +513,11 @@ static void routeContentEvents() {
     // The Map's calls the console makes (it names no panel).
     console::setApplyPanesHandler(^{ map::applyPanes(); });
     console::setListSuppressedHandler(^(bool on) { map::setListSuppressed(on); });
+    // Bulk Edit's "Records selected in the Log Table".
+    logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.
     ui::observe(ADIFDocumentChangedNotification, nil, nil, ^(NSNotification *note) {
-        logtools::documentChanged();
+        followDocumentSoon();
         uploads::documentChanged();
         imports::documentChanged();
         checklog::documentChanged();
@@ -508,6 +531,19 @@ static void routeContentEvents() {
     ui::observe(ADIFPotaParksChangedNotification, nil, nil, ^(NSNotification *) { map::parkListChanged(); });
     ui::observe(ADIFIotaGroupsChangedNotification, nil, nil, ^(NSNotification *) { map::iotaGroupsChanged(); });
     mapdetail::setShownAreaHandler(^(std::array<double, 4> *box) { return map::shownArea(box); });
+    // What the other panels ask of the Map's spots (Operating Aids, New QSO, the Static Map).
+    opportunities::setCalls({map::chaseLines, map::nextOpportunity, map::spotInfoFor, map::spotPlaceFor, map::stationHome});
+    // New QSO logged a QSO.
+    ui::observe(ADIFQsoLoggedNotification, nil, nil, ^(NSNotification *note) {
+        for (NSString *call in note.userInfo[ADIFQsoLoggedCallsKey])  // Chasing: on to the next opportunity
+            map::qsoLogged(ADIFStd(call));
+        if (console::active()) {  // the new QSO chosen on the Map and in the Log Table
+            map::showRecord([note.userInfo[ADIFQsoLoggedRecordKey] intValue]);
+            logtable::showRecord([note.userInfo[ADIFQsoLoggedStartKey] unsignedLongValue]);
+        }
+    });
+    // A script shown or hidden from Operating Aids: Edit Scripts' list follows.
+    aidscripts::setShownChangedHandler(^{ scriptsui::shownChanged(); });
 }
 
 }  // namespace pluginstate
@@ -515,6 +551,12 @@ static void routeContentEvents() {
 namespace adifhost {
 
 void openUploads() { uploads::cmdQslSync(); }
+void openContest() { contest::cmdContest(); }
+void openEditScripts() { scriptsui::cmdEditScripts(); }
+void openBulkEdit(bool shift, bool fromTable) { logtools::openBulkEdit(shift, fromTable); }
+void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
+    logtools::openOrganize(seeded, seedKeys, seedFields);
+}
 
 }  // namespace adifhost
 
@@ -536,7 +578,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     loadSettings();
     ADIFLoadLanguage();
     setItem(kCmdNewQso, "New QSO...", cmdNewQso);
-    setItem(kCmdSpots, "Spots & Hunting...", logtools::cmdPotaSpots);
+    setItem(kCmdSpots, "Spots & Hunting...", activationsspots::open);
     setItem(kCmdStartActivation, "Start Activation...", startactivation::cmdStartActivation);
     setItem(kCmdStartLogging, "Start Logging", cmdStartLogging, false);
     setItem(kSepValidate, "", nullptr);
@@ -555,7 +597,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdReformatRecords, "Reformat: One Record per Line", cmdReformatRecords);
     setItem(kCmdReformatFields, "Reformat: One Field per Line", cmdReformatFields);
     setItem(kSepExplore, "", nullptr);
-    setItem(kCmdLogTable, "Log Table...", logtools::cmdLogTable);
+    setItem(kCmdLogTable, "Log Table...", logtable::open);
     setItem(kCmdSummary, "Log Summary...", logtools::cmdSummary);
     setItem(kCmdWorkedBefore, "Worked Before...", logtools::cmdWorkedBefore);
     setItem(kCmdMap, "Map & Explorer...", map::cmdMap);
@@ -633,10 +675,10 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     styleIndicators(h);
                 }
                 g.ready = true;
-                logtools::setIndexListener(^{
+                logsfolder::setIndexListener(^{
                     if (qsoVisible()) scheduleQsoCheck();
                 });
-                logtools::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
+                activationsspots::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
                 map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
                 if (g.panelWanted) showPanel(true);
                 schedule(0.1);
@@ -691,7 +733,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     cmdNewQso();
                 }
                 if (enrichVisible() && !g.enrich.running) [g.enrich.panel setTarget:documentName()];
-                logtools::bufferActivated();
+                followDocumentSoon();
                 uploads::documentChanged();
                 imports::documentChanged();
                 checklog::documentChanged();

@@ -196,6 +196,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Editor/LintCommands.mm
         src/plugin/Editor/RecordPanel.mm
         src/plugin/Editor/RecordPanelGlue.mm
+        src/plugin/Foundation/Files.mm
         src/plugin/Foundation/L10n.mm
         src/plugin/Foundation/Network.mm
         src/plugin/Foundation/Observe.mm
@@ -233,6 +234,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm
         src/plugin/Panels/Qso/NewQso.mm
+        src/plugin/Panels/Qso/QsoFieldsWindow.mm
         src/plugin/Panels/Qso/QsoLookup.mm
         src/plugin/Panels/Qso/QsoPanel.mm
         src/plugin/Panels/QsoDetails/QsoDetails.mm
@@ -242,6 +244,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/StaticMap/StaticMapView.mm
         src/plugin/Panels/SyncActivity/SyncActivity.mm
         src/plugin/PanelTable.mm
+        src/plugin/Services/AidScripts.mm
         src/plugin/Services/Applications.mm
         src/plugin/Services/Capture.mm
         src/plugin/Services/Country.mm
@@ -249,13 +252,16 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Integrations.mm
         src/plugin/Services/IotaGroups.mm
         src/plugin/Services/LocalDB.mm
+        src/plugin/Services/LogsFolder.mm
         src/plugin/Services/LogSpot.mm
         src/plugin/Services/Lookup.mm
         src/plugin/Services/LotwUsers.mm
         src/plugin/Services/MapDetail.mm
+        src/plugin/Services/Opportunities.mm
         src/plugin/Services/ParkOutlines.mm
         src/plugin/Services/PotaParks.mm
         src/plugin/Services/Radio.mm
+        src/plugin/Services/RunningContest.mm
         src/plugin/Services/Shortcuts.mm
         src/plugin/Services/Solar.mm
         src/plugin/Services/SpecUpdate.mm
@@ -302,7 +308,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/LogToolsShared.mm
         src/plugin/Tools/Organize.mm
         src/plugin/Tools/PotaExport.mm
-        src/plugin/Tools/QsoFieldsPanel.mm
         src/plugin/Tools/RemoveDuplicates.mm
         src/plugin/Tools/Scripts.mm
         src/plugin/Tools/StartActivation.mm
@@ -311,6 +316,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/TqslCertificate.mm
         src/plugin/Tools/Uploads.mm
         src/plugin/Tools/WorkedBefore.mm
+        src/plugin/UI/AidsView.mm
         src/plugin/UI/BadgeArt.mm
         src/plugin/UI/Cards.mm
         src/plugin/UI/Charts.mm

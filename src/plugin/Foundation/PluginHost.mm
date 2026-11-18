@@ -301,6 +301,8 @@ std::string structureProblem(const adif::LintResult &r) {
         if (!g.header && g.markerB == adif::kNoPos) return tr("A record has no <EOR>. Add it, then try again.");
     return "";
 }
+NSString *logLine() { return TF(@"Log: {name}", @{@"name" : ADIFString(documentName())}); }
+bool hasRecords(const adif::LintResult &r) { return adif::recordCount(r.model) > 0; }
 const adif::LintResult &lint(NppHandle h) { return freshLint(h); }
 std::vector<std::pair<std::string, std::string>> adifVersionChoices() {
     size_t n = 0;

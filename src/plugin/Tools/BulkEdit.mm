@@ -109,6 +109,10 @@ static void bulkLayout() {
     bulk.w.window.title = a == kActShift ? T(@"Time Shift") : T(@"Bulk Edit");
 }
 
+// The records selected in the Log Table (their groups), when it shows the active log: the shell's handler
+// (setTableSelectionHandler), as the Log Table is a panel.
+static bool (^tableSelection)(std::vector<int> *groups) = nil;
+
 // The plan for the window's settings against the document now.
 static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *plan, std::string *error) {
     std::string_view text = adifhost::text(h);
@@ -124,7 +128,7 @@ static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *p
     switch (bulk.scope.indexOfSelectedItem) {
         case kScopeSelection: groups = selectionRecords(h, r.model); break;
         case kScopeTable:
-            if (!tableSelection(&groups)) {
+            if (!tableSelection || !tableSelection(&groups)) {
                 *error = tr("Select records in the Log Table first (it must show this log).");
                 return false;
             }
@@ -344,6 +348,10 @@ static void bulkApply() {
     }
 }
 
+}  // namespace logtools::internal
+
+namespace logtools {
+
 void openBulkEdit(bool shift, bool fromTable) {
     try {
         NppHandle h = scintilla();
@@ -462,11 +470,9 @@ void openBulkEdit(bool shift, bool fromTable) {
     }
 }
 
-}  // namespace logtools::internal
-
-namespace logtools {
-
 void cmdBulkEdit() { openBulkEdit(false, false); }
 void cmdTimeShift() { openBulkEdit(true, false); }
+
+void setTableSelectionHandler(bool (^handler)(std::vector<int> *groups)) { tableSelection = handler; }
 
 }  // namespace logtools

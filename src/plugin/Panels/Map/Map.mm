@@ -5,6 +5,7 @@
 #import "Panels/Map/MapView.h"
 
 #import "Services/Country.h"
+#import "Services/Opportunities.h"
 #import "Services/PotaParks.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
@@ -65,8 +66,6 @@ using namespace mapview;
 }
 @end
 
-NSString *const ADIFOperatingStyleChangedNotification = @"ADIFOperatingStyleChangedNotification";
-NSString *const ADIFOpportunitiesChangedNotification = @"ADIFOpportunitiesChangedNotification";
 
 namespace map {
 
@@ -852,7 +851,7 @@ bool nextOpportunity(int step) { return stepOpportunity(step); }
 
 void qsoLogged(const std::string &call) { advanceAfterLog(call); }
 
-std::vector<ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode) {
+std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode) {
     return chaseLinesFor(call, freqMHz, mode);
 }
 

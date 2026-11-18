@@ -1,4 +1,4 @@
-// Log tools in the plugin: Log Table, Summary, Activation Tracker, Worked
+// Log tools in the plugin: Summary, Activation Tracker, Worked
 // Before, Bulk Edit and Time Shift, Sort, Remove Duplicates, Compare and Merge Logs,
 // CSV and POTA export. The ADIF work is in src/core/adif_tools; this file
 // builds the windows (TaskWindow) and edits the document through PluginHost.
@@ -16,48 +16,32 @@
 
 namespace logtools {
 
-void cmdLogTable();
-bool logTableShown();  // open: its window, or its frame in the Operating Console
-void toggleLogTable();  // open it, or close it when it shows (the Map's toolbar button)
-bool spotsShown();      // Activations & Spots is open (its window or its frame)
-void toggleSpots();     // open it, or close it when it shows
-#ifdef __OBJC__
-NSWindow *logTableWindow();  // nil before the Log Table opens
-#endif
-// The record starting at `start` chosen in the Log Table, when it is open (after New QSO logs it).
-void showRecordInTable(size_t start);
 void cmdSummary();
 void cmdActivationTracker();
 void cmdWorkedBefore();
 void cmdBulkEdit();
 void cmdTimeShift();
+void openBulkEdit(bool shift, bool fromTable);  // the Log Table's Bulk Edit Selected... (adifhost::openBulkEdit)
 void cmdOrganize();  // Sort and Organize: records by any fields, fields in any order
+// Seeded with a sort and a field order: the Log Table's Organize Log... (adifhost::openOrganize)
+void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
 void cmdRemoveDuplicates();
 void cmdCompareLogs();      // Compare and Merge Logs
 void cmdImportWsjtxLog();  // Compare and Merge, with WSJT-X's own log
 void cmdExportCsv();
 void cmdExportPota();
-void cmdPotaSpots();
 void cmdImportCsv();
 void cmdExportCabrillo();
 void openActivationExport(adif::Program p);  // Export Activation Logs for a program
 
-// Called with a spot's New QSO fields (CALL, FREQ, BAND, MODE, SUBMODE, SIG, SIG_INFO, POTA_REF).
-void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields));
+// Bulk Edit's "Records selected in the Log Table": their groups (DocModel indices), false when the table doesn't show the
+// active log or nothing is selected. The shell sets it.
+void setTableSelectionHandler(bool (^handler)(std::vector<int> *groups));
 
-// The active document was re-checked (after an edit), or another one became active.
+// The active document was re-checked (after an edit), or another one became active: the tools' windows follow. The shell
+// calls the two a quarter of a second after the last change, in one pass, Activations & Spots between them (the order they
+// always followed in).
 void documentChanged();
-void bufferActivated();
-
-// From the logs folder chosen in Worked Before (the active file left out):
-// "K1ABC: 4 QSOs in 2 other logs; last ...", or "" when none or not indexed yet.
-// Starts indexing the folder in the background when needed.
-std::string workedBefore(const std::string &call);
-// Hunting: "US-1234: a new park!" or "US-1234: worked 3 times before, last ..."
-// from this log and the Worked Before folder.
-std::string referenceLine(const std::string &ref);
-
-// Called on the main thread whenever the folder index is rebuilt.
-void setIndexListener(void (^listener)(void));
+void documentChangedLast();
 
 }  // namespace logtools

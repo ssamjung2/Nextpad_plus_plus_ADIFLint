@@ -431,13 +431,13 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 
 | Folder | Files (from today's; → a new name or a split) |
 |---|---|
-| `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `L10n`, `Network` |
-| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `MapDetail` (the downloads, from `Panels/Map`) |
-| `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `Charts`, `BadgeArt` |
+| `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `L10n`, `Network`, `Observe`, `Timers` |
+| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `MapDetail` (the downloads, from `Panels/Map`), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
+| `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
 | `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
-| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Aids/`, `Clocks/`, `SyncActivity/` |
+| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Aids/`, `Clocks/`, `SyncActivity/` |
 | `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `Pages/` (one file a page, from `SettingsPanel`), `SectionPanels` |
-| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `TqslCertificate`, `Enrich`, `QsoFields` |
+| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslCertificate`, `Enrich` |
 | `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |
 | (top) | `ADIFLint.mm`: the exports, the menu and the commands, and how one module reaches another; `PanelTable.mm`: the panel table |
 

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace logtools::internal {
+namespace logtable::internal {
 
 struct Table {
     NSWindow *window = nil;  // its panel's window
@@ -33,6 +33,8 @@ extern Table table;
 
 // LogTable.mm
 std::set<std::string> tableHidden();
+bool tableVisible();
+void tableRefresh();
 
 // LogTableEditing.mm
 std::string tableField(NSInteger column);
@@ -49,4 +51,4 @@ void tableShowAddField();
 void tableAddField();
 void tableRemoveField(NSInteger column);
 
-}  // namespace logtools::internal
+}  // namespace logtable::internal

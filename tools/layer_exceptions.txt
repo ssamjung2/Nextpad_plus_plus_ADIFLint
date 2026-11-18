@@ -24,22 +24,6 @@ Foundation/PluginHost.mm -> Windowing/Panels.h
 
 # H8: content reaching other content directly. Each goes through panels::, a command, a notification or a model in Services.
 Editor/RecordPanelGlue.mm -> Settings/SettingsPanel.h
-Panels/Aids/Aids.mm -> Panels/Qso/QsoPanel.h
-Panels/Aids/AidsPanel.mm -> Panels/Map/Map.h
-Panels/Aids/AidsPanel.mm -> Panels/Qso/QsoPanel.h
-Panels/Aids/AidsPanel.mm -> Tools/Contest.h
-Panels/Aids/AidsPanel.mm -> Tools/Scripts.h
-Panels/LogTable/LogTable.mm -> Tools/LogTools.h
-Panels/LogTable/LogTable.mm -> Tools/LogToolsInternal.h
-Panels/LogTable/LogTableEditing.mm -> Tools/LogToolsInternal.h
-Panels/Qso/NewQso.mm -> Panels/Map/Map.h
-Panels/Qso/NewQso.mm -> Tools/Contest.h
-Panels/Qso/NewQso.mm -> Tools/LogTools.h
-Panels/Qso/NewQso.mm -> Tools/QsoFieldsPanel.h
-Panels/Qso/QsoLookup.mm -> Tools/LogTools.h
-Panels/Spots/ActivationsSpots.mm -> Tools/LogTools.h
-Panels/Spots/ActivationsSpots.mm -> Tools/LogToolsInternal.h
-Panels/StaticMap/StaticMapView.mm -> Panels/Map/Map.h
 Settings/SettingsWindow.mm -> Tools/EnrichPanel.h
 
 # H8: TQSL's certificates are a service (Services/Tqsl), but their passphrase sheet uses the UI kit: the sheet stays in Tools,

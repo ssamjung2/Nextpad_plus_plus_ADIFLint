@@ -1,5 +1,5 @@
-// The Log Table panel: the active log's records as a table (logtools::cmdLogTable).
-#import "Tools/LogTools.h"
+// The Log Table panel: the active log's records as a table (logtable::open).
+#import "Panels/LogTable/LogTable.h"
 #import "Foundation/L10n.h"
 #import "Services/LotwUsers.h"
 #import "Panels/LogTable/LogTableInternal.h"
@@ -9,7 +9,8 @@
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "Tools/LogToolsInternal.h"
+#import "UI/Presenting.h"
+#import "UI/RecordsTable.h"
 #import "Windowing/Console.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
@@ -21,9 +22,9 @@
 #include <set>
 
 using namespace adifhost;
-using namespace logtools::internal;
+using namespace logtable::internal;
 
-namespace logtools::internal {
+namespace logtable::internal {
 
 Table table;
 
@@ -149,7 +150,7 @@ void tableRefresh() {
         }
         table.cells = rows;
         // Keys keep the selection on the same record when others are added, removed or reordered.
-        [table.w.table setRows:rows severities:kNoSev keys:adif::recordKeys(table.recs) ticks:kNoTicks keepTicks:NO];
+        [table.w.table setRows:rows severities:ui::kNoSev keys:adif::recordKeys(table.recs) ticks:ui::kNoTicks keepTicks:NO];
         if (!hasRecords(r))
             [table.w setStatus:@"No records. Open an ADIF log (.adi), or add one with New QSO." severity:-1];
         else if (r.structuralErrors)
@@ -178,23 +179,23 @@ static void openOrganizeFromTable() {
         if (c > 0 && c <= table.columns.size()) fields.push_back(table.columns[c - 1]);
     for (const std::string &f : table.all)
         if (std::find(fields.begin(), fields.end(), f) == fields.end()) fields.push_back(f);
-    openOrganize(true, keys, fields);
+    adifhost::openOrganize(true, keys, fields);
 }
 
-}  // namespace logtools::internal
+}  // namespace logtable::internal
 
-namespace logtools {
+namespace logtable {
 
-NSWindow *logTableWindow() { return table.w ? table.window : nil; }
+NSWindow *window() { return table.w ? table.window : nil; }
 
-void showRecordInTable(size_t start) {
+void showRecord(size_t start) {
     if (!tableVisible()) return;
     tableRefresh();
     for (size_t row = 0; row < table.starts.size(); ++row)
         if (table.starts[row] == start) return [table.w.table selectRow:(NSInteger)row];
 }
 
-void cmdLogTable() {
+void open() {
     if (!table.w) {
         // A normal window, not a floating panel: its cells are edited (HIG: no typing in floating panels).
         NSWindow *window = windowing::makeHost(adif::layout::kLogTable, windowing::HostKind::Window, NSMakeRect(0, 0, 980, 560),
@@ -288,14 +289,14 @@ void cmdLogTable() {
         [w.table setHeaderMenu:table.menu];
         [w addButton:@"New File..." trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newFile";
         [w addButton:@"Open File..." trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openFile";
-        [w addButton:@"Bulk Edit Selected..." trailing:NO action:^{ openBulkEdit(false, true); }];
+        [w addButton:@"Bulk Edit Selected..." trailing:NO action:^{ adifhost::openBulkEdit(false, true); }];
         [w addButton:@"Organize Log..." trailing:NO action:^{ openOrganizeFromTable(); }];
         [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }];
         [w addButton:@"Export CSV..." trailing:NO action:^{
             std::vector<adif::Record> shown;
             for (NSInteger row : [table.w.table shownRows])
                 if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);
-            exportCsv(shown, table.columns, table.w);
+            ui::exportCsv(shown, table.columns, table.w);
         }];
     }
     table.columns.clear();
@@ -304,12 +305,16 @@ void cmdLogTable() {
     ADIFPanelShownChanged();
 }
 
-bool logTableShown() { return tableVisible(); }
+bool shown() { return tableVisible(); }
 
-void toggleLogTable() {
-    if (!tableVisible()) return cmdLogTable();
+void toggle() {
+    if (!tableVisible()) return open();
     [table.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 
-}  // namespace logtools
+void documentChanged() {
+    if (tableVisible()) tableRefresh();
+}
+
+}  // namespace logtable

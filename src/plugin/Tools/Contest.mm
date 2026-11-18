@@ -3,6 +3,7 @@
 #import "Foundation/L10n.h"
 
 #import "Foundation/PluginHost.h"
+#import "Services/RunningContest.h"
 #import "Foundation/Strings.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
@@ -13,6 +14,7 @@
 #include <map>
 
 using namespace adifhost;
+using runningcontest::isParty, runningcontest::presetFrom;
 
 namespace contest {
 namespace {
@@ -26,20 +28,11 @@ struct {
     NSButton *start = nil;
 } cw;
 
-// Settings: contestPreset FD, WFD, SERIAL or DEF; contestDef the defined contest's CONTEST_ID;
-// contestId Serial's CONTEST_ID; contestParty a QSO party's; contestSent your exchange.
-adif::ContestPreset presetFrom(const std::string &s) {
-    return s == "FD" ? adif::ContestPreset::FieldDay : s == "WFD" ? adif::ContestPreset::WinterFieldDay
-                     : s == "SERIAL"                 ? adif::ContestPreset::Serial
-                     : s == "DEF"                    ? adif::ContestPreset::Defined
-                                                     : adif::ContestPreset::None;
-}
+// The settings' word for a contest (contestPreset), as Services/RunningContest reads it back.
 const char *presetKey(adif::ContestPreset p) {
     return p == adif::ContestPreset::FieldDay ? "FD" : p == adif::ContestPreset::WinterFieldDay ? "WFD" : p == adif::ContestPreset::Serial ? "SERIAL"
            : p == adif::ContestPreset::Defined ? "DEF" : "";
 }
-
-bool isParty(const adif::ContestSetup &s) { return s.preset == adif::ContestPreset::Defined && s.contestId == "QSO-PARTY"; }
 
 // What the window shows now (not necessarily running).
 adif::ContestSetup chosen() {
@@ -157,25 +150,6 @@ void startStop() {
 }
 
 }  // namespace
-
-adif::ContestSetup setup() {
-    adif::ContestSetup s;
-    if (setting("contestActive") != "1") return s;
-    s.preset = presetFrom(setting("contestPreset"));
-    s.sent = setting("contestSent");
-    s.contestId = setting(s.preset == adif::ContestPreset::Defined ? "contestDef" : "contestId");
-    if (s.preset == adif::ContestPreset::Defined) s.partyId = setting("contestParty");
-    return s;
-}
-
-std::string label() {
-    adif::ContestSetup s = setup();
-    if (s.preset == adif::ContestPreset::None) return "";
-    std::string out = adif::contestName(s);
-    if (s.preset == adif::ContestPreset::Serial) return out + (s.contestId.empty() ? "" : " (" + s.contestId + ")");
-    if (isParty(s)) out += " (" + s.partyId + ")";
-    return s.sent.find_first_not_of(" ") == std::string::npos ? out : out + ", " + trf("sending {exchange}", {{"exchange", s.sent}});
-}
 
 void documentChanged() {
     if (cw.w && cw.w.window.visible) refresh();

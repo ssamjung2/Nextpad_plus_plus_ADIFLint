@@ -14,8 +14,6 @@
 namespace contest {
 
 void cmdContest();           // the Contest window
-adif::ContestSetup setup();  // the running contest (preset None when there is none)
-std::string label();         // "ARRL Field Day, sending 1D IL", or ""
 void documentChanged();      // the log changed: the window's counts follow
 
 }  // namespace contest

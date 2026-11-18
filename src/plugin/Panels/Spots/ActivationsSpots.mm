@@ -1,6 +1,7 @@
-// Activations & Spots: POTA, WWFF, Spothole and ClubsOTA spots to hunt, marked against your logs (logtools::cmdPotaSpots).
-#import "Tools/LogTools.h"
+// Activations & Spots: POTA, WWFF, Spothole and ClubsOTA spots to hunt, marked against your logs (activationsspots::open).
+#import "Panels/Spots/ActivationsSpots.h"
 #import "Foundation/L10n.h"
+#import "Services/LogsFolder.h"
 #import "Services/Lookup.h"
 #import "Services/LotwUsers.h"
 #import "Foundation/PluginHost.h"
@@ -8,7 +9,7 @@
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "Tools/LogToolsInternal.h"
+#import "UI/RecordsTable.h"
 #import "Windowing/Console.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
@@ -24,9 +25,8 @@
 #include <set>
 
 using namespace adifhost;
-using namespace logtools::internal;
 
-namespace logtools::internal {
+namespace activationsspots::internal {
 
 // References worked in this log or the Worked Before folder (without @location), upper case.
 static std::set<std::string> workedReferences() {
@@ -39,7 +39,7 @@ static std::set<std::string> workedReferences() {
         for (const adif::Contact &c : adif::contacts(adifhost::text(h), lint(h).model)) add(c);
     } catch (...) {
     }
-    for (const auto &log : idx.logs)
+    for (const auto &log : logsfolder::idx.logs)
         for (const adif::Contact &c : log->contacts) add(c);
     return out;
 }
@@ -48,6 +48,24 @@ using adif::Spot;
 
 enum { kSpotsPota, kSpotsWwff, kSpotsSpothole, kSpotsClubsota };
 
+struct Spots {
+    NSWindow *window = nil;  // its panel's window
+    ADIFToolPane *w = nil;   // the window's content
+    NSSearchField *search = nil;
+    NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
+    NSButton *use = nil;
+    adif::Program shown = adif::Program::POTA;  // the program of `all`
+    bool spothole = false;                      // `all` came from Spothole
+    bool clubsota = false;                      // `all` came from ClubsOTA's board
+    std::vector<std::string> programs;          // Spothole's programs ADIF Lint asks for
+    double lastSpothole = 0;                    // when Spothole was last asked
+    std::vector<adif::Spot> all;
+    std::vector<size_t> rowSpot;  // model row -> index into all
+    NSTimer *timer = nil;
+    bool loading = false;
+    std::string fetched;  // UTC time of the last good fetch
+    void (^handler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
+};
 Spots spots;
 
 static std::string jsonString(NSDictionary *d, NSString *key, size_t limit = 120) {
@@ -102,7 +120,7 @@ void spotsShow() {
         keys.push_back(sp.key);
         spots.rowSpot.push_back(i);
     }
-    [spots.w.table setRows:rows severities:sev keys:keys ticks:kNoTicks keepTicks:NO];
+    [spots.w.table setRows:rows severities:sev keys:keys ticks:ui::kNoTicks keepTicks:NO];
     spots.use.enabled = [spots.w.table selectedRows].size() == 1;
     NSInteger source = spots.program.indexOfSelectedItem;
     bool wwff = spots.shown == adif::Program::WWFF || spots.spothole;
@@ -353,11 +371,13 @@ static void spotsUse(NSInteger row) {
               severity:-1];
 }
 
-}  // namespace logtools::internal
+}  // namespace activationsspots::internal
 
-namespace logtools {
+using namespace activationsspots::internal;
 
-void cmdPotaSpots() {
+namespace activationsspots {
+
+void open() {
     if (!spots.w) {
         // A normal window, not a floating panel: its filters are typed in.
         NSWindow *window = windowing::makeHost(adif::layout::kSpots, windowing::HostKind::Window, NSMakeRect(0, 0, 1060, 520),
@@ -448,12 +468,16 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
     spots.handler = handler;
 }
 
-bool spotsShown() { return spots.w && spots.window.visible; }
+bool shown() { return spots.w && spots.window.visible; }
 
-void toggleSpots() {
-    if (!spotsShown()) return cmdPotaSpots();
+void toggle() {
+    if (!shown()) return open();
     [spots.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 
-}  // namespace logtools
+void documentChanged() {
+    if (spots.w && spots.window.visible && !spots.all.empty()) spotsShow();
+}
+
+}  // namespace activationsspots

@@ -8,6 +8,7 @@
 #include "adif_edit.h"
 #include "adif_lint.h"
 #include "adif_scripts.h"
+#include "adif_tools.h"
 
 #include <functional>
 #include <string>
@@ -37,6 +38,8 @@ std::string plural(size_t n, const char *word);  // "1 record", "3 records"
 adif::LintResult lintText(std::string_view text);
 // Why the log's structure rules out an edit that moves or rebuilds records, or "".
 std::string structureProblem(const adif::LintResult &r);
+NSString *logLine();  // "Log: US-7929.adi": the active document, as the log tools and panels name it
+bool hasRecords(const adif::LintResult &r);  // the log has a QSO record
 
 // The lint result (with model) for the active document, re-linted if it changed.
 const adif::LintResult &lint(NppHandle h);
@@ -53,6 +56,12 @@ void apply(NppHandle h, const std::vector<adif::TextEdit> &edits);
 bool readOnly(NppHandle h);
 void fixLengths();  // Fix Lengths on the active document (the menu command)
 void openUploads();  // Uploads & Confirmations (the menu command)
+void openContest();  // the Contest window (New QSO's Contest... button)
+void openEditScripts();  // Edit Scripts (Operating Aids' menu)
+// Bulk Edit, or Time Shift (shift), on the records selected in the Log Table (fromTable); and Sort and Organize, seeded with a
+// sort and a field order (the Log Table's): the log tools' windows, opened from a panel.
+void openBulkEdit(bool shift, bool fromTable);
+void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
 void showTip(NppHandle h, const std::string &text);  // a call tip at the caret
 void goTo(NppHandle h, size_t pos, bool focus);  // caret to pos, scrolled into view; focus: make the editor key
 

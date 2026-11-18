@@ -5,6 +5,7 @@
 
 #import "Tools/CheckLog.h"
 #import "Tools/LogTools.h"
+#import "Services/LogsFolder.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
@@ -72,7 +73,7 @@ void starterShow() {
     st.folder.stringValue = ADIFString(activationFolder()).stringByAbbreviatingWithTildeInPath;
     st.file.stringValue = newFile ? (refs.empty() ? @"" : ADIFString(name)) : ADIFString("into " + documentName());
     std::vector<std::vector<std::string>> rows;
-    for (const std::string &r : refs) rows.push_back({r, logtools::referenceLine(r)});
+    for (const std::string &r : refs) rows.push_back({r, logsfolder::referenceLine(r)});
     [st.w.pane.table setRows:rows severities:std::vector<int>()];
     st.start.enabled = !refs.empty() && why.empty();
     Activation a = activation();

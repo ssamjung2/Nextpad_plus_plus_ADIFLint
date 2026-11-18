@@ -1,4 +1,4 @@
-#import "Tools/QsoFieldsPanel.h"
+#import "Panels/Qso/QsoFieldsWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
@@ -38,7 +38,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     return s;
 }
 
-@implementation ADIFQsoFieldsPanel {
+@implementation ADIFQsoFieldsWindow {
     NSPanel *_window;
     NSTableView *_table;      // the New QSO fields, in order
     NSTableView *_available;  // fields that can be added

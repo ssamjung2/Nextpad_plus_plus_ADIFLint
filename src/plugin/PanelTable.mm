@@ -1,12 +1,13 @@
 // The panel table (Panels.h's all()): the shell's, as it names each panel's module; and QSO Details opened for New QSO's contact.
 #import "Windowing/Panels.h"
 
+#import "Panels/Spots/ActivationsSpots.h"
 #import "Panels/Clocks/Clocks.h"
 #import "Panels/QsoDetails/QsoDetails.h"
 #import "Panels/StaticMap/StaticMap.h"
 #import "Panels/SyncActivity/SyncActivity.h"
 #import "Foundation/L10n.h"
-#import "Tools/LogTools.h"
+#import "Panels/LogTable/LogTable.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
@@ -24,10 +25,10 @@ void closeNewQso() {
     if (adifhost::newQsoShown()) adifhost::toggleNewQso();
 }
 void closeLogTable() {
-    if (logtools::logTableShown()) logtools::toggleLogTable();
+    if (logtable::shown()) logtable::toggle();
 }
 void closeSpots() {
-    if (logtools::spotsShown()) logtools::toggleSpots();
+    if (activationsspots::shown()) activationsspots::toggle();
 }
 void closeStaticMap() {
     if (staticmap::shown()) staticmap::toggle();
@@ -48,14 +49,14 @@ const std::vector<Spec> &all() {
          kDockNewQso, {420, 300}, NSZeroSize, adifhost::newQsoShown, adifhost::openNewQso, closeNewQso, nil},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
          N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true,
-         kDockLog, {380, 240}, NSZeroSize, logtools::logTableShown, logtools::cmdLogTable, closeLogTable, nil},
+         kDockLog, {380, 240}, NSZeroSize, logtable::shown, logtable::open, closeLogTable, nil},
         // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
          kDockMap, {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
          N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
-         kDockSpots, {400, 220}, NSZeroSize, logtools::spotsShown, logtools::cmdPotaSpots, closeSpots, nil},
+         kDockSpots, {400, 220}, NSZeroSize, activationsspots::shown, activationsspots::open, closeSpots, nil},
         {adif::layout::kContactMap, N(@"Static Map"), @"mappin.and.ellipse",
          N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true,
          kDockStaticMap, {240, 200}, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil},

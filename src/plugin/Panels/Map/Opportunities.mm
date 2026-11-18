@@ -105,8 +105,8 @@ void advanceAfterLog(const std::string &call) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ stepOpportunity(1); });
 }
 
-std::vector<ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode) {
-    std::vector<ChaseLine> out;
+std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode) {
+    std::vector<opportunities::ChaseLine> out;
     std::vector<size_t> ranked = rankedSpots();
     std::string key = adif::lookupCall(call);
     const ADIFMapSpot *theirs = nullptr;

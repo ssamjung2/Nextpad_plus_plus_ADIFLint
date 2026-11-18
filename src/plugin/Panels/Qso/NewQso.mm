@@ -3,21 +3,21 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Tools/Contest.h"
 #import "Services/Integrations.h"
 #import "Foundation/L10n.h"
+#import "Services/LogsFolder.h"
 #import "Services/LogSpot.h"
-#import "Tools/LogTools.h"
 #import "Services/Lookup.h"
-#import "Panels/Map/Map.h"
 #import "Foundation/Network.h"
+#import "Services/Opportunities.h"
 #import "Panels/Qso/QsoPanel.h"
+#import "Panels/Qso/QsoFieldsWindow.h"
 #import "Foundation/PluginHost.h"
 #import "PluginState.h"
 #import "Services/PotaParks.h"
-#import "Tools/QsoFieldsPanel.h"
 #import "Services/CurrentQso.h"
 #import "Services/Radio.h"
+#import "Services/RunningContest.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
@@ -28,6 +28,7 @@
 #include "adif_apps.h"
 #include "adif_contest.h"
 #include "adif_edit.h"
+#include "adif_layout.h"
 #include "adif_lint.h"
 #include "adif_profiles.h"
 #include "adif_spec.h"
@@ -131,7 +132,7 @@ static QsoCheck checkQso(NppHandle h) {
     std::string header;
     if (!doc.model.groups.empty() && doc.model.groups.front().header && doc.model.groups.front().markerE != adif::kNoPos)
         header = std::string(text.substr(0, doc.model.groups.front().markerE)) + "\n";
-    adif::ContestSetup contestNow = contest::setup();
+    adif::ContestSetup contestNow = runningcontest::setup();
     bool fieldDay = contestNow.preset == adif::ContestPreset::FieldDay || contestNow.preset == adif::ContestPreset::WinterFieldDay;
     adif::FieldList lintFields = c.fields;
     // A word of the exchange that isn't one ADIF's field takes (DX for a section or state, KW for a
@@ -200,7 +201,7 @@ static QsoCheck checkQso(NppHandle h) {
         }
     }
     if (!call.empty()) {
-        std::string before = logtools::workedBefore(call);  // "K1ABC: 4 QSOs in 2 other logs; last ..."
+        std::string before = logsfolder::workedBefore(call);  // "K1ABC: 4 QSOs in 2 other logs; last ..."
         if (size_t colon = before.find(": "); colon != std::string::npos && colon < 20) before = before.substr(colon + 2);
         if (!before.empty()) c.worked += (c.worked.empty() ? "" : "; ") + before;
     }
@@ -228,7 +229,7 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
             for (auto &f : adif::hiddenStationFields(docText(h), freshLint(h).model, names)) fields.push_back(std::move(f));
     } catch (...) {
     }
-    logspot::Ready r = logspot::ready(fields, contest::setup().preset != adif::ContestPreset::None);
+    logspot::Ready r = logspot::ready(fields, runningcontest::setup().preset != adif::ContestPreset::None);
     [g.qso setSpotReady:r.cluster clusterTip:ADIFString(r.clusterTip) pota:r.pota potaTip:ADIFString(r.potaTip)];
     [g.qso setSpotClubsotaShown:r.clubsotaShown ready:r.clubsota tip:ADIFString(r.clubsotaTip)];
     [g.qso setSpotHrdlogShown:r.hrdlogShown ready:r.hrdlog tip:ADIFString(r.hrdlogTip)];
@@ -305,7 +306,7 @@ static void logQso() {
             if (std::find(shown.begin(), shown.end(), f.first) == shown.end()) hidden = adif::overlay(hidden, {f});
         for (auto &f : hidden) c.fields.push_back(std::move(f));
         // A running contest's fields: CONTEST_ID, the exchanges, the serial number (for the fields not shown).
-        adif::ContestSetup contestNow = contest::setup();
+        adif::ContestSetup contestNow = runningcontest::setup();
         if (contestNow.preset != adif::ContestPreset::None) {
             int serial = adif::contestSerial(contestNow) ? adif::nextSerial(text, r.model, adif::contestIdFor(contestNow)) : 0;
             adif::FieldList extra = adif::contestFields(contestNow, [g.qso values], serial);
@@ -352,12 +353,13 @@ static void logQso() {
         console::setStatus(done + "  ·  " + g.qsoTargetLine);
         [g.qso focusField:"CALL"];
         updateAids(true, true);
-        for (const auto &f : c.fields)  // Chasing: on to the next opportunity
-            if (f.first == "CALL") map::qsoLogged(f.second);
-        if (console::active()) {  // the new QSO chosen on the Map and in the Log Table
-            map::showRecord((int)adif::recordCount(after.model));
-            logtools::showRecordInTable(start);
-        }
+        // Logged: the shell takes it on (Chasing: on to the next opportunity; the new QSO chosen on the Map and in the Log Table).
+        NSMutableArray<NSString *> *calls = [NSMutableArray array];
+        for (const auto &f : c.fields)
+            if (f.first == "CALL") [calls addObject:ADIFString(f.second)];
+        [NSNotificationCenter.defaultCenter postNotificationName:ADIFQsoLoggedNotification object:nil
+                                                        userInfo:@{ADIFQsoLoggedCallsKey : calls, ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
+                                                                   ADIFQsoLoggedStartKey : @(start)}];
         // Spot it, as its boxes say: the station worked on the DX cluster, yourself on pota.app when activating.
         [g.qso setSpotStatus:@""];
         logspot::Wanted wanted;
@@ -409,7 +411,7 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
         for (adif::QsoField &q : g.qsoFields)
             if (q.name == f.first) q.value = f.second;
     // A running contest fills its rows; a contest just stopped leaves them empty, not carried.
-    adif::ContestSetup cs = contest::setup();
+    adif::ContestSetup cs = runningcontest::setup();
     adif::FieldList contestValues = adif::contestFields(cs, {}, 0);
     bool stopped = adifhost::setting("contestStopped") == "1";
     if (stopped) adifhost::setSetting("contestStopped", "");
@@ -491,8 +493,8 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             [g.qso setStations:names selected:station::chosenProfile()];
         };
         g.qso.onCustomize = ^{ openQsoFields(); };
-        g.qso.onSpots = ^{ logtools::cmdPotaSpots(); };
-        g.qso.onContest = ^{ contest::cmdContest(); };
+        g.qso.onSpots = ^{ panels::setShown(adif::layout::kSpots, true); };
+        g.qso.onContest = ^{ adifhost::openContest(); };
         logspot::Wanted spotWanted = logspot::wanted();
         g.qso.spotCluster = spotWanted.cluster;
         g.qso.spotPota = spotWanted.pota;
@@ -567,7 +569,7 @@ static void openQsoFields() {
         NppHandle h = currentScintilla();
         const adif::LintResult &r = freshLint(h);
         if (!g.qsoFieldsPanel) {
-            g.qsoFieldsPanel = [[ADIFQsoFieldsPanel alloc] init];
+            g.qsoFieldsPanel = [[ADIFQsoFieldsWindow alloc] init];
             g.qsoFieldsPanel.onSave = ^(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden) {
                 g.qsoFieldList = automatic ? std::vector<std::string>() : fields;
                 g.qsoCarryHidden = carryHidden;
@@ -673,11 +675,11 @@ void refreshQsoTarget() {
         NppHandle h = currentScintilla();
         std::string progress = station::activationProgress(docText(h), freshLint(h).model);
         if (!progress.empty()) line += "  ·  " + progress;
-        adif::ContestSetup cs = contest::setup();
+        adif::ContestSetup cs = runningcontest::setup();
         if (adif::contestSerial(cs))
-            line += "  ·  " + contest::label() + ": STX " + std::to_string(adif::nextSerial(docText(h), freshLint(h).model, adif::contestIdFor(cs))) + " next";
+            line += "  ·  " + runningcontest::label() + ": STX " + std::to_string(adif::nextSerial(docText(h), freshLint(h).model, adif::contestIdFor(cs))) + " next";
         else if (cs.preset != adif::ContestPreset::None)
-            line += "  ·  " + contest::label();
+            line += "  ·  " + runningcontest::label();
     } catch (...) {
     }
     [g.qso setTarget:line];

@@ -6,7 +6,7 @@
 #import "Services/Country.h"
 #import "Services/CurrentQso.h"
 #import "Foundation/L10n.h"
-#import "Tools/LogTools.h"
+#import "Services/LogsFolder.h"
 #import "Services/Lookup.h"
 #import "Services/LotwUsers.h"
 #import "Panels/Qso/QsoPanel.h"
@@ -97,7 +97,7 @@ void showLookupInfo() {
             std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
             start = comma == std::string::npos ? refs.size() : comma + 1;
             if (adif::isPotaRef(ref) || adif::isAdifWwffRef(ref) || adif::isAdifSotaRef(ref)) {
-                std::string line = logtools::referenceLine(ref);
+                std::string line = logsfolder::referenceLine(ref);
                 if (std::none_of(facts.begin(), facts.end(), [&](const adif::LookupFact &x) { return x.value == line; }))
                     facts.push_back({tr("Reference"), line, ""});
             }

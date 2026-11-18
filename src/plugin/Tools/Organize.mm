@@ -190,6 +190,10 @@ static void orgApply() {
     }
 }
 
+}  // namespace logtools::internal
+
+namespace logtools {
+
 // Open the window. With `seeded`, the sort keys and field order come from the
 // arguments (the Log Table's), else from the last time.
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
@@ -266,10 +270,6 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
     orgRefresh();
     [org.w show];
 }
-
-}  // namespace logtools::internal
-
-namespace logtools {
 
 void cmdOrganize() { openOrganize(false, {}, {}); }
 

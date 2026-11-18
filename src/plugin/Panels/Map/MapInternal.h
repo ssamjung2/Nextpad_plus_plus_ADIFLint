@@ -418,7 +418,7 @@ void showParkPlaces();
 int opportunity(const ADIFMapSpot &ms);
 bool stepOpportunity(int step);
 void advanceAfterLog(const std::string &call);
-std::vector<ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode);
+std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode);
 
 // MapList.mm
 std::string listKey(const char *what, int kind);

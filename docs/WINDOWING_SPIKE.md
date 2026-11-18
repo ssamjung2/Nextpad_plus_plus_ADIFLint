@@ -78,6 +78,24 @@ about 6):
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
 
+## Who built each step
+
+For the owner's review once the spike is nearly done (requested 2026-11-17): which model wrote each
+step, from the session's transcripts (agents' and the lead's messages by model, times UTC). Every step
+was integrated only with the suite at the baseline; the review looks for better structure and
+integration, not only for faults.
+
+| Step | Agents | Lead (scripts, integration, docs) |
+|---|---|---|
+| Research, G18, Prep, Test fix, H1, H3, H5 (wave A), H2, H4a (wave B) | Opus 5.5 | Opus 5.5 |
+| H4b, H4c (wave C) | Opus 5.5, finished on Fable 5.2 (about a tenth of the turns) | Fable 5.2 integrated it |
+| H4c's remaining call sites (wave D) | Fable 5.2 | Fable 5.2 |
+| H6 (the renames, by the lead's script `h6_rename.py`), H7 (the moves, `ToolWindow.h` unmixed, `tools/check_layers.py`, `tools/layer_exceptions.txt`) | — | Fable 5.2 |
+| Night fix (Settings' info popovers) | — | Fable 5.2 |
+| Monitor's split into Capture and Sync Activity, one window host (wave E) | Fable 5.2 | Fable 5.2 |
+| The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out) and done again on Opus 5.5 in the same worktrees | Opus 5.5 |
+| h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
+
 ## Log
 
 - **2026-11-13.** Spike opened. Baseline snapshot taken and its full suite started. G18 fixed in
@@ -231,6 +249,56 @@ about 6):
   `lang_check` the baseline's 39 stale keys, `host_harness` the two baseline failures,
   `host_harness_containment` 101 of 101, `lang_layout` passing.
 
+- **2026-11-17.** Two agents from snapshot `4c4ddc0`. **h8c**, the Log Table and Activations & Spots out
+  of `Tools/`: each panel's own calls in its own header (`logtable::`, `activationsspots::`), its state in
+  its own folder, the helpers both use moved down to the UI kit, the tools and the panels reaching each
+  other through the shell, and Worked Before's index a service (`Services/LogsFolder`). **h8d**, the
+  Map's spots and the links between Operating Aids, New QSO, the Map, Contest and Scripts: the Aids view
+  in the UI kit; what other panels ask of the Map's spots a table of calls the shell fills
+  (`Services/Opportunities`); a QSO logged one notification; the running contest and the scripts file
+  models in Services, their windows opened through `adifhost::`; New QSO's field chooser in
+  `Panels/Qso`. Together 16 of the 34 exceptions; left after them, `PluginState.h` and what it carries.
+
+- **2026-11-17.** `PluginState.h`'s split designed (a read-only planning pass): an owner for each of its
+  items, the routes for the uses that would cross units, which helpers stay as the one way and where two
+  that look alike are not equivalent (`lintNow` and `adifhost::lint`; `adifhost::apply` marks the buffer
+  as validated on request, Enrich's Apply doesn't), and three steps one after another, ending with one
+  exception (TQSL's). The lead's decisions on it: (1) one pattern for content reaching content: a command
+  or a question through `adifhost::`, defined in the shell when it reaches content; handlers or tables the
+  shell fills only where a lower layer calls up; notifications for events. So Settings reaches the editor's
+  switches, New QSO's lookup accounts and Enrich through `adifhost::`, and the `adifhost::` calls that
+  content defines today become shell forwarders. (2) **Operating Aids join New QSO's unit**
+  (`Panels/Aids` into `Panels/Qso`): the Aids read New QSO's live values seven ways and New QSO drives
+  them; `Services/CurrentQso` is not current at four of the moments the Aids read (after the mode sets
+  BAND and the reports, after the lookup fills NAME and QTH, after Log QSO clears the fields, and on three
+  notifications), and publishing more often would change when the Static Map redraws. In one unit the
+  coupling is direct and visible rather than routed through three tables. The Aids stay their own panel.
+  (3) The settings file stays in Foundation byte for byte, its typed keys one `adifhost::Options` struct;
+  distinct state names (`gEditor`, `gNewQso`, `gEnrich`).
+
+- **2026-11-17.** h8c and h8d integrated (h8d's patch applied, h8c's merged file by file with
+  `git merge-file` where both had changed `ADIFLint.mm`, `PluginHost.h`, `NewQso.mm` and the exceptions
+  list; the owner's index untouched). What they built: `logtable::` and `activationsspots::` (each panel's
+  calls in its own header, its state in its own folder); `Services/LogsFolder` (Worked Before's index);
+  `Foundation/Files` (reading and writing files whole, which the service and the UI kit need);
+  `ui::chooseOpen`, `chooseSave` and `exportCsv` (`UI/Presenting`), `ui::kNoSev` and `kNoTicks`
+  (`UI/RecordsTable`), `adifhost::logLine` and `hasRecords`; Bulk Edit and Sort and Organize opened from
+  the Log Table through `adifhost::`, Bulk Edit's read of the table's selection a handler the shell sets
+  (a block handed over at opening wouldn't be equivalent: Bulk Edit opened from the menu reads the table
+  too); the tools' quarter-second refresh pass moved verbatim to the shell (`followDocumentSoon()`), with
+  the Log Table first and Activations & Spots between the tools' two halves, as they always ran.
+  `UI/AidsView`; `Services/Opportunities` (a table of the Map's calls the shell fills);
+  `ADIFQsoLoggedNotification` (`Services/CurrentQso.h`); `Services/RunningContest`;
+  `Services/AidScripts`; `Panels/Qso/QsoFieldsWindow` (`ADIFQsoFieldsWindow`); `adifhost::openContest`
+  and `openEditScripts`. Both proved it with traced runs against the unchanged code run two to four times
+  (h8c added two temporary harness steps for the routes the harness never took: New QSO's Spots button
+  and the table's selection in Bulk Edit). At the merge: the shell's QSO-logged observer calls
+  `logtable::showRecord`; New QSO no longer imports the Log Table; the Map's two notification names are
+  defined beside their declaration (`Services/Opportunities.mm`), as every other new one is.
+  Layer exceptions 34 → 18. The suite on the result: build clean, `layer_check` passing (18),
+  `lang_check` the baseline's 39 stale keys, `host_harness` the two baseline failures,
+  `host_harness_containment` and `lang_layout` passing.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -292,6 +360,24 @@ under the ground rules.
 - **The document notification's home (H8).** `ADIFDocumentChangedNotification` and its userInfo key are
   declared in `Foundation/PluginHost.h` but defined in `Editor/Lint.mm`, which posts them; they move to
   Foundation with `PluginHost.mm`'s split.
+- **A likely crash before the Interactive Map first opens (a bug, after the spike; to fix first).** The
+  Map's view is made only by `cmdMap()`, and `map::chaseLines`, `nextOpportunity`, `spotPlaceFor` and
+  `spotInfoFor` read `mw.view.spots` without checking for it: a message to nil returning a C++ reference
+  gives a null reference (h8d built a toy of the same shape, which segfaults). So the Static Map showing
+  a contact with no grid, or Operating Aids in the Chasing style (a saved setting), before the Map has
+  been opened would likely crash. Not reproduced in the plugin, because the harness opens the Map first;
+  it predates the spike's changes (they call the same functions at the same moments).
+- **The Static Map after Log QSO (a possible bug, after the spike).** New QSO doesn't publish its cleared
+  fields after logging (`Panels/Qso/NewQso.mm`, the logging block), so the Static Map and QSO Details keep
+  showing the logged contact until the next edit; inferred from the code by the planning pass, not seen.
+- **Enrich's Apply (after the spike).** Enrich applies its edits without marking the buffer as validated on
+  request, unlike every other tool's `adifhost::apply`; kept exact in H8 (`adifhost::` edit and recheck
+  calls), to decide whether it should match the others.
+- **The tools' refresh in two halves (after the spike).** The shell's refresh pass calls
+  `logtools::documentChanged()` and `documentChangedLast()` with Activations & Spots between them, only to
+  keep the order they always ran in (Summary to Export Activation Logs, then Spots, then Organize and
+  Export CSV). If none reads what another writes (h8c found none), they can be one call with Spots
+  after them.
 - **Two join helpers (after the spike).** `Services/SpecUpdate.mm` keeps its own `joined`, which puts a
   separator before an empty item where `ADIFJoined` doesn't; one could replace the other once the
   difference is checked.

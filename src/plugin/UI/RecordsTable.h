@@ -77,3 +77,11 @@ struct ADIFToolColumn {
 - (void)setRowMenu:(NSMenu *)menu;                             // the rows' right-click menu
 
 @end
+
+namespace ui {
+
+// No severities and no ticks: setRows: for a table that colours no row and has no tick boxes.
+extern const std::vector<int> kNoSev;
+extern const std::vector<bool> kNoTicks;
+
+}  // namespace ui

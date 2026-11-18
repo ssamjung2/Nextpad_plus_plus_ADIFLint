@@ -1,4 +1,4 @@
-// The QSO being logged, as New QSO hands it to the panels that show it (the Static Map, QSO Details): its fields, the lookup's grid for its call, and its details.
+// The QSO being logged, as New QSO hands it to the panels that show it (the Static Map, QSO Details): its fields, the lookup's grid for its call, and its details; and each QSO it logs.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -9,6 +9,13 @@
 
 // Posted at once, on the thread that set it, each time one of them is set; currentqso::partOf says which.
 extern NSString *const ADIFCurrentQsoChangedNotification;
+
+// New QSO logged a QSO (posted at once, on the main thread, as New QSO is ready for the next contact): the shell takes it
+// to the Map and, in the Operating Console, to the Log Table.
+extern NSString *const ADIFQsoLoggedNotification;
+extern NSString *const ADIFQsoLoggedCallsKey;   // userInfo: its CALL, each one's value in field order (NSArray of NSString)
+extern NSString *const ADIFQsoLoggedRecordKey;  // its record number in the log (NSNumber, an int)
+extern NSString *const ADIFQsoLoggedStartKey;   // where its record starts in the document (NSNumber, a size_t)
 
 namespace currentqso {
 

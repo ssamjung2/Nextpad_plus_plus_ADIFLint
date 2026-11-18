@@ -16,7 +16,7 @@ struct ADIFFieldChoice {
     bool hasValues = false;  // New QSO offers a list of values
 };
 
-@interface ADIFQsoFieldsPanel : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSSearchFieldDelegate>
+@interface ADIFQsoFieldsWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSSearchFieldDelegate>
 
 @property(nonatomic, readonly) NSPanel *window;
 // `automatic`: use the log's own fields (the list is then ignored).
