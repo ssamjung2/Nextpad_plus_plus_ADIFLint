@@ -339,6 +339,21 @@ integration, not only for faults.
   two baseline failures, `host_harness_containment`, `host_harness_unopened_map` and `lang_layout`
   passing.
 
+- **2026-11-18.** h8e2 integrated (step 2 of `PluginState.h`'s split): the editor, Settings and Enrich Log own
+  their state. The editor's in `EditorState gEditor` (`Editor/EditorInternal.h`), its calls for the shell in
+  `Editor/Editor.h` (namespace `editor`, with `setIndicatorBase`, `invalidate`, `treatAsAdif`,
+  `endCompletion` and `unregisterPanel` holding lines the shell had); Settings' window object behind
+  `settingswindow::panel()` (`Settings/SettingsWindow.h`), and `refreshMapDetail` with it; Enrich's state
+  file-static, its calls in `Tools/EnrichLog.h` (`enrichlog::`). Settings reaches the editor's switches,
+  the Record panel, New QSO's lookup accounts and Enrich through `adifhost::` calls defined in the shell
+  (`setEditorOption`, `recordPanelShown`, `lookupAccountsChanged`, `enrichAccountChanged`), and the
+  shell forwards the section panels' six `adifhost::` calls to Settings' own; the Record panel's menu
+  command lives in the shell with the menu. Proved by traces of the Record panel's every host message,
+  tick and save (2,345 lines), Settings' calls and what each set off, Enrich's targets, the indicators'
+  allocation and release, and a temporary mode that switched all seven editor options through Settings
+  (the harness reaches four): identical in order across runs. `PluginState.h` 285 → 90 lines. Layer
+  exceptions 14 → 5.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,

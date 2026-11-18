@@ -3,21 +3,10 @@
 # an import that breaks the rule and is not here, and on a line here whose import is gone: the list only shrinks.
 
 # H8: panels own their state. PluginState.h is the shell's state, shared with the content moved out of ADIFLint.mm.
-Editor/Autocomplete.mm -> PluginState.h
-Editor/Lint.mm -> PluginState.h
-Editor/LintCommands.mm -> PluginState.h
-Editor/RecordPanelGlue.mm -> PluginState.h
 Panels/Aids/Aids.mm -> PluginState.h
 Panels/Aids/AidsPanel.mm -> PluginState.h
 Panels/Qso/NewQso.mm -> PluginState.h
 Panels/Qso/QsoLookup.mm -> PluginState.h
-Settings/SectionPanels.mm -> PluginState.h
-Settings/SettingsWindow.mm -> PluginState.h
-Tools/EnrichLog.mm -> PluginState.h
-
-# H8: content reaching other content directly. Each goes through panels::, a command, a notification or a model in Services.
-Editor/RecordPanelGlue.mm -> Settings/SettingsPanel.h
-Settings/SettingsWindow.mm -> Tools/EnrichPanel.h
 
 # H8: TQSL's certificates are a service (Services/Tqsl), but their passphrase sheet uses the UI kit: the sheet stays in Tools,
 # the certificates move down.

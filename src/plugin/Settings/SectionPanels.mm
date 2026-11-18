@@ -6,7 +6,6 @@
 #import "Foundation/L10n.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
 #import "Windowing/WindowHost.h"
@@ -14,11 +13,9 @@
 #include "adif_layout.h"
 
 
-using namespace pluginstate;
-
 // ── Settings sections as panels of their own ──
 
-namespace pluginstate {
+namespace settingswindow {
 
 // Spot Sources (Settings' Spots section) and Your Station: normal windows (they have fields to
 // type in) that dock, so they can be tabs in the Operating Console. Opened, the section's
@@ -58,13 +55,13 @@ static void openSectionPanel(SectionPanel &p) {
         [w center];
         NSString *section = spec.section;
         ui::observe(NSWindowWillCloseNotification, w, nil, ^(NSNotification *) {  // closed (or its frame): the controls back in Settings
-            [g.settings returnSection:section];
+            [panel() returnSection:section];
             ADIFPanelShownChanged();
         });
         p.window = w;
     }
     NSView *page = ((NSScrollView *)p.window.contentView).documentView;  // docked too: the window answers with its frame's content
-    if (NSView *controls = [g.settings takeSection:spec.section]; controls && controls.superview != page) {
+    if (NSView *controls = [panel() takeSection:spec.section]; controls && controls.superview != page) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];
         [NSLayoutConstraint activateConstraints:@[
@@ -74,13 +71,10 @@ static void openSectionPanel(SectionPanel &p) {
             [page.bottomAnchor constraintEqualToAnchor:controls.bottomAnchor constant:kADIFMargin],
         ]];
     }
-    [g.settings showSource:-1];  // its values as they are now
+    [panel() showSource:-1];  // its values as they are now
     [p.window makeKeyAndOrderFront:nil];
 }
 
-}  // namespace pluginstate
-
-namespace adifhost {
 bool spotSourcesShown() { return gSectionPanels[0].window && gSectionPanels[0].window.visible; }
 void openSpotSources() { openSectionPanel(gSectionPanels[0]); }
 void closeSpotSources() {
@@ -91,4 +85,5 @@ void openStation() { openSectionPanel(gSectionPanels[1]); }
 void closeStation() {
     if (stationShown()) [gSectionPanels[1].window performClose:nil];
 }
-}  // namespace adifhost
+
+}  // namespace settingswindow

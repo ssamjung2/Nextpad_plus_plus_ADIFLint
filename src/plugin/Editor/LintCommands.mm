@@ -5,7 +5,6 @@
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #include "Scintilla.h"
 #include "adif_edit.h"
 #include "adif_lint.h"
@@ -15,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace pluginstate {
+namespace editor {
 
 // ── Commands: validation and lengths ────────────────────────────────────────
 
@@ -26,9 +25,9 @@ void cmdFixLengths() {
             adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS), tr("ADIF Lint: this document is read-only."));
             return;
         }
-        g.manualBuffers.insert(adifhost::buffer());
+        gEditor.manualBuffers.insert(adifhost::buffer());
         if (refuseAdx(h)) return;
-        g.pending.active = false;
+        gEditor.pending.active = false;
         adif::LintResult r = lintNow(h);  // a copy: the edits below change the document
         if (r.fixes.empty()) {
             validateNow(h);
@@ -40,12 +39,12 @@ void cmdFixLengths() {
             // One replacement is much faster than thousands of small ones.
             std::string fixedText = adif::applyFixes(adifhost::text(h), r.fixes);
             intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS), firstLine = adifhost::sci(h, SCI_GETFIRSTVISIBLELINE);
-            g.ownEdit = true;
+            gEditor.ownEdit = true;
             adifhost::sci(h, SCI_BEGINUNDOACTION);
             adifhost::sci(h, SCI_TARGETWHOLEDOCUMENT);
             adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)fixedText.size(), (intptr_t)fixedText.data());
             adifhost::sci(h, SCI_ENDUNDOACTION);
-            g.ownEdit = false;
+            gEditor.ownEdit = false;
             adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)std::min<intptr_t>(caret, (intptr_t)fixedText.size()));
             adifhost::sci(h, SCI_SETFIRSTVISIBLELINE, (uintptr_t)firstLine);
         } else {
@@ -63,7 +62,7 @@ void cmdFixLengths() {
 static void gotoProblem(bool forward) {
     try {
         NppHandle h = adifhost::scintilla();
-        g.manualBuffers.insert(adifhost::buffer());
+        gEditor.manualBuffers.insert(adifhost::buffer());
         const adif::LintResult &r = validateNow(h);  // fresh positions
         intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
         if (r.diagnostics.empty()) {
@@ -107,9 +106,9 @@ static void reformatAs(adif::Layout layout) {
             adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS), tr("ADIF Lint: this document is read-only."));
             return;
         }
-        g.manualBuffers.insert(adifhost::buffer());
+        gEditor.manualBuffers.insert(adifhost::buffer());
         if (refuseAdx(h)) return;
-        g.pending.active = false;
+        gEditor.pending.active = false;
         adif::LintResult r = lintNow(h);
         if (!adif::canReformat(r)) {
             validateNow(h);
@@ -132,9 +131,9 @@ static void reformatAs(adif::Layout layout) {
         intptr_t offset = field >= 0 ? caret - (intptr_t)r.model.fields[(size_t)field].tagB : 0;
         adifhost::sci(h, SCI_BEGINUNDOACTION);
         adifhost::sci(h, SCI_TARGETWHOLEDOCUMENT);
-        g.ownEdit = true;
+        gEditor.ownEdit = true;
         adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)out.size(), (intptr_t)out.data());
-        g.ownEdit = false;
+        gEditor.ownEdit = false;
         adifhost::sci(h, SCI_ENDUNDOACTION);
         const adif::LintResult &after = validateNow(h);
         if (field >= 0 && (size_t)field < after.model.fields.size()) {
@@ -151,4 +150,4 @@ static void reformatAs(adif::Layout layout) {
 void cmdReformatRecords() { reformatAs(adif::Layout::RecordPerLine); }
 void cmdReformatFields() { reformatAs(adif::Layout::FieldPerLine); }
 
-}  // namespace pluginstate
+}  // namespace editor

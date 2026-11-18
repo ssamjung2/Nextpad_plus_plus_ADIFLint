@@ -5,9 +5,7 @@
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "Editor/RecordPanel.h"
-#import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
@@ -22,23 +20,23 @@
 #include <string_view>
 #include <vector>
 
-namespace pluginstate {
+namespace editor {
 
 // ── Record panel ────────────────────────────────────────────────────────────
 
 bool panelVisible() {
-    if (!g.panel) return false;
-    if (g.panelWindow) return g.panelWindow.visible;
-    return g.panel.view.window != nil;
+    if (!gEditor.panel) return false;
+    if (gEditor.panelWindow) return gEditor.panelWindow.visible;
+    return gEditor.panel.view.window != nil;
 }
 
 // The whole log in a line: its problems, the QSOs waiting for each upload service it
 // uses, and today's POTA activation. Rebuilt only when the document changes.
 static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line, int *severity) {
     intptr_t length = adifhost::sci(h, SCI_GETLENGTH);
-    if (g.healthBuffer == adifhost::buffer() && g.healthEdit == adifhost::editCount() && g.healthLength == length) {
-        *line = g.health;
-        *severity = g.healthSeverity;
+    if (gEditor.healthBuffer == adifhost::buffer() && gEditor.healthEdit == adifhost::editCount() && gEditor.healthLength == length) {
+        *line = gEditor.health;
+        *severity = gEditor.healthSeverity;
         return;
     }
     using adifhost::plural;
@@ -71,19 +69,19 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
             break;
         }
     }
-    g.healthBuffer = adifhost::buffer();
-    g.healthEdit = adifhost::editCount();
-    g.healthLength = length;
-    g.health = out;
-    g.healthSeverity = sev;
+    gEditor.healthBuffer = adifhost::buffer();
+    gEditor.healthEdit = adifhost::editCount();
+    gEditor.healthLength = length;
+    gEditor.health = out;
+    gEditor.healthSeverity = sev;
     *line = out;
     *severity = sev;
 }
 
 static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     ADIFPanelSnapshot s;
-    g.panelGroupStart = -1;
-    g.panelNames.clear();
+    gEditor.panelGroupStart = -1;
+    gEditor.panelNames.clear();
     if (isAdxBuffer(adifhost::buffer())) {
         // No fields to list: the panel's record tools are ADI's. The two checks, apart.
         const adif::LintResult &r = freshLint(h);
@@ -122,7 +120,7 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     s.title += "  ·  " + trf("line {n}", {{"n", std::to_string(line)}});
     s.canPrevious = gi > 0;
     s.canNext = (size_t)gi + 1 < m.groups.size();
-    g.panelGroupStart = (intptr_t)start;
+    gEditor.panelGroupStart = (intptr_t)start;
 
     auto worst = [](int a, adif::Severity s) { return std::max(a, (int)s); };
     for (size_t i = 0; i < grp.fieldCount; ++i) {
@@ -146,7 +144,7 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
         }
         row.tooltip = problems + adif::describeField(m, row.name);
         if ((intptr_t)f.tagB <= caret && caret <= (intptr_t)f.valueE) s.selectedRow = (int)i;
-        g.panelNames.push_back(row.name);
+        gEditor.panelNames.push_back(row.name);
         s.rows.push_back(std::move(row));
     }
     // Problems on the record as a whole sit on its <EOR>/<EOH>.
@@ -167,30 +165,30 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
 void refreshPanel() {
     if (!adifhost::ready() || !panelVisible()) return;
     try {
-        [g.panel update:buildSnapshot(adifhost::scintilla())];
+        [gEditor.panel update:buildSnapshot(adifhost::scintilla())];
     } catch (...) {
     }
 }
 
 void schedulePanelRefresh() {
     if (!panelVisible()) return;
-    int64_t mine = ++g.panelToken;
+    int64_t mine = ++gEditor.panelToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (mine == g.panelToken) refreshPanel();
+        if (mine == gEditor.panelToken) refreshPanel();
     });
 }
 
 // The group the panel shows, re-found in a fresh lint; nullptr if the document
 // changed so that the panel's rows no longer match.
 static const adif::ModelGroup *panelGroup(NppHandle h, const adif::LintResult &r) {
-    if (g.panelGroupStart < 0) return nullptr;
-    int gi = adif::groupAt(r.model, (size_t)g.panelGroupStart);
+    if (gEditor.panelGroupStart < 0) return nullptr;
+    int gi = adif::groupAt(r.model, (size_t)gEditor.panelGroupStart);
     if (gi < 0) return nullptr;
     const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
-    if ((intptr_t)adif::groupStart(r.model, grp) != g.panelGroupStart || grp.fieldCount != g.panelNames.size()) return nullptr;
+    if ((intptr_t)adif::groupStart(r.model, grp) != gEditor.panelGroupStart || grp.fieldCount != gEditor.panelNames.size()) return nullptr;
     std::string_view text = adifhost::text(h);
     for (size_t i = 0; i < grp.fieldCount; ++i)
-        if (adif::fieldName(text, r.model.fields[grp.firstField + i]) != g.panelNames[i]) return nullptr;
+        if (adif::fieldName(text, r.model.fields[grp.firstField + i]) != gEditor.panelNames[i]) return nullptr;
     return &grp;
 }
 
@@ -225,9 +223,9 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
 }
 
 static void createPanel() {
-    if (g.panel) return;
-    g.panel = [[ADIFRecordPanel alloc] init];
-    g.panel.onEditValue = ^(NSInteger row, NSString *value) {
+    if (gEditor.panel) return;
+    gEditor.panel = [[ADIFRecordPanel alloc] init];
+    gEditor.panel.onEditValue = ^(NSInteger row, NSString *value) {
         std::string v = [ADIFRecordPanel valueFromDisplay:value];
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             if (row < 0 || (size_t)row >= grp.fieldCount) return;
@@ -235,19 +233,19 @@ static void createPanel() {
                                                 adifhost::utf8(h)));
         });
     };
-    g.panel.onAddField = ^(NSString *name, NSString *value) {
+    gEditor.panel.onAddField = ^(NSString *name, NSString *value) {
         std::string n = name.UTF8String ?: "", v = [ADIFRecordPanel valueFromDisplay:value];
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             edits.push_back(adif::insertField(adifhost::text(h), r.model, grp, n, v, adifhost::lengthUnit(), adifhost::utf8(h)));
         });
     };
-    g.panel.onRemoveField = ^(NSInteger row) {
+    gEditor.panel.onRemoveField = ^(NSInteger row) {
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             if (row < 0 || (size_t)row >= grp.fieldCount) return;
             edits.push_back(adif::removeField(adifhost::text(h), r.model, grp, (size_t)row));
         });
     };
-    g.panel.onRepairRow = ^(NSInteger row) {
+    gEditor.panel.onRepairRow = ^(NSInteger row) {
         panelEdit(^(NppHandle h, const adif::LintResult &r, const adif::ModelGroup &grp, std::vector<adif::TextEdit> &edits) {
             // The repairs of the problems on that field (row -1: on the record's <EOR>).
             size_t b, e;
@@ -265,11 +263,11 @@ static void createPanel() {
             edits = adif::quickFixEdits(adifhost::text(h), r.model, mine, adifhost::lengthUnit(), adifhost::utf8(h));
         });
     };
-    g.panel.onGoToRecord = ^(NSInteger delta) {
+    gEditor.panel.onGoToRecord = ^(NSInteger delta) {
         try {
             NppHandle h = adifhost::scintilla();
             const adif::LintResult &r = freshLint(h);
-            int gi = adif::groupAt(r.model, (size_t)std::max<intptr_t>(0, g.panelGroupStart));
+            int gi = adif::groupAt(r.model, (size_t)std::max<intptr_t>(0, gEditor.panelGroupStart));
             int target = gi + (int)delta;
             if (target < 0 || (size_t)target >= r.model.groups.size()) return;
             adifhost::sci(h, SCI_GOTOPOS, adif::groupStart(r.model, r.model.groups[(size_t)target]));
@@ -278,7 +276,7 @@ static void createPanel() {
         } catch (...) {
         }
     };
-    g.panel.onRevealRow = ^(NSInteger row) {
+    gEditor.panel.onRevealRow = ^(NSInteger row) {
         try {
             NppHandle h = adifhost::scintilla();
             const adif::LintResult &r = freshLint(h);
@@ -290,7 +288,7 @@ static void createPanel() {
         } catch (...) {
         }
     };
-    g.panel.valuesForField = ^NSArray<NSString *> *(NSString *name) {
+    gEditor.panel.valuesForField = ^NSArray<NSString *> *(NSString *name) {
         NSMutableArray *out = [NSMutableArray array];
         try {
             NppHandle h = adifhost::scintilla();
@@ -302,51 +300,47 @@ static void createPanel() {
         }
         return out;
     };
-    g.panel.onSortChanged = ^(NSString *column, BOOL ascending) {
+    gEditor.panel.onSortChanged = ^(NSString *column, BOOL ascending) {
         adifhost::setSetting("panelSort", std::string(column.UTF8String ?: "pos") + (ascending ? ":a" : ":d"));
     };
     {
         std::string sort = adifhost::setting("panelSort");  // "field:a"; empty: the record's own order
         size_t colon = sort.find(':');
         if (colon != std::string::npos)
-            [g.panel setSortColumn:@(sort.substr(0, colon).c_str()) ascending:sort.substr(colon + 1) != "d"];
+            [gEditor.panel setSortColumn:@(sort.substr(0, colon).c_str()) ascending:sort.substr(colon + 1) != "d"];
     }
-    g.panelHandle = (uint64_t)adifhost::app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)g.panel.view, (intptr_t)"ADIF Record");
-    if (!g.panelHandle) {
+    gEditor.panelHandle = (uint64_t)adifhost::app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)gEditor.panel.view, (intptr_t)"ADIF Record");
+    if (!gEditor.panelHandle) {
         // Older host: a floating utility window instead of a docked panel.
-        g.panelWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(200, 200, 360, 440)
-                                                   styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                                             NSWindowStyleMaskResizable | NSWindowStyleMaskUtilityWindow
-                                                     backing:NSBackingStoreBuffered
-                                                       defer:YES];
-        g.panelWindow.title = T(@"ADIF Record");
-        g.panelWindow.floatingPanel = YES;
-        g.panelWindow.hidesOnDeactivate = YES;
-        g.panelWindow.releasedWhenClosed = NO;
-        g.panelWindow.contentView = g.panel.view;
-        theme::host(g.panelWindow);
+        gEditor.panelWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(200, 200, 360, 440)
+                                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                                                   NSWindowStyleMaskResizable | NSWindowStyleMaskUtilityWindow
+                                                           backing:NSBackingStoreBuffered
+                                                             defer:YES];
+        gEditor.panelWindow.title = T(@"ADIF Record");
+        gEditor.panelWindow.floatingPanel = YES;
+        gEditor.panelWindow.hidesOnDeactivate = YES;
+        gEditor.panelWindow.releasedWhenClosed = NO;
+        gEditor.panelWindow.contentView = gEditor.panel.view;
+        theme::host(gEditor.panelWindow);
     }
 }
 
 void showPanel(bool show) {
     if (show) {
         createPanel();
-        if (g.panelHandle) adifhost::app(NPPM_DMM_SHOWPANEL, (uintptr_t)g.panelHandle);
-        else [g.panelWindow orderFront:nil];
+        if (gEditor.panelHandle) adifhost::app(NPPM_DMM_SHOWPANEL, (uintptr_t)gEditor.panelHandle);
+        else [gEditor.panelWindow orderFront:nil];
         refreshPanel();
-    } else if (g.panel) {
-        if (g.panelHandle) adifhost::app(NPPM_DMM_HIDEPANEL, (uintptr_t)g.panelHandle);
-        else [g.panelWindow orderOut:nil];
+    } else if (gEditor.panel) {
+        if (gEditor.panelHandle) adifhost::app(NPPM_DMM_HIDEPANEL, (uintptr_t)gEditor.panelHandle);
+        else [gEditor.panelWindow orderOut:nil];
     }
 }
 
-void cmdRecordPanel() {
-    bool show = !panelVisible();  // the panel may have been closed from its own close button
-    adifhost::options().panelWanted = show;
-    showPanel(show);
-    setCheck(kCmdRecordPanel, show);
-    if (g.settings) [g.settings setRecordPanel:show];
-    adifhost::saveSettings();
+void unregisterPanel() {
+    if (gEditor.panelHandle) adifhost::app(NPPM_DMM_UNREGISTERPANEL, (uintptr_t)gEditor.panelHandle);
+    gEditor.panelHandle = 0;
 }
 
-}  // namespace pluginstate
+}  // namespace editor

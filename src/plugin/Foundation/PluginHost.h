@@ -120,6 +120,14 @@ void openSettings(long source);  // the Settings window, at a source's section (
 void openProfiles(const std::string &profile, bool facts);
 // Settings → Accounts at an integration's card (the catalog's id), opened; one not set up yet is set up at once.
 void openAccount(const std::string &integration);
+// What Settings' switches and accounts reach in their owners: an editor option by its index (0 validate while typing, 1 colour,
+// 2 autocomplete, 3 count characters, 4 ADX files, 5 check the log when a file opens, 6 the Record Panel shown), turned on or
+// off; whether the Record Panel shows; the accounts changed (New QSO's lookup; startWithDefault: the account Look up uses
+// moved); a credential saved or removed for a source (an ADIFSource: Enrich Log's account).
+void setEditorOption(long option, bool on);
+bool recordPanelShown();
+void lookupAccountsChanged(bool startWithDefault);
+void enrichAccountChanged(long source);
 
 // Open a file in Nextpad++ (it opens asynchronously); with newQso, New QSO opens on it
 // once it is the active document. False when the host refused.

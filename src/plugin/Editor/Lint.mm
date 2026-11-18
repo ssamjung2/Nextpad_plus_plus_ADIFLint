@@ -1,12 +1,11 @@
-// The editor's lint: the buffers it checks and edits as one undo step, indicators, the lint cache, colouring, validation
-// and hover.
+// The editor's lint: the editor's state, the buffers it checks and edits as one undo step, indicators, the lint cache,
+// colouring, validation and hover.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_adx.h"
@@ -20,7 +19,9 @@
 #include <string_view>
 #include <vector>
 
-namespace pluginstate {
+namespace editor {
+
+EditorState gEditor;
 
 static const intptr_t kAutoValidateMaxBytes = 64 << 20;  // larger files: Validate Now only
 
@@ -33,10 +34,12 @@ bool isAdxBuffer(intptr_t buffer) {
     std::string path = adifhost::path();
     size_t dot = path.find_last_of('.');
     if (dot != std::string::npos && path.find('/', dot) == std::string::npos && adif::equalsNoCase(path.substr(dot + 1), "adx")) return true;
-    return g.manualBuffers.count(buffer) && adif::isAdx(adifhost::text(adifhost::scintilla()));
+    return gEditor.manualBuffers.count(buffer) && adif::isAdx(adifhost::text(adifhost::scintilla()));
 }
 
-bool isAdifBuffer(intptr_t buffer) { return (g.manualBuffers.count(buffer) || adifhost::isAdiPath(adifhost::path())) && !isAdxBuffer(buffer); }
+bool isAdifBuffer(intptr_t buffer) { return (gEditor.manualBuffers.count(buffer) || adifhost::isAdiPath(adifhost::path())) && !isAdxBuffer(buffer); }
+
+void treatAsAdif() { gEditor.manualBuffers.insert(adifhost::buffer()); }
 
 std::string severityLabel(adif::Severity s) {
     switch (s) {
@@ -60,21 +63,21 @@ bool refuseAdx(NppHandle h) {
 // counts as hand editing for the upload status; other plugin edits mark it themselves.
 void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser) {
     if (refuseAdx(h)) return;  // the edits come from ADI records
-    g.ownEdit = !byUser;
+    gEditor.ownEdit = !byUser;
     adifhost::sci(h, SCI_BEGINUNDOACTION);
     for (auto it = edits.rbegin(); it != edits.rend(); ++it) {  // from the end: earlier offsets stay valid
         adifhost::sci(h, SCI_SETTARGETRANGE, (uintptr_t)it->start, (intptr_t)it->end);
         adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)it->text.size(), (intptr_t)it->text.data());
     }
     adifhost::sci(h, SCI_ENDUNDOACTION);
-    g.ownEdit = false;
+    gEditor.ownEdit = false;
 }
 
 // Keep the hand-edit places in step with every change; note the ones you made.
 void noteEdit(const SCNotification *n) {
     intptr_t p = n->position, len = n->length;
     bool insert = (n->modificationType & SC_MOD_INSERTTEXT) != 0;
-    for (intptr_t &q : g.touched.pos) {
+    for (intptr_t &q : gEditor.touched.pos) {
         if (insert) {
             if (q >= p) q += len;
         } else if (q >= p + len) {
@@ -84,18 +87,23 @@ void noteEdit(const SCNotification *n) {
         }
     }
     int mod = n->modificationType;
-    if (g.ownEdit || !(mod & SC_PERFORMED_USER) || (mod & (SC_PERFORMED_UNDO | SC_PERFORMED_REDO))) return;
+    if (gEditor.ownEdit || !(mod & SC_PERFORMED_USER) || (mod & (SC_PERFORMED_UNDO | SC_PERFORMED_REDO))) return;
     intptr_t b = adifhost::buffer();
-    if (g.touched.buffer != b) {
-        g.touched.pos.clear();
-        g.touched.buffer = b;
+    if (gEditor.touched.buffer != b) {
+        gEditor.touched.pos.clear();
+        gEditor.touched.buffer = b;
     }
-    if (g.touched.pos.size() < 256) g.touched.pos.push_back(p);
+    if (gEditor.touched.pos.size() < 256) gEditor.touched.pos.push_back(p);
 }
 
 // ── Indicators ──────────────────────────────────────────────────────────────
 
-static int ind(int which) { return g.indicatorBase + which; }
+static int ind(int which) { return gEditor.indicatorBase + which; }
+
+void setIndicatorBase() {
+    int start = 0;
+    if (adifhost::app(NPPM_ALLOCATEINDICATOR, kIndCount, (intptr_t)&start)) gEditor.indicatorBase = start;
+}
 
 void styleIndicators(NppHandle h) {
     bool dark = adifhost::app(NPPM_ISDARKMODEENABLED) != 0;
@@ -147,7 +155,8 @@ static void paintDiagnostics(NppHandle h, const adif::LintResult &r) {
 // ── Lint cache ──────────────────────────────────────────────────────────────
 
 static bool lastIsFresh(NppHandle h) {
-    return g.lastBuffer == adifhost::buffer() && g.lastEdit == adifhost::editCount() && g.lastLength == adifhost::sci(h, SCI_GETLENGTH);
+    return gEditor.lastBuffer == adifhost::buffer() && gEditor.lastEdit == adifhost::editCount() &&
+           gEditor.lastLength == adifhost::sci(h, SCI_GETLENGTH);
 }
 
 const adif::LintResult &lintNow(NppHandle h) {
@@ -157,22 +166,24 @@ const adif::LintResult &lintNow(NppHandle h) {
     opt.buildModel = true;
     opt.today = adifhost::utcNow("%Y%m%d");
     opt.fileVersion = adifhost::fileVersion();
-    if (!isAdxBuffer(adifhost::buffer())) g.last = adif::lint(adifhost::text(h), opt);
-    else if (adifhost::options().checkAdx) g.last = adif::lintAdx(adifhost::text(h), opt);
-    else g.last = adif::LintResult();
-    g.lastBuffer = adifhost::buffer();
-    g.lastEdit = adifhost::editCount();
-    g.lastLength = adifhost::sci(h, SCI_GETLENGTH);
-    return g.last;
+    if (!isAdxBuffer(adifhost::buffer())) gEditor.last = adif::lint(adifhost::text(h), opt);
+    else if (adifhost::options().checkAdx) gEditor.last = adif::lintAdx(adifhost::text(h), opt);
+    else gEditor.last = adif::LintResult();
+    gEditor.lastBuffer = adifhost::buffer();
+    gEditor.lastEdit = adifhost::editCount();
+    gEditor.lastLength = adifhost::sci(h, SCI_GETLENGTH);
+    return gEditor.last;
 }
 
-const adif::LintResult &freshLint(NppHandle h) { return lastIsFresh(h) ? g.last : lintNow(h); }
+const adif::LintResult &freshLint(NppHandle h) { return lastIsFresh(h) ? gEditor.last : lintNow(h); }
+
+void invalidate() { gEditor.lastLength = -1; }
 
 // ── Colouring (visible lines only) ──────────────────────────────────────────
 
 void paintColours(NppHandle h) {
     if (!adifhost::options().colour || !lastIsFresh(h)) return;
-    const adif::DocModel &m = g.last.model;
+    const adif::DocModel &m = gEditor.last.model;
     intptr_t len = adifhost::sci(h, SCI_GETLENGTH);
     intptr_t firstVisible = adifhost::sci(h, SCI_GETFIRSTVISIBLELINE);
     intptr_t onScreen = adifhost::sci(h, SCI_LINESONSCREEN);
@@ -215,9 +226,9 @@ void paintColours(NppHandle h) {
 }
 
 void schedulePaint() {
-    int64_t mine = ++g.paintToken;
+    int64_t mine = ++gEditor.paintToken;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (mine != g.paintToken || !adifhost::ready()) return;
+        if (mine != gEditor.paintToken || !adifhost::ready()) return;
         try {
             NppHandle h = adifhost::scintilla();
             if (isAdifBuffer(adifhost::buffer())) paintColours(h);
@@ -274,16 +285,16 @@ std::string summary(const adif::LintResult &r) {
 // An uploaded record you edited by hand: its QRZ.com/Club Log status Y becomes M,
 // once the log reads cleanly (no wrong lengths), as its own undo step.
 static void markHandEdits(NppHandle h) {
-    if (g.touched.pos.empty()) return;
-    if (g.touched.buffer != adifhost::buffer()) {
-        g.touched.pos.clear();
+    if (gEditor.touched.pos.empty()) return;
+    if (gEditor.touched.buffer != adifhost::buffer()) {
+        gEditor.touched.pos.clear();
         return;
     }
-    const adif::LintResult &r = g.last;
-    if (!lastIsFresh(h) || r.structuralErrors || !r.fixes.empty() || g.pending.active) return;  // wait for a clean read
+    const adif::LintResult &r = gEditor.last;
+    if (!lastIsFresh(h) || r.structuralErrors || !r.fixes.empty() || gEditor.pending.active) return;  // wait for a clean read
     std::string_view text = adifhost::text(h);
     std::vector<int> groups;
-    for (intptr_t p : g.touched.pos) {
+    for (intptr_t p : gEditor.touched.pos) {
         int gi = adif::groupAt(r.model, (size_t)p);
         if (gi < 0) continue;
         const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
@@ -292,7 +303,7 @@ static void markHandEdits(NppHandle h) {
         if (fi >= 0 && adif::isTrackingField(adif::fieldName(text, r.model.fields[(size_t)fi]))) continue;
         groups.push_back(gi);
     }
-    g.touched.pos.clear();
+    gEditor.touched.pos.clear();
     std::vector<adif::TextEdit> edits = adif::markModified(text, r.model, groups, adifhost::lengthUnit(), adifhost::utf8(h));
     if (edits.empty() || adifhost::sci(h, SCI_GETREADONLY)) return;
     applyEdits(h, edits);
@@ -304,7 +315,7 @@ void runScheduled() {
     try {
         NppHandle h = adifhost::scintilla();
         if (isAdxBuffer(adifhost::buffer())) {
-            if (adifhost::sci(h, SCI_GETLENGTH) <= kAutoValidateMaxBytes || g.manualBuffers.count(adifhost::buffer()))
+            if (adifhost::sci(h, SCI_GETLENGTH) <= kAutoValidateMaxBytes || gEditor.manualBuffers.count(adifhost::buffer()))
                 validateAdx(h, adifhost::options().autoValidate);
             return;
         }
@@ -313,7 +324,7 @@ void runScheduled() {
             postDocumentChanged(false);
             return;
         }
-        if (adifhost::sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !g.manualBuffers.count(adifhost::buffer())) return;
+        if (adifhost::sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !gEditor.manualBuffers.count(adifhost::buffer())) return;
         validateNow(h, adifhost::options().autoValidate);
         markHandEdits(h);
     } catch (...) {
@@ -323,21 +334,21 @@ void runScheduled() {
 
 // Debounce: re-check once typing pauses.
 void schedule(double seconds) {
-    int64_t mine = ++g.scheduleToken;
+    int64_t mine = ++gEditor.scheduleToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (mine == g.scheduleToken) runScheduled();
+        if (mine == gEditor.scheduleToken) runScheduled();
     });
 }
 
 // ── Hover ───────────────────────────────────────────────────────────────────
 
 void onDwellStart(intptr_t pos) {
-    if (pos < 0 || g.lastBuffer != adifhost::buffer() || g.last.diagnostics.empty()) return;
+    if (pos < 0 || gEditor.lastBuffer != adifhost::buffer() || gEditor.last.diagnostics.empty()) return;
     NppHandle h = adifhost::scintilla();
     if (!lastIsFresh(h) || adifhost::sci(h, SCI_AUTOCACTIVE)) return;
     std::string text;
     int shown = 0;
-    for (const adif::Diagnostic &d : g.last.diagnostics) {
+    for (const adif::Diagnostic &d : gEditor.last.diagnostics) {
         if ((intptr_t)d.start > pos) break;  // sorted by start
         if (pos >= (intptr_t)d.end) continue;
         if (shown == 3) {
@@ -349,13 +360,13 @@ void onDwellStart(intptr_t pos) {
     }
     if (text.empty()) return;
     adifhost::showTip(h, pos, text);
-    g.tipFromDwell = true;
+    gEditor.tipFromDwell = true;
 }
 
 void onDwellEnd() {
-    if (!g.tipFromDwell) return;
-    g.tipFromDwell = false;
+    if (!gEditor.tipFromDwell) return;
+    gEditor.tipFromDwell = false;
     adifhost::sci(adifhost::scintilla(), SCI_CALLTIPCANCEL);
 }
 
-}  // namespace pluginstate
+}  // namespace editor

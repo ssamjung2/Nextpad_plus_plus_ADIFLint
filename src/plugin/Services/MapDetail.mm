@@ -293,6 +293,7 @@ void pump() {
 }  // namespace
 
 void setShownAreaHandler(bool (^handler)(std::array<double, 4> *box)) { gShownArea = handler; }
+bool shownArea(std::array<double, 4> *box) { return gShownArea && gShownArea(box); }
 
 // A downloaded region's outline for its Settings card: the state's or country's rings, north up, the longitude narrowed by
 // the latitude; nil when it has none (the area shown on the Map).

@@ -5,12 +5,9 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Tools/EnrichPanel.h"
 #import "Services/Lookup.h"
 #import "Panels/Qso/QsoPanel.h"
 #import "Panels/Qso/QsoFieldsWindow.h"
-#import "Editor/RecordPanel.h"
-#import "Settings/SettingsPanel.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_edit.h"
 #include "adif_enrich.h"
@@ -29,136 +26,11 @@ namespace pluginstate {
 
 // ── ADIFLint.mm (the shell) ──
 
-// The menu's commands by place: kCmdRecordPanel for Editor/RecordPanelGlue.mm, kCmdCount for funcItem.
-enum {
-    kCmdNewQso,
-    kCmdSpots,
-    kCmdStartActivation,
-    kCmdStartLogging,
-    kSepValidate,
-    kCmdCheckLog,
-    kCmdNextProblem,
-    kCmdPreviousProblem,
-    kCmdFixLengths,
-    kCmdBulkEdit,
-    kCmdTimeShift,
-    kSepManage,
-    kCmdOrganize,
-    kCmdDupes,
-    kCmdMerge,
-    kCmdImport,
-    kCmdExport,
-    kCmdReformatRecords,
-    kCmdReformatFields,
-    kSepExplore,
-    kCmdLogTable,
-    kCmdSummary,
-    kCmdWorkedBefore,
-    kCmdMap,
-    kCmdTracker,
-    kSepIntegrations,
-    kCmdUpload,
-    kCmdEnrich,
-    kCmdMonitor,
-    kSepPreferences,
-    kCmdRecordPanel,
-    kCmdAutoValidate,
-    kCmdOffline,
-    kCmdNight,
-    kSepHelp,
-    kCmdSettings,
-    kCmdAbout,
-    kCmdLiveMap,  // added after the others, so the commands before keep their places
-    kCmdStartContest,
-    kCmdAwards,
-    kCmdOpenLog,
-    kCmdSaveLogAs,
-    kCmdCount
-};
-void setCheck(int item, bool on);  // the menu item's tick (Editor/RecordPanelGlue.mm)
-
-// Indicators, offset from the allocated base.
-enum { kIndError, kIndWarning, kIndNote, kIndName, kIndPunct, kIndMarker, kIndComment, kIndCount };
-static const int kFallbackIndicatorBase = 20;  // 20-26: outside the host's allocator range and its own ids
-
-enum class ListKind { None, Names, Values };  // Editor/Autocomplete.mm
-
 // The plugin's state (ADIFLint.mm): used by every file split from it.
 struct PluginState {
     std::set<intptr_t> openedBuffers;  // the buffers activated so far: a buffer's first activation is its opening
     std::string qsoTargetLine;  // what New QSO says it is logging to, for the layout's status bar
     adif::FieldList qsoSpotFields;          // New QSO's fields at its last check, for its spot boxes
-
-    // Places you edited by hand: once the log reads cleanly again, an uploaded
-    // record's QRZ.com/Club Log status Y there becomes M (ADIF: modified since upload).
-    struct {
-        intptr_t buffer = 0;
-        std::vector<intptr_t> pos;
-    } touched;
-    bool ownEdit = false;  // the plugin is changing the document itself
-
-    int indicatorBase = kFallbackIndicatorBase;
-    std::set<intptr_t> manualBuffers;  // buffers validated on request (any extension)
-
-    // The last lint of the active buffer, with its model. Offsets are valid while
-    // the buffer, edit count and length are unchanged.
-    adif::LintResult last;
-    intptr_t lastBuffer = 0;
-    uint64_t lastEdit = ~0ull;
-    intptr_t lastLength = -1;
-    // The Record Panel's line about the whole log, for (buffer, edit).
-    intptr_t healthBuffer = 0, healthLength = -1;
-    uint64_t healthEdit = ~0ull;
-    std::string health;
-    int healthSeverity = -1;
-
-    bool tipFromDwell = false;
-    int64_t scheduleToken = 0, paintToken = 0, panelToken = 0;
-
-    // Autocomplete list session.
-    struct {
-        ListKind kind = ListKind::None;
-        intptr_t start = 0;       // where the typed word starts
-        std::string list;         // as passed to SCI_AUTOCSHOW
-        char separator = ' ';
-        bool cancelPending = false;
-    } list;
-
-    // A field inserted from autocomplete: its length is set once the caret leaves its data.
-    struct {
-        bool active = false;
-        intptr_t buffer = 0;
-        intptr_t tagB = 0, lenB = 0, lenE = 0, valueB = 0;
-    } pending;
-
-    // Record panel
-    ADIFRecordPanel *panel = nil;
-    uint64_t panelHandle = 0;
-    NSPanel *panelWindow = nil;  // fallback when the host cannot dock
-    intptr_t panelGroupStart = -1;
-    std::vector<std::string> panelNames;  // field names shown, to check edits still match
-
-    // Enrich Log
-    struct {
-        ADIFEnrichPanel *panel = nil;
-        bool running = false, cancelled = false;
-        intptr_t buffer = 0;
-        ADIFSource source = ADIFSourceQRZ;
-        std::vector<std::string> fields;
-        bool selectionOnly = false, skipAway = true;
-        size_t selB = 0, selE = 0;
-        std::vector<std::string> calls;  // unique calls to look up: those with a record that lacks a chosen field
-        size_t next = 0, notFound = 0, failed = 0;
-        size_t inFlight = 0, done = 0, parallel = 4, recordsComplete = 0;
-        double started = 0;  // seconds, for the time left
-        unsigned run = 0;    // which Find Data an answer belongs to
-        std::string firstError;
-        std::map<std::string, adif::FieldMap> found;
-        std::vector<adif::EnrichChange> changes;
-        ADIFCallbookClient *client = nil;
-    } enrich;
-
-    ADIFSettingsPanel *settings = nil;
 
     // New QSO window
     ADIFQsoPanel *qso = nil;
@@ -182,61 +54,6 @@ struct PluginState {
     } lookup;
 };
 extern PluginState g;
-
-// Settings' editor switches: Settings/SettingsWindow.mm (ensureSettings).
-void setAutoValidate(bool on);
-void setColour(bool on);
-void setAutocomplete(bool on);
-void setCountCharacters(bool on);
-void setCheckAdx(bool on);
-void setCheckLogOnOpen(bool on);
-void refreshMapDetail();  // Settings/SettingsWindow.mm
-
-// ── Editor/Lint.mm ──
-
-bool isAdxBuffer(intptr_t buffer);   // Editor/RecordPanelGlue.mm, ADIFLint.mm
-bool isAdifBuffer(intptr_t buffer);  // Editor/Autocomplete.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm
-std::string severityLabel(adif::Severity s);  // Editor/LintCommands.mm, Editor/RecordPanelGlue.mm
-bool refuseAdx(NppHandle h);  // Editor/LintCommands.mm
-// Editor/*, ADIFLint.mm (adifhost::apply and applyEdits):
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser = false);
-void noteEdit(const SCNotification *n);  // ADIFLint.mm
-const adif::LintResult &lintNow(NppHandle h);  // Editor/*, ADIFLint.mm (adifhost::lintNow)
-const adif::LintResult &freshLint(NppHandle h);  // Editor/RecordPanelGlue.mm, ADIFLint.mm (and adifhost::lint)
-// Editor/LintCommands.mm, Editor/RecordPanelGlue.mm, ADIFLint.mm (and adifhost::validate, apply, recheck):
-const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics = true);
-// ADIFLint.mm:
-void styleIndicators(NppHandle h);
-void clearColours(NppHandle h);
-void paintColours(NppHandle h);
-void schedulePaint();
-void runScheduled();
-void schedule(double seconds);
-void onDwellStart(intptr_t pos);
-void onDwellEnd();
-
-// ── Editor/LintCommands.mm: the menu's commands (ADIFLint.mm; cmdFixLengths also adifhost::fixLengths) ──
-
-void cmdFixLengths();
-void cmdNextProblem();
-void cmdPreviousProblem();
-void cmdReformatRecords();
-void cmdReformatFields();
-
-// ── Editor/Autocomplete.mm: the editor's notifications (ADIFLint.mm) ──
-
-void endList();
-void onCharAdded(int ch);
-void onListSelection(const char *text, intptr_t position);
-void onListCancelled();
-void checkPendingLeft();
-
-// ── Editor/RecordPanelGlue.mm ──
-
-bool panelVisible();  // Settings/SettingsWindow.mm
-void schedulePanelRefresh();  // ADIFLint.mm
-void showPanel(bool show);    // ADIFLint.mm
-void cmdRecordPanel();        // Settings/SettingsWindow.mm, ADIFLint.mm
 
 // ── Panels/Qso/NewQso.mm ──
 
@@ -263,23 +80,11 @@ void stationChanged();  // ADIFLint.mm (adifhost::stationChanged)
 std::string qsoValue(const char *name);  // Panels/Aids/*
 void updateQsoDetails();  // PanelTable.mm, Panels/Qso/NewQso.mm
 void runLookup();  // Panels/Qso/NewQso.mm
-void refreshLookupAccounts(bool startWithDefault);  // Panels/Qso/NewQso.mm, Settings/SettingsWindow.mm
+void refreshLookupAccounts(bool startWithDefault);  // Panels/Qso/NewQso.mm, ADIFLint.mm (adifhost::lookupAccountsChanged)
 
 // ── Panels/Aids ──
 
 std::optional<adif::styles::OperatingStyle> aidsStyle();  // Aids.mm; Panels/Qso/NewQso.mm, Panels/Aids/AidsPanel.mm
 void updateAids(bool pause, bool logged);  // AidsPanel.mm; Panels/Qso/*
-
-// ── Tools/EnrichLog.mm ──
-
-bool enrichVisible();  // ADIFLint.mm
-void enrichUpdateAccount();  // Settings/SettingsWindow.mm
-void cmdEnrich();  // ADIFLint.mm
-
-// ── Settings/SettingsWindow.mm ──
-
-NSWindow *settingsWindow();  // ADIFLint.mm (adifhost::openAccount, openProfiles)
-void openSettings(NSInteger source);  // ADIFLint.mm (and adifhost::openSettings)
-void refreshSettingsOptions();  // ADIFLint.mm
 
 }  // namespace pluginstate

@@ -1,9 +1,10 @@
 // Autocomplete: field names after '<', values after a field's tag, and the lengths they need.
+#import "Editor/EditorInternal.h"
+
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #include "Scintilla.h"
 #include "adif_edit.h"
 #include "adif_lint.h"
@@ -14,15 +15,20 @@
 #include <string_view>
 #include <vector>
 
-namespace pluginstate {
+namespace editor {
 
 // ── Autocomplete ────────────────────────────────────────────────────────────
 
 static bool isNameChar(int c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; }
 
-void endList() {
-    g.list.kind = ListKind::None;
-    g.list.cancelPending = false;
+static void endList() {
+    gEditor.list.kind = ListKind::None;
+    gEditor.list.cancelPending = false;
+}
+
+void endCompletion() {
+    endList();
+    gEditor.pending.active = false;
 }
 
 static void showList(NppHandle h, ListKind kind, intptr_t start, const std::vector<std::string> &items, char sep) {
@@ -32,44 +38,44 @@ static void showList(NppHandle h, ListKind kind, intptr_t start, const std::vect
         if (!list.empty()) list.push_back(sep);
         list += s;
     }
-    g.list.kind = kind;
-    g.list.start = start;
-    g.list.list = std::move(list);
-    g.list.separator = sep;
-    g.list.cancelPending = false;
+    gEditor.list.kind = kind;
+    gEditor.list.start = start;
+    gEditor.list.list = std::move(list);
+    gEditor.list.separator = sep;
+    gEditor.list.cancelPending = false;
     intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
     adifhost::sci(h, SCI_AUTOCSETSEPARATOR, (uintptr_t)sep);  // the host sets its own before each of its lists
     adifhost::sci(h, SCI_AUTOCSETIGNORECASE, 1);              // the host's default too
-    adifhost::sci(h, SCI_AUTOCSHOW, (uintptr_t)std::max<intptr_t>(0, caret - start), (intptr_t)g.list.list.c_str());
+    adifhost::sci(h, SCI_AUTOCSHOW, (uintptr_t)std::max<intptr_t>(0, caret - start), (intptr_t)gEditor.list.list.c_str());
 }
 
 // Re-show the current list after the host has handled a keystroke (its word
 // completion may have replaced or cancelled ours).
 static void reshowList() {
-    if (g.list.kind == ListKind::None) return;
+    if (gEditor.list.kind == ListKind::None) return;
     NppHandle h = adifhost::scintilla();
     intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
-    if (caret < g.list.start) {
+    if (caret < gEditor.list.start) {
         endList();
         return;
     }
-    adifhost::sci(h, SCI_AUTOCSETSEPARATOR, (uintptr_t)g.list.separator);
+    adifhost::sci(h, SCI_AUTOCSETSEPARATOR, (uintptr_t)gEditor.list.separator);
     adifhost::sci(h, SCI_AUTOCSETIGNORECASE, 1);
-    adifhost::sci(h, SCI_AUTOCSHOW, (uintptr_t)(caret - g.list.start), (intptr_t)g.list.list.c_str());
-    g.list.cancelPending = false;
+    adifhost::sci(h, SCI_AUTOCSHOW, (uintptr_t)(caret - gEditor.list.start), (intptr_t)gEditor.list.list.c_str());
+    gEditor.list.cancelPending = false;
 }
 
 // Set the pending field's length from its data, now that the caret has left it.
 // `dataEnd` is where the data stops (a typed '<' or line break), or -1 to use
 // the validator's own fix for that field.
 static void finishPendingField(intptr_t dataEnd) {
-    if (!g.pending.active) return;
-    g.pending.active = false;
+    if (!gEditor.pending.active) return;
+    gEditor.pending.active = false;
     NppHandle h = adifhost::scintilla();
-    if (g.pending.buffer != adifhost::buffer()) return;
+    if (gEditor.pending.buffer != adifhost::buffer()) return;
     const adif::LintResult &r = lintNow(h);
     for (const adif::ModelField &f : r.model.fields) {
-        if ((intptr_t)f.tagB != g.pending.tagB) continue;
+        if ((intptr_t)f.tagB != gEditor.pending.tagB) continue;
         std::string_view text = adifhost::text(h);
         if (dataEnd >= 0) {
             size_t e = std::min<size_t>((size_t)dataEnd, text.size());
@@ -87,7 +93,7 @@ static void finishPendingField(intptr_t dataEnd) {
 }
 
 static void startPendingField(intptr_t tagB, intptr_t lenB, intptr_t lenE) {
-    g.pending = {true, adifhost::buffer(), tagB, lenB, lenE, lenE + 1};
+    gEditor.pending = {true, adifhost::buffer(), tagB, lenB, lenE, lenE + 1};
 }
 
 // Values for the field whose tag ends just before `valueB`, if it has a list.
@@ -153,7 +159,7 @@ static void insertChosenName(intptr_t start, std::string name) {
         showList(h, ListKind::Values, after, values, '\n');
     } else {
         adifhost::showTip(h, after,
-                          adifhost::wrap(adif::describeField(g.last.model, name) + ". " + tr("Type the data; its length is filled in when you move on.")));
+                          adifhost::wrap(adif::describeField(gEditor.last.model, name) + ". " + tr("Type the data; its length is filled in when you move on.")));
     }
 }
 
@@ -168,7 +174,7 @@ static void insertChosenValue(intptr_t start, std::string value) {
         applyEdits(h, {{f.lenB, f.lenE, digits}, {(size_t)start, (size_t)std::max(caret, start), value}}, true);
         intptr_t shift = (intptr_t)digits.size() - (intptr_t)(f.lenE - f.lenB);
         adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)(start + shift + (intptr_t)value.size()));
-        g.pending.active = false;
+        gEditor.pending.active = false;
         return;
     }
 }
@@ -205,7 +211,7 @@ void onCharAdded(int ch) {
         intptr_t lt = caret - 1;
         dispatch_async(dispatch_get_main_queue(), ^{
             try {
-                bool hadPending = g.pending.active;
+                bool hadPending = gEditor.pending.active;
                 intptr_t before = adifhost::sci(adifhost::scintilla(), SCI_GETCURRENTPOS);
                 finishPendingField(lt);
                 // Fixing the length may have shifted the '<'.
@@ -231,7 +237,7 @@ void onCharAdded(int ch) {
         });
         return;
     }
-    if (ch == '>' && g.list.kind == ListKind::None) {
+    if (ch == '>' && gEditor.list.kind == ListKind::None) {
         intptr_t gtPos = caret - 1;
         dispatch_async(dispatch_get_main_queue(), ^{
             try {
@@ -241,18 +247,18 @@ void onCharAdded(int ch) {
         });
         return;
     }
-    if (g.list.kind == ListKind::Names && isNameChar(ch)) {
+    if (gEditor.list.kind == ListKind::Names && isNameChar(ch)) {
         dispatch_async(dispatch_get_main_queue(), ^{ reshowList(); });
-    } else if (g.list.kind == ListKind::Values && ch >= 32 && ch != '<' && ch != '>') {
+    } else if (gEditor.list.kind == ListKind::Values && ch >= 32 && ch != '<' && ch != '>') {
         dispatch_async(dispatch_get_main_queue(), ^{ reshowList(); });
-    } else if (g.list.kind != ListKind::None) {
+    } else if (gEditor.list.kind != ListKind::None) {
         endList();
     }
 }
 
 void onListSelection(const char *text, intptr_t position) {
-    if (g.list.kind == ListKind::None || position != g.list.start || !text) return;  // not our list
-    ListKind kind = g.list.kind;
+    if (gEditor.list.kind == ListKind::None || position != gEditor.list.start || !text) return;  // not our list
+    ListKind kind = gEditor.list.kind;
     std::string chosen = text;
     NppHandle h = adifhost::scintilla();
     adifhost::sci(h, SCI_AUTOCCANCEL);  // stops Scintilla inserting the choice itself
@@ -270,26 +276,26 @@ void onListSelection(const char *text, intptr_t position) {
 // word completion reacting to a keystroke; in the second case reshowList()
 // runs first and clears cancelPending.
 void onListCancelled() {
-    if (g.list.kind == ListKind::None) return;
-    g.list.cancelPending = true;
+    if (gEditor.list.kind == ListKind::None) return;
+    gEditor.list.cancelPending = true;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (g.list.cancelPending) endList();
+        if (gEditor.list.cancelPending) endList();
     });
 }
 
 // The caret moved: a pending field is finished once the caret leaves its data.
 void checkPendingLeft() {
-    if (!g.pending.active) return;
+    if (!gEditor.pending.active) return;
     NppHandle h = adifhost::scintilla();
     intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
-    if (g.pending.buffer != adifhost::buffer()) {
-        g.pending.active = false;
+    if (gEditor.pending.buffer != adifhost::buffer()) {
+        gEditor.pending.active = false;
         return;
     }
     std::string_view text = adifhost::text(h);
-    size_t end = (size_t)g.pending.valueB;
+    size_t end = (size_t)gEditor.pending.valueB;
     while (end < text.size() && text[end] != '<' && text[end] != '\r' && text[end] != '\n') ++end;
-    if (caret < g.pending.valueB || caret > (intptr_t)end) {
+    if (caret < gEditor.pending.valueB || caret > (intptr_t)end) {
         dispatch_async(dispatch_get_main_queue(), ^{
             try {
                 finishPendingField(-1);
@@ -299,4 +305,4 @@ void checkPendingLeft() {
     }
 }
 
-}  // namespace pluginstate
+}  // namespace editor
