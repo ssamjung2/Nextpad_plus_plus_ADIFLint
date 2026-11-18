@@ -384,6 +384,9 @@ if(NOT ADIF_SANITIZE)
     # The same harness, only its checks of controller containment (windowing::containment(), docs/WINDOWING_ARCHITECTURE.md decision 6).
     add_test(NAME host_harness_containment COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_containment PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTAINMENT=1)
+    # The same harness, only its checks of what the other panels ask of the Map's spots before the Map has opened (Chasing saved).
+    add_test(NAME host_harness_unopened_map COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    set_tests_properties(host_harness_unopened_map PROPERTIES ENVIRONMENT ADIFLINT_TEST_UNOPENED_MAP=1)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
     add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(lang_layout PROPERTIES LABELS slow)

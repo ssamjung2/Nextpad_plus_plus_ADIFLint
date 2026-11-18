@@ -320,7 +320,24 @@ integration, not only for faults.
   `pluginstate::` duplicated it (by script where exactly equivalent; by hand where not: Log QSO's
   `apply` now returns its result, `lintNow`, `treatAsAdif`, Enrich's `applyEdits` then `recheck`, and a
   tip that doesn't wrap). Proved by traces of the ini, every lint, validate and apply call with its
-  caller, every call tip and every spec-version change. Layer exceptions 18 → 14.
+  caller, every call tip and every spec-version change. Layer exceptions 18 → 14. The suite on the
+  result: build clean, `layer_check` passing (14), `lang_check` the baseline's 39 stale keys,
+  `host_harness` the two baseline failures, `host_harness_containment` and `lang_layout` passing.
+  Next, from snapshot `3006e97`: **h8e2**, step 2 (the editor, Settings and Enrich Log own their state;
+  the editor's calls in `Editor/Editor.h`, namespace `editor`; Settings reaching the editor, New QSO and
+  Enrich through `adifhost::`; the Record panel's menu command in the shell).
+
+- **2026-11-18.** mapnil integrated: the crash is fixed. With Chasing saved and the Map never opened, the
+  new `host_harness_unopened_map` crashed (a null reference, in `rankedSpots` from `chaseLinesFor` from
+  Operating Aids' update, right after New QSO opened from its toolbar button); then, as each guard went
+  in, in `spotPlaceFor` and in `spotInfoFor` (both from the Static Map's drawing); with all four it
+  passes 90 of 90. `rankedSpots`, `chaseLinesFor`, `spotPlaceFor` and `spotInfoFor` now answer as a Map
+  with no spots does when it has no view (the Aids' "No opportunities" line, Next beeping, the Static Map
+  placing the contact by its country), and only then; every other call into the Map was read and found
+  guarded. The one change to behaviour in Phase H, asked for by the owner. The suite on the result:
+  build clean, `layer_check` passing (14), `lang_check` the baseline's 39 stale keys, `host_harness` the
+  two baseline failures, `host_harness_containment`, `host_harness_unopened_map` and `lang_layout`
+  passing.
 
 ## Follow-ups found on the way
 
@@ -380,7 +397,7 @@ under the ground rules.
   translatable: Remove Duplicates' "Removed …", Cabrillo's "Could not save: …" and "Saved … to …", the
   headings menu's "Remove FIELD from Every Record", and "This document has no ADIF records." set without
   `tr()` in Bulk Edit and Remove Duplicates. To check whether `setStatus:` translates.
-- **A likely crash before the Interactive Map first opens (a bug; being fixed, 2026-11-17, see Log).** The
+- **A crash before the Interactive Map first opens (fixed 2026-11-18, see Log).** The
   Map's view is made only by `cmdMap()`, and `map::chaseLines`, `nextOpportunity`, `spotPlaceFor` and
   `spotInfoFor` read `mw.view.spots` without checking for it: a message to nil returning a C++ reference
   gives a null reference (h8d built a toy of the same shape, which segfaults). So the Static Map showing

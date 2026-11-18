@@ -858,7 +858,7 @@ std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const 
 std::string stationHome() { return mw.home; }
 
 bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string *grid) {
-    if (call.empty()) return false;
+    if (call.empty() || !mw.view) return false;  // no view: the Map not opened yet, so no spots
     for (const ADIFMapSpot &m : mw.view.spots)  // newest first
         if (!m.spot.heardMe && adif::sameStation(m.spot.activator, call)) {
             *lat = m.lat, *lon = m.lon, *grid = m.spot.grid;
@@ -869,7 +869,7 @@ bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string
 
 std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &call, size_t most) {
     std::vector<std::pair<std::string, std::string>> out;
-    if (call.empty()) return out;
+    if (call.empty() || !mw.view) return out;  // no view: the Map not opened yet, so no spots
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;  // newest first
     for (size_t i = 0; i < spots.size(); ++i) {
         if (spots[i].spot.heardMe || !adif::sameStation(spots[i].spot.activator, call)) continue;

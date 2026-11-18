@@ -823,6 +823,9 @@ int main(int argc, char **argv) {
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) setenv("ADIFLINT_CONTAINMENT", "1", 0);  // its checks: the flag on, unless set already
         [[NSFileManager defaultManager] createDirectoryAtPath:tmp withIntermediateDirectories:YES attributes:nil error:nil];
         H.configDir = tmp.UTF8String;
+        if (getenv("ADIFLINT_TEST_UNOPENED_MAP"))  // its checks: the Chasing style saved before the plugin reads its settings
+            [@"mapOperatingStyle=chasing\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
+                                                encoding:NSUTF8StringEncoding error:nil];
 
         void *lib = dlopen(argv[1], RTLD_LAZY | RTLD_LOCAL);
         if (!lib) {
@@ -1145,6 +1148,115 @@ int main(int argc, char **argv) {
                   "Containment: Start Logging again: Clocks in its frame from the layout");
             [console performClose:nil];
             pump(0.3);
+
+            notify(NPPN_SHUTDOWN);
+            [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+            std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
+            return gFailures ? 1 : 0;
+        }
+
+        // Unopened-Map checks (ADIFLINT_TEST_UNOPENED_MAP, the test host_harness_unopened_map): what the other panels ask of the
+        // Map's spots (Services/Opportunities) before the Interactive Map has opened, in the Chasing style saved before the plugin
+        // started. The Map makes its view when it first opens; until then each answers as a Map with no spots. No other checks
+        // run, and the Map never opens.
+        if (getenv("ADIFLINT_TEST_UNOPENED_MAP")) {
+            H.doc = demoLog();
+            H.path = std::string(tmp.UTF8String) + "/sample.adi";
+            notify(NPPN_BUFFERACTIVATED);
+            notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+            pump(0.3);
+            auto mapMade = [&]() { return windowIdentified(@"map.window") != nil; };
+            auto showPanel = [&](NSString *ident) {  // a panel from the Panels menu
+                NSMenuItem *show = nil;
+                std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                    for (NSMenuItem *mi in m.itemArray) {
+                        if ([mi.identifier isEqualToString:ident]) show = mi;
+                        if (mi.submenu) seek(mi.submenu);
+                    }
+                };
+                seek(NSApp.mainMenu);
+                if (show) [show.menu performActionForItemAtIndex:[show.menu indexOfItem:show]];
+                pump(0.3);
+                return show != nil;
+            };
+            CHECK(!mapMade(), "Unopened Map: the Interactive Map not made at the start");
+
+            // New QSO from its toolbar button: Operating Aids (Chasing) ask the Map for the opportunities at once, for no call.
+            notify(NPPN_TBMODIFICATION);
+            FuncItem *newQso = nullptr;
+            for (const auto &t : H.toolbar)
+                for (int i = 0; i < n; ++i)
+                    if (t.second == "toolbar-newqso.png" && (uintptr_t)items[i]._cmdID == t.first) newQso = &items[i];
+            if (newQso && newQso->_pFunc) newQso->_pFunc();
+            pump(0.3);
+            NSWindow *qw = qsoWindow();
+            CHECK(newQso && qw && qw.visible, "Unopened Map: New QSO opened from its toolbar button, Chasing saved");
+
+            // Operating Aids in their panel; a call with no grid (and none from a lookup) typed in New QSO.
+            bool aidsItem = showPanel(@"org.nextpad.adiflint.panels.aids");
+            NSWindow *pw = windowIdentified(@"aids.window");
+            auto text = [&](NSString *ident) {
+                NSControl *c = pw ? (NSControl *)viewWithIdentifier(pw.contentView, ident) : nil;
+                return std::string((c ? c.stringValue : @"").UTF8String);
+            };
+            auto rowsSaid = [&]() {
+                std::string all;
+                for (int k = 0; k < 40; ++k)
+                    if (NSView *v = pw ? viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"aids.row.%d", k]) : nil)
+                        all += std::string(all.empty() ? "" : " | ") + ((NSTextField *)v).stringValue.UTF8String;
+                return all;
+            };
+            auto nextLinks = [&]() {
+                int links = 0;
+                for (int k = 0; k < 40; ++k)
+                    if (pw && viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"aids.next.%d", k])) ++links;
+                return links;
+            };
+            auto typeCall = [&](NSString *call) {
+                NSTextField *f = qsoControl(qw, @"CALL");
+                f.stringValue = call;
+                [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+                pump(0.5);
+            };
+            const std::string none = "No opportunities: Live shows the spots, with the Spots layer on";
+            std::string empty = rowsSaid();
+            CHECK(aidsItem && pw && pw.visible && text(@"aids.title") == "Operating Aids (Chasing)" && empty.find(none) != std::string::npos &&
+                      nextLinks() == 0,
+                  "Unopened Map: the Aids for no call say a Map with no spots' line, with no Next (%s: %s)", text(@"aids.title").c_str(), empty.c_str());
+            typeCall(@"JA1XYZ");
+            std::string typed = rowsSaid();
+            CHECK(qsoControl(qw, @"GRIDSQUARE").stringValue.length == 0 && typed.find(none) != std::string::npos && nextLinks() == 0 &&
+                      typed.find("Opportunity ") == std::string::npos && typed.find("is spotted") == std::string::npos,
+                  "Unopened Map: the Aids for JA1XYZ (no grid): not spotted, the same line, no Next (%s)", typed.c_str());
+
+            // Next, as the Aids' Next link sends it (they show none here): nothing to choose, the Aids as they were.
+            NSView *aidsView = pw ? viewWithIdentifier(pw.contentView, @"aids") : nil;  // an ADIFAidsView: its links call its onAid
+            void (^onAid)(NSString *, NSInteger) = [aidsView respondsToSelector:NSSelectorFromString(@"onAid")] ? [aidsView valueForKey:@"onAid"] : nil;
+            if (onAid) onAid(@"next", 0);
+            pump(0.3);
+            CHECK(onAid && rowsSaid() == typed && !mapMade(), "Unopened Map: Next chooses nothing, the Aids as they were, the Map not opened (%s)",
+                  rowsSaid().c_str());
+
+            // The Static Map, Spot Info on: the contact placed by its country (no spot places it), no spot card.
+            bool staticItem = showPanel(@"org.nextpad.adiflint.panels.contactmap");
+            NSWindow *cm = windowTitled(@"Static Map");
+            NSButton *spotInfo = cm ? (NSButton *)viewWithIdentifier(cm.contentView, @"contactmap.spotinfo") : nil;
+            [cm setContentSize:NSMakeSize(520, 340)];
+            [cm.contentView display];  // drawn: where the spot places the call asked, and its Spot Info
+            NSString *caption = cm.contentView.toolTip ?: @"";
+            CHECK(staticItem && cm.visible && spotInfo.state == NSControlStateValueOn && [caption hasPrefix:@"Approximate home location: "],
+                  "Unopened Map: the Static Map with Spot Info on places JA1XYZ by its country (%s)", caption.UTF8String);
+            [cm performClose:nil];
+            pump(0.2);
+
+            // Logged: the Map's turn after a QSO (Chasing's next opportunity) has no Map to turn; the Aids again for the cleared call.
+            qsoControl(qw, @"FREQ").stringValue = @"14.025";
+            qsoControl(qw, @"MODE").stringValue = @"CW";
+            [findButton(qw.contentView, @"Log QSO") performClick:nil];
+            pump(0.8);
+            CHECK(H.doc.find("<CALL:6>JA1XYZ ") != std::string::npos && rowsSaid().find(none) != std::string::npos && !mapMade(),
+                  "Unopened Map: JA1XYZ logged in Chasing; the Aids say the same line; the Map never made (%s)", rowsSaid().c_str());
+            [qw orderOut:nil];
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];

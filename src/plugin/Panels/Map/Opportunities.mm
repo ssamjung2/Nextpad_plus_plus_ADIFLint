@@ -52,8 +52,10 @@ void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now) {
     mw.opportunities = ranked.size();
 }
 
-// The spots ranked, by place: the index of each (the best first).
+// The spots ranked, by place: the index of each (the best first). None before the Map first opens (its view, which holds
+// the spots, is made then), as for a Map with no spots.
 std::vector<size_t> rankedSpots() {
+    if (!mw.view) return {};
     std::vector<size_t> out(mw.opportunities, SIZE_MAX);
     for (size_t k = 0; k < mw.view.spots.size(); ++k)
         if (size_t r = mw.view.spots[k].rank; r > 0 && r <= out.size()) out[r - 1] = k;
@@ -110,8 +112,9 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
     std::vector<size_t> ranked = rankedSpots();
     std::string key = adif::lookupCall(call);
     const ADIFMapSpot *theirs = nullptr;
-    for (const ADIFMapSpot &ms : mw.view.spots)
-        if (!key.empty() && adif::lookupCall(ms.spot.activator) == key && (!theirs || ms.rank > 0)) theirs = &ms;
+    if (mw.view)  // the Map not opened yet: no spots
+        for (const ADIFMapSpot &ms : mw.view.spots)
+            if (!key.empty() && adif::lookupCall(ms.spot.activator) == key && (!theirs || ms.rank > 0)) theirs = &ms;
     if (theirs && theirs->rank > 0) {
         out.push_back({trf("Opportunity {n} of {count}: {why}", {{"n", std::to_string(theirs->rank)}, {"count", std::to_string(ranked.size())}, {"why", theirs->why}}),
                        0, "scope", false});
@@ -137,8 +140,8 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
                            0, "arrow.forward.circle", true});
     }
     if (ranked.empty())
-        out.push_back({live() && mw.view.style[kLayerSpots].show ? tr("No opportunities among the spots now: none brings anything new to your log")
-                                                                   : tr("No opportunities: Live shows the spots, with the Spots layer on"),
+        out.push_back({mw.view && live() && mw.view.style[kLayerSpots].show ? tr("No opportunities among the spots now: none brings anything new to your log")
+                                                                              : tr("No opportunities: Live shows the spots, with the Spots layer on"),
                        0, "binoculars", false});
     return out;
 }

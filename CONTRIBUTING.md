@@ -55,6 +55,7 @@ cd build && ctest --output-on-failure
 | `layer_check` | Every plugin file imports only the layers below its own (`tools/check_layers.py`): no import goes up a layer or across content folders, except those listed in `tools/layer_exceptions.txt`, and no listed exception is stale. |
 | `lang_layout` | Every window in every language: no text cut short and no controls overlapping (label `slow`, about a minute; `ctest -LE slow` skips it). |
 | `host_harness` | Loads the built dylib through its plugin exports and drives every window against a simulated Nextpad++ and Scintilla: the menu, validation, colouring, autocomplete, the Record Panel, QSO, Enrich, Import, Settings, the log tools, the Interactive Map (its layers, filters, list, selected panel, terrain, flags, space weather from fixtures in NOAA SWPC's layout, beacons; spots with a stand-in DX cluster node on a loopback port), uploads (a stand-in TQSL), the Monitor (real UDP and TCP messages to loopback ports from `ADIFLINT_TEST_PORTS`, and a watched file) and layout (no two controls may overlap). Network replies come from `tests/fixtures/lookup`; credentials are kept in memory, never in the Keychain. |
+| `host_harness_containment`, `host_harness_unopened_map` | The same harness in two short modes: with controller containment on (`windowContainment`, the Clocks pilot), and with the Chasing style saved and the Interactive Map never opened (what other panels ask of the Map's spots before it exists) |
 
 Also run, before a pull request that touches the plugin or the core:
 
