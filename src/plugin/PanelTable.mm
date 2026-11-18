@@ -9,14 +9,12 @@
 #import "Foundation/L10n.h"
 #import "Panels/LogTable/LogTable.h"
 #import "Panels/Map/Map.h"
+#import "Panels/Qso/NewQso.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "Windowing/Console.h"
 #include "adif_layout.h"
 
 #include <iterator>
-
-using pluginstate::updateQsoDetails;
 
 namespace {
 
@@ -93,7 +91,7 @@ namespace adifhost {
 
 void openQsoDetails() {
     qsodetails::open();
-    updateQsoDetails();  // worked out only while it is open
+    newqso::updateQsoDetails();  // worked out only while it is open
 }
 
 }  // namespace adifhost

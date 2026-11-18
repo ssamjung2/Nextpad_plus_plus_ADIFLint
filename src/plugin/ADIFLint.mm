@@ -6,11 +6,11 @@
 // sort, duplicates, merge, CSV, Cabrillo) and uploads.
 //
 // All ADIF logic lives in src/core (pure C++, tested on its own). This file is
-// the shell: the plugin's exports, its menu and commands, and its state, which
-// the files split from it share through PluginState.h (New QSO in Panels/Qso/,
-// Operating Aids in Panels/Aids/; the editor glue in Editor/, the Settings
-// window in Settings/ and Enrich Log in Tools/ keep their own, and the host
-// helpers and PluginHost.h are in Foundation/PluginHost.mm). RecordPanel.mm,
+// the shell: the plugin's exports, its menu and commands, and how one module
+// reaches another. The files split from it keep their own state (New QSO and
+// its Operating Aids in Panels/Qso/, the editor glue in Editor/, the Settings
+// window in Settings/ and Enrich Log in Tools/), and the host helpers and
+// PluginHost.h are in Foundation/PluginHost.mm. RecordPanel.mm,
 // QsoPanel.mm, EnrichPanel.mm and SettingsPanel.mm are the AppKit views,
 // Lookup.mm does the network and Keychain work, and LogTools.mm runs the log
 // tools through PluginHost.h.
@@ -40,6 +40,7 @@
 
 #import "Panels/Spots/ActivationsSpots.h"
 #import "Services/AidScripts.h"
+#import "Panels/Qso/AidsPanel.h"
 #import "Tools/Awards.h"
 #import "Services/Capture.h"
 #import "Tools/CheckLog.h"
@@ -60,13 +61,13 @@
 #import "Panels/Map/Map.h"
 #import "Services/MapDetail.h"
 #import "Foundation/Network.h"
+#import "Panels/Qso/NewQso.h"
 #import "Services/Opportunities.h"
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/PluginHostInternal.h"
-#import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Services/Radio.h"
 #import "Tools/Scripts.h"
@@ -89,6 +90,7 @@
 #include <cstring>
 #include <functional>
 #include <initializer_list>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -100,9 +102,7 @@
 static const char kPluginName[] = "ADIF Lint";
 static const char kProjectUrl[] = "https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint";
 
-using namespace pluginstate;
-
-namespace pluginstate {
+namespace adiflint {
 
 // The menu's commands by place.
 enum {
@@ -171,7 +171,7 @@ static std::string menuName(const char *english) { return menuNameText(adif::i18
 
 static const int kDwellMs = 500;
 
-PluginState g;
+static std::set<intptr_t> gOpenedBuffers;  // the buffers activated so far: a buffer's first activation is its opening
 static std::string gPendingOpen;  // a file asked to open; New QSO opens on it when it becomes active
 
 // The menu item's tick.
@@ -569,7 +569,9 @@ static void routeContentEvents() {
     aidscripts::setShownChangedHandler(^{ scriptsui::shownChanged(); });
 }
 
-}  // namespace pluginstate
+}  // namespace adiflint
+
+using namespace adiflint;
 
 namespace adifhost {
 
@@ -647,7 +649,7 @@ void setEditorOption(long option, bool on) {
     }
 }
 bool recordPanelShown() { return editor::panelVisible(); }
-void lookupAccountsChanged(bool startWithDefault) { refreshLookupAccounts(startWithDefault); }
+void lookupAccountsChanged(bool startWithDefault) { newqso::refreshLookupAccounts(startWithDefault); }
 void enrichAccountChanged(long source) { enrichlog::accountChanged(source); }
 // Spot Configuration and Your Station as panels of their own: Settings'.
 bool spotSourcesShown() { return settingswindow::spotSourcesShown(); }
@@ -664,10 +666,16 @@ bool openFile(const std::string &file, bool newQso) {
     return false;
 }
 
-void openNewQso() { cmdNewQso(); }
-bool newQsoShown() { return qsoVisible(); }
-void toggleNewQso() { pluginstate::toggleNewQso(); }
-void stationChanged() { pluginstate::stationChanged(); }
+void openNewQso() { newqso::cmdNewQso(); }
+bool newQsoShown() { return newqso::qsoVisible(); }
+void toggleNewQso() { newqso::toggleNewQso(); }
+void stationChanged() { newqso::stationChanged(); }
+// Operating Aids as a panel of its own, and the scripts' variables: the Aids'.
+bool aidsPanelShown() { return aidspanel::aidsPanelShown(); }
+void openAidsPanel() { aidspanel::openAidsPanel(); }
+void closeAidsPanel() { aidspanel::closeAidsPanel(); }
+adif::scripts::Values scriptValues() { return aidspanel::scriptValues(); }
+void scriptsChanged() { aidspanel::scriptsChanged(); }
 
 }  // namespace adifhost
 
@@ -688,7 +696,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     std::memset(funcItem, 0, sizeof funcItem);
     adifhost::loadSettings();
     ADIFLoadLanguage();
-    setItem(kCmdNewQso, "New QSO...", cmdNewQso);
+    setItem(kCmdNewQso, "New QSO...", newqso::cmdNewQso);
     setItem(kCmdSpots, "Spots & Hunting...", activationsspots::open);
     setItem(kCmdStartActivation, "Start Activation...", startactivation::cmdStartActivation);
     setItem(kCmdStartLogging, "Start Logging", cmdStartLogging, false);
@@ -786,14 +794,14 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 }
                 adifhost::setReady(true);
                 logsfolder::setIndexListener(^{
-                    if (qsoVisible()) scheduleQsoCheck();
+                    if (newqso::qsoVisible()) newqso::scheduleQsoCheck();
                 });
-                activationsspots::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
-                map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { useSpot(fields); });
+                activationsspots::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { newqso::useSpot(fields); });
+                map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { newqso::useSpot(fields); });
                 if (adifhost::options().panelWanted) editor::showPanel(true);
                 editor::schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ capture::startIfWanted(); });
-                ui::observeOnMain(ADIFRadioChangedNotification, nil, nil, ^(NSNotification *) { followRadio(); });
+                ui::observeOnMain(ADIFRadioChangedNotification, nil, nil, ^(NSNotification *) { newqso::followRadio(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ radio::startIfWanted(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ localdb::startIfWanted(); });
                 dispatch_async(dispatch_get_main_queue(), ^{ syncengine::startIfWanted(); });  // after the database
@@ -831,14 +839,14 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
             case NPPN_FILESAVED:  // a document saved as .adi starts being checked
                 editor::endCompletion();
                 editor::schedule(0.05);
-                if (qsoVisible()) {
-                    refreshQsoTarget();
-                    scheduleQsoCheck();
+                if (newqso::qsoVisible()) {
+                    newqso::refreshQsoTarget();
+                    newqso::scheduleQsoCheck();
                 }
                 // A file opened for an activation: New QSO opens on it.
                 if (!gPendingOpen.empty() && adifhost::path() == gPendingOpen) {
                     gPendingOpen.clear();
-                    cmdNewQso();
+                    newqso::cmdNewQso();
                 }
                 enrichlog::documentActivated();
                 followDocumentSoon();
@@ -848,12 +856,12 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 awards::documentChanged();
                 capture::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.
-                if (n->nmhdr.code == NPPN_BUFFERACTIVATED && g.openedBuffers.insert(adifhost::buffer()).second && adifhost::ready() &&
+                if (n->nmhdr.code == NPPN_BUFFERACTIVATED && gOpenedBuffers.insert(adifhost::buffer()).second && adifhost::ready() &&
                     adifhost::options().checkLogOnOpen && adifhost::isAdiPath(adifhost::path()))
                     checklog::cmdCheckLog();
                 break;
             case NPPN_FILECLOSED:  // the buffer's id may be reused by a later file, which must count as opened again
-                g.openedBuffers.erase((intptr_t)n->nmhdr.idFrom);
+                gOpenedBuffers.erase((intptr_t)n->nmhdr.idFrom);
                 break;
             case NPPN_DARKMODECHANGED:
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) editor::styleIndicators(h);

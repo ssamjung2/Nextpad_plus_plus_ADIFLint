@@ -73,7 +73,7 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 101 checks with the flag on; with it off, five of them fail, exactly on G2. The other panels move over once the owner has tried it (decision 6). **The layer exceptions, from 2026-11-17:** what doesn't depend on decision 6 (see Log) |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 101 checks with the flag on; with it off, five of them fail, exactly on G2. The other panels move over once the owner has tried it (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 1, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone. **Left for H8:** Settings pages as view controllers (independent of decision 6), TQSL's last exception, and the panels' move into containment (after the owner's trial, decision 6) |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -92,8 +92,8 @@ integration, not only for faults.
 | H4c's remaining call sites (wave D) | Fable 5.2 | Fable 5.2 |
 | H6 (the renames, by the lead's script `h6_rename.py`), H7 (the moves, `ToolWindow.h` unmixed, `tools/check_layers.py`, `tools/layer_exceptions.txt`) | — | Fable 5.2 |
 | Night fix (Settings' info popovers) | — | Fable 5.2 |
-| Monitor's split into Capture and Sync Activity, one window host (wave E) | Fable 5.2 | Fable 5.2 |
-| The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out) and done again on Opus 5.5 in the same worktrees | Opus 5.5 |
+| Monitor's split into Capture and Sync Activity (E1), one window host (E2) (wave E) | Fable 5.2; both stopped by the usage limit after their tests and before reporting, so they never resumed | Fable 5.2 reviewed both worktrees and merged them |
+| The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out; those two agents never resumed) and done again by new Opus 5.5 agents in the same worktrees | Opus 5.5 |
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
 
 ## Log
@@ -352,19 +352,41 @@ integration, not only for faults.
   tick and save (2,345 lines), Settings' calls and what each set off, Enrich's targets, the indicators'
   allocation and release, and a temporary mode that switched all seven editor options through Settings
   (the harness reaches four): identical in order across runs. `PluginState.h` 285 → 90 lines. Layer
-  exceptions 14 → 5.
+  exceptions 14 → 5. The suite on the result (with the crash fix): build clean, `layer_check` passing
+  (5), `lang_check` the baseline's 39 stale keys, `host_harness` the two baseline failures, the
+  containment and unopened-Map modes and `lang_layout` passing. Next, from snapshot `985b77c`: **h8e3**,
+  step 3 (Operating Aids into `Panels/Qso`, New QSO's and the Aids' state their own, `PluginState.h`
+  deleted).
+
+- **2026-11-18.** h8e3 integrated (step 3): **`PluginState.h` is gone.** Operating Aids moved into
+  `Panels/Qso/` (their files' names kept); New QSO's state is `NewQsoState gNewQso` (`QsoInternal.h`); what
+  the shell calls is in `Panels/Qso/NewQso.h` (`newqso::`) and `Panels/Qso/AidsPanel.h` (`aidspanel::`); the
+  Aids' five `adifhost::` definitions became shell forwarders; the shell's last state is file-local. Inside
+  the unit New QSO calls the Aids by name (`aidspanel::updateAids`) and the Aids read New QSO through three
+  using-declarations, so neither side's code changed. Proved by traces of every Aids update (its
+  arguments, the values it read, the rows after), every `ADIFCurrentQsoChangedNotification` with its part,
+  `scriptValues`, and New QSO's, the Aids' and QSO Fields' windows dumped after every check, docked and
+  not (77 docked New QSO dumps a run), over two runs of each tree, and the unopened-Map mode three times
+  (identical); every difference was a timed event (the logs folder's index, the spot feeds, the fake
+  cluster) landing at another check. At the merge: the shell's namespace, which still said
+  `pluginstate`, is `adiflint` (10.1: a file's own name); four comments that said `ADIFLint.mm` fills
+  New QSO's or the Aids' rows name their owners; section 10.1's Operating Aids row, 10.3 (with the one
+  way content reaches content, written down) and 10.4, and CONTRIBUTING's layout table, describe the
+  result. **Layer exceptions 5 → 1** (from 126 on 2026-11-13): TQSL's passphrase sheet. The suite on
+  the result: build clean, `layer_check` passing (1), `lang_check` the baseline's 39 stale keys,
+  `host_harness` the two baseline failures, the containment and unopened-Map modes and `lang_layout`
+  passing.
 
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
 under the ground rules.
 
-- **Interim internal headers (H2, H8).** `PluginState.h` exposes the shell's state (`g` and about 140
-  functions) to the content moved out of `ADIFLint.mm`; `Tools/LogToolsInternal.h` holds the Log Table's
-  and Activations & Spots' state with the tools'. Each crosses a layer of section 10.3 and goes when panels
-  own their state (H2, H8). (The console's hold on the Static Map's and QSO Details' state went on
-  2026-11-17.) Aids and QSO reach into each other (`aidsStyle`,
-  `updateAids`).
+- **Interim internal headers (H2, H8): done 2026-11-18.** `PluginState.h` (the shell's state, `g` and
+  about 140 functions, shared with the content moved out of `ADIFLint.mm`) is gone: every part owns its
+  state. The Log Table's and Activations & Spots' state left `Tools/LogToolsInternal.h` (2026-11-17), and
+  the console's hold on the Static Map's and QSO Details' state went the same day. Operating Aids and New
+  QSO still reach into each other, now inside one unit (`Panels/Qso`), on purpose.
 - **`cmdMap` (H8, J).** The Map window, its toolbar and the Map Appearance window are built by one
   1,683-line function (`Panels/Map/MapWindow.mm`); splitting it is a rewrite, due with the window host
   (H8) and the toolbar (J, G9).

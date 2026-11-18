@@ -356,7 +356,7 @@ autosave name) never change; the panel table maps each id to its name.
 | QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `ADIFQsoDetailsPanel` |
 | Interactive Map | `Map.{h,mm}`, `worldmap::`, `ADIFMapWindow`; `MapView.{h,mm}`, `mapkit::` | `Panels/Map/`, `map::`; `mapview::` (not the name of Apple's framework) |
 | Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |
-| Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | `Panels/Aids/`, `ADIFAidsPanel` |
+| Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel`; its view `UI/AidsView` |
 | Settings | `ADIFSettingsPanel` (an `NSObject`, `SettingsPanel.mm`); its window made in `ADIFLint.mm`; `ADIFSettingsPage` (`ADIFLint.mm`) | `Settings/`: `ADIFSettingsWindow` and an `ADIF…Page` per page |
 | Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels` |
 | Log Table, Activations & Spots | `logtools::` in `LogTools.mm` beside 13 task windows; `ADIFToolWindow` | `Panels/LogTable/`, `Panels/Spots/`; the table as `ADIFRecordsTable` |
@@ -411,17 +411,19 @@ Each layer imports only the layers below it. Content modules don't import each o
 another panel through `panels::`, a command, a notification or a model in Services. Hosts never contain
 content.
 
-Where it doesn't hold today:
+How content reaches content, one way each (settled 2026-11-17): a command or a question through
+`adifhost::` (declared in `Foundation/PluginHost.h`; defined in the shell when it reaches content); an
+event as a notification, which the shell turns into the calls it means (`routeContentEvents()` in
+`ADIFLint.mm`); a model in Services (`CurrentQso`, `RunningContest`, `AidScripts`, `LogsFolder`); and,
+only where a lower layer must call up, a handler or a table of calls the shell fills
+(`console::setApplyPanesHandler`, `mapdetail::setShownAreaHandler`, `opportunities::setCalls`).
 
-- `ToolWindow.h` is imported by 37 files. Nine of them are services (Spots, Sync, LocalDB, Lookup,
-  Integrations, Solar, SpecUpdate, Shortcuts, ParkOutlines) that need only `ADIFString` and `ADIFStd`
-  (G29).
-- `Night.mm` (UI kit) imports `Workspace.h` (windowing) for the dockable protocol (G29).
-- `Monitor.mm` is both a service (sockets, file watching, the queue) and a panel (Sync Activity)
-  (G29).
-- `Workspace.mm` (windowing) holds the Static Map's and QSO Details' views, and `ADIFLint.mm` (the
-  shell) holds the Settings window, the section panels, the Operating Aids page, New QSO's logic and
-  the editor's lint, colouring and hover (G30).
+Where it doesn't hold today (2026-11-18): one import, `Settings/SettingsInternal.h ->
+Tools/TqslCertificate.h` (TQSL's certificates read like a service, but their passphrase sheet uses the UI
+kit). On 2026-11-13 there were 126 (G29, G30): services importing the tool window's header, the UI kit
+importing the console, Monitor both service and panel, the console holding the Static Map's and QSO
+Details' views, and the shell holding the Settings window, the Operating Aids, New QSO's logic and the
+editor's lint. WINDOWING_SPIKE.md records how each went.
 
 #### 10.4 Folders
 
@@ -435,7 +437,7 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 | `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `MapDetail` (the downloads, from `Panels/Map`), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
 | `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
 | `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
-| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Aids/`, `Clocks/`, `SyncActivity/` |
+| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
 | `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `Pages/` (one file a page, from `SettingsPanel`), `SectionPanels` |
 | `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslCertificate`, `Enrich` |
 | `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |

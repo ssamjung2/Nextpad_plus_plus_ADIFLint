@@ -1,6 +1,6 @@
 // "New QSO Fields": choose and order the fields the New QSO window asks for,
 // from a searchable list of the fields this log can use, each with a brief
-// description. AppKit only; ADIFLint.mm saves the choice and rebuilds New QSO.
+// description. AppKit only; New QSO (NewQso.mm) saves the choice and rebuilds its rows.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

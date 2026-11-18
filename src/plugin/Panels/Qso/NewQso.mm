@@ -3,6 +3,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "Panels/Qso/AidsInternal.h"
 #import "Services/Integrations.h"
 #import "Foundation/L10n.h"
 #import "Services/LogsFolder.h"
@@ -13,7 +14,6 @@
 #import "Panels/Qso/QsoPanel.h"
 #import "Panels/Qso/QsoFieldsWindow.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "Services/PotaParks.h"
 #import "Services/CurrentQso.h"
 #import "Services/Radio.h"
@@ -43,7 +43,9 @@
 #include <utility>
 #include <vector>
 
-namespace pluginstate {
+namespace newqso {
+
+NewQsoState gNewQso;
 
 // ── New QSO ─────────────────────────────────────────────────────────────────
 
@@ -53,7 +55,7 @@ static bool isBlank(std::string_view text) {
     return true;
 }
 
-bool qsoVisible() { return g.qso && g.qso.window.visible; }
+bool qsoVisible() { return gNewQso.qso && gNewQso.qso.window.visible; }
 
 
 struct QsoCheck {
@@ -72,21 +74,21 @@ struct QsoCheck {
 static QsoCheck checkQso(NppHandle h) {
     QsoCheck c;
     // Follow FREQ with BAND, and MODE with SUBMODE choices and default reports.
-    std::string freq = [g.qso valueForField:"FREQ"], band = [g.qso valueForField:"BAND"];
+    std::string freq = [gNewQso.qso valueForField:"FREQ"], band = [gNewQso.qso valueForField:"BAND"];
     std::string fromFreq = adif::bandForFrequency(freq);
-    if (!fromFreq.empty() && !adif::equalsNoCase(band, fromFreq)) [g.qso setValue:fromFreq forField:"BAND"];
-    std::string mode = [g.qso valueForField:"MODE"];
+    if (!fromFreq.empty() && !adif::equalsNoCase(band, fromFreq)) [gNewQso.qso setValue:fromFreq forField:"BAND"];
+    std::string mode = [gNewQso.qso valueForField:"MODE"];
     const adif::LintResult &doc = adifhost::lint(h);
-    if (!adif::equalsNoCase(mode, g.qsoMode)) {
+    if (!adif::equalsNoCase(mode, gNewQso.qsoMode)) {
         auto lookup = [&](std::string_view k) { return k == "MODE" ? mode : std::string(); };
-        [g.qso setChoices:adif::valueChoicesWith(doc.model, "SUBMODE", lookup) forField:"SUBMODE"];
+        [gNewQso.qso setChoices:adif::valueChoicesWith(doc.model, "SUBMODE", lookup) forField:"SUBMODE"];
         for (const char *rst : {"RST_SENT", "RST_RCVD"})
-            if ([g.qso valueForField:rst] == adif::defaultReport(g.qsoMode))
-                [g.qso setValue:adif::defaultReport(mode) forField:rst];
-        g.qsoMode = mode;
+            if ([gNewQso.qso valueForField:rst] == adif::defaultReport(gNewQso.qsoMode))
+                [gNewQso.qso setValue:adif::defaultReport(mode) forField:rst];
+        gNewQso.qsoMode = mode;
     }
 
-    c.fields = [g.qso values];
+    c.fields = [gNewQso.qso values];
     for (auto &f : c.fields) {
         if (f.first == "CALL" || f.first == "CLASS" || f.first == "ARRL_SECT")
             for (char &ch : f.second) ch = (char)std::toupper((unsigned char)ch);
@@ -201,8 +203,8 @@ static QsoCheck checkQso(NppHandle h) {
 // New QSO's spot boxes: what each can do for the QSO being entered (its fields, then the station's
 // and those carried from the last record), or why it can't.
 static void refreshSpotBoxes(const adif::FieldList &shown) {
-    if (!g.qso) return;
-    g.qsoSpotFields = shown;
+    if (!gNewQso.qso) return;
+    gNewQso.qsoSpotFields = shown;
     adif::FieldList fields = shown;
     for (const auto &f : station::stationFields()) fields.push_back(f);
     try {
@@ -214,10 +216,10 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
     } catch (...) {
     }
     logspot::Ready r = logspot::ready(fields, runningcontest::setup().preset != adif::ContestPreset::None);
-    [g.qso setSpotReady:r.cluster clusterTip:ADIFString(r.clusterTip) pota:r.pota potaTip:ADIFString(r.potaTip)];
-    [g.qso setSpotClubsotaShown:r.clubsotaShown ready:r.clubsota tip:ADIFString(r.clubsotaTip)];
-    [g.qso setSpotHrdlogShown:r.hrdlogShown ready:r.hrdlog tip:ADIFString(r.hrdlogTip)];
-    [g.qso setSpotOpenHamClockShown:r.openhamclockShown ready:r.openhamclock tip:ADIFString(r.openhamclockTip)];
+    [gNewQso.qso setSpotReady:r.cluster clusterTip:ADIFString(r.clusterTip) pota:r.pota potaTip:ADIFString(r.potaTip)];
+    [gNewQso.qso setSpotClubsotaShown:r.clubsotaShown ready:r.clubsota tip:ADIFString(r.clubsotaTip)];
+    [gNewQso.qso setSpotHrdlogShown:r.hrdlogShown ready:r.hrdlog tip:ADIFString(r.hrdlogTip)];
+    [gNewQso.qso setSpotOpenHamClockShown:r.openhamclockShown ready:r.openhamclock tip:ADIFString(r.openhamclockTip)];
 }
 
 // The last check of New QSO's values, for Operating Aids: whether it is a duplicate, what is missing.
@@ -226,23 +228,23 @@ QsoState gQsoState;
 DetailsLookup gDetailsLookup;
 
 static void showQsoCheck(const QsoCheck &c) {
-    [g.qso setRowStatus:c.rows];
-    [g.qso setSummary:c.summary severity:c.severity];
+    [gNewQso.qso setRowStatus:c.rows];
+    [gNewQso.qso setSummary:c.summary severity:c.severity];
     refreshSpotBoxes(c.fields);
     gQsoState = {c.duplicate, c.missing};
-    if (c.worked != g.lookup.worked) {
-        g.lookup.worked = c.worked;
+    if (c.worked != gNewQso.lookup.worked) {
+        gNewQso.lookup.worked = c.worked;
         showLookupInfo();
     }
-    updateAids(false, false);
+    aidspanel::updateAids(false, false);
 }
 
 void scheduleQsoCheck() {
-    if (g.qso) currentqso::setFields([g.qso values]);
+    if (gNewQso.qso) currentqso::setFields([gNewQso.qso values]);
     updateQsoDetails();
-    int64_t mine = ++g.qsoToken;
+    int64_t mine = ++gNewQso.qsoToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (mine != g.qsoToken || !qsoVisible()) return;
+        if (mine != gNewQso.qsoToken || !qsoVisible()) return;
         try {
             showQsoCheck(checkQso(adifhost::scintilla()));
         } catch (...) {
@@ -251,18 +253,18 @@ void scheduleQsoCheck() {
 }
 
 static void logQso() {
-    ++g.qsoToken;  // a check scheduled before the click must not overwrite this result
+    ++gNewQso.qsoToken;  // a check scheduled before the click must not overwrite this result
     try {
         NppHandle h = adifhost::scintilla();
         if (adifhost::sci(h, SCI_GETREADONLY)) {
-            [g.qso setSummary:"This document is read-only." severity:2];
+            [gNewQso.qso setSummary:"This document is read-only." severity:2];
             NSBeep();
             return;
         }
         QsoCheck c = checkQso(h);
         showQsoCheck(c);
         if (!c.ok) {
-            [g.qso setSummary:"Fix the fields marked in red, then log." severity:2];
+            [gNewQso.qso setSummary:"Fix the fields marked in red, then log." severity:2];
             NSBeep();
             return;
         }
@@ -270,13 +272,13 @@ static void logQso() {
         bool blank = isBlank(text);
         adif::LintResult r = adifhost::lintNow(h);  // a copy: the edit below changes the document
         if (!blank && r.model.fields.empty() && r.model.groups.empty()) {
-            [g.qso setSummary:"This document is not an ADIF log. Open an .adi file, or start a new empty document." severity:2];
+            [gNewQso.qso setSummary:"This document is not an ADIF log. Open an .adi file, or start a new empty document." severity:2];
             NSBeep();
             return;
         }
         if (!r.model.groups.empty() && !r.model.groups.back().header && r.model.groups.back().markerB == adif::kNoPos) {
-            [g.qso setSummary:"The log's last record has no <EOR>, so a new record would run into it. Add <EOR> first."
-                     severity:2];
+            [gNewQso.qso setSummary:"The log's last record has no <EOR>, so a new record would run into it. Add <EOR> first."
+                           severity:2];
             NSBeep();
             return;
         }
@@ -293,8 +295,8 @@ static void logQso() {
         adif::ContestSetup contestNow = runningcontest::setup();
         if (contestNow.preset != adif::ContestPreset::None) {
             int serial = adif::contestSerial(contestNow) ? adif::nextSerial(text, r.model, adif::contestIdFor(contestNow)) : 0;
-            adif::FieldList extra = adif::contestFields(contestNow, [g.qso values], serial);
-            std::vector<std::string> drops = adif::contestDrops(contestNow, [g.qso values]);  // kept in SRX_STRING only
+            adif::FieldList extra = adif::contestFields(contestNow, [gNewQso.qso values], serial);
+            std::vector<std::string> drops = adif::contestDrops(contestNow, [gNewQso.qso values]);  // kept in SRX_STRING only
             c.fields.erase(std::remove_if(c.fields.begin(), c.fields.end(),
                                           [&](const auto &f) { return std::find(drops.begin(), drops.end(), f.first) != drops.end(); }),
                            c.fields.end());
@@ -323,18 +325,18 @@ static void logQso() {
         std::string done = trf("Logged {call} as record {n}.", {{"call", call}, {"n", std::to_string(adif::recordCount(after.model))}});
         if (c.severity == 1) done += " " + c.summary;
         // Ready for the next contact: carried fields keep their values.
-        for (const adif::QsoField &q : g.qsoFields) {
+        for (const adif::QsoField &q : gNewQso.qsoFields) {
             if (q.carry || q.name == "QSO_DATE" || q.name == "TIME_ON") continue;
-            [g.qso setValue:(q.name == "RST_SENT" || q.name == "RST_RCVD") ? adif::defaultReport(mode) : std::string()
-                   forField:q.name];
+            [gNewQso.qso setValue:(q.name == "RST_SENT" || q.name == "RST_RCVD") ? adif::defaultReport(mode) : std::string()
+                         forField:q.name];
         }
-        if (g.qso.useCurrentTime) [g.qso refreshTime];
-        [g.qso setRowStatus:std::vector<std::pair<int, std::string>>(g.qsoFields.size(), {-1, std::string()})];
-        [g.qso setSummary:done severity:c.severity == 1 ? 1 : -1];
+        if (gNewQso.qso.useCurrentTime) [gNewQso.qso refreshTime];
+        [gNewQso.qso setRowStatus:std::vector<std::pair<int, std::string>>(gNewQso.qsoFields.size(), {-1, std::string()})];
+        [gNewQso.qso setSummary:done severity:c.severity == 1 ? 1 : -1];
         refreshQsoTarget();
-        console::setStatus(done + "  ·  " + g.qsoTargetLine);
-        [g.qso focusField:"CALL"];
-        updateAids(true, true);
+        console::setStatus(done + "  ·  " + gNewQso.qsoTargetLine);
+        [gNewQso.qso focusField:"CALL"];
+        aidspanel::updateAids(true, true);
         // Logged: the shell takes it on (Chasing: on to the next opportunity; the new QSO chosen on the Map and in the Log Table).
         NSMutableArray<NSString *> *calls = [NSMutableArray array];
         for (const auto &f : c.fields)
@@ -343,15 +345,15 @@ static void logQso() {
                                                         userInfo:@{ADIFQsoLoggedCallsKey : calls, ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
                                                                    ADIFQsoLoggedStartKey : @(start)}];
         // Spot it, as its boxes say: the station worked on the DX cluster, yourself on pota.app when activating.
-        [g.qso setSpotStatus:@""];
+        [gNewQso.qso setSpotStatus:@""];
         logspot::Wanted wanted;
-        wanted.cluster = g.qso.spotCluster && g.qso.spotClusterReady;
-        wanted.pota = g.qso.spotPota && g.qso.spotPotaReady;
-        wanted.clubsota = g.qso.spotClubsota && g.qso.spotClubsotaReady;
-        wanted.hrdlog = g.qso.spotHrdlog && g.qso.spotHrdlogReady;
-        wanted.openhamclock = g.qso.spotOpenHamClock && g.qso.spotOpenHamClockReady;
+        wanted.cluster = gNewQso.qso.spotCluster && gNewQso.qso.spotClusterReady;
+        wanted.pota = gNewQso.qso.spotPota && gNewQso.qso.spotPotaReady;
+        wanted.clubsota = gNewQso.qso.spotClubsota && gNewQso.qso.spotClubsotaReady;
+        wanted.hrdlog = gNewQso.qso.spotHrdlog && gNewQso.qso.spotHrdlogReady;
+        wanted.openhamclock = gNewQso.qso.spotOpenHamClock && gNewQso.qso.spotOpenHamClockReady;
         logspot::afterLog(c.fields, contestNow.preset != adif::ContestPreset::None, wanted,
-                          ^(const std::string &said) { [g.qso setSpotStatus:ADIFString(said)]; });
+                          ^(const std::string &said) { [gNewQso.qso setSpotStatus:ADIFString(said)]; });
     } catch (...) {
     }
 }
@@ -364,14 +366,14 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r);
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation) {
     std::string_view text = adifhost::text(h);
     std::map<std::string, std::string> typed;
-    if (keepValues && g.qso)
-        for (const auto &v : [g.qso values])
+    if (keepValues && gNewQso.qso)
+        for (const auto &v : [gNewQso.qso values])
             if (!v.second.empty() && (keepStation || !adif::isStationField(v.first))) typed[v.first] = v.second;
-    g.qsoFields = adifhost::options().qsoFieldList.empty()
+    gNewQso.qsoFields = adifhost::options().qsoFieldList.empty()
                       ? adif::newQsoTemplate(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"))
                       : adif::newQsoTemplateFor(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"),
                                                 adifhost::options().qsoFieldList);
-    for (adif::QsoField &q : g.qsoFields) {
+    for (adif::QsoField &q : gNewQso.qsoFields) {
         auto it = typed.find(q.name);
         if (it != typed.end() && q.name != "QSO_DATE" && q.name != "TIME_ON") q.value = it->second;
     }
@@ -381,24 +383,24 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
                              std::pair<std::string, std::string>{"MY_GRIDSQUARE", adifhost::setting("stationGrid")}}) {
         const std::string &name = mine.first, &value = mine.second;
         if (value.empty() || std::any_of(carried.begin(), carried.end(), [&](const auto &c) { return c.first == name; })) continue;
-        auto row = std::find_if(g.qsoFields.begin(), g.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; });
-        if (row != g.qsoFields.end()) {
+        auto row = std::find_if(gNewQso.qsoFields.begin(), gNewQso.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; });
+        if (row != gNewQso.qsoFields.end()) {
             if (row->value.empty()) row->value = value;
         } else if (adifhost::options().qsoFieldList.empty()) {
-            g.qsoFields.push_back(adif::QsoField{name, value, true});
+            gNewQso.qsoFields.push_back(adif::QsoField{name, value, true});
         }
     }
     // The chosen station profile and the running activation fill their rows (the others are
     // written at logging, see logQso).
     for (const auto &f : station::stationFields())
-        for (adif::QsoField &q : g.qsoFields)
+        for (adif::QsoField &q : gNewQso.qsoFields)
             if (q.name == f.first) q.value = f.second;
     // A running contest fills its rows; a contest just stopped leaves them empty, not carried.
     adif::ContestSetup cs = runningcontest::setup();
     adif::FieldList contestValues = adif::contestFields(cs, {}, 0);
     bool stopped = adifhost::setting("contestStopped") == "1";
     if (stopped) adifhost::setSetting("contestStopped", "");
-    for (adif::QsoField &q : g.qsoFields) {
+    for (adif::QsoField &q : gNewQso.qsoFields) {
         for (const auto &f : contestValues)
             if (q.name == f.first) q.value = f.second;
         if (stopped && (q.name == "CONTEST_ID" || q.name == "STX_STRING" || q.name == "SRX_STRING" || q.name == "STX" || q.name == "SRX" ||
@@ -407,24 +409,24 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
     }
     // A running contest asks for the other station's exchange.
     for (const std::string &name : adif::contestRows(cs))
-        if (std::none_of(g.qsoFields.begin(), g.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; })) {
+        if (std::none_of(gNewQso.qsoFields.begin(), gNewQso.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; })) {
             auto it = typed.find(name);
-            g.qsoFields.push_back(adif::QsoField{name, keepValues && it != typed.end() ? it->second : std::string(), false});
+            gNewQso.qsoFields.push_back(adif::QsoField{name, keepValues && it != typed.end() ? it->second : std::string(), false});
         }
     showQsoRows(h, r);
 }
 
-// Give the New QSO window one row per g.qsoFields entry.
+// Give the New QSO window one row per gNewQso.qsoFields entry.
 static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     std::string_view text = adifhost::text(h);
     std::string mode;
-    for (const adif::QsoField &q : g.qsoFields)
+    for (const adif::QsoField &q : gNewQso.qsoFields)
         if (q.name == "MODE") mode = q.value;
     auto lookup = [&](std::string_view k) { return k == "MODE" ? mode : std::string(); };
     int timeDigits = 6;
     std::vector<ADIFQsoRow> rows;
     std::vector<std::string> shown;
-    for (const adif::QsoField &q : g.qsoFields) {
+    for (const adif::QsoField &q : gNewQso.qsoFields) {
         ADIFQsoRow row;
         row.name = q.name;
         row.value = q.value;
@@ -436,36 +438,36 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         shown.push_back(q.name);
         rows.push_back(std::move(row));
     }
-    if (!g.qso) {
-        g.qso = [[ADIFQsoPanel alloc] init];
-        g.qso.onChange = ^{
-            currentqso::setFields([g.qso values]);
+    if (!gNewQso.qso) {
+        gNewQso.qso = [[ADIFQsoPanel alloc] init];
+        gNewQso.qso.onChange = ^{
+            currentqso::setFields([gNewQso.qso values]);
             scheduleQsoCheck();
             scheduleLookup();
         };
-        g.qso.onLookupChanged = ^(NSInteger source) {
+        gNewQso.qso.onLookupChanged = ^(NSInteger source) {
             static const char *const kNames[] = {"off", "country", "qrz", "hamqth"};
             adifhost::setSetting("qsoLookup", kNames[std::clamp<NSInteger>(source, 0, 3)]);
-            g.lookup.call.clear();  // look the current call up again
+            gNewQso.lookup.call.clear();  // look the current call up again
             runLookup();
         };
-        g.qso.onEditLookupSettings = ^(NSInteger source) {
+        gNewQso.qso.onEditLookupSettings = ^(NSInteger source) {
             adifhost::openSettings(source == 2 ? ADIFSourceQRZ : source == 3 ? ADIFSourceHamQTH : source == 1 ? -3 : -1);
         };
         {
             std::string s = adifhost::setting("qsoLookup");
-            g.qso.lookupSource = s == "off" ? 0 : s == "qrz" ? 2 : s == "hamqth" ? 3 : 1;  // country data by default
+            gNewQso.qso.lookupSource = s == "off" ? 0 : s == "qrz" ? 2 : s == "hamqth" ? 3 : 1;  // country data by default
             refreshLookupAccounts(true);
         }
-        g.qso.onLog = ^{ logQso(); };
-        ui::observe(NSWindowWillCloseNotification, g.qso.window, nil,  // closed (or its frame): the Map's button follows
+        gNewQso.qso.onLog = ^{ logQso(); };
+        ui::observe(NSWindowWillCloseNotification, gNewQso.qso.window, nil,  // closed (or its frame): the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
-        ui::observe(ADIFOperatingStyleChangedNotification, nil, nil, ^(NSNotification *) { updateAids(true, false); });
+        ui::observe(ADIFOperatingStyleChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(true, false); });
         ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {  // Chasing's aids follow the spots
-            if (aidsStyle() == adif::styles::OperatingStyle::Chasing) updateAids(false, false);
+            if (aidspanel::aidsStyle() == adif::styles::OperatingStyle::Chasing) aidspanel::updateAids(false, false);
         });
-        ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { updateAids(false, false); });  // Portable says so
-        g.qso.onStationChosen = ^(NSInteger index) {
+        ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });  // Portable says so
+        gNewQso.qso.onStationChosen = ^(NSInteger index) {
             if (index >= 0) {
                 station::chooseProfile(index);
                 return;
@@ -473,31 +475,31 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             station::cmdStationProfiles();  // "Edit Profiles...": the popup goes back to the profile in use
             NSMutableArray *names = [NSMutableArray array];
             for (const adif::StationProfile &p : station::profiles()) [names addObject:@(p.name.c_str())];
-            [g.qso setStations:names selected:station::chosenProfile()];
+            [gNewQso.qso setStations:names selected:station::chosenProfile()];
         };
-        g.qso.onCustomize = ^{ openQsoFields(); };
-        g.qso.onSpots = ^{ panels::setShown(adif::layout::kSpots, true); };
-        g.qso.onContest = ^{ adifhost::openContest(); };
+        gNewQso.qso.onCustomize = ^{ openQsoFields(); };
+        gNewQso.qso.onSpots = ^{ panels::setShown(adif::layout::kSpots, true); };
+        gNewQso.qso.onContest = ^{ adifhost::openContest(); };
         logspot::Wanted spotWanted = logspot::wanted();
-        g.qso.spotCluster = spotWanted.cluster;
-        g.qso.spotPota = spotWanted.pota;
-        g.qso.spotClubsota = spotWanted.clubsota;
-        g.qso.spotHrdlog = spotWanted.hrdlog;
-        g.qso.spotOpenHamClock = spotWanted.openhamclock;
-        g.qso.onSpotChanged = ^{
+        gNewQso.qso.spotCluster = spotWanted.cluster;
+        gNewQso.qso.spotPota = spotWanted.pota;
+        gNewQso.qso.spotClubsota = spotWanted.clubsota;
+        gNewQso.qso.spotHrdlog = spotWanted.hrdlog;
+        gNewQso.qso.spotOpenHamClock = spotWanted.openhamclock;
+        gNewQso.qso.onSpotChanged = ^{
             logspot::Wanted w;
-            w.cluster = g.qso.spotCluster, w.pota = g.qso.spotPota, w.clubsota = g.qso.spotClubsota;
-            w.hrdlog = g.qso.spotHrdlog, w.openhamclock = g.qso.spotOpenHamClock;
+            w.cluster = gNewQso.qso.spotCluster, w.pota = gNewQso.qso.spotPota, w.clubsota = gNewQso.qso.spotClubsota;
+            w.hrdlog = gNewQso.qso.spotHrdlog, w.openhamclock = gNewQso.qso.spotOpenHamClock;
             logspot::setWanted(w);
         };
         // The cluster connecting or dropping changes what its box can do.
-        ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); });
+        ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(gNewQso.qsoSpotFields); });
         // An account set up, removed or switched shows or hides its box (ClubsOTA, HRDLog.net, OpenHamClock).
-        ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(g.qsoSpotFields); });
+        ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(gNewQso.qsoSpotFields); });
     }
-    g.qso.timeDigits = timeDigits;
-    g.qsoMode = mode;
-    [g.qso setRows:rows];
+    gNewQso.qso.timeDigits = timeDigits;
+    gNewQso.qsoMode = mode;
+    [gNewQso.qso setRows:rows];
     // Say which station details will be written without being shown.
     std::string note, fromStation;
     adif::FieldList mine = station::stationFields();
@@ -512,13 +514,13 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     if (!fromStation.empty())
         note = trf("Also written, from the {station}: {fields}", {{"station", station::stationLabel()}, {"fields", fromStation}}) +
                (note.empty() ? "" : ". " + note);
-    [g.qso setNote:@(note.c_str())];
+    [gNewQso.qso setNote:@(note.c_str())];
     // The station's key fields beside its popup: the window's, else the profile's or activation's,
     // else the last record's.
     {
         adif::FieldList carried = adif::hiddenStationFields(text, r.model, {});
         auto effective = [&](const char *name) -> std::string {
-            for (const adif::QsoField &q : g.qsoFields)
+            for (const adif::QsoField &q : gNewQso.qsoFields)
                 if (q.name == name && !q.value.empty()) return q.value;
             for (const auto &f : mine)
                 if (f.first == name && !f.second.empty()) return f.second;
@@ -539,21 +541,21 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         if (!park.empty()) parts.push_back(park);
         std::string line;
         for (const std::string &p : parts) line += (line.empty() ? "" : " \u00B7 ") + p;
-        [g.qso setStationSummary:ADIFString(line.empty() ? tr("nothing set yet: Settings, Your Station, or a profile") : line)];
+        [gNewQso.qso setStationSummary:ADIFString(line.empty() ? tr("nothing set yet: Settings, Your Station, or a profile") : line)];
     }
     std::vector<adif::StationProfile> profiles = station::profiles();
     NSMutableArray *names = [NSMutableArray array];
     for (const adif::StationProfile &p : profiles) [names addObject:@(p.name.c_str())];
-    [g.qso setStations:names selected:station::chosenProfile()];
+    [gNewQso.qso setStations:names selected:station::chosenProfile()];
 }
 
 static void openQsoFields() {
     try {
         NppHandle h = adifhost::scintilla();
         const adif::LintResult &r = adifhost::lint(h);
-        if (!g.qsoFieldsPanel) {
-            g.qsoFieldsPanel = [[ADIFQsoFieldsWindow alloc] init];
-            g.qsoFieldsPanel.onSave = ^(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden) {
+        if (!gNewQso.qsoFieldsPanel) {
+            gNewQso.qsoFieldsPanel = [[ADIFQsoFieldsWindow alloc] init];
+            gNewQso.qsoFieldsPanel.onSave = ^(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden) {
                 adifhost::options().qsoFieldList = automatic ? std::vector<std::string>() : fields;
                 adifhost::options().qsoCarryHidden = carryHidden;
                 adifhost::saveSettings();
@@ -566,7 +568,7 @@ static void openQsoFields() {
             };
         }
         std::vector<std::string> current;
-        for (const adif::QsoField &q : g.qsoFields) current.push_back(q.name);
+        for (const adif::QsoField &q : gNewQso.qsoFields) current.push_back(q.name);
         std::vector<ADIFFieldChoice> choices;
         std::set<std::string> listed;
         auto addChoice = [&](const std::string &n) {
@@ -576,13 +578,13 @@ static void openQsoFields() {
         };
         for (const std::string &n : adif::fieldNameChoices(r.model, false)) addChoice(n);
         for (const std::string &n : current) addChoice(n);  // e.g. a field already in the list
-        [g.qsoFieldsPanel showFields:current carryHidden:adifhost::options().qsoCarryHidden choices:choices];
+        [gNewQso.qsoFieldsPanel showFields:current carryHidden:adifhost::options().qsoCarryHidden choices:choices];
     } catch (...) {
     }
 }
 
 static bool qsoHasField(const char *name) {
-    for (const adif::QsoField &q : g.qsoFields)
+    for (const adif::QsoField &q : gNewQso.qsoFields)
         if (q.name == name) return true;
     return false;
 }
@@ -593,7 +595,7 @@ void followRadio() {
     static long long lastHz = 0;
     static std::string lastMode, lastSubmode;
     const adif::RadioState &s = radio::state();
-    if (!g.qso || !radio::follow() || !s.any()) {
+    if (!gNewQso.qso || !radio::follow() || !s.any()) {
         if (!s.any()) lastHz = 0, lastMode.clear(), lastSubmode.clear();
         return;
     }
@@ -602,16 +604,16 @@ void followRadio() {
     if (hz != lastHz) {
         lastHz = hz;
         std::string mhz = adif::mhzText(hz), band = adif::bandForFrequency(mhz);
-        if ([g.qso hasField:"FREQ"]) [g.qso setValue:mhz forField:"FREQ"], changed = true;
-        if (!band.empty() && [g.qso hasField:"BAND"]) [g.qso setValue:band forField:"BAND"], changed = true;
-        if ([g.qso hasField:"FREQ_RX"]) [g.qso setValue:s.txHz && s.hz != s.txHz ? adif::mhzText(s.hz) : "" forField:"FREQ_RX"];
+        if ([gNewQso.qso hasField:"FREQ"]) [gNewQso.qso setValue:mhz forField:"FREQ"], changed = true;
+        if (!band.empty() && [gNewQso.qso hasField:"BAND"]) [gNewQso.qso setValue:band forField:"BAND"], changed = true;
+        if ([gNewQso.qso hasField:"FREQ_RX"]) [gNewQso.qso setValue:s.txHz && s.hz != s.txHz ? adif::mhzText(s.hz) : "" forField:"FREQ_RX"];
     }
     if (!s.mode.empty() && (s.mode != lastMode || s.submode != lastSubmode)) {
         lastMode = s.mode;
         lastSubmode = s.submode;
-        if ([g.qso hasField:"MODE"]) {
-            [g.qso setValue:s.mode forField:"MODE"];
-            if ([g.qso hasField:"SUBMODE"]) [g.qso setValue:s.submode forField:"SUBMODE"];
+        if ([gNewQso.qso hasField:"MODE"]) {
+            [gNewQso.qso setValue:s.mode forField:"MODE"];
+            if ([gNewQso.qso hasField:"SUBMODE"]) [gNewQso.qso setValue:s.submode forField:"SUBMODE"];
             changed = true;
         }
     }
@@ -628,31 +630,31 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
         bool program = std::any_of(fields.begin(), fields.end(), [](const auto &f) { return f.first == "SIG"; });  // not a plain DX spot
         if (program && !qsoHasField("SIG_INFO") && !qsoHasField("POTA_REF") && !qsoHasField("WWFF_REF")) {
             std::map<std::string, std::string> typed;
-            for (const auto &v : [g.qso values]) typed[v.first] = v.second;
+            for (const auto &v : [gNewQso.qso values]) typed[v.first] = v.second;
             for (const char *name : {"SIG", "SIG_INFO"})
-                if (!qsoHasField(name)) g.qsoFields.push_back({name, "", false});
-            for (adif::QsoField &q : g.qsoFields)
+                if (!qsoHasField(name)) gNewQso.qsoFields.push_back({name, "", false});
+            for (adif::QsoField &q : gNewQso.qsoFields)
                 if (typed.count(q.name)) q.value = typed[q.name];
             showQsoRows(h, adifhost::lint(h));
         }
         bool mode = false, submode = false;
         for (const auto &f : fields) {
-            [g.qso setValue:f.second forField:f.first];
+            [gNewQso.qso setValue:f.second forField:f.first];
             mode |= f.first == "MODE";
             submode |= f.first == "SUBMODE";
         }
-        if (mode && !submode) [g.qso setValue:"" forField:"SUBMODE"];  // a CW spot must not keep an earlier USB
+        if (mode && !submode) [gNewQso.qso setValue:"" forField:"SUBMODE"];  // a CW spot must not keep an earlier USB
         scheduleQsoCheck();
         scheduleLookup();  // the spot's call and park: country, distance and the park's history
-        [g.qso show];
-        [g.qso focusField:"RST_RCVD"];
+        [gNewQso.qso show];
+        [gNewQso.qso focusField:"RST_RCVD"];
     } catch (...) {
     }
 }
 
 // "Logging to: log.adi  ·  US-7929 today: 8 of 10".
 void refreshQsoTarget() {
-    if (!g.qso) return;
+    if (!gNewQso.qso) return;
     std::string line = adifhost::documentName();
     try {
         NppHandle h = adifhost::scintilla();
@@ -666,8 +668,8 @@ void refreshQsoTarget() {
             line += "  ·  " + runningcontest::label();
     } catch (...) {
     }
-    [g.qso setTarget:line];
-    g.qsoTargetLine = line;
+    [gNewQso.qso setTarget:line];
+    gNewQso.qsoTargetLine = line;
     console::setStatus(line);
 }
 
@@ -683,11 +685,11 @@ void cmdNewQso() {
         }
         adifhost::treatAsAdif();
         loadQsoRows(h, r, false);
-        currentqso::setFields([g.qso values]);
+        currentqso::setFields([gNewQso.qso values]);
         refreshQsoTarget();
-        [g.qso setSummary:"" severity:-1];
-        [g.qso show];
-        [g.qso focusField:"CALL"];
+        [gNewQso.qso setSummary:"" severity:-1];
+        [gNewQso.qso show];
+        [gNewQso.qso focusField:"CALL"];
         scheduleQsoCheck();
         ADIFPanelShownChanged();
     } catch (...) {
@@ -696,7 +698,7 @@ void cmdNewQso() {
 
 void toggleNewQso() {
     if (!qsoVisible()) return cmdNewQso();
-    [g.qso.window performClose:nil];  // docked: its frame closes
+    [gNewQso.qso.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 
@@ -711,4 +713,4 @@ void stationChanged() {
     }
 }
 
-}  // namespace pluginstate
+}  // namespace newqso

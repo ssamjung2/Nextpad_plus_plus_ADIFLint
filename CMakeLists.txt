@@ -203,8 +203,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Foundation/PluginHost.mm
         src/plugin/Foundation/Strings.mm
         src/plugin/Foundation/Timers.mm
-        src/plugin/Panels/Aids/Aids.mm
-        src/plugin/Panels/Aids/AidsPanel.mm
         src/plugin/Panels/Clocks/Clocks.mm
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
@@ -233,6 +231,8 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/SpotsSection.mm
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm
+        src/plugin/Panels/Qso/Aids.mm
+        src/plugin/Panels/Qso/AidsPanel.mm
         src/plugin/Panels/Qso/NewQso.mm
         src/plugin/Panels/Qso/QsoFieldsWindow.mm
         src/plugin/Panels/Qso/QsoLookup.mm

@@ -1,9 +1,11 @@
-// What Operating Aids' two files share: Aids.mm's facts and choices, for AidsPanel.mm, from ADIFLint.mm's file
-// scope (see PluginState.h).
+// What Operating Aids' two files share: Aids.mm's facts and choices, for AidsPanel.mm; what they read of New QSO (QsoInternal.h);
+// and the calls New QSO makes of them.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
+#import "Panels/Qso/AidsPanel.h"
+#import "Panels/Qso/QsoInternal.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_aids.h"
 #include "adif_scripts.h"
@@ -15,10 +17,15 @@
 #include <string>
 #include <vector>
 
-namespace pluginstate {
+namespace aidspanel {
 
 namespace aids = adif::aids;
 namespace sc = adif::scripts;
+
+// New QSO's, which the Aids read: its window and rows, a field's value, its last check.
+using newqso::gNewQso;
+using newqso::gQsoState;
+using newqso::qsoValue;
 
 // An earlier QSO with the call, as Before lists it.
 struct AidsEarlierQso {
@@ -62,4 +69,8 @@ void aidsSync(NppHandle h);
 std::string aidsNoteField();
 std::optional<sc::ModeGroup> aidsModeGroup();
 
-}  // namespace pluginstate
+// What New QSO calls: the operating style the aids are for (Aids.mm), and the aids brought up to date (AidsPanel.mm).
+std::optional<adif::styles::OperatingStyle> aidsStyle();
+void updateAids(bool pause, bool logged);
+
+}  // namespace aidspanel

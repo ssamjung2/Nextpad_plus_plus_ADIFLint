@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// A line of Operating Aids (the operating styles' facts, suggestions and scripts; ADIFLint.mm fills it).
+// A line of Operating Aids (the operating styles' facts, suggestions and scripts; Operating Aids fill it, Panels/Qso/AidsPanel.mm).
 struct ADIFAidRow {
     std::string text, why;    // the line, and why it shows (its tooltip; "" none)
     NSString *symbol = nil;   // an SF Symbol before it
@@ -21,7 +21,7 @@ struct ADIFAidRow {
 
 // Operating Aids: a title (Hide or Show) over the facts, the suggestions (Note, Skip, Dismiss) and
 // the scripts (Dismiss); Control-click anywhere on it for its menu. The Operating Aids panel shows
-// it; ADIFLint.mm fills it. Its controls are named after `prefix`: <prefix>.title, .hide, .show,
+// it; Operating Aids fill it (Panels/Qso/AidsPanel.mm). Its controls are named after `prefix`: <prefix>.title, .hide, .show,
 // .row.N, .name.N (a script's), .note.N, .skip.N, .dismiss.N, .next.N.
 @interface ADIFAidsView : NSStackView
 - (instancetype)initWithPrefix:(NSString *)prefix;

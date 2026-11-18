@@ -1,11 +1,10 @@
 // Operating Aids' facts and choices: each style's settings, your QSOs with the call before, the log's uploads.
-#import "Panels/Aids/AidsInternal.h"
+#import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "UI/Theme.h"
 #include "adif_aids.h"
 #include "adif_enrich.h"
@@ -24,7 +23,7 @@
 #include <string_view>
 #include <vector>
 
-namespace pluginstate {
+namespace aidspanel {
 
 // ── Operating Aids (adif_aids.h, adif_scripts.h): each operating style's facts, your QSOs with the
 // call before, the scripts for the mode, and suggestions ──
@@ -155,13 +154,13 @@ void aidsSync(NppHandle h) {
 }
 
 // The field Note writes in: NOTES, else COMMENT; "" when New QSO asks for neither.
-std::string aidsNoteField() { return [g.qso hasField:"NOTES"] ? "NOTES" : [g.qso hasField:"COMMENT"] ? "COMMENT" : ""; }
+std::string aidsNoteField() { return [gNewQso.qso hasField:"NOTES"] ? "NOTES" : [gNewQso.qso hasField:"COMMENT"] ? "COMMENT" : ""; }
 
 // The mode group the scripts are for: the menu's choice, else New QSO's MODE and SUBMODE.
 std::optional<sc::ModeGroup> aidsModeGroup() {
     std::string chosen = adifhost::setting("aidsScriptsMode");
     if (std::optional<sc::ModeGroup> g0 = sc::parseModeGroup(chosen)) return g0;
-    return g.qso ? sc::modeGroupOf(qsoValue("MODE"), qsoValue("SUBMODE")) : std::nullopt;
+    return gNewQso.qso ? sc::modeGroupOf(qsoValue("MODE"), qsoValue("SUBMODE")) : std::nullopt;
 }
 
-}  // namespace pluginstate
+}  // namespace aidspanel

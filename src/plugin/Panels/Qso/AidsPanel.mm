@@ -1,5 +1,5 @@
 // Operating Aids as a panel of its own: its page, the aids as things are, and its menu.
-#import "Panels/Aids/AidsInternal.h"
+#import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
 
@@ -10,7 +10,6 @@
 #import "UI/Night.h"
 #import "Services/Opportunities.h"
 #import "Foundation/PluginHost.h"
-#import "PluginState.h"
 #import "Services/RunningContest.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
@@ -39,8 +38,6 @@
 #include <string_view>
 #include <vector>
 
-using namespace pluginstate;
-
 // ── Operating Aids as a panel of its own ──
 
 @interface ADIFAidsPage : NSView  // the panel's page: the aids from the top
@@ -49,7 +46,7 @@ using namespace pluginstate;
 - (BOOL)isFlipped { return YES; }
 @end
 
-namespace pluginstate {
+namespace aidspanel {
 
 static void aidPressed(NSString *action, NSInteger row);
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
@@ -122,14 +119,11 @@ static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMen
     gAidsPanel.empty.hidden = title != nil;
 }
 
-}  // namespace pluginstate
-
-namespace adifhost {
 bool aidsPanelShown() { return gAidsPanel.window && gAidsPanel.window.visible; }
 void openAidsPanel() {
     makeAidsPanel();
     [gAidsPanel.window makeKeyAndOrderFront:nil];
-    if (g.qso) updateAids(false, false);
+    if (gNewQso.qso) updateAids(false, false);
     else showAids(nil, {}, nil, NO);  // no New QSO yet: why there are none
 }
 void closeAidsPanel() {
@@ -148,7 +142,7 @@ sc::Values scriptValues() {
     adif::FieldList mine = station::stationFields(), carried;
     std::string_view text;
     try {
-        if (g.qso) {
+        if (gNewQso.qso) {
             NppHandle h = adifhost::scintilla();
             text = adifhost::text(h);
             if (adifhost::options().qsoCarryHidden) carried = adif::hiddenStationFields(text, adifhost::lint(h).model, {});
@@ -156,8 +150,8 @@ sc::Values scriptValues() {
     } catch (...) {
     }
     auto station = [&](const char *name) -> std::string {
-        if (g.qso)
-            for (const adif::QsoField &q : g.qsoFields)
+        if (gNewQso.qso)
+            for (const adif::QsoField &q : gNewQso.qsoFields)
                 if (q.name == name && !qsoValue(name).empty()) return qsoValue(name);
         for (const auto &f : mine)
             if (f.first == name && !f.second.empty()) return f.second;
@@ -165,7 +159,7 @@ sc::Values scriptValues() {
             if (f.first == name && !f.second.empty()) return f.second;
         return "";
     };
-    if (g.qso) {
+    if (gNewQso.qso) {
         v["CALL"] = upper(qsoValue("CALL"));
         for (const char *f : {"NAME", "QTH", "RST_SENT", "RST_RCVD", "BAND", "MODE", "FREQ"}) v[f] = qsoValue(f);
         if (v["CALL"] == gAids.earlierFor && !gAids.history.empty())
@@ -200,7 +194,7 @@ sc::Values scriptValues() {
     if (!v["MYCALL"].empty()) v["MYCALL_PHONETIC"] = sc::phonetic(v["MYCALL"]);
     // The running contest: the report when its exchange has one, the next serial, the rest (twice, for keyboard contests).
     adif::ContestSetup cs = runningcontest::setup();
-    if (cs.preset != adif::ContestPreset::None && g.qso) {
+    if (cs.preset != adif::ContestPreset::None && gNewQso.qso) {
         v["CONTEST"] = adif::contestName(cs);
         int serial = 0;
         try {
@@ -209,7 +203,7 @@ sc::Values scriptValues() {
         } catch (...) {
         }
         std::string rest;
-        for (const auto &f : adif::contestFields(cs, [g.qso values], serial))
+        for (const auto &f : adif::contestFields(cs, [gNewQso.qso values], serial))
             if (f.first == "STX_STRING") rest = f.second;
         const adif::ContestDef *def = cs.preset == adif::ContestPreset::Defined ? adif::findContestDef(cs.contestId) : nullptr;
         bool report = cs.preset == adif::ContestPreset::Serial || (def && def->rst);
@@ -228,18 +222,15 @@ sc::Values scriptValues() {
 }
 
 void scriptsChanged() {
-    if (g.qso) updateAids(false, false);
+    if (gNewQso.qso) updateAids(false, false);
 }
-}  // namespace adifhost
-
-namespace pluginstate {
 
 // The aids as things are: the style's facts (Chasing's opportunities, Portable's state, the contest),
 // your QSOs with the call before, the scripts for the mode, and the suggestions (afresh at a natural
 // pause: a new call or the lookup's answer, a QSO logged; or only after each QSO; or only on Skip,
 // as its timing says). `pause`: a natural pause now; `logged`: a QSO was just logged.
 void updateAids(bool pause, bool logged) {
-    if (!g.qso) return;
+    if (!gNewQso.qso) return;
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if (!style) return showAids(nil, {}, nil, NO);
     NSString *styleName = T(ADIFString(adif::styles::title(*style)));
@@ -369,7 +360,7 @@ void updateAids(bool pause, bool logged) {
                     head.why = tr("Written out with New QSO's fields and your station's: a {VARIABLE} still showing has no value yet. "
                                   "Control-click for which scripts show, or Edit Scripts.");
                     rows.push_back(head);
-                    sc::Values values = adifhost::scriptValues();
+                    sc::Values values = scriptValues();
                     for (const sc::Script *s : list) {
                         std::vector<std::string> missing;
                         ADIFAidRow r;
@@ -462,7 +453,7 @@ void aidPressed(NSString *action, NSInteger row) {
         // A few words in NOTES (or COMMENT), the caret after them: yours to finish, or to delete.
         std::string field = aidsNoteField();
         if (field.empty() || !*p.note) return;
-        [g.qso appendText:tr(p.note) toField:field];
+        [gNewQso.qso appendText:tr(p.note) toField:field];
     }
     aidsAfresh();
 }
@@ -627,4 +618,4 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     return menu;
 }
 
-}  // namespace pluginstate
+}  // namespace aidspanel

@@ -1,6 +1,6 @@
 // The New QSO window: one row per field, a status column, Log QSO and Close.
 //
-// AppKit only, like RecordPanel: ADIFLint.mm supplies the rows, checks the
+// AppKit only, like RecordPanel: New QSO (NewQso.mm) supplies the rows, checks the
 // values whenever they change, and appends the record when Log QSO is pressed.
 #pragma once
 
