@@ -1,6 +1,6 @@
 // Settings → Applications, as the plugin keeps it: the programs added (adif_applications.h's instances, in
 // ADIFLint.ini), what each is doing now (Monitor and Radio say), and the radio they choose for New QSO. Saving the list
-// restarts Monitor's listeners when it is running. Foundation only; the page is SettingsPanel.mm's.
+// restarts Monitor's listeners when it is running. Foundation only; the page is Settings/Pages/ApplicationsPage.mm.
 #pragma once
 
 #import <Foundation/Foundation.h>

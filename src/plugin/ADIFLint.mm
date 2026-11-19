@@ -11,7 +11,7 @@
 // its Operating Aids in Panels/Qso/, the editor glue in Editor/, the Settings
 // window in Settings/ and Enrich Log in Tools/), and the host helpers and
 // PluginHost.h are in Foundation/PluginHost.mm. RecordPanel.mm,
-// QsoPanel.mm, EnrichPanel.mm and SettingsPanel.mm are the AppKit views,
+// QsoPanel.mm, EnrichPanel.mm and Settings/Pages/ are the AppKit views,
 // Lookup.mm does the network and Keychain work, and LogTools.mm runs the log
 // tools through PluginHost.h.
 //
@@ -71,7 +71,6 @@
 #import "Services/PotaParks.h"
 #import "Services/Radio.h"
 #import "Tools/Scripts.h"
-#import "Settings/SettingsPanel.h"
 #import "Settings/SettingsWindow.h"
 #import "Services/Shortcuts.h"
 #import "Services/SpecUpdate.h"
@@ -439,7 +438,7 @@ static void cmdToggleNight() { ADIFSetNightMode(!ADIFNightMode()); }
 
 static void offlineChanged() {
     setCheck(kCmdOffline, ADIFOffline());
-    [settingswindow::panel() setOffline:ADIFOffline()];
+    settingswindow::offlineChanged();
 }
 
 static void setColour(bool on) {
@@ -479,7 +478,7 @@ static void cmdRecordPanel() {
     adifhost::options().panelWanted = show;
     editor::showPanel(show);
     setCheck(kCmdRecordPanel, show);
-    if (settingswindow::panel()) [settingswindow::panel() setRecordPanel:show];
+    settingswindow::recordPanelChanged(show);
     adifhost::saveSettings();
 }
 
@@ -592,7 +591,7 @@ void chooseAdifVersion(const std::string &choice) {
     setSetting("adifVersion", choice);
     applySpecVersion();
     editor::invalidate();  // checked against another version: check again
-    [settingswindow::panel() setAdifVersion:ADIFString(choice)];
+    settingswindow::adifVersionChosen(choice);
     if (editor::isAdifBuffer(buffer()) || editor::isAdxBuffer(buffer())) {
         try {
             editor::validateNow(scintilla(), true);
@@ -603,7 +602,7 @@ void chooseAdifVersion(const std::string &choice) {
 void specTablesChanged() {
     applySpecVersion();
     editor::invalidate();  // checked against the tables as they are now
-    [settingswindow::panel() refreshAdifVersions];
+    settingswindow::adifVersionsChanged();
     if (editor::isAdifBuffer(buffer()) || editor::isAdxBuffer(buffer())) {
         try {
             editor::validateNow(scintilla(), true);
@@ -625,14 +624,8 @@ void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits) { editor:
 void recheck(NppHandle h) { editor::validateNow(h, options().autoValidate); }
 void fixLengths() { editor::cmdFixLengths(); }
 void openSettings(long source) { settingswindow::openSettings((NSInteger)source); }
-void openAccount(const std::string &integration) {
-    [settingswindow::settingsWindow() makeKeyAndOrderFront:nil];
-    [settingswindow::panel() showIntegration:ADIFString(integration)];
-}
-void openProfiles(const std::string &profile, bool facts) {
-    [settingswindow::settingsWindow() makeKeyAndOrderFront:nil];
-    [settingswindow::panel() showProfile:ADIFString(profile) facts:facts];
-}
+void openAccount(const std::string &integration) { settingswindow::openAccount(integration); }
+void openProfiles(const std::string &profile, bool facts) { settingswindow::openProfiles(profile, facts); }
 
 // What Settings' switches and accounts reach in the editor, the Record Panel, New QSO and Enrich Log.
 void setEditorOption(long option, bool on) {
@@ -769,7 +762,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     // Nextpad++ posts this when its language changes (Settings → Preferences).
                     languageObservers[0] = ui::observe(@"NPPLocalizationChanged", nil, nil, ^(NSNotification *) {
                         ADIFLoadLanguage();
-                        [settingswindow::panel() setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
+                        settingswindow::languageChanged();
                         shortcuts::restore();  // the menus may be new
                     });
                     languageObservers[1] = ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) {
@@ -820,7 +813,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     adifhost::setSetting("firstRunDone", "1");
                     dispatch_async(dispatch_get_main_queue(), ^{
                         settingswindow::openSettings(-1);
-                        [settingswindow::panel() showWelcome];
+                        settingswindow::showWelcome();
                     });
                 }
                 break;

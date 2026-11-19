@@ -8,6 +8,11 @@
 
 #import "UI/Controls.h"
 
+#import "Services/MapDetail.h"
+#import "Settings/SettingsWindow.h"
+
+#include <string>
+
 using namespace settingsinternal;
 
 // A region's outline, drawn to fit its box with its proportions kept.
@@ -142,7 +147,11 @@ using namespace settingsinternal;
         ADIFAreaButton *remove = [ADIFAreaButton buttonWithTitle:T(@"Remove") target:nil action:nil];
         ADIFOnAction(remove, ^{
             ADIFMapPage *panel = me;
-            if (panel.settings.onMapDetailRemove) panel.settings.onMapDetailRemove(path);
+            if (!panel) return;
+            std::string why;
+            bool ok = mapdetail::remove(path.UTF8String ?: "", &why);
+            [panel setMapDetailState:ok ? @"Removed." : @(why.c_str()) ok:ok checked:NO busy:mapdetail::busy()];
+            settingswindow::refreshMapDetail();
         });
         NSBezierPath *outline = [region[4] isKindOfClass:NSBezierPath.class] ? region[4] : nil;
         NSView *graphic = nil;
@@ -182,15 +191,25 @@ using namespace settingsinternal;
 - (void)detailCheck:(id)sender {
     NSString *choice = _detailRegion.selectedItem.representedObject;
     NSNumber *zoom = [self selectedDetailZoom];
-    if (choice && zoom && self.settings.onMapDetailCheck) self.settings.onMapDetailCheck(choice, zoom.integerValue);
+    if (choice && zoom) {
+        [self setMapDetailState:@"Checking..." ok:YES checked:NO busy:YES];
+        mapdetail::check(choice.UTF8String ?: "", (int)zoom.integerValue, ^(BOOL ok, NSString *message) {
+            [self setMapDetailState:message ok:ok checked:ok busy:NO];
+        });
+    }
 }
 
 - (void)detailDownload:(id)sender {
-    if (self.settings.onMapDetailDownload) self.settings.onMapDetailDownload();
+    mapdetail::download(^(NSString *message) { [self setMapDetailState:message ok:YES checked:NO busy:YES]; },
+                        ^(BOOL ok, NSString *message) {
+                            [self setMapDetailState:message ok:ok checked:NO busy:NO];
+                            settingswindow::refreshMapDetail();
+                        });
 }
 
 - (void)detailStop:(id)sender {
-    if (self.settings.onMapDetailStop) self.settings.onMapDetailStop();
+    mapdetail::stop();
+    [self setMapDetailState:@"Stopped. Nothing was kept." ok:YES checked:NO busy:NO];
 }
 
 // Map Detail's Remove is on each region's card (setMapDetailChoices:).

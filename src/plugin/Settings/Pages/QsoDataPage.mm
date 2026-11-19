@@ -51,7 +51,7 @@ using namespace settingsinternal;
     _lotwUpdate.enabled = NO;
     _lotwStatus.stringValue = T(@"Downloading ARRL's LoTW user list...");
     [self summarize];
-    if (self.settings.onLotwUsersUpdate) self.settings.onLotwUsersUpdate();
+    ADIFUpdateLotwUsers(^(BOOL ok, NSString *message) { [self setLotwUsersStatus:message ok:ok]; });
 }
 
 - (void)setLotwUsersStatus:(NSString *)text ok:(BOOL)ok {
@@ -78,7 +78,10 @@ using namespace settingsinternal;
     _iotaStatus.stringValue = T(@"Downloading IOTA's group list...");
     _iotaStatus.textColor = theme::faint();
     [self summarize];
-    if (self.settings.onIotaUpdate) self.settings.onIotaUpdate();
+    ADIFUpdateIotaGroups(^(BOOL ok, NSString *message) {
+        [self setIotaStatus:message ok:ok];
+        if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFIotaGroupsChangedNotification object:nil];
+    });
 }
 
 - (void)setIotaStatus:(NSString *)text ok:(BOOL)ok {
@@ -95,7 +98,7 @@ using namespace settingsinternal;
     _countryStatus.stringValue = T(@"Downloading the newest country file...");
     _countryStatus.textColor = theme::faint();
     [self summarize];
-    if (self.settings.onCountryUpdate) self.settings.onCountryUpdate();
+    ADIFUpdateCountryData(^(BOOL ok, NSString *message) { [self setCountryStatus:message ok:ok]; });
 }
 
 - (void)setCountryStatus:(NSString *)text ok:(BOOL)ok {

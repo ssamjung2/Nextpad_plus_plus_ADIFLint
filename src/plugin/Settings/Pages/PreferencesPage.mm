@@ -2,6 +2,7 @@
 // sheet that adds or changes one).
 #import "Settings/Pages/PreferencesPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "UI/Night.h"
@@ -11,6 +12,8 @@
 #import "Foundation/Observe.h"
 
 #import "Services/Shortcuts.h"
+
+#include "Foundation/PluginHost.h"
 
 #import "Foundation/Strings.h"
 #import "UI/Presenting.h"
@@ -144,7 +147,9 @@ using namespace settingsinternal;
 }
 
 - (void)languageChosen:(id)sender {
-    if (self.settings.onLanguageChosen) self.settings.onLanguageChosen(_language.selectedItem.representedObject ?: @"");
+    NSString *code = _language.selectedItem.representedObject ?: @"";
+    adifhost::setSetting("uiLanguage", ADIFStd(code));
+    ADIFLoadLanguage();
 }
 
 - (void)setLanguage:(NSString *)code {
@@ -189,7 +194,7 @@ using namespace settingsinternal;
 }
 
 - (void)offlineToggled:(id)sender {
-    if (self.settings.onOfflineToggled) self.settings.onOfflineToggled(_offline.state == NSControlStateValueOn);
+    ADIFSetOffline(_offline.state == NSControlStateValueOn);
     [self summarize];
 }
 

@@ -1,6 +1,7 @@
 // Settings' Database page: local logbooks, recorded spots and backups.
 #import "Settings/Pages/DatabasePage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"

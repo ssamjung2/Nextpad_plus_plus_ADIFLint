@@ -1,5 +1,6 @@
 // A station profile's card: see SettingsCards.h.
 #import "Settings/SettingsInternal.h"
+#import "Settings/Pages/ProfilesPage.h"
 
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
@@ -7,6 +8,7 @@
 #import "Services/Lookup.h"
 #import "Services/Station.h"
 #import "Services/Tqsl.h"
+#import "Services/TqslCertificates.h"
 
 #include "adif_profiles.h"
 
@@ -52,7 +54,7 @@ static std::string trimmedStd(NSString *s) {
     NSButton *_save, *_revert, *_use, *_makeDefault, *_duplicate, *_remove;
 }
 
-- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFSettingsPanel *)owner {
+- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFProfilesPage *)owner {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
     self.owner = owner;

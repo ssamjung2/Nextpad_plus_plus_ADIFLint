@@ -100,7 +100,7 @@ using namespace settingsinternal;
 }
 
 - (void)adifVersionChosen:(id)sender {
-    if (self.settings.onAdifVersion) self.settings.onAdifVersion(_adifVersion.selectedItem.representedObject ?: @"");
+    adifhost::chooseAdifVersion(ADIFStd(_adifVersion.selectedItem.representedObject ?: @""));
     [self summarize];
 }
 
@@ -146,7 +146,7 @@ using namespace settingsinternal;
 }
 
 - (void)editorOption:(NSSwitch *)sender {
-    if (self.settings.onEditorOption) self.settings.onEditorOption(sender.tag, sender.state == NSControlStateValueOn);
+    adifhost::setEditorOption(sender.tag, sender.state == NSControlStateValueOn);
     [self summarize];
 }
 

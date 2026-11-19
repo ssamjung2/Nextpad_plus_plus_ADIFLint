@@ -11,7 +11,7 @@
 
 #include <string>
 
-@class ADIFSettingsPanel;
+@class ADIFAccountsPage, ADIFProfilesPage;
 
 // An account's state as Settings shows it: what the last action on it left.
 typedef NS_ENUM(NSInteger, ADIFAccountState) {
@@ -37,12 +37,12 @@ typedef NS_ENUM(NSInteger, ADIFAccountState) {
 @property(nonatomic) ADIFAccountState state;
 @property(nonatomic) NSUInteger testGeneration;
 @property(nonatomic, copy) NSString *note;   // what the last sign-in or save said: the failure line and the pill's tooltip
-@property(nonatomic, weak) ADIFSettingsPanel *owner;
+@property(nonatomic, weak) ADIFAccountsPage *owner;
 - (instancetype)initWithIntegration:(const integrations::Integration *)integration
                               label:(NSString *)label
                               isNew:(BOOL)isNew
                             inSheet:(BOOL)inSheet
-                              owner:(ADIFSettingsPanel *)owner;
+                              owner:(ADIFAccountsPage *)owner;
 - (std::string)integrationId;
 - (NSString *)storeLabel;   // the label, or nil for the first account
 - (void)refreshFromStore;   // the pills, toggle, buttons and placeholders, from what is saved
@@ -81,9 +81,9 @@ typedef NS_ENUM(NSInteger, ADIFAccountState) {
 // station fields, Station Facts, LoTW signing and logbook accounts, kept when Save is pressed.
 @interface ADIFProfileCard : ADIFSettingsCard <NSTextFieldDelegate, NSComboBoxDelegate>
 @property(nonatomic, copy) NSString *profileName;  // as saved: the profile the card edits
-@property(nonatomic, weak) ADIFSettingsPanel *owner;
+@property(nonatomic, weak) ADIFProfilesPage *owner;
 @property(nonatomic, readonly) BOOL expanded;
-- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFSettingsPanel *)owner;
+- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFProfilesPage *)owner;
 - (void)loadProfile:(const adif::StationProfile &)profile chosen:(BOOL)chosen;  // its fields and pills, as saved
 // The profile with the card's fields laid on it; NO, with *problem and the field to fix, when one can't be kept.
 - (BOOL)apply:(adif::StationProfile *)profile problem:(NSString **)problem field:(NSView **)field;

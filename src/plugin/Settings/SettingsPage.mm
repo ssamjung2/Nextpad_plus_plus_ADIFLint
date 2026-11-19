@@ -1,13 +1,15 @@
-// The base of Settings' pages (SettingsPage.h): its view and its groups, and what it passes on to Settings; and the rows,
-// sections and cards the pages are made of.
+// The base of Settings' pages (SettingsPage.h): its view, its groups and its sections in panels of their own, and what it passes
+// on to Settings; and the rows, sections and cards the pages are made of.
 #import "Settings/SettingsPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #import "UI/Pills.h"
 #import "UI/WrapRow.h"
+#import "Windowing/Panels.h"
 #import "Foundation/L10n.h"
 
 using namespace settingsinternal;
@@ -224,13 +226,24 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 
 }  // namespace settingsinternal
 
+@implementation ADIFSettingsDocument
+- (BOOL)isFlipped {
+    return YES;
+}
+@end
+
+@implementation ADIFAreaButton
+@end
+
 @implementation ADIFSettingsPage {
     NSMutableDictionary<NSString *, NSStackView *> *_groups;
     NSMutableDictionary<NSString *, NSStackView *> *_groupBodies, *_groupHeaders;
     NSMutableDictionary<NSString *, NSTextField *> *_groupSummaries;
+    NSMutableDictionary<NSString *, NSStackView *> *_taken;  // a section's controls, in their panel
+    NSMutableDictionary<NSString *, NSView *> *_away;        // in its place here: where they are
 }
 
-- (instancetype)initWithSettings:(ADIFSettingsPanel *)settings {
+- (instancetype)initWithSettings:(ADIFSettingsWindow *)settings {
     if (!(self = [super initWithNibName:nil bundle:nil])) return nil;
     _settings = settings;
     _groups = [NSMutableDictionary dictionary];
@@ -329,12 +342,82 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     [self.settings openGroup:ident];
 }
 
-- (void)showIntegration:(NSString *)integration {
-    [self.settings showIntegration:integration];
+// ── Sections as panels of their own ──
+
+- (NSView *)takeSection:(NSString *)ident {
+    if (!_taken) _taken = [NSMutableDictionary dictionary], _away = [NSMutableDictionary dictionary];
+    if (_taken[ident]) return _taken[ident];
+    NSStackView *body = _groupBodies[ident];
+    if (!body) return nil;
+    NSStackView *out = [NSStackView stackViewWithViews:@[]];
+    out.orientation = NSUserInterfaceLayoutOrientationVertical;
+    out.detachesHiddenViews = YES;
+    out.alignment = NSLayoutAttributeLeading;
+    out.spacing = body.spacing;
+    out.identifier = [ident stringByAppendingString:@".panel"];
+    out.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSView *v in [body.arrangedSubviews copy]) {
+        [body removeArrangedSubview:v];
+        [v removeFromSuperview];
+        [out addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:out.widthAnchor].active = YES;
+    }
+    NSTextField *where = wrapping(@"Shown in a panel of its own.", NSFont.smallSystemFontSize, theme::faint());
+    NSButton *show = [NSButton buttonWithTitle:T(@"Show It") target:nil action:nil];
+    show.identifier = [ident stringByAppendingString:@".showPanel"];
+    __weak ADIFSettingsPage *me = self;
+    NSString *name = [ident copy];
+    ADIFOnAction(show, ^{
+        ADIFSettingsPage *panel = me;
+        [panel showSectionPanel:name];
+    });
+    NSStackView *note = [NSStackView stackViewWithViews:@[ where, show ]];
+    note.spacing = kADIFSpacing;
+    note.identifier = [ident stringByAppendingString:@".away"];
+    [body addArrangedSubview:note];
+    [note.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
+    _taken[ident] = out, _away[ident] = note;
+    return out;
 }
 
-- (void)showProfile:(NSString *)name facts:(BOOL)facts {
-    [self.settings showProfile:name facts:facts];
+- (void)returnSection:(NSString *)ident {
+    NSStackView *out = _taken[ident];
+    NSStackView *body = _groupBodies[ident];
+    if (!out || !body) return;
+    [body removeArrangedSubview:_away[ident]];
+    [_away[ident] removeFromSuperview];
+    for (NSView *v in [out.arrangedSubviews copy]) {
+        [out removeArrangedSubview:v];
+        [v removeFromSuperview];
+        [body addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
+    }
+    [_taken removeObjectForKey:ident];
+    [_away removeObjectForKey:ident];
+}
+
+- (void)offerPanel:(NSString *)ident tip:(NSString *)tip {
+    NSButton *b = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"macwindow.on.rectangle" accessibilityDescription:tip] target:nil action:nil];
+    b.bordered = NO;
+    b.contentTintColor = theme::faint();
+    b.toolTip = tip;
+    b.identifier = [ident stringByAppendingString:@".openPanel"];
+    __weak ADIFSettingsPage *me = self;
+    NSString *name = [ident copy];
+    ADIFOnAction(b, ^{
+        ADIFSettingsPage *panel = me;
+        [panel showSectionPanel:name];
+    });
+    [_groupHeaders[ident] addView:b inGravity:NSStackViewGravityTrailing];
+}
+
+// Spot Sources and Your Station as panels of their own (through the Panels menu's calls).
+- (void)showSectionPanel:(NSString *)ident {
+    for (const panels::Spec &s : panels::all())  // the panel that is this section (the panel table's)
+        if (s.section && [ident isEqualToString:s.section]) {
+            panels::setShown(s.id, true);
+            break;
+        }
 }
 
 @end

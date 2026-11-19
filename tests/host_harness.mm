@@ -1430,6 +1430,19 @@ int main(int argc, char **argv) {
                           !viewWithIdentifier(setW.contentView, @"settings.spots.away") && viewWithIdentifier(setW.contentView, @"settings.spots.openPanel"),
                       "Spot Sources: Settings' Spots section in a window of its own, Settings saying where; closed, back in Settings");
             }
+            {  // Your Station: Settings' Station section in a panel of its own, its place in Settings saying so; back when it closes
+                [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"station")]];
+                pump(0.3);
+                NSWindow *stationW = windowIdentified(@"settings.panel.station"), *setW = windowIdentified(@"settings.window");
+                bool out = stationW.visible && viewWithIdentifier(stationW.contentView, @"settings.station.call") &&
+                           !viewWithIdentifier(setW.contentView, @"settings.station.call") && viewWithIdentifier(setW.contentView, @"settings.station.away") &&
+                           [panelItem(@"station").title isEqualToString:@"Hide Your Station"] && ![stationW isKindOfClass:NSPanel.class];
+                [stationW performClose:nil];
+                pump(0.3);
+                CHECK(out && !stationW.visible && viewWithIdentifier(setW.contentView, @"settings.station.call") &&
+                          !viewWithIdentifier(setW.contentView, @"settings.station.away") && viewWithIdentifier(setW.contentView, @"settings.station.openPanel"),
+                      "Your Station: Settings' Station section in a window of its own, Settings saying where; closed, back in Settings");
+            }
             {
                 NSWindow *setW = windowIdentified(@"settings.window");
                 NSSearchField *search = (NSSearchField *)viewWithIdentifier(setW.contentView.superview, @"settings.search");

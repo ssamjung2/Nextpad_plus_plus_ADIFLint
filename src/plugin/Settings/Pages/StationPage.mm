@@ -1,5 +1,9 @@
-// Settings' Station page: Your Station, and the profile in use.
+// Settings' Station page: the first run's welcome, Your Station, and the profile in use.
+#import "Settings/Pages/StationPage.h"
+#import "Settings/Pages/ProfilesPage.h"
+#import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
@@ -7,14 +11,47 @@
 
 #import "Services/Station.h"
 
+#include "Foundation/PluginHost.h"
+#include "adif_lint.h"
 #include "adif_profiles.h"
+
+#include <cctype>
+#include <cstdlib>
+#include <string>
+#include <string_view>
 
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (StationPage)
+static std::string upperAscii(std::string s) {
+    for (char &c : s) c = (char)std::toupper((unsigned char)c);
+    return s;
+}
+
+static std::string trimmed(std::string_view s) {
+    size_t b = s.find_first_not_of(" \t\r\n"), e = s.find_last_not_of(" \t\r\n");
+    return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
+}
+
+@implementation ADIFStationPage {
+    NSTextField *_welcome, *_stationCall, *_stationGrid, *_logsFolder, *_stationStatus;
+    NSStackView *_stationProfileRow;  // Your Station: the profile in use
+    id _stationProfileObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    _welcome = wrapping(@"Welcome to ADIF Lint. Enter your callsign and grid in Your Station: New QSO and the exports use them for "
+                        @"a log that doesn't have them yet. Accounts for QRZ.com, LoTW, eQSL and Club Log are further "
+                        @"down, when you want them.",
+                        NSFont.systemFontSize, NSColor.labelColor);
+    _welcome.hidden = YES;
+    _welcome.identifier = @"settings.welcome";
+    NSStackView *stationGroup = [self stationSection];
+    [self registerGroup:stationGroup];
+    return @[ _welcome, stationGroup ];
+}
 
 - (NSStackView *)stationSection {
     _stationCall = [NSTextField textFieldWithString:@""];
@@ -35,10 +72,10 @@ using namespace settingsinternal;
     _stationProfileRow = [NSStackView stackViewWithViews:@[]];
     _stationProfileRow.identifier = @"settings.station.profilerow";
     if (!_stationProfileObserver) {
-        __weak ADIFSettingsPanel *weakSelf = self;
+        __weak ADIFStationPage *weakSelf = self;
         _stationProfileObserver = ui::observeOnMain(ADIFStationProfileChangedNotification, nil, self, ^(NSNotification *) {
             [weakSelf fillStationProfiles];
-            [weakSelf rebuildProfiles];
+            [weakSelf.settings.profiles rebuildProfiles];
         });
     }
     [self fillStationProfiles];
@@ -97,16 +134,35 @@ using namespace settingsinternal;
 
 // Station Profiles (Your Station can be a panel of its own): the host shows Settings at its Profiles.
 - (void)stationProfiles:(id)sender {
-    if (self.onStationProfiles) self.onStationProfiles();
-    else [self showProfile:nil facts:NO];
+    station::cmdStationProfiles();
 }
 
 - (void)chooseFolder:(id)sender {
-    if (self.onChooseLogsFolder) self.onChooseLogsFolder();
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseDirectories = YES;
+    panel.canChooseFiles = NO;
+    panel.message = T(@"Choose the folder of logs that Worked Before searches");
+    std::string dir;
+    if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) dir = test;
+    else if ([panel runModal] == NSModalResponseOK) dir = panel.URL.path.UTF8String ?: "";
+    if (dir.empty()) return;
+    adifhost::setSetting("logsFolder", dir);
+    [self setStationCall:ADIFString(adifhost::setting("stationCall")) grid:ADIFString(adifhost::setting("stationGrid"))
+              logsFolder:ADIFString(dir)];
 }
 
 - (void)saveStation:(id)sender {
-    if (self.onStationSave) self.onStationSave(_stationCall.stringValue, _stationGrid.stringValue);
+    NSString *callText = _stationCall.stringValue, *gridText = _stationGrid.stringValue;
+    std::string call = upperAscii(trimmed(callText.UTF8String ?: "")), grid = trimmed(gridText.UTF8String ?: "");
+    if (!grid.empty() && !adif::isAdifGridSquare(grid)) {
+        [self setStationStatus:@"The grid is a 4, 6 or 8 character Maidenhead locator, such as EN52 or EN52wa." ok:NO];
+        return;
+    }
+    if (grid.size() >= 2) grid = upperAscii(grid.substr(0, 4)) + grid.substr(4);
+    adifhost::setSetting("stationCall", call);
+    adifhost::setSetting("stationGrid", grid);
+    [self setStationCall:ADIFString(call) grid:ADIFString(grid) logsFolder:ADIFString(adifhost::setting("logsFolder"))];
+    [self setStationStatus:@"Saved." ok:YES];
 }
 
 - (void)setStationCall:(NSString *)call grid:(NSString *)grid logsFolder:(NSString *)folder {
@@ -114,12 +170,24 @@ using namespace settingsinternal;
     _stationGrid.stringValue = grid ?: @"";
     _logsFolder.stringValue = folder.length ? folder.stringByAbbreviatingWithTildeInPath : T(@"(none)");
     [self summarize];
-    [self fillSpotsPills];  // the spot sources log in with, or ask around, your callsign and grid
+    [self.settings.spotSources fillSpotsPills];  // the spot sources log in with, or ask around, your callsign and grid
 }
 
 - (void)setStationStatus:(NSString *)text ok:(BOOL)ok {
     _stationStatus.stringValue = T(text);
     _stationStatus.textColor = ok ? theme::faint() : theme::error();
+}
+
+// What its group's heading says (Settings' summarize), and the sidebar under Station's name.
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    NSMutableArray *station = [NSMutableArray array];
+    for (NSTextField *f in @[ _stationCall, _stationGrid ])
+        if (f.stringValue.length) [station addObject:f.stringValue.uppercaseString];
+    NSString *stationText = station.count ? [station componentsJoinedByString:@" \u00B7 "] : T(@"not set");
+    say(@"settings.station", stationText);
+    [self markGroup:@"settings.station" positive:station.count > 0];
+    [self.settings setSubtitle:stationText ofPage:@"station"];
 }
 
 @end

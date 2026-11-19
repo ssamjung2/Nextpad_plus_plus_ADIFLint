@@ -1,11 +1,15 @@
 // Settings' Profiles page: a card for each station profile.
+#import "Settings/Pages/ProfilesPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Observe.h"
 
 #import "Services/Lookup.h"
 #import "Services/Station.h"
+#import "Services/TqslCertificates.h"
 
 #include "Foundation/PluginHost.h"
 #include "adif_profiles.h"
@@ -14,7 +18,27 @@
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (ProfilesPage)
+@implementation ADIFProfilesPage {
+    // Profiles: a card for each station profile.
+    NSStackView *_profileList;
+    NSMutableArray<ADIFProfileCard *> *_profileCards;
+    NSTextField *_profilesEmpty, *_profilesStatus;
+    id _accountsObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    _profileCards = [NSMutableArray array];
+    NSStackView *profilesGroup = [self profilesSection];
+    [self registerGroup:profilesGroup];
+    // The profiles' logbook accounts follow the accounts, wherever they change.
+    __weak ADIFProfilesPage *weakPanel = self;
+    _accountsObserver = ui::observe(ADIFAccountsChangedNotification, nil, self, ^(NSNotification *) {
+        ADIFProfilesPage *panel = weakPanel;
+        if (!panel) return;
+        for (ADIFProfileCard *card in panel->_profileCards) [card refreshAccounts];
+    });
+    return @[ profilesGroup ];
+}
 
 // ── Profiles ──
 
@@ -96,7 +120,7 @@ using namespace settingsinternal;
     [self setProfilesStatus:T(@"Added a profile with Your Station's callsign and grid: name it, then fill in the rest.") failed:NO];
     ADIFProfileCard *card = [self profileCardNamed:ADIFString(p.name)];
     [card setExpanded:YES];
-    [_settingsScroll layoutSubtreeIfNeeded];
+    [self.settings.scroll layoutSubtreeIfNeeded];
     [card scrollRectToVisible:card.bounds];
     [card focusName];
 }
@@ -121,7 +145,7 @@ using namespace settingsinternal;
     NSView *field = nil;
     if (![card apply:&p problem:&problem field:&field]) {
         [card setStatus:problem failed:YES];
-        [self.view.window makeFirstResponder:field];
+        [self.settings.view.window makeFirstResponder:field];
         return;
     }
     std::string nameProblem = adif::profileNameProblem(list, index, p.name);
@@ -189,7 +213,7 @@ using namespace settingsinternal;
     ADIFProfileCard *made = [self profileCardNamed:ADIFString(copy.name)];
     [made setExpanded:YES];
     [made setStatus:TF(@"A copy of {name}: rename it, then change what differs.", @{@"name" : card.profileName}) failed:NO];
-    [_settingsScroll layoutSubtreeIfNeeded];
+    [self.settings.scroll layoutSubtreeIfNeeded];
     [made scrollRectToVisible:made.bounds];
     [made focusName];
 }
@@ -218,7 +242,7 @@ using namespace settingsinternal;
     NSUInteger index = [self profileIndex:card in:list];
     if (index == NSNotFound) return;
     std::string name = list[index].name;
-    __weak ADIFSettingsPanel *weakSelf = self;
+    __weak ADIFProfilesPage *weakSelf = self;
     __weak ADIFProfileCard *weakCard = card;
     void (^keep)(const std::string &, const std::string &) = ^(const std::string &call, const std::string &serial) {
         std::vector<adif::StationProfile> now = station::profiles();
@@ -241,7 +265,7 @@ using namespace settingsinternal;
         return;
     }
     adif::TqslCertificate cert = *chosen;
-    adifhost::ensureTqslPassphrase(self.view.window, cert, ask, ^(bool ready) {
+    adifhost::ensureTqslPassphrase(self.settings.view.window, cert, ask, ^(bool ready) {
         if (ready) keep(cert.call, cert.serial);
         else [weakSelf rebuildProfiles];  // cancelled: the popup shows the profile's certificate again
     });
@@ -257,7 +281,7 @@ using namespace settingsinternal;
 - (void)showProfile:(NSString *)name facts:(BOOL)facts {
     [self rebuildProfiles];
     [self selectCategory:@"profiles"];
-    [_view layoutSubtreeIfNeeded];
+    [self.settings.view layoutSubtreeIfNeeded];
     ADIFProfileCard *card = name.length ? [self profileCardNamed:name] : nil;
     if (!card && facts) card = _profileCards.firstObject;
     if (!card) {
@@ -266,9 +290,18 @@ using namespace settingsinternal;
         return;
     }
     [card setExpanded:YES];
-    [_settingsScroll layoutSubtreeIfNeeded];
+    [self.settings.scroll layoutSubtreeIfNeeded];
     if (facts) [card showFacts];
     else [card scrollRectToVisible:card.bounds];
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    // The profiles.
+    NSUInteger profiles = _profileCards.count;
+    say(@"settings.profiles", profiles ? TP(@"{n} profile", @"{n} profiles", (long long)profiles) : T(@"none set up"));
+    [self markGroup:@"settings.profiles" positive:profiles > 0];
 }
 
 @end

@@ -1,5 +1,7 @@
 // Settings' Applications page, and Add Application.
+#import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "UI/Cards.h"
@@ -20,7 +22,22 @@
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (ApplicationsPage)
+@implementation ADIFApplicationsPage {
+    NSStackView *_appsView;                                                   // Applications: its group
+    ADIFCardColumn *_appsCards;                                               // its cards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_appCards;              // by key, "app.<id>"
+    NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_appPills;
+    NSMutableDictionary<NSString *, NSDictionary<NSString *, NSControl *> *> *_appFields;  // each card's fields, by instance id
+    NSButton *_appsAdd, *_appsRemote, *_appsFollow;
+    NSWindow *_appsAddSheet;                                                  // Add Application
+    id _appsObserver, _appsRadioObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *applicationsGroup = [self applicationsSection];
+    [self registerGroup:applicationsGroup];
+    return @[ applicationsGroup ];
+}
 
 // ── Applications: the programs ADIF Lint hears, a card each, added from the ones it knows ──
 
@@ -37,7 +54,7 @@ using namespace settingsinternal;
     _appPills = [NSMutableDictionary dictionary];
     _appFields = [NSMutableDictionary dictionary];
     _appsCards = reorderableList(@"settings.applications.cards");
-    __weak ADIFSettingsPanel *panel = self;
+    __weak ADIFApplicationsPage *panel = self;
     _appsCards.onDropped = ^(ADIFCard *) { [panel appCardsReordered]; };  // the order is kept when dropped, not while dragging
     _appsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
@@ -53,7 +70,7 @@ using namespace settingsinternal;
     NSStackView *options = [NSStackView stackViewWithViews:@[ _appsRemote, _appsFollow ]];
     options.spacing = 18;
     if (!_appsObserver) {
-        __weak ADIFSettingsPanel *weakSelf = self;
+        __weak ADIFApplicationsPage *weakSelf = self;
         _appsObserver = ui::observe(ADIFApplicationsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
         _appsRadioObserver = ui::observe(ADIFRadioChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
     }
@@ -372,7 +389,7 @@ static std::string chooseWatchedFile() {
     choices.alignment = NSLayoutAttributeLeading;
     choices.spacing = 8;
     choices.identifier = @"settings.applications.add.list";
-    __weak ADIFSettingsPanel *weakSelf = self;
+    __weak ADIFApplicationsPage *weakSelf = self;
     std::string group;
     for (const adif::apps::App &a : adif::apps::catalog()) {
         if (group != a.group) {
@@ -447,7 +464,7 @@ static std::string chooseWatchedFile() {
         [cancel.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:12], [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
         [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
     ]];
-    if (!ui::sheet(sheet, self.view.window)) {
+    if (!ui::sheet(sheet, self.settings.view.window)) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }
@@ -480,6 +497,15 @@ static std::string chooseWatchedFile() {
     ADIFSourceCard *card = _appCards[appKey(i.id)];
     [card setExpanded:YES];
     [card scrollRectToVisible:card.bounds];
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    const std::vector<adif::apps::Instance> &apps = applications::instances();
+    size_t appsOn = (size_t)std::count_if(apps.begin(), apps.end(), [](const adif::apps::Instance &i) { return i.on; });
+    say(@"settings.applications", apps.empty() ? T(@"none added") : TP(@"{n} application", @"{n} applications", (long long)apps.size()));
+    [self markGroup:@"settings.applications" positive:appsOn > 0];
 }
 
 @end

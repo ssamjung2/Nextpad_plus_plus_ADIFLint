@@ -1,5 +1,6 @@
 // An account's card: see SettingsCards.h.
 #import "Settings/SettingsInternal.h"
+#import "Settings/Pages/AccountsPage.h"
 
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
@@ -58,7 +59,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
                               label:(NSString *)label
                               isNew:(BOOL)isNew
                             inSheet:(BOOL)inSheet
-                              owner:(ADIFSettingsPanel *)owner {
+                              owner:(ADIFAccountsPage *)owner {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
     _integration = integration;

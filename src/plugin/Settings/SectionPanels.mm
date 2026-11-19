@@ -7,7 +7,6 @@
 #import "Windowing/Panels.h"
 #import "Foundation/PluginHost.h"
 #import "Settings/SettingsInternal.h"
-#import "Settings/SettingsPanel.h"
 #import "UI/Theme.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
@@ -17,7 +16,7 @@
 // ── Settings sections as panels of their own ──
 
 // A section panel's content (its window's, or its console frame's while docked): a scroll view with a top-aligned document,
-// which the section's controls move into while the panel is open. Settings is still their target.
+// which the section's controls move into while the panel is open. Their page is still their target.
 @interface ADIFSectionPanel : NSViewController
 @property(nonatomic, readonly) NSView *document;  // where the section's controls go
 @end
@@ -76,14 +75,14 @@ static void openSectionPanel(SectionPanel &p) {
         [w center];
         NSString *section = spec.section;
         ui::observe(NSWindowWillCloseNotification, w, nil, ^(NSNotification *) {  // closed (or its frame): the controls back in Settings
-            [panel() returnSection:section];
+            [[settings() pageWithGroup:section] returnSection:section];
             ADIFPanelShownChanged();
         });
         p.window = w;
         p.content = content;
     }
     NSView *page = p.content.document;  // docked too: its frame shows this same view
-    if (NSView *controls = [panel() takeSection:spec.section]; controls && controls.superview != page) {
+    if (NSView *controls = [[settings() pageWithGroup:spec.section] takeSection:spec.section]; controls && controls.superview != page) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];
         [NSLayoutConstraint activateConstraints:@[
@@ -93,7 +92,7 @@ static void openSectionPanel(SectionPanel &p) {
             [page.bottomAnchor constraintEqualToAnchor:controls.bottomAnchor constant:kADIFMargin],
         ]];
     }
-    [panel() showSource:-1];  // its values as they are now
+    [settings() showSource:-1];  // its values as they are now
     [p.window makeKeyAndOrderFront:nil];
 }
 

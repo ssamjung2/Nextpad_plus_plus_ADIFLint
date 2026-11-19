@@ -270,7 +270,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Sync.mm
         src/plugin/Services/Tqsl.mm
         src/plugin/Services/TqslCertificates.mm
-        src/plugin/Settings/CardLists.mm
         src/plugin/Settings/Cards/AccountCard.mm
         src/plugin/Settings/Cards/ProfileCard.mm
         src/plugin/Settings/Cards/SourceCard.mm
@@ -289,8 +288,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/PageTable.mm
         src/plugin/Settings/SectionPanels.mm
         src/plugin/Settings/SettingsPage.mm
-        src/plugin/Settings/SettingsPanel.mm
-        src/plugin/Settings/SettingsSections.mm
         src/plugin/Settings/SettingsWindow.mm
         src/plugin/Tools/ActivationTracker.mm
         src/plugin/Tools/Awards.mm
@@ -343,6 +340,8 @@ if(NOT ADIF_SANITIZE)
         "-framework UniformTypeIdentifiers" "-framework Network" "-framework CoreImage" "-framework QuartzCore")
     target_compile_definitions(ADIFLint PRIVATE ADIFLINT_VERSION="${PROJECT_VERSION}")
     target_compile_options(ADIFLint PRIVATE ${WARNINGS} $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    # A method declared in a class's interface and never implemented, or a protocol's required one, fails the build.
+    target_compile_options(ADIFLint PRIVATE -Werror=incomplete-implementation -Werror=protocol)
     # The host loads plugins/<Folder>/<Folder>.dylib, so the name must stay ADIFLint.
     set_target_properties(ADIFLint PROPERTIES PREFIX "" SUFFIX ".dylib" OUTPUT_NAME "ADIFLint")
     target_link_options(ADIFLint PRIVATE "-Wl,-current_version,${PROJECT_VERSION}")

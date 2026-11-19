@@ -221,7 +221,10 @@ using namespace settingsinternal;
     _potaStatus.stringValue = T(@"Downloading POTA's park list...");
     _potaStatus.textColor = theme::faint();
     [self summarize];
-    if (self.settings.onPotaUpdate) self.settings.onPotaUpdate();
+    ADIFUpdatePotaParks(^(BOOL ok, NSString *message) {
+        [self setPotaStatus:message ok:ok];
+        if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPotaParksChangedNotification object:nil];
+    });
 }
 
 - (void)setPotaStatus:(NSString *)text ok:(BOOL)ok {

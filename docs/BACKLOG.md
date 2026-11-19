@@ -36,7 +36,7 @@ windowing and UI code they build on. Their **Build** notes name today's files; t
 
 - [ ] Move the Map Appearance panel into the Settings window, renamed Map Display or Map Preferences.
   - **Correction:** Map Appearance became a panel by decision. `docs/WINDOWING_ARCHITECTURE.md` (Decision 4 and Phase F) makes it a registry panel (`mapstyle`) that docks beside the Map. Moving it into Settings reverses that decision and removes it from the Panels menu and the Operating Console.
-  - **Constraint:** Settings already has a **Map** page (Map Detail, `src/plugin/SettingsPanel.mm`), so the new name must not clash with it. A new name needs translations in `data/lang/*.json`.
+  - **Constraint:** Settings already has a **Map** page (Map Detail, `src/plugin/Settings/Pages/MapPage.mm`), so the new name must not clash with it. A new name needs translations in `data/lang/*.json`.
   - **Decide:** confirm the reversal, and choose the name.
 - [ ] Move the spot settings from Map Appearance into a Spots Preferences page, as a new layer setting.
   - **Today:** the Spots group in Map Appearance (`src/plugin/Map.mm`, its `spots` section) holds Spotters, Lines, the label contents (Mode, Frequency, Time since spotted, Last heard, Signal report), Fade older spots and Show the spot rate. Settings has no Spots Preferences page. Its closest page is **Spot Sources** (`settings.spots`), which covers where spots come from and where yours are posted.

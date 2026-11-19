@@ -1,5 +1,8 @@
 // Settings' Spot Sources page: a card for each source, and Add Spot Source with a DX cluster node's form.
+#import "Settings/Pages/SpotSourcesPage.h"
+#import "Settings/Pages/AccountsPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
 #import "UI/Cards.h"
@@ -141,7 +144,35 @@ using namespace settingsinternal;
 
 @end
 
-@implementation ADIFSettingsPanel (SpotSourcesPage)
+@implementation ADIFSpotSourcesPage {
+    NSStackView *_spotsView;
+    NSSwitch *_spotsSpothole, *_spotsPsk, *_spotsClubsota, *_spotsHrdlog;  // the sources' switches (the nodes' are below)
+    NSMutableDictionary<NSString *, NSSwitch *> *_spotsNodeSwitches;    // each node's, by its id
+    ADIFCardColumn *_spotsCards;                                    // a card a source, rebuilt by rebuildSpotCards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_spotCards;   // the cards, by key
+    NSButton *_spotsAdd;                                            // Add... in the heading
+    NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_spotsPills;  // what each source does, and whether it can now
+    NSButton *_spotsSpotholePrograms, *_spotsSpotholeDx, *_spotsPskSave;
+    NSMutableDictionary<NSString *, ADIFNodeForm *> *_spotsNodeForms;  // each node card's form, by node id
+    NSMutableDictionary<NSString *, NSButton *> *_spotsNodePost;       // each node card's "may post" box
+    NSPopUpButton *_spotsClubsotaWhich;
+    NSWindow *_spotsAddSheet;                                       // Add Spot Source
+    ADIFNodeForm *_spotsAddForm;
+    NSButton *_spotsAddPost;
+    NSView *_spotsAddChooser, *_spotsAddFormView;
+    NSTextField *_spotsAddProblem;
+    NSTextField *_spotsEmail, *_spotsStatus;
+    NSPopUpButton *_spotsPskQuery;
+    NSTextField *_spotsPskArea;
+    NSTextField *_spotsPskCall;
+    id _spotsObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *spotsGroup = [self spotsSection];
+    [self registerGroup:spotsGroup];
+    return @[ spotsGroup ];
+}
 
 - (NSStackView *)spotsSection {
     // What spotting is, for someone new to it; the i says more. From DXSpider's user manual (v1.51) and its RBN page
@@ -173,7 +204,7 @@ using namespace settingsinternal;
     _spotsNodePost = [NSMutableDictionary dictionary];
     _spotCards = [NSMutableDictionary dictionary];
     _spotsCards = reorderableList(@"settings.spots.cards");
-    __weak ADIFSettingsPanel *panel = self;
+    __weak ADIFSpotSourcesPage *panel = self;
     _spotsCards.onOrderChanged = ^{ [panel refreshSpotPostingPills]; };  // Used for spotting follows a card being dragged
     _spotsCards.onDropped = ^(ADIFCard *) { [panel spotCardsReordered]; };
     _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
@@ -415,7 +446,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 
 - (void)spotsAccount:(NSButton *)sender {
     NSString *prefix = @"settings.spots.account.";
-    if ([sender.identifier hasPrefix:prefix]) [self showIntegration:[sender.identifier substringFromIndex:prefix.length]];
+    if ([sender.identifier hasPrefix:prefix]) [self.settings.accounts showIntegration:[sender.identifier substringFromIndex:prefix.length]];
 }
 
 - (void)fillSpots {
@@ -611,7 +642,7 @@ static std::string nodeIdOf(NSButton *b) {
     choices.alignment = NSLayoutAttributeLeading;
     choices.spacing = 8;
     choices.identifier = @"settings.spots.add.list";
-    __weak ADIFSettingsPanel *weakSelf = self;
+    __weak ADIFSpotSourcesPage *weakSelf = self;
     auto choice = ^(NSString *ident, NSString *symbol, NSString *name, NSString *line, void (^press)(void)) {
         ADIFChoiceCard *card = [[ADIFChoiceCard alloc] initWithFrame:NSZeroRect];
         card.translatesAutoresizingMaskIntoConstraints = NO;
@@ -650,7 +681,7 @@ static std::string nodeIdOf(NSButton *b) {
                T(@"Park activation spots from clubsota.app, an independent club awards programme; no token needed. Its account (Accounts) "
                  @"adds spotting yourself."),
                ^{
-                   ADIFSettingsPanel *me = weakSelf;
+                   ADIFSpotSourcesPage *me = weakSelf;
                    spotfeeds::Config c = spotfeeds::config();
                    c.clubsotaAdded = true;
                    c.clubsota = true;
@@ -716,7 +747,7 @@ static std::string nodeIdOf(NSButton *b) {
         [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-22],
         [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18]
     ]];
-    if (!ui::sheet(sheet, self.view.window, ^(NSModalResponse) { [weakSelf spotSheetEnded]; })) {
+    if (!ui::sheet(sheet, self.settings.view.window, ^(NSModalResponse) { [weakSelf spotSheetEnded]; })) {
         [sheet center];
         [sheet makeKeyAndOrderFront:nil];
     }
@@ -768,6 +799,37 @@ static std::string nodeIdOf(NSButton *b) {
 - (void)spotSheetEnded {
     _spotsAddSheet = nil;
     _spotsAddForm = nil;
+}
+
+- (void)accountsChanged {
+    if (_spotsCards) [self fillSpots];  // ClubsOTA's and HRDLog.net's spot cards follow their accounts
+}
+
+// A setting search found here: a source's setting opens its card.
+- (void)revealMatch:(NSView *)match {
+    for (NSString *key in _spotCards)
+        if (match && [match isDescendantOf:_spotCards[key]]) [_spotCards[key] setExpanded:YES];
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    NSMutableArray *sources = [NSMutableArray array];
+    {
+        spotfeeds::Config sc = spotfeeds::config();
+        if (sc.spothole) [sources addObject:@"Spothole"];
+        if (sc.psk) [sources addObject:@"PSKReporter"];
+        size_t nodes = (size_t)std::count_if(sc.clusters.begin(), sc.clusters.end(), [](const spotfeeds::ClusterNode &n) { return n.on; });
+        if (nodes == 1) [sources addObject:T(@"DX cluster")];
+        else if (nodes > 1) [sources addObject:TP(@"{n} DX cluster", @"{n} DX clusters", (long long)nodes)];
+        if (sc.clubsota) [sources addObject:@"ClubsOTA"];
+        if (sc.hrdlog) [sources addObject:@"HRDLog.net"];
+    }
+    // Two by name; more as a count, so the heading keeps room for its title and Add.
+    say(@"settings.spots", !sources.count       ? T(@"none")
+                           : sources.count <= 2 ? [sources componentsJoinedByString:@", "]
+                                                : TP(@"{n} source on", @"{n} sources on", (long long)sources.count));
+    [self markGroup:@"settings.spots" positive:sources.count > 0];
 }
 
 @end

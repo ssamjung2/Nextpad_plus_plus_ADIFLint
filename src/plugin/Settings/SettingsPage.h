@@ -5,14 +5,18 @@
 
 #include <vector>
 
-@class ADIFSettingsPanel;
+@class ADIFSettingsWindow;
 
 // A page of Settings: its view is its sections, top to bottom, with a rule between them. Its groups (sectionGroup's) are its
 // own, by identifier, and each group's heading says what is set in it. Settings holds the pages, the sidebar, search and the
 // window.
 @interface ADIFSettingsPage : NSViewController
-@property(nonatomic, weak, readonly) ADIFSettingsPanel *settings;
-- (instancetype)initWithSettings:(ADIFSettingsPanel *)settings;
+@property(nonatomic, weak, readonly) ADIFSettingsWindow *settings;
+- (instancetype)initWithSettings:(ADIFSettingsWindow *)settings NS_DESIGNATED_INITIALIZER;
+// Made only with its Settings: a page made another way would have no groups to register its sections in.
+- (instancetype)initWithNibName:(NSNibName)nibNameOrNil bundle:(NSBundle *)nibBundleOrNil NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
 - (NSArray<NSView *> *)sections;  // made once, when its view is: each page's own
 // Its groups: registered as its sections are made.
 - (void)registerGroup:(NSStackView *)group;
@@ -23,12 +27,18 @@
 - (void)summarizeGroups;            // what its groups' headings say, at a glance (Settings' summarize asks each page)
 - (void)revealMatch:(NSView *)match;  // a setting search found on this page, shown: nothing more by default
 - (NSSwitch *)toggleWithAction:(SEL)action;
+// A section in a panel of its own (Spot Sources, Your Station: SectionPanels.mm): its controls move
+// out, in a view of their own (nil: no such section), and its place here says where they are,
+// with a button (showSectionPanel:) to show them; back here when the panel closes. `offerPanel`
+// puts a button on the section's header that opens its panel.
+- (NSView *)takeSection:(NSString *)ident;
+- (void)returnSection:(NSString *)ident;
+- (void)offerPanel:(NSString *)ident tip:(NSString *)tip;
+- (void)showSectionPanel:(NSString *)ident;  // the panel that is this section (the panel table's), shown
 // Settings', passed on, so that the pages' code reads as it did.
 - (void)summarize;
 - (void)selectCategory:(NSString *)key;
 - (void)openGroup:(NSString *)ident;
-- (void)showIntegration:(NSString *)integration;
-- (void)showProfile:(NSString *)name facts:(BOOL)facts;
 @end
 
 namespace settingspage {
@@ -39,7 +49,7 @@ struct Entry {
     NSString *title;   // English, N(): the sidebar's and the heading's
     NSString *about;   // English, N(): the line under the heading; search matches it
     NSString *symbol;  // its SF Symbol: 17 pt in the sidebar, 30 pt in the heading
-    Class page;        // its ADIF…Page, made with initWithSettings:; Nil for a page that is still Settings' own sections
+    Class page;        // its ADIF…Page, made with initWithSettings:
 };
 const std::vector<Entry> &all();  // in the sidebar's order (PageTable.mm)
 
