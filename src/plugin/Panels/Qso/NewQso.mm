@@ -55,7 +55,7 @@ static bool isBlank(std::string_view text) {
     return true;
 }
 
-bool qsoVisible() { return gNewQso.qso && gNewQso.qso.window.visible; }
+bool qsoVisible() { return gNewQso.qso && gNewQso.qso.shown; }
 
 
 struct QsoCheck {
@@ -698,7 +698,7 @@ void cmdNewQso() {
 
 void toggleNewQso() {
     if (!qsoVisible()) return cmdNewQso();
-    [gNewQso.qso.window performClose:nil];  // docked: its frame closes
+    [gNewQso.qso hide];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 

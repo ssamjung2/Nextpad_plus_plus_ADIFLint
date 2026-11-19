@@ -17,6 +17,7 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include "tqsl_fixture.h"
 #include "adif_layout.h"
 
@@ -361,9 +362,12 @@ static NSTextField *summaryLabel(NSView *v) {  // the wrapping label under the g
     return nil;
 }
 
-// The New QSO window's control for a field.
+static NSView *panelView(NSWindow *w);
+static bool panelShown(NSWindow *w);
+
+// The New QSO window's control for a field (its view asked of the panel: docked under containment its window has none).
 static NSTextField *qsoControl(NSWindow *w, NSString *name) {
-    NSGridView *grid = findGrid(w.contentView);
+    NSGridView *grid = findGrid(panelView(w));
     for (NSInteger r = 0; r < grid.numberOfRows; ++r) {
         NSTextField *label = (NSTextField *)[grid cellAtColumnIndex:0 rowIndex:r].contentView;
         if ([label.stringValue isEqualToString:name]) return (NSTextField *)[grid cellAtColumnIndex:1 rowIndex:r].contentView;
@@ -381,13 +385,10 @@ static void collect(NSView *v, Class cls, NSMutableArray *out);
 
 static NSView *viewWithIdentifier(NSView *v, NSString *ident);
 
-static NSView *panelView(NSWindow *w);
-static bool panelShown(NSWindow *w);
-
 // The New QSO "Look up:" row (label and popup) and the line under it.
 static NSStackView *lookupRow(NSWindow *w) {
     NSMutableArray *stacks = [NSMutableArray array];
-    collect(w.contentView, NSStackView.class, stacks);
+    collect(panelView(w), NSStackView.class, stacks);
     for (NSStackView *s in stacks) {
         NSArray *v = s.arrangedSubviews;
         if (v.count >= 2 && [v[0] isKindOfClass:NSTextField.class] && [((NSTextField *)v[0]).stringValue isEqualToString:@"Look up:"])
@@ -523,6 +524,25 @@ static void captureTimers(bool on) {
     if (on) gTimersMade = [NSMutableArray array];
     method_exchangeImplementations(class_getClassMethod(NSTimer.class, @selector(timerWithTimeInterval:repeats:block:)),
                                    class_getClassMethod(NSTimer.class, @selector(harness_timerWithTimeInterval:repeats:block:)));
+}
+
+// The window the plugin is told is key while keyWindowIs gives one (the harness's application is never active, so it has none): a
+// check of the field being typed in, which the console finds in the key window.
+static NSWindow *gKeyWindow;
+@interface NSApplication (HarnessKey)
+@end
+@implementation NSApplication (HarnessKey)
+- (NSWindow *)harness_keyWindow {
+    return gKeyWindow ?: [self harness_keyWindow];  // NSApplication's own: the two are exchanged
+}
+@end
+static void keyWindowIs(NSWindow *w) {
+    static bool exchanged = false;
+    gKeyWindow = w;
+    if ((w != nil) == exchanged) return;
+    exchanged = w != nil;
+    method_exchangeImplementations(class_getInstanceMethod(NSApplication.class, @selector(keyWindow)),
+                                   class_getInstanceMethod(NSApplication.class, @selector(harness_keyWindow)));
 }
 
 // The popup offering `item` (a window can have several).
@@ -833,9 +853,9 @@ static int overlaps(NSView *root) {
     return n;
 }
 
-static std::vector<std::string> qsoRowNames(NSWindow *w) {
+static std::vector<std::string> qsoRowNames(NSWindow *w) {  // New QSO's, asked of the panel (qsoControl)
     std::vector<std::string> out;
-    NSGridView *grid = findGrid(w.contentView);
+    NSGridView *grid = findGrid(panelView(w));
     for (NSInteger r = 0; r < grid.numberOfRows; ++r)
         out.push_back(((NSTextField *)[grid cellAtColumnIndex:0 rowIndex:r].contentView).stringValue.UTF8String);
     return out;
@@ -1077,8 +1097,8 @@ int main(int argc, char **argv) {
 
         // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
         // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
-        // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot Configuration and Your
-        // Station, on their own and in the Operating Console. No other checks run.
+        // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot Configuration, Your Station
+        // and New QSO, on their own and in the Operating Console. No other checks run.
         // With ADIFLINT_CONTAINMENT=0 as well, the same checks show today's answers.
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) {
             H.doc = demoLog();
@@ -1974,6 +1994,414 @@ int main(int argc, char **argv) {
             };
             sectionMoves(spotsSection, stationSection);
             sectionMoves(stationSection, spotsSection);
+
+            // New QSO (wave 5): its content a view of its own (Panels/Qso/QsoPanel.mm) in a plain view controller; without containment, its
+            // window's content view. Shown, hidden and asked through its host; what it gives the keyboard to (a field at open and after each
+            // QSO, a note appended to a field, the field being edited committed before logging) goes to the window its content is in, docked
+            // the console's; its clock (the current time in QSO_DATE and TIME_ON, a timer of a second) ticks while it shows and stops when
+            // the console closes it, as when its own window closes (the console tells it so: ADIFPanelClosedInConsoleNotification). The checks
+            // hold without containment too, but for the caret after a note appended while it is docked (G2: the window answering for its frame
+            // gives its own field editor, not the console's, so the note and all before it are left selected).
+            NSMenuItem *qsoItem = panelItem(@"org.nextpad.adiflint.panels.newqso");
+            auto qsoPanel = []() -> id { return qsoWindow().delegate; };  // its ADIFQsoPanel: its window's delegate
+            auto qsoTimer = [&]() -> NSTimer * {  // its clock's timer while it has one, as it was made (captured: ui::every's, in the common modes)
+                NSTimer *t = [qsoPanel() valueForKey:@"timer"];
+                return t && [gTimersMade containsObject:t] ? t : nil;
+            };
+            auto ticks = [&](NSTimer *t) {  // TIME_ON written over, the timer fired as the run loop would: the time of day back in it
+                NSTextField *on = qsoControl(qsoWindow(), @"TIME_ON");
+                on.stringValue = @"000000";
+                [t fire];
+                return on && on.stringValue.length >= 4 && ![on.stringValue isEqualToString:@"000000"];
+            };
+            auto kept = [&](NSTimer *t) { return t && t.valid && qsoTimer() == t && ticks(t); };  // its clock still that timer, ticking
+            auto stopped = [&](NSTimer *t) { return t && !t.valid && ![qsoPanel() valueForKey:@"timer"] && !ticks(t); };  // and none since
+            auto fieldOf = [](NSResponder *r) -> std::string {  // the New QSO field a first responder (or its field editor) is, by its row
+                id d = [r isKindOfClass:NSTextView.class] && ((NSTextView *)r).isFieldEditor ? (id)((NSTextView *)r).delegate : (id)r;
+                NSWindow *qw = qsoWindow();
+                for (const std::string &name : qsoRowNames(qw))
+                    if (qsoControl(qw, @(name.c_str())) == d) return name;
+                return r ? std::string("(") + NSStringFromClass(r.class).UTF8String + ")" : std::string("(none)");
+            };
+            auto keyIn = [](NSWindow *in, NSString *k, unsigned short code) {  // a key typed in a window, to its first responder
+                [in sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:in.windowNumber
+                                                context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:code]];
+            };
+            // A contact typed in the docked New QSO and logged with its Log QSO button, or Return: its call typed (a key through the console's
+            // window, the rest into its field editor), then a field typed into and left uncommitted (its field editor still has it). Each
+            // value typed is in the record logged; the field's edit ended (it was committed) before the record was written; the call field
+            // has the keyboard again, in the console's window, and the field typed into is cleared for the next contact. The log put back.
+            auto logContact = [&](NSString *call, NSString *field, NSString *typed, bool withReturn) -> std::string {
+                NSWindow *qw = qsoWindow();
+                NSView *panel = panelView(qw);
+                NSTextField *callField = qsoControl(qw, @"CALL"), *f = qsoControl(qw, field);
+                if (!callField || !f || panel.window != console) return "not docked";
+                const std::string was = H.doc;
+                [console makeFirstResponder:callField];
+                keyIn(console, [call substringToIndex:1], 40);
+                NSTextView *editor = (NSTextView *)console.firstResponder;
+                if (![editor isKindOfClass:NSTextView.class] || editor.delegate != (id)callField) return "the call not typed (" + fieldOf(editor) + ")";
+                [editor insertText:[call substringFromIndex:1] replacementRange:NSMakeRange(NSNotFound, 0)];
+                [console makeFirstResponder:f];
+                editor = (NSTextView *)console.firstResponder;
+                if (![editor isKindOfClass:NSTextView.class] || editor.delegate != (id)f) return "the field not typed in (" + fieldOf(editor) + ")";
+                [editor selectAll:nil];
+                [editor insertText:typed replacementRange:NSMakeRange(NSNotFound, 0)];
+                __block bool ended = false, endedFirst = false;
+                id watch = [NSNotificationCenter.defaultCenter addObserverForName:NSControlTextDidEndEditingNotification object:f queue:nil
+                                                                     usingBlock:^(NSNotification *) {
+                                                                         if (!ended) endedFirst = H.doc == was;  // the record not yet written
+                                                                         ended = true;
+                                                                     }];
+                if (withReturn)
+                    [console performKeyEquivalent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                               windowNumber:console.windowNumber context:nil characters:@"\r"
+                                                charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36]];
+                else
+                    [findButton(panel, @"Log QSO") performClick:nil];
+                pump(0.3);
+                [NSNotificationCenter.defaultCenter removeObserver:watch];
+                const std::string tag = "<CALL:" + std::to_string(call.length) + ">" + call.UTF8String + " ";
+                const std::string value = "<" + std::string(field.UTF8String) + ":" + std::to_string(typed.length) + ">" + typed.UTF8String + " ";
+                size_t at = was.find(tag) == std::string::npos ? H.doc.find(tag) : std::string::npos;
+                std::string record = at == std::string::npos ? std::string() : H.doc.substr(at, H.doc.find("<EOR>", at) - at);
+                NSResponder *fr = console.firstResponder;
+                bool callKeys = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)callField && callField.window == console;
+                bool cleared = !f.currentEditor && ![f.stringValue isEqualToString:typed];
+                H.doc = was;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
+                pump(0.3);
+                [console makeFirstResponder:nil];
+                std::string out = record.find(value) != std::string::npos ? "logged" : "not logged (" + record + ")";
+                if (!endedFirst) out += ended ? ", committed only after it was written" : ", never committed";
+                if (!callKeys) out += ", the keyboard on " + fieldOf(fr) + ", not the call";
+                if (!cleared) out += ", the field not cleared";
+                return out;
+            };
+            NSTimer *qsoDockedTimer = nil;  // its clock's timer while it was docked, in the shared checks
+            auto qsoDocked = [&](NSView *panel) {
+                NSWindow *qw = qsoWindow();
+                // Its clock: the current time, ticking while it is docked.
+                qsoDockedTimer = qsoTimer();
+                bool ticking = qsoDockedTimer.valid && ticks(qsoDockedTimer);
+                CHECK(ticking, "Containment: QSO docked: its clock ticks (%s)", qsoDockedTimer ? "its timer fired" : "no timer");
+
+                // Logging, with its button and with Return.
+                std::string button = logContact(@"K9LOG", @"RST_SENT", @"559", false), ret = logContact(@"K9RET", @"RST_SENT", @"449", true);
+                CHECK(button == "logged" && ret == "logged",
+                      "Containment: QSO docked: a call and a field typed (the field not committed), Log QSO: every value typed in the QSO logged, "
+                      "the field committed first, the call field the console's first responder again (%s); the same with Return (%s)",
+                      button.c_str(), ret.c_str());
+
+                // A note appended to a field (appendText:toField:, which Operating Aids' Note calls): the field the console's first responder,
+                // the caret after the note, to finish it.
+                NSTextField *grid = qsoControl(qw, @"GRIDSQUARE");
+                grid.stringValue = @"EN52";
+                ((void (*)(id, SEL, const std::string &, const std::string &))objc_msgSend)(qsoPanel(), NSSelectorFromString(@"appendText:toField:"),
+                                                                                          std::string("a note"), std::string("GRIDSQUARE"));
+                NSResponder *fr = console.firstResponder;
+                NSTextView *editor = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)grid ? (NSTextView *)fr : nil;
+                NSRange caret = editor ? editor.selectedRange : NSMakeRange(NSNotFound, 0);
+                CHECK(editor && grid.window == console && [editor.string isEqualToString:@"EN52; a note"] && caret.location == editor.string.length &&
+                          caret.length == 0,
+                      "Containment: QSO docked: a note appended to a field: the field the console's first responder (%s), the caret after the note "
+                      "(\"%s\", %s)",
+                      fieldOf(fr).c_str(), editor ? editor.string.UTF8String : "", NSStringFromRange(caret).UTF8String);
+                [console makeFirstResponder:nil];
+                grid.stringValue = @"";
+
+                // Tab: from the call field, each field under it that takes typing, in turn, in the console's window (it works its key view
+                // loop out again, as New QSO's own window does).
+                std::vector<std::string> want, got;
+                bool from = false;
+                for (const std::string &name : qsoRowNames(qw)) {
+                    from |= name == "CALL";
+                    if (from && qsoControl(qw, @(name.c_str())).enabled) want.push_back(name);
+                }
+                [console makeFirstResponder:qsoControl(qw, @"CALL")];
+                got.push_back(fieldOf(console.firstResponder));
+                for (size_t k = 1; k < want.size(); ++k) {
+                    keyIn(console, @"\t", 48);
+                    got.push_back(fieldOf(console.firstResponder));
+                }
+                std::string said;
+                for (const std::string &g : got) said += (said.empty() ? "" : " > ") + g;
+                CHECK(want.size() > 3 && got == want && qsoControl(qw, @"CALL").window == console,
+                      "Containment: QSO docked: Tab moves through its fields in order, in the console's window (%s)", said.c_str());
+                [console makeFirstResponder:nil];
+            };
+            auto qsoHidden = [&](NSView *panel) {  // its frame closed: its clock stopped, none started since, and not ticking
+                bool stopped = qsoDockedTimer && !qsoDockedTimer.valid && ![qsoPanel() valueForKey:@"timer"];
+                CHECK(stopped && !ticks(qsoDockedTimer), "Containment: QSO, its frame closed: its clock stopped (%s)",
+                      ![qsoPanel() valueForKey:@"timer"] ? "no timer" : "a timer still running");
+            };
+            captureTimers(true);  // its clock's timers, as they are made (it first opens on its own)
+            containedChecks({"QSO", @"org.nextpad.adiflint.panels.newqso", [] { return qsoWindow(); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"newqso.note").superview; }, NSViewController.class, {420, 300},
+                             true, qsoDocked, qsoHidden, "QSO", false});
+
+            // New QSO's clock through every way the console moves or closes it (wave 4's): kept, and ticking, while New QSO moves (a tab in
+            // another frame, behind that tab and in front again, a frame of its own) and started again each time it is shown (from its own
+            // window into the console, or into its frame again); stopped each time the console closes it (the console closed, with it behind a
+            // tab too and with it in its frame; another layout without it, here one of your own; Hide from the Panels menu; its frame's Close;
+            // its frame's menu, another panel chosen there), as when its own window closes.
+            {
+                auto title = [&]() { return titleOf(qsoItem); };
+                auto qsoView = [&]() { return panelView(qsoWindow()); };
+                auto tabbedIn = [&]() -> NSView * {  // the frame with New QSO among its tabs
+                    for (NSView *f in frames())
+                        for (NSInteger i = 0; tabs(f) && i < tabs(f).segmentCount; ++i)
+                            if ([[tabs(f) labelForSegment:i] isEqualToString:@"QSO"]) return f;
+                    return nil;
+                };
+                auto chooseTab = [&](NSView *frame, bool qso) {  // its tab in front, or the first other
+                    NSSegmentedControl *t = tabs(frame);
+                    for (NSInteger i = 0; t && i < t.segmentCount; ++i)
+                        if ([[t labelForSegment:i] isEqualToString:@"QSO"] == qso) {
+                            t.selectedSegment = i;
+                            [t sendAction:t.action to:t.target];
+                            break;
+                        }
+                    pump(0.4);
+                };
+                NSMenu *options = layouts.firstObject.menu;
+                auto optionsItem = [&](NSString *ident) -> NSMenuItem * {
+                    [options.delegate menuNeedsUpdate:options];  // as when it opens
+                    for (NSMenuItem *mi in options.itemArray)
+                        if ([mi.identifier isEqualToString:ident]) return mi;
+                    return nil;
+                };
+                auto choose = [](NSMenuItem *mi) {
+                    if (mi) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+                    pump(0.5);
+                };
+
+                toggle(qsoItem);  // on its own
+                NSTimer *t = qsoTimer();
+                CHECK(qsoWindow().visible && title() == "Hide QSO" && kept(t), "Containment: QSO on its own: its clock ticks");
+                run("Start Logging");
+                pump(0.5);
+                t = qsoTimer();
+                CHECK(qsoView().window == console && frameOf(qsoView()) && kept(t),
+                      "Containment: QSO from its own window into the console (Start Logging): its clock started again, ticking");
+                NSView *elsewhere = nil;
+                for (NSView *f in frames())
+                    if (f != frameOf(qsoView()) && !elsewhere) elsewhere = f;
+                act(elsewhere, @"frame.actions.addTab", @"QSO");
+                NSView *shared = frameOf(qsoView());
+                CHECK(shared && tabs(shared).segmentCount >= 2 && kept(t), "Containment: QSO a tab in another frame: its clock kept, ticking");
+                chooseTab(shared, false);
+                CHECK(!qsoView().window && title() == "Hide QSO" && kept(t), "Containment: QSO behind a tab: shown, its clock kept, ticking");
+                chooseTab(shared, true);
+                CHECK(qsoView().window == console && frameOf(qsoView()) == shared && kept(t), "Containment: QSO in front again: its clock kept, ticking");
+                chooseTab(shared, false);
+                bool behind = !qsoView().window && title() == "Hide QSO";
+                [console performClose:nil];
+                pump(0.3);
+                CHECK(behind && !console.visible && title() == "Show QSO" && stopped(t),
+                      "Containment: the console closed with QSO behind a tab: its clock stopped");
+                run("Start Logging");
+                pump(0.5);
+                t = qsoTimer();
+                NSView *tabbed = tabbedIn();
+                bool inPlace = tabbed && !qsoView().window && title() == "Hide QSO" && kept(t);
+                chooseTab(tabbed, true);
+                act(frameOf(qsoView()), @"frame.actions.split", nil);
+                CHECK(inPlace && frameOf(qsoView()) && !tabs(frameOf(qsoView())) && qsoView().window == console && kept(t),
+                      "Containment: Start Logging: QSO in its place behind a tab, its clock ticking; to a frame of its own: kept, ticking");
+
+                // Another layout with it (All-in-One): kept. Its frame's Close there; the console saved without it as a layout of your own
+                // ("No QSO"); Map + Log (it opens in its place), then your layout: it closes.
+                NSMenuItem *allInOne = nil, *mapLog = nil;
+                for (NSMenuItem *mi in layouts) {
+                    if ([mi.title isEqualToString:@"All-in-One"]) allInOne = mi;
+                    if ([mi.title isEqualToString:@"Map + Log"]) mapLog = mi;
+                }
+                choose(allInOne);
+                CHECK(allInOne && qsoView().window == console && frameOf(qsoView()) && kept(t),
+                      "Containment: another layout with QSO in it (All-in-One): its clock kept, ticking");
+                act(frameOf(qsoView()), @"frame.actions.close", nil);
+                CHECK(console.visible && !frameOf(qsoView()) && title() == "Show QSO" && stopped(t), "Containment: QSO's frame's Close: its clock stopped");
+                choose(optionsItem(@"org.nextpad.adiflint.layouts.save"));
+                NSWindow *sheet = console.attachedSheet;
+                NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+                name.stringValue = @"No QSO";
+                [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:name];
+                [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
+                pump(0.3);
+                choose(mapLog);
+                t = qsoTimer();
+                bool reopened = qsoView().window == console && frameOf(qsoView()) && kept(t);
+                NSMenuItem *mine = optionsItem(@"org.nextpad.adiflint.layouts.mine.No QSO");
+                choose(mine);
+                bool closedByLayout = console.visible && !frameOf(qsoView()) && title() == "Show QSO" && stopped(t);
+                NSMenuItem *remove = optionsItem(@"org.nextpad.adiflint.layouts.delete");  // yours deleted again, while it is the one chosen
+                NSInteger gone = [remove.submenu indexOfItemWithTitle:@"No QSO"];
+                if (gone >= 0) [remove.submenu performActionForItemAtIndex:gone];
+                pump(0.2);
+                bool deleted = gone >= 0 && !optionsItem(@"org.nextpad.adiflint.layouts.mine.No QSO");
+                CHECK(sheet && name && mapLog && reopened && mine && closedByLayout && deleted,
+                      "Containment: another layout without QSO (yours, saved with its frame closed): its clock stopped (Map + Log first: %s; your "
+                      "layout %s after)",
+                      reopened ? "in its frame, ticking" : "not reopened", deleted ? "deleted" : "not deleted");
+
+                // Start Logging's layout again; Hide from the Panels menu; shown again in its place.
+                run("Start Logging");
+                pump(0.5);
+                t = qsoTimer();
+                bool opened = frameOf(qsoView()) && kept(t);
+                toggle(qsoItem);
+                CHECK(opened && console.visible && !frameOf(qsoView()) && title() == "Show QSO" && stopped(t),
+                      "Containment: QSO hidden from the Panels menu while docked: its clock stopped");
+                toggle(qsoItem);
+                t = qsoTimer();
+                CHECK(qsoView().window == console && frameOf(qsoView()) && title() == "Hide QSO" && kept(t),
+                      "Containment: QSO shown again from the Panels menu: in its place, its clock ticking");
+
+                // Its frame's menu: Clocks chosen there (not in the console: its frame closed first, when it shows) puts New QSO out; New QSO
+                // chosen back in that frame.
+                if (titleOf(clocksItem) == "Hide Clocks") toggle(clocksItem);
+                NSUInteger place = [frames() indexOfObject:frameOf(qsoView())];
+                NSPopUpButton *menu = contents(frameOf(qsoView()));
+                [menu selectItemWithTitle:@"Clocks"];
+                [menu sendAction:menu.action to:menu.target];
+                pump(0.5);
+                bool out = menu && !frameOf(qsoView()) && titleOf(clocksItem) == "Hide Clocks" && title() == "Show QSO" && stopped(t);
+                NSView *clocksFrame = nil;
+                for (NSView *f in frames())
+                    if ([contents(f).titleOfSelectedItem isEqualToString:@"Clocks"]) clocksFrame = f;
+                NSUInteger clocksAt = [frames() indexOfObject:clocksFrame];
+                menu = contents(clocksFrame);
+                [menu selectItemWithTitle:@"QSO"];
+                [menu sendAction:menu.action to:menu.target];
+                pump(0.5);
+                t = qsoTimer();
+                NSUInteger back = [frames() indexOfObject:frameOf(qsoView())];
+                CHECK(out && clocksFrame && clocksAt == place && back == place && kept(t),
+                      "Containment: QSO's frame's menu, Clocks chosen (not in the console): its clock stopped (%s; Clocks in frame %ld, was QSO's "
+                      "%ld); QSO chosen back in that frame (%ld): ticking again (%s)",
+                      out ? "yes" : "no", (long)clocksAt, (long)place, (long)back, kept(t) ? "yes" : t ? "not ticking" : "no timer");
+
+                // The console closed with it in its frame.
+                [console performClose:nil];
+                pump(0.3);
+                CHECK(!console.visible && title() == "Show QSO" && stopped(t), "Containment: the console closed with QSO in its frame: its clock stopped");
+            }
+
+            // Start Logging opens the console with New QSO docked (Console.mm's openPreset asks whether it opened: its window docked, or with
+            // containment its host). With a document that isn't an ADIF log New QSO won't open, so the console gives up as it opens (abandon):
+            // the Map and the Log Table, shown on their own before and taken into it first, back in their own windows, not shown, neither told
+            // it closed; New QSO, on its own before, as it was, its clock going on.
+            {
+                run("Start Logging");
+                pump(0.5);
+                NSWindow *qw = qsoWindow();
+                CHECK(console.visible && panelView(qw).window == console && frameOf(panelView(qw)) && dockedIn(qw) == console &&
+                          titleOf(qsoItem) == "Hide QSO",
+                      "Containment: Start Logging opens the console, QSO docked in it (%s)", console.visible ? "open" : "given up");
+                [console performClose:nil];
+                pump(0.3);
+                run("Map & Explorer...");
+                run("Log Table...");
+                toggle(qsoItem);
+                NSWindow *mw = windowIdentified(@"map.window"), *tw = windowTitled(@"Log Table");
+                NSTimer *t = qsoTimer();
+                bool before = mw.visible && panelShown(tw) && qw.visible && kept(t) && !console.visible;
+                const std::string wasDoc = H.doc;
+                H.doc = "Notes for tonight: not a log.\n";
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+                __block int told = 0;
+                id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:nil
+                                                                       usingBlock:^(NSNotification *n) { told += n.object == mw || n.object == tw || n.object == qw; }];
+                id closed = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedInConsoleNotification" object:nil queue:nil
+                                                                      usingBlock:^(NSNotification *) { ++told; }];
+                run("Start Logging");
+                pump(0.5);
+                [NSNotificationCenter.defaultCenter removeObserver:closing];
+                [NSNotificationCenter.defaultCenter removeObserver:closed];
+                bool mapBack = mw && !mw.visible && viewWithIdentifier(mw.contentView, @"map.sidebar") && ![mw valueForKey:@"dockHost"];
+                bool tableBack = tw && !tw.visible && !panelShown(tw) && panelView(tw).window == tw && findTable(tw.contentView);
+                bool qsoAsWas = qw.visible && panelView(qw).window == qw && titleOf(qsoItem) == "Hide QSO" && kept(t);
+                CHECK(before && !console.visible && mapBack && tableBack && qsoAsWas && told == 0,
+                      "Containment: Start Logging with a document that isn't a log: the console given up as it opens; the Map and the Log Table back in "
+                      "their own windows, not shown (%s, %s); QSO on its own as it was, its clock going on (%s); none told it closed (%d)",
+                      mapBack ? "the Map" : "not the Map", tableBack ? "the Log Table" : "not the Log Table", qsoAsWas ? "yes" : "no", told);
+                H.doc = wasDoc;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(0.3);
+                toggle(qsoItem);
+            }
+
+            // Fields... while docked: the rows chosen change, and New QSO fits them as without containment: its own window (hidden) to the
+            // frame's width and the rows' height, the view still filling its frame; its frame closed, on its own at that size. The log's
+            // fields again after.
+            {
+                run("Start Logging");
+                pump(0.5);
+                NSWindow *qw = qsoWindow();
+                NSView *qv = panelView(qw);
+                std::vector<std::string> rows = qsoRowNames(qw);
+                [findButton(qv, @"Fields...") performClick:nil];
+                NSWindow *fw = windowTitled(@"New QSO Fields");
+                NSTableView *ft = fw ? findTable(fw.contentView) : nil;
+                NSInteger r = ft ? tableRowNamed(ft, @"RST_RCVD") : -1;
+                if (r >= 0) [ft selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
+                [findButton(fw.contentView, @"Remove") performClick:nil];
+                [findButton(fw.contentView, @"Save") performClick:nil];
+                pump(0.3);
+                std::vector<std::string> fewer = qsoRowNames(qw);
+                NSSize own = [qw contentRectForFrameRect:qw.frame].size, fit = qv.fittingSize;
+                bool fitted = NSWidth(qv.frame) == own.width && fit.height == own.height;
+                bool fills = qv.window == console && frameOf(qv) && NSEqualSizes(qv.frame.size, qv.superview.bounds.size);
+                act(frameOf(qv), @"frame.actions.close", nil);
+                NSSize alone = [qw contentRectForFrameRect:qw.frame].size;
+                CHECK(fw && r >= 0 && fewer.size() + 1 == rows.size() && !contains(fewer, "RST_RCVD") && fitted && fills && qv.window == qw &&
+                          NSEqualSizes(alone, own) && NSEqualSizes(qv.frame.size, own),
+                      "Containment: QSO docked, Fields... (RST_RCVD removed): %zu rows, then %zu; its own window fitted to them (%s, the view %s, fitting "
+                      "%s), the view filling its frame (%s); its frame closed, in its own window at that size (%s)",
+                      rows.size(), fewer.size(), NSStringFromSize(own).UTF8String, NSStringFromRect(qv.frame).UTF8String, NSStringFromSize(fit).UTF8String,
+                      fills ? "yes" : "no", NSStringFromSize(alone).UTF8String);
+                toggle(qsoItem);
+                [findButton(panelView(qw), @"Fields...") performClick:nil];
+                [findButton(fw.contentView, @"Use the Log's Fields") performClick:nil];
+                pump(0.3);
+                CHECK(qsoRowNames(qw) == rows, "Containment: QSO, Fields...: the log's fields again (%zu rows)", qsoRowNames(qw).size());
+                [console performClose:nil];
+                pump(0.3);
+            }
+
+            // A style arranging the panels (the console's arrangeForStyle:, as the Map's style menu calls it, here Contest's layout) while
+            // New QSO's call is typed in: the field keeps the keyboard, in the console's window (Console.mm's typingField finds it in the key
+            // window, the console for this check). Its layout put back after (Restore Previous Layout).
+            {
+                run("Start Logging");
+                pump(0.5);
+                NSWindow *qw = qsoWindow();
+                NSTextField *call = qsoControl(qw, @"CALL");
+                NSView *frameWas = frameOf(panelView(qw));
+                [console makeFirstResponder:call];
+                keyIn(console, @"W", 13);
+                id consoleObject = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"shared"));
+                keyWindowIs(console);
+                ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"arrangeForStyle:"), std::string("contest"));
+                pump(0.5);
+                keyWindowIs(nil);
+                NSResponder *fr = console.firstResponder;
+                bool typing = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)call && [((NSTextView *)fr).string isEqualToString:@"W"];
+                NSView *frameNow = frameOf(panelView(qw));
+                CHECK(call && frameWas && frameNow && frameNow != frameWas && call.window == console && typing,
+                      "Containment: a style arranging the panels while QSO's call is typed in (Contest's layout): its frame rebuilt (%s), the call "
+                      "field keeps the keyboard, in the console's window (%s)",
+                      frameNow != frameWas ? "another" : "the same", fieldOf(fr).c_str());
+                [console makeFirstResponder:nil];
+                call.stringValue = @"";
+                ((void (*)(id, SEL))objc_msgSend)(consoleObject, NSSelectorFromString(@"restoreBeforeStyle"));
+                pump(0.5);
+                [console performClose:nil];
+                pump(0.3);
+            }
+            captureTimers(false);
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
@@ -6079,8 +6507,8 @@ int main(int argc, char **argv) {
             CHECK(!H.opened.empty() && H.opened.back() == file && H.path == file && H.doc.find("<EOH>") != std::string::npos,
                   "the new log created and opened: %s", H.path.c_str());
             NSWindow *qw5 = windowTitled(@"QSO");
-            CHECK(qw5.visible, "New QSO opened on the new log");
-            NSString *note = qw5 ? labelContaining(qw5.contentView, @"activating") : nil;
+            CHECK(panelShown(qw5), "New QSO opened on the new log");
+            NSString *note = qw5 ? labelContaining(panelView(qw5), @"activating") : nil;
             CHECK([note containsString:@"profile Portable, activating US-7929, US-1234"] &&
                       [note containsString:@"MY_POTA_REF US-7929,US-1234"],
                   "New QSO names what it will write: %s", note.UTF8String);
@@ -6115,21 +6543,21 @@ int main(int argc, char **argv) {
                 pump(0.3);
                 snapshot(console, "activation-console-qso-least");
                 // At its least, New QSO's Log QSO is in sight: the frame is the whole height.
-                NSButton *logBtn = findButton(qw5.contentView, @"Log QSO");
+                NSButton *logBtn = findButton(panelView(qw5), @"Log QSO");
                 NSRect vis = logBtn.visibleRect;
                 CHECK(logBtn && vis.size.height >= logBtn.bounds.size.height - 0.5, "the activation layout at its least: Log QSO in sight");
                 [console setFrame:was display:YES];
             }
             // ClubsOTA: yourself at the first park, the other in the comment.
-            NSButton *spotClub = (NSButton *)viewWithIdentifier(qw5.contentView, @"qso.spot.clubsota");
+            NSButton *spotClub = (NSButton *)viewWithIdentifier(panelView(qw5), @"qso.spot.clubsota");
             if (spotClub && spotClub.state != NSControlStateValueOn) [spotClub performClick:nil];
             qsoControl(qw5, @"FREQ").stringValue = @"14.062";
-            [findButton(qw5.contentView, @"Log QSO") performClick:nil];
+            [findButton(panelView(qw5), @"Log QSO") performClick:nil];
             pump(0.3);
             {
                 NSString *fakeLog = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR")) stringByAppendingPathComponent:@"uploads.log"];
                 std::string sent = ([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String;
-                NSTextField *line = (NSTextField *)viewWithIdentifier(qw5.contentView, @"qso.spot.status");
+                NSTextField *line = (NSTextField *)viewWithIdentifier(panelView(qw5), @"qso.spot.status");
                 CHECK(spotClub && !spotClub.hiddenOrHasHiddenAncestor &&
                           sent.find(R"(CLUBSOTA SPOT {"activator_callsign":)") != std::string::npos &&
                           sent.find(R"("park_reference":"US-7929","frequency":"14.062","mode":"CW","comments":"also US-1234"})") != std::string::npos &&
@@ -6141,7 +6569,7 @@ int main(int argc, char **argv) {
                       H.doc.find("<MY_SIG:4>POTA") != std::string::npos && H.doc.find("<STATION_CALLSIGN:4>KW9D") != std::string::npos &&
                       H.doc.find("<MY_GRIDSQUARE:6>EN52wa") != std::string::npos && H.doc.find("<TX_PWR:1>5") != std::string::npos,
                   "the QSO carries the profile and the activation:\n%s", H.doc.c_str());
-            CHECK(labelContaining(qw5.contentView, @"US-7929 today: 1 of 10") != nil, "New QSO shows the activation's progress");
+            CHECK(labelContaining(panelView(qw5), @"US-7929 today: 1 of 10") != nil, "New QSO shows the activation's progress");
 
             // Finish: Check Log and the export open; New QSO stops writing the activation.
             [findButton(aw.contentView, @"Finish...") performClick:nil];
@@ -6164,7 +6592,8 @@ int main(int argc, char **argv) {
             } else {
                 CHECK(false, "Upload to LoTW opens");
             }
-            for (NSString *t in @[ @"Check Log", @"Export Activation Logs", @"Start Activation", @"QSO" ]) [windowTitled(t) orderOut:nil];
+            for (NSString *t in @[ @"Check Log", @"Export Activation Logs", @"Start Activation" ]) [windowTitled(t) orderOut:nil];
+            [findButton(panelView(windowTitled(@"QSO")), @"Close") performClick:nil];  // docked in the activation layout: its frame closed
         }
 
 
@@ -6578,8 +7007,8 @@ int main(int argc, char **argv) {
             pump(0.3);
             run("New QSO...");
             NSWindow *qwc = qsoWindow();
-            CHECK(qwc && findButton(qwc.contentView, @"Contest...") != nil, "New QSO has a Contest button");
-            [findButton(qwc.contentView, @"Contest...") performClick:nil];
+            CHECK(qwc && findButton(panelView(qwc), @"Contest...") != nil, "New QSO has a Contest button");
+            [findButton(panelView(qwc), @"Contest...") performClick:nil];
             NSWindow *cwin = windowTitled(@"Contest");
             CHECK(cwin.visible, "the Contest window opens");
             NSMutableArray *cfields = [NSMutableArray array];
@@ -6610,8 +7039,8 @@ int main(int argc, char **argv) {
                 if (sect) qsoControl(qwc, @"ARRL_SECT").stringValue = sect;
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwc, @"CALL")];
                 pump(0.3);
-                std::string summary = summaryLabel(qwc.contentView).stringValue.UTF8String;
-                [findButton(qwc.contentView, @"Log QSO") performClick:nil];
+                std::string summary = summaryLabel(panelView(qwc)).stringValue.UTF8String;
+                [findButton(panelView(qwc), @"Log QSO") performClick:nil];
                 pump(0.3);
                 return summary;
             };
@@ -6631,7 +7060,7 @@ int main(int argc, char **argv) {
             qsoControl(qwc, @"MODE").stringValue = @"FT8";
             [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwc, @"CALL")];
             pump(0.3);
-            std::string bandRule = summaryLabel(qwc.contentView).stringValue.UTF8String;
+            std::string bandRule = summaryLabel(panelView(qwc)).stringValue.UTF8String;
             CHECK(bandRule.find("not 30m") != std::string::npos, "New QSO warns of a band Field Day doesn't count: %s", bandRule.c_str());
             std::string hl;
             CHECK(noErrors(&hl), "the Field Day log is clean: %s", hl.c_str());
@@ -6641,8 +7070,8 @@ int main(int argc, char **argv) {
                 snapshot(cwin, "contest");
             }
             if (qwc) {
-                [qwc.contentView layoutSubtreeIfNeeded];
-                CHECK(overlaps(qwc.contentView) == 0, "New QSO with contest rows does not overlap (%d)", overlaps(qwc.contentView));
+                [panelView(qwc) layoutSubtreeIfNeeded];
+                CHECK(overlaps(panelView(qwc)) == 0, "New QSO with contest rows does not overlap (%d)", overlaps(panelView(qwc)));
             }
             // Serial numbers count up.
             [findButton(cwin.contentView, @"Stop") performClick:nil];
@@ -6708,13 +7137,13 @@ int main(int argc, char **argv) {
                 qsoControl(qwc, @"CQZ").stringValue = @"14";
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwc, @"CALL")];
                 pump(0.3);
-                std::string thirty = summaryLabel(qwc.contentView).stringValue.UTF8String;
+                std::string thirty = summaryLabel(panelView(qwc)).stringValue.UTF8String;
                 CHECK(thirty.find("doesn't count 30m") != std::string::npos, "CQ WW: 30 m isn't one of its bands: %s", thirty.c_str());
                 [findButton(cwin.contentView, @"Stop") performClick:nil];
                 pump(0.2);
             }
             [cwin orderOut:nil];
-            [qsoWindow() orderOut:nil];
+            [findButton(panelView(qsoWindow()), @"Close") performClick:nil];  // docked in the activation layout left open: its frame closed
         }
 
 
@@ -6804,7 +7233,7 @@ int main(int argc, char **argv) {
             CHECK(recent.find("QSL: LoTW user (last upload 2026-09-30)") != std::string::npos &&
                       old.find("LoTW: last upload 2019-01-02") != std::string::npos && none.find("LoTW") == std::string::npos,
                   "LoTW in the lookup line: %s | %s | %s", recent.c_str(), old.c_str(), none.c_str());
-            [qwl orderOut:nil];
+            [findButton(panelView(qwl), @"Close") performClick:nil];  // docked in the activation layout left open: its frame closed
 
             // The Log Table's LoTW column, from the headings' menu.
             H.doc = "lotw\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <EOR>\n"
@@ -9384,7 +9813,7 @@ int main(int argc, char **argv) {
                       "the spot in New QSO, with no program rows for a plain DX spot");
                 if (qwSpot) {
                     qsoControl(qwSpot, @"CALL").stringValue = @"";
-                    [qwSpot orderOut:nil];
+                    [findButton(panelView(qwSpot), @"Close") performClick:nil];  // docked (the console open): its frame closed
                 }
 
                 // Spots... and Refresh sit in the Markers row; Refresh works while spots show.
@@ -9630,9 +10059,9 @@ int main(int argc, char **argv) {
                         pump(0.2);
                     }
                 NSWindow *qwLog = qsoWindow();
-                NSButton *spotCluster = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.cluster");
-                NSButton *spotPota = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.pota");
-                NSTextField *spotLine = (NSTextField *)viewWithIdentifier(qwLog.contentView, @"qso.spot.status");
+                NSButton *spotCluster = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.cluster");
+                NSButton *spotPota = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.pota");
+                NSTextField *spotLine = (NSTextField *)viewWithIdentifier(panelView(qwLog), @"qso.spot.status");
                 size_t (^dxSent)(void) = ^size_t {  // a block: heard is __block
                     size_t n = 0;
                     for (size_t at = heard.find("\r\ndx 7012.0 DL1ABC"); at != std::string::npos; at = heard.find("\r\ndx 7012.0 DL1ABC", at + 1)) ++n;
@@ -9642,7 +10071,7 @@ int main(int argc, char **argv) {
                     qsoControl(qwLog, @"CALL").stringValue = @"DL1ABC";
                     qsoControl(qwLog, @"FREQ").stringValue = @"7.012";
                     qsoControl(qwLog, @"MODE").stringValue = @"CW";
-                    [findButton(qwLog.contentView, @"Log QSO") performClick:nil];
+                    [findButton(panelView(qwLog), @"Log QSO") performClick:nil];
                     pump(0.3);
                 };
                 pump(0.6);  // the spots' change notice: the cluster is connected
@@ -9654,8 +10083,8 @@ int main(int argc, char **argv) {
                 setBox(spotPota, true);
                 CHECK(spotPota.state == NSControlStateValueOn, "an unavailable spot option can still be selected");
                 setBox(spotPota, false);
-                NSTextField *stationLine = (NSTextField *)viewWithIdentifier(qwLog.contentView, @"qso.station.summary");
-                NSView *stationPopup = viewWithIdentifier(qwLog.contentView, @"qso.station");
+                NSTextField *stationLine = (NSTextField *)viewWithIdentifier(panelView(qwLog), @"qso.station.summary");
+                NSView *stationPopup = viewWithIdentifier(panelView(qwLog), @"qso.station");
                 CHECK([stationLine.stringValue isEqualToString:@"KW9D \u00B7 EN52wa \u00B7 5 W \u00B7 Elecraft T1"] &&
                           NSMinY([stationPopup convertRect:stationPopup.bounds toView:nil]) >
                               NSMinY([qsoControl(qwLog, @"CALL") convertRect:qsoControl(qwLog, @"CALL").bounds toView:nil]),
@@ -9669,7 +10098,7 @@ int main(int argc, char **argv) {
                           [spotLine.stringValue hasPrefix:@"DX cluster: spotted (DX de K9TST:"],
                       "ticked: Log QSO spots DL1ABC on the cluster, the mode as its comment, and says the node's echo (%s)",
                       spotLine.stringValue.UTF8String);
-                CHECK(overlaps(qwLog.contentView) == 0, "New QSO with the spot line does not overlap");
+                CHECK(overlaps(panelView(qwLog)) == 0, "New QSO with the spot line does not overlap");
                 snapshot(qwLog, "new-qso-spotted");
                 logIt();
                 CHECK(dxSent() == 1 && spotCluster.state == NSControlStateValueOn &&
@@ -9678,8 +10107,8 @@ int main(int argc, char **argv) {
                       spotLine.stringValue.UTF8String);
                 setBox(spotCluster, false);
                 // HRDLog.net On Air: the box shows with its account; ticked, the QSO's frequency, mode and rig go there.
-                NSButton *spotHrdlog = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.hrdlog");
-                NSButton *spotOhc = (NSButton *)viewWithIdentifier(qwLog.contentView, @"qso.spot.openhamclock");
+                NSButton *spotHrdlog = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.hrdlog");
+                NSButton *spotOhc = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.openhamclock");
                 NSString *fakeLog = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR")) stringByAppendingPathComponent:@"uploads.log"];
                 auto sentLog = [&] { return std::string(([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String); };
                 CHECK(spotHrdlog && !spotHrdlog.hiddenOrHasHiddenAncestor && spotOhc && !spotOhc.hiddenOrHasHiddenAncestor &&
@@ -9690,13 +10119,13 @@ int main(int argc, char **argv) {
                 qsoControl(qwLog, @"CALL").stringValue = @"DL2XYZ";
                 qsoControl(qwLog, @"FREQ").stringValue = @"7.012";
                 qsoControl(qwLog, @"MODE").stringValue = @"CW";
-                [findButton(qwLog.contentView, @"Log QSO") performClick:nil];
+                [findButton(panelView(qwLog), @"Log QSO") performClick:nil];
                 for (int k = 0; k < 30 && ![spotLine.stringValue containsString:@"On Air: 7012"]; ++k) pump(0.1);
                 CHECK(sentLog().find("HRDLOG ONAIR TEST 7012000 CW") != std::string::npos && [spotLine.stringValue containsString:@"HRDLog.net On Air: 7012"] &&
                           sentLog().find("HRDLOG ONAIR") != std::string::npos && sentLog().find("Code=") == std::string::npos,
                       "On Air: the frequency in Hz and the mode sent, never the upload code in the log (%s)", spotLine.stringValue.UTF8String);
                 setBox(spotHrdlog, false);
-                [qwLog orderOut:nil];
+                [findButton(panelView(qwLog), @"Close") performClick:nil];  // docked (the console open): its frame closed
                 {  // Start Logging restores the Map, Log Table and New QSO frames
                     for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
                         if ([key hasPrefix:@"NSSplitView Subview Frames adif.layout"]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
@@ -9706,7 +10135,7 @@ int main(int argc, char **argv) {
                     NSWindow *mapw0 = mapw;
                     NSWindow *qwL = qsoWindow(), *tw = windowTitled(@"Log Table");
                     NSTableView *tt = tw ? findTable(panelView(tw)) : nil;
-                    CHECK(host && host.visible && qwL.visible && mapw0.visible && panelShown(tw),
+                    CHECK(host && host.visible && panelShown(qwL) && mapw0.visible && panelShown(tw),
                           "Start Logging: Map, Log Table and New QSO share the logging layout");
                     // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
                     pump(0.2);
@@ -9763,7 +10192,7 @@ int main(int argc, char **argv) {
                         NSString *utcSpoken = utcClock.accessibilityLabel;
                         CHECK(show && cw.visible && utcClock && localClock && NSWidth(utcClock.frame) > 100 && [utcSpoken hasPrefix:@"UTC"] &&
                                   [utcSpoken rangeOfString:@"^UTC .*\\d\\d:\\d\\d:\\d\\d$" options:NSRegularExpressionSearch].location != NSNotFound &&
-                                  !viewWithIdentifier(cw.contentView, @"clocks.add") && !viewWithIdentifier(qwL.contentView, @"clock.utc"),
+                                  !viewWithIdentifier(cw.contentView, @"clocks.add") && !viewWithIdentifier(panelView(qwL), @"clock.utc"),
                               "Clocks: UTC and local time, ticking (%s); no Add Clock button; none in New QSO", utcSpoken.UTF8String);
                         auto saved = [&](NSString *key) {
                             NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
@@ -9944,7 +10373,7 @@ int main(int argc, char **argv) {
                         pump(0.2);
                     }
                     if (qwL) {  // within the frame as it is seen, with a long note: the note wraps, nothing widens it
-                        NSView *qc = qwL.contentView;
+                        NSView *qc = panelView(qwL);
                         NSTextField *note = (NSTextField *)viewWithIdentifier(qc, @"newqso.note");
                         NSString *was = note.stringValue;
                         note.stringValue = @"Also written, from the profile Profile 1: MY_STATE IN, MY_RIG QMX, TX_PWR 5 W, MY_ANTENNA EFHW, "
@@ -10073,7 +10502,7 @@ int main(int argc, char **argv) {
                         [host.contentView layoutSubtreeIfNeeded];
                         std::string bad;
                         for (NSString *title : {@"Log QSO", @"Close", @"Fields...", @"Spots...", @"Contest..."}) {
-                            NSButton *btn = findButton(qwL.contentView, title);
+                            NSButton *btn = findButton(panelView(qwL), title);
                             if (btn && (btn.visibleRect.size.width < btn.bounds.size.width - 0.5 || btn.visibleRect.size.height < btn.bounds.size.height - 0.5))
                                 bad += std::string(" ") + title.UTF8String;
                         }
@@ -10091,7 +10520,7 @@ int main(int argc, char **argv) {
                     qsoControl(qwL, @"FREQ").stringValue = @"14.074";
                     qsoControl(qwL, @"MODE").stringValue = @"FT8";
                     if (NSTextField *grid = qsoControl(qwL, @"GRIDSQUARE")) grid.stringValue = @"FN42";
-                    [findButton(qwL.contentView, @"Log QSO") performClick:nil];
+                    [findButton(panelView(qwL), @"Log QSO") performClick:nil];
                     pump(0.5);
                     NSString *chosenCall = @"none";
                     NSString *callColumn = @"";
@@ -10149,7 +10578,7 @@ int main(int argc, char **argv) {
                         CHECK(qf && lf && qf != lf && overBody == NSDragOperationMove && bodyMarked && overHeader == NSDragOperationMove && headerMarked &&
                                   overItself == NSDragOperationNone && dropped && framesOf().size() == before - 1 && tabs && !tabs.hidden &&
                                   tabs.segmentCount == 2 && items.count == 2 && [[tabs labelForSegment:tabs.selectedSegment] isEqualToString:@"Log Table"] &&
-                                  panelShown(tw) && qwL.visible && !frameShowing(qwL) &&
+                                  panelShown(tw) && panelShown(qwL) && !frameShowing(qwL) &&
                                   [saved containsString:@"{\"stack\":[\"newqso\",\"logtable\"],\"front\":1}"],
                               "The Log Table's frame dropped on New QSO's header: one frame, two tabs, the Log Table in front, New QSO behind "
                               "its tab, the layout saved (%zu to %zu frames; %ld tabs)",
@@ -10164,7 +10593,7 @@ int main(int argc, char **argv) {
                             NSView *front = frameShowing(qwL);
                             NSSegmentedControl *after = front ? (NSSegmentedControl *)viewWithIdentifier(front, @"frame.tabs") : nil;
                             CHECK(qsoTab >= 0 && front && !frameShowing(tw) && after && [[after labelForSegment:after.selectedSegment] isEqualToString:@"QSO"] &&
-                                      [findButton(qwL.contentView, @"Log QSO") window] == host && panelShown(tw),
+                                      [findButton(panelView(qwL), @"Log QSO") window] == host && panelShown(tw),
                                   "New QSO's tab: New QSO in front, the Log Table behind its tab and still open");
                         }
                         chooseLayout(0);  // as it was
@@ -10531,7 +10960,7 @@ int main(int argc, char **argv) {
                         for (NSWindow *w in NSApp.windows)
                             if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contestW = w;
                         NSWindow *qwC = qsoWindow();
-                        CHECK(host.visible && [mapw valueForKey:@"dockHost"] == host && dockedIn(tw) == host && [qwC valueForKey:@"dockHost"] == host &&
+                        CHECK(host.visible && [mapw valueForKey:@"dockHost"] == host && dockedIn(tw) == host && dockedIn(qwC) == host &&
                                   !panelShown(windowTitled(@"QSO Details")) && contestW,
                               "Start Contest: the console in the Contest layout (New QSO, the log, the Map), and the Contest window");
                         [contestW performClose:nil];

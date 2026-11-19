@@ -23,7 +23,7 @@ struct ADIFQsoRow {
 
 @interface ADIFQsoPanel : NSObject <NSWindowDelegate, NSTextFieldDelegate, NSComboBoxDelegate>
 
-@property(nonatomic, readonly) NSWindow *window;  // a normal window (docks in the Operating Console)
+@property(nonatomic, readonly) NSWindow *window;  // a normal window (docks in the Operating Console); with containment, its own only
 @property(nonatomic, copy) void (^onChange)(void);  // any value edited
 @property(nonatomic, copy) void (^onLog)(void);     // Log QSO pressed
 @property(nonatomic, copy) void (^onCustomize)(void);  // Fields... pressed
@@ -84,6 +84,9 @@ struct ADIFQsoRow {
 - (void)appendText:(const std::string &)text toField:(const std::string &)name;
 - (void)refreshTime;  // put the current UTC date and time in QSO_DATE/TIME_ON
 - (void)focusField:(const std::string &)name;
+// Shown, hidden and asked through its host with windowing::containment() (Windowing/PanelHost.h), else through its window.
+@property(nonatomic, readonly) BOOL shown;  // its window on screen, or its frame in the console showing
 - (void)show;
+- (void)hide;  // its window closed; in the console, its frame
 
 @end

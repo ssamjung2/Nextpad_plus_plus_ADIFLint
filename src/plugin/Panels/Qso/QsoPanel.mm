@@ -1,5 +1,6 @@
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
+#import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
@@ -27,7 +28,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 @end
 
 @implementation ADIFQsoPanel {
-    NSWindow *_window;
+    NSWindow<ADIFDockable> *_window;
+    ADIFPanelHost *_host;  // with windowing::containment(): its content's host, which shows, hides and asks; else nil
+    NSView *_root;         // its content: its window's content view, or with containment a view of its own that its host shows
     NSTextField *_target, *_summary, *_note;
     NSScrollView *_scroll;
     ADIFFlippedView *_document;
@@ -69,6 +72,13 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _window.contentMinSize = NSMakeSize(420, 260);
     [_window center];
     NSView *root = _window.contentView;
+    if (windowing::containment()) {  // in this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows
+        root = [[NSView alloc] initWithFrame:root.frame];
+        _host = windowing::hostContent(_window, root);
+        __weak ADIFQsoPanel *me = self;  // its frame closed by the console, which its window doesn't post: as its window's closing
+        ui::observe(ADIFPanelClosedInConsoleNotification, _host, self, ^(NSNotification *n) { [me windowWillClose:n]; });
+    }
+    _root = root;
 
     _target = [NSTextField labelWithString:@""];
     _target.textColor = theme::faint();
@@ -345,7 +355,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _scrollHeight.constant = MIN(520.0, 30.0 * rows.size() + 8);
     [self updateTimeEditability];
     // Fit the window to the rows (keeping any width the user gave it).
-    NSView *root = _window.contentView;
+    NSView *root = _root;  // its window's content view; docked, its frame's (the window, hidden, is fitted to it all the same)
     [root layoutSubtreeIfNeeded];
     NSSize fit = root.fittingSize;
     [_window setContentSize:NSMakeSize(MAX(NSWidth(root.frame), fit.width), fit.height)];
@@ -584,8 +594,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSTextField *f = _controls[(NSUInteger)i];
     NSString *now = [f.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     f.stringValue = now.length ? [NSString stringWithFormat:@"%@; %@", now, ADIFString(text)] : ADIFString(text);
-    [_window makeFirstResponder:f];
-    if (NSText *editor = [_window fieldEditor:NO forObject:f]) editor.selectedRange = NSMakeRange(f.stringValue.length, 0);  // the caret after it, to finish
+    [self makeFirstResponder:f];
+    NSWindow *in = _host ? _host.contentWindow : _window;  // with containment, the window its content is in (docked, the console's)
+    if (NSText *editor = [in fieldEditor:NO forObject:f]) editor.selectedRange = NSMakeRange(f.stringValue.length, 0);  // the caret after it, to finish
     if (self.onChange) self.onChange();
 }
 
@@ -640,7 +651,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 }
 
 - (void)tick:(NSTimer *)timer {
-    if (!_window.visible) return;
+    if (!self.shown) return;
     [self refreshTime];
 }
 
@@ -664,22 +675,38 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 
 - (void)focusField:(const std::string &)name {
     NSInteger i = [self indexOf:name];
-    if (i >= 0) [_window makeFirstResponder:_controls[(NSUInteger)i]];
+    if (i >= 0) [self makeFirstResponder:_controls[(NSUInteger)i]];
+}
+
+// The keyboard in its content: with containment through its host, in the window its content is in (docked, the console's); else
+// through its window, which the console answers for while it is docked.
+- (BOOL)makeFirstResponder:(NSResponder *)responder {
+    return _host ? [_host makeFirstResponder:responder] : [_window makeFirstResponder:responder];
+}
+
+- (BOOL)shown {
+    return _host ? _host.shown : _window.visible;
 }
 
 - (void)show {
     [self updateTimeEditability];
-    [_window makeKeyAndOrderFront:nil];
+    if (_host) [_host show];
+    else [_window makeKeyAndOrderFront:nil];
+}
+
+- (void)hide {
+    if (_host) [_host hide];  // in the console: its frame closes
+    else [_window performClose:nil];
 }
 
 - (void)logPressed:(id)sender {
-    [_window makeFirstResponder:nil];  // commit the field being edited
+    [self makeFirstResponder:nil];  // commit the field being edited
     if (self.useCurrentTime) [self refreshTime];
     if (self.onLog) self.onLog();
 }
 
 - (void)closePressed:(id)sender {
-    [_window performClose:nil];
+    [self hide];
 }
 
 - (void)windowWillClose:(NSNotification *)notification {

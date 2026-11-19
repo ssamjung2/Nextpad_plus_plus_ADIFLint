@@ -911,8 +911,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     for (int item = 1; item < kDockCount; ++item) {
         if (!layout::inConsole(_layout, panelOf(item))) continue;
         openItem(item);
-        // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens).
-        if (![self windowOf:item].dockHost && item == kDockNewQso && !allowEmptyQso) {
+        // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens). Docked: its window, or
+        // with containment its host (its window then never docks).
+        if (![self windowOf:item].dockHost && ![_hosts objectForKey:@(item)] && item == kDockNewQso && !allowEmptyQso) {
             ok = NO;
             break;
         }
