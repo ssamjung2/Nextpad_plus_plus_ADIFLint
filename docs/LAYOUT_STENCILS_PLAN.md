@@ -22,6 +22,11 @@ the end. The suite was not run.
 Mockups with each panel's real content at true size are on the canvas **ADIF Lint Layout Stencils** (a
 private claude.ai artifact).
 
+What each panel shows in its slot is in [PANEL_PRESENTATIONS.md](PANEL_PRESENTATIONS.md). It changes
+some sizes used below: the proposed QSO form is shorter (about 450 points for everyday logging and 390
+for an activation, against 510 and 690), and the Interactive Map in a console frame keeps one row of
+bars, which gives the map about 70 points more height. Its last section lists every such change.
+
 ## Purpose
 
 The Operating Console can hold any panel anywhere, so a console is easy to make and hard to make well.
@@ -46,14 +51,14 @@ Measured from the screenshots in `docs/images`, in points.
 
 | Panel | Shape | Working room | When squeezed |
 |---|---|---|---|
-| QSO | A form, one 30-point row per field. Tall and narrow | 440 to 520 wide. High: about 240 + 30 a field: 510 with nine fields, 690 with an activation's fifteen | The lower fields and Log QSO scroll out of sight |
+| QSO | A form, one 30-point row per field. Tall and narrow | 440 to 520 wide. High: about 240 + 30 a field: 510 with nine fields, 690 with an activation's fifteen | The lower fields scroll out of sight (the buttons stay in view) |
 | QSO Details | A block of text | 340 to 420 wide, about 260 high | Its last section scrolls |
 | Static Map | A picture, 4 : 3 | 380 × 285 | Shrinks evenly; fine to 240 × 200 |
 | Operating Aids | A list of text with Copy buttons | 360 wide. 100 to 220 high for cues; 400 or more for a ragchew's scripts | One script shows at 160 |
 | Clocks | A row of tiles | 100 high for one row of two | Tiles wrap |
 | Log Table | A table. Wide | About 145 of filter, instructions and buttons, a 22 heading, 20 a row. 600 wide shows seven columns, 760 the usual nine | A 240-high frame shows three rows |
 | Activations & Spots | A table. Wide | About 170 of filters, description and buttons, then 20 a row. Ten columns need about 900; 600 shows six | A 220-high frame shows one or two rows |
-| Sync Activity | Set-up, then a table | About 230 of ports and watched files before the first row; 880 wide | The table is off the bottom |
+| Sync Activity | Option rows, then a table | About 200 of option rows, headline and status before the first row; about 830 wide | The table is off the bottom |
 | Interactive Map | A whole application | Header and toolbars 150 to 210 (they wrap below about 1,400 wide), footer 24, a 320 sidebar, its own list and selected panes. About 900 × 600 with the sidebar hidden | At its least size, 720 × 460, about 250 points of map remain |
 
 Three conclusions:
@@ -168,7 +173,7 @@ QSO Details at the bottom right. What changed from the first proposal's Quad is 
 
 | Frame | First proposal | Now |
 |---|---|---|
-| QSO | 529 × 395, for a form that needs 510 | 480 × 510: every field and Log QSO in sight |
+| QSO | 529 × 395, for a form that needs 510 | 480 × 510: every field in sight |
 | QSO Details | 529 × 244 | 480 × 281 |
 | Interactive Map | 940 × 496 | 989 × 576 (map area about 989 × 446) |
 | Log Table | 940 × 295 with its controls: about six rows | 989 × 215, rows only: nine rows |
@@ -231,9 +236,9 @@ stencil; where the Map does not fit its slot (rule 4) the slot shows its table w
 | Need | Stencil | Flexible | Strip | Context | Entry and under it |
 |---|---|---|---|---|---|
 | Everyday logging (`logging`) | A | Interactive Map | Log Table | — | QSO; QSO Details |
-| DX chasing (`chasing`) | A on a laptop; B when large | Interactive Map, with its ranked list and selected pane | Spots, when large | When large: QSO Details, Static Map, Operating Aids, Clocks | QSO; Static Map on a laptop, a short Log Table when large |
+| DX chasing (`chasing`) | A on a laptop; B when large | Interactive Map, with its own ranked list | — (Activations & Spots lists activators, not DX spots) | When large: QSO Details, Static Map, Operating Aids, Clocks | QSO; QSO Details on a laptop, with the Static Map a tab beside it; a short Log Table when large |
 | Social (`social`) | B | Log Table on a laptop; the Map when large | — | QSO Details, a tall Operating Aids, Clocks | QSO; Static Map |
-| Contest (`contest`) | A, flipped | Log Table, the Map a tab behind it | Spots | — | QSO; Operating Aids (the contest cues) |
+| Contest (`contest`) | A, flipped | Log Table, the Map a tab behind it | — until DX spots are a source in Activations & Spots | — | QSO; Operating Aids (the contest cues) |
 | Activation, connected (`activation`, `portable`) | B, flipped | Log Table over Spots | — | QSO Details, Static Map, Operating Aids | QSO; Clocks |
 | Activation, off-grid | B, flipped | Log Table | — | QSO Details, Static Map, Operating Aids | QSO; Clocks |
 | Log care | A | Log Table | Sync Activity | — | Closed until QSO is opened |
@@ -243,14 +248,17 @@ Notes:
 
 - **DX chasing** changes stencil with the window, which a layout otherwise does not do. The simpler
   alternative is two layouts (decision L11).
+- **What is selected on the Map shows in QSO Details** (decided 2026-11-18), so every layout with the
+  Interactive Map keeps QSO Details in view, and the Map has no selected pane of its own.
 - **Contest:** the styles plan asks for a compact map. The Interactive Map cannot be compact, so it
   is a tab, or a window of its own on a second display.
 - **Activation, off-grid** offers itself first in Start Activation when Offline Mode is on. It reads
   that setting and never changes it.
 - **Log care:** Check Log is a task window and the Record panel docks in Nextpad++, so neither can sit
-  in a slot (decision L6).
-- **Digital modes beside WSJT-X** would be stencil C with Sync Activity over the Log Table. It is held
-  back until Sync Activity can fold its set-up away.
+  in a slot. PANEL_PRESENTATIONS.md proposes marking the rows with problems in the Log Table itself (its
+  Check view), which may answer decision L6.
+- **Digital modes beside WSJT-X** would be stencil C with Sync Activity over the Log Table. It waits for
+  Sync Activity folding its set-up away, which PANEL_PRESENTATIONS.md now designs.
 
 ## What the stencils depend on
 
@@ -260,7 +268,7 @@ Notes:
 | Each panel's ideal size, and the QSO form's height for its current fields | Rules 1 and 2 | `panels::Spec` has `least` only; the architecture's target `PanelSpec` already lists "least and ideal" |
 | A working size for the Map, apart from its least size | Rule 4 | `least` 720 × 460, `leastWithList` 720 × 600 |
 | Panel buttons on the console's own bar | A layout without the Interactive Map has no panel buttons today, and the Map saves a toolbar row | The Map's toolbar; the windowing document's decision 7 (`NSToolbar`) |
-| Sync Activity with its set-up folded away once listening | The digital-modes layout | Not planned |
+| Sync Activity with its set-up folded away once listening | The digital-modes layout | BACKLOG.md, Sync Activity Panel (added 2026-11-18) |
 | The Map's toolbars hidden in Focus Map | More map in a console frame | BACKLOG.md, Interactive Map Panel |
 
 ## Window, frames and toolbar

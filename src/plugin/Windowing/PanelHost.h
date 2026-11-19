@@ -9,7 +9,7 @@ namespace windowing {
 
 // Controller containment in place of a window answering for its frame (docs/WINDOWING_ARCHITECTURE.md G2, decisions 6 and 15):
 // the setting `windowContainment` ("1" is on), or ADIFLINT_CONTAINMENT, which wins (for tests); read once. Off, every panel
-// is the window host it was. On, the pilot panels (Clocks) have a panel host.
+// is the window host it was. On, the panels moved so far (Clocks, Sync Activity, Operating Aids) have a panel host.
 bool containment();
 
 }  // namespace windowing
@@ -39,3 +39,12 @@ typedef NS_ENUM(NSInteger, ADIFPanelPlace) { ADIFPanelPlaceNowhere, ADIFPanelPla
 - (void)movedToConsole;  // out of its own window, which is put away with no content
 - (void)movedToWindow;   // its own window's content again, not shown
 @end
+
+namespace windowing {
+
+// A panel's content put in its own window (windowing::makeHost's): with containment(), as a panel host's content, the host
+// returned; else as the window's content view, as before, and nil. A view is given a plain view controller of its own.
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSViewController *content);
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSView *content);
+
+}  // namespace windowing

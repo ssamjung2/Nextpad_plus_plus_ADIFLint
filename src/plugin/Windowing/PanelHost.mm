@@ -99,3 +99,25 @@ bool containment() {
 }
 
 @end
+
+namespace windowing {
+
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSViewController *content) {
+    if (!containment()) {
+        window.contentView = content.view;
+        return nil;
+    }
+    return [[ADIFPanelHost alloc] initWithContent:content window:window];
+}
+
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSView *content) {
+    if (!containment()) {
+        window.contentView = content;
+        return nil;
+    }
+    NSViewController *panel = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+    panel.view = content;
+    return [[ADIFPanelHost alloc] initWithContent:panel window:window];
+}
+
+}  // namespace windowing

@@ -1021,57 +1021,39 @@ int main(int argc, char **argv) {
         notify(NPPN_READY);
         unsetenv("ADIFLINT_TEST_WELCOME");
 
-        // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the Clocks panel, the pilot of
-        // controller containment (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), on its own and in
-        // the Operating Console. No other checks run. With ADIFLINT_CONTAINMENT=0 as well, the same checks show today's answers.
+        // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
+        // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
+        // Activity and Operating Aids, on their own and in the Operating Console. No other checks run. With ADIFLINT_CONTAINMENT=0
+        // as well, the same checks show today's answers.
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) {
             H.doc = demoLog();
             H.path = std::string(tmp.UTF8String) + "/sample.adi";
             notify(NPPN_BUFFERACTIVATED);
             notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
             pump(0.3);
-            NSMenuItem *clocksItem = nil;
-            std::function<void(NSMenu *)> seekClocks = [&](NSMenu *m) {
-                for (NSMenuItem *mi in m.itemArray) {
-                    if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.clocks"]) clocksItem = mi;
-                    if (mi.submenu) seekClocks(mi.submenu);
-                }
+            auto panelItem = [&](NSString *ident) {  // a panel's item in the Panels menu
+                NSMenuItem *found = nil;
+                std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                    for (NSMenuItem *mi in m.itemArray) {
+                        if ([mi.identifier isEqualToString:ident]) found = mi;
+                        if (mi.submenu) seek(mi.submenu);
+                    }
+                };
+                seek(NSApp.mainMenu);
+                return found;
             };
-            seekClocks(NSApp.mainMenu);
-            auto menuTitle = [&]() -> std::string {  // the Panels menu's item as it opens: Show Clocks or Hide Clocks
-                [clocksItem.menu.delegate menuNeedsUpdate:clocksItem.menu];
-                return clocksItem.title.UTF8String ?: "";
+            auto titleOf = [&](NSMenuItem *mi) -> std::string {  // the Panels menu's item as it opens: Show Clocks or Hide Clocks
+                [mi.menu.delegate menuNeedsUpdate:mi.menu];
+                return mi.title.UTF8String ?: "";
             };
-            auto toggleClocks = [&]() {
-                if (clocksItem) [clocksItem.menu performActionForItemAtIndex:[clocksItem.menu indexOfItem:clocksItem]];
+            auto toggle = [&](NSMenuItem *mi) {
+                if (mi) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
                 pump(0.3);
             };
-            auto leftover = [](NSView *c) {  // the least sizes a frame gave the view (G18): the panel table's, 220 by 100
-                int k = 0;
-                for (NSLayoutConstraint *x in c.constraints)
-                    if (x.firstItem == c && !x.secondItem && x.relation == NSLayoutRelationGreaterThanOrEqual &&
-                        ((x.firstAttribute == NSLayoutAttributeWidth && x.constant == 220) || (x.firstAttribute == NSLayoutAttributeHeight && x.constant == 100)))
-                        ++k;
-                return k;
-            };
-            CHECK(clocksItem && menuTitle() == "Show Clocks", "Containment: the Panels menu offers Show Clocks (%s)", menuTitle().c_str());
-
-            // On its own: its own window, which is visible and has the panel's view controller.
-            toggleClocks();
-            NSWindow *cw = windowIdentified(@"clocks.window");
-            NSView *shelf = cw ? viewWithIdentifier(cw.contentView, @"clocks.shelf") : nil;
-            NSView *panel = shelf.superview;  // the panel's view
-            CHECK(cw && shelf && cw.visible && shelf.window == cw && cw.contentView == panel && menuTitle() == "Hide Clocks",
-                  "Containment: Clocks on its own shows in its own window, which is visible (%s)", menuTitle().c_str());
-            NSViewController *vc = cw.contentViewController;
-            CHECK(vc && vc.view == panel, "Containment: its own window's content is its view controller's view");
-            toggleClocks();
-            CHECK(!cw.visible && menuTitle() == "Show Clocks", "Containment: hidden again from the Panels menu");
-
-            // In the console: split in under a frame from that frame's actions menu.
-            run("Start Logging");
-            pump(0.5);
-            NSWindow *console = windowTitled(@"Operating Console");
+            NSMenuItem *clocksItem = panelItem(@"org.nextpad.adiflint.panels.clocks");
+            auto menuTitle = [&]() { return titleOf(clocksItem); };
+            auto toggleClocks = [&]() { toggle(clocksItem); };
+            NSWindow *console = nil;
             auto frames = [&]() {
                 NSMutableArray<NSView *> *out = [NSMutableArray array];
                 std::function<void(NSView *)> walk = [&](NSView *v) {
@@ -1096,65 +1078,193 @@ int main(int argc, char **argv) {
                 }
                 pump(0.4);
             };
-            CHECK(console.visible && frames().count > 0, "Containment: Start Logging opens the console (%lu frames)", (unsigned long)frames().count);
-            act(frames().firstObject, @"frame.actions.splitDown", @"Clocks");
-            CHECK(shelf.window == console && frameOf(shelf), "Containment: Clocks split in from a frame's actions menu: its view is in the console's window");
-            CHECK(vc && [console.contentViewController.childViewControllers containsObject:vc] && console.contentViewController.view == console.contentView &&
-                      panel.nextResponder == vc && vc.nextResponder == panel.superview,
-                  "Containment: its view controller a child of the console window's, in the responder chain between its view and the frame");
-            CHECK(!cw.visible && !cw.contentView && ![cw valueForKey:@"dockHost"],
-                  "Containment: in the console, Clocks' own window is not visible and has no content of its own (no empty view standing in; %s, %s)",
-                  cw.visible ? "visible" : "not visible", cw.contentView ? NSStringFromClass(cw.contentView.class).UTF8String : "none");
-            CHECK(menuTitle() == "Hide Clocks", "Containment: in the console, the Panels menu says Hide Clocks (%s)", menuTitle().c_str());
-            {  // A control in the docked panel (a field put there for the test) becomes the console's first responder; Escape typed in
-               // it stays in its frame (the console's key routing finds the panel by its view).
-                NSTextField *probe = [NSTextField textFieldWithString:@""];
-                probe.frame = NSMakeRect(0, 0, 60, 22);
-                [panel addSubview:probe];
-                BOOL took = [console makeFirstResponder:probe];
-                NSResponder *fr = console.firstResponder;
-                BOOL isProbe = fr == probe || ([fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)probe);
-                NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
-                                            windowNumber:console.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b"
-                                               isARepeat:NO keyCode:53];
-                BOOL kept = [console performKeyEquivalent:esc];
-                CHECK(took && isProbe && kept, "Containment: a control in the docked Clocks becomes the console's first responder (%s); Escape stays in its frame",
-                      NSStringFromClass(fr.class).UTF8String);
-                [console makeFirstResponder:nil];
-                [probe removeFromSuperview];
-            }
+            auto filtersAbove = [](NSView *v) {  // the views from v up that have a content filter (Night Mode's red one)
+                int k = 0;
+                for (NSView *p = v; p; p = p.superview) k += p.contentFilters.count > 0;
+                return k;
+            };
+            auto dark = [](NSView *v) { return [v.effectiveAppearance.name isEqualToString:NSAppearanceNameDarkAqua]; };
 
-            // Its frame closed: hidden, back in its own window with none of the frame's least sizes; shown again, in its place.
-            NSView *clocksFrame = frameOf(shelf);
-            NSUInteger at = [frames() indexOfObject:clocksFrame], count = frames().count;
-            act(clocksFrame, @"frame.actions.close", nil);
-            CHECK(console.visible && !frameOf(shelf) && shelf.window != console && !cw.visible && menuTitle() == "Show Clocks" && leftover(panel) == 0 &&
-                      frames().count + 1 == count,
-                  "Containment: its frame closed: Clocks hidden, out of the console, no least sizes left (%d)", leftover(panel));
-            CHECK(![console.contentViewController.childViewControllers containsObject:vc] && cw.contentViewController == vc,
-                  "Containment: its view controller no longer the console's child, its own window's content again");
-            toggleClocks();
-            NSUInteger again = [frames() indexOfObject:frameOf(shelf)];
-            CHECK(shelf.window == console && again == at && frames().count == count && !cw.visible && menuTitle() == "Hide Clocks",
-                  "Containment: shown again from the Panels menu, in its place (frame %lu, was %lu)", (unsigned long)again, (unsigned long)at);
+            // Each panel moved into containment, the same checks: on its own, docked, its frame closed, the console closed, and in its
+            // frame from the layout; Night Mode docked and undocked; its own window's frame after it leaves the console.
+            struct Contained {
+                const char *name;                           // as the menus show it
+                NSString *menuItem;                         // its Panels menu item's identifier
+                std::function<NSWindow *()> window;         // its own window
+                std::function<NSView *(NSWindow *)> view;   // its view controller's view, found in its own window
+                Class controller;                           // its view controller's class (exactly)
+                NSSize least;                               // the least size its frame gives the view (the panel table's)
+                bool escapeCloses;                          // Escape in it presses its Close (a tool pane's): its frame closes
+                std::function<void(NSView *)> docked, hidden;  // its own checks while docked, and with its frame closed
+            };
+            auto containedChecks = [&](const Contained &p) {
+                NSMenuItem *item = panelItem(p.menuItem);
+                const std::string show = std::string("Show ") + p.name, hide = std::string("Hide ") + p.name;
+                auto title = [&]() { return titleOf(item); };
+                auto leftover = [&](NSView *c) {  // the least sizes a frame gave the view (G18)
+                    int k = 0;
+                    for (NSLayoutConstraint *x in c.constraints)
+                        if (x.firstItem == c && !x.secondItem && x.relation == NSLayoutRelationGreaterThanOrEqual &&
+                            ((x.firstAttribute == NSLayoutAttributeWidth && x.constant == p.least.width) ||
+                             (x.firstAttribute == NSLayoutAttributeHeight && x.constant == p.least.height)))
+                            ++k;
+                    return k;
+                };
+                CHECK(item && title() == show, "Containment: the Panels menu offers Show %s (%s)", p.name, title().c_str());
 
-            // The console closed: Clocks not shown, its view back in its own window (as without containment).
-            [console performClose:nil];
-            pump(0.3);
-            CHECK(!console.visible && !cw.visible && shelf.window == cw && cw.contentView == panel && menuTitle() == "Show Clocks" && leftover(panel) == 0,
-                  "Containment: the console closed: Clocks not shown, back in its own window, no least sizes left (%s, %s, %d)",
-                  shelf.window == cw ? "its window" : shelf.window ? "another window" : "no window", menuTitle().c_str(), leftover(panel));
-            toggleClocks();
-            CHECK(cw.visible && shelf.window == cw && menuTitle() == "Hide Clocks", "Containment: then on its own again, in its own window");
-            toggleClocks();
+                // On its own: its own window, which is visible and has the panel's view controller.
+                toggle(item);
+                NSWindow *cw = p.window();
+                NSView *panel = cw ? p.view(cw) : nil;  // the panel's view
+                CHECK(cw && panel && cw.visible && panel.window == cw && cw.contentView == panel && title() == hide,
+                      "Containment: %s on its own shows in its own window, which is visible (%s)", p.name, title().c_str());
+                NSViewController *vc = cw.contentViewController;
+                CHECK(vc && vc.view == panel && vc.class == p.controller,
+                      "Containment: %s on its own: its window's content is its view controller's view (%s)", p.name,
+                      vc ? NSStringFromClass(vc.class).UTF8String : "none");
+                const NSRect ownFrame = cw.frame;
+                {  // Night Mode on its own: its window dark, its content through the red filter, its own; off, as it was.
+                    NSString *was = panel.effectiveAppearance.name;
+                    run("Night Mode");
+                    pump(0.2);
+                    int on = filtersAbove(panel);
+                    bool own = panel.contentFilters.count == 1, isDark = dark(panel) && [cw.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
+                    run("Night Mode");
+                    pump(0.2);
+                    CHECK(on == 1 && own && isDark && filtersAbove(panel) == 0 && [panel.effectiveAppearance.name isEqualToString:was],
+                          "Containment: Night Mode, %s on its own: dark, tinted once, by its own window (%d, %s); off, as it was (%d, %s)", p.name, on,
+                          own ? "its own" : "not its own", filtersAbove(panel), panel.effectiveAppearance.name.UTF8String);
+                }
+                toggle(item);
+                CHECK(!cw.visible && title() == show, "Containment: %s hidden again from the Panels menu", p.name);
 
-            // A layout: Start Logging again puts Clocks in its place from the arrangement, not in its own window.
-            run("Start Logging");
-            pump(0.5);
-            CHECK(console.visible && shelf.window == console && frameOf(shelf) && !cw.visible && menuTitle() == "Hide Clocks",
-                  "Containment: Start Logging again: Clocks in its frame from the layout");
-            [console performClose:nil];
-            pump(0.3);
+                // In the console: split in under a frame from that frame's actions menu.
+                run("Start Logging");
+                pump(0.5);
+                console = windowTitled(@"Operating Console");
+                CHECK(console.visible && frames().count > 0, "Containment: Start Logging opens the console (%lu frames)",
+                      (unsigned long)frames().count);
+                act(frames().firstObject, @"frame.actions.splitDown", @(p.name));
+                CHECK(panel.window == console && frameOf(panel),
+                      "Containment: %s split in from a frame's actions menu: its view is in the console's window", p.name);
+                CHECK(vc && [console.contentViewController.childViewControllers containsObject:vc] &&
+                          console.contentViewController.view == console.contentView && panel.nextResponder == vc && vc.nextResponder == panel.superview,
+                      "Containment: %s docked: its view controller a child of the console window's, in the responder chain between its view and the frame",
+                      p.name);
+                CHECK(!cw.visible && !cw.contentView && ![cw valueForKey:@"dockHost"],
+                      "Containment: %s docked: its own window is not visible and has no content of its own (no empty view standing in; %s, %s)",
+                      p.name, cw.visible ? "visible" : "not visible", cw.contentView ? NSStringFromClass(cw.contentView.class).UTF8String : "none");
+                CHECK(title() == hide, "Containment: %s docked: the Panels menu says Hide (%s)", p.name, title().c_str());
+                {  // Night Mode docked: dark, and tinted once, by the console (none of its own); off, as it was.
+                    NSString *was = panel.effectiveAppearance.name;
+                    run("Night Mode");
+                    pump(0.2);
+                    int on = filtersAbove(panel);
+                    bool own = panel.contentFilters.count > 0, isDark = dark(panel);
+                    run("Night Mode");
+                    pump(0.2);
+                    CHECK(on == 1 && !own && isDark && filtersAbove(panel) == 0 && [panel.effectiveAppearance.name isEqualToString:was],
+                          "Containment: Night Mode, %s docked: dark, tinted once, by the console (%d, %s); off, as it was (%d, %s)", p.name, on,
+                          own ? "its own too" : "none of its own", filtersAbove(panel), panel.effectiveAppearance.name.UTF8String);
+                }
+                if (p.docked) p.docked(panel);
+                {  // A control in the docked panel (a field put there for the test) becomes the console's first responder; Escape typed in
+                   // it stays in its frame (the console's key routing finds the panel by its view): a tool pane's Close closes that frame.
+                    NSTextField *probe = [NSTextField textFieldWithString:@""];
+                    probe.frame = NSMakeRect(0, 0, 60, 22);
+                    [panel addSubview:probe];
+                    BOOL took = [console makeFirstResponder:probe];
+                    NSResponder *fr = console.firstResponder;
+                    BOOL isProbe = fr == probe || ([fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)probe);
+                    NSUInteger before = frames().count;
+                    NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:console.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b"
+                                                   isARepeat:NO keyCode:53];
+                    BOOL kept = [console performKeyEquivalent:esc];
+                    pump(0.3);
+                    bool stays = p.escapeCloses ? !frameOf(panel) && frames().count + 1 == before && title() == show
+                                                : frameOf(panel) && frames().count == before;
+                    CHECK(took && isProbe && kept && stays,
+                          "Containment: a control in the docked %s becomes the console's first responder (%s); Escape stays in its frame (%s)", p.name,
+                          NSStringFromClass(fr.class).UTF8String, p.escapeCloses ? "its Close closed the frame" : "the frame kept");
+                    [console makeFirstResponder:nil];
+                    [probe removeFromSuperview];
+                    if (p.escapeCloses) {  // shown again, as before
+                        toggle(item);
+                        CHECK(panel.window == console && frameOf(panel) && frames().count == before && title() == hide,
+                              "Containment: %s shown again from the Panels menu after Escape closed its frame", p.name);
+                    }
+                }
+
+                // Its frame closed: hidden, back in its own window with none of the frame's least sizes, its window's frame as it was;
+                // shown again, in its place.
+                NSView *frame = frameOf(panel);
+                NSUInteger at = [frames() indexOfObject:frame], count = frames().count;
+                act(frame, @"frame.actions.close", nil);
+                CHECK(console.visible && !frameOf(panel) && panel.window != console && !cw.visible && title() == show && leftover(panel) == 0 &&
+                          frames().count + 1 == count,
+                      "Containment: its frame closed: %s hidden, out of the console, no least sizes left (%d)", p.name, leftover(panel));
+                CHECK(![console.contentViewController.childViewControllers containsObject:vc] && cw.contentViewController == vc,
+                      "Containment: %s, its frame closed: its view controller no longer the console's child, its own window's content again", p.name);
+                CHECK(NSEqualRects(cw.frame, ownFrame), "Containment: %s, its frame closed: its own window's frame as it was (%s, was %s)", p.name,
+                      NSStringFromRect(cw.frame).UTF8String, NSStringFromRect(ownFrame).UTF8String);
+                if (p.hidden) p.hidden(panel);
+                toggle(item);
+                NSUInteger again = [frames() indexOfObject:frameOf(panel)];
+                CHECK(panel.window == console && again == at && frames().count == count && !cw.visible && title() == hide,
+                      "Containment: %s shown again from the Panels menu, in its place (frame %lu, was %lu)", p.name, (unsigned long)again,
+                      (unsigned long)at);
+
+                // The console closed: not shown, its view back in its own window (as without containment), its window's frame as it was.
+                [console performClose:nil];
+                pump(0.3);
+                CHECK(!console.visible && !cw.visible && panel.window == cw && cw.contentView == panel && title() == show && leftover(panel) == 0,
+                      "Containment: the console closed: %s not shown, back in its own window, no least sizes left (%s, %s, %d)", p.name,
+                      panel.window == cw ? "its window" : panel.window ? "another window" : "no window", title().c_str(), leftover(panel));
+                toggle(item);
+                CHECK(cw.visible && panel.window == cw && title() == hide && NSEqualRects(cw.frame, ownFrame),
+                      "Containment: then %s on its own again, in its own window, its frame as it was (%s, was %s)", p.name,
+                      NSStringFromRect(cw.frame).UTF8String, NSStringFromRect(ownFrame).UTF8String);
+                toggle(item);
+
+                // A layout: Start Logging again puts it in its place from the arrangement, not in its own window.
+                run("Start Logging");
+                pump(0.5);
+                CHECK(console.visible && panel.window == console && frameOf(panel) && !cw.visible && title() == hide,
+                      "Containment: Start Logging again: %s in its frame from the layout", p.name);
+                [console performClose:nil];
+                pump(0.3);
+
+                // Night Mode across the moves: on while it is on its own (its window's filter), then into the console (the console's
+                // filter only: its own taken off), then on its own again (its window's again).
+                toggle(item);
+                run("Night Mode");
+                pump(0.2);
+                int alone = filtersAbove(panel), aloneOwn = (int)panel.contentFilters.count;
+                bool aloneDark = dark(panel);
+                run("Start Logging");
+                pump(0.5);
+                int docked = filtersAbove(panel), dockedOwn = (int)panel.contentFilters.count;
+                bool dockedDark = dark(panel) && panel.window == console;
+                [console performClose:nil];
+                pump(0.3);
+                toggle(item);
+                int back = filtersAbove(panel), backOwn = (int)panel.contentFilters.count;
+                bool backDark = dark(panel) && panel.window == cw && cw.visible;
+                run("Night Mode");
+                pump(0.2);
+                CHECK(alone == 1 && aloneOwn == 1 && aloneDark && docked == 1 && dockedOwn == 0 && dockedDark && back == 1 && backOwn == 1 &&
+                          backDark && filtersAbove(panel) == 0,
+                      "Containment: Night Mode on across the moves: %s on its own tinted by its window (%d, %d), docked by the console only (%d, %d), on "
+                      "its own again by its window (%d, %d); off, none (%d)",
+                      p.name, alone, aloneOwn, docked, dockedOwn, back, backOwn, filtersAbove(panel));
+                toggle(item);
+            };
+            containedChecks({"Clocks", @"org.nextpad.adiflint.panels.clocks", [] { return windowIdentified(@"clocks.window"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"clocks.shelf").superview; }, NSViewController.class, {220, 100},
+                             false, nullptr, nullptr});
+            NSWindow *cw = windowIdentified(@"clocks.window");
+            NSView *shelf = cw ? viewWithIdentifier(cw.contentView, @"clocks.shelf") : nil;
 
             // The owner's clocks (seeded above) on their own, docked and undocked, each time on screen and ticking; then one display
             // without its colour, the state the owner's crash report shows (2026-11-18): an AM/PM display that threw in drawRect, which
@@ -1197,6 +1307,38 @@ int main(int argc, char **argv) {
                       "Containment: an AM/PM display without its colour is drawn (as nothing) and the clocks go on");
                 toggleClocks();
             }
+
+            // Sync Activity (wave 1): its content its tool pane. While it shows, docked too, it refreshes when the applications or Sync
+            // change; not while its frame is closed (SyncActivity.mm's two observers). Each label is written over first: only a refresh
+            // puts it back.
+            auto refreshed = [](NSView *panel, NSString *ident, NSString *notification) {
+                NSTextField *label = (NSTextField *)viewWithIdentifier(panel, ident);
+                NSString *was = label.stringValue ?: @"";
+                label.stringValue = @"(stale)";
+                [NSNotificationCenter.defaultCenter postNotificationName:notification object:nil];
+                pump(0.2);
+                return label && was.length && [label.stringValue isEqualToString:was];
+            };
+            containedChecks({"Sync Activity", @"org.nextpad.adiflint.panels.activity", [] { return windowTitled(@"Sync Activity"); },
+                             [](NSWindow *w) { return findTable(w.contentView).enclosingScrollView.superview; }, NSClassFromString(@"ADIFToolPane"),
+                             {460, 240}, true,
+                             [&](NSView *panel) {
+                                 bool apps = refreshed(panel, @"monitor.applications", @"ADIFApplicationsChanged"),
+                                      sync = refreshed(panel, @"activity.sync", @"ADIFSyncChangedNotification");
+                                 CHECK(apps && sync,
+                                       "Containment: Sync Activity docked: refreshed when the applications change (%s) and when Sync does (%s)",
+                                       apps ? "yes" : "no", sync ? "yes" : "no");
+                             },
+                             [&](NSView *panel) {
+                                 bool apps = refreshed(panel, @"monitor.applications", @"ADIFApplicationsChanged"),
+                                      sync = refreshed(panel, @"activity.sync", @"ADIFSyncChangedNotification");
+                                 CHECK(!apps && !sync, "Containment: Sync Activity with its frame closed: not refreshed (%s, %s)",
+                                       apps ? "refreshed" : "not", sync ? "refreshed" : "not");
+                             }});
+            // Operating Aids (wave 1): its content its scroll view, in a plain view controller.
+            containedChecks({"Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
+                             {300, 160}, false, nullptr, nullptr});
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];

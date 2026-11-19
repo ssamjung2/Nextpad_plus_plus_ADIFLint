@@ -11,6 +11,7 @@ Each item states the behaviour requested in bold, then notes under these labels:
 - **Constraint:** a rule from the code, the docs or a third party that the change must respect.
 - **Build:** where the change goes.
 - **Decide:** questions to settle before building. An item without **Decide** can be built as written.
+- **Design:** where the item is designed (docs/PANEL_PRESENTATIONS.md) and, in short, what the design proposes for its **Decide**. A proposal is not a decision: the item stays as written until a **Decided** line is added.
 
 Paths are relative to the repository root.
 
@@ -26,11 +27,13 @@ windowing and UI code they build on. Their **Build** notes name today's files; t
   - **Today:** no such panel. The Interactive Map's Band conditions card (`fillBandConditions` in `src/plugin/Map.mm`) lists each band's stations spotted, stations heard within 1,500 km and best report, with no status.
   - **Build:** a registry entry in `panels::all()` (`src/plugin/Panels.mm`) with its own `adif::layout` id, and a view controller.
   - **Decide:** the rule that sets each status (for example, spot counts and reports in a recent window, space weather from `src/plugin/Solar.mm`, or both), and the time window it covers.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels. Not designed yet. Proposes the context rail or a strip as its slots, and the same rows as the Map's Band conditions overlay, from one source.
 - [ ] **Propagation panel.** A new operating panel that shows predicted LUF, MUF and VOACAP results for each HF band over a day, for a chosen path.
   - **Correction:** LUF and MUF belong to a path and a time, not to a band. The panel needs a path (for example, home to a chosen DXCC entity or grid square) and a UTC hour or a 24-hour view.
   - **Today:** no propagation prediction exists. Space weather (SFI, K, A, X-ray, NOAA scales) and the aurora are in `src/plugin/Solar.mm` and `src/plugin/MapPropagation.mm`. `docs/ADIF-Lint-online-services-API-integrations.md` (section 5) lists candidate sources.
   - **Constraint:** voacap.com's terms prohibit all automated access to its services unless agreed in advance, so VOACAP must run as a local engine. The site describes VOACAP as free software from NTIA/ITS. Check the licence of any engine or port before bundling it.
   - **Decide:** the engine (or an approved data source); the outputs to show (MUF, LUF, and per-band reliability or SNR, to be confirmed against the VOACAP manual); and whether it works in Offline Mode (a local engine would).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels. Not designed yet. Proposes a strip or the flexible area as its slots.
 
 ### Map Settings
 
@@ -56,25 +59,50 @@ The Static Map is `ADIFContactMapView` in `src/plugin/Workspace.mm`.
   - **Today:** it draws Natural Earth land (1:110 m), a fixed 6×6 line grid, your station, the contact and a line between them. Its least size is 240×200 points and it opens at 360×250 (`itemMinimum` and the window setup in `src/plugin/Workspace.mm`).
   - **Build:** country outlines are the Interactive Map's country overlay (`adif::Overlay::Countries`, `src/plugin/MapLayers.mm`). It can use the same worked data as the Map's History layers.
   - **Decide:** the size presets (for example Small, Medium and Large, with exact sizes), and which worked layers the Static Map shows (states, DXCC entities, grid squares).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (Outlines, Size, Worked). Proposes three sizes for a window of its own (Small 240×200, Medium 380×285, Large 520×390; in the console the slot sets the size) and all three worked layers, off at first.
 - [ ] Add alternate flat projections of the Earth.
   - **Today:** one fixed projection: equirectangular, with the east-west scale corrected by the cosine of latitude. The Interactive Map offers `adif::Projection` (`src/core/adif_projection.h`): Equirectangular, Mercator, Equal Earth and Globe.
   - **Decide:** which flat projections to offer (Mercator and Equal Earth are the flat choices; Globe is not flat), the default, and whether the automatic fit to the contact and your station still applies in each.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (Projection). Proposes Mercator and Equal Earth beside Equirectangular, which stays the default, with the automatic fit in each. A projection centred on your station is a separate item below.
 - [ ] Use accurate geographic boundaries on the generic map.
   - Assumes "generic map" means the Static Map. If it means another map, change this item.
   - **Today:** the Static Map draws only `adif::MapLayer::Land110`, with no borders. The Interactive Map uses `Land50` when zoomed in, `Borders50` for country borders and `States50` for states (`src/plugin/MapLayers.mm`).
   - **Decide:** which layers the small panel draws at its size (for example, Land50 and Borders50 always, States50 when a US contact is shown).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (Outlines). Proposes Land50 and Borders50 always, and States50 when the contact is in the US.
 - [ ] Update the generic overlay grid to offer high-level grid squares as an option.
   - **Today:** six fixed divisions each way, with no labels and no Maidenhead meaning.
   - **Build:** a choice of Off, Fields (Maidenhead fields, 20° by 10°, labelled such as FN) and Squares (2° by 1°, labelled such as FN31), matching the Interactive Map's grid overlay.
   - **Decide:** whether "high-level" means fields only.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (Grid). Proposes Off, Fields and Squares, with Fields at first.
 - [ ] When a QSO is being logged and appears on the map, show corresponding info based on the display option (e.g., country and flag, grid, park).
   - **Today:** the contact is a marker with no label. Country flags are built by `src/core/adif_flags.h`.
   - **Build:** a label beside the contact marker showing the chosen item: the country with its flag, the grid square used for placement, or the park (SIG_INFO or POTA_REF, with its name when the park list is downloaded).
   - **Decide:** one option at a time or several, and the default (country and flag is suggested).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Design part 3 and Options (Label). Proposes one choice at a time, country and flag at first, on one line after the call.
 - [ ] Add an option to default to a specific geographic region (e.g., NA, SA, AF, EU) as well as the global view.
   - **Today:** no global or region default. The view always fits the contact and your station. The Interactive Map has seven regions (Africa, Antarctica, Asia, Europe, North America, Oceania, South America), defined in `src/plugin/Map.mm`.
   - **Build:** options Auto (fit the contact, the current behaviour), Whole world, and one per region. NA is North America, SA is South America, AF is Africa and EU is Europe.
   - **Decide:** whether to add AS, OC and AN, and whether the region applies when a contact is shown or only when none is.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (View). Proposes every continent (AS, OC and AN too), the chosen view applying only when no contact shows.
+- [ ] Lead with the bearing and distance in a strip above the map, and show the spot in one line under the map. *(Added 2026-11-18.)*
+  - **Today:** the distance and bearing are a caption in small type, and the spot's card is laid over the map (`src/plugin/Panels/StaticMap/StaticMapView.mm`; Spot Info turns the card off and on).
+  - **Build:** two strips in the view, above and under the map. In a frame near the least size the strips go and the bearing is drawn in a corner of the map.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Design parts 1 and 4.
+- [ ] Draw the path as a great circle, and shade night. *(Added 2026-11-18.)*
+  - **Today:** the way between the stations is one straight dashed line between their two points on the map (`StaticMapView.mm`). The distance is already a great-circle distance (`adif::greatCircleKm`). The Static Map draws no day and night; the Interactive Map shades the sun's side from `src/core/adif_sun`.
+  - **Build:** points along the great circle projected one by one, split where the path leaves an edge of the map; the night side from the sun's position, as the Interactive Map draws it.
+  - **Decide:** whether the long path is drawn too (fainter), or only named in the strip.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Design part 2.
+- [ ] With no contact in hand, show today's contacts with distance rings. *(Added 2026-11-18.)*
+  - **Today:** with no contact the map shows your station alone.
+  - **Build:** the log's QSOs of the current UTC day as dots, rings at set distances about your station, and a count in the top strip (QSOs, states or entities, the farthest). It needs no connection.
+  - **Decide:** "today" as the UTC day or the activation; the rings' distances; whether clicking a dot makes that contact the one in hand.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Nothing in hand.
+- [ ] Offer a projection centred on your station, where the direction on the map is the direction to turn the antenna. *(Added 2026-11-18.)*
+  - **Today:** `adif::Projection` (`src/core/adif_projection.h`) has Equirectangular, Mercator, Equal Earth and Globe. None is centred on a chosen point with true bearings.
+  - **Build:** an azimuthal equidistant projection in `adif_projection`, with tests beside the others.
+  - **Decide:** whether to build it at all; it is beyond the flat projections asked for above.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Static Map, Options (Projection).
 
 ### Log Panel
 
@@ -84,15 +112,29 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Today:** the window has a filter row ("Filter: call, park, mode...", with a count), a status line above the table that carries the instructions (for example, "Click a cell and type, or press Return, to edit it") and also warnings, six bottom buttons (New File, Open File, Bulk Edit Selected, Organize Log, Add Row and Export CSV), and Close.
   - **Constraint:** the status line also reports errors and warnings, such as structural problems or a read-only log. Those must stay visible when the instructions are hidden.
   - **Decide:** whether to hide only the instructions, or the whole line with warnings shown elsewhere. Keep a way to close the window (Close or Escape).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Design (three presentations). Proposes hiding only the instructions (behind a help button), the line staying for errors and warnings; a short frame shows the heading and rows only, and its close button and Escape close it.
 - [ ] Make right-clicking column headings show predefined views aligned to usage, both standalone and within a predefined layout.
   - **Today:** a right-click on a heading opens a checklist of columns, plus Add Field and Remove Field (`table.menu` in `src/plugin/LogTools.mm`). Sorting is remembered. There are no named views. Save View and Quick Views belong to the Interactive Map, not the Log Table.
   - **Decide:** the views and their columns (for example Logging, Activation, QSL status and Contest). "Within a predefined layout" means an Operating Console layout preset (`src/core/adif_layout.h`) can select a view for the Log Table.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Views. Proposes seven: Recent, Logging, Activation, Contest, QSL, Check, and The log's fields; a layout names the view its Log Table uses.
 - [ ] Add layout format options, such as banded rows and table styles (e.g., click a field to modify it).
   - **Today:** rows already alternate colour, always (`usesAlternatingRowBackgroundColors` in `src/plugin/ToolWindow.mm`). A click selects a cell; typing or Return starts an edit, and double-click also edits (USER_GUIDE, Editing).
   - **Decide:** the options to offer (for example banding on or off, grid lines, text size). Name the table styles, or drop the phrase. If single-click editing is wanted, decide how it works with selection, Fill Down and paste.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Format. Proposes banding on or off, grid lines and text size; editing stays as it is, with no single-click editing.
 - [ ] Allow the Log Table to function as a fully featured display within Nextpad++ (with a QSO sidebar) for editing ADIF log files.
   - **Today:** the Log Table is an ADIF Lint window, not part of Nextpad++'s own layout. It edits the open .adi file as the document. The Record panel is docked in Nextpad++ through `NPPM_DMM_REGISTERPANEL` (`src/plugin/ADIFLint.mm`).
   - **Decide:** whether "within Nextpad++" means a docked Nextpad++ panel (using the same API as the Record panel), a tab in the Operating Console, or both; and what the QSO sidebar is: the QSO panel or the Record panel.
+  - **Design:** not designed in docs/PANEL_PRESENTATIONS.md. Its Full presentation is what would dock; the sidebar would be the QSO panel.
+- [ ] Mark the row just logged, and bring your earlier QSOs with the call in hand to the top of the table. *(Added 2026-11-18.)*
+  - **Today:** a logged QSO appears in the table (USER_GUIDE, Log a contact). Earlier QSOs with a call are a fact in the lookup (Worked before) and a section of QSO Details; the table does not gather them.
+  - **Build:** while a call is typed, the rows with that call first, under a line that counts them, then the newest rows; the row just logged marked until the next call is typed. Display only: the log's order is untouched.
+  - **Decide:** whether this applies in every presentation or only in the short ones (a strip, under the form).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Marks on rows.
+- [ ] Mark rows that have problems, and offer Problems only. *(Added 2026-11-18.)*
+  - **Today:** Check Log lists every problem with its record, line, field and repair, in a task window that cannot sit in the Operating Console. The Log Table does not show which rows have problems.
+  - **Build:** a mark with the count on each row the checker faults, its text when pointed at, and Problems only in the headings' menu; a Check view that includes the mark's column.
+  - **Decide:** whether this takes the place of a separate Problems panel (docs/LAYOUT_STENCILS_PLAN.md, decision L6); whether a click on the mark opens Check Log at that record.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Marks on rows.
 
 ### QSO Panel
 
@@ -100,14 +142,30 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Today:** `src/plugin/NewQsoPanel.mm` has five checkboxes: the DX cluster, pota.app, ClubsOTA, HRDLog.net and OpenHamClock. The first two always show. The other three appear only when their account is set up. `StationProfile` (`src/core/adif_profiles.h`) holds fields, facts and account links, but no spot settings.
   - **Build:** a per-profile field saved with the other profile data, and a right-click menu on the QSO panel.
   - **Decide:** whether the checkboxes stay in the panel or move wholly to the right-click menu, and what happens when a profile's account is missing.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The foot and The menu. Proposes the boxes leave the form for the profile and the form's menu, a service whose account is missing shown greyed with the reason, and one line at the form's foot naming what Log QSO will also spot.
 - [ ] Move the Look up dropdown and the note about what else is written into Profiles as well, selectable via right-click.
   - **Today:** the Look up popup (Off, Country data, QRZ.com, HamQTH) is in `src/plugin/NewQsoPanel.mm`. The note "Also written, from the {station}: …" is set in `src/plugin/ADIFLint.mm` and lists station fields that will be written without being shown.
   - **Constraint:** callbook accounts are user-wide (Settings → Online Accounts), so a per-profile Look up needs a new profile field, and it must fall back cleanly when the profile's account is missing.
   - **Decide:** where the right-click menu lives, and whether the note's on or off state is per profile.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The menu and the Station line. Proposes Look up in the same menu, and the Station line (which lists those fields) in place of the note.
 - [ ] Add a right-click menu with predefined logging fields based on operating style: POTA, DX, IOTA, SOTA, and other programs.
   - **Correction:** the Map's operating styles are Social, Chasing, Contest and Portable (`mapOperatingStyle`). This item is about programs and activities, so call them program presets to avoid confusion with those styles.
   - **Today:** no presets. Fields… (`src/plugin/QsoFieldsPanel.mm`) edits the list, and Use the Log's Fields resets it. Activation fields exist for POTA, WWFF and SOTA (`activationFields` in `src/core/adif_profiles.h`). IOTA has no activation program in the code.
   - **Decide:** the field list for each preset (for example SIG, SIG_INFO and POTA_REF for POTA, SOTA_REF for SOTA, and the IOTA field for IOTA), and whether presets apply only to New QSO.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Program presets. Proposes a field list for each preset (Everyday, DX, POTA hunting, POTA activating, SOTA, WWFF, IOTA), applying to the QSO panel only.
+- [ ] Group the form's fields by who fills them: your station, the call, this contact, the radio, the time, the lookup. *(Added 2026-11-18.)*
+  - **Today:** one list of rows in the log's own field order (`src/plugin/Panels/Qso/QsoPanel.mm`; USER_GUIDE, Logging with the QSO panel). The fields scroll; the options and buttons under them stay in view and take about 190 points. An activation's fifteen fields need about 690 points to show without scrolling.
+  - **Constraint:** the record must still be written in the log's own field order, with every field it writes now. Only the display is grouped.
+  - **Build:** the station's fields (STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields) and the fields the lookup filled each fold to one line that opens to rows; BAND, FREQ, MODE and SUBMODE share a row, as do QSO_DATE and TIME_ON, and RST_SENT and RST_RCVD. Tab skips a folded line.
+  - **Decide:** ADIF names as the labels, as now, or plain words with the ADIF name in the tooltip.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design. About 450 points for everyday logging and 390 for an activation.
+- [ ] Keep one status line at the form's foot: what stops Log QSO, or "Ready to log", and what logging will also spot. *(Added 2026-11-18.)*
+  - **Today:** each field is checked as you type and a duplicate gets a warning (USER_GUIDE). In the Portable style, Operating Aids says "Ready to log" or what is missing; the form itself has no one place that does.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The foot.
+- [ ] Show the verdict in one line under the call: a duplicate, or what the contact is new for. *(Added 2026-11-18.)*
+  - **Today:** the reasons are in QSO Details (Why this contact), which may be closed or behind a tab.
+  - **Decide:** whether the line stays while QSO Details is in view in the console.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design (Call).
 
 ### Activations & Spots Panel
 
@@ -118,15 +176,24 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - Horizontal: more columns.
   - **Correction:** the window is one table, and the code has no orientation setting. Read as column presets, the vertical set maps to kHz, Activator, Mode and UTC.
   - **Decide:** confirm that the option means column presets, not a rotated or stacked layout, and whether the choice is saved per window.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Columns by width. Proposes column sets chosen by the frame's width unless you choose one (under 500: kHz, Activator, Mode, Age), the choice kept with the layout.
 - [ ] Allow the Filter/Search, other dropdowns, description heading, and bottom buttons to be hidden.
   - **Today:** the window has no headline. A faint line above the option row shows the log's name, and the status line sits below the option row.
   - **Decide:** what "description heading" refers to (the log's name line, or the status line). Whether hiding the program popup also hides the source choice, which Settings → Spot Sources also sets. Keep Use in New QSO reachable when its button is hidden: double-click and Return already work.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Rows only. Takes "description heading" as the status line. Proposes naming the filters in force in the frame's header, where a click opens them.
 - [ ] Add a frequency/band display option with markers showing where spots are located.
   - **Today:** no graphic. Spots are listed by frequency in kHz. The Map has a band table and a spot heat map, but this window does not.
   - **Decide:** the span (the chosen band, or all HF bands), the marker colours (the Map's "By confirmation" meanings, or mode), and whether clicking a marker selects its row.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, The band display. Proposes one band (the radio's, else the filter's), marks by what Worked says, a click choosing the row; a strip above the table in a wide frame, the whole panel in a tall narrow one.
 - [ ] If hamlib or another integration provides frequency, show a current-tuned-frequency marker (can be turned off).
   - **Today:** the radio is read by `src/plugin/Radio.mm` through `radio::state()`. rigctld (Hamlib) is asked once a second, and N1MM Logger+ and MacLoggerDX broadcast their radio data. The app never sends commands to the radio. `adif::RadioState` (`src/core/adif_apps.h`) gives the receive frequency in hertz (`hz`), or zero when unknown.
   - **Decide:** what the marker shows when no radio is connected or the reading is stale (hide it rather than show an old frequency), and where the marker appears (the band display above, the list header, or both).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, The band display. Proposes hiding it when no radio is connected or the reading is stale, and showing it in the band display only.
+- [ ] Add the DX spots the Map's feeds have as a source, ranked as the Map's list ranks them. *(Added 2026-11-18.)*
+  - **Today:** the program menu has POTA, WWFF, More programs (Spothole) and ClubsOTA (`src/plugin/Panels/Spots/ActivationsSpots.mm`): activators only. DX cluster, RBN and PSKReporter spots show on the Interactive Map and in its own list (the Spots tab, with Why it matters), not here.
+  - **Build:** a DX spots choice that reads the spots the Map already holds, with the list's columns (call, country, kHz, band, mode, spotter, age, Why it matters) and its order.
+  - **Decide:** whether to build it. Without it, a layout that wants a ranked list of DX spots in a slot of its own (Chasing, Contest) has to use the Map's list.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Sources.
 
 ### QSO Details Panel
 
@@ -134,9 +201,20 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - **Correction:** "Interactive Menu" is read as the Interactive Map's right-hand selected panel. Its Selected card shows the chosen spot, QSO or area, with New QSO, Center, Watch and Next Opportunity.
   - **Today:** QSO Details (`ADIFQsoDetailsView` in `src/plugin/Workspace.mm`) shows Why this contact, Lookup, This QSO and Your QSOs with this call, for the call in the QSO panel. It has no buttons.
   - **Decide:** the source. The Selected card follows the map's choice, and QSO Details follows the QSO panel's call. Choose one, or use the map's choice when there is one and the QSO panel's call otherwise. Center and Next Opportunity need the Map, so decide what they do when the Map is closed.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details. Proposes the source as the QSO panel's call while there is one, otherwise what was last chosen (Rules, 1); Center and Next Opportunity unavailable while the Map is closed, with the reason in their tooltips.
+  - **Decided 2026-11-18:** what is selected on the Interactive Map populates QSO Details: this panel takes over the Selected card, with the Details inside it. Still open: whether QSO Details opens by itself when something is selected while it is closed; and Center and Next Opportunity while the Map is closed.
+  - **Decided 2026-11-18:** when a call is typed in the QSO panel, QSO Details shows that contact; the call takes precedence over a selection on the Map.
 - [ ] Add right-click toggles for levels of detail: the details section (usually below station info) and the command buttons.
   - **Today:** no toggles. The Map's Selected card has a Details section, closed at first and remembered (`mapDetailsOpen`).
   - **Decide:** which sections make up the details section in QSO Details (Lookup, Your QSOs, or both). This depends on the item above, since the buttons must exist first.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details, Levels of detail. Proposes a tick each for the entity's bands, your QSOs with the call, their time and QSL, the rest of the lookup, and the actions.
+- [ ] Lead with a verdict banner, and give the lines a stated order so that a short frame keeps the most important. *(Added 2026-11-18.)*
+  - **Today:** four sections in one type size: Why this contact, Lookup, This QSO, Your QSOs with this call (`src/plugin/Panels/QsoDetails/QsoDetailsView.mm`). A short frame cuts off whatever is at the bottom. This QSO repeats the form.
+  - **Build:** the first reason as a banner (a symbol, a word and a colour); then bearing and distance; the entity's bands (`adif::bandSlots`, as the Selected card shows them); your QSOs with the call; their time and QSL; the rest. Lines are given up from the bottom of that order, down to the call and the verdict.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details, Design.
+- [ ] After Log QSO, keep showing the contact just logged, with "Logged" and its record as the verdict, until the next call is typed. *(Added 2026-11-18.)*
+  - **Today:** QSO Details follows the call in the QSO panel, and logging clears the form for the next contact.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details, Design (line 2); Rules, 1.
 
 ### Operating Aids → Elmer Panel
 
@@ -145,29 +223,92 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
 - [ ] Rename the Operating Aids panel to "Elmer".
   - **Today:** the title is `N(@"Operating Aids")` in `src/plugin/Panels.mm`. The Panels menu, the Map's toolbar button and USER_GUIDE all use it. Translations live in `data/lang/*.json` (de, es, fr, ja, ko).
   - **Decide:** whether "Elmer" is translated in each language or kept as a name, and whether the menu reads "Show Elmer".
+  - **Design:** docs/PANEL_PRESENTATIONS.md uses the present name until this is decided.
 - [ ] Separate scripted prompt bubbles from suggested prompt bubbles.
   - Scripted: exactly what to say.
   - Suggested: general operating best practices, including Q-codes, etc.
   - **Today:** scripts and suggestions appear in the same panel, and Prompt Style (List, Cards, Minimal) sets the layout. Suggestions are labelled "Suggestion:" for VoiceOver, so they are not mistaken for facts. No Q-code reference exists in the code; `QRL?` appears only inside scripts.
   - **Build:** the Q-codes for Suggested need a data table, since none exists.
   - **Decide:** the visual difference that works in all three layouts (for example separate groups, a colour, or a "Script" label), and which Q-codes to include.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Send next and You might. Proposes separate blocks, scripts boxed in the typeface they are sent in and suggestions as plain sentences (position and shape, so it works in all three looks), with Q-codes in a Reference block.
 - [ ] Improve suggestions: the number of selections displayed is inconsistent and the menu options are vague.
   - **Correction:** the count is inconsistent by design. `shown()` in `src/core/adif_aids.cpp` shows one fewer than the level's label for Chasing, Contest and Portable: Standard (two) shows one, and More (three) shows two. Topics already covered in the notes are also skipped, which reduces the count further.
   - **Build:** either make the displayed count match the label, or relabel the menu. Make each option's wording specific: "Suggestions at once" (Off, 1, 2 or 3), "New suggestions" (when they change), "Topics" and "Prompt Style" (the aids menu in `src/plugin/ADIFLint.mm`).
   - **Decide:** which fix to make, and the new wording for each option.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, You might. Proposes making the count match the label ("Suggestions at once: Off, 1, 2, 3"), and the header saying how many wait when the frame is too short to show them.
 - [ ] Add practical guidance for split operation and Fox and Hound, including how to tell when the other station may be doing so.
   - **Today:** no split or Fox and Hound topic. The topics are weather, getting started, interests, clubs, local area, QSL, work, stage of life, closing and good practice (`src/core/adif_aids.cpp`).
   - **Terms, checked 2026-11-09:** split operation means transmitting on one frequency and listening on another, so callers can hear the DX station (OnAllBands, "What is Split Operation in Ham Radio?"). Split also keeps distant stations out of a pile-up's noise (Wikipedia, "DXpedition"). On CW and RTTY, the DX station sends "UP" or "UP 2" after a contact, and the usual shift is 2–5 or 10 kHz; on phone, a DXpedition gives a listening range instead (transmit on 14.195 MHz, listen from 14.200 to 14.210 MHz) (OnAllBands). That is one source. A second OnAllBands article (K8MSH, 12 October 2026) describes a DX station announcing "listening up five" during a pile-up. Both are from one publisher, so confirm the convention against an independent source before writing text. The same article gives a practical cue for the guidance: a station you can hear may not hear you because it is listening on another frequency, or because of antenna or noise differences at its end.
   - **Terms, FT8 Fox and Hound:** in WSJT-X, one DXpedition station (the Fox) sends in the 300–900 Hz audio passband, 60 Hz apart, and answers up to five Hounds in one transmission. Hounds call above 1000 Hz, and Hound mode forces the transmit frequency above 1000 Hz (HamPost, "Fox and Hound Mode: FT8 DXpedition Operating Explained"). So in FT8 the callers' offset is audio, not an "UP n" split.
   - **Decide:** the signs that another station may be using split or Fox and Hound (for example a Fox sending low in the passband and answering several callers at once, or on CW and RTTY a DX station sending "UP" after a contact), matched by keyword in the same way as the existing topics.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Now (Chasing). Proposes a warning in the Now block when the spot shows it, and the topic's text among the suggestions.
 - [ ] Add band plan details: frequencies used for different digital modes, DX calling frequencies, etc.
   - **Today:** no band plan data exists in the code. A logging-software manual (N1MM Logger+, `n1mmwp.hamdocs.com/manual-operating/digital-modes/`) lists PSK31 calling frequencies by band, for example 3580 kHz on 80 m, 7035 kHz on 40 m and 14070 kHz on 20 m, and says they start from the IARU band plan. It lists no FT8 frequencies, so treat it as a cross-check, not a source.
   - **Build:** store the table as data in `src/core`, beside the existing reference tables.
   - **Decide:** the source and its date (the IARU and ARRL band plans), and the IARU region. Plans differ between Regions 1, 2 and 3, so the region must come from the station's DXCC entity or from a setting.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Reference. Proposes showing the plan for the band in the form while no contact is in hand.
 - [ ] Add a chat-bot-style virtual Elmer that can be configured to personal taste (e.g., Q-code reference only, or coached mode).
   - **Today:** no chat, language-model or network code for this exists. The aids are rule-based.
   - **Constraint:** the app sends nothing to third parties without the user's explicit choice. Offline Mode and Slow Network Connection must stop any request, as `src/plugin/Network.mm` does. QSO data is personal (callsigns, names, locations).
   - **Decide:** the first version. Option A is an offline, rule-based guide over the existing topics and a Q-code table, with no network. Option B is a language-model provider, opt-in, with a stated data policy. Option A is the safer start. Define "Q-code reference only" and "coached mode" as concrete behaviours.
+  - **Design:** not designed in docs/PANEL_PRESENTATIONS.md; the panel's tall form (over 320 points) is where it would live.
+- [ ] Arrange the aids as blocks in a fixed order (Now, Send next, Before, You might, Reference), each sized by the panel's height. *(Added 2026-11-18.)*
+  - **Today:** one list: the style's facts, your QSOs before, the scripts, then the suggestions, as a List, Cards or a Status Display. A short frame shows the top of the list and cuts off the rest.
+  - **Build:** each block states what it shows under 120 points, from 120 to 320, and over 320. An activation's progress is a count and a bar in Now. In Social, Before leads.
+  - **Decide:** whether the contest's Now block also shows QSOs per band (the Contest window lists them today).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Design.
+- [ ] Show the exchange as steps, the next one open and the others a line each. *(Added 2026-11-18.)*
+  - **Today:** scripts come in two phases, before a contact and during one (USER_GUIDE, Scripts). Within a phase every script shows in full.
+  - **Decide:** whether copying a script moves to the next step by itself.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Send next.
+### Sync Activity Panel
+
+Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Panels/SyncActivity/SyncActivity.mm`.
+
+- [ ] Fold the set-up rows to one line while it is listening.
+  - **Today:** five option rows (Add QSOs to, Listens to, Show, Sync, Start when Nextpad++ starts), a headline and a status line sit above the table: about 200 points before the first row.
+  - **Build:** Add QSOs to, Listens to and Start when Nextpad++ starts become one line that opens to rows; folded whenever it is listening and nothing needs attention.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Sync Activity, part 5.
+- [ ] Show each QSO's result as a mark and a word, and fewer columns in a narrow frame.
+  - **Today:** eight columns about 830 points wide; Result is a sentence ("Added as record 8 (in the file)"), coloured.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Sync Activity, part 3 and Columns by width.
+- [ ] Follow arrivals: each QSO that arrives becomes the contact in hand.
+  - **Today:** QSO Details, the Static Map and Operating Aids follow the QSO panel, which is not used when another program logs the contact.
+  - **Decide:** on or off at first.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Sync Activity, Follow arrivals; Rules, 1.
+
+### Clocks Panel
+
+Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Panels/Clocks/Clocks.mm`.
+
+- [ ] Fit the clocks to one row in a short frame.
+  - **Today:** the clocks share the panel's width, as many to a row as fit, each row as tall as its tallest clock (USER_GUIDE, Clocks). In a frame too short for its rows the lower ones are out of sight.
+  - **Build:** in a frame with room for one row: the date goes, then the label shortens, then the clocks that do not fit go, the last added first. UTC stays first. Under about 60 points, one line of text.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Clocks, Fit one row.
+- [ ] More kinds of tile: the contact's local time, the sun at your station, a QSO timer.
+  - **Today:** a tile is a clock for UTC, local time or a chosen time zone. The contact's local time is a fact in QSO Details; the sun at your station is in the Map's Situation card; Operating Aids reminds you to identify every ten minutes.
+  - **Decide:** which of the three to build.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Clocks, More kinds of tile.
+
+
+### Across Panels
+
+Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and docs/LAYOUT_STENCILS_PLAN.md.
+
+- [ ] One contact in hand: every panel in the console shows the same station.
+  - **Today:** QSO Details, the Static Map and Operating Aids follow the call in the QSO panel. The Map's selected panel follows what was clicked on the map. Whether choosing a row in Activations & Spots or the Log Table changes any other panel is to confirm; Use in New QSO copies a spot into the QSO panel.
+  - **Build:** one "contact in hand" that the panels observe: the QSO panel's call while there is one, otherwise the last choice (a spot, a marker, a log row). Each frame's header names the source. `currentqso` (`src/plugin/Services/CurrentQso.h`) already hands the QSO being logged to the Static Map and QSO Details; it carries no selection, and the Interactive Map does not read it.
+  - **Decided 2026-11-18:** the call typed in the QSO panel takes precedence over a choice on the Map; QSO Details shows it, and the Interactive Map marks it (see Interactive Map Panel).
+  - **Decided 2026-11-18:** the Map's selection populates QSO Details (see QSO Details Panel), which settles how this meets the Interactive Map item on the cards.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Rules, 1.
+- [ ] State in each frame's header: the one fact worth knowing without reading the panel.
+  - **Today:** a frame's header shows the panel's name and the rest of its window's title, such as the log's name (`showItems:front:title:` in `src/plugin/Windowing/Console.mm`). The activation's count is the QSO panel's own top line.
+  - **Build:** each panel gives a short state for its header ("8 of 10", "3 spots, 1 min ago", "the call in QSO").
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Rules, 6.
+- [ ] Each panel reports its ideal size and presents itself by the height it has.
+  - **Today:** `panels::Spec` (`src/plugin/Windowing/Panels.h`) has a least size only, below which a frame is not allowed to go. A panel in a short frame shows the top of its content.
+  - **Build:** an ideal size beside the least one (the architecture's target `PanelSpec` lists both), the QSO form's height reported as its fields change, and each panel's own order of what it gives up.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Rules, 4 and 5; docs/LAYOUT_STENCILS_PLAN.md, What the stencils depend on.
 
 ### Interactive Map Panel
 
@@ -175,28 +316,36 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
   - **Today:** Map Appearance → On the map sets the legend's position (off, or one of four corners) and layout (a column, or across the map). It can be dragged to another corner, and clicking an entry hides or shows that kind of spot or program (`drawLegend` in `src/plugin/MapView.mm`).
   - **Build:** the legend becomes an entry in the Layers card, with its on or off state kept with the other layers and Quick Views.
   - **Decide:** whether the legend's settings move from Map Appearance into the layer.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays. Proposes that its settings move from Map Appearance into the layer.
 - [ ] Move the cards from the right-side expanding window (Selected, Details, Situation, Band Conditions, Recent Spots) into map overlays that can be turned on/off and configured.
   - **Correction:** the right side has three cards: Selected (with Details inside it, closed at first), Situation (with Band conditions and Recent spots inside it, in Live) and Awards (in History). Band conditions and Recent spots are not cards of their own.
   - **Constraint:** the map keeps at least 240 points of height (`src/plugin/Map.mm`, the map view's constraints).
   - **Decide:** whether Awards is included; how overlays are sized and placed; and whether they replace the selected panel or sit beside it. Selected and Situation are the largest parts of the change.
+  - **Decided 2026-11-18:** the Selected card, with its Details, does not become an overlay: its details are populated in QSO Details (see QSO Details Panel). The map's other information (Situation with its Band conditions and Recent spots, and the legend) becomes overlays, turned on and off and configured as the overlay items in this section say. With Selected and Situation both gone from the right side, the selected panel goes. Still open: Awards; how overlays are sized and placed.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays. Proposes an overlay each for Wanted now, Band conditions, Recent spots, The log at a glance and The sun at your station; each 240 to 280 wide, foldable to its title, in one of eight places.
 - [ ] Move the search bar to the top center of the map.
   - **Today:** the search field ("Find a call, grid, DXCC entity or park", ⌘F) is in the header on the right, beside the QSL status, the solar tile, the bell, Map Appearance, Save, Settings and Help (`src/plugin/Map.mm`, the header build).
   - **Decide:** whether it becomes an overlay on the map's top edge or a centred item in the header. An overlay must not cover the zoom buttons at the top left or a legend set to the top right.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays (Search). Proposes an overlay on the map's top edge, clear of the zoom bar and the legend.
 - [ ] Move the QSL sync status to the Sync panel.
   - **Today:** the header button "QSL synced {date}" (or "QSL: never synced") opens QSL Sync (`mw.synced` in `src/plugin/Map.mm`). The Sync Activity panel is registered as `kActivity` in `src/plugin/Panels.mm`.
   - **Decide:** whether the header keeps a link to the Sync panel or drops the button.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Sync Activity, part 2. Proposes that the Map's header drops the button.
 - [ ] Blend the top toolbar vertical dividers, which are too bright white, with the UI/UX design.
   - **Today:** the dividers between groups in the Map's second toolbar are drawn in `NSColor.separatorColor` at 90% opacity (`ADIFFlowView` in `src/plugin/Map.mm`). `src/plugin/Theme.h` has no separator token.
   - **Build:** use a theme token, so the dividers match the other surfaces in light, dark, Night (red) and Increase Contrast. The architecture doc lists separators under Surfaces.
 - [ ] Move the buttons to the right of the filter dropdowns up to the very top toolbar.
   - **Today:** Save View..., Copy Map and Focus Map are the last group of the Map's second toolbar, after the filter dropdowns (`map.toolbar` in `src/plugin/Map.mm`).
   - **Decide:** the header is already crowded. Set the order in which header items give way when the window is narrow.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The bars. Proposes the top row's trailing group; as the frame narrows they give way in the order Copy Map, Save View, Focus Map.
 - [ ] Split the legend into layers that can be dragged and dropped to different locations on the map.
   - **Today:** one legend box that moves as a whole to one of five positions (`_legendFrame` and `_legendDragging` in `src/plugin/MapView.mm`).
   - **Decide:** the pieces (for example spot kinds, bands, modes, programs and markers), where each may be placed, and how positions are saved. Depends on the legend-as-layer item above.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays (Legend, Where). Proposes four pieces (Spots, Markers, Colour, Sun) and eight places.
 - [ ] Add quick zoom buttons for 1x, 2.5x, and 4x to the top-left zoom nav bar.
   - **Today:** the nav bar has zoom in, a zoom readout, zoom out, a rule, then Home, Fit Log and World (`navStack` in `src/plugin/Map.mm`). The zoom is continuous, up to 1,024× (`src/plugin/MapView.h`). Start Logging opens at 2.5× about Home.
   - **Decide:** what 1× means. A comment at `webZoom` in `src/plugin/MapView.mm` says the whole world shows at 1×; confirm that matches World. Decide whether the buttons zoom about the centre or about Home.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays (Zoom). Proposes 1× as World, zooming about the map's centre.
 - [ ] Add a star sky background when the full Earth is in view.
   - **Today:** no star field exists. The background is the palette's sea colour.
   - **Constraint:** Night (red) uses only red shades, with no green or blue (USER_GUIDE, Colours), so any stars there must be red or left off. The Light palette is for printing and should stay plain.
@@ -204,14 +353,36 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
 - [ ] Add a map overlay for network connection speed (e.g., spots/min).
   - **Correction:** Show the spot rate already exists (Map Appearance → Spots, `mapSpotRate`). It shows spots per minute and the five-minute average in the top right corner. Connection speed is not measured anywhere. Slow Network Connection is only a user setting (`src/plugin/Network.mm`).
   - **Decide:** either (a) make the spot rate a layer overlay that can be turned on and off, or (b) measure the feeds (for example bytes per second, or the age of the last message per feed). Option (a) is the smaller change; option (b) needs a definition of "speed".
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays (Spot rate). Proposes option (a).
 - [ ] Add a map overlay for propagation and band conditions.
   - **Today:** Sun and propagation layers (Aurora, NCDXF beacons, the spot heat map), the space weather tile in the header, and the Band conditions card (from spots, in Live). The map shows no per-band status.
   - **Decide:** after the Band Conditions and Propagation panels define their status and data, which status the map draws (per band, per region, or per path).
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays (Band conditions). Proposes the spots' band conditions as an overlay now; a drawn status waits for the two new panels.
 - [ ] Add an overlay option to hide the top two toolbars, leaving only the dropdown filters, to maximize the world map.
   - **Today:** Focus Map hides the sidebar, list and selected panel, but not the toolbars. The filter dropdowns form one group of the second toolbar (band, mode, dates, confirmed, DXCC, POTA, spot age, spot source, continent and More Filters).
   - **Decide:** "top two toolbars" means the header and the second toolbar. Set how the user brings them back: a shortcut and a Panels menu item must remain, since the toolbars hold the controls.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The bars (Focus Map). Proposes a key, the Panels menu and the frame's ⋯ menu to bring them back.
 - [ ] Add a VOACAP overlay offering MUF, LUF, and other info.
   - **Today:** none. The same constraints as the Propagation panel apply: no automated access to voacap.com, so a local engine is needed.
   - **Note:** a VOACAP result depends on the path, the hour and the month. The overlay needs a stated transmit point (home by default), a time (now, or a chosen UTC hour), and a grid resolution. It must not compute every square on every pan.
   - **Decide:** the engine and its licence (shared with the Propagation panel), the grid resolution, and the default (off).
+- [ ] Mark the contact in the QSO panel on the map, without zooming in to it. *(Added 2026-11-18.)*
+  - **Today:** the Interactive Map shows no marker for the call being typed. It does not read `currentqso` (`src/plugin/Services/CurrentQso.h`), which hands that QSO to the Static Map and QSO Details. The Static Map places the contact by the QSO panel's GRIDSQUARE (or LAT and LON), else the lookup's grid, else its spot, else its country, roughly (USER_GUIDE, The Static Map).
+  - **Decided 2026-11-18:** when a call is typed in the QSO panel, the map shows a marker for the contact. The map does not zoom in to the contact: it is shown on the fuller view, 1× to 2.5×.
+  - **Decided 2026-11-18:** the marker goes where the QSO's details put the contact as they are filled in: when a grid square, a POTA park or another location is given, that is where the marker is shown.
+  - **Decided 2026-11-18:** when the contact is outside the view, the map jumps to where the contact can be seen, at the same zoom. It moves; it does not zoom in or out.
+  - **Constraint:** an operating style never moves the map or changes its zoom (USER_GUIDE, Operating styles), and Start Logging opens the map at 2.5× about Home. Whatever this item does to the view must not be mistaken for a style doing it.
+  - **Build:** the Map observes `ADIFCurrentQsoChangedNotification` and draws one marker of its own kind for the contact in hand, with a legend entry. The marker moves as better places arrive. Proposed order, best first: LAT and LON; GRIDSQUARE; the park or summit in POTA_REF, SIG_INFO, WWFF_REF or SOTA_REF (from the park list); the lookup's grid; its spot; its country, roughly. The Static Map should use the same order, so the two never disagree; today its order has no step for a park typed by hand. The move is a change of the map's centre only; it waits for the place to settle (the lookup's answer, a grid typed in full) so the map does not jump on every keystroke.
+  - **Decide:** how far the map moves: the least that brings the contact into view with a margin (proposed), or centred on the contact; and that it stays still when the contact is already in view (proposed). Whether a line from your station is drawn. The order above, where a park outranks a callbook's grid (an activator is at the park, not at home). How a contact placed only by its country is shown as approximate. What happens to the marker after Log QSO.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The contact in hand, on the map; Rules, 1.
+- [ ] One row of bars when the Map is in a console frame. *(Added 2026-11-18.)*
+  - **Today:** the header, the toolbar and the filters are built for a wide window and wrap in a narrow one: in a console frame 800 points wide they take about 230 points (docs/images/operating-console.png).
+  - **Build:** in a frame, one row: the styles and workflows, a Filters button with the tags of those in force, and a menu for the rest. The panel buttons move to the console's own bar (docs/LAYOUT_STENCILS_PLAN.md).
+  - **Constraint:** the windowing document's G9 and decision 7 (`NSToolbar`, three groups) cover the same bars; build them together.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The bars.
+- [ ] One behaviour for every overlay on the map. *(Added 2026-11-18.)*
+  - **Today:** the zoom bar, the legend, the scale and the spot rate are each drawn and placed in their own way (`src/plugin/Panels/Map/`).
+  - **Build:** each overlay is a row under "On the map" in the Layers card; dragged by its title to one of eight places; foldable to its title; together covering no more than a third of the map.
+  - **Decide:** whether positions are kept for each workflow or for the Map as a whole.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays.
 

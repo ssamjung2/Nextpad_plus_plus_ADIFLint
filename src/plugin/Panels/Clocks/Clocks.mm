@@ -1264,13 +1264,7 @@ void make() {
         [gClocks.shelf.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
         [gClocks.shelf.bottomAnchor constraintLessThanOrEqualToAnchor:root.bottomAnchor constant:-m],
     ]];
-    if (windowing::containment()) {  // the pilot (decision 6): its content a view controller, in this window or a console frame
-        NSViewController *panel = [[NSViewController alloc] initWithNibName:nil bundle:nil];
-        panel.view = root;
-        gClocks.host = [[ADIFPanelHost alloc] initWithContent:panel window:w];
-    } else {
-        w.contentView = root;
-    }
+    gClocks.host = windowing::hostContent(w, root);  // the pilot (decision 6): its content a view controller, in this window or a console frame
     [w center];
     ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
