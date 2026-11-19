@@ -2,6 +2,7 @@
 #pragma once
 
 #import "UI/ToolPane.h"
+#import "Windowing/PanelHost.h"
 #include "adif_tools.h"
 
 #include <set>
@@ -13,6 +14,7 @@ namespace logtable::internal {
 struct Table {
     NSWindow *window = nil;  // its panel's window
     ADIFToolPane *w = nil;   // the window's content
+    ADIFPanelHost *host = nil;  // with windowing::containment(): w in a panel host, shown through it (in the window or a console frame)
     NSSearchField *search = nil;
     NSTextField *count = nil;
     intptr_t buffer = 0;

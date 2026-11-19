@@ -56,7 +56,11 @@ static bool isTimeField(const std::string &f) {
     return d && d->type == adif::DataType::Time;
 }
 
-bool tableVisible() { return table.w && table.window.visible; }
+// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
+bool tableVisible() {
+    if (table.host) return table.host.shown;
+    return table.w && table.window.visible;
+}
 
 static void tableUpdateCount() {
     if (!table.w) return;
@@ -84,7 +88,7 @@ void tableRefresh() {
         for (const std::string &c : table.all)
             if (!hidden.count(c)) cols.push_back(c);
         bool lotw = tableLotwWanted();
-        if (cols != table.columns || lotw != table.lotwShown || table.window.isVisible == NO) {
+        if (cols != table.columns || lotw != table.lotwShown || !tableVisible()) {  // not shown (opening): afresh; its host asked, if it has one
             table.columns = cols;
             table.lotwShown = lotw;
             std::vector<ADIFToolColumn> tc{{"#", "#", 44}};
@@ -198,17 +202,20 @@ void showRecord(size_t start) {
 void open() {
     if (!table.w) {
         // A normal window, not a floating panel: its cells are edited (HIG: no typing in floating panels).
-        NSWindow *window = windowing::makeHost(adif::layout::kLogTable, windowing::HostKind::Window, NSMakeRect(0, 0, 980, 560),
-                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                   NSWindowStyleMaskMiniaturizable,
-                                               nil, nil);
+        NSWindow<ADIFDockable> *window = windowing::makeHost(adif::layout::kLogTable, windowing::HostKind::Window, NSMakeRect(0, 0, 980, 560),
+                                                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                                 NSWindowStyleMaskMiniaturizable,
+                                                             nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
         window.title = T(@"Log Table");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(980, 560) headline:NO];
-        window.contentView = w.view;
-        w.onClosePressed = ^{ [window performClose:nil]; };  // docked: its frame closes
+        table.host = windowing::hostContent(window, w);
+        w.onClosePressed = ^{  // docked: its frame closes
+            if (table.host) [table.host hide];
+            else [window performClose:nil];
+        };
         table.window = window;
         table.w = w;
         ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
@@ -301,7 +308,8 @@ void open() {
     }
     table.columns.clear();
     tableRefresh();
-    [table.window makeKeyAndOrderFront:nil];
+    if (table.host) [table.host show];
+    else [table.window makeKeyAndOrderFront:nil];
     ADIFPanelShownChanged();
 }
 
@@ -309,7 +317,8 @@ bool shown() { return tableVisible(); }
 
 void toggle() {
     if (!tableVisible()) return open();
-    [table.window performClose:nil];  // docked: its frame closes
+    if (table.host) [table.host hide];  // in the console: its frame closes
+    else [table.window performClose:nil];  // docked: its frame closes
     ADIFPanelShownChanged();
 }
 

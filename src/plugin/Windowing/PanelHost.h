@@ -9,8 +9,8 @@ namespace windowing {
 
 // Controller containment in place of a window answering for its frame (docs/WINDOWING_ARCHITECTURE.md G2, decisions 6 and 15):
 // the setting `windowContainment` ("1" is on), or ADIFLINT_CONTAINMENT, which wins (for tests); read once. Off, every panel
-// is the window host it was. On, the panels moved so far (Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details)
-// have a panel host.
+// is the window host it was. On, the panels moved so far (Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details,
+// Activations & Spots, the Log Table) have a panel host.
 bool containment();
 
 }  // namespace windowing

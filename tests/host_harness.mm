@@ -16,6 +16,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
 #include "tqsl_fixture.h"
 #include "adif_layout.h"
 
@@ -494,6 +495,34 @@ static NSView *panelView(NSWindow *w) {
 // containment, else its window's answer, which the console gives while it is docked without containment.
 static bool panelShown(NSWindow *w) {
     return containedController(w) ? windowIdentified(@"console.window").visible : w.visible;
+}
+
+// The window a panel is docked in, asked of the panel: contained, its view controller's parent's (its window's dockHost stays nil,
+// G2); else its window's dockHost, which the console sets while it is docked without containment.
+static NSWindow *dockedIn(NSWindow *w) {
+    if (NSViewController *vc = containedController(w)) return vc.parentViewController.view.window;
+    return w && [w respondsToSelector:NSSelectorFromString(@"dockHost")] ? [w valueForKey:@"dockHost"] : nil;
+}
+
+// The timers +[NSTimer timerWithTimeInterval:repeats:block:] makes while captureTimers is on (ui::every's, in the common modes): a
+// check fires a panel's own timer (Activations & Spots' minute) rather than wait for it.
+static NSMutableArray<NSTimer *> *gTimersMade;
+@interface NSTimer (HarnessCapture)
+@end
+@implementation NSTimer (HarnessCapture)
++ (NSTimer *)harness_timerWithTimeInterval:(NSTimeInterval)interval repeats:(BOOL)repeats block:(void (^)(NSTimer *timer))block {
+    NSTimer *t = [self harness_timerWithTimeInterval:interval repeats:repeats block:block];  // NSTimer's own: the two are exchanged
+    [gTimersMade addObject:t];
+    return t;
+}
+@end
+static void captureTimers(bool on) {
+    static bool capturing = false;
+    if (on == capturing) return;
+    capturing = on;
+    if (on) gTimersMade = [NSMutableArray array];
+    method_exchangeImplementations(class_getClassMethod(NSTimer.class, @selector(timerWithTimeInterval:repeats:block:)),
+                                   class_getClassMethod(NSTimer.class, @selector(harness_timerWithTimeInterval:repeats:block:)));
 }
 
 // The popup offering `item` (a window can have several).
@@ -1048,7 +1077,8 @@ int main(int argc, char **argv) {
 
         // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
         // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
-        // Activity, Operating Aids, the Static Map and QSO Details, on their own and in the Operating Console. No other checks run.
+        // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots and the Log Table, on their own and in the
+        // Operating Console. No other checks run.
         // With ADIFLINT_CONTAINMENT=0 as well, the same checks show today's answers.
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) {
             H.doc = demoLog();
@@ -1471,6 +1501,217 @@ int main(int argc, char **argv) {
                              },
                              "QSO-Details", true});
             typeCall(@"");
+
+            // Activations & Spots (wave 3): its content its tool pane. While it shows, docked too, its minute's refresh fetches the spots
+            // again and a change to the log marks them again (ActivationsSpots.mm's timer and documentChanged, its host asked whether it
+            // shows); neither while its frame is closed. Its minute is fired here, not waited for: its timer captured as the panel makes it.
+            NSString *moreSpots = [tmp stringByAppendingPathComponent:@"containment-spots"];  // the fixture's POTA spots and a newer one, N9NEW
+            {
+                [[NSFileManager defaultManager] createDirectoryAtPath:[moreSpots stringByAppendingPathComponent:@"pota"]
+                                          withIntermediateDirectories:YES
+                                                           attributes:nil
+                                                                error:nil];
+                NSMutableArray *list = [[NSJSONSerialization
+                    JSONObjectWithData:[NSData dataWithContentsOfFile:[@(argv[2]) stringByAppendingPathComponent:@"pota/spots.json"]]
+                               options:NSJSONReadingMutableContainers
+                                 error:nil] mutableCopy];
+                NSMutableDictionary *newer = [list.firstObject mutableCopy];
+                newer[@"spotId"] = @99;
+                newer[@"activator"] = @"N9NEW";
+                newer[@"spotTime"] = @"2026-10-07T21:15:00";
+                if (newer) [list insertObject:newer atIndex:0];
+                [[NSJSONSerialization dataWithJSONObject:list ?: @[] options:0 error:nil]
+                    writeToFile:[moreSpots stringByAppendingPathComponent:@"pota/spots.json"]
+                     atomically:YES];
+            }
+            auto spotRows = [](NSView *panel) {
+                NSTableView *t = findTable(panel);
+                return t ? (long)[t.dataSource numberOfRowsInTableView:t] : -1L;
+            };
+            auto worked = [](NSView *panel, NSString *call) -> std::string {  // a spot's Worked column: NEW, worked or today
+                NSTableView *t = findTable(panel);
+                for (NSInteger r = 0; t && r < [t.dataSource numberOfRowsInTableView:t]; ++r)
+                    if ([cell(t, r, @"1") isEqualToString:call]) return cell(t, r, @"7").UTF8String ?: "";
+                return "(no spot)";
+            };
+            auto minuteTimers = []() {  // the repeating timers of a minute made while captured: Activations & Spots' refresh
+                int k = 0;
+                for (NSTimer *t in gTimersMade) k += t.timeInterval == 60;
+                return k;
+            };
+            auto minute = [&](NSView *panel, NSString *dir) {  // its minute's refresh, the spots read from `dir`: its rows after it
+                long was = spotRows(panel);
+                setenv("ADIFLINT_FAKE_LOOKUP_DIR", dir.UTF8String, 1);
+                for (NSTimer *t in gTimersMade)
+                    if (t.timeInterval == 60 && t.valid) [t fire];
+                for (int i = 0; i < 20 && spotRows(panel) == was; ++i) pump(0.05);
+                setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
+                return spotRows(panel);
+            };
+            auto loggedToday = [&](NSView *panel) {  // WG0Y logged today on 20m (its spot's band): its Worked column then; the log put back
+                std::string was = H.doc;
+                H.doc += "<QSO_DATE:8>" + utcDate() + " <TIME_ON:4>1200 <CALL:4>WG0Y <BAND:3>20m <MODE:2>CW <EOR>\n";
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                pump(1.2);
+                std::string marked = worked(panel, @"WG0Y");
+                H.doc = was;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
+                pump(1.2);
+                return marked;
+            };
+            captureTimers(true);  // its timer, as it is made (it first opens on its own)
+            containedChecks({"Activations & Spots", @"org.nextpad.adiflint.panels.spots", [] { return windowTitled(@"Activations & Spots"); },
+                             [](NSWindow *w) { return findTable(w.contentView).enclosingScrollView.superview; }, NSClassFromString(@"ADIFToolPane"),
+                             {400, 220}, true,
+                             [&](NSView *panel) {
+                                 long before = spotRows(panel), after = minute(panel, moreSpots);
+                                 std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel);
+                                 CHECK(minuteTimers() == 1 && before == 3 && after == 4 && was == "NEW" && marked == "today",
+                                       "Containment: Activations & Spots docked: its minute's refresh fetches the spots again (%ld, then %ld; %d timer), "
+                                       "and a change to the log marks them again (WG0Y %s, then %s)",
+                                       before, after, minuteTimers(), was.c_str(), marked.c_str());
+                             },
+                             [&](NSView *panel) {
+                                 long before = spotRows(panel), after = minute(panel, moreSpots);
+                                 std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel);
+                                 CHECK(before == 3 && after == 3 && was == "NEW" && marked == "NEW",
+                                       "Containment: Activations & Spots with its frame closed: neither refreshed (%ld, then %ld) nor marked again "
+                                       "(WG0Y %s, then %s)",
+                                       before, after, was.c_str(), marked.c_str());
+                             },
+                             "Aktivierungen & Spots", false});
+            captureTimers(false);
+
+            // The Log Table (wave 3): its content its tool pane, a spreadsheet. While it shows, docked too, it follows the log: its columns
+            // made again when the log's fields change (LogTable.mm's tableRefresh, its host asked whether it shows); not while its frame
+            // is closed. Docked, its table takes the keyboard in the console's window, keeps its selection on its record when a record
+            // arrives above it, and keeps a cell's edit while rows arrive, the edit then written to the log; Add Field's name box takes
+            // the keyboard and gives it back (LogTableEditing.mm, through its host). The checks for the docked spreadsheet hold off too.
+            auto columnOf = [](NSTableView *t, NSString *title) -> NSInteger {  // its column's identifier (its model column), or -1
+                for (NSTableColumn *c in t.tableColumns)
+                    if ([c.title isEqualToString:title]) return c.identifier.integerValue;
+                return -1;
+            };
+            auto withRecord = [&](const std::string &record, bool first) {  // a record added to the log, first or last; the log as it was
+                std::string was = H.doc;
+                size_t at = first ? H.doc.find("<EOH>\n") + 6 : H.doc.size();
+                H.doc.insert(at, record);
+                notify(SCN_MODIFIED, 0, (intptr_t)at, SC_MOD_INSERTTEXT);
+                pump(1.2);
+                return was;
+            };
+            auto putBack = [&](const std::string &was) {
+                H.doc = was;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
+                pump(1.2);
+            };
+            auto calls = [](const std::string &call) {  // the records with CALL `call`
+                std::string tag = "<CALL:" + std::to_string(call.size()) + ">" + call + " ";
+                size_t k = 0;
+                for (size_t at = H.doc.find(tag); at != std::string::npos; at = H.doc.find(tag, at + 1)) ++k;
+                return k;
+            };
+            const std::string rstRecord = "<QSO_DATE:8>20261001 <TIME_ON:4>1200 <CALL:4>K9RS <BAND:3>20m <MODE:2>CW <RST_RCVD:3>579 <EOR>\n";
+            containedChecks({"Log Table", @"org.nextpad.adiflint.panels.logtable", [] { return windowTitled(@"Log Table"); },
+                             [](NSWindow *w) { return findTable(w.contentView).enclosingScrollView.superview; }, NSClassFromString(@"ADIFToolPane"),
+                             {380, 240}, true,
+                             [&](NSView *panel) {
+                                 NSTableView *gt = findTable(panel);
+                                 id grid = gt.delegate;  // its records table (UI/RecordsTable)
+                                 std::string was = withRecord(rstRecord, false);
+                                 bool added = columnOf(gt, @"RST_RCVD") >= 0;
+                                 putBack(was);
+                                 bool gone = columnOf(gt, @"RST_RCVD") < 0;
+                                 CHECK(added && gone, "Containment: the Log Table docked: its columns made again when the log's fields change (RST_RCVD %s, then %s)",
+                                       added ? "added" : "not added", gone ? "gone" : "still there");
+
+                                 // The keyboard: its table the console's first responder, in the console's window. A record arriving above the
+                                 // selected one: the selection stays on its record.
+                                 const NSInteger rows = [gt.dataSource numberOfRowsInTableView:gt], callColumn = columnOf(gt, @"CALL");
+                                 NSString *callId = [NSString stringWithFormat:@"%ld", (long)callColumn];
+                                 [gt selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+                                 NSString *chosen = [cell(gt, 2, callId) copy];
+                                 BOOL took = [console makeFirstResponder:gt];
+                                 bool keyboard = took && gt.window == console && console.firstResponder == gt;
+                                 was = withRecord("<QSO_DATE:8>20240101 <TIME_ON:4>0000 <CALL:4>K9UP <BAND:3>20m <MODE:2>CW <EOR>\n", true);
+                                 bool arrived = [gt.dataSource numberOfRowsInTableView:gt] == rows + 1;
+                                 bool selection = gt.numberOfSelectedRows == 1 && [cell(gt, gt.selectedRow, callId) isEqualToString:chosen] &&
+                                                  console.firstResponder == gt;
+                                 putBack(was);
+                                 CHECK(keyboard && arrived && selection && gt.numberOfSelectedRows == 1 &&
+                                           [cell(gt, gt.selectedRow, callId) isEqualToString:chosen],
+                                       "Containment: the Log Table docked: its table the console's first responder (%s), its selection kept on its "
+                                       "record (%s) when a record arrives above it (%s)",
+                                       keyboard ? "in the console's window" : "not", chosen.UTF8String, selection ? "kept" : "lost");
+
+                                 // Typing in it: a key starts editing the active cell (CALL) with it, the field editor the console's first
+                                 // responder, and the rest is typed in. Rows that arrive meanwhile (a record logged at the end) wait for the edit,
+                                 // which Return writes to the log, in the record it was typed in; then they show.
+                                 [grid setValue:@(callColumn) forKey:@"activeColumn"];
+                                 const size_t had = calls(chosen.UTF8String);
+                                 [console sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                                 windowNumber:console.windowNumber context:nil characters:@"W"
+                                                  charactersIgnoringModifiers:@"W" isARepeat:NO keyCode:13]];
+                                 auto editing = [&]() -> NSTextField * {  // the cell being edited: the console's field editor's delegate
+                                     id fr = console.firstResponder;
+                                     id f = [fr isKindOfClass:NSTextView.class] ? ((NSTextView *)fr).delegate : nil;
+                                     return [f isKindOfClass:NSTextField.class] && [(NSView *)f isDescendantOf:gt] ? (NSTextField *)f : nil;
+                                 };
+                                 NSTextField *edited = editing();
+                                 NSTextView *editor = edited ? (NSTextView *)console.firstResponder : nil;
+                                 bool started = edited && [gt rowForView:edited] == gt.selectedRow &&
+                                                [gt columnForView:edited] == [gt columnWithIdentifier:callId] && [editor.string isEqualToString:@"W"];
+                                 [editor insertText:@"9MID" replacementRange:NSMakeRange(NSNotFound, 0)];
+                                 was = withRecord("<QSO_DATE:8>20261002 <TIME_ON:4>1200 <CALL:5>K9ARR <BAND:3>20m <MODE:2>CW <EOR>\n", false);
+                                 bool kept = edited && editing() == edited && console.firstResponder == editor && [editor.string isEqualToString:@"W9MID"] &&
+                                             [gt.dataSource numberOfRowsInTableView:gt] == rows;
+                                 [editor doCommandBySelector:@selector(insertNewline:)];
+                                 pump(1.2);
+                                 bool written = calls("W9MID") == 1 && calls(chosen.UTF8String) + 1 == had && !editing() &&
+                                                console.firstResponder == gt && [gt.dataSource numberOfRowsInTableView:gt] == rows + 1;
+                                 putBack(was);
+                                 CHECK(started && kept && written,
+                                       "Containment: the docked Log Table's cell takes typing (%s), keeps it while rows arrive (%s), and Return writes it "
+                                       "to its record in the log, the rows then shown (%s)",
+                                       started ? "W, the field editor the console's first responder" : "not", kept ? "W9MID" : "lost",
+                                       written ? "written" : "not written");
+
+                                 // Add Field...: its name box takes the keyboard, given back once the column is added; the column then removed
+                                 // (no record has it).
+                                 NSMenu *headings = gt.headerView.menu;
+                                 NSInteger addItem = [headings indexOfItemWithTitle:@"Add Field..."];
+                                 if (addItem >= 0) [headings performActionForItemAtIndex:addItem];
+                                 pump(0.1);
+                                 NSMutableArray *combos = [NSMutableArray array];
+                                 collect(panel, NSComboBox.class, combos);
+                                 NSComboBox *name = nil;
+                                 for (NSComboBox *c in combos)
+                                     if ([c.placeholderString isEqualToString:@"e.g. RST_SENT"]) name = c;
+                                 id fr = console.firstResponder;
+                                 bool nameKeys = name && name.window == console && [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)name;
+                                 name.stringValue = @"rst_sent";
+                                 [findButton(panel, @"Add Column") performClick:nil];
+                                 pump(0.1);
+                                 bool column = columnOf(gt, @"RST_SENT") >= 0 && console.firstResponder == console;
+                                 void (^menuOpen)(NSInteger) = [grid valueForKey:@"onHeaderMenuOpen"];
+                                 if (menuOpen) menuOpen(columnOf(gt, @"RST_SENT"));
+                                 NSInteger removeItem = [headings indexOfItemWithTitle:@"Remove RST_SENT from Every Record"];
+                                 if (removeItem >= 0) [headings performActionForItemAtIndex:removeItem];
+                                 pump(0.1);
+                                 CHECK(nameKeys && column && columnOf(gt, @"RST_SENT") < 0,
+                                       "Containment: the docked Log Table's Add Field: its name box the console's first responder (%s), the keyboard "
+                                       "given back once the column is added (%s); removed again",
+                                       nameKeys ? "yes" : "no", column ? "yes" : "no");
+                                 [console makeFirstResponder:nil];
+                             },
+                             [&](NSView *panel) {
+                                 NSTableView *gt = findTable(panel);
+                                 std::string was = withRecord(rstRecord, false);
+                                 bool added = columnOf(gt, @"RST_RCVD") >= 0;
+                                 putBack(was);
+                                 CHECK(!added, "Containment: the Log Table with its frame closed: not made again (RST_RCVD %s)", added ? "added" : "not added");
+                             },
+                             "Logtabelle", false});
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
@@ -6310,7 +6551,7 @@ int main(int argc, char **argv) {
             pump(0.3);
             run("Log Table...");
             NSWindow *ltw = windowTitled(@"Log Table");
-            NSTableView *ltt = ltw ? findTable(ltw.contentView) : nil;
+            NSTableView *ltt = ltw ? findTable(panelView(ltw)) : nil;  // docked: in the activation layout above
             NSMenu *headings = ltt.headerView.menu;
             NSInteger lotwItem = [headings indexOfItemWithTitle:@"LoTW (last upload)"];
             CHECK(lotwItem >= 0, "the headings' menu offers the LoTW column");
@@ -6327,7 +6568,7 @@ int main(int argc, char **argv) {
                   lotwOf["K1AB"].c_str());
             lotwItem = [headings indexOfItemWithTitle:@"LoTW (last upload)"];
             if (lotwItem >= 0) [headings performActionForItemAtIndex:lotwItem];  // off again
-            [ltw orderOut:nil];
+            [findButton(panelView(ltw), @"Close") performClick:nil];  // its frame closed
         }
 
 
@@ -9202,8 +9443,8 @@ int main(int argc, char **argv) {
                     NSWindow *host = windowTitled(@"Operating Console");
                     NSWindow *mapw0 = mapw;
                     NSWindow *qwL = qsoWindow(), *tw = windowTitled(@"Log Table");
-                    NSTableView *tt = tw ? findTable(tw.contentView) : nil;
-                    CHECK(host && host.visible && qwL.visible && mapw0.visible && tw.visible,
+                    NSTableView *tt = tw ? findTable(panelView(tw)) : nil;
+                    CHECK(host && host.visible && qwL.visible && mapw0.visible && panelShown(tw),
                           "Start Logging: Map, Log Table and New QSO share the logging layout");
                     // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
                     pump(0.2);
@@ -9461,9 +9702,9 @@ int main(int argc, char **argv) {
                         note.stringValue = was;
                     }
                     // The Log Table's New File... and Open File..., before Bulk Edit Selected...
-                    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(tw.contentView, @"table.newFile") : nil;
-                    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(tw.contentView, @"table.openFile") : nil;
-                    NSButton *bulk = tw ? findButton(tw.contentView, @"Bulk Edit Selected...") : nil;
+                    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newFile") : nil;
+                    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openFile") : nil;
+                    NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected...") : nil;
                     CHECK(newFile && openFile && bulk &&
                               [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
                               [openFile convertRect:openFile.bounds toView:nil].origin.x < [bulk convertRect:bulk.bounds toView:nil].origin.x,
@@ -9520,8 +9761,8 @@ int main(int argc, char **argv) {
                         std::vector<NSRect> rects;
                         std::string bad;
                         for (NSWindow *w : {mapw0, tw, qwL}) {
-                            if (!w.visible) continue;
-                            NSView *c = w.contentView;
+                            if (!panelShown(w)) continue;
+                            NSView *c = panelView(w);
                             NSRect r = [c convertRect:c.visibleRect toView:nil];
                             for (const NSRect &o : rects)
                                 if (NSIntersectionRect(o, r).size.width > 1 && NSIntersectionRect(o, r).size.height > 1) bad += " overlap";
@@ -9529,7 +9770,7 @@ int main(int argc, char **argv) {
                         }
                         for (NSWindow *w : {qwL, tw})
                             for (NSString *title : {@"Log QSO", @"Close", @"Fields...", @"Spots...", @"Contest..."}) {
-                                NSButton *btn = findButton(w.contentView, title);
+                                NSButton *btn = findButton(panelView(w), title);
                                 if (!btn || btn.hidden) continue;
                                 NSRect vis = btn.visibleRect;
                                 if (vis.size.width < btn.bounds.size.width - 0.5 || vis.size.height < btn.bounds.size.height - 0.5)
@@ -9554,9 +9795,9 @@ int main(int argc, char **argv) {
                             pump(0.3);
                             std::string o;
                             for (NSWindow *w : {mapw0, tw, qwL}) {
-                                if (!w.visible) continue;  // not in this layout: its content back in its own (hidden) window
+                                if (!panelShown(w)) continue;  // not in this layout: its content back in its own (hidden) window
                                 std::string one;
-                                cut(w.contentView, one);
+                                cut(panelView(w), one);
                                 if (!one.empty()) o += std::string(" | ") + w.title.UTF8String + ":" + one;
                             }
                             CHECK(o.empty(), "Operating Console %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
@@ -9646,7 +9887,7 @@ int main(int argc, char **argv) {
                         CHECK(qf && lf && qf != lf && overBody == NSDragOperationMove && bodyMarked && overHeader == NSDragOperationMove && headerMarked &&
                                   overItself == NSDragOperationNone && dropped && framesOf().size() == before - 1 && tabs && !tabs.hidden &&
                                   tabs.segmentCount == 2 && items.count == 2 && [[tabs labelForSegment:tabs.selectedSegment] isEqualToString:@"Log Table"] &&
-                                  tw.visible && qwL.visible && !frameShowing(qwL) &&
+                                  panelShown(tw) && qwL.visible && !frameShowing(qwL) &&
                                   [saved containsString:@"{\"stack\":[\"newqso\",\"logtable\"],\"front\":1}"],
                               "The Log Table's frame dropped on New QSO's header: one frame, two tabs, the Log Table in front, New QSO behind "
                               "its tab, the layout saved (%zu to %zu frames; %ld tabs)",
@@ -9661,7 +9902,7 @@ int main(int argc, char **argv) {
                             NSView *front = frameShowing(qwL);
                             NSSegmentedControl *after = front ? (NSSegmentedControl *)viewWithIdentifier(front, @"frame.tabs") : nil;
                             CHECK(qsoTab >= 0 && front && !frameShowing(tw) && after && [[after labelForSegment:after.selectedSegment] isEqualToString:@"QSO"] &&
-                                      [findButton(qwL.contentView, @"Log QSO") window] == host && tw.visible,
+                                      [findButton(qwL.contentView, @"Log QSO") window] == host && panelShown(tw),
                                   "New QSO's tab: New QSO in front, the Log Table behind its tab and still open");
                         }
                         chooseLayout(0);  // as it was
@@ -9861,7 +10102,7 @@ int main(int argc, char **argv) {
                             NSButton *logButton = (NSButton *)viewWithIdentifier(mapw0.contentView, @"map.logtable");
                             [logButton performClick:nil];
                             pump(0.4);
-                            bool placed = frameShowing(tw) != nil && tw.visible;
+                            bool placed = frameShowing(tw) != nil && panelShown(tw);
                             bool reset = resetLayout(options);
                             pump(0.4);
                             [options.delegate menuNeedsUpdate:options];
@@ -10028,7 +10269,7 @@ int main(int argc, char **argv) {
                         for (NSWindow *w in NSApp.windows)
                             if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contestW = w;
                         NSWindow *qwC = qsoWindow();
-                        CHECK(host.visible && [mapw valueForKey:@"dockHost"] == host && [tw valueForKey:@"dockHost"] == host && [qwC valueForKey:@"dockHost"] == host &&
+                        CHECK(host.visible && [mapw valueForKey:@"dockHost"] == host && dockedIn(tw) == host && [qwC valueForKey:@"dockHost"] == host &&
                                   !panelShown(windowTitled(@"QSO Details")) && contestW,
                               "Start Contest: the console in the Contest layout (New QSO, the log, the Map), and the Contest window");
                         [contestW performClose:nil];
@@ -11176,10 +11417,6 @@ int main(int argc, char **argv) {
                     pump(0.3);
                 }
                 {  // Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout; the recommended again
-                    auto dockedIn = [&](NSWindow *w) -> NSWindow * {  // contained, its view controller's parent's window (G2: no dockHost)
-                        if (NSViewController *vc = containedController(w)) return vc.parentViewController.view.window;
-                        return w && [w respondsToSelector:NSSelectorFromString(@"dockHost")] ? [w valueForKey:@"dockHost"] : nil;
-                    };
                     auto infoPanels = [&]() -> std::string {
                         styleMenu(@"Info...");
                         NSTextField *f = (NSTextField *)inPopover(@"map.operatingStyle.layout");
@@ -11231,13 +11468,13 @@ int main(int argc, char **argv) {
                     {  // The Map's Log Table button closes its frame, and opens it again in its place there, not as a window of its own
                         NSButton *logButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.logtable");
                         auto where = [&]() {
-                            NSView *v = logW.contentView;
+                            NSView *v = panelView(logW);
                             return NSStringFromRect([v convertRect:v.bounds toView:nil]);
                         };
                         NSString *was = where();
                         [logButton performClick:nil];
                         pump(0.4);
-                        bool closed = dockedIn(logW) != console && !logW.visible && logButton.state == NSControlStateValueOff;
+                        bool closed = dockedIn(logW) != console && !panelShown(logW) && logButton.state == NSControlStateValueOff;
                         [logButton performClick:nil];
                         pump(0.4);
                         NSString *now = where();
