@@ -288,6 +288,63 @@ std::vector<std::string> recordKeys(const std::vector<Record> &recs) {
     return out;
 }
 
+long rowFollowed(const std::vector<std::string> &keys, long row, const std::vector<std::string> &now) {
+    if (row < 0 || (size_t)row >= keys.size()) return -1;
+    const std::string &key = keys[(size_t)row];
+    auto related = [&](const std::string &k) { return k.compare(0, key.size(), key) == 0 || key.compare(0, k.size(), k) == 0; };
+    for (size_t i = 0; i < keys.size(); ++i)
+        if (i != (size_t)row && related(keys[i])) return -1;
+    long found = -1;
+    for (size_t i = 0; i < now.size(); ++i) {
+        if (!related(now[i])) continue;
+        if (now[i] != key || found >= 0) return -1;
+        found = (long)i;
+    }
+    return found;
+}
+
+namespace {
+
+// Which of `keys` no other key is related to as rowFollowed means it (equal, beginning with it, or its beginning); `order`, the keys
+// sorted. Sorted, a key's beginnings come before it, with only keys that begin with them in between, so a stack of the keys that
+// begin the one at hand holds all its beginnings (and an equal key before it); a key that begins with it comes right after it.
+std::vector<bool> keysAlone(const std::vector<std::string> &keys, std::vector<size_t> *order) {
+    order->resize(keys.size());
+    for (size_t i = 0; i < keys.size(); ++i) (*order)[i] = i;
+    std::sort(order->begin(), order->end(), [&](size_t a, size_t b) { return keys[a] < keys[b]; });
+    std::vector<bool> alone(keys.size(), true);
+    std::vector<const std::string *> begins;  // the keys that begin the one at hand, longest last
+    for (size_t at = 0; at < order->size(); ++at) {
+        const std::string &k = keys[(*order)[at]];
+        while (!begins.empty() && k.compare(0, begins.back()->size(), *begins.back()) != 0) begins.pop_back();
+        bool before = !begins.empty(), after = at + 1 < order->size() && keys[(*order)[at + 1]].compare(0, k.size(), k) == 0;
+        if (before || after) alone[(*order)[at]] = false;
+        begins.push_back(&k);
+    }
+    return alone;
+}
+
+}  // namespace
+
+// A row is followed when no other key then is related to its key (alone among `keys`), and its key is in `now` with no other key
+// there related to it (alone among `now`): rowFollowed's two scans, as two lookups.
+std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::vector<long> &rows, const std::vector<std::string> &now) {
+    std::vector<size_t> thenOrder, nowOrder;
+    std::vector<bool> aloneThen = keysAlone(keys, &thenOrder), aloneNow = keysAlone(now, &nowOrder);
+    std::vector<long> out;
+    out.reserve(rows.size());
+    for (long row : rows) {
+        long found = -1;
+        if (row >= 0 && (size_t)row < keys.size() && aloneThen[(size_t)row]) {
+            const std::string &key = keys[(size_t)row];
+            auto at = std::lower_bound(nowOrder.begin(), nowOrder.end(), key, [&](size_t i, const std::string &k) { return now[i] < k; });
+            if (at != nowOrder.end() && now[*at] == key && aloneNow[*at]) found = (long)*at;
+        }
+        out.push_back(found);
+    }
+    return out;
+}
+
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits) {
     std::string out;
     out.reserve(text.size());

@@ -1,7 +1,10 @@
 // The records table: a table (sortable, filterable, with optional tick boxes and a spreadsheet mode) in a scroll view to place.
 //
 // Rows are given and reported by their index in the vector passed to
-// setRows (the "model row"), whatever the current sort and filter.
+// setRows (the "model row"), whatever the current sort and filter. Rows given
+// while a cell is edited wait for the edit to end; meanwhile the rows shown are
+// reported among them, followed there by their keys (adif::rowFollowed), and a
+// row that can't be followed is left out (or reported as -1).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -20,8 +23,11 @@ struct ADIFToolColumn {
 @property(nonatomic, copy) void (^onActivateRow)(NSInteger row);  // double-click
 @property(nonatomic, copy) void (^onSelectionChanged)(void);  // the user changed the selection (never for restores)
 @property(nonatomic, copy) void (^onTicksChanged)(void);
-// A cell of an editable column was edited (model row, column index, new text).
-@property(nonatomic, copy) void (^onEditCell)(NSInteger row, size_t column, NSString *text);
+// A cell of an editable column was edited (model row, column index, new text): row -1 when its row went while it was
+// edited or can't be told from another, and when the columns change under the edit (reported just after). Returns the
+// row's place among the rows given last once it returns (its owner may give new ones), for Return and Tab to go on from,
+// or -1 when the edit was written nowhere.
+@property(nonatomic, copy) NSInteger (^onEditCell)(NSInteger row, size_t column, NSString *text);
 // The user sorted by a column (-1: unsorted).
 @property(nonatomic, copy) void (^onSortChanged)(NSInteger column, BOOL ascending);
 // How to order two cells of a column when sorting (-1, 0, 1); empty cells then go

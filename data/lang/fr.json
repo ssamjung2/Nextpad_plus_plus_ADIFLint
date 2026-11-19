@@ -1007,6 +1007,7 @@
   "Not a duplicate ({rule})": "Pas un doublon ({rule})",
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "Pas encore connu : {variables} (Nouveau QSO, ou les informations de station du profil)",
   "Not well-formed XML: {problem}": "XML mal formé : {problem}",
+  "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "Non écrit : le tableau a changé pendant que vous tapiez « {value} ». Retrouvez son enregistrement et tapez de nouveau la valeur.",
   "Now: {text}": "Maintenant : {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "En RTTY, envoyez le numéro de série deux fois : le mode ne corrige pas les erreurs",
   "Only if you like to give it": "Seulement si vous aimez le donner",

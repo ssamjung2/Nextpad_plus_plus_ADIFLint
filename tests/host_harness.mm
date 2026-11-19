@@ -1095,6 +1095,294 @@ int main(int argc, char **argv) {
         notify(NPPN_READY);
         unsetenv("ADIFLINT_TEST_WELCOME");
 
+        // The Log Table writes an edit into the record that was edited, or into none (2026-11-19). Rows that arrive while a cell is
+        // edited wait for the edit to end, and the edit follows its record to them by the record's key (UI/RecordsTable's
+        // rowFollowed); written, it is found again in the log as it is then (LogTableEditing.mm's recordNow). A record that went, or
+        // that can't be told from another the same by its key, gets nothing, and the status line says so with the value typed. Run
+        // on its own in the full harness (both modes), and docked in the containment mode; `closeFrame`, docked: its frame closed and
+        // shown again.
+        auto editChecks = [&](const char *where, std::function<NSView *()> paneOf, std::function<void()> closeFrame) {
+            auto rec = [](const char *call, const char *time, const char *extra = "") {
+                return "<QSO_DATE:8>20261006 <TIME_ON:4>" + std::string(time) + " <CALL:" + std::to_string(std::strlen(call)) + ">" + call +
+                       " <BAND:3>20m <MODE:2>CW " + extra + "<EOR>\n";
+            };
+            const std::string was = H.doc, head = "edits\n<ADIF_VER:5>3.1.7\n<EOH>\n";
+            const std::string base = head + rec("K7TDX", "1000") + rec("K7AFS", "1010") + rec("K7BKV", "1020") + rec("K7CCC", "1030");
+            NSView *pane = nil;
+            NSTableView *gt = nil;
+            auto find = [&]() {
+                pane = paneOf();
+                gt = pane ? findTable(pane) : nil;
+            };
+            auto follow = [&](intptr_t at, int how) {  // the log changed (Scintilla's notice): the table follows it a moment later
+                notify(SCN_MODIFIED, 0, at, how);
+                pump(1.0);
+                find();
+            };
+            auto callColumn = [&]() -> NSString * {
+                for (NSTableColumn *c in gt.tableColumns)
+                    if ([c.title isEqualToString:@"CALL"]) return c.identifier;
+                return @"";
+            };
+            auto calls = [&]() {  // the table's rows as shown, by CALL
+                std::string out;
+                for (NSInteger r = 0; gt && r < [gt.dataSource numberOfRowsInTableView:gt]; ++r) out += std::string(out.empty() ? "" : " ") + cell(gt, r, callColumn()).UTF8String;
+                return out;
+            };
+            auto editing = [&]() -> NSTextField * {  // the cell being edited: its window's field editor's delegate
+                id fr = gt.window.firstResponder;
+                id f = [fr isKindOfClass:NSTextView.class] ? ((NSTextView *)fr).delegate : nil;
+                return [f isKindOfClass:NSTextField.class] && [(NSView *)f isDescendantOf:gt] ? (NSTextField *)f : nil;
+            };
+            auto editedCall = [&]() -> std::string { return editing() ? cell(gt, [gt rowForView:editing()], callColumn()).UTF8String : "(none)"; };
+            auto press = [&](SEL key) {  // Return, Tab or Escape in the cell being edited, as AppKit sends it
+                if (editing()) [(NSTextView *)gt.window.firstResponder doCommandBySelector:key];
+                pump(0.3);
+                find();
+            };
+            auto status = [&]() { return std::string(pane ? labelWithLines(pane, 4).UTF8String : ""); };
+            const std::string notWritten = "Not written: the table changed while you typed “W7EDT”. Find its record and type it again.";
+            // The log `doc`, shown; then `call`'s CALL edited (its row chosen, Return), W7EDT typed. False if no edit started.
+            auto edit = [&](const std::string &doc, const char *call, int which = 0) {
+                [gt.window makeFirstResponder:nil];
+                H.doc = doc;
+                follow(0, SC_MOD_INSERTTEXT);
+                NSInteger row = -1;
+                for (NSInteger r = 0; gt && r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+                    if ([cell(gt, r, callColumn()) isEqualToString:@(call)] && which-- == 0) {
+                        row = r;
+                        break;
+                    }
+                if (row < 0) return false;
+                [gt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+                [(id)gt.delegate setValue:@(callColumn().integerValue) forKey:@"activeColumn"];
+                [gt.window makeFirstResponder:gt];
+                [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:gt.window.windowNumber
+                                              context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36]];
+                NSTextView *editor = editing() ? (NSTextView *)gt.window.firstResponder : nil;
+                [editor selectAll:nil];
+                [editor insertText:@"W7EDT" replacementRange:NSMakeRange(NSNotFound, 0)];
+                return editing() != nil && [editor.string isEqualToString:@"W7EDT"];
+            };
+            auto arrive = [&](const std::string &record, size_t at) {  // a record added to the log at `at` while the cell is edited
+                H.doc.insert(at, record);
+                follow((intptr_t)at, SC_MOD_INSERTTEXT);
+                return H.doc;
+            };
+            // `doc` with the edit in record `call` (its `which`th): the whole log as it should be.
+            auto edited = [](std::string doc, const char *call, int which = 0) {
+                std::string tag = "<CALL:5>" + std::string(call) + " ";
+                size_t at = doc.find(tag);
+                while (at != std::string::npos && which-- > 0) at = doc.find(tag, at + 1);
+                if (at != std::string::npos) doc.replace(at, tag.size(), "<CALL:5>W7EDT ");
+                return doc;
+            };
+            const size_t top = head.size();
+            const size_t belowIt = top + 2 * rec("K7TDX", "1000").size();  // just after K7AFS
+
+            // A record arriving above the edited one, below it, and at the end; Return: the edit in its record, the log otherwise as
+            // it was; then the rows shown, Return gone on to the row below the edited record.
+            find();
+            for (int place = 0; place < 3; ++place) {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", place == 0 ? "0900" : place == 1 ? "1015" : "1100"),
+                                             place == 0 ? top : place == 1 ? belowIt : H.doc.size());
+                bool waited = editing() && editedCall() == "K7AFS" && [gt.dataSource numberOfRowsInTableView:gt] == 4;
+                press(@selector(insertNewline:));
+                std::string below = gt.selectedRow >= 0 ? cell(gt, gt.selectedRow, callColumn()).UTF8String : "(none)";
+                CHECK(started && waited && H.doc == edited(arrived, "K7AFS") && !editing() && below == (place == 1 ? "K9NEW" : "K7BKV"),
+                      "Log Table %s: a record arriving %s the edited one waits; Return writes the edit into its record (K7AFS), and nothing "
+                      "else (%s), then on to the row below (%s): %s",
+                      where, place == 0 ? "above" : place == 1 ? "below" : "at the end", H.doc == edited(arrived, "K7AFS") ? "so" : "not so",
+                      below.c_str(), calls().c_str());
+            }
+
+            // Tab and a click on another row, a record arriving above: as Return. Tab then edits the same record's next cell.
+            {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", "0900"), top);
+                press(@selector(insertTab:));
+                std::string next = editedCall();
+                bool band = editing() && [[gt.tableColumns[(NSUInteger)[gt columnForView:editing()]] title] isEqualToString:@"BAND"];
+                press(@selector(cancelOperation:));
+                CHECK(started && H.doc == edited(arrived, "K7AFS") && next == "W7EDT" && band,
+                      "Log Table %s: Tab, a record having arrived above: the edit in its record and nothing else (%s); its BAND edited next "
+                      "(in %s)", where, H.doc == edited(arrived, "K7AFS") ? "so" : "not so", next.c_str());
+            }
+            {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", "0900"), top);
+                NSWindow *w = gt.window;
+                NSInteger other = -1;
+                for (NSInteger r = 0; r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+                    if ([cell(gt, r, callColumn()) isEqualToString:@"K7CCC"]) other = r;
+                NSRect r = [gt frameOfCellAtColumn:[gt columnWithIdentifier:@"0"] row:other];  // its # cell, which isn't edited
+                NSPoint p = [gt convertPoint:NSMakePoint(NSMidX(r), NSMidY(r)) toView:nil];
+                auto mouse = [&](NSEventType type) {
+                    return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                          windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+                };
+                [NSApp postEvent:mouse(NSEventTypeLeftMouseUp) atStart:NO];  // the table's click waits for it
+                [w sendEvent:mouse(NSEventTypeLeftMouseDown)];
+                pump(0.3);
+                find();
+                CHECK(started && other >= 0 && !editing() && H.doc == edited(arrived, "K7AFS") && [gt.dataSource numberOfRowsInTableView:gt] == 5,
+                      "Log Table %s: a click on another row, a record having arrived above: the edit in its record and nothing else (%s); "
+                      "the rows shown: %s", where, H.doc == edited(arrived, "K7AFS") ? "so" : "not so", calls().c_str());
+            }
+
+            // Its row's other actions while it is edited, a record having arrived above: they take the rows shown, which they find
+            // among the rows given last as the edit does. Bulk Edit Selected... sets BAND in K7AFS only; Delete Rows deletes it.
+            {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", "0900"), top);
+                [findButton(pane, @"Bulk Edit Selected...") performClick:nil];
+                pump(0.2);
+                NSWindow *bw = windowTitled(@"Bulk Edit");
+                NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
+                               *boxes = [NSMutableArray array];
+                collect(bw.contentView, NSComboBox.class, combos);
+                collect(bw.contentView, NSTextField.class, fields);
+                collect(bw.contentView, NSPopUpButton.class, pops);
+                collect(bw.contentView, NSButton.class, boxes);
+                for (NSPopUpButton *pb in pops)
+                    if ([pb indexOfItemWithTitle:@"Set a field"] >= 0) {
+                        [pb selectItemWithTitle:@"Set a field"];
+                        [pb sendAction:pb.action to:pb.target];
+                    }
+                for (NSButton *b in boxes)
+                    if (([b.title isEqualToString:@"Only where"] || [b.title hasPrefix:@"Only where it is missing"]) && b.state == NSControlStateValueOn)
+                        [b performClick:nil];
+                for (NSComboBox *c in combos)
+                    if ([c.placeholderString hasPrefix:@"e.g. MY_GRIDSQUARE"]) c.stringValue = @"BAND";
+                for (NSTextField *f in fields)
+                    if ([f.placeholderString isEqualToString:@"new value"]) f.stringValue = @"17m";
+                [findButton(bw.contentView, @"Preview") performClick:nil];
+                [findButton(bw.contentView, @"Apply 1 Change") performClick:nil];
+                pump(0.2);
+                [bw orderOut:nil];
+                std::string banded = arrived, line = rec("K7AFS", "1010");
+                banded.replace(banded.find(line), line.size(), "<QSO_DATE:8>20261006 <TIME_ON:4>1010 <CALL:5>K7AFS <BAND:3>17m <MODE:2>CW <EOR>\n");
+                follow(0, SC_MOD_INSERTTEXT);
+                CHECK(started && H.doc == banded && editing() && editedCall() == "K7AFS",
+                      "Log Table %s: Bulk Edit Selected... while a cell is edited, a record having arrived above: BAND set in the edited "
+                      "record and nothing else (%s); the edit still open (%s)",
+                      where, H.doc == banded ? "so" : "not so", editedCall().c_str());
+                H.doc = arrived;
+                follow(0, SC_MOD_DELETETEXT);
+                NSInteger del = [gt.menu indexOfItemWithTitle:@"Delete Rows"];
+                if (del >= 0) [gt.menu performActionForItemAtIndex:del];
+                pump(0.2);
+                std::string gone = arrived;
+                gone.erase(gone.find(rec("K7AFS", "1010")), rec("K7AFS", "1010").size());
+                bool deleted = H.doc == gone;
+                press(@selector(cancelOperation:));
+                CHECK(started && del >= 0 && deleted && !editing() && calls() == "K9NEW K7TDX K7BKV K7CCC",
+                      "Log Table %s: Delete Rows while a cell is edited, a record having arrived above: the edited record deleted, no other "
+                      "(%s); Escape, then the rows: %s", where, deleted ? "so" : "not so", calls().c_str());
+            }
+
+            // Sort and Organize moves it while it is edited (by CALL, descending: K7AFS last).
+            {
+                bool started = edit(base, "K7AFS");
+                run("Sort & Organize...");
+                NSWindow *ow = windowTitled(@"Sort and Organize");
+                NSMutableArray *combos = [NSMutableArray array], *pops = [NSMutableArray array], *boxes = [NSMutableArray array];
+                collect(ow.contentView, NSComboBox.class, combos);
+                collect(ow.contentView, NSPopUpButton.class, pops);
+                collect(ow.contentView, NSButton.class, boxes);
+                if (combos.count == 3 && pops.count == 3) {
+                    ((NSComboBox *)combos[0]).stringValue = @"CALL";
+                    ((NSComboBox *)combos[1]).stringValue = @"";
+                    ((NSComboBox *)combos[2]).stringValue = @"";
+                    [(NSPopUpButton *)pops[0] selectItemWithTitle:@"Descending"];
+                }
+                for (NSButton *b in boxes)
+                    if ([b.title hasPrefix:@"Put the fields"] && b.state == NSControlStateValueOn) [b performClick:nil];
+                [findButton(ow.contentView, @"Apply") performClick:nil];
+                pump(0.2);
+                [ow orderOut:nil];
+                follow(0, SC_MOD_INSERTTEXT);
+                std::string sorted = H.doc;
+                bool moved = sorted.find("K7AFS") > sorted.find("K7BKV") && editing() && editedCall() == "K7AFS";
+                press(@selector(insertNewline:));
+                CHECK(started && moved && H.doc == edited(sorted, "K7AFS") && !editing(),
+                      "Log Table %s: Sort and Organize moves the edited record (%s); Return writes the edit into it and nothing else (%s): %s",
+                      where, moved ? "K7AFS last" : "not moved", H.doc == edited(sorted, "K7AFS") ? "so" : "not so", calls().c_str());
+            }
+
+            // The edited record deleted (in the editor, or by an undo) while it is edited: Return writes nothing, and says so.
+            {
+                bool started = edit(base, "K7AFS");
+                size_t at = H.doc.find(rec("K7AFS", "1010"));
+                H.doc.erase(at, rec("K7AFS", "1010").size());
+                follow((intptr_t)at, SC_MOD_DELETETEXT);
+                std::string deleted = H.doc;
+                press(@selector(insertNewline:));
+                CHECK(started && H.doc == deleted && !editing() && status() == notWritten,
+                      "Log Table %s: the edited record deleted meanwhile: Return writes nothing (%s), and the status line says so: %s", where,
+                      H.doc == deleted ? "so" : "written", status().c_str());
+            }
+
+            // Two records the same by the key (CALL, date, time, band, mode): told apart only by their order, which the log changing
+            // meanwhile may change, so the edit is written into neither. Unchanged, the one edited takes it.
+            {
+                const std::string twins = base + rec("K7AFS", "1010", "<NAME:3>BOB ");
+                bool started = edit(twins, "K7AFS", 1);
+                press(@selector(insertNewline:));
+                bool second = H.doc == edited(twins, "K7AFS", 1);
+                started &= edit(twins, "K7AFS", 1);
+                std::string arrived = arrive(rec("K7AFS", "1010", "<NAME:3>SUE "), top);
+                press(@selector(insertNewline:));
+                CHECK(started && second && H.doc == arrived && status() == notWritten,
+                      "Log Table %s: a record the same as another by its key: edited, it takes the edit (%s); with a third arriving above "
+                      "meanwhile, neither does (%s), and the status line says so: %s",
+                      where, second ? "the second" : "not so", H.doc == arrived ? "nothing written" : "written", status().c_str());
+            }
+
+            // The log's fields change while it is edited (a record with a field the log hadn't): its columns are made again, which ends
+            // the edit, written nowhere; the status line says so.
+            {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", "0900", "<RST_RCVD:3>579 "), top);
+                pump(0.1);
+                bool columns = false;
+                for (NSTableColumn *c in gt.tableColumns) columns |= [c.title isEqualToString:@"RST_RCVD"];
+                CHECK(started && H.doc == arrived && !editing() && columns && calls() == "K9NEW K7TDX K7AFS K7BKV K7CCC" && status() == notWritten,
+                      "Log Table %s: the log's fields changed while a cell is edited: its columns made again (%s), the edit written "
+                      "nowhere (%s), and the status line says so: %s",
+                      where, columns ? "with RST_RCVD" : "not", H.doc == arrived ? "so" : "written", status().c_str());
+            }
+
+            // The log changed a moment before Return, the table not following it yet: the edit is found its record in the log as it is.
+            {
+                bool started = edit(base, "K7AFS");
+                H.doc.insert(top, rec("K9NEW", "0900"));  // no notice yet: the table shows the log as it was
+                std::string changed = H.doc;
+                bool before = calls() == "K7TDX K7AFS K7BKV K7CCC";
+                press(@selector(insertNewline:));
+                std::string below = gt.selectedRow >= 0 ? cell(gt, gt.selectedRow, callColumn()).UTF8String : "(none)";
+                CHECK(started && before && H.doc == edited(changed, "K7AFS") && below == "K7BKV",
+                      "Log Table %s: the log changed just before Return (the table not yet following): the edit in its record and nothing "
+                      "else (%s), then on to the row below it (%s)", where, H.doc == edited(changed, "K7AFS") ? "so" : "not so", below.c_str());
+                follow(0, SC_MOD_INSERTTEXT);
+            }
+
+            // Docked: its frame closed while a cell is edited, a record having arrived above: the edit written into its record.
+            if (closeFrame) {
+                bool started = edit(base, "K7AFS");
+                std::string arrived = arrive(rec("K9NEW", "0900"), top);
+                closeFrame();
+                find();
+                CHECK(started && H.doc == edited(arrived, "K7AFS"), "Log Table %s: its frame closed while a cell is edited, a record having arrived "
+                      "above: the edit in its record and nothing else (%s)", where, H.doc == edited(arrived, "K7AFS") ? "so" : "not so");
+            }
+
+            [gt.window makeFirstResponder:nil];
+            H.doc = was;
+            follow(0, SC_MOD_DELETETEXT);
+        };
+
         // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
         // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
         // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot Configuration, Your Station
@@ -1723,6 +2011,12 @@ int main(int argc, char **argv) {
                                        "given back once the column is added (%s); removed again",
                                        nameKeys ? "yes" : "no", column ? "yes" : "no");
                                  [console makeFirstResponder:nil];
+
+                                 // An edit goes into the record edited, or into none, docked as on its own; its frame closed mid-edit too.
+                                 editChecks("docked", [&]() -> NSView * { return panel; }, [&]() {
+                                     act(frameOf(panel), @"frame.actions.close", nil);
+                                     toggle(panelItem(@"org.nextpad.adiflint.panels.logtable"));
+                                 });
                              },
                              [&](NSView *panel) {
                                  NSTableView *gt = findTable(panel);
@@ -6273,6 +6567,20 @@ int main(int argc, char **argv) {
             }
             [NSPasteboard.generalPasteboard clearContents];
             if (savedClipboard) [NSPasteboard.generalPasteboard setString:savedClipboard forType:NSPasteboardTypeString];
+        }
+
+        // ── Log Table: an edit goes into the record edited, or into none ──
+        {
+            run("Log Table...");
+            pump(0.3);
+            auto pane = []() -> NSView * {
+                NSWindow *lw = windowTitled(@"Log Table");
+                return lw ? panelView(lw) : nil;
+            };
+            CHECK(pane() && findTable(pane()) && panelShown(windowTitled(@"Log Table")), "the Log Table on its own, for its edits");
+            editChecks("on its own", pane, nullptr);
+            [findButton(pane(), @"Close") performClick:nil];
+            pump(0.2);
         }
 
         // ── Station profiles and activations ──

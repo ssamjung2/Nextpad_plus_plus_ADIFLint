@@ -239,7 +239,7 @@ void open() {
         w.table.onActivateRow = ^(NSInteger row) {
             if (table.buffer == buffer() && (size_t)row < table.starts.size()) goTo(scintilla(), table.starts[(size_t)row], true);
         };
-        w.table.onEditCell = ^(NSInteger row, size_t column, NSString *text) { tableEdit(row, column, text); };
+        w.table.onEditCell = ^NSInteger(NSInteger row, size_t column, NSString *text) { return tableEdit(row, column, text); };
         // A spreadsheet: keyboard editing, copy and paste, fill down, rows and columns.
         w.table.spreadsheet = YES;
         w.table.onCopy = ^{ tableCopy(); };

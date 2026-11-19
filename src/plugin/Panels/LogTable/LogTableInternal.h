@@ -40,7 +40,7 @@ void tableRefresh();
 
 // LogTableEditing.mm
 std::string tableField(NSInteger column);
-void tableEdit(NSInteger row, size_t column, NSString *text);
+NSInteger tableEdit(NSInteger row, size_t column, NSString *text);
 void tableCopy();
 void tablePaste(NSString *pasted);
 void tableFillDown();

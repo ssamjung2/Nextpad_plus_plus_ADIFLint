@@ -1001,6 +1001,7 @@
   "Not a duplicate ({rule})": "중복 아님({rule})",
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "아직 값이 없음: {variables}(새 QSO 또는 프로필의 국 정보)",
   "Not well-formed XML: {problem}": "올바른 XML이 아닙니다: {problem}",
+  "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "기록되지 않음: “{value}”을(를) 입력하는 동안 표가 바뀌었습니다. 해당 레코드를 찾아 다시 입력하세요.",
   "Now: {text}": "지금: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "RTTY에서는 일련번호를 두 번 보내기: 이 모드는 오류를 정정하지 않음",
   "Only if you like to give it": "말하고 싶을 때만",

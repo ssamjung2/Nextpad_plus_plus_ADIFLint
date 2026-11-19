@@ -1001,6 +1001,7 @@
   "Not a duplicate ({rule})": "重複ではありません ({rule})",
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "まだ値がありません: {variables} (新規 QSO、またはプロファイルの局の情報)",
   "Not well-formed XML: {problem}": "整形式の XML ではありません: {problem}",
+  "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "書き込まれませんでした: 「{value}」の入力中に表が変わりました。そのレコードを探して、もう一度入力してください。",
   "Now: {text}": "現在: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "RTTY ではシリアル番号を 2 回送る: このモードは誤りを訂正しない",
   "Only if you like to give it": "伝えたいときだけ",

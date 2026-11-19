@@ -43,6 +43,12 @@ std::vector<Record> records(std::string_view text, const DocModel &m);
 // A name for each record that survives edits elsewhere in the log:
 // "CALL|QSO_DATE|TIME_ON|BAND|MODE", with "#2", "#3"... on repeats.
 std::vector<std::string> recordKeys(const std::vector<Record> &recs);
+// The row `row` (named keys[row]) among rows named `now`, given since: the one with its key, or -1 when none has it, more than
+// one has, or another key, then or now, begins with it or is its beginning. Such keys name rows told apart only by their order
+// (recordKeys's repeats: "K1AB|…", "K1AB|…#2"), which rows coming and going change.
+long rowFollowed(const std::vector<std::string> &keys, long row, const std::vector<std::string> &now);
+// rowFollowed for each of `rows`, the same answers, in O(n log n) for them all (each set of keys sorted once).
+std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::vector<long> &rows, const std::vector<std::string> &now);
 
 // Apply sorted, non-overlapping edits to a copy of the text.
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits);

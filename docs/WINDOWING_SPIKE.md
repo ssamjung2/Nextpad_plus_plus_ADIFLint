@@ -75,6 +75,7 @@ about 6):
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
 | H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Wave 2, done 2026-11-19:** the Static Map and QSO Details. **Wave 3, done 2026-11-19:** Activations & Spots and the Log Table. **Wave 4, done 2026-11-19:** Spot Configuration and Your Station, with the console's first change: it tells a contained panel it closed it (`ADIFPanelClosedInConsoleNotification`, G19). **Wave 5, done 2026-11-19:** New QSO, with the console's second change: Start Logging's check that New QSO opened takes a contained host too. **Left for H8:** the other panels' move into containment, in waves (see Follow-ups), then the setting and the window overrides removed |
+| Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -98,6 +99,7 @@ integration, not only for faults.
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
 | Containment waves 1 to 5 (cw1 to cw5) | Opus 5.5 | Opus 5.5 |
+| The Log Table fix (ltfix) | Opus 5.5 | Opus 5.5 (at review, following rows found O(n²) and sent back: made O(n log n)) |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -718,6 +720,43 @@ integration, not only for faults.
   `host_harness_contained` 1,355 of 1,357 each, the containment mode 480 of 480, the unopened-Map mode 90 of 90 and
   `lang_layout` passing. After the merge the tree is that worktree's, file for file.
 
+- **2026-11-19. The owner's calls before the last wave.** Map Appearance moves into Settings as the Map Display page
+  (decision 8) before the Map's containment wave, an exception to Phase H's "nothing changes on screen", so that Map
+  Appearance never needs containment: an agent (md1) writes the plan first (`MAP_DISPLAY_PLAN.md` in the trail), for
+  the lead and the owner, and it is built after. The Log Table's wrong-record bug is fixed in the spike (ltfix), an
+  exception to Phase H for the owner's data, with checks in both modes. Both start from base25 (9ded768), the plan
+  alongside the fix.
+
+- **2026-11-19. The Log Table fix integrated (ltfix): an edit goes into the record edited, or into none.** The trace:
+  every edit reaches `tableEdit()` through the field editor's commands (Return, Enter, Tab, Shift-Tab) or the cell's
+  action when editing ends (a click elsewhere, the keyboard going elsewhere, a selection made in code, the frame or
+  the console closing, a layout or split moving the panel, a column removed under the edit). Both passed the row's
+  index among the rows shown, read in `table.recs`, the rows given last; only the rows' keys survive a refresh. Before
+  the fix the edit went into the record above (Return, Tab, a click, the search field, a selection in code, its frame
+  closing), Sort put it into another, a deletion into the next, a twin into a third; Tab then went on editing in the
+  wrong record. Also found and fixed, the same family: the log's fields changing under an edit (or the Log Table shown
+  again after its window closed mid-edit) rebuilt the columns, AppKit ended the edit as its column went, an index out of
+  range threw inside it, and the Log Table was left with only its # column. The fix (`UI/RecordsTable`,
+  `Panels/LogTable/LogTableEditing.mm`, `adif::rowFollowed` and `adif::rowsFollowed` in `adif_tools`): a record is
+  chosen by its place only when nothing changed (no rows waited, the log field for field as the table shows it), else by
+  a key that names exactly one record before and after, refusing any key another begins or extends (so repeats, `K…`
+  and `K…#2`, are never followed); anything else writes nothing, and the status line and VoiceOver say "Not written:
+  the table changed while you typed “{value}”. Find its record and type it again." (one new key, translated in the
+  five). Twins: written only if nothing changed while typed. Return and Tab go on from where the record is. A column
+  rebuild first abandons the edit and reports it unwritten. Rows arriving mid-edit still wait. The same following
+  corrects Bulk Edit Selected... and the row menu's actions while rows wait (same mechanism). At review the lead found
+  following every shown row (the count, on every refresh while rows wait) O(n²): 0.7 s a refresh at 10,000 records,
+  6.6 s at 30,000; sent back, it is now one sorted pass, 15 ms at 30,000 and 62 ms at 100,000, with `adif_tests`
+  comparing it with the one-row function on 50,438 generated rows (none differ). Mutants: the old lookup by index (8
+  checks fail), twins and navigation and selection not followed (4, and the core check), no check against the log as it
+  is now (1), no abandoning on a column rebuild (4, the table broken), the batch's prefix refusal dropped (the core
+  check). Not fixed, found (see Follow-ups): Remove FIELD from Every Record across a column rebuild; Bulk Edit and the
+  row actions just after a change; two selection slips while rows wait. The suite: build clean, no warnings;
+  `layer_check` with none listed, `lang_check` the baseline's 39 stale keys, `host_harness` and `host_harness_contained`
+  1,370 of 1,372 each, the containment mode 494 of 494 (443 with containment off: the 51 known), the unopened-Map mode
+  90 of 90, `lang_layout` passing, `adif_tests` and `fuzz_smoke` passing. After the merge the tree is that worktree's,
+  file for file.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -790,13 +829,27 @@ under the ground rules.
   Sync Activity has no translation yet, so nothing shows wrong). A frame's ⋯ menu (`_choice`) is filled once, when the
   frame is made (`Console.mm:230-236`), so it keeps its language. Only a frame whose front panel is retitled is
   retitled: a tab behind keeps its old label until the next rebuild.
-- **The Log Table writes an edit into the wrong record (a bug, after the spike; data at risk).** Found by wave 3, the
+- **The Log Table writes an edit into the wrong record (a bug; data at risk; fixed 2026-11-19, ltfix: see Log).** Found by wave 3, the
   same with containment off and on. `ADIFRecordsTable` holds back rows that arrive while a cell is edited (`_pending`), but
   `tableRefresh()` has already replaced `table.recs`, and `tableEdit()` (`LogTableEditing.mm:98-105`) looks the edited
   row's old index up in the new records. With a record arriving above the edited one (the log changed elsewhere: Sort and
   Organize, a paste or an undo in the editor, a QSO inserted in time order), Return writes the edit into the record above:
   an edit of K7AFS went into K7TDX in the experiment. A record arriving at the end is fine (the containment checks test
   that). To fix: keep the pending rows and `table.recs` in step, or send the edit by record key.
+- **Remove FIELD from Every Record can remove another field (a bug; data at risk; after the spike).** Found by ltfix.
+  The Log Table's headings menu keeps the column's index when it opens (`table.menuColumn`); if a refresh rebuilds the
+  columns while the menu is open (the log's fields changed), the index can name another field than the one in the
+  item's title, which is then removed from every record. To fix: keep the field's name when the menu opens.
+- **Bulk Edit and the row actions just after a change (a bug; data at risk, a narrow window; after the spike).** Found
+  by ltfix. They take groups from `table.recs` and write them into the log as it is now (`tableChange()`,
+  `bulkPlan()`); `table.recs` follows the log a moment late (the lint's debounce, then a quarter of a second), so in
+  that moment a group can name another record. Bulk Edit's Apply refuses a changed count, which catches some of it;
+  the cell edit now checks (`recordNow`). To fix: the same check for each group in `tableChange()` and
+  `logtable::selection()`.
+- **Two Log Table selection slips while rows wait (UI only, after the spike).** Found by ltfix. `selectRow:` while
+  rows wait (New QSO logging into the console as a cell is edited) selects by the new index among the rows shown, so a
+  neighbouring row may be chosen; a click that ends an edit while rows wait doesn't leave the clicked row selected.
+  Neither writes anything.
 - **A section panel leaves an empty controls stack at each reopen (a bug, after the spike).** Found by wave 4, the
   same with containment off and on. `returnSection:` (`SettingsPage.mm:383-397`) moves the controls out of the stack
   `takeSection:` made, but leaves the stack in the panel's document with the four constraints `openSectionPanel` gave

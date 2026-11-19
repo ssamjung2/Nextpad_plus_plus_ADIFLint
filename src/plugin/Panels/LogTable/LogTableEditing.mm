@@ -93,21 +93,56 @@ static bool tableChange(const std::vector<adif::CellChange> &changes, const std:
     return true;
 }
 
+// The table's record `row` in the log as it is now (the table follows the log a moment after it changes): its place among
+// `now`, the log's records, found by its key once the log has changed (adif::rowFollowed); -1 when it went or can't be told.
+static NSInteger recordNow(NSInteger row, const std::vector<adif::Record> &now) {
+    if (row < 0 || (size_t)row >= table.recs.size()) return -1;
+    bool same = std::equal(now.begin(), now.end(), table.recs.begin(), table.recs.end(),
+                           [](const adif::Record &a, const adif::Record &b) { return a.fields == b.fields; });
+    return same ? row : adif::rowFollowed(adif::recordKeys(table.recs), row, adif::recordKeys(now));
+}
+
+// An edit written nowhere: the status line says so, and VoiceOver, with the value typed, to type again.
+static void tableNotWritten(NSString *text) {
+    NSString *said = ADIFString(trf("Not written: the table changed while you typed “{value}”. Find its record and type it again.",
+                                    {{"value", ADIFStd(text)}}));
+    [table.w setStatus:said severity:2];
+    if (NSWindow *window = table.w.table.view.window)
+        NSAccessibilityPostNotificationWithUserInfo(window, NSAccessibilityAnnouncementRequestedNotification,
+                                                    @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+}
+
 // A value edited in the Log Table: written with its length (an empty value removes the field), as
-// one undo step; an uploaded QSO becomes M (modified since upload).
-void tableEdit(NSInteger row, size_t column, NSString *text) {
+// one undo step; an uploaded QSO becomes M (modified since upload). Only into the record edited: when it
+// went while the value was typed, or can't be told from another, nothing is written, and the status line
+// says so. Returns the record's row once written (the table then shows the log as it is), or -1.
+NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
     try {
-        if (row < 0 || (size_t)row >= table.recs.size()) return;
+        if (row < 0) {
+            tableNotWritten(text);
+            return -1;
+        }
         std::string field = tableField((NSInteger)column);
-        if (field.empty()) return;
+        if (field.empty()) return row;
+        NppHandle h = scintilla();
+        const adif::LintResult &r = lint(h);
+        if (!tableEditable(h, r)) return row;
+        std::vector<adif::Record> now = adif::records(adifhost::text(h), r.model);
+        NSInteger at = recordNow(row, now);
+        if (at < 0) {
+            tableNotWritten(text);
+            return -1;
+        }
         std::string value = adif::cellValue(field, ADIFStd(text));  // shown as 2026-10-06 and 22:30
-        int number = table.recs[(size_t)row].number;
-        if (!tableChange({{table.recs[(size_t)row].group, field, value}}, {}, {})) return;
+        int number = now[(size_t)at].number;
+        if (!tableChange({{now[(size_t)at].group, field, value}}, {}, {})) return row;
         [table.w setStatus:ADIFString(value.empty() ? trf("Record {n}: {field} removed (one undo step).", {{"n", std::to_string(number)}, {"field", field}})
                                                     : trf("Record {n}: {field} set to {value} (one undo step).",
                                                           {{"n", std::to_string(number)}, {"field", field}, {"value", value}}))
                   severity:-1];
+        return at;
     } catch (...) {
+        return -1;
     }
 }
 

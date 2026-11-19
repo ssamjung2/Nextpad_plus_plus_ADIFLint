@@ -120,6 +120,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 // ── Table ───────────────────────────────────────────────────────────────────
 
 - (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable {
+    [self abandonEdit];  // before its column goes, which would end it as though it were done
     // Quiet: new columns are not the user choosing "no sort" (the Log Table remembers its sort).
     _quiet = true;
     _scroll.documentView = _table;
@@ -173,7 +174,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     std::set<std::string> selectedKeys;
     std::map<std::string, bool> oldTicks;
     if (_keys.size() == _rows.size()) {
-        for (NSInteger r : [self selectedRows]) selectedKeys.insert(_keys[(size_t)r]);
+        for (NSInteger r : [self selectedShownRows]) selectedKeys.insert(_keys[(size_t)r]);
         for (size_t i = 0; i < _keys.size() && i < _ticked.size(); ++i) oldTicks[_keys[i]] = _ticked[i];
     }
     bool keyed = keys.size() == rows.size();
@@ -206,7 +207,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 
 // Recompute the shown rows (filter, then sort), keeping the selection.
 - (void)rebuild {
-    [self rebuildSelecting:[self selectedRows]];
+    [self rebuildSelecting:[self selectedShownRows]];
 }
 
 - (void)rebuildSelecting:(std::vector<NSInteger>)selected {
@@ -243,14 +244,29 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 }
 
 - (std::vector<NSInteger>)shownRows {
-    return _shown;
+    return [self rowsGiven:_shown];
 }
 
 - (std::vector<NSInteger>)selectedRows {
+    return [self rowsGiven:[self selectedShownRows]];
+}
+
+// The selected rows, as model rows of those shown (not the rows given last while rows wait for an edit).
+- (std::vector<NSInteger>)selectedShownRows {
     std::vector<NSInteger> out;
     NSIndexSet *set = _table.selectedRowIndexes;
     for (NSUInteger i = set.firstIndex; i != NSNotFound; i = [set indexGreaterThanIndex:i])
         if (i < _shown.size()) out.push_back(_shown[i]);
+    return out;
+}
+
+// Model rows of those shown, among the rows given last (as rowGiven:, all at once), leaving out any that can't be followed there.
+- (std::vector<NSInteger>)rowsGiven:(const std::vector<NSInteger> &)rows {
+    if (!_pending) return rows;
+    std::vector<NSInteger> out;
+    if (_keys.size() != _rows.size() || _pendingKeys.size() != _pendingRows.size()) return out;  // no keys to follow them by
+    for (NSInteger given : adif::rowsFollowed(_keys, rows, _pendingKeys))
+        if (given >= 0) out.push_back(given);
     return out;
 }
 
@@ -393,8 +409,35 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
         [self showPendingRows];
         return;
     }
-    if (self.onEditCell) self.onEditCell(model, col, sender.stringValue);
+    if (self.onEditCell) self.onEditCell([self rowGiven:model], col, sender.stringValue);
     [self showPendingRows];
+}
+
+// The row an edit ends in (a model row of those shown), among the rows given last: rows given while it was edited wait for it,
+// so it is followed to them by its key.
+- (NSInteger)rowGiven:(NSInteger)model {
+    if (!_pending) return model;
+    if (_keys.size() != _rows.size() || _pendingKeys.size() != _pendingRows.size()) return -1;  // no keys to follow it by
+    return adif::rowFollowed(_keys, model, _pendingKeys);
+}
+
+// The columns change while a cell is edited: its edit ends, written nowhere (it can't outlast its column, and the rows' owner
+// has changed what they are), and is reported with row -1 once the owner has finished the change it is making.
+- (void)abandonEdit {
+    NSTextField *edited = [self editedCell];
+    if (!edited) return;
+    NSInteger shown = [_table rowForView:edited], column = [_table columnForView:edited];
+    NSString *text = [((NSTextView *)_table.window.firstResponder).string copy];
+    [edited abortEditing];
+    [_table.window makeFirstResponder:_table];
+    if (shown < 0 || (size_t)shown >= _shown.size() || column < 0) return;
+    size_t col = (size_t)_table.tableColumns[(NSUInteger)column].identifier.integerValue;
+    const std::vector<std::string> &cells = _rows[(size_t)_shown[(size_t)shown]];
+    if (ADIFStd(text) == (col < cells.size() ? cells[col] : std::string())) return;  // unchanged: nothing lost
+    __weak ADIFRecordsTable *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (weakSelf.onEditCell) weakSelf.onEditCell(-1, col, text);
+    });
 }
 
 // The table cell being edited, or nil. (A view-based table doesn't set editedRow:
@@ -602,9 +645,16 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     }
     const std::vector<std::string> &cells = _rows[(size_t)model];
     std::string now = col < cells.size() ? cells[col] : std::string();
-    // A field edit keeps the records in their order, so the model row stays the same.
-    if (ADIFStd(text) != now && self.onEditCell) self.onEditCell(model, col, text);
+    // Rows given while it was edited show once it ends: it is reported among them, and Return and Tab go on from its row there
+    // (where its owner says it is, after writing it).
+    model = [self rowGiven:model];
+    if (ADIFStd(text) != now && self.onEditCell) model = self.onEditCell(model, col, text);
     [self showPendingRows];
+    if (model < 0) {  // its row went, or the edit was written nowhere: nowhere to go on from
+        _activeColumn = (NSInteger)col;
+        [self refreshVisibleRows];
+        return YES;
+    }
     if (enter) {
         // Down one row, same column, not editing.
         for (size_t i = 0; i < _shown.size(); ++i)

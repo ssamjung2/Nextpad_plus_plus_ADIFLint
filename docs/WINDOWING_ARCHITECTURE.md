@@ -663,7 +663,8 @@ VoiceOver checked by hand):
 8. **Map Appearance moves into Settings** as a page of its own, **Map Display**, beside the Map page
    (Map Detail), which the Map's Appearance button opens. It leaves the Panels menu, the console and
    the layouts; its panel id `mapstyle` stays reserved, so a saved layout naming it still reads (10.1).
-   This reverses decision 4. The name needs translating into the five languages.
+   This reverses decision 4. The name needs translating into the five languages. Sequenced 2026-11-19: built before the
+   Map's containment wave (an exception to Phase H), so Map Appearance never moves into containment.
 9. **Night Mode stays**, documented as the night-vision exception, with the system appearance as the
    default; under it, no status is shown by colour alone (HIG Toggles: "Avoid relying solely on
    different colors to communicate state"). Phase J checks it.

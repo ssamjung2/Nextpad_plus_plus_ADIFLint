@@ -56,6 +56,7 @@
 #include "adif_styles.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <set>
@@ -1558,6 +1559,110 @@ static void testReviewFixes() {
     r = lintModel(k);
     std::vector<std::string> keys = recordKeys(records(k, r.model));
     CHECK(keys.size() == 2 && keys[0] == "K1AA|20261006|2200|20m|SSB" && keys[1] == "K1AA|20261006|2200|20m|SSB#2", "keys");
+}
+
+// Following records by their keys from one set of rows to another (rowFollowed; rowsFollowed for many rows at once, which the Log
+// Table uses for its rows shown while rows wait for an edit): the batch gives exactly the one-row answers, on keys by hand and on
+// generated sets (short words that are equal to, begin or are the beginning of one another; recordKeys's own repeats; rows
+// added, removed, reordered and repeated; none at all). And it stays quick: every row of 30,000 followed well within the time
+// the one row at a time way takes for them (about 6 s), a generous bound.
+static void testRowFollowing() {
+    {
+        std::vector<std::string> then = {"A|1", "A|1#2", "B|2", "B|2X", "C|3", "D|4"}, now = {"D|4", "C|3", "A|1", "A|1#2", "E|5"};
+        std::vector<long> rows = {0, 1, 2, 3, 4, 5, 6, -1}, want = {-1, -1, -1, -1, 1, 0, -1, -1};
+        std::vector<long> one;
+        for (long r : rows) one.push_back(rowFollowed(then, r, now));
+        CHECK(one == want && rowsFollowed(then, rows, now) == want, "followed by hand: repeats and a key beginning another refused");
+        CHECK(rowFollowed({"C|3"}, 0, {"C|3", "C|3"}) == -1 && rowsFollowed({"C|3"}, {0}, {"C|3", "C|3"}) == std::vector<long>{-1} &&
+                  rowFollowed({"C|3"}, 0, {"C|3#2", "C|3"}) == -1 && rowsFollowed({"C|3"}, {0}, {"C|3#2", "C|3"}) == std::vector<long>{-1} &&
+                  rowsFollowed({}, {0}, {"A"}) == std::vector<long>{-1} && rowsFollowed({"A"}, {0}, {}) == std::vector<long>{-1} &&
+                  rowsFollowed({"", "A"}, {0, 1}, {"", "A"}) == (std::vector<long>{-1, -1}) && rowsFollowed({""}, {0}, {""}) == std::vector<long>{0} &&
+                  rowFollowed({""}, 0, {""}) == 0,
+              "followed by hand: twice now, a repeat now, no rows, an empty key");
+    }
+    std::mt19937 rng(73);
+    auto pick = [&](int n) { return n > 0 ? (int)(rng() % (unsigned)n) : 0; };
+    size_t compared = 0, followed = 0, refused = 0, differ = 0;
+    auto compare = [&](const std::vector<std::string> &then, const std::vector<std::string> &now) {
+        std::vector<long> rows;
+        for (long r = -1; r <= (long)then.size(); ++r) rows.push_back(r);
+        for (int k = pick(4); k-- > 0;) rows.push_back(pick((int)then.size() + 1));  // some asked twice
+        std::shuffle(rows.begin(), rows.end(), rng);
+        std::vector<long> batch = rowsFollowed(then, rows, now);
+        for (size_t i = 0; i < rows.size(); ++i) {
+            long one = rowFollowed(then, rows[i], now);
+            ++compared;
+            ++(one >= 0 ? followed : refused);
+            if (i < batch.size() && batch[i] == one) continue;
+            if (++differ <= 3) {
+                std::string a, b;
+                for (const std::string &k : then) a += "[" + k + "]";
+                for (const std::string &k : now) b += "[" + k + "]";
+                std::printf("  row %ld of %s in %s: one %ld, batch %ld\n", rows[i], a.c_str(), b.c_str(), one, i < batch.size() ? batch[i] : -9);
+            }
+        }
+        if (batch.size() != rows.size()) ++differ;
+    };
+    // The rows given since: those, with rows removed, added (new or a repeat of one there), reordered, or none at all.
+    auto change = [&](auto now, auto made) {
+        for (int c = pick(4); c-- > 0;) {
+            switch (pick(4)) {
+                case 0:
+                    if (!now.empty()) now.erase(now.begin() + pick((int)now.size()));
+                    break;
+                case 1: now.insert(now.begin() + pick((int)now.size() + 1), made()); break;
+                case 2: std::shuffle(now.begin(), now.end(), rng); break;
+                default:
+                    if (!now.empty()) {
+                        auto twin = now[(size_t)pick((int)now.size())];
+                        now.insert(now.begin() + pick((int)now.size() + 1), twin);
+                    }
+            }
+        }
+        if (pick(12) == 0) now.clear();
+        return now;
+    };
+    for (int t = 0; t < 4000; ++t) {  // short words over a, b, | and #: many equal, empty, or the beginning of another
+        auto word = [&]() {
+            std::string w;
+            for (int n = pick(5); n-- > 0;) w += "ab|#"[pick(4)];
+            return w;
+        };
+        std::vector<std::string> then((size_t)pick(12));
+        for (std::string &k : then) k = word();
+        compare(then, change(then, word));
+    }
+    for (int t = 0; t < 600; ++t) {  // recordKeys's, from records with few calls, dates, times, bands and modes: repeats come
+        auto record = [&]() {
+            Record r;
+            r.fields = {{"CALL", std::string("K1A") + "BC"[pick(2)]}, {"QSO_DATE", "2026100" + std::to_string(1 + pick(2))},
+                        {"TIME_ON", "220" + std::to_string(pick(3))}, {"BAND", pick(2) ? "20m" : "40m"}, {"MODE", pick(2) ? "CW" : "SSB"}};
+            return r;
+        };
+        std::vector<Record> then((size_t)pick(40));
+        for (Record &r : then) r = record();
+        compare(recordKeys(then), recordKeys(change(then, record)));
+    }
+    CHECK(differ == 0 && followed > 2000 && refused > 2000,
+          "rowsFollowed answers as rowFollowed: %zu rows compared, %zu followed, %zu refused, %zu differ", compared, followed, refused, differ);
+
+    std::vector<std::string> then;
+    for (int i = 0; i < 30000; ++i) {
+        char key[64];
+        std::snprintf(key, sizeof key, "%c%c%d%c%c|2026%02d%02d|%04d|20m|CW", 'A' + i % 26, 'A' + i / 26 % 26, i / 676 % 10, 'A' + i / 6760 % 26,
+                      'A' + i / 175760 % 26, 1 + i / 2600 % 12, 1 + i / 90 % 28, i % 1440);
+        then.push_back(key);
+    }
+    std::vector<std::string> now = then;
+    now.insert(now.begin(), "K9NEW|20261119|0000|20m|CW");
+    std::vector<long> rows(then.size());
+    for (size_t i = 0; i < rows.size(); ++i) rows[i] = (long)i;
+    auto t0 = std::chrono::steady_clock::now();
+    std::vector<long> at = rowsFollowed(then, rows, now);
+    double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    bool all = at.size() == rows.size();
+    for (size_t i = 0; all && i < at.size(); ++i) all = at[i] == (long)i + 1;
+    CHECK(all && ms < 2000, "30,000 rows followed past a record arriving above, each to its place, in %.0f ms (bound 2,000)", ms);
 }
 
 // ── Features added 2026-10-07: distance, country data, SOTA/WWFF, hunting, CSV, Cabrillo, confirmations ──
@@ -6296,6 +6401,7 @@ int main(int argc, char **argv) {
     testSpots();
     testUpload();
     testReviewFixes();
+    testRowFollowing();
     testGeo();
     if (argc > 2) {
         gCtyPath = argv[2];
