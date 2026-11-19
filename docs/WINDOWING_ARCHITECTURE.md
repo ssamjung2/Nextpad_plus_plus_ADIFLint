@@ -1,7 +1,8 @@
 # Windowing and UI Architecture
 
 Status: **accepted direction** (2026-10-31). Phases A to G are built (2026-10-31 to 2026-11-01, see
-Progress). Decisions 1 to 5 are made; 6 to 17 are proposals (see Decisions to make). Re-checked on
+Progress). Decisions 1 to 5 are made, and 6 to 12 (2026-11-18); 13 to 17 are proposals, 13 to 16 the basis
+of Phase H (see Decisions to make). Re-checked on
 2026-11-13 against the code, Apple's Human Interface Guidelines and AppKit's documentation: the
 principles, surfaces, counts and line references below are as found that day. New in this revision:
 principles 9 and 10, section 10 (the interface in code), gaps G18 to G31, and phases H to K, which
@@ -314,14 +315,15 @@ A small set of **tokens**, defined once (`src/plugin/Theme.{h,mm}`), used by eve
 | Content | Before (2026-10-31) | Now (2026-11-13) | Why |
 |---|---|---|---|
 | Map → Settings card | A card in the Map's selected panel | The Settings window's pages (Map, Spot Sources, POTA) | App-wide preferences |
-| Map → Style Options | A card in the selected panel | **Map Appearance**, an operating panel, stackable with the Map as a tab | Settings of what's in view |
+| Map → Style Options | A card in the selected panel | **Map Appearance**, an operating panel, stackable with the Map as a tab; by decision 8 (2026-11-18), Settings' **Map Display** page | Settings of what's in view |
 | Spots → Sources and Filters | Popover from the Map's sidebar | Spot Sources in Settings, also an operating panel (Spot Configuration) | App-wide, and wanted beside the map |
 | Your Station | Settings section | Also an operating panel (Your Station) | Wanted while operating |
 | Operating Aids | A strip in the QSO panel | An operating panel only | Some want it beside the map |
 | Clocks | In the QSO panel | An operating panel | The QSO panel keeps to logging |
 
 Each move is a registry entry and a view controller; the controller doesn't change the hosts' code.
-Map Appearance is a panel rather than a Settings page, as decision 4 says (decision 8).
+Map Appearance became a panel rather than a Settings page by decision 4; decision 8 (2026-11-18) moves it
+into Settings as a page of its own, Map Display, which the Map's Appearance button opens.
 
 ### 9. Focus and events
 
@@ -631,7 +633,7 @@ and one home for each kind of surface each later change is made in one place ins
 | G. Adjusted layouts and regions | Closed places, each layout's adjustments, Split, Move and Align, `fitFrames` after every rebuild | Fitting only on a shape change | Built 2026-11-01 |
 | **H. Structure** (proposed) | In steps that each build and change nothing on screen: **H1** `Foundation/Strings.h` and a `Dockable.h` out of `ToolWindow.h` and `Workspace.h` (G29). **H2** one panel table, from which the dock items, `panelOf`, `itemOf`, `itemMinimum`, `callsFor` and the section panels come (G1). **H3** content out of hosts and the shell: the Static Map, QSO Details, the Aids page, the section panels, the Settings window, New QSO's logic, the editor's lint (G30). **H4** the UI kit: one wrapping row, one card family with one drag-to-reorder, the control factories, `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet` (G27, G28). **H5** the four large files split along their section comments (G31). **H6** the vocabulary of 10.1 (G25). **H7** the folders of 10.4, imports naming them, and the layer check (G29). **H8** content as view controllers in one window host and the console frame (G2, G18, G19; decisions 6 and 15) | `ADIFDockItem` and its maps; `ToolWindow.h` as a shared header; content in hosts and the shell; three wrap rows, two card systems, scattered factories; the one-folder layout; `ADIF_DOCKABLE_WINDOW` | Every kind of surface has one type (10.2); the layer check passes; adding a panel is one table entry and one view controller; the suite and snapshots are unchanged at every step |
 | **I. Reliability and performance** (proposed) | Measure first (`os_signpost`, Instruments). Then: no constraints left by docking (G18); weak window references and no posted close notifications (G19); observers and timers through the UI kit, with tolerance and occlusion pauses and one shared clock tick (G3, G4, G28); the Map's base layers cached, hover in its own layer, its Night palette as a content filter (G5); the tool tables' search index, debounce and row updates (G6); Settings pages built when first shown (G20); the rebuild's layout passes measured and cut (G21); panels' window frames in the arrangement (G22); undo for layout changes (G23); layout migration and named presets (G13, G14); the per-command invariant and appearance matrix (G16); a written main-thread rule (G17) | The 1-second Night sweep (become-key and window notifications instead, once measured); the CPU Night loop; per-keystroke rebuilds; positional presets | Each item's interval measured before and after and recorded here; no regression in the suite |
-| **J. HIG conformance** (proposed) | Settings out of the Map header (G7); toolbar groups down to three (G9); the Next Opportunity shortcut (G10); enablement validated per action (G11); map, legend and frame accessibility (G12); tokens for the remaining sizes and colours, none below 10 points (G8); a menu route for every header action (G24); the Settings window per HIG Settings (the page remembered, the title naming it, no minimise); the checklist's open rows | The Map header's Settings button; the shortcut conflict; `menuNeedsUpdate:`-only enablement | Every row of the checklist below holds or has a recorded reason |
+| **J. HIG conformance** (proposed) | Settings out of the Map header (G7); toolbar groups down to three (G9); the Next Opportunity shortcut (G10); enablement validated per action (G11); map, legend and frame accessibility (G12); tokens for the remaining sizes and colours, none below 10 points (G8); a menu route for every header action (G24); the Settings window per HIG Settings (the page remembered, the title naming it, no minimise); Map Appearance into Settings as the Map Display page (decision 8); no status by colour alone under Night Mode (decision 9); the checklist's open rows | The Map header's Settings button; the shortcut conflict; `menuNeedsUpdate:`-only enablement | Every row of the checklist below holds or has a recorded reason |
 | **K. Native adoption** (proposed) | `NSToolbar` for the console and Map windows; `NSSplitViewController` for the Map's panes; `NSTableViewDiffableDataSource` for the records table; `NSBackgroundActivityScheduler` for chores; `NSVisualEffectView`, and `NSGlassEffectView` on macOS 26 behind an availability check, for floating map controls | `ADIFFlowView` as the window toolbar; `ADIFSplitKeeper` | Each adoption keeps macOS 11 working (availability checks) and passes the suite |
 
 ## Decisions
@@ -642,27 +644,44 @@ Made 2026-10-31:
    style.
 2. **The QSO panel is a normal window** when it isn't in the console.
 3. **Tabs (stacked panels) are in scope now**: a console frame can hold several panels as tabs, first
-   for the Map Appearance panel and Settings sections.
-4. **A Map Appearance panel** replaces the Style Options card.
+   for the Map Appearance panel and Settings sections. (Map Appearance leaves the console with
+   decision 8.)
+4. **A Map Appearance panel** replaces the Style Options card. (Reversed by decision 8, 2026-11-18.)
 5. **Toolbar order follows Apple's**: the sidebar button at the far left, the panel buttons at the
    right, the list and selected-panel (inspector) buttons at the far right.
 
+Made 2026-11-18, by the owner after the second containment trial (Clocks with `windowContainment=1`,
+VoiceOver checked by hand):
+
+6. **Window host: controller containment** (G2). The other panels move into containment in waves,
+   smallest first (WINDOWING_SPIKE.md, follow-ups), each wave adding harness checks for what is not yet
+   exercised (window restoration, frame autosave, appear callbacks). Once all have moved, containment
+   is the only path: the setting goes, with `ADIF_DOCKABLE_WINDOW`'s eleven overrides and the console's
+   borrowing code.
+7. **Toolbars: `NSToolbar` for the console and Map windows** (G9), three groups and a More menu; frame
+   headers stay custom. Phase K builds it; the Layout Stencils proposal's console toolbar depends on it.
+8. **Map Appearance moves into Settings** as a page of its own, **Map Display**, beside the Map page
+   (Map Detail), which the Map's Appearance button opens. It leaves the Panels menu, the console and
+   the layouts; its panel id `mapstyle` stays reserved, so a saved layout naming it still reads (10.1).
+   This reverses decision 4. The name needs translating into the five languages.
+9. **Night Mode stays**, documented as the night-vision exception, with the system appearance as the
+   default; under it, no status is shown by colour alone (HIG Toggles: "Avoid relying solely on
+   different colors to communicate state"). Phase J checks it.
+10. **Next Opportunity is ⌥⌘G**, and the one before ⇧⌥⌘G (G10), checked for conflicts, with USER_GUIDE
+    and the tooltips updated. Phase J.
+11. **Layout schema: version 2 comes with the layout stencils** (G13), with a migration from version 1
+    written and tested before the bump. Open with it: whether a build that doesn't know a version keeps
+    the file as it is (proposed: yes, so a newer layout survives a run of an older build).
+12. **Liquid Glass** on macOS 26 and later for the Map's floating controls only, with fallbacks, after
+    the toolbar work (Phase K).
+
 ## Decisions to make
 
-The 2026-10-31 decisions above still stand. These are proposals for the owner to confirm; 6 to 12 date
-from 2026-11-09 (updated 2026-11-13), 13 to 17 are new. 6, 13, 14, 15 and 16 are the basis of Phase H,
-which the owner chose to build on 2026-11-13 (WINDOWING_SPIKE.md); 7 to 12 are to confirm before J and
-K, and 17 goes with I.
+The decisions above still stand. These are proposals for the owner to confirm: 13 to 16 are the basis
+of Phase H, which the owner chose to build on 2026-11-13 (WINDOWING_SPIKE.md), and 17 goes with I.
 
 | # | Decision | Proposal | Gaps |
 |---|---|---|---|
-| 6 | **Window host.** Keep the `NSWindow` overrides with a written contract and tests, or move the frames to controller containment | Containment (decision 15), prototyped behind a flag, decided on the VoiceOver, key-window and restoration results. **Prototype built 2026-11-17** (`windowContainment`, Clocks the pilot; WINDOWING_SPIKE.md lists what to try by hand). Key window and first responder hold in the harness; VoiceOver and restoration are the owner's to try | G2 |
-| 7 | **Toolbars.** Adopt `NSToolbar` for the console and Map windows, with three groups and a More menu | Yes. Frame headers stay custom | G9 |
-| 8 | **Map Appearance.** Decision 4 makes it a panel, but the backlog asks for it in Settings | Keep the panel, and add a Settings entry point that opens it | — |
-| 9 | **Night Mode.** The HIG says "Avoid offering an app-specific appearance setting", and Night Mode now tints Nextpad++'s windows too | Keep it, documented as the night-vision exception, with the system appearance as the default; status never shown by colour alone under it (HIG Toggles: "Avoid relying solely on different colors to communicate state") | — |
-| 10 | **Next Opportunity shortcut.** HIG Keyboards: Command-G is "Find the next occurrence of the selection" | A key that is not a standard shortcut (for example ⌥⌘G), checked for conflicts, with USER_GUIDE and the tooltips updated | G10 |
-| 11 | **Layout schema** | Keep version 1; write a migration before any bump; keep unknown versions as raw text | G13 |
-| 12 | **Liquid Glass** | Adopt on macOS 26 for the map's floating controls only, with fallbacks, after the toolbar work (K) | — |
 | 13 | **Folders and layers** | The folders of 10.4, imports naming the folder, and the layer check in CTest | G29 |
 | 14 | **Vocabulary** | The renames of 10.1 (Workspace to Console, Monitor to Sync Activity and Capture, `mapkit` to `mapview`, the `…Panel` controllers by their kind), one step each, with stored ids, settings keys and command identifiers unchanged | G25 |
 | 15 | **Content as view controllers** | Every operating panel's content an `NSViewController` that the window host and the console frame both take | G2, G18, G19 |
