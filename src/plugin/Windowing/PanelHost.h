@@ -10,13 +10,19 @@ namespace windowing {
 // Controller containment in place of a window answering for its frame (docs/WINDOWING_ARCHITECTURE.md G2, decisions 6 and 15):
 // the setting `windowContainment` ("1" is on), or ADIFLINT_CONTAINMENT, which wins (for tests); read once. Off, every panel
 // is the window host it was. On, the panels moved so far (Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details,
-// Activations & Spots, the Log Table) have a panel host.
+// Activations & Spots, the Log Table, Spot Configuration, Your Station) have a panel host.
 bool containment();
 
 }  // namespace windowing
 
 // Where a panel's content shows: nowhere, in its own window, or in a frame of the Operating Console.
 typedef NS_ENUM(NSInteger, ADIFPanelPlace) { ADIFPanelPlaceNowhere, ADIFPanelPlaceWindow, ADIFPanelPlaceConsole };
+
+// A contained panel closed by the console, its host the object: its frame closed, the console closed while it showed, or a layout
+// or a frame's menu without it. The console tells a docked window so with its window's NSWindowWillCloseNotification, posted for a
+// window that stays (G19); a contained panel's own window posts that only when it closes itself, so the console tells the panel with
+// this, at the same moments. Not when the console only gives a panel back (abandoned as it opens), as no window is told then either.
+extern NSString *const ADIFPanelClosedInConsoleNotification;
 
 // A panel's content, and the window of its own that shows it when the console does not. The console adopts the content as a
 // child view controller of its window's and puts its view in the frame; the window then has no content and is not shown, and

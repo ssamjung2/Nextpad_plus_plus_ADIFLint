@@ -21,6 +21,8 @@ bool containment() {
 
 }  // namespace windowing
 
+NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsoleNotification";
+
 @implementation ADIFPanelHost {
     NSWindow<ADIFWindowHost> *_window;
     BOOL _contained;  // the console has adopted its content

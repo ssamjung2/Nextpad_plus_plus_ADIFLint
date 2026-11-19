@@ -1077,8 +1077,8 @@ int main(int argc, char **argv) {
 
         // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
         // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
-        // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots and the Log Table, on their own and in the
-        // Operating Console. No other checks run.
+        // Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot Configuration and Your
+        // Station, on their own and in the Operating Console. No other checks run.
         // With ADIFLINT_CONTAINMENT=0 as well, the same checks show today's answers.
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) {
             H.doc = demoLog();
@@ -1712,6 +1712,268 @@ int main(int argc, char **argv) {
                                  CHECK(!added, "Containment: the Log Table with its frame closed: not made again (RST_RCVD %s)", added ? "added" : "not added");
                              },
                              "Logtabelle", false});
+
+            // Spot Configuration and Your Station (wave 4): Settings' Spots and Station sections as panels of their own
+            // (Settings/SectionPanels.mm), each one's content an ADIFSectionPanel. As the panel opens, docked too, the section's controls
+            // move into it, and Settings says where they are (its ".away" note, with Show It); they go back to Settings, and its heading
+            // offers the panel again (".openPanel"), when the panel closes: on its own, when its window closes; docked, when the console
+            // closes its frame, closes, or puts it out (a layout, its frame's menu). The console tells a docked window so by its window's
+            // closing notification, and a contained panel by the plugin's own (ADIFPanelClosedInConsoleNotification). Moved without
+            // closing (into the console, between frames, behind a tab), the controls stay in the panel. The checks hold off too.
+            struct Section {
+                const char *name;   // the panel's
+                NSString *group;    // its Settings group
+                NSString *control;  // one of its controls
+                NSString *field;    // a field in it to type in
+                NSString *menuItem; // its Panels menu item
+                NSString *window;   // its own window's identifier
+                bool saves;         // its Save saves what is typed (Your Station's)
+            };
+            const Section spotsSection{"Spot Configuration", @"settings.spots", @"settings.spots.spothole", @"settings.spots.pskCall",
+                                       @"org.nextpad.adiflint.panels.spotsources", @"settings.panel.spotsources", false};
+            const Section stationSection{"Your Station", @"settings.station", @"settings.station.call", @"settings.station.call",
+                                         @"org.nextpad.adiflint.panels.station", @"settings.panel.station", true};
+            run("Settings...");  // Settings' window, where the sections are when not lent: made, then put away (its views are what is asked)
+            pump(0.3);
+            NSWindow *setW = settingsWindow();
+            doneWithSettings();
+            auto settingsHas = [&](NSString *ident) { return viewWithIdentifier(setW.contentView, ident) != nil; };
+            auto lentTo = [&](const Section &s, NSView *panel) {  // its controls in the panel, Settings saying so
+                return panel && viewWithIdentifier(panel, s.control) && !settingsHas(s.control) &&
+                       settingsHas([s.group stringByAppendingString:@".away"]);
+            };
+            auto backIn = [&](const Section &s, NSView *panel) {  // its controls back in Settings, no note, its heading offering the panel
+                return panel && !viewWithIdentifier(panel, s.control) && settingsHas(s.control) &&
+                       !settingsHas([s.group stringByAppendingString:@".away"]) && settingsHas([s.group stringByAppendingString:@".openPanel"]);
+            };
+            auto said = [&](const Section &s, NSView *panel) {  // where its controls are, for the messages
+                NSView *c = viewWithIdentifier(panel, s.control) ?: viewWithIdentifier(setW.contentView, s.control);
+                NSString *where = !c ? @"nowhere" : [c isDescendantOf:panel] ? @"in the panel" : @"in Settings";
+                return std::string(where.UTF8String) + (settingsHas([s.group stringByAppendingString:@".away"]) ? ", Settings' note" : ", no note");
+            };
+            auto iniValue = [&](const std::string &key) {
+                NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                                           error:nil];
+                std::string all = "\n" + std::string((f ?: @"").UTF8String), at = "\n" + key + "=";
+                size_t i = all.find(at);
+                if (i == std::string::npos) return std::string();
+                i += at.size();
+                return all.substr(i, all.find('\n', i) - i);
+            };
+            // Its controls work where they are: a field takes the keyboard of the window the panel is in and is typed in (a key, then
+            // text); Your Station's Save saves what was typed. Each put back after (the field, its card closed again, the setting).
+            auto works = [&](const Section &s, NSView *panel) -> std::string {
+                NSWindow *in = panel.window;
+                NSTextField *field = (NSTextField *)viewWithIdentifier(panel, s.field);
+                NSView *card = field;  // PSKReporter's card holds its field: opened while it is typed in
+                while (card && ![card respondsToSelector:NSSelectorFromString(@"setExpanded:")]) card = card.superview;
+                bool opened = card && field.hiddenOrHasHiddenAncestor;
+                if (opened) [card setValue:@YES forKey:@"expanded"];
+                NSString *was = [field.stringValue copy] ?: @"";
+                const std::string savedWas = iniValue("stationCall");
+                if (!in || !field || ![in makeFirstResponder:field]) return "no keyboard";
+                [in sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:in.windowNumber
+                                                context:nil characters:@"K" charactersIgnoringModifiers:@"K" isARepeat:NO keyCode:40]];
+                id fr = in.firstResponder;
+                NSTextView *editor = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)field ? (NSTextView *)fr : nil;
+                [editor insertText:@"9TYP" replacementRange:NSMakeRange(NSNotFound, 0)];
+                std::string out = editor && [field.stringValue isEqualToString:@"K9TYP"] ? "typed" : "not typed";
+                if (s.saves) {
+                    [findButton(panel, @"Save") performClick:nil];
+                    NSTextField *status = (NSTextField *)viewWithIdentifier(panel, @"settings.station.status");
+                    out += iniValue("stationCall") == "K9TYP" && [status.stringValue isEqualToString:@"Saved."] ? ", saved" : ", not saved";
+                    [in makeFirstResponder:nil];
+                    field.stringValue = was;
+                    [findButton(panel, @"Save") performClick:nil];
+                    if (iniValue("stationCall") != savedWas) out += " (not put back)";
+                } else {
+                    [in makeFirstResponder:nil];
+                    field.stringValue = was;
+                }
+                if (opened) [card setValue:@NO forKey:@"expanded"];
+                return out;
+            };
+            auto worksAll = [](const Section &s) { return std::string(s.saves ? "typed, saved" : "typed"); };
+            auto sectionDocked = [&](const Section &s) {
+                return [&, s](NSView *panel) {
+                    std::string w = works(s, panel);
+                    CHECK(lentTo(s, panel) && panel.window == console && w == worksAll(s),
+                          "Containment: %s docked: its section's controls in its frame (%s), and they work there (%s)", s.name, said(s, panel).c_str(),
+                          w.c_str());
+                };
+            };
+            auto sectionHidden = [&](const Section &s) {
+                return [&, s](NSView *panel) {
+                    CHECK(backIn(s, panel), "Containment: %s, its frame closed: its section's controls back in Settings (%s)", s.name,
+                          said(s, panel).c_str());
+                };
+            };
+            containedChecks({"Spot Configuration", spotsSection.menuItem, [] { return windowIdentified(@"settings.panel.spotsources"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"settings.spots.panel").enclosingScrollView; },
+                             NSClassFromString(@"ADIFSectionPanel"), {340, 300}, false, sectionDocked(spotsSection), sectionHidden(spotsSection),
+                             "Spot-Konfiguration", false});
+            containedChecks({"Your Station", stationSection.menuItem, [] { return windowIdentified(@"settings.panel.station"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"settings.station.panel").enclosingScrollView; },
+                             NSClassFromString(@"ADIFSectionPanel"), {320, 220}, false, sectionDocked(stationSection), sectionHidden(stationSection),
+                             "Ihre Station", false});
+
+            // Each section panel through every way the console moves or closes it: its controls stay in it while it moves (into the
+            // console from its own window, between frames, behind a tab and forward again, to a frame of its own), and go back to
+            // Settings each time it is closed (another layout, the Panels menu, its frame's close, the console closed with it behind a
+            // tab, and put out of its frame by its frame's menu, the other section panel chosen there). Opened docked (the layout, the
+            // Panels menu, Settings' Show It and Open Panel), its controls are in its frame and work.
+            NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];  // Console Layout Options' layouts
+            std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
+                [m.delegate menuNeedsUpdate:m];
+                for (NSMenuItem *mi in m.itemArray) {
+                    if (mi.action == NSSelectorFromString(@"presetChosen:")) [layouts addObject:mi];
+                    if (mi.submenu) findLayouts(mi.submenu);
+                }
+            };
+            findLayouts(NSApp.mainMenu);
+            auto tabs = [](NSView *frame) -> NSSegmentedControl * {
+                NSSegmentedControl *t = frame ? (NSSegmentedControl *)viewWithIdentifier(frame, @"frame.tabs") : nil;
+                return t.hidden ? nil : t;
+            };
+            auto contents = [](NSView *frame) -> NSPopUpButton * {  // a frame's menu: what it shows
+                NSMutableArray *popups = [NSMutableArray array];
+                if (frame) collect(frame, NSPopUpButton.class, popups);
+                for (NSPopUpButton *b in popups)
+                    if ([b.accessibilityLabel isEqualToString:@"Frame contents"] && !b.hidden) return b;
+                return (NSPopUpButton *)nil;
+            };
+            auto sectionMoves = [&](const Section &s, const Section &other) {
+                NSMenuItem *item = panelItem(s.menuItem), *otherItem = panelItem(other.menuItem);
+                const std::string show = std::string("Show ") + s.name, hide = std::string("Hide ") + s.name;
+                auto title = [&]() { return titleOf(item); };
+                auto click = [&](NSString *ident) {  // a button of Settings'
+                    [(NSButton *)viewWithIdentifier(setW.contentView, ident) performClick:nil];
+                    pump(0.4);
+                };
+
+                // Moved without closing: on its own, then into the console (Start Logging's layout holds it), then a tab in another
+                // frame, then behind that frame's first tab; Show It brings it forward; then to a frame of its own.
+                toggle(item);
+                NSWindow *cw = windowIdentified(s.window);
+                NSView *panel = cw.contentView;  // its content's view, on its own (as in its frame later)
+                CHECK(cw.visible && lentTo(s, panel) && title() == hide, "Containment: %s on its own: its section's controls in its window (%s)",
+                      s.name, said(s, panel).c_str());
+                run("Start Logging");
+                pump(0.5);
+                CHECK(console.visible && panel.window == console && frameOf(panel) && lentTo(s, panel),
+                      "Containment: %s from its own window into the console (Start Logging): its section's controls stay in it (%s)", s.name,
+                      said(s, panel).c_str());
+                NSView *elsewhere = nil;
+                for (NSView *f in frames())
+                    if (f != frameOf(panel) && !elsewhere) elsewhere = f;
+                act(elsewhere, @"frame.actions.addTab", @(s.name));
+                NSView *shared = frameOf(panel);
+                CHECK(shared && tabs(shared).segmentCount >= 2 && panel.window == console && lentTo(s, panel),
+                      "Containment: %s a tab in another frame: its section's controls stay in it (%s)", s.name, said(s, panel).c_str());
+                NSSegmentedControl *t = tabs(shared);
+                t.selectedSegment = 0;
+                [t sendAction:t.action to:t.target];
+                pump(0.4);
+                CHECK(!panel.window && title() == hide && lentTo(s, panel),
+                      "Containment: %s behind a tab: shown, its section's controls stay in it (%s; %s)", s.name, said(s, panel).c_str(),
+                      title().c_str());
+                click([s.group stringByAppendingString:@".showPanel"]);
+                std::string w = works(s, panel);
+                CHECK(panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s),
+                      "Containment: %s behind a tab, Settings' Show It: its tab in front, its section's controls there (%s), and they work (%s)",
+                      s.name, said(s, panel).c_str(), w.c_str());
+
+                // Closed with it behind a tab: the console. Its controls back in Settings; Start Logging and Show It: in front again.
+                t = tabs(frameOf(panel));
+                t.selectedSegment = 0;
+                [t sendAction:t.action to:t.target];
+                pump(0.4);
+                bool behind = !panel.window && title() == hide;
+                [console performClose:nil];
+                pump(0.3);
+                CHECK(behind && !console.visible && !cw.visible && backIn(s, panel) && title() == show,
+                      "Containment: the console closed with %s behind a tab: its section's controls back in Settings (%s)", s.name,
+                      said(s, panel).c_str());
+                run("Start Logging");
+                pump(0.5);
+                bool tabbed = !panel.window && title() == hide && lentTo(s, panel);
+                click([s.group stringByAppendingString:@".showPanel"]);
+                CHECK(tabbed && panel.window == console && lentTo(s, panel),
+                      "Containment: Start Logging: %s in its place behind a tab, its section's controls taken there; Show It: in front (%s)", s.name,
+                      said(s, panel).c_str());
+                act(frameOf(panel), @"frame.actions.split", nil);
+                CHECK(frameOf(panel) && !tabs(frameOf(panel)) && panel.window == console && lentTo(s, panel),
+                      "Containment: %s moved to a frame of its own: its section's controls stay in it (%s)", s.name, said(s, panel).c_str());
+
+                // Another layout, without it: closed. Start Logging's layout again: in its frame, its controls taken there.
+                NSMenuItem *allInOne = layouts.firstObject;
+                if (allInOne) [allInOne.menu performActionForItemAtIndex:[allInOne.menu indexOfItem:allInOne]];
+                pump(0.5);
+                CHECK(allInOne && console.visible && !frameOf(panel) && !cw.visible && backIn(s, panel) && title() == show,
+                      "Containment: another layout without %s (%s): its section's controls back in Settings (%s)", s.name, allInOne.title.UTF8String,
+                      said(s, panel).c_str());
+                run("Start Logging");
+                pump(0.5);
+                w = works(s, panel);
+                CHECK(panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s),
+                      "Containment: Start Logging's layout again: %s in its frame, its section's controls there (%s), and they work (%s)", s.name,
+                      said(s, panel).c_str(), w.c_str());
+
+                // Closed from the Panels menu; Settings' Open Panel opens it in its place. Its frame's close; the Panels menu opens it there.
+                toggle(item);
+                CHECK(console.visible && !frameOf(panel) && backIn(s, panel) && title() == show,
+                      "Containment: %s hidden from the Panels menu while docked: its section's controls back in Settings (%s)", s.name,
+                      said(s, panel).c_str());
+                click([s.group stringByAppendingString:@".openPanel"]);
+                w = works(s, panel);
+                CHECK(panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s) && title() == hide,
+                      "Containment: Settings' Open Panel: %s in its place in the console, its section's controls there (%s), and they work (%s)",
+                      s.name, said(s, panel).c_str(), w.c_str());
+                act(frameOf(panel), @"frame.actions.close", nil);
+                bool closed = !frameOf(panel) && backIn(s, panel);
+                toggle(item);
+                w = works(s, panel);
+                CHECK(closed && panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s),
+                      "Containment: %s's frame closed, then shown from the Panels menu: in its place, its section's controls there (%s), and they "
+                      "work (%s)", s.name, said(s, panel).c_str(), w.c_str());
+
+                // Its frame's menu: the other section panel chosen there (not in the console: its frame closed first, when it is) puts this
+                // one out, its controls back in Settings, and that one's in the frame; this one chosen in that frame, the other way round.
+                if (titleOf(otherItem) == std::string("Hide ") + other.name) toggle(otherItem);
+                NSPopUpButton *menu = contents(frameOf(panel));
+                [menu selectItemWithTitle:@(other.name)];
+                [menu sendAction:menu.action to:menu.target];
+                pump(0.5);
+                NSWindow *ow = windowIdentified(other.window);
+                NSView *otherPanel = ow ? panelView(ow) : nil;
+                CHECK(menu && !frameOf(panel) && backIn(s, panel) && title() == show && otherPanel.window == console && frameOf(otherPanel) &&
+                          lentTo(other, otherPanel),
+                      "Containment: %s's frame's menu, %s chosen: %s's section's controls back in Settings (%s), %s's in the frame (%s)", s.name,
+                      other.name, s.name, said(s, panel).c_str(), other.name, said(other, otherPanel).c_str());
+                menu = contents(frameOf(otherPanel));
+                [menu selectItemWithTitle:@(s.name)];
+                [menu sendAction:menu.action to:menu.target];
+                pump(0.5);
+                w = works(s, panel);
+                CHECK(menu && !frameOf(otherPanel) && backIn(other, otherPanel) && titleOf(otherItem) == std::string("Show ") + other.name &&
+                          panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s),
+                      "Containment: and %s chosen back in that frame: %s's controls back in Settings (%s), %s's in the frame (%s), working (%s)",
+                      s.name, other.name, said(other, otherPanel).c_str(), s.name, said(s, panel).c_str(), w.c_str());
+
+                // The other split in again (Start Logging's layout holds both, as before); then the console closed with both in their frames:
+                // both sections' controls back in Settings.
+                act(frames().firstObject, @"frame.actions.splitDown", @(other.name));
+                bool both = otherPanel.window == console && frameOf(otherPanel) && lentTo(other, otherPanel) &&
+                            titleOf(otherItem) == std::string("Hide ") + other.name;
+                [console performClose:nil];
+                pump(0.3);
+                CHECK(both && !console.visible && !cw.visible && panel.window == cw && backIn(s, panel) && title() == show &&
+                          backIn(other, otherPanel) && titleOf(otherItem) == std::string("Show ") + other.name,
+                      "Containment: the console closed with %s and %s in their frames: both sections' controls back in Settings (%s; %s)", s.name,
+                      other.name, said(s, panel).c_str(), said(other, otherPanel).c_str());
+            };
+            sectionMoves(spotsSection, stationSection);
+            sectionMoves(stationSection, spotsSection);
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];

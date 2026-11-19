@@ -992,8 +992,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _closing = YES;
     for (int item = 1; item < kDockCount; ++item) {
         NSWindow<ADIFDockable> *w = [self windowOf:item];
-        if (!w && [_hosts objectForKey:@(item)]) {  // a contained panel: back in its own window, not shown
+        if (ADIFPanelHost *h = w ? nil : [_hosts objectForKey:@(item)]) {  // a contained panel: back in its own window, not shown
+            BOOL shown = [self shows:item];
             [self disown:item];
+            if (shown && closed) [self closedHost:h];  // told it closed, as a window is
             continue;
         }
         if (!w || !_content[@(item)]) continue;
@@ -1064,6 +1066,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self saveSettings];
     NSWindow<ADIFDockable> *w = [self windowOf:item];
     if (w) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
+    [self closedHost:[_hosts objectForKey:@(item)]];
     [self undock:item];
     ADIFPanelShownChanged();
     if (layout::shown([self shownLayout]).empty()) {
@@ -1127,6 +1130,13 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [_content removeObjectForKey:@(item)];
     [_hosts removeObjectForKey:@(item)];
     ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow (a window would have posted its closing)
+}
+
+// A contained panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h) wherever a docked window is
+// told by its closing notification: its frame closed (closeItem:), the console closed while it showed (undockAll:), and out of a
+// layout (applyArrangement:) or of its frame's menu (assign:to:).
+- (void)closedHost:(ADIFPanelHost *)h {
+    if (h) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedInConsoleNotification object:h];
 }
 
 // As hide:closing:. Its frame closed, its place kept.
@@ -1261,6 +1271,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self saveSettings];
     NSWindow<ADIFDockable> *oldWindow = [self windowOf:old];
     if (oldWindow) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:oldWindow];
+    [self closedHost:[_hosts objectForKey:@(old)]];
     [self undock:old];
     openItem(item);
     [self rebuild];
@@ -1294,6 +1305,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         if (was[item] && !in) {
             NSWindow<ADIFDockable> *w = [self windowOf:item];
             if (w) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
+            [self closedHost:[_hosts objectForKey:@(item)]];
             [self undock:item];
         } else if (!was[item] && in) {
             openItem(item);
