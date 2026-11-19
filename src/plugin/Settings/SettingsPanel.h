@@ -62,44 +62,19 @@
 - (void)openGroup:(NSString *)ident;   // navigates to the category containing "settings.station", "settings.accounts"...
 - (void)refresh;                       // reload what is saved
 
-@end
-
-// Each page's own, in its file (Settings/Pages/<Name>Page.mm, Settings/SettingsSections.mm).
-@interface ADIFSettingsPanel (QsoDataPage)
-- (void)setCountryStatus:(NSString *)text ok:(BOOL)ok;
-- (void)setLotwUsersStatus:(NSString *)text ok:(BOOL)ok;
-- (void)setIotaStatus:(NSString *)text ok:(BOOL)ok;
-@end
-
-@interface ADIFSettingsPanel (PotaPage)
-- (void)setPotaStatus:(NSString *)text ok:(BOOL)ok;
-@end
-
-@interface ADIFSettingsPanel (StationPage)
-- (void)setStationCall:(NSString *)call grid:(NSString *)grid logsFolder:(NSString *)folder;
-- (void)setStationStatus:(NSString *)text ok:(BOOL)ok;
-@end
-
-@interface ADIFSettingsPanel (EditorPage)
-- (void)setEditorValidate:(BOOL)validate colour:(BOOL)colour autocomplete:(BOOL)autocomplete characters:(BOOL)characters;
-- (void)setAdxCheck:(BOOL)on;
-- (void)setCheckLogOnOpen:(BOOL)on;
+// The Preferences and Editor pages' (Settings/Pages/), which the shell sets: passed on to them.
+- (void)setLanguage:(NSString *)code;
+- (void)setOffline:(BOOL)on;
 - (void)setRecordPanel:(BOOL)on;  // the Record Panel shows (it can also be closed from its own close button)
 - (void)setAdifVersion:(NSString *)version;
 - (void)refreshAdifVersions;  // the versions the tables know now (a newer one read at run time: SpecUpdate.h)
+
 @end
 
-@interface ADIFSettingsPanel (MapPage)
-- (void)setMapDetailChoices:(NSArray<NSArray *> *)choices
-                     levels:(NSArray<NSArray *> *)levels
-                  installed:(NSArray<NSArray *> *)installed;  // a card for each: [path, name, summary, footnote, outline or NSNull]
-// After a check, while downloading, and when done: what to say, and which buttons work.
-- (void)setMapDetailState:(NSString *)message ok:(BOOL)ok checked:(BOOL)checked busy:(BOOL)busy;
-@end
-
-@interface ADIFSettingsPanel (PreferencesPage)
-- (void)setLanguage:(NSString *)code;
-- (void)setOffline:(BOOL)on;
+// Each page's own, in its file (Settings/Pages/<Name>Page.mm, Settings/SettingsSections.mm).
+@interface ADIFSettingsPanel (StationPage)
+- (void)setStationCall:(NSString *)call grid:(NSString *)grid logsFolder:(NSString *)folder;
+- (void)setStationStatus:(NSString *)text ok:(BOOL)ok;
 @end
 
 @interface ADIFSettingsPanel (SettingsSections)

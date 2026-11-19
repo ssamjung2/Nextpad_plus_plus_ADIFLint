@@ -175,7 +175,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         [body addObject:buttons];
         _appFields[idStr] = fields;
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:appWhere(i, *a) symbol:@(a->symbol) toggle:toggle
-                                                             pills:pills about:T(@(a->summary)) details:T(@(a->setup)) body:body owner:self];
+                                                             pills:pills about:T(@(a->summary)) details:T(@(a->setup)) body:body];
         _appCards[key] = card;
         [_appsCards addArrangedSubview:card];
         [card.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;

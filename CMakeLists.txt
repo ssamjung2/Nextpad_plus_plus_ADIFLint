@@ -283,11 +283,12 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/PreferencesPage.mm
         src/plugin/Settings/Pages/ProfilesPage.mm
         src/plugin/Settings/Pages/QsoDataPage.mm
-        src/plugin/Settings/Pages/ShortcutsPage.mm
         src/plugin/Settings/Pages/SpotSourcesPage.mm
         src/plugin/Settings/Pages/StationPage.mm
         src/plugin/Settings/Pages/SyncPage.mm
+        src/plugin/Settings/PageTable.mm
         src/plugin/Settings/SectionPanels.mm
+        src/plugin/Settings/SettingsPage.mm
         src/plugin/Settings/SettingsPanel.mm
         src/plugin/Settings/SettingsSections.mm
         src/plugin/Settings/SettingsWindow.mm

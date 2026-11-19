@@ -276,7 +276,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                 @"place. ADIF Lint reads them every 2 minutes, as Spothole asks of programs, and never posts to it.")
         details:T(@"spothole.app, by M0TRT and contributors. SOTA's spots are left out: SOTA's terms don't allow software like this to use "
                   @"them without approval.")
-        body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ] owner:self];
+        body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
 
     _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
     made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:@"PSKReporter" subtitle:T(@"Who hears whom, on the digital modes")
@@ -286,8 +286,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                 @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
         details:nil
         body:@[ field(colon(T(@"Reports")), _spotsPskQuery), field(T(@"Callsign:"), _spotsPskCall), field(colon(T(@"State or section")), _spotsPskArea),
-                field(colon(T(@"Your email")), _spotsEmail), _spotsPskSave ]
-        owner:self];
+                field(colon(T(@"Your email")), _spotsEmail), _spotsPskSave ]];
 
     for (const spotfeeds::ClusterNode &n : c.clusters) {
         NSString *idStr = ADIFString(n.id), *key = [@"node." stringByAppendingString:idStr];
@@ -328,7 +327,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                     @"(RBN) spots: Insert Command has them.")
             details:T(@"ADIF Lint never logs in with a password: a node that asks for one is stopped. Spots arrive as the node sends them, "
                       @"while the Map shows spots. The connection is plain telnet, as DX clusters are.")
-            body:@[ form.view, post, buttons ] owner:self];
+            body:@[ form.view, post, buttons ]];
         form.onNodeChosen = ^(bool takesSpots) { post.state = takesSpots ? NSControlStateValueOn : NSControlStateValueOff; };
     }
 
@@ -357,7 +356,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                           : T(@"Spots of park activations from ClubsOTA, an independent club awards programme, every minute; no token needed. "
                               @"Its account (Accounts) adds spotting yourself while you activate.")
             details:T(@"clubsota.app; park data is provided by Parks on the Air®, and ClubsOTA is not affiliated with it.")
-            body:body owner:self];
+            body:body];
     }
 
     if (c.hrdlogShown) {
@@ -368,7 +367,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
             symbol:@"dot.radiowaves.up.forward" toggle:_spotsHrdlog pills:_spotsPills[@"hrdlog"]
             about:T(@"Not spots: HRDLog.net On Air shows your frequency, mode and rig on hrdlog.net while you operate. New QSO offers it in Spot "
                     @"when logging (My frequency, on HRDLog.net On Air). It has nothing to set here; its callsign and upload code are its account's.")
-            details:nil body:@[ b ] owner:self];
+            details:nil body:@[ b ]];
     }
 
     for (NSString *key in [self spotOrder:made.allKeys.count ? [self naturalSpotKeys:c] : @[]]) {

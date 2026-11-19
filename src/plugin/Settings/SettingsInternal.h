@@ -3,6 +3,7 @@
 #pragma once
 
 #import "Settings/SettingsPanel.h"
+#import "Settings/SettingsPage.h"
 #import "Settings/Cards/SettingsCards.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
@@ -19,6 +20,7 @@ using integrations::Integration;
 using integrations::Scope;
 
 @class ADIFNodeForm;
+@class ADIFEditorPage, ADIFPreferencesPage, ADIFQsoDataPage, ADIFPotaPage, ADIFMapPage, ADIFSyncPage;
 
 // Flipped, so the sections start at the top of the scroll view.
 @interface ADIFSettingsDocument : NSView
@@ -67,22 +69,7 @@ using integrations::Scope;
     NSMutableArray<ADIFProfileCard *> *_profileCards;
     NSTextField *_profilesEmpty, *_profilesStatus;
     id _accountsObserver;
-    NSTextField *_countryStatus;
-    NSButton *_countryUpdate, *_lotwUpdate;
-    NSTextField *_lotwStatus, *_iotaStatus, *_potaStatus;
-    NSButton *_iotaUpdate, *_potaUpdate;
-    BOOL _countryBusy, _lotwBusy, _iotaBusy, _potaBusy;  // a download started here, until its result comes back
-    NSString *_outlinesBusy;                             // the POTA location whose outlines are downloading
-    NSSwitch *_checkOnOpen;
-    NSTextField *_detailWhat;                            // what the detail level chosen holds
-    NSArray<NSString *> *_detailWhats;                   // each level's, from Basic
     NSTextField *_welcome, *_stationCall, *_stationGrid, *_logsFolder, *_stationStatus;
-    NSArray<NSSwitch *> *_editorBoxes;
-    NSSwitch *_adxSwitch;
-    NSStackView *_adxGroup;
-    NSSwitch *_offline;
-    NSPopUpButton *_language;
-    NSPopUpButton *_adifVersion;
     NSStackView *_spotsView;
     NSSwitch *_spotsSpothole, *_spotsPsk, *_spotsClubsota, *_spotsHrdlog;  // the sources' switches (the nodes' are below)
     NSMutableDictionary<NSString *, NSSwitch *> *_spotsNodeSwitches;    // each node's, by its id
@@ -102,11 +89,6 @@ using integrations::Scope;
     NSTextField *_spotsEmail, *_spotsStatus;
     NSPopUpButton *_spotsPskQuery;
     NSTextField *_spotsPskArea;
-    NSComboBox *_outlinesLocation;
-    NSButton *_outlinesDownload;
-    NSSwitch *_outlinesOn;
-    NSStackView *_outlinesCards;  // a card for each location downloaded
-    NSTextField *_outlinesNone, *_outlinesStatus, *_outlinesSummary;
     NSTextField *_spotsPskCall;
     id _spotsObserver;
     NSStackView *_appsView;                                                   // Applications: its group
@@ -117,51 +99,21 @@ using integrations::Scope;
     NSButton *_appsAdd, *_appsRemote, *_appsFollow;
     NSWindow *_appsAddSheet;                                                  // Add Application
     id _appsObserver, _appsRadioObserver;
-    NSSwitch *_night, *_recordPanel;                // Preferences' Night Mode; Editor's Record Panel
-    id _nightObserver, _shortcutsObserver;
-    NSTableView *_shortcutsTable;                    // Preferences → Keyboard Shortcuts
-    id _shortcutRows;                                // its rows (ADIFShortcutRows)
-    NSTextField *_shortcutsStatus;
-    NSWindow *_shortcutSheet;                        // Add or Change a shortcut
-    NSPopUpButton *_shortcutCommand;                 // Add: the command
-    NSTextField *_shortcutKeys, *_shortcutProblem;
-    NSButton *_shortcutSet;
-    NSString *_shortcutEditing;                      // Change: the command's id
-    NSString *_shortcutPendingKey;
-    NSEventModifierFlags _shortcutPendingModifiers;
-    NSStackView *_dbBooks, *_dbCards;                          // Database: the logbooks' cards; Recorded Spots and Backup & Restore
-    NSMutableDictionary<NSString *, ADIFSourceCard *> *_dbBookCards;
-    NSMutableDictionary<NSString *, NSTextField *> *_dbBookNames;
-    NSButton *_dbAdd;
-    NSStackView *_dbDataGroup;
-    NSSwitch *_dbSpotsSwitch, *_dbAutoBackup;
-    NSPopUpButton *_dbKeep;
-    NSTextField *_dbProblem, *_dbFile;
-    ADIFSourceCard *_dbSpotsCard, *_dbBackupCard;
-    id _dbObserver;
-    NSStackView *_syncView, *_syncCards;                       // Sync: the pipelines' cards
-    NSMutableDictionary<NSString *, ADIFSourceCard *> *_syncCardsByKey;  // "sync.<id>"
-    NSMutableDictionary<NSString *, NSString *> *_syncLogs;    // each pipeline's log as chosen, until Save
-    NSButton *_syncStart, *_syncAuto, *_syncAdd;
-    NSTextField *_syncState;
-    NSArray *_syncObserver;
     NSStackView *_stationProfileRow;  // Your Station: the profile in use
-    NSSwitch *_slowNetwork;
-    NSTextField *_adifUpdate;  // ADIF Version: what is known of newer versions
-    NSButton *_adifWeekly, *_adifCheck;
-    id _adifUpdateObserver;
     id _stationProfileObserver;
-    NSPopUpButton *_detailRegion;
-    NSStackView *_detailRegionCards, *_outlinesGroup, *_adifVersionGroup;  // the region cards; the POTA outlines and ADIF version cards
-    NSSegmentedControl *_detailLevel;
-    NSArray<NSNumber *> *_detailZooms;  // each segment's zoom, Basic first
-    NSButton *_detailCheck, *_detailDownload, *_detailStop;
-    NSTextField *_detailStatus, *_detailNone;
+    NSMutableDictionary<NSString *, ADIFSettingsPage *> *_pages;  // the page table's pages that are view controllers, by key
 }
 // The core's (SettingsPanel.mm), which the pages use.
 - (void)selectCategory:(NSString *)key;
 - (void)summarize;
 - (NSSwitch *)toggleWithAction:(SEL)action;
+// The pages that are view controllers, for what the window and the pages ask of them.
+@property(nonatomic, readonly) ADIFEditorPage *editor;
+@property(nonatomic, readonly) ADIFPreferencesPage *preferences;
+@property(nonatomic, readonly) ADIFQsoDataPage *qsoData;
+@property(nonatomic, readonly) ADIFPotaPage *pota;
+@property(nonatomic, readonly) ADIFMapPage *map;
+@property(nonatomic, readonly) ADIFSyncPage *sync;
 @end
 
 @interface ADIFSettingsPanel (SettingsInternal)
@@ -185,21 +137,8 @@ using integrations::Scope;
 - (void)profileCardForgetPassphrase:(ADIFProfileCard *)card call:(NSString *)call;
 // The pages' sections, which init puts on the pages.
 - (NSStackView *)stationSection;
-- (NSStackView *)editorSection;
-- (NSStackView *)languageSection;
-- (NSStackView *)offlineSection;
-- (NSStackView *)slowNetworkSection;
-- (NSStackView *)nightSection;
-- (NSStackView *)keyboardSection;
-- (NSStackView *)countrySection;
-- (NSStackView *)lotwSection;
-- (NSStackView *)potaSection;
-- (NSStackView *)iotaSection;
-- (NSStackView *)mapDetailSection;
 - (NSStackView *)spotsSection;
 - (NSStackView *)applicationsSection;
-- (NSStackView *)syncSection;
-- (NSStackView *)databaseSection;
 - (NSStackView *)accountsSection;
 - (NSStackView *)profilesSection;
 // What one page or part asks of another.
@@ -213,19 +152,18 @@ using integrations::Scope;
 - (void)refreshSpotPostingPills;
 - (void)spotCardsReordered;
 - (void)appCardsReordered;
-- (void)rebuildSyncCards;
-- (void)fillSyncStatus;
 @end
 
 namespace settingsinternal {
 
 using ui::settingsGlyph;  // UI/Pills.h: a category's symbol
-// SettingsPanel.mm: the rows, sections and cards the pages are made of.
+// SettingsPage.mm: the rows, sections and cards the pages are made of.
 NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control);
 NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier);
 NSString *colon(NSString *label);
 NSStackView *field(NSString *label, NSView *control);
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle);
+NSBox *settingsRule();  // a hairline between a page's sections
 using ui::wrapping;  // UI/Controls.h
 NSView *explainedLabel(NSTextField *t, NSString *details);
 NSView *explained(NSString *text, NSString *details);

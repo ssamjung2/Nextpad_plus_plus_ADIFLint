@@ -1,4 +1,5 @@
 // Settings' POTA page: POTA parks and their outlines.
+#import "Settings/Pages/PotaPage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -15,7 +16,24 @@
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (PotaPage)
+@implementation ADIFPotaPage {
+    NSTextField *_potaStatus;
+    NSButton *_potaUpdate;
+    BOOL _potaBusy;  // a download started here, until its result comes back
+    NSString *_outlinesBusy;                             // the POTA location whose outlines are downloading
+    NSComboBox *_outlinesLocation;
+    NSButton *_outlinesDownload;
+    NSSwitch *_outlinesOn;
+    NSStackView *_outlinesCards;  // a card for each location downloaded
+    NSTextField *_outlinesNone, *_outlinesStatus, *_outlinesSummary;
+    NSStackView *_outlinesGroup;  // the POTA outlines card
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *parks = [self potaSection];
+    for (NSStackView *group in @[ parks, _outlinesGroup ]) [self registerGroup:group];
+    return @[ parks, _outlinesGroup ];
+}
 
 - (NSStackView *)potaSection {
     NSView *help = explained(@"Puts POTA parks on the Map: the ones you've activated or hunted, and the ones you haven't worked yet.",
@@ -132,17 +150,17 @@ using namespace settingsinternal;
     _outlinesLocation.stringValue = @(location.c_str());  // as POTA writes it
     _outlinesDownload.enabled = NO, _outlinesLocation.enabled = NO;
     _outlinesBusy = location.empty() ? nil : @(location.c_str());
-    __weak ADIFSettingsPanel *weakSelf = self;
+    __weak ADIFPotaPage *weakSelf = self;
     parkoutlines::download(
         location,
         ^(NSString *what) {
-            ADIFSettingsPanel *me = weakSelf;
+            ADIFPotaPage *me = weakSelf;
             if (!me) return;
             me->_outlinesStatus.stringValue = what;
             me->_outlinesStatus.textColor = theme::faint();
         },
         ^(BOOL ok, NSString *message) {
-            ADIFSettingsPanel *me = weakSelf;
+            ADIFPotaPage *me = weakSelf;
             if (!me) return;
             me->_outlinesBusy = nil;
             [me fillOutlines];
@@ -203,7 +221,7 @@ using namespace settingsinternal;
     _potaStatus.stringValue = T(@"Downloading POTA's park list...");
     _potaStatus.textColor = theme::faint();
     [self summarize];
-    if (self.onPotaUpdate) self.onPotaUpdate();
+    if (self.settings.onPotaUpdate) self.settings.onPotaUpdate();
 }
 
 - (void)setPotaStatus:(NSString *)text ok:(BOOL)ok {
@@ -213,6 +231,22 @@ using namespace settingsinternal;
     _potaStatus.stringValue = T(text);
     _potaStatus.textColor = ok ? theme::faint() : theme::error();
     [self summarize];
+}
+
+// What its groups' headings say (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    // Each reference set's heading: Downloading while its download runs, else Installed once it is here.
+    auto reference = ^(NSString *ident, BOOL busy, BOOL have) {
+        say(ident, busy ? T(@"Downloading") : have ? T(@"Installed") : T(@"Not installed"));
+        [self markGroup:ident positive:have && !busy];
+    };
+    BOOL outlinesShown = parkoutlines::shown();
+    say(@"settings.outlines", outlinesShown ? T(@"On") : T(@"Off"));
+    [self markGroup:@"settings.outlines" positive:outlinesShown && !parkoutlines::all().empty()];
+    BOOL potaDownloaded = ADIFPotaParks().size() > 0;
+    reference(@"settings.pota", _potaBusy, potaDownloaded);
+    _potaUpdate.title = T(potaDownloaded ? @"Update" : @"Download");
 }
 
 @end

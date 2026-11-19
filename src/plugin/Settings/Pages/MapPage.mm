@@ -1,4 +1,5 @@
 // Settings' Map page: Map Detail, a card for each region downloaded.
+#import "Settings/Pages/MapPage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -34,7 +35,22 @@ using namespace settingsinternal;
 }
 @end
 
-@implementation ADIFSettingsPanel (MapPage)
+@implementation ADIFMapPage {
+    NSTextField *_detailWhat;                            // what the detail level chosen holds
+    NSArray<NSString *> *_detailWhats;                   // each level's, from Basic
+    NSPopUpButton *_detailRegion;
+    NSStackView *_detailRegionCards;  // the region cards
+    NSSegmentedControl *_detailLevel;
+    NSArray<NSNumber *> *_detailZooms;  // each segment's zoom, Basic first
+    NSButton *_detailCheck, *_detailDownload, *_detailStop;
+    NSTextField *_detailStatus, *_detailNone;
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *detail = [self mapDetailSection];
+    [self registerGroup:detail];
+    return @[ detail, _detailRegionCards ];
+}
 
 - (NSStackView *)mapDetailSection {
     _detailWhat = wrapping(@"Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose.",
@@ -120,13 +136,13 @@ using namespace settingsinternal;
             [card removeFromSuperview];
         }
     _detailNone.stringValue = installed.count ? @"" : T(@"None downloaded yet.");
-    __weak ADIFSettingsPanel *me = self;
+    __weak ADIFMapPage *me = self;
     for (NSArray *region in installed) {  // @[ path, name, summary, size, outline or NSNull ]
         NSString *path = region[0];
         ADIFAreaButton *remove = [ADIFAreaButton buttonWithTitle:T(@"Remove") target:nil action:nil];
         ADIFOnAction(remove, ^{
-            ADIFSettingsPanel *panel = me;
-            if (panel.onMapDetailRemove) panel.onMapDetailRemove(path);
+            ADIFMapPage *panel = me;
+            if (panel.settings.onMapDetailRemove) panel.settings.onMapDetailRemove(path);
         });
         NSBezierPath *outline = [region[4] isKindOfClass:NSBezierPath.class] ? region[4] : nil;
         NSView *graphic = nil;
@@ -166,17 +182,25 @@ using namespace settingsinternal;
 - (void)detailCheck:(id)sender {
     NSString *choice = _detailRegion.selectedItem.representedObject;
     NSNumber *zoom = [self selectedDetailZoom];
-    if (choice && zoom && self.onMapDetailCheck) self.onMapDetailCheck(choice, zoom.integerValue);
+    if (choice && zoom && self.settings.onMapDetailCheck) self.settings.onMapDetailCheck(choice, zoom.integerValue);
 }
 
 - (void)detailDownload:(id)sender {
-    if (self.onMapDetailDownload) self.onMapDetailDownload();
+    if (self.settings.onMapDetailDownload) self.settings.onMapDetailDownload();
 }
 
 - (void)detailStop:(id)sender {
-    if (self.onMapDetailStop) self.onMapDetailStop();
+    if (self.settings.onMapDetailStop) self.settings.onMapDetailStop();
 }
 
 // Map Detail's Remove is on each region's card (setMapDetailChoices:).
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    NSInteger regions = (NSInteger)_detailRegionCards.arrangedSubviews.count - 1;  // less the line that says none
+    say(@"settings.mapdetail", regions ? TP(@"{n} region", @"{n} regions", regions) : T(@"none downloaded"));
+    [self markGroup:@"settings.mapdetail" positive:regions > 0];
+}
 
 @end

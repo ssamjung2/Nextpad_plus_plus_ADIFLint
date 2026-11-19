@@ -14,6 +14,11 @@
 #import "Services/PotaParks.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPanel.h"
+#import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/MapPage.h"
+#import "Settings/Pages/PotaPage.h"
+#import "Settings/Pages/PreferencesPage.h"
+#import "Settings/Pages/QsoDataPage.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
@@ -46,22 +51,22 @@ void ensureSettings() {
     if (!gSettings) {
         gSettings = [[ADIFSettingsPanel alloc] init];
         gSettings.onLotwUsersUpdate = ^{
-            ADIFUpdateLotwUsers(^(BOOL ok, NSString *message) { [gSettings setLotwUsersStatus:message ok:ok]; });
+            ADIFUpdateLotwUsers(^(BOOL ok, NSString *message) { [gSettings.qsoData setLotwUsersStatus:message ok:ok]; });
         };
         gSettings.onPotaUpdate = ^{
             ADIFUpdatePotaParks(^(BOOL ok, NSString *message) {
-                [gSettings setPotaStatus:message ok:ok];
+                [gSettings.pota setPotaStatus:message ok:ok];
                 if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPotaParksChangedNotification object:nil];
             });
         };
         gSettings.onIotaUpdate = ^{
             ADIFUpdateIotaGroups(^(BOOL ok, NSString *message) {
-                [gSettings setIotaStatus:message ok:ok];
+                [gSettings.qsoData setIotaStatus:message ok:ok];
                 if (ok) [NSNotificationCenter.defaultCenter postNotificationName:ADIFIotaGroupsChangedNotification object:nil];
             });
         };
         gSettings.onCountryUpdate = ^{
-            ADIFUpdateCountryData(^(BOOL ok, NSString *message) { [gSettings setCountryStatus:message ok:ok]; });
+            ADIFUpdateCountryData(^(BOOL ok, NSString *message) { [gSettings.qsoData setCountryStatus:message ok:ok]; });
         };
         gSettings.onChanged = ^(NSInteger changed) { adifhost::enrichAccountChanged(changed); };
         gSettings.onStationSave = ^(NSString *callText, NSString *gridText) {
@@ -108,41 +113,41 @@ void ensureSettings() {
         };
         gSettings.onAdifVersion = ^(NSString *version) { adifhost::chooseAdifVersion(ADIFStd(version)); };
         gSettings.onMapDetailCheck = ^(NSString *choice, NSInteger zoom) {
-            [gSettings setMapDetailState:@"Checking..." ok:YES checked:NO busy:YES];
+            [gSettings.map setMapDetailState:@"Checking..." ok:YES checked:NO busy:YES];
             mapdetail::check(choice.UTF8String ?: "", (int)zoom, ^(BOOL ok, NSString *message) {
-                [gSettings setMapDetailState:message ok:ok checked:ok busy:NO];
+                [gSettings.map setMapDetailState:message ok:ok checked:ok busy:NO];
             });
         };
         gSettings.onMapDetailDownload = ^{
-            mapdetail::download(^(NSString *message) { [gSettings setMapDetailState:message ok:YES checked:NO busy:YES]; },
+            mapdetail::download(^(NSString *message) { [gSettings.map setMapDetailState:message ok:YES checked:NO busy:YES]; },
                                 ^(BOOL ok, NSString *message) {
-                                    [gSettings setMapDetailState:message ok:ok checked:NO busy:NO];
+                                    [gSettings.map setMapDetailState:message ok:ok checked:NO busy:NO];
                                     refreshMapDetail();
                                 });
         };
         gSettings.onMapDetailStop = ^{
             mapdetail::stop();
-            [gSettings setMapDetailState:@"Stopped. Nothing was kept." ok:YES checked:NO busy:NO];
+            [gSettings.map setMapDetailState:@"Stopped. Nothing was kept." ok:YES checked:NO busy:NO];
         };
         gSettings.onMapDetailRemove = ^(NSString *path) {
             std::string why;
             bool ok = mapdetail::remove(path.UTF8String ?: "", &why);
-            [gSettings setMapDetailState:ok ? @"Removed." : @(why.c_str()) ok:ok checked:NO busy:mapdetail::busy()];
+            [gSettings.map setMapDetailState:ok ? @"Removed." : @(why.c_str()) ok:ok checked:NO busy:mapdetail::busy()];
             refreshMapDetail();
         };
         gSettings.onAccountsChanged = ^(BOOL lookupDefaultChanged) { adifhost::lookupAccountsChanged(lookupDefaultChanged); };
         gSettings.onEditorOption = ^(NSInteger option, BOOL on) { adifhost::setEditorOption(option, on); };
     }
-    [gSettings setCountryStatus:ADIFCountryDataStatus() ok:YES];
-    [gSettings setLotwUsersStatus:ADIFLotwUsersStatus() ok:YES];
-    [gSettings setIotaStatus:ADIFIotaGroupsStatus() ok:YES];
-    [gSettings setPotaStatus:ADIFPotaParksStatus() ok:YES];
+    [gSettings.qsoData setCountryStatus:ADIFCountryDataStatus() ok:YES];
+    [gSettings.qsoData setLotwUsersStatus:ADIFLotwUsersStatus() ok:YES];
+    [gSettings.qsoData setIotaStatus:ADIFIotaGroupsStatus() ok:YES];
+    [gSettings.pota setPotaStatus:ADIFPotaParksStatus() ok:YES];
     [gSettings setStationCall:ADIFString(adifhost::setting("stationCall")) grid:ADIFString(adifhost::setting("stationGrid"))
                    logsFolder:ADIFString(adifhost::setting("logsFolder"))];
     refreshSettingsOptions();
-    [gSettings setOffline:ADIFOffline()];
-    [gSettings setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
-    [gSettings setAdifVersion:ADIFString(adifhost::setting("adifVersion"))];
+    [gSettings.preferences setOffline:ADIFOffline()];
+    [gSettings.preferences setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
+    [gSettings.editor setAdifVersion:ADIFString(adifhost::setting("adifVersion"))];
     refreshMapDetail();
 }
 
@@ -213,13 +218,13 @@ void openSettings(NSInteger source) {
 }
 
 void refreshSettingsOptions() {
-    [gSettings setEditorValidate:adifhost::options().autoValidate
-                          colour:adifhost::options().colour
-                    autocomplete:adifhost::options().autocomplete
-                      characters:adifhost::options().countCharacters];
-    [gSettings setAdxCheck:adifhost::options().checkAdx];
-    [gSettings setCheckLogOnOpen:adifhost::options().checkLogOnOpen];
-    [gSettings setRecordPanel:adifhost::recordPanelShown()];
+    [gSettings.editor setEditorValidate:adifhost::options().autoValidate
+                                 colour:adifhost::options().colour
+                           autocomplete:adifhost::options().autocomplete
+                             characters:adifhost::options().countCharacters];
+    [gSettings.editor setAdxCheck:adifhost::options().checkAdx];
+    [gSettings.editor setCheckLogOnOpen:adifhost::options().checkLogOnOpen];
+    [gSettings.editor setRecordPanel:adifhost::recordPanelShown()];
 }
 
 // Settings → Map Detail: the regions to choose from, and the ones downloaded.
@@ -237,7 +242,7 @@ void refreshMapDetail() {
         NSBezierPath *outline = mapdetail::outlinePath(r);
         [have addObject:@[ @(r.path.c_str()), @(r.name.c_str()), summary, size, outline ?: [NSNull null] ]];
     }
-    [gSettings setMapDetailChoices:choices levels:levels installed:have];
+    [gSettings.map setMapDetailChoices:choices levels:levels installed:have];
 }
 
 }  // namespace settingswindow

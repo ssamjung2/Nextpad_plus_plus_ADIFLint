@@ -73,8 +73,7 @@ typedef NS_ENUM(NSInteger, ADIFAccountState) {
                       pills:(NSArray<ADIFCapabilityPill *> *)pills
                       about:(NSString *)about
                     details:(NSString *)details
-                       body:(NSArray<NSView *> *)body
-                      owner:(ADIFSettingsPanel *)owner;
+                       body:(NSArray<NSView *> *)body;
 - (void)setExpanded:(BOOL)expanded;
 @end
 

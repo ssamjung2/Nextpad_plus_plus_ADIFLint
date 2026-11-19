@@ -1,4 +1,5 @@
 // Settings' Database page: local logbooks, recorded spots and backups.
+#import "Settings/Pages/DatabasePage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -13,7 +14,24 @@
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (DatabasePage)
+@implementation ADIFDatabasePage {
+    NSStackView *_dbBooks, *_dbCards;                          // Database: the logbooks' cards; Recorded Spots and Backup & Restore
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_dbBookCards;
+    NSMutableDictionary<NSString *, NSTextField *> *_dbBookNames;
+    NSButton *_dbAdd;
+    NSStackView *_dbDataGroup;
+    NSSwitch *_dbSpotsSwitch, *_dbAutoBackup;
+    NSPopUpButton *_dbKeep;
+    NSTextField *_dbProblem, *_dbFile;
+    ADIFSourceCard *_dbSpotsCard, *_dbBackupCard;
+    id _dbObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *books = [self databaseSection];
+    for (NSStackView *group in @[ books, _dbDataGroup ]) [self registerGroup:group];
+    return @[ books, _dbDataGroup ];
+}
 
 // ── Database: local logbooks (a card each), recorded spots and backups ──
 
@@ -52,7 +70,7 @@ using namespace settingsinternal;
         about:T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's decodes), kept for your "
                 @"own analysis while this is on.")
         details:T(@"Recorded while the Map shows spots, at most every 10 seconds, each spot once; the ones older than the time chosen go each hour.")
-        body:@[ field(colon(T(@"Keep them")), _dbKeep), clear ] owner:self];
+        body:@[ field(colon(T(@"Keep them")), _dbKeep), clear ]];
 
     // Backup & Restore.
     _dbAutoBackup = [self toggleWithAction:@selector(dbAutoBackupToggled:)];
@@ -73,7 +91,7 @@ using namespace settingsinternal;
                 @"folder beside it.")
         details:T(@"Back Up Now saves a copy where you choose. Restore puts a backup back, after saving the database as it is now among the "
                   @"backups, so a restore can itself be undone. Check and Compact checks the file's integrity and frees unused space.")
-        body:@[ buttons ] owner:self];
+        body:@[ buttons ]];
     _dbFile = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _dbFile.identifier = @"settings.database.file";
     _dbCards = cardList(@"settings.db.cards");
@@ -83,7 +101,7 @@ using namespace settingsinternal;
     }
     _dbDataGroup = sectionGroup(N(@"Spots and Backups"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
     if (!_dbObserver) {
-        __weak ADIFSettingsPanel *weakSelf = self;
+        __weak ADIFDatabasePage *weakSelf = self;
         _dbObserver = ui::observe(ADIFDatabaseChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDatabase]; });
     }
     [self fillDatabase];
@@ -146,7 +164,7 @@ static NSString *byteText(long long bytes) {
             stringByAppendingString:b.callsign.empty() ? @"" : ADIFString(" · " + b.callsign)];
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(b.name) subtitle:subtitle symbol:@"book.closed" toggle:nil
             pills:@[] about:TF(@"Made {date}. Sync can keep QSOs here as it does in a log file.", @{@"date" : ADIFString(b.created.substr(0, 10))})
-            details:nil body:@[ field(colon(T(@"Name")), name), row, danger ] owner:self];
+            details:nil body:@[ field(colon(T(@"Name")), name), row, danger ]];
         card.statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
         _dbBookCards[key] = card;
         [_dbBooks addArrangedSubview:card];
@@ -198,7 +216,7 @@ static long long dbBookOf(NSView *v) {
     [card setExpanded:YES];
     [card scrollRectToVisible:card.bounds];
     NSTextField *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]];
-    if (name) [self.view.window makeFirstResponder:name];
+    if (name) [self.settings.view.window makeFirstResponder:name];
 }
 
 - (void)dbRename:(NSButton *)sender {
@@ -351,6 +369,13 @@ static long long dbBookOf(NSView *v) {
     [self fillDatabase];
     _dbBackupCard.statusLine.stringValue = ok ? T(@"The database is sound, and compacted.")
                                               : TF(@"A problem: {why}", @{@"why" : ADIFString(problem.empty() ? error : problem)});
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    NSUInteger books = _dbBookCards.count;
+    say(@"settings.database", books ? TP(@"{n} logbook", @"{n} logbooks", (long long)books) : T(@"none yet"));
 }
 
 @end

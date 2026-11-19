@@ -1,4 +1,5 @@
 // Settings' Editor page: editing, ADX files and the ADIF version the checks follow.
+#import "Settings/Pages/EditorPage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -7,13 +8,31 @@
 #import "Services/SpecUpdate.h"
 
 #include "Foundation/PluginHost.h"
+#include "adif_spec.h"
 
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (EditorPage)
+@implementation ADIFEditorPage {
+    NSSwitch *_checkOnOpen;
+    NSArray<NSSwitch *> *_editorBoxes;
+    NSSwitch *_adxSwitch;
+    NSStackView *_adxGroup;
+    NSPopUpButton *_adifVersion;
+    NSSwitch *_recordPanel;  // the Record Panel's
+    NSTextField *_adifUpdate;  // ADIF Version: what is known of newer versions
+    NSButton *_adifWeekly, *_adifCheck;
+    id _adifUpdateObserver;
+    NSStackView *_adifVersionGroup;  // the ADIF version card
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *editing = [self editorSection];
+    for (NSStackView *group in @[ editing, _adifVersionGroup, _adxGroup ]) [self registerGroup:group];
+    return @[ editing, _adxGroup, _adifVersionGroup ];
+}
 
 - (NSStackView *)editorSection {
     NSArray<NSString *> *titles = @[
@@ -55,7 +74,7 @@ using namespace settingsinternal;
     NSStackView *updateRow = [NSStackView stackViewWithViews:@[ _adifWeekly, _adifCheck ]];
     updateRow.spacing = 12;
     if (!_adifUpdateObserver) {
-        __weak ADIFSettingsPanel *weakSelf = self;
+        __weak ADIFEditorPage *weakSelf = self;
         _adifUpdateObserver = ui::observeOnMain(ADIFSpecUpdateChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAdifUpdate]; });
     }
     _adifVersionGroup = sectionGroup(N(@"ADIF Version"), @"doc.text", @[ field(T(@"Check against:"), _adifVersion), help, updateRow, _adifUpdate ],
@@ -81,7 +100,7 @@ using namespace settingsinternal;
 }
 
 - (void)adifVersionChosen:(id)sender {
-    if (self.onAdifVersion) self.onAdifVersion(_adifVersion.selectedItem.representedObject ?: @"");
+    if (self.settings.onAdifVersion) self.settings.onAdifVersion(_adifVersion.selectedItem.representedObject ?: @"");
     [self summarize];
 }
 
@@ -110,9 +129,9 @@ using namespace settingsinternal;
 }
 
 - (void)adifCheckNow:(id)sender {
-    __weak ADIFSettingsPanel *weakSelf = self;
+    __weak ADIFEditorPage *weakSelf = self;
     adifupdates::checkNow(^(BOOL, NSString *message) {
-        ADIFSettingsPanel *me = weakSelf;
+        ADIFEditorPage *me = weakSelf;
         if (!me) return;
         [me fillAdifUpdate];
         if (message.length && !adifupdates::checking()) me->_adifUpdate.stringValue = message;
@@ -127,7 +146,7 @@ using namespace settingsinternal;
 }
 
 - (void)editorOption:(NSSwitch *)sender {
-    if (self.onEditorOption) self.onEditorOption(sender.tag, sender.state == NSControlStateValueOn);
+    if (self.settings.onEditorOption) self.settings.onEditorOption(sender.tag, sender.state == NSControlStateValueOn);
     [self summarize];
 }
 
@@ -149,6 +168,19 @@ using namespace settingsinternal;
     for (NSUInteger i = 0; i < _editorBoxes.count && i < 4; ++i)
         _editorBoxes[i].state = on[i] ? NSControlStateValueOn : NSControlStateValueOff;
     [self summarize];
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    NSArray<NSSwitch *> *editing = _checkOnOpen ? [_editorBoxes arrayByAddingObject:_checkOnOpen] : _editorBoxes;
+    NSInteger on = 0;
+    for (NSSwitch *b in editing) on += b.state == NSControlStateValueOn;
+    say(@"settings.editor", [_adifVersion.selectedItem.representedObject isEqual:@"file"]
+                                ? TF(@"{on} of {all} on \u00B7 each log's ADIF_VER", @{@"on" : @(on), @"all" : @(editing.count)})
+                                : TF(@"{on} of {all} on \u00B7 ADIF {version}", @{@"on" : @(on), @"all" : @(editing.count),
+                                                                               @"version" : @(adif::specVersion())}));
+    [self markGroup:@"settings.editor" positive:on > 0];
 }
 
 @end

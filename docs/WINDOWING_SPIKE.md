@@ -73,7 +73,7 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Left for H8:** Settings pages as view controllers (independent of decision 6), and the panels' move into containment (after the owner's second trial, decision 6) |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, 2026-11-18:** steps 1 (the gap look's drag source in `UI/Cards`), 2 (`ADIFSectionPanel`) and 3a (`ADIFSettingsPage`, the page table `settingspage::all()`, the seven leaf pages as `ADIF…Page` view controllers) done; 3b (the five linked pages, `ADIFSettingsWindow`, the shell's `settingswindow::` functions) in progress. **Left for H8:** Settings step 3b, and the panels' move into containment (after the owner's second trial, decision 6) |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -96,6 +96,7 @@ integration, not only for faults.
 | The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out; those two agents never resumed) and done again by new Opus 5.5 agents in the same worktrees | Opus 5.5 |
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
+| Settings pages steps 1, 2 and 3a (sp1, sp2, sp3a) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session) |
 
 ## Log
 
@@ -472,7 +473,33 @@ integration, not only for faults.
   and every card's heading, grip, menu and VoiceOver actions at each check, across unchanged, changed,
   unchanged: the calls identical, the dumps and 145 snapshots differing only where the two unchanged runs
   do. At the merge the column's class method `moveCard:by:` became `move:by:`, since an instance method
-  of the same selector returns `BOOL`.
+  of the same selector returns `BOOL`. The suite on steps 1 and 2 together: build clean, `layer_check`
+  passing with none listed, `lang_check` the baseline's 39 stale keys, `host_harness` 1,354 of 1,356 (the
+  two baseline failures), containment 106 of 106, the unopened-Map mode 90 of 90, `lang_layout` passing.
+  Snapshot `9beaf82` (base17); step 3a starts from it.
+
+- **2026-11-18. Settings pages step 3a integrated (sp3a): the base page, the page table and the seven leaf pages.**
+  `ADIFSettingsPage : NSViewController` (`Settings/SettingsPage.{h,mm}`): made with `initWithSettings:` and a weak
+  `settings`, its `loadView` stacks its `-sections` as Settings did, and it keeps its own groups, summaries and pills, with
+  small forwarders to Settings so the moved code reads as it did. The page table, `settingspage::all()`
+  (`Settings/PageTable.mm`, as `PanelTable.mm` is the panels'), gives the sidebar, the heading, the pages' identifiers and
+  labels and search's order. QSO Data, POTA, Map, Editor, Preferences (Keyboard Shortcuts merged into it, decision 9:
+  `ShortcutsPage.mm` is gone), Database and Sync are `ADIF…Page` classes owning their 85 ivars, with their public methods in
+  headers the compiler checks. The five linked pages are still Settings' own sections (their `page` is `Nil` in the table)
+  until 3b, and Settings keeps, for 3b, their group registry, the section-panel methods, search's page walk and five
+  forwarders for the shell, so `ADIFLint.mm` is untouched. Not a pure move: a leaf control's target is its page, the page
+  sits after its stack in the responder chain, IOTA's section is built before POTA's (neither registers anything), a leaf
+  page's pills are set as it is built as well as by init's `refresh`, and `ADIFSourceCard` lost its unused `owner:`. Proof,
+  the unchanged code twice and the change once: the 85 observer registrations in order, 18 sheets with their parents, 133
+  `makeFirstResponder:` calls, 84 responder chains (equal but for the page), a static check that no page class answers a
+  standard action, the key-view loops, search for 936 words, `openGroup:` for every group, Night Mode, and the view trees at
+  1,388 points: equal but for the controls' target, the timed spot-source and port values that also differ between the
+  unchanged runs, and AppKit's scroll-pocket views in the Shortcuts table read mid-animation by the probe (read in-process
+  without it, both trees give the same values, and the image is byte-identical); 145 snapshots differing only where the
+  unchanged runs do. The agent was cut off by the session's end during its last suite run; the lead ran it again in its
+  worktree: build clean, `layer_check` passing with none listed, `lang_check` the baseline's 39 stale keys, `host_harness`
+  1,354 of 1,356 (the two baseline failures), containment 106 of 106, the unopened-Map mode 90 of 90, `lang_layout`
+  passing. After the merge the working tree is that worktree's tree, file for file, but for this page.
 
 ## Follow-ups found on the way
 
@@ -498,7 +525,9 @@ under the ground rules.
   `tilde()` ambiguous from an anonymous namespace or `namespace logtools`; the tools use
   `logtools::internal` for that reason.
 - **Settings' category declarations.** Methods declared in `ADIFSettingsPanel (SettingsInternal)` are not
-  checked for an implementation by the compiler; H8's page view controllers end that.
+  checked for an implementation by the compiler; H8's page view controllers end that. Since 3a, the seven leaf pages'
+  methods are in their classes' own interfaces, which the compiler checks; the linked pages' go with 3b, with
+  `-Werror=incomplete-implementation` (decision 8).
 - **Containment, for the owner (decision 6).** Try `windowContainment=1` in ADIFLint.ini with VoiceOver,
   and compare with it off: the Window Chooser (VO-F2 twice) lists no separate Clocks window while it is
   docked; VoiceOver's navigation into the Clocks frame and the clocks' Move Left and Move Right; where

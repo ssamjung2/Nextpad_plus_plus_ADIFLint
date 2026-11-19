@@ -1,4 +1,5 @@
 // Settings' Sync page: a card for each pipeline, with its sources, steps and destinations.
+#import "Settings/Pages/SyncPage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -21,7 +22,20 @@
 
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (SyncPage)
+@implementation ADIFSyncPage {
+    NSStackView *_syncView, *_syncCards;                       // Sync: the pipelines' cards
+    NSMutableDictionary<NSString *, ADIFSourceCard *> *_syncCardsByKey;  // "sync.<id>"
+    NSMutableDictionary<NSString *, NSString *> *_syncLogs;    // each pipeline's log as chosen, until Save
+    NSButton *_syncStart, *_syncAuto, *_syncAdd;
+    NSTextField *_syncState;
+    NSArray *_syncObserver;
+}
+
+- (NSArray<NSView *> *)sections {
+    NSStackView *pipelines = [self syncSection];
+    [self registerGroup:pipelines];
+    return @[ pipelines ];
+}
 
 // ── Sync: the Logs pipelines (Sync.h): from the applications, through the steps, into a log, a local logbook and online
 // logbooks, each when chosen ──
@@ -54,7 +68,7 @@ using namespace settingsinternal;
     _syncAdd.identifier = @"settings.sync.add";
     _syncAdd.toolTip = T(@"A new Logs pipeline: QSOs from your applications into a log, with their station fields and country data");
     if (!_syncObserver) {
-        __weak ADIFSettingsPanel *weakSelf = self;
+        __weak ADIFSyncPage *weakSelf = self;
         void (^update)(NSNotification *) = ^(NSNotification *) { [weakSelf fillSyncStatus]; };
         _syncObserver = @[
             ui::observeOnMain(ADIFSyncChangedNotification, nil, self, update),
@@ -145,7 +159,7 @@ std::string idPart(NSView *v, NSUInteger n) {
 - (ADIFSourceCard *)syncSubCard:(NSString *)key title:(NSString *)title subtitle:(NSString *)subtitle symbol:(NSString *)symbol toggle:(NSSwitch *)toggle
                           about:(NSString *)about body:(NSArray<NSView *> *)body {
     ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:subtitle symbol:symbol toggle:toggle pills:@[] about:about
-                                                       details:nil body:body owner:self];
+                                                       details:nil body:body];
     card.statePill.hidden = YES;  // only the log's and the online logbooks' say something (fillSyncStatus)
     _syncCardsByKey[key] = card;
     return card;
@@ -386,7 +400,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(syncengine::pipelineName(p))
                                                           subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
                                                             symbol:@"arrow.triangle.2.circlepath" toggle:toggle pills:pills
-                                                             about:ADIFString(syncengine::summary(p)) details:nil body:body owner:self];
+                                                             about:ADIFString(syncengine::summary(p)) details:nil body:body];
         _syncCardsByKey[key] = card;
         [_syncCards addArrangedSubview:card];
         [card.widthAnchor constraintEqualToAnchor:_syncCards.widthAnchor].active = YES;
@@ -724,6 +738,15 @@ std::string idPart(NSView *v, NSUInteger n) {
     syncengine::setPipelines(list);
     [self rebuildSyncCards];
     [self fillSyncStatus];
+}
+
+// What its group's heading says (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
+    size_t pipesOn = (size_t)std::count_if(pipes.begin(), pipes.end(), [](const adif::sync::Pipeline &p) { return p.on; });
+    say(@"settings.sync", pipes.empty() ? T(@"none yet") : TP(@"{n} pipeline", @"{n} pipelines", (long long)pipes.size()));
+    [self markGroup:@"settings.sync" positive:pipesOn > 0 && capture::running()];
 }
 
 @end

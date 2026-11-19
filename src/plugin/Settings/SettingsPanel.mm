@@ -1,25 +1,22 @@
 #import "Settings/SettingsPanel.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/SettingsPage.h"
+#import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/PreferencesPage.h"
+#import "Settings/Pages/QsoDataPage.h"
+#import "Settings/Pages/PotaPage.h"
+#import "Settings/Pages/MapPage.h"
+#import "Settings/Pages/SyncPage.h"
 
 #import "UI/Theme.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #import "UI/Pills.h"
-#import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
 #import "Foundation/L10n.h"
 
 #import "Services/Spots.h"
 #import "Services/Applications.h"
-#import "Services/Capture.h"
-#import "Services/Sync.h"
-#import "Services/ParkOutlines.h"
-#import "Services/Country.h"
-#import "Services/IotaGroups.h"
-#import "Services/LotwUsers.h"
-#import "Services/PotaParks.h"
-
-#include "adif_spec.h"
 
 #include <algorithm>
 #import "Foundation/Strings.h"
@@ -95,218 +92,6 @@ using namespace settingsinternal;
 
 @implementation ADIFSettingsPanel
 
-namespace settingsinternal {
-
-// A settings group has a persistent heading and a flat body; a push button goes in a row of its own size.
-NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
-    NSMutableArray<NSView *> *parts = [NSMutableArray array];
-    for (NSView *v in views) {
-        // A push button sits in a row of its own size, not stretched across the card; checkboxes and popups fill it.
-        bool push = [v isKindOfClass:NSButton.class] && ![v isKindOfClass:ADIFWrappingCheckbox.class] && ![v isKindOfClass:NSPopUpButton.class];
-        [parts addObject:push ? [ADIFWrapRow rowWithViews:@[ v ]] : v];
-    }
-    NSStackView *body = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    body.detachesHiddenViews = YES;
-    body.translatesAutoresizingMaskIntoConstraints = NO;
-    for (NSView *part in parts) [body addArrangedSubview:part];
-    body.orientation = NSUserInterfaceLayoutOrientationVertical;
-    body.alignment = NSLayoutAttributeLeading;
-    body.spacing = 10;
-    for (NSView *v in parts) {
-        [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
-        [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];  // the panel's width rules
-    }
-    NSTextField *heading = [NSTextField labelWithString:T(title)];
-    heading.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightSemibold];
-    NSStackView *header = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    header.detachesHiddenViews = YES;
-    header.translatesAutoresizingMaskIntoConstraints = NO;
-    header.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    header.alignment = NSLayoutAttributeCenterY;
-    header.spacing = 7;
-    header.edgeInsets = NSEdgeInsetsMake(0, 0, 0, 4);  // keeps the status pill's trailing end inside the heading
-    if (symbol.length) {
-        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
-        icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
-        icon.contentTintColor = theme::faint();
-        [icon.widthAnchor constraintEqualToConstant:18].active = YES;
-        [header addView:icon inGravity:NSStackViewGravityLeading];
-    }
-    [heading setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    heading.lineBreakMode = NSLineBreakByTruncatingTail;
-    [header addView:heading inGravity:NSStackViewGravityLeading];
-    ADIFStatusPill *summary = [ADIFStatusPill pill];
-    summary.font = theme::small();
-    summary.textColor = theme::faint();
-    summary.hidden = YES;
-    summary.lineBreakMode = NSLineBreakByTruncatingTail;
-    [header addView:summary inGravity:NSStackViewGravityTrailing];
-    if (control) [header addView:control inGravity:NSStackViewGravityTrailing];  // a toggle, at the heading's trailing end
-
-    // A card's settings sit in a rounded card, inset from its edges; a flat section has none.
-    NSView *content = body;
-    if (card) {
-        ADIFSettingsCard *box = [[ADIFSettingsCard alloc] initWithFrame:NSZeroRect];
-        box.translatesAutoresizingMaskIntoConstraints = NO;
-        [box addSubview:body];
-        [NSLayoutConstraint activateConstraints:@[
-            [body.topAnchor constraintEqualToAnchor:box.topAnchor constant:12],
-            [body.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-12],
-            [body.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:14],
-            [body.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-14],
-        ]];
-        content = box;
-    }
-    NSStackView *group = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    group.translatesAutoresizingMaskIntoConstraints = NO;
-    [group addArrangedSubview:header];
-    [group addArrangedSubview:content];
-    group.detachesHiddenViews = YES;
-    group.orientation = NSUserInterfaceLayoutOrientationVertical;
-    group.alignment = NSLayoutAttributeLeading;
-    group.spacing = 8;
-    group.identifier = identifier;
-    [header.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
-    [content.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
-    return group;
-}
-
-// A flat section: a heading, then its settings.
-NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier) {
-    return sectionGroup(title, symbol, views, identifier, NO, nil);
-}
-
-// "Callsign:" in the language in use (French puts a space before the colon).
-NSString *colon(NSString *label) { return TF(@"{label}:", @{@"label" : label}); }
-
-// A field's name beside its control, as System Settings sets a row: the name leading, the control at the trailing
-// edge at a steady width.
-NSStackView *field(NSString *label, NSView *control) {
-    NSTextField *name = [NSTextField labelWithString:label];
-    NSView *spacer = [NSView new];
-    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [control.widthAnchor constraintEqualToConstant:260].active = YES;
-    NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, control ]];
-    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    row.alignment = NSLayoutAttributeCenterY;
-    row.spacing = 12;
-    for (NSView *v in @[ name, control ]) [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return row;
-}
-
-// A setting's name at the leading edge and its switch at the trailing edge, as System Settings sets a toggle row.
-NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
-    NSTextField *name = [NSTextField wrappingLabelWithString:label];
-    NSView *spacer = [NSView new];
-    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, toggle ]];
-    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    row.alignment = NSLayoutAttributeCenterY;
-    row.spacing = 12;
-    [name setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return row;
-}
-
-// A hairline between a page's sections.
-static NSBox *settingsRule() {
-    NSBox *rule = [NSBox new];
-    rule.boxType = NSBoxSeparator;
-    rule.translatesAutoresizingMaskIntoConstraints = NO;
-    return rule;
-}
-
-// A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).
-NSView *explainedLabel(NSTextField *t, NSString *details) {
-    if (!details.length) return t;
-    NSStackView *row = [NSStackView stackViewWithViews:@[ t, [ADIFInfoButton infoWithDetails:details] ]];
-    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    row.alignment = NSLayoutAttributeTop;
-    row.spacing = 8;
-    return row;
-}
-
-// A card's explanation: what its settings are for, and an i beside it for the details.
-NSView *explained(NSString *text, NSString *details) {
-    return explainedLabel(wrapping(text, NSFont.smallSystemFontSize, theme::faint()), details);
-}
-
-
-
-
-// A downloaded area as a card: its name and status pill (the pill at the heading's trailing edge), its summary, and a footnote
-// along the bottom with Remove at the lower right. A graphic, when given, sits at the leading edge, centred on the card's height.
-ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,
-                                  NSString *footnote, NSView *graphic, NSButton *remove) {
-    NSTextField *title = [NSTextField labelWithString:name];
-    title.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
-    title.lineBreakMode = NSLineBreakByTruncatingTail;
-    ADIFStatusPill *pill = [ADIFStatusPill pill];
-    pill.stringValue = status;
-    [pill setPositive:positive];
-    NSStackView *heading = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    heading.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    heading.alignment = NSLayoutAttributeCenterY;
-    heading.spacing = 6;
-    heading.detachesHiddenViews = YES;
-    [heading addView:title inGravity:NSStackViewGravityLeading];
-    if (details.length) [heading addView:[ADIFInfoButton infoWithDetails:details] inGravity:NSStackViewGravityLeading];
-    [heading addView:pill inGravity:NSStackViewGravityTrailing];
-
-    NSTextField *text = [NSTextField wrappingLabelWithString:summary ?: @""];
-    text.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-    text.textColor = theme::faint();
-    text.hidden = summary.length == 0;
-
-    NSTextField *foot = [NSTextField labelWithString:footnote ?: @""];
-    foot.font = [NSFont systemFontOfSize:10];
-    foot.textColor = NSColor.tertiaryLabelColor;
-    foot.lineBreakMode = NSLineBreakByTruncatingTail;
-    foot.hidden = footnote.length == 0;
-    NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    footer.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    footer.alignment = NSLayoutAttributeCenterY;
-    footer.spacing = 8;
-    footer.detachesHiddenViews = YES;
-    [footer addView:foot inGravity:NSStackViewGravityLeading];
-    if (remove) [footer addView:remove inGravity:NSStackViewGravityTrailing];
-    footer.hidden = footnote.length == 0 && !remove;
-
-    NSStackView *column = [NSStackView stackViewWithViews:@[ heading, text, footer ]];
-    column.orientation = NSUserInterfaceLayoutOrientationVertical;
-    column.alignment = NSLayoutAttributeLeading;
-    column.spacing = 6;
-    column.detachesHiddenViews = YES;
-    column.translatesAutoresizingMaskIntoConstraints = NO;
-
-    ADIFSettingsCard *card = [[ADIFSettingsCard alloc] initWithFrame:NSZeroRect];
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:column];
-    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:@[
-        [column.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
-        [column.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
-        [column.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
-    ]];
-    if (graphic) {
-        graphic.translatesAutoresizingMaskIntoConstraints = NO;
-        [card addSubview:graphic];
-        [constraints addObjectsFromArray:@[
-            [graphic.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
-            [graphic.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
-            [graphic.widthAnchor constraintEqualToConstant:104],
-            [graphic.heightAnchor constraintEqualToConstant:80],
-            [column.leadingAnchor constraintEqualToAnchor:graphic.trailingAnchor constant:14],
-            [card.heightAnchor constraintGreaterThanOrEqualToConstant:104],
-        ]];
-    } else {
-        [constraints addObject:[column.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14]];
-    }
-    [NSLayoutConstraint activateConstraints:constraints];
-    for (NSView *v in @[ heading, text, footer ]) [v.widthAnchor constraintEqualToAnchor:column.widthAnchor].active = YES;
-    return card;
-}
-
-}  // namespace settingsinternal
-
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _accountCards = [NSMutableDictionary dictionary];
@@ -318,6 +103,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     _categoryPages = [NSMutableDictionary dictionary];
     _categoryButtons = [NSMutableDictionary dictionary];
     _categoryDescriptions = [NSMutableDictionary dictionary];
+    _pages = [NSMutableDictionary dictionary];
 
     _welcome = wrapping(@"Welcome to ADIF Lint. Enter your callsign and grid in Your Station: New QSO and the exports use them for "
                         @"a log that doesn't have them yet. Accounts for QRZ.com, LoTW, eQSL and Club Log are further "
@@ -326,66 +112,35 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     _welcome.hidden = YES;
     _welcome.identifier = @"settings.welcome";
 
-    NSArray<NSStackView *> *primaryGroups = @[ [self stationSection], [self editorSection], [self languageSection], [self offlineSection], [self slowNetworkSection], [self nightSection],
-                                                [self keyboardSection], [self countrySection], [self lotwSection], [self potaSection],
-                                                [self iotaSection], [self mapDetailSection], [self spotsSection], [self applicationsSection],
-                                                [self syncSection], [self databaseSection], _dbDataGroup ];
-    for (NSStackView *group in primaryGroups) [self registerGroup:group];
-    [self registerGroup:_outlinesGroup];
-    [self registerGroup:_adifVersionGroup];
-    [self registerGroup:_adxGroup];
+    // The pages are built in the order Settings has always built them, so that their observers register in that order: the page
+    // table's view controllers (each made with its view: its sections built, its groups registered), and Settings' own sections.
+    NSStackView *stationGroup = [self stationSection];
+    for (NSString *key in @[ @"editor", @"application", @"data", @"pota", @"map" ]) [self makePage:key];
+    NSStackView *spotsGroup = [self spotsSection];
+    NSStackView *applicationsGroup = [self applicationsSection];
+    for (NSString *key in @[ @"sync", @"database" ]) [self makePage:key];
+    for (NSStackView *group in @[ stationGroup, spotsGroup, applicationsGroup ]) [self registerGroup:group];
 
     NSStackView *accountsGroup = [self accountsSection];
     [self registerGroup:accountsGroup];
     NSStackView *profilesGroup = [self profilesSection];
     [self registerGroup:profilesGroup];
 
-    // The pages, in the sidebar's order: each one's key, title, description, symbol and content, together so they stay in
-    // step. POTA Parks shows on Data too: its card moves to whichever of the two is open (selectCategory).
-    struct Page {
-        NSString *key, *title, *description, *symbol;
-        NSArray<NSView *> *content;
-    };
-    const Page pageTable[] = {
-        {@"station", N(@"Station"), N(@"Station identity, callsign, grid square and logs folder."), @"antenna.radiowaves.left.and.right",
-         @[ _welcome, _groups[@"settings.station"] ]},
-        {@"profiles", N(@"Profiles"),
-         N(@"Station profiles for the places, rigs and callsigns you operate from, with each one's LoTW signing and logbook accounts."),
-         @"rectangle.stack.person.crop", @[ profilesGroup ]},
-        {@"editor", N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete, the Record Panel and ADIF compatibility."), @"square.and.pencil",
-         @[ _groups[@"settings.editor"], _adxGroup, _adifVersionGroup ]},
-        {@"application", N(@"Preferences"), N(@"Night Mode, Offline Mode, a slow connection, language and keyboard shortcuts."), @"slider.horizontal.3",
-         @[ _groups[@"settings.night"], _groups[@"settings.offline"], _groups[@"settings.slownet"], _groups[@"settings.language"], _groups[@"settings.keyboard"] ]},
-        {@"accounts", N(@"Online Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key", @[ accountsGroup ]},
-        {@"applications", N(@"Applications"),
-         N(@"Programs on this Mac that ADIF Lint listens to: WSJT-X, N1MM Logger+, MacLoggerDX, rigctld and others, and the log files they write."),
-         @"macwindow.on.rectangle", @[ _groups[@"settings.applications"] ]},
-        {@"sync", N(@"Sync"),
-         N(@"What happens to the QSOs your applications log: the log they go into, a local logbook, and the online logbooks that get "
-           @"them, each when you choose."),
-         @"arrow.triangle.2.circlepath", @[ _groups[@"settings.sync"] ]},
-        {@"database", N(@"Database"), N(@"ADIF Lint's own database on this Mac: local logbooks, the spots it records, and backups of them."),
-         @"externaldrive", @[ _groups[@"settings.database"], _groups[@"settings.database.data"] ]},
-        {@"map", N(@"Map"),
-         N(@"Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or "
-           @"activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; "
-           @"more detail means a bigger download."),
-         @"map", @[ _groups[@"settings.mapdetail"], _detailRegionCards ]},
-        {@"data", N(@"QSO Data"), N(@"What QSOs are checked and filled in from: country data, LoTW users, IOTA groups and POTA parks."), @"cylinder.split.1x2",
-         @[ _groups[@"settings.country"], _groups[@"settings.lotwusers"], _groups[@"settings.iota"] ]},
-        {@"pota", N(@"POTA"), N(@"POTA parks and their outlines for the Map."), @"leaf", @[ _groups[@"settings.pota"], _outlinesGroup ]},
-        {@"spot-sources", N(@"Spot Sources"), N(@"Where spots come from: SpotHole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
-         @"dot.radiowaves.left.and.right", @[ _groups[@"settings.spots"] ]},
+    // The pages that are still Settings' own sections (no page class in the table yet): their sections, in order.
+    NSDictionary<NSString *, NSArray<NSView *> *> *ownSections = @{
+        @"station" : @[ _welcome, _groups[@"settings.station"] ],
+        @"profiles" : @[ profilesGroup ],
+        @"accounts" : @[ accountsGroup ],
+        @"applications" : @[ _groups[@"settings.applications"] ],
+        @"spot-sources" : @[ _groups[@"settings.spots"] ],
     };
     NSMutableArray<NSString *> *pageKeys = [NSMutableArray array], *pageTitles = [NSMutableArray array], *descriptions = [NSMutableArray array],
                                *symbols = [NSMutableArray array];
-    NSMutableArray<NSArray<NSView *> *> *content = [NSMutableArray array];
-    for (const Page &p : pageTable) {
+    for (const settingspage::Entry &p : settingspage::all()) {
         [pageKeys addObject:p.key];
         [pageTitles addObject:p.title];
-        [descriptions addObject:p.description];
+        [descriptions addObject:p.about];
         [symbols addObject:p.symbol];
-        [content addObject:p.content];
     }
     _categoryKeys = pageKeys;
     _categoryTitles = pageTitles;
@@ -443,20 +198,23 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
         [button.heightAnchor constraintEqualToConstant:[key isEqualToString:@"station"] ? 46 : 34].active = YES;
         _categoryButtons[key] = button;
 
-        NSStackView *page = [[NSStackView alloc] initWithFrame:NSZeroRect];
-        page.detachesHiddenViews = YES;
-        page.translatesAutoresizingMaskIntoConstraints = NO;
-        for (NSView *section in content[i]) {
-            if (page.arrangedSubviews.count) [page addArrangedSubview:settingsRule()];
-            [page addArrangedSubview:section];
+        NSStackView *page = (NSStackView *)_pages[key].view;  // a page view controller's: its sections, stacked by its loadView
+        if (!page) {  // Settings' own sections, stacked as a page's loadView stacks its
+            page = [[NSStackView alloc] initWithFrame:NSZeroRect];
+            page.detachesHiddenViews = YES;
+            page.translatesAutoresizingMaskIntoConstraints = NO;
+            for (NSView *section in ownSections[key]) {
+                if (page.arrangedSubviews.count) [page addArrangedSubview:settingsRule()];
+                [page addArrangedSubview:section];
+            }
+            page.orientation = NSUserInterfaceLayoutOrientationVertical;
+            page.alignment = NSLayoutAttributeLeading;
+            page.spacing = 18;
+            page.identifier = [@"settings.page." stringByAppendingString:key];
+            for (NSView *section in page.arrangedSubviews)
+                [section.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
+            page.hidden = YES;
         }
-        page.orientation = NSUserInterfaceLayoutOrientationVertical;
-        page.alignment = NSLayoutAttributeLeading;
-        page.spacing = 18;
-        page.identifier = [@"settings.page." stringByAppendingString:key];
-        for (NSView *section in page.arrangedSubviews)
-            [section.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
-        page.hidden = YES;
         _categoryPages[key] = page;
         [pagesInOrder addObject:page];
     }
@@ -575,9 +333,9 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     });
     [self refresh];
     // The main button of each reference-data group sits in its heading, beside the status pill.
-    [self putInHeader:_countryUpdate ofGroup:@"settings.country"];
-    [self putInHeader:_potaUpdate ofGroup:@"settings.pota"];
-    [self putInHeader:_iotaUpdate ofGroup:@"settings.iota"];
+    [self.qsoData putInHeader:self.qsoData.countryUpdate ofGroup:@"settings.country"];
+    [self.pota putInHeader:self.pota.potaUpdate ofGroup:@"settings.pota"];
+    [self.qsoData putInHeader:self.qsoData.iotaUpdate ofGroup:@"settings.iota"];
     [self selectCategory:@"station"];
     return self;
 }
@@ -593,12 +351,54 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
         if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).stringValue.length == 0) _groupSummaries[ident] = (NSTextField *)v;
 }
 
+// A page of the page table made, and its view with it: its sections built, its groups registered.
+- (void)makePage:(NSString *)key {
+    for (const settingspage::Entry &e : settingspage::all())
+        if ([e.key isEqualToString:key] && e.page) {
+            ADIFSettingsPage *page = [[e.page alloc] initWithSettings:self];
+            _pages[key] = page;
+            (void)page.view;
+        }
+}
+
+// A group by its identifier: one of Settings' own sections', else the one a page registered.
+- (NSStackView *)groupNamed:(NSString *)ident {
+    NSStackView *group = _groups[ident];
+    for (NSString *key in _pages)
+        if (!group) group = [_pages[key] groupNamed:ident];
+    return group;
+}
+
+- (ADIFEditorPage *)editor {
+    return (ADIFEditorPage *)_pages[@"editor"];
+}
+
+- (ADIFPreferencesPage *)preferences {
+    return (ADIFPreferencesPage *)_pages[@"application"];
+}
+
+- (ADIFQsoDataPage *)qsoData {
+    return (ADIFQsoDataPage *)_pages[@"data"];
+}
+
+- (ADIFPotaPage *)pota {
+    return (ADIFPotaPage *)_pages[@"pota"];
+}
+
+- (ADIFMapPage *)map {
+    return (ADIFMapPage *)_pages[@"map"];
+}
+
+- (ADIFSyncPage *)sync {
+    return (ADIFSyncPage *)_pages[@"sync"];
+}
+
 - (void)selectCategory:(NSString *)key {
     NSUInteger index = [_categoryKeys indexOfObject:key];
     if (index == NSNotFound) return;
     // POTA Parks belongs to both Data and POTA: its one card goes to the page shown (Data's last, POTA's first).
     if ([key isEqualToString:@"data"] || [key isEqualToString:@"pota"]) {
-        NSView *parks = _groups[@"settings.pota"];
+        NSView *parks = [self groupNamed:@"settings.pota"];
         NSStackView *page = _categoryPages[key];
         if (parks && page && parks.superview != page) {
             if ([parks.superview isKindOfClass:NSStackView.class]) [(NSStackView *)parks.superview removeArrangedSubview:parks];
@@ -722,7 +522,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     NSString *category = [self categoryForGroup:ident];
     if (category) [self selectCategory:category];
     [_view layoutSubtreeIfNeeded];
-    NSView *group = _groups[ident];
+    NSView *group = [self groupNamed:ident];
     if (group) {
         [_settingsScroll layoutSubtreeIfNeeded];
         [group scrollRectToVisible:group.bounds];
@@ -746,16 +546,6 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     if ([pill isKindOfClass:ADIFStatusPill.class]) pill.positive = positive;
 }
 
-// A group's main button goes in its heading, beside its status pill, as a row's action does in System Settings.
-- (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident {
-    NSStackView *body = _groupBodies[ident];
-    NSView *holder = button.superview;  // the row sectionStack put it in, if it is a push button's
-    if ([holder isKindOfClass:ADIFWrapRow.class] && holder.superview == body) [holder removeFromSuperview];
-    [button removeFromSuperview];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    [_groupHeaders[ident] addView:button inGravity:NSStackViewGravityTrailing];
-}
-
 // What each group's heading says is set in it, at a glance.
 - (void)summarize {
     if (!_groups) return;
@@ -773,18 +563,8 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     ADIFSettingsNavButton *stationNav = (ADIFSettingsNavButton *)_categoryButtons[@"station"];
     stationNav.subtitle = stationText;
     [stationNav setNeedsDisplay:YES];
-    NSArray<NSSwitch *> *editing = _checkOnOpen ? [_editorBoxes arrayByAddingObject:_checkOnOpen] : _editorBoxes;
-    NSInteger on = 0;
-    for (NSSwitch *b in editing) on += b.state == NSControlStateValueOn;
-    say(@"settings.editor", [_adifVersion.selectedItem.representedObject isEqual:@"file"]
-                                ? TF(@"{on} of {all} on \u00B7 each log's ADIF_VER", @{@"on" : @(on), @"all" : @(editing.count)})
-                                : TF(@"{on} of {all} on \u00B7 ADIF {version}", @{@"on" : @(on), @"all" : @(editing.count),
-                                                                               @"version" : @(adif::specVersion())}));
-    [self markGroup:@"settings.editor" positive:on > 0];
-    say(@"settings.language", _language.titleOfSelectedItem);
-    NSInteger regions = (NSInteger)_detailRegionCards.arrangedSubviews.count - 1;  // less the line that says none
-    say(@"settings.mapdetail", regions ? TP(@"{n} region", @"{n} regions", regions) : T(@"none downloaded"));
-    [self markGroup:@"settings.mapdetail" positive:regions > 0];
+    // The pages that are view controllers say their own groups', in the order the pages are built (the ones built so far).
+    for (NSString *key in @[ @"editor", @"application", @"data", @"pota", @"map" ]) [_pages[key] summarizeGroups];
     NSMutableArray *sources = [NSMutableArray array];
     {
         spotfeeds::Config sc = spotfeeds::config();
@@ -805,14 +585,9 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
         const std::vector<adif::apps::Instance> &apps = applications::instances();
         size_t appsOn = (size_t)std::count_if(apps.begin(), apps.end(), [](const adif::apps::Instance &i) { return i.on; });
         say(@"settings.applications", apps.empty() ? T(@"none added") : TP(@"{n} application", @"{n} applications", (long long)apps.size()));
-        NSUInteger books = _dbBookCards.count;
-        say(@"settings.database", books ? TP(@"{n} logbook", @"{n} logbooks", (long long)books) : T(@"none yet"));
-        std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
-        size_t pipesOn = (size_t)std::count_if(pipes.begin(), pipes.end(), [](const adif::sync::Pipeline &p) { return p.on; });
-        say(@"settings.sync", pipes.empty() ? T(@"none yet") : TP(@"{n} pipeline", @"{n} pipelines", (long long)pipes.size()));
-        [self markGroup:@"settings.sync" positive:pipesOn > 0 && capture::running()];
         [self markGroup:@"settings.applications" positive:appsOn > 0];
     }
+    for (NSString *key in @[ @"sync", @"database" ]) [_pages[key] summarizeGroups];
     // The accounts: how many are set up; each card's pills follow its store and the order.
     std::vector<ai::Account> accounts = integrations::listed(Scope::Account);
     BOOL anyOn = NO;
@@ -825,26 +600,6 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     NSUInteger profiles = _profileCards.count;
     say(@"settings.profiles", profiles ? TP(@"{n} profile", @"{n} profiles", (long long)profiles) : T(@"none set up"));
     [self markGroup:@"settings.profiles" positive:profiles > 0];
-    // Each reference set's heading: Downloading while its download runs, else Installed once it is here.
-    auto reference = ^(NSString *ident, BOOL busy, BOOL have) {
-        say(ident, busy ? T(@"Downloading") : have ? T(@"Installed") : T(@"Not installed"));
-        [self markGroup:ident positive:have && !busy];
-    };
-    BOOL lotwHave = ADIFLotwUsersOn();
-    reference(@"settings.lotwusers", _lotwBusy, lotwHave);
-    _lotwUpdate.title = T(lotwHave ? @"Update" : @"Download");
-    BOOL outlinesShown = parkoutlines::shown();
-    say(@"settings.outlines", outlinesShown ? T(@"On") : T(@"Off"));
-    [self markGroup:@"settings.outlines" positive:outlinesShown && !parkoutlines::all().empty()];
-    BOOL installed = !ADIFCountries().empty();
-    reference(@"settings.country", _countryBusy, installed);
-    _countryUpdate.title = T(installed ? @"Update" : @"Download");  // Update once the data is here
-    BOOL potaDownloaded = ADIFPotaParks().size() > 0;
-    reference(@"settings.pota", _potaBusy, potaDownloaded);
-    _potaUpdate.title = T(potaDownloaded ? @"Update" : @"Download");
-    BOOL iotaDownloaded = !ADIFIotaGroups().empty();
-    reference(@"settings.iota", _iotaBusy, iotaDownloaded);
-    _iotaUpdate.title = T(iotaDownloaded ? @"Update" : @"Download");
 }
 
 - (void)refresh {
@@ -859,7 +614,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     [self refresh];
     if (source == -3) {  // country data
         [self openGroup:@"settings.country"];
-        [self focusSetting:_countryUpdate];
+        [self focusSetting:self.qsoData.countryUpdate];
         return;
     }
     if (source == -4) {  // spots
@@ -874,9 +629,9 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     }
     if (source == -6) {  // Sync
         [self openGroup:@"settings.sync"];
-        [self rebuildSyncCards];
-        [self fillSyncStatus];
-        [self focusSetting:_syncView];
+        [self.sync rebuildSyncCards];
+        [self.sync fillSyncStatus];
+        [self focusSetting:self.sync.syncView];
         return;
     }
     const Integration *in = source >= 0 ? integrations::forLegacySource((int)source) : nullptr;
@@ -907,6 +662,26 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     [_view.window makeFirstResponder:view];
     [_settingsScroll layoutSubtreeIfNeeded];
     [view scrollRectToVisible:view.bounds];
+}
+
+- (void)setLanguage:(NSString *)code {
+    [self.preferences setLanguage:code];
+}
+
+- (void)setOffline:(BOOL)on {
+    [self.preferences setOffline:on];
+}
+
+- (void)setRecordPanel:(BOOL)on {
+    [self.editor setRecordPanel:on];
+}
+
+- (void)setAdifVersion:(NSString *)version {
+    [self.editor setAdifVersion:version];
+}
+
+- (void)refreshAdifVersions {
+    [self.editor refreshAdifVersions];
 }
 
 @end

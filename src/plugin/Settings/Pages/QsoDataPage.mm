@@ -1,12 +1,29 @@
 // Settings' QSO Data page: country data, LoTW users and IOTA groups (POTA parks show here too: PotaPage.mm).
+#import "Settings/Pages/QsoDataPage.h"
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 
+#import "Services/Country.h"
+#import "Services/IotaGroups.h"
+#import "Services/LotwUsers.h"
+
 using namespace settingsinternal;
 
-@implementation ADIFSettingsPanel (QsoDataPage)
+@implementation ADIFQsoDataPage {
+    NSTextField *_countryStatus;
+    NSButton *_countryUpdate, *_lotwUpdate;
+    NSTextField *_lotwStatus, *_iotaStatus;
+    NSButton *_iotaUpdate;
+    BOOL _countryBusy, _lotwBusy, _iotaBusy;  // a download started here, until its result comes back
+}
+
+- (NSArray<NSView *> *)sections {
+    NSArray<NSStackView *> *groups = @[ [self countrySection], [self lotwSection], [self iotaSection] ];
+    for (NSStackView *group in groups) [self registerGroup:group];
+    return groups;
+}
 
 - (NSStackView *)countrySection {
     NSView *help = explained(@"Works out a call's DXCC entity, CQ and ITU zones and continent from its prefix, offline, for Enrich and New QSO.",
@@ -34,7 +51,7 @@ using namespace settingsinternal;
     _lotwUpdate.enabled = NO;
     _lotwStatus.stringValue = T(@"Downloading ARRL's LoTW user list...");
     [self summarize];
-    if (self.onLotwUsersUpdate) self.onLotwUsersUpdate();
+    if (self.settings.onLotwUsersUpdate) self.settings.onLotwUsersUpdate();
 }
 
 - (void)setLotwUsersStatus:(NSString *)text ok:(BOOL)ok {
@@ -61,7 +78,7 @@ using namespace settingsinternal;
     _iotaStatus.stringValue = T(@"Downloading IOTA's group list...");
     _iotaStatus.textColor = theme::faint();
     [self summarize];
-    if (self.onIotaUpdate) self.onIotaUpdate();
+    if (self.settings.onIotaUpdate) self.settings.onIotaUpdate();
 }
 
 - (void)setIotaStatus:(NSString *)text ok:(BOOL)ok {
@@ -78,7 +95,7 @@ using namespace settingsinternal;
     _countryStatus.stringValue = T(@"Downloading the newest country file...");
     _countryStatus.textColor = theme::faint();
     [self summarize];
-    if (self.onCountryUpdate) self.onCountryUpdate();
+    if (self.settings.onCountryUpdate) self.settings.onCountryUpdate();
 }
 
 - (void)setCountryStatus:(NSString *)text ok:(BOOL)ok {
@@ -87,6 +104,25 @@ using namespace settingsinternal;
     _countryStatus.stringValue = T(text);
     _countryStatus.textColor = ok ? theme::faint() : theme::error();
     [self summarize];
+}
+
+// What its groups' headings say (Settings' summarize).
+- (void)summarizeGroups {
+    auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
+    // Each reference set's heading: Downloading while its download runs, else Installed once it is here.
+    auto reference = ^(NSString *ident, BOOL busy, BOOL have) {
+        say(ident, busy ? T(@"Downloading") : have ? T(@"Installed") : T(@"Not installed"));
+        [self markGroup:ident positive:have && !busy];
+    };
+    BOOL lotwHave = ADIFLotwUsersOn();
+    reference(@"settings.lotwusers", _lotwBusy, lotwHave);
+    _lotwUpdate.title = T(lotwHave ? @"Update" : @"Download");
+    BOOL installed = !ADIFCountries().empty();
+    reference(@"settings.country", _countryBusy, installed);
+    _countryUpdate.title = T(installed ? @"Update" : @"Download");  // Update once the data is here
+    BOOL iotaDownloaded = !ADIFIotaGroups().empty();
+    reference(@"settings.iota", _iotaBusy, iotaDownloaded);
+    _iotaUpdate.title = T(iotaDownloaded ? @"Update" : @"Download");
 }
 
 @end

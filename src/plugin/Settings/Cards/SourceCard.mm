@@ -27,8 +27,7 @@ using namespace settingsinternal;
                       pills:(NSArray<ADIFCapabilityPill *> *)pills
                       about:(NSString *)about
                     details:(NSString *)details
-                       body:(NSArray<NSView *> *)bodyViews
-                      owner:(ADIFSettingsPanel *)owner {
+                       body:(NSArray<NSView *> *)bodyViews {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
     _key = [key copy];

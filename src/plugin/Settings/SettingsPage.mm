@@ -1,0 +1,340 @@
+// The base of Settings' pages (SettingsPage.h): its view and its groups, and what it passes on to Settings; and the rows,
+// sections and cards the pages are made of.
+#import "Settings/SettingsPage.h"
+#import "Settings/SettingsInternal.h"
+
+#import "UI/Theme.h"
+#import "UI/Cards.h"
+#import "UI/Controls.h"
+#import "UI/Pills.h"
+#import "UI/WrapRow.h"
+#import "Foundation/L10n.h"
+
+using namespace settingsinternal;
+
+namespace settingsinternal {
+
+// A settings group has a persistent heading and a flat body; a push button goes in a row of its own size.
+NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
+    NSMutableArray<NSView *> *parts = [NSMutableArray array];
+    for (NSView *v in views) {
+        // A push button sits in a row of its own size, not stretched across the card; checkboxes and popups fill it.
+        bool push = [v isKindOfClass:NSButton.class] && ![v isKindOfClass:ADIFWrappingCheckbox.class] && ![v isKindOfClass:NSPopUpButton.class];
+        [parts addObject:push ? [ADIFWrapRow rowWithViews:@[ v ]] : v];
+    }
+    NSStackView *body = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    body.detachesHiddenViews = YES;
+    body.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSView *part in parts) [body addArrangedSubview:part];
+    body.orientation = NSUserInterfaceLayoutOrientationVertical;
+    body.alignment = NSLayoutAttributeLeading;
+    body.spacing = 10;
+    for (NSView *v in parts) {
+        [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
+        [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];  // the panel's width rules
+    }
+    NSTextField *heading = [NSTextField labelWithString:T(title)];
+    heading.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightSemibold];
+    NSStackView *header = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    header.detachesHiddenViews = YES;
+    header.translatesAutoresizingMaskIntoConstraints = NO;
+    header.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    header.alignment = NSLayoutAttributeCenterY;
+    header.spacing = 7;
+    header.edgeInsets = NSEdgeInsetsMake(0, 0, 0, 4);  // keeps the status pill's trailing end inside the heading
+    if (symbol.length) {
+        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
+        icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
+        icon.contentTintColor = theme::faint();
+        [icon.widthAnchor constraintEqualToConstant:18].active = YES;
+        [header addView:icon inGravity:NSStackViewGravityLeading];
+    }
+    [heading setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    heading.lineBreakMode = NSLineBreakByTruncatingTail;
+    [header addView:heading inGravity:NSStackViewGravityLeading];
+    ADIFStatusPill *summary = [ADIFStatusPill pill];
+    summary.font = theme::small();
+    summary.textColor = theme::faint();
+    summary.hidden = YES;
+    summary.lineBreakMode = NSLineBreakByTruncatingTail;
+    [header addView:summary inGravity:NSStackViewGravityTrailing];
+    if (control) [header addView:control inGravity:NSStackViewGravityTrailing];  // a toggle, at the heading's trailing end
+
+    // A card's settings sit in a rounded card, inset from its edges; a flat section has none.
+    NSView *content = body;
+    if (card) {
+        ADIFSettingsCard *box = [[ADIFSettingsCard alloc] initWithFrame:NSZeroRect];
+        box.translatesAutoresizingMaskIntoConstraints = NO;
+        [box addSubview:body];
+        [NSLayoutConstraint activateConstraints:@[
+            [body.topAnchor constraintEqualToAnchor:box.topAnchor constant:12],
+            [body.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-12],
+            [body.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:14],
+            [body.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-14],
+        ]];
+        content = box;
+    }
+    NSStackView *group = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    group.translatesAutoresizingMaskIntoConstraints = NO;
+    [group addArrangedSubview:header];
+    [group addArrangedSubview:content];
+    group.detachesHiddenViews = YES;
+    group.orientation = NSUserInterfaceLayoutOrientationVertical;
+    group.alignment = NSLayoutAttributeLeading;
+    group.spacing = 8;
+    group.identifier = identifier;
+    [header.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
+    [content.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
+    return group;
+}
+
+// A flat section: a heading, then its settings.
+NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier) {
+    return sectionGroup(title, symbol, views, identifier, NO, nil);
+}
+
+// "Callsign:" in the language in use (French puts a space before the colon).
+NSString *colon(NSString *label) { return TF(@"{label}:", @{@"label" : label}); }
+
+// A field's name beside its control, as System Settings sets a row: the name leading, the control at the trailing
+// edge at a steady width.
+NSStackView *field(NSString *label, NSView *control) {
+    NSTextField *name = [NSTextField labelWithString:label];
+    NSView *spacer = [NSView new];
+    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [control.widthAnchor constraintEqualToConstant:260].active = YES;
+    NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, control ]];
+    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row.alignment = NSLayoutAttributeCenterY;
+    row.spacing = 12;
+    for (NSView *v in @[ name, control ]) [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return row;
+}
+
+// A setting's name at the leading edge and its switch at the trailing edge, as System Settings sets a toggle row.
+NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
+    NSTextField *name = [NSTextField wrappingLabelWithString:label];
+    NSView *spacer = [NSView new];
+    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, toggle ]];
+    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row.alignment = NSLayoutAttributeCenterY;
+    row.spacing = 12;
+    [name setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return row;
+}
+
+// A hairline between a page's sections.
+NSBox *settingsRule() {
+    NSBox *rule = [NSBox new];
+    rule.boxType = NSBoxSeparator;
+    rule.translatesAutoresizingMaskIntoConstraints = NO;
+    return rule;
+}
+
+// A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).
+NSView *explainedLabel(NSTextField *t, NSString *details) {
+    if (!details.length) return t;
+    NSStackView *row = [NSStackView stackViewWithViews:@[ t, [ADIFInfoButton infoWithDetails:details] ]];
+    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row.alignment = NSLayoutAttributeTop;
+    row.spacing = 8;
+    return row;
+}
+
+// A card's explanation: what its settings are for, and an i beside it for the details.
+NSView *explained(NSString *text, NSString *details) {
+    return explainedLabel(wrapping(text, NSFont.smallSystemFontSize, theme::faint()), details);
+}
+
+
+
+
+// A downloaded area as a card: its name and status pill (the pill at the heading's trailing edge), its summary, and a footnote
+// along the bottom with Remove at the lower right. A graphic, when given, sits at the leading edge, centred on the card's height.
+ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,
+                                  NSString *footnote, NSView *graphic, NSButton *remove) {
+    NSTextField *title = [NSTextField labelWithString:name];
+    title.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+    title.lineBreakMode = NSLineBreakByTruncatingTail;
+    ADIFStatusPill *pill = [ADIFStatusPill pill];
+    pill.stringValue = status;
+    [pill setPositive:positive];
+    NSStackView *heading = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    heading.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    heading.alignment = NSLayoutAttributeCenterY;
+    heading.spacing = 6;
+    heading.detachesHiddenViews = YES;
+    [heading addView:title inGravity:NSStackViewGravityLeading];
+    if (details.length) [heading addView:[ADIFInfoButton infoWithDetails:details] inGravity:NSStackViewGravityLeading];
+    [heading addView:pill inGravity:NSStackViewGravityTrailing];
+
+    NSTextField *text = [NSTextField wrappingLabelWithString:summary ?: @""];
+    text.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    text.textColor = theme::faint();
+    text.hidden = summary.length == 0;
+
+    NSTextField *foot = [NSTextField labelWithString:footnote ?: @""];
+    foot.font = [NSFont systemFontOfSize:10];
+    foot.textColor = NSColor.tertiaryLabelColor;
+    foot.lineBreakMode = NSLineBreakByTruncatingTail;
+    foot.hidden = footnote.length == 0;
+    NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    footer.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    footer.alignment = NSLayoutAttributeCenterY;
+    footer.spacing = 8;
+    footer.detachesHiddenViews = YES;
+    [footer addView:foot inGravity:NSStackViewGravityLeading];
+    if (remove) [footer addView:remove inGravity:NSStackViewGravityTrailing];
+    footer.hidden = footnote.length == 0 && !remove;
+
+    NSStackView *column = [NSStackView stackViewWithViews:@[ heading, text, footer ]];
+    column.orientation = NSUserInterfaceLayoutOrientationVertical;
+    column.alignment = NSLayoutAttributeLeading;
+    column.spacing = 6;
+    column.detachesHiddenViews = YES;
+    column.translatesAutoresizingMaskIntoConstraints = NO;
+
+    ADIFSettingsCard *card = [[ADIFSettingsCard alloc] initWithFrame:NSZeroRect];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:column];
+    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:@[
+        [column.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+        [column.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
+        [column.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14],
+    ]];
+    if (graphic) {
+        graphic.translatesAutoresizingMaskIntoConstraints = NO;
+        [card addSubview:graphic];
+        [constraints addObjectsFromArray:@[
+            [graphic.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
+            [graphic.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+            [graphic.widthAnchor constraintEqualToConstant:104],
+            [graphic.heightAnchor constraintEqualToConstant:80],
+            [column.leadingAnchor constraintEqualToAnchor:graphic.trailingAnchor constant:14],
+            [card.heightAnchor constraintGreaterThanOrEqualToConstant:104],
+        ]];
+    } else {
+        [constraints addObject:[column.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14]];
+    }
+    [NSLayoutConstraint activateConstraints:constraints];
+    for (NSView *v in @[ heading, text, footer ]) [v.widthAnchor constraintEqualToAnchor:column.widthAnchor].active = YES;
+    return card;
+}
+
+}  // namespace settingsinternal
+
+@implementation ADIFSettingsPage {
+    NSMutableDictionary<NSString *, NSStackView *> *_groups;
+    NSMutableDictionary<NSString *, NSStackView *> *_groupBodies, *_groupHeaders;
+    NSMutableDictionary<NSString *, NSTextField *> *_groupSummaries;
+}
+
+- (instancetype)initWithSettings:(ADIFSettingsPanel *)settings {
+    if (!(self = [super initWithNibName:nil bundle:nil])) return nil;
+    _settings = settings;
+    _groups = [NSMutableDictionary dictionary];
+    _groupBodies = [NSMutableDictionary dictionary];
+    _groupHeaders = [NSMutableDictionary dictionary];
+    _groupSummaries = [NSMutableDictionary dictionary];
+    return self;
+}
+
+// Its sections with a rule between them, hidden until the page is chosen; made here, with no nib.
+- (void)loadView {
+    NSStackView *page = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    page.detachesHiddenViews = YES;
+    page.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSView *section in [self sections]) {
+        if (page.arrangedSubviews.count) [page addArrangedSubview:settingsRule()];
+        [page addArrangedSubview:section];
+    }
+    page.orientation = NSUserInterfaceLayoutOrientationVertical;
+    page.alignment = NSLayoutAttributeLeading;
+    page.spacing = 18;
+    for (NSView *section in page.arrangedSubviews)
+        [section.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
+    page.hidden = YES;
+    self.view = page;
+}
+
+- (NSArray<NSView *> *)sections {
+    return @[];
+}
+
+- (void)registerGroup:(NSStackView *)group {
+    NSString *ident = group.identifier;
+    _groups[ident] = group;
+    _groupHeaders[ident] = group.arrangedSubviews.firstObject;
+    NSView *content = group.arrangedSubviews.count > 1 ? group.arrangedSubviews[1] : nil;  // a card's rows are inside it
+    _groupBodies[ident] = [content isKindOfClass:ADIFSettingsCard.class] ? (NSStackView *)content.subviews.firstObject : (NSStackView *)content;
+    NSStackView *header = _groupHeaders[ident];
+    for (NSView *v in header.arrangedSubviews)
+        if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).stringValue.length == 0) _groupSummaries[ident] = (NSTextField *)v;
+}
+
+- (NSStackView *)groupNamed:(NSString *)ident {
+    return _groups[ident];
+}
+
+// A group's summary, in its heading: hidden when there is nothing to say.
+- (void)say:(NSString *)text ofGroup:(NSString *)ident {
+    NSTextField *summary = self->_groupSummaries[ident];
+    summary.stringValue = text ?: @"";
+    summary.hidden = summary.stringValue.length == 0;
+}
+
+// A group's status pill: green when what it covers is set up or on.
+- (void)markGroup:(NSString *)ident positive:(BOOL)positive {
+    ADIFStatusPill *pill = (ADIFStatusPill *)self->_groupSummaries[ident];
+    if ([pill isKindOfClass:ADIFStatusPill.class]) pill.positive = positive;
+}
+
+// A group's main button goes in its heading, beside its status pill, as a row's action does in System Settings.
+- (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident {
+    NSStackView *body = _groupBodies[ident];
+    NSView *holder = button.superview;  // the row sectionStack put it in, if it is a push button's
+    if ([holder isKindOfClass:ADIFWrapRow.class] && holder.superview == body) [holder removeFromSuperview];
+    [button removeFromSuperview];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [_groupHeaders[ident] addView:button inGravity:NSStackViewGravityTrailing];
+}
+
+- (void)summarizeGroups {
+}
+
+- (void)revealMatch:(NSView *)match {
+}
+
+// Every switch in Settings: the mini size, in proportion to the cards' headings, so that a row's switch (Editor,
+// Preferences, Database) and a card's (accounts, applications, spot sources) are the same size. Its action is called
+// when it changes.
+- (NSSwitch *)toggleWithAction:(SEL)action {
+    NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
+    toggle.controlSize = NSControlSizeMini;
+    toggle.target = self;
+    toggle.action = action;
+    return toggle;
+}
+
+- (void)summarize {
+    [self.settings summarize];
+}
+
+- (void)selectCategory:(NSString *)key {
+    [self.settings selectCategory:key];
+}
+
+- (void)openGroup:(NSString *)ident {
+    [self.settings openGroup:ident];
+}
+
+- (void)showIntegration:(NSString *)integration {
+    [self.settings showIntegration:integration];
+}
+
+- (void)showProfile:(NSString *)name facts:(BOOL)facts {
+    [self.settings showProfile:name facts:facts];
+}
+
+@end
