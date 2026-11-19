@@ -27,13 +27,13 @@ windowing and UI code they build on. Their **Build** notes name today's files; t
   - **Today:** no such panel. The Interactive Map's Band conditions card (`fillBandConditions` in `src/plugin/Map.mm`) lists each band's stations spotted, stations heard within 1,500 km and best report, with no status.
   - **Build:** a registry entry in `panels::all()` (`src/plugin/Panels.mm`) with its own `adif::layout` id, and a view controller.
   - **Decide:** the rule that sets each status (for example, spot counts and reports in a recent window, space weather from `src/plugin/Solar.mm`, or both), and the time window it covers.
-  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels. Not designed yet. Proposes the context rail or a strip as its slots, and the same rows as the Map's Band conditions overlay, from one source.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels, Band Conditions. Proposes the status from stations heard within 1,500 km in the last 15 minutes (Good: five or more; Fair: one to four; Poor: spotted elsewhere, none near you), and the same rows as the Map's Band conditions overlay.
 - [ ] **Propagation panel.** A new operating panel that shows predicted LUF, MUF and VOACAP results for each HF band over a day, for a chosen path.
   - **Correction:** LUF and MUF belong to a path and a time, not to a band. The panel needs a path (for example, home to a chosen DXCC entity or grid square) and a UTC hour or a 24-hour view.
   - **Today:** no propagation prediction exists. Space weather (SFI, K, A, X-ray, NOAA scales) and the aurora are in `src/plugin/Solar.mm` and `src/plugin/MapPropagation.mm`. `docs/ADIF-Lint-online-services-API-integrations.md` (section 5) lists candidate sources.
   - **Constraint:** voacap.com's terms prohibit all automated access to its services unless agreed in advance, so VOACAP must run as a local engine. The site describes VOACAP as free software from NTIA/ITS. Check the licence of any engine or port before bundling it.
   - **Decide:** the engine (or an approved data source); the outputs to show (MUF, LUF, and per-band reliability or SNR, to be confirmed against the VOACAP manual); and whether it works in Offline Mode (a local engine would).
-  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels. Not designed yet. Proposes a strip or the flexible area as its slots.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, New panels, Propagation. Proposes a chart of bands by UTC hour for the path to the contact in hand, with the best bands now and the next change above it; marked as predicted.
 
 ### Map Settings
 
@@ -135,6 +135,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Build:** a mark with the count on each row the checker faults, its text when pointed at, and Problems only in the headings' menu; a Check view that includes the mark's column.
   - **Decide:** whether this takes the place of a separate Problems panel (docs/LAYOUT_STENCILS_PLAN.md, decision L6); whether a click on the mark opens Check Log at that record.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Marks on rows.
+  - **Decided 2026-11-18:** kept in the design. It takes the place of a separate Problems panel for log care.
 
 ### QSO Panel
 
@@ -194,6 +195,7 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - **Build:** a DX spots choice that reads the spots the Map already holds, with the list's columns (call, country, kHz, band, mode, spotter, age, Why it matters) and its order.
   - **Decide:** whether to build it. Without it, a layout that wants a ranked list of DX spots in a slot of its own (Chasing, Contest) has to use the Map's list.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Sources.
+  - **Decided 2026-11-18:** to be built. Until it is, the Chasing and Contest layouts use the Map's own list.
 
 ### QSO Details Panel
 
@@ -236,6 +238,12 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
   - **Build:** either make the displayed count match the label, or relabel the menu. Make each option's wording specific: "Suggestions at once" (Off, 1, 2 or 3), "New suggestions" (when they change), "Topics" and "Prompt Style" (the aids menu in `src/plugin/ADIFLint.mm`).
   - **Decide:** which fix to make, and the new wording for each option.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, You might. Proposes making the count match the label ("Suggestions at once: Off, 1, 2, 3"), and the header saying how many wait when the frame is too short to show them.
+- [ ] Make new suggestions new: a natural pause brings back the same ones, and dismissing them all leaves the panel silently empty.
+  - **Found:** by the owner, 2026-11-18, testing Operating Aids with VoiceOver: after dismissing the suggestions shown, typing a new call brought none, and the natural-pause timing seemed to do nothing. Not caused by the windowing spike's containment: the aids are worked out the same whether the panel shows, docked or not.
+  - **Today:** `aids::suggest` (`src/core/adif_aids.cpp`) picks from one list in a fixed order (style, mode, before or during a contact, what the notes cover, minus the dismissed), starting at `skip`, which `updateAids` (`src/plugin/Panels/Qso/AidsPanel.mm`) resets to 0 for each new call. So each natural pause (a new call, the lookup's answer, a QSO logged) chooses afresh but gets the same suggestions; only Skip moves along. Dismiss is for good (the `aidsDismissed` setting): Chasing has seven prompts during a contact, so seven Dismiss presses leave no suggestion for any call until Bring Back Dismissed Suggestions, and the panel doesn't say why it is empty. Each keystroke in CALL counts as a new call, though USER_GUIDE says suggestions "never change while you type" (the same suggestions come back, so it mostly doesn't show). Checked by calling `aids::suggest` directly: Chasing at Standard gives `phonetics` for W1AW, K1JT and N0AX alike (`dx-listen` after one Skip), and nothing after seven dismissals; Social gives `name-qth` and `report` for each call, and nothing after nine.
+  - **Build:** a natural pause moves on to the next suggestions (an offset kept across calls, which Skip also advances); when every suggestion for the style is dismissed, a line says so, with Bring Back Dismissed Suggestions; a call counts as new once it settles (the lookup's answer, or leaving the field), not at each keystroke, as USER_GUIDE says. Tests in `tests/adif_tests.cpp` for each.
+  - **Decide:** whether a dismissed suggestion stays dismissed for good (today) or only for this call or session; and whether the next suggestions follow the list's order or the QSO's progress.
+  - **Design:** goes with "Improve suggestions" above and docs/PANEL_PRESENTATIONS.md (Operating Aids, You might).
 - [ ] Add practical guidance for split operation and Fox and Hound, including how to tell when the other station may be doing so.
   - **Today:** no split or Fox and Hound topic. The topics are weather, getting started, interests, clubs, local area, QSL, work, stage of life, closing and good practice (`src/core/adif_aids.cpp`).
   - **Terms, checked 2026-11-09:** split operation means transmitting on one frequency and listening on another, so callers can hear the DX station (OnAllBands, "What is Split Operation in Ham Radio?"). Split also keeps distant stations out of a pile-up's noise (Wikipedia, "DXpedition"). On CW and RTTY, the DX station sends "UP" or "UP 2" after a contact, and the usual shift is 2–5 or 10 kHz; on phone, a DXpedition gives a listening range instead (transmit on 14.195 MHz, listen from 14.200 to 14.210 MHz) (OnAllBands). That is one source. A second OnAllBands article (K8MSH, 12 October 2026) describes a DX station announcing "listening up five" during a pile-up. Both are from one publisher, so confirm the convention against an independent source before writing text. The same article gives a practical cue for the guidance: a station you can hear may not hear you because it is listening on another frequency, or because of antenna or noise differences at its end.
@@ -276,6 +284,7 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Pane
   - **Today:** QSO Details, the Static Map and Operating Aids follow the QSO panel, which is not used when another program logs the contact.
   - **Decide:** on or off at first.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Sync Activity, Follow arrivals; Rules, 1.
+  - **Decided 2026-11-18:** kept in the design. On or off at first is still to decide.
 
 ### Clocks Panel
 
@@ -289,6 +298,35 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Pane
   - **Today:** a tile is a clock for UTC, local time or a chosen time zone. The contact's local time is a fact in QSO Details; the sun at your station is in the Map's Situation card; Operating Aids reminds you to identify every ten minutes.
   - **Decide:** which of the three to build.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Clocks, More kinds of tile.
+  - **Decided 2026-11-18:** all three are kept.
+
+### Operating Console Layouts
+
+Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and the decisions. They wait for the windowing spike's H8.
+
+- [ ] Stencils, slots and layouts in the layout model, and the 13 presets as eight layouts.
+  - **Today:** 13 presets as whole split trees, sized by shares (`src/core/adif_layout.cpp`); nine name their panels by position (gap G14).
+  - **Decided 2026-11-18:** three stencils (Two-column, Three-column, Compact) and eight ready-made layouts; the existing presets are replaced or updated.
+  - **Build:** phase S1 of the plan. Core only; nothing on screen changes.
+  - **Design:** docs/LAYOUT_STENCILS_PLAN.md, The model, The stencils, The eight layouts, In the code.
+- [ ] The console driven by a layout: rails that hold their width, opening, closing and dragging by slot.
+  - **Today:** a new panel goes to the end of the console's top row; a drag can split any frame; sizes are shares.
+  - **Decided 2026-11-18:** the entry rail 480 points and the context rail 380; free splitting behind a Free Arrangement switch, off by default.
+  - **Build:** phases S2 and S3 of the plan.
+  - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Snapping.
+- [ ] The console's own toolbar: the layout menu, a button for each panel, Flip Sides.
+  - **Today:** the console has a title bar only. The panel buttons are in the Interactive Map's toolbar, so a layout without the Map has none.
+  - **Decided 2026-11-18:** yes.
+  - **Constraint:** it is the windowing document's decision 7 (`NSToolbar`, three groups) for the console window; build them as one.
+  - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Window, frames and toolbar; Choosing and making layouts.
+- [ ] Choosing and making layouts: stencil pictures in the menu, Change Stencil, New Layout..., a Layout row in Start Activation.
+  - **Today:** Console Layout Options lists the presets by name; Save Layout As... keeps the console as it is; Start Activation always opens the activation layout.
+  - **Build:** phase S4 of the plan.
+  - **Decide:** whether the off-grid layout is chosen by itself when Offline Mode is on (the plan proposes yes).
+  - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Choosing and making layouts.
+- [ ] A layout can keep a panel in a window of its own, with the window's place.
+  - **Today:** `Arrangement::windows` is modelled and tested but never filled (gap G22); panels outside the console reopen centred.
+  - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Outside the console.
 
 
 ### Across Panels
@@ -309,6 +347,14 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Today:** `panels::Spec` (`src/plugin/Windowing/Panels.h`) has a least size only, below which a frame is not allowed to go. A panel in a short frame shows the top of its content.
   - **Build:** an ideal size beside the least one (the architecture's target `PanelSpec` lists both), the QSO form's height reported as its fields change, and each panel's own order of what it gives up.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Rules, 4 and 5; docs/LAYOUT_STENCILS_PLAN.md, What the stencils depend on.
+- [ ] Every panel has a stated empty state and a stated failing state. *(Added 2026-11-18.)*
+  - **Today:** each panel words its own, or shows nothing.
+  - **Build:** one line saying what the panel is waiting for, with one action; a failure names its source and the age of what still shows. No alerts.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Empty and failing states.
+- [ ] Check every presentation in Light, Night Mode and Increase Contrast, and in the five languages. *(Added 2026-11-18.)*
+  - **Today:** `lang_layout` checks the windows for clipped or overlapping text in five languages; appearance snapshots cover the dark appearance (docs/WINDOWING_ARCHITECTURE.md, gap G16).
+  - **Constraint:** Night Mode uses red shades only, so no verdict or mark may be told by hue alone.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Appearances and languages.
 
 ### Interactive Map Panel
 

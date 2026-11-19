@@ -380,6 +380,9 @@ static void collect(NSView *v, Class cls, NSMutableArray *out);
 
 static NSView *viewWithIdentifier(NSView *v, NSString *ident);
 
+static NSView *panelView(NSWindow *w);
+static bool panelShown(NSWindow *w);
+
 // The New QSO "Look up:" row (label and popup) and the line under it.
 static NSStackView *lookupRow(NSWindow *w) {
     NSMutableArray *stacks = [NSMutableArray array];
@@ -394,7 +397,7 @@ static NSStackView *lookupRow(NSWindow *w) {
 // A lookup's facts, "Name: fact" each, " | " between: QSO Details' (`qsodetails.facts`), or New QSO's
 // message (`qso.facts`).
 static std::string lookupInfo(NSWindow *w, NSString *grid = @"qso.facts") {
-    NSGridView *g = (NSGridView *)viewWithIdentifier(w.contentView, grid);
+    NSGridView *g = (NSGridView *)viewWithIdentifier(panelView(w), grid);
     if (!g) return "(no lookup facts)";
     std::string out;
     for (NSInteger r = 0; r < g.numberOfRows; ++r) {
@@ -430,7 +433,7 @@ static NSWindow *showPanel(NSString *panel, NSString *title) {
 static std::string detailsFacts() {
     auto details = []() -> NSWindow * {
         for (NSWindow *w in NSApp.windows)
-            if ([w.title isEqualToString:@"QSO Details"] && w.visible) return w;
+            if ([w.title isEqualToString:@"QSO Details"] && panelShown(w)) return w;
         return nil;
     };
     NSWindow *dw = details();
@@ -469,6 +472,28 @@ static NSWindow *windowIdentified(NSString *ident) {
     for (NSWindow *w in NSApp.windows)
         if ([w.identifier isEqualToString:ident]) return w;
     return nil;
+}
+
+// A panel's view controller while the console holds it under containment (windowing::containment(), PanelHost.h): a child of
+// the console window's, titled as its panel is. Its own window then has no content and says it is hidden (G2), so a check
+// asks the panel, not the window. None with containment off, or for a panel not contained.
+static NSViewController *containedController(NSWindow *w) {
+    for (NSViewController *vc in windowIdentified(@"console.window").contentViewController.childViewControllers)
+        if (w && [vc.title isEqualToString:w.title]) return vc;
+    return nil;
+}
+
+// A panel's view, asked of the panel: its view controller's while the console holds it under containment (behind a tab too),
+// else its window's content, which the console answers for while it is docked without containment.
+static NSView *panelView(NSWindow *w) {
+    NSViewController *vc = containedController(w);
+    return vc ? vc.view : w.contentView;
+}
+
+// Whether a panel shows, asked of the panel: in the console (its frame, or behind a tab) while the console holds it under
+// containment, else its window's answer, which the console gives while it is docked without containment.
+static bool panelShown(NSWindow *w) {
+    return containedController(w) ? windowIdentified(@"console.window").visible : w.visible;
 }
 
 // The popup offering `item` (a window can have several).
@@ -1023,8 +1048,8 @@ int main(int argc, char **argv) {
 
         // Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): the panels moved into controller
         // containment so far (windowing::containment(); docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks (the pilot), Sync
-        // Activity and Operating Aids, on their own and in the Operating Console. No other checks run. With ADIFLINT_CONTAINMENT=0
-        // as well, the same checks show today's answers.
+        // Activity, Operating Aids, the Static Map and QSO Details, on their own and in the Operating Console. No other checks run.
+        // With ADIFLINT_CONTAINMENT=0 as well, the same checks show today's answers.
         if (getenv("ADIFLINT_TEST_CONTAINMENT")) {
             H.doc = demoLog();
             H.path = std::string(tmp.UTF8String) + "/sample.adi";
@@ -1084,9 +1109,47 @@ int main(int argc, char **argv) {
                 return k;
             };
             auto dark = [](NSView *v) { return [v.effectiveAppearance.name isEqualToString:NSAppearanceNameDarkAqua]; };
+            auto language = [&](const char *code) {  // Nextpad++'s language changed (Settings, Preferences): ADIF Lint's follows
+                setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
+                [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+                pump(0.3);
+            };
+            struct Header {  // what a frame's header says: its menu's choice, or its tabs; its title; its close button's tooltip
+                std::string choice, tabs, title, close;
+                bool operator==(const Header &o) const { return choice == o.choice && tabs == o.tabs && title == o.title && close == o.close; }
+                std::string said() const { return "[" + (tabs.empty() ? choice : tabs) + "] \"" + title + "\" (" + close + ")"; }
+            };
+            auto header = [](NSView *frame) {
+                Header h;
+                for (NSView *head in frame.subviews) {
+                    if (![NSStringFromClass(head.class) isEqualToString:@"ADIFConsoleHeader"]) continue;
+                    for (NSView *v in head.subviews) {
+                        if ([v isKindOfClass:NSPopUpButton.class]) {
+                            if (![v.identifier isEqualToString:@"frame.actions"] && !v.hidden)
+                                h.choice = ((NSPopUpButton *)v).titleOfSelectedItem.UTF8String ?: "";
+                        } else if ([v isKindOfClass:NSSegmentedControl.class]) {
+                            NSSegmentedControl *t = (NSSegmentedControl *)v;
+                            for (NSInteger i = 0; !t.hidden && i < t.segmentCount; ++i)
+                                h.tabs += std::string(i ? "|" : "") + ([t labelForSegment:i].UTF8String ?: "");
+                        } else if ([v isKindOfClass:NSButton.class]) {
+                            if (((NSButton *)v).action == NSSelectorFromString(@"closePressed:")) h.close = v.toolTip.UTF8String ?: "";
+                        } else if ([v isKindOfClass:NSTextField.class])
+                            h.title = ((NSTextField *)v).stringValue.UTF8String ?: "";
+                    }
+                }
+                return h;
+            };
+            auto typeCall = [&](NSString *call) {  // a call typed in New QSO, which Start Logging's layout holds
+                NSTextField *field = qsoControl(qsoWindow(), @"CALL");
+                field.stringValue = call;
+                [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:field];
+                pump(0.4);
+                return field != nil;
+            };
 
             // Each panel moved into containment, the same checks: on its own, docked, its frame closed, the console closed, and in its
-            // frame from the layout; Night Mode docked and undocked; its own window's frame after it leaves the console.
+            // frame from the layout; Night Mode docked and undocked; its own window's frame after it leaves the console; retitled while
+            // docked when the language changes.
             struct Contained {
                 const char *name;                           // as the menus show it
                 NSString *menuItem;                         // its Panels menu item's identifier
@@ -1096,6 +1159,8 @@ int main(int argc, char **argv) {
                 NSSize least;                               // the least size its frame gives the view (the panel table's)
                 bool escapeCloses;                          // Escape in it presses its Close (a tool pane's): its frame closes
                 std::function<void(NSView *)> docked, hidden;  // its own checks while docked, and with its frame closed
+                const char *german;                         // its name in German (data/lang/de.json; English where it has none)
+                bool retitles;                              // its title follows the language (its own retitle): its frame's too
             };
             auto containedChecks = [&](const Contained &p) {
                 NSMenuItem *item = panelItem(p.menuItem);
@@ -1166,6 +1231,30 @@ int main(int argc, char **argv) {
                     CHECK(on == 1 && !own && isDark && filtersAbove(panel) == 0 && [panel.effectiveAppearance.name isEqualToString:was],
                           "Containment: Night Mode, %s docked: dark, tinted once, by the console (%d, %s); off, as it was (%d, %s)", p.name, on,
                           own ? "its own too" : "none of its own", filtersAbove(panel), panel.effectiveAppearance.name.UTF8String);
+                }
+                {  // Retitled while docked: the language changed (German), then back. The Panels menu follows. A panel whose title follows
+                   // the language (the Static Map, QSO Details) retitles its window and its frame at once, under containment through its
+                   // host, its view controller titled the same: the frame's title no longer has the English one, and its header is redone
+                   // in German (its close button's tooltip). The others set their titles once, so their windows keep them and nothing
+                   // retitles their frames. The frame's menu keeps the names it was made with either way (said, not checked).
+                    NSView *f = frameOf(panel);
+                    const Header was = header(f);
+                    NSString *ownWas = [cw.title copy];
+                    language("de");
+                    const Header de = header(f);
+                    const std::string menuDe = title();
+                    NSString *ownDe = [cw.title copy], *vcDe = [vc.title copy];
+                    language("en");
+                    const Header en = header(f);
+                    const std::string hideDe = std::string(p.german) + " ausblenden";
+                    bool retitled = p.retitles ? [ownDe isEqualToString:@(p.german)] && de.title.empty() && de.tabs.empty() &&
+                                                     de.close == "Diesen Rahmen schließen"
+                                               : [ownDe isEqualToString:ownWas] && de.title == was.title && de.tabs == was.tabs;
+                    CHECK(f && frameOf(panel) == f && menuDe == hideDe && retitled && (!vc || [vcDe isEqualToString:ownDe]) && en == was &&
+                              [cw.title isEqualToString:ownWas] && title() == hide,
+                          "Containment: %s docked, the language changed: the Panels menu's item (%s), its window (%s) and its frame %s %s; back: %s",
+                          p.name, menuDe.c_str(), ownDe.UTF8String, p.retitles ? "retitled" : "as they were (set once)", de.said().c_str(),
+                          en.said().c_str());
                 }
                 if (p.docked) p.docked(panel);
                 {  // A control in the docked panel (a field put there for the test) becomes the console's first responder; Escape typed in
@@ -1262,7 +1351,7 @@ int main(int argc, char **argv) {
             };
             containedChecks({"Clocks", @"org.nextpad.adiflint.panels.clocks", [] { return windowIdentified(@"clocks.window"); },
                              [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"clocks.shelf").superview; }, NSViewController.class, {220, 100},
-                             false, nullptr, nullptr});
+                             false, nullptr, nullptr, "Uhren", false});
             NSWindow *cw = windowIdentified(@"clocks.window");
             NSView *shelf = cw ? viewWithIdentifier(cw.contentView, @"clocks.shelf") : nil;
 
@@ -1334,11 +1423,54 @@ int main(int argc, char **argv) {
                                       sync = refreshed(panel, @"activity.sync", @"ADIFSyncChangedNotification");
                                  CHECK(!apps && !sync, "Containment: Sync Activity with its frame closed: not refreshed (%s, %s)",
                                        apps ? "refreshed" : "not", sync ? "refreshed" : "not");
-                             }});
+                             },
+                             "Sync Activity", false});
             // Operating Aids (wave 1): its content its scroll view, in a plain view controller.
             containedChecks({"Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
                              [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
-                             {300, 160}, false, nullptr, nullptr});
+                             {300, 160}, false, nullptr, nullptr, "Betriebshilfen", false});
+            // The Static Map (wave 2): its view kept by its module, in a plain view controller. Docked, it is drawn again when New QSO's
+            // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so
+            // only drawing puts one back.
+            containedChecks({"Static Map", @"org.nextpad.adiflint.panels.contactmap", [] { return windowTitled(@"Static Map"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"contactmap.spotinfo").superview; }, NSViewController.class,
+                             {240, 200}, false,
+                             [&](NSView *panel) {
+                                 bool typed = typeCall(@"JA1XYZ");
+                                 [panel.window displayIfNeeded];
+                                 NSString *first = [panel.toolTip copy] ?: @"";
+                                 panel.toolTip = @"(stale)";
+                                 typeCall(@"DL1ABC");
+                                 [panel.window displayIfNeeded];
+                                 NSString *now = panel.toolTip ?: @"";
+                                 CHECK(typed && [first hasPrefix:@"Approximate home location: "] && [now hasPrefix:@"Approximate home location: "] &&
+                                           ![now isEqualToString:first],
+                                       "Containment: the Static Map docked: drawn again when New QSO's contact changes (%s, then %s)",
+                                       first.UTF8String, now.UTF8String);
+                                 typeCall(@"");
+                             },
+                             nullptr, "Statische Karte", true});
+            // QSO Details (wave 2): its view kept by its module, in a plain view controller. Worked out only while it shows
+            // (newqso::updateQsoDetails asks qsodetails::shown()), docked too, as on its own; not while its frame is closed.
+            auto detailsCall = [](NSView *panel) {  // the call QSO Details was last worked out for
+                return std::string(((NSTextField *)viewWithIdentifier(panel, @"qsodetails.call")).stringValue.UTF8String ?: "");
+            };
+            containedChecks({"QSO Details", @"org.nextpad.adiflint.panels.qsodetails", [] { return windowTitled(@"QSO Details"); },
+                             [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"qsodetails.stack").superview; }, NSViewController.class,
+                             {320, 200}, false,
+                             [&](NSView *panel) {
+                                 bool typed = typeCall(@"W9DOC");
+                                 CHECK(typed && detailsCall(panel) == "W9DOC",
+                                       "Containment: QSO Details docked: worked out for the call typed in New QSO (%s)", detailsCall(panel).c_str());
+                             },
+                             [&](NSView *panel) {
+                                 typeCall(@"W9HID");
+                                 CHECK(detailsCall(panel) == "W9DOC", "Containment: QSO Details with its frame closed: not worked out (%s, for W9HID)",
+                                       detailsCall(panel).c_str());
+                                 typeCall(@"");  // not worked out either: it opens again for no call, as it first showed (its window sized for that)
+                             },
+                             "QSO-Details", true});
+            typeCall(@"");
 
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
@@ -5457,7 +5589,7 @@ int main(int argc, char **argv) {
             if (NSWindow *console = windowTitled(@"Operating Console")) {  // QSO Details: who it is, and why it's worth having
                 NSView *details = nil;
                 for (NSWindow *w in NSApp.windows)
-                    if ([w.title isEqualToString:@"QSO Details"]) details = w.contentView;
+                    if ([w.title isEqualToString:@"QSO Details"]) details = panelView(w);
                 NSTextField *call = details ? (NSTextField *)viewWithIdentifier(details, @"qsodetails.call") : nil;
                 NSView *fresh = details ? viewWithIdentifier(details, @"qsodetails.why.2") : nil;  // adif::InterestKind::NewForActivation
                 CHECK([call.stringValue isEqualToString:@"K1PRK"] && fresh, "QSO Details: the call, and new for this activation (%s)", call.stringValue.UTF8String);
@@ -9481,7 +9613,7 @@ int main(int argc, char **argv) {
                         };
                         auto frameShowing = [&](NSWindow *w) -> NSView * {  // the frame whose front panel is that window's
                             for (NSView *f : framesOf())
-                                if ([w.contentView isDescendantOf:f]) return f;
+                                if ([panelView(w) isDescendantOf:f]) return f;
                             return nil;
                         };
                         auto ini = [&]() {
@@ -9590,8 +9722,8 @@ int main(int argc, char **argv) {
                             };
                             auto detailsCall = [&]() -> NSString * {
                                 for (NSWindow *w in NSApp.windows)
-                                    if ([w.title isEqualToString:@"QSO Details"] && w.visible)
-                                        return ((NSTextField *)viewWithIdentifier(w.contentView, @"qsodetails.call")).stringValue ?: @"";
+                                    if ([w.title isEqualToString:@"QSO Details"] && panelShown(w))
+                                        return ((NSTextField *)viewWithIdentifier(panelView(w), @"qsodetails.call")).stringValue ?: @"";
                                 return @"(closed)";
                             };
                             NSWindow *qdw = nil;
@@ -9897,7 +10029,7 @@ int main(int argc, char **argv) {
                             if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contestW = w;
                         NSWindow *qwC = qsoWindow();
                         CHECK(host.visible && [mapw valueForKey:@"dockHost"] == host && [tw valueForKey:@"dockHost"] == host && [qwC valueForKey:@"dockHost"] == host &&
-                                  !windowTitled(@"QSO Details").visible && contestW,
+                                  !panelShown(windowTitled(@"QSO Details")) && contestW,
                               "Start Contest: the console in the Contest layout (New QSO, the log, the Map), and the Contest window");
                         [contestW performClose:nil];
                         [host performClose:nil];
@@ -11044,7 +11176,8 @@ int main(int argc, char **argv) {
                     pump(0.3);
                 }
                 {  // Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout; the recommended again
-                    auto dockedIn = [&](NSWindow *w) -> NSWindow * {
+                    auto dockedIn = [&](NSWindow *w) -> NSWindow * {  // contained, its view controller's parent's window (G2: no dockHost)
+                        if (NSViewController *vc = containedController(w)) return vc.parentViewController.view.window;
                         return w && [w respondsToSelector:NSSelectorFromString(@"dockHost")] ? [w valueForKey:@"dockHost"] : nil;
                     };
                     auto infoPanels = [&]() -> std::string {
@@ -11406,7 +11539,7 @@ int main(int argc, char **argv) {
                     auto frameOf = [&](NSWindow *w) -> NSView * {
                         NSView *found = nil;
                         std::function<void(NSView *)> seek = [&](NSView *v) {
-                            if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"] && [w.contentView isDescendantOf:v]) found = v;
+                            if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"] && [panelView(w) isDescendantOf:v]) found = v;
                             for (NSView *k in v.subviews) seek(k);
                         };
                         seek(console.contentView);

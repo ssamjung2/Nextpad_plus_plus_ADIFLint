@@ -21,8 +21,7 @@ Each panel's section ends with the backlog items it designs and the answer it pr
 until the owner records a decision in the backlog.
 
 Close-ups of the states described here are on the canvas **ADIF Lint Layout Stencils** (a private
-claude.ai artifact), under "Panel presentations, part 1". They predate this revision: they do not yet
-show the program presets, the Reference block or the worked layers.
+claude.ai artifact), under "Panel presentations", parts 1 to 3.
 
 How this was checked: USER_GUIDE.md, BACKLOG.md (as of 2026-11-18) and the screenshots in
 `docs/images` were read, with `src/plugin/Panels/Qso/QsoPanel.mm`,
@@ -381,7 +380,7 @@ block.
 To decide, beyond the backlog: whether the contest block shows QSOs per band (the Contest window
 lists them today).
 
-## What this changes in the stencil plan
+## What part 1 changes in the frames' sizes
 
 | Frame, at 1470 × 900 | Stencil plan | With these presentations |
 |---|---|---|
@@ -481,7 +480,7 @@ header); then columns from the right as it gets narrower. Never the heading or t
 | Format options | Format | Banding, grid lines, text size. Editing stays as it is: no single-click editing |
 | The Log Table as a full display within Nextpad++ | Not designed here | The Full presentation is what would dock; the sidebar would be the QSO panel |
 | *New:* Mark the row just logged, and bring your earlier QSOs with the call in hand to the top | Marks on rows | — |
-| *New:* Mark rows with problems, and offer Problems only | Marks on rows | To decide: whether this replaces the idea of a separate Problems panel |
+| *New:* Mark rows with problems, and offer Problems only | Marks on rows | **Decided 2026-11-18:** kept. It takes the place of a separate Problems panel |
 
 ## Activations & Spots
 
@@ -539,7 +538,7 @@ strip; then columns by width.
 | Hide the filter, dropdowns, heading and buttons | Rows only | "Description heading" taken as the status line. The source stays reachable from the header's summary; Use in New QSO by double-click and Return |
 | A frequency and band display with markers | The band display | The band of the radio, else the filter's; the marks by Worked; a click chooses the row |
 | A marker for the tuned frequency | The band display | Hidden when no radio is connected or the reading is stale; shown in the band display only |
-| *New:* DX spots as a source, ranked as the Map's list | Sources | To decide: whether to build it. Chasing and Contest layouts use the Map's own list until it exists |
+| *New:* DX spots as a source, ranked as the Map's list | Sources | **Decided 2026-11-18:** kept. Chasing and Contest layouts use the Map's own list until it exists |
 
 ## Sync Activity
 
@@ -578,7 +577,7 @@ A new section, Sync Activity Panel, was added to BACKLOG.md for these.
 | Move the QSL sync status to the Sync panel (Interactive Map Panel) | Part 2 above | The Map's header drops the button; Sync Activity shows it, with the link to Uploads & Confirmations |
 | *New:* Fold the set-up rows to one line while listening | Part 5 | — |
 | *New:* The result as a mark and a word; fewer columns in a narrow frame | Parts 3, and Columns by width | — |
-| *New:* Follow arrivals | Follow arrivals | To decide: on or off at first |
+| *New:* Follow arrivals | Follow arrivals | **Decided 2026-11-18:** kept. To decide: on or off at first |
 
 ## Clocks
 
@@ -601,7 +600,7 @@ frame too short for its rows the lower rows are out of sight.
 
 Seconds stay as long as there is a tile: digital modes are worked to the second.
 
-**More kinds of tile** (each a proposal):
+**More kinds of tile** (decided 2026-11-18: all three):
 
 - **Their time**: the local time of the contact in hand, named with the call. QSO Details has the
   fact; here it is beside your own clocks.
@@ -617,7 +616,7 @@ A new section, Clocks Panel, was added to BACKLOG.md for these.
 | Item | Designed as | Proposed answer to its Decide |
 |---|---|---|
 | *New:* Fit the clocks to one row in a short frame | Fit one row | — |
-| *New:* Tiles for the contact's time, the sun at your station, and a QSO timer | More kinds of tile | To decide: which of the three to build |
+| *New:* Tiles for the contact's time, the sun at your station, and a QSO timer | More kinds of tile | **Decided 2026-11-18:** all three kept |
 
 ## Interactive Map
 
@@ -726,21 +725,102 @@ or its menu, and give way in that order as the frame narrows.
 
 ## New panels
 
-Band Conditions and Propagation (BACKLOG.md, New Panels) are not designed here. Two notes for when
-they are:
+Band Conditions and Propagation are items in BACKLOG.md (New Panels). They are designed here so that
+they arrive fitting the slots and the rules; the data and the engine are still theirs to decide.
 
-- **Slots.** Band Conditions is a short table: the context rail, or a strip. Propagation is a chart
-  over a day: a strip, or the flexible area.
-- **One source, two presentations.** The Band conditions overlay on the map and the Band Conditions
-  panel should show the same rows from the same data, as QSO Details now does for the Selected card.
+One of them is observed and one is predicted, and each says which in its header. The Band conditions
+overlay on the Map and the Band Conditions panel show the same rows from one source.
 
-## What part 2 changes in the stencil plan
+### Band Conditions
 
-| In the plan | Now |
+Slots: the context rail (380 × about 310); a strip (the bands across, about 120 high); an overlay on
+the Map.
+
+**Today:** the Map's Band conditions card lists, for each band, stations spotted, those heard within
+1,500 km of you, and the best report. It has no status word.
+
+| # | Part | Gives up |
+|---|---|---|
+| 1 | The best band now, in the largest type: "20m · Good · 7 heard near you, +18 dB" | Never; it is also the frame header's state |
+| 2 | A row for each band, 160 m to 10 m (6 m when it has spots): the status as a mark and a word (▲ Good, ● Fair, ▼ Poor, — no reports); heard near you; best report; spotted anywhere. The band in the form is outlined | Columns from the right, then bands with no reports |
+| 3 | Space weather: solar flux, K and A, with their age | First |
+
+- **Status** (a proposal for the item's Decide): from stations heard within 1,500 km of you in the
+  last 15 minutes. Good: five or more. Fair: one to four. Poor: spotted elsewhere, none heard near
+  you. No reports: nothing spotted.
+- **Clicks:** a band's row filters the Map and the spots to that band; again for every band. It never
+  changes the band in the form.
+- **Observed**, and says so: "From spots, last 15 minutes".
+
+### Propagation
+
+Slots: a strip (the flexible area's width × about 240); the flexible area; the context rail, in its
+short form.
+
+**Today:** none. It needs a local prediction engine (BACKLOG.md: voacap.com's terms rule out
+automated access).
+
+| # | Part | Gives up |
+|---|---|---|
+| 1 | The path: from your station to the contact in hand, else to a place you choose. "To Germany · 7,086 km · 42°" | Never; it is the header's state |
+| 2 | The best bands now, and the next change: "Best now: 17m, 20m · 40m opens about 22:00" | Never |
+| 3 | The chart: a row for each band, a column for each UTC hour; each cell's shade and, when there is room, its figure, give the predicted reliability; the present hour is outlined; MUF and LUF are lines across it | To the present hour's column alone, as bars, in the context rail |
+| 4 | What it is: "Predicted", the model, the month and the solar figures used | Last |
+
+- **It follows the contact in hand** (rule 1), so typing a call or choosing a spot shows the path to
+  that station.
+- **Clicks:** an hour shows that hour's figures. Nothing changes the form.
+- Without the engine the panel is not offered.
+
+## Empty and failing states
+
+A panel with nothing to show says what it is waiting for and how to give it that, in one line with
+one action. A failure names its source and the age of whatever is still shown. Neither uses an alert.
+
+| Panel | Nothing yet | When something fails |
+|---|---|---|
+| QSO | No log open: "Open a log to start logging", with Open Log…. A log open: the empty form, the keyboard in CALL | The lookup: one line under the call ("QRZ.com is not answering; country data used"). A log that cannot be written: the foot says why and what repairs it, and Log QSO is unavailable |
+| QSO Details | "No contact in hand. Type a call, or choose a spot or a row." Under it, the log at a glance: today's QSOs and what was new | A lookup still asking: "asking QRZ.com…" on its line, the rest shown as it arrives. Look up off: the facts it has, marked "from country data" |
+| Static Map | Today's contacts with distance rings | No place for your station: "Set Your Station's grid", with the link |
+| Operating Aids | Before a contact: the calling scripts and Reference. No style chosen: "Choose an operating style for aids", with the four | — |
+| Log Table | An empty log: the heading and "No QSOs yet. The first one you log appears here." A filter with no match: "No rows match", with Clear | Not the document in front, read-only, or structurally broken: one line above the heading saying which and what repairs it; the rows still show |
+| Activations & Spots | "No spots on 20m CW now", with Widen the Filters | Offline Mode: "Offline Mode is on: no spots". A source not answering: the spots it last gave, with their age and the source's name |
+| Sync Activity | Not started: the set-up open and Start. Listening, nothing arrived: "Listening. Nothing has arrived yet." | A program needing attention, or a logbook stopped: the state turns to a warning and names it |
+| Interactive Map | No spots: the status bar says so, as now | A feed not answering: the status bar's dot and name, as now; overlays that depend on it say "no reports" |
+| A slot | Nothing drawn. With Show Empty Slots, or during a drag: an outline, its kind, and Add | — |
+
+## Appearances and languages
+
+Everything above is drawn dark. The design must hold in the others without change of layout.
+
+| Appearance | What changes |
 |---|---|
-| The Map's area in a console frame, 989 × 446 | About 989 × 516 with one row of bars |
-| The Map with a selected pane | No selected pane; QSO Details shows the selection |
-| DX chasing and Contest with Activations & Spots in the strip | The Map's own list until DX spots are a source in that panel |
-| Log care needs a Problems panel (decision L6) | Problems are marks in the Log Table's Check view |
-| Digital modes held back until Sync Activity folds its set-up | Designed here: folded set-up, and Follow arrivals to feed the context panels |
-| Sync Activity: 230 points of ports before the first row | About 200 points of option rows, headline and status |
+| Light | The same tokens (`theme::fine`, `warning`, `error`, `faint`, `styleAccent`); banners are pale fills with dark text, 4.5 : 1 or better |
+| Increase Contrast | Banners and marks gain a solid edge; no meaning rests on a tint |
+| Night Mode | Red shades only. A verdict is told by its symbol, its word and its fill (solid, outlined, dashed), never by hue. The entity's bands: confirmed filled, worked outlined, open plain |
+
+This is why rule 8 asks for a symbol and a word on every verdict, and why the marks on rows and on
+the band display differ in shape as well as colour.
+
+**Languages** (German, Spanish, French, Japanese, Korean):
+
+- A verdict banner wraps to a second line. It is never cut short.
+- A frame header's state is cut in the middle, with the whole of it in the tooltip.
+- The form's status line is cut at its end, with the whole of it in the tooltip; Log QSO keeps its
+  place at the trailing edge.
+- The form's labels are ADIF field names, which are not translated, so the label column is the same
+  width in every language. That is one reason to keep them.
+- `lang_layout` should run over each presentation, as it does over the windows today.
+
+## Outside the console
+
+A panel in a window of its own presents itself by its window's size, by the same rules as in a frame.
+A layout can keep a panel in its own window, with the window's place: the Interactive Map on a second
+display, say. The contact in hand is shared by every panel wherever it is.
+LAYOUT_STENCILS_PLAN.md (Outside the console) has the rest.
+
+## What this changes in the stencil plan
+
+LAYOUT_STENCILS_PLAN.md's third revision (2026-11-18) carries all of it: the shorter QSO form, one row
+of bars on the Map and no selected pane, the Map's own list for DX spots until they are a source in
+Activations & Spots, problems as marks in the Log Table, and Sync Activity's folded set-up.

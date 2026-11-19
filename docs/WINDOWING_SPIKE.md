@@ -74,7 +74,7 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Left for H8:** the other panels' move into containment, in waves (see Follow-ups), then the setting and the window overrides removed |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Wave 2, done 2026-11-19:** the Static Map and QSO Details. **Left for H8:** the other panels' move into containment, in waves (see Follow-ups), then the setting and the window overrides removed |
 | J | HIG conformance | G7 to G12, G24 | After H | |
 | K | Native adoption | G9 | After J | |
 | I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
@@ -97,7 +97,7 @@ integration, not only for faults.
 | The tool window split (F1), containment behind a flag (F3) | Begun on Fable 5.2, stopped (its credits ran out; those two agents never resumed) and done again by new Opus 5.5 agents in the same worktrees | Opus 5.5 |
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
-| Containment wave 1 (cw1) | Opus 5.5 | Opus 5.5 |
+| Containment waves 1 and 2 (cw1, cw2) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -587,6 +587,40 @@ integration, not only for faults.
   unopened-Map mode 90 of 90, `lang_layout` passing. After the merge the code is that worktree's, file for file (three docs
   others edited meanwhile aside).
 
+- **2026-11-18. The owner tried wave 1 by hand,** with VoiceOver, in the build of the working tree after the merge
+  (installed 23:30, `windowContainment=1`): Sync Activity and Operating Aids, docked. No crash report and nothing from the
+  plugin in the system log. One finding, not containment's: after dismissing the suggestions shown, a new call brought
+  none, and the natural-pause timing seemed to do nothing. Traced to how Operating Aids chooses suggestions (each natural
+  pause chooses the same ones again, and Dismiss is for good, so they run out with no word why), the same with
+  containment off; confirmed by calling `aids::suggest` directly, and logged in BACKLOG.md ("Make new suggestions new") for
+  after the spike.
+
+- **2026-11-19. Containment wave 2 integrated (cw2): the Static Map and QSO Details.** As wave 1's, through
+  `windowing::hostContent`, with no change to the console, the host or CMake. Each module now keeps its view (both reached
+  it as `window.contentView`, which a docked panel's window doesn't have under containment) and uses it in both modes: with
+  containment off it is the same object `window.contentView` returned, docked or not. Each retitles through its host when it
+  has one: on a language change `window.title` no longer reaches a docked frame (a hosted window's `setTitle:` skips the
+  console), and the host's `title` does. QSO Details' `shown()` asks the host, so New QSO goes on working it out while it is
+  docked. `host_harness_contained` first gave 1,343 of 1,357: eleven checks reached QSO Details through its window while it
+  was docked (and one failed after them). Three harness helpers (`containedController`, `panelView`, `panelShown`) ask
+  the panel and give exactly the window's answer when it isn't contained, and eight spots use them; none weakened. The
+  containment mode runs its shared checks for the five panels (244, from 178; with containment off 219, exactly G2's five
+  a panel), new for all five: retitled while docked, to German and back (the Panels menu, the window, the frame's title and
+  its close tooltip); and the Static Map redrawn, and QSO Details worked out, while docked (and QSO Details not while its
+  frame is closed). Three temporary mutations confirmed the checks bite. Proof (temporary probe, off against on, the full
+  harness twice a mode): G2's differences only, the Static Map view's autoresizing mask (set by the host as the view goes
+  into its window, with no visible effect), and AppKit laying a moved view out at once, in hidden windows only. Found, the
+  same with containment off and on, and not fixed (see Follow-ups): wave 1's panels don't retitle on a language change;
+  a frame's menu keeps the language it was made in; a tab behind keeps its old label. And one difference between the
+  modes: Clocks, with the owner's six clocks, first opens 460 by 572 with containment off and 460 by 311 with it on, where
+  the clocks fit; off, 261 points are empty below them, because `fitHeight()` measures the shelf before it has been laid
+  out (on, the host lays it out as it goes into the window). For the owner to decide. macOS's clean-up of `/tmp` removed
+  scratch files not opened for three days overnight, among them `spike-test.sh` (rewritten word for word by the agent),
+  `integrate.py` (restored word for word by the lead) and the first patches (waves A and B). The suite: build clean,
+  `layer_check` with none listed, `lang_check` the baseline's 39 stale keys, `host_harness` and `host_harness_contained`
+  1,355 of 1,357 each (the two baseline failures), containment 244 of 244, the unopened-Map mode 90 of 90, `lang_layout`
+  passing. After the merge the code is that worktree's, file for file.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -644,7 +678,26 @@ under the ground rules.
   Table through their windows while docked, so expect `host_harness_contained` to need those checks asked through the
   panel (inferred from the code, not run). A contained view is laid out as it moves into its own window, the off path at
   the next layout pass: a check reading frames in a hidden window right after a move should lay out first. Wave 1's
-  by-hand VoiceOver list for the owner: `cw1-report.md`, section 7 (in the spike's scratch folder).
+  by-hand VoiceOver list for the owner: `cw1-report.md`, section 7 (in the spike's scratch folder). Wave 2 (the Static
+  Map, QSO Details) done 2026-11-19; its list is `cw2-report.md`, section 7. **Found by wave 2, for the next waves:** set a
+  panel's final title before `hostContent` or later through the host (Activations & Spots sets "Spots", then its content,
+  then "Activations & Spots", `ActivationsSpots.mm:388-396`, which would leave its view controller titled "Spots"; the
+  Map's title follows the document, `Map.mm:495`); the harness still reaches panels through their windows in about 85
+  places (`tw.contentView`, `spw.contentView`, `logW.contentView`, `[tw valueForKey:@"dockHost"]`, Map Appearance's
+  `styleW`), and its `containedController` finds a contained panel by its title; a content view made with
+  `initWithFrame:` has autoresizing mask 0 off and 18 on (the host sets it), which dumps should mask.
+- **Titles after a language change (after the spike, or J).** Found by wave 2, the same with containment off and on.
+  Clocks, Sync Activity and Operating Aids set their titles once (`Clocks.mm:1248`, `SyncActivity.mm:282`,
+  `AidsPanel.mm:66`) and don't follow a language change: once the frame is next built, `showItems:`
+  (`Console.mm:368-370`) shows the old title beside the new name (Clocks' frame reads "Uhren" and "Clocks" in German;
+  Sync Activity has no translation yet, so nothing shows wrong). A frame's ⋯ menu (`_choice`) is filled once, when the
+  frame is made (`Console.mm:230-236`), so it keeps its language. Only a frame whose front panel is retitled is
+  retitled: a tab behind keeps its old label until the next rebuild.
+- **Clocks' first height (decision for the owner).** With the owner's six clocks, Clocks first opens 460 by 572 with
+  containment off and 460 by 311 with it on: `fitHeight()` (`Clocks.mm:1219`) uses the shelf's intrinsic height, which
+  depends on its width; off, the shelf hasn't been laid out when it is measured, so 261 points are left empty below the
+  clocks; on, the host lays it out as it goes into the window, and the clocks fit. The containment height is the right
+  one, and it is what remains once containment is the only path.
 - **A test for the docked spreadsheet (I or J).** The Log Table's editing is checked undocked; a harness
   check that types into a cell of the docked Log Table, and receives rows mid-edit, would pin down the
   fix F1 brought.
