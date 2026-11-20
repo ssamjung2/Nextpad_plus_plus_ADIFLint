@@ -2,6 +2,7 @@
 #import "Tools/LogTools.h"
 #import "UI/Charts.h"
 #import "Services/Country.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
@@ -68,12 +69,13 @@ void cmdSummary() {
         summary.charts = [[ADIFChartsView alloc] initWithFrame:NSMakeRect(0, 0, 640, 400)];
         summary.charts.identifier = @"summary.charts";
         [w.pane addButton:@"Copy" trailing:NO action:^{
-            [NSPasteboard.generalPasteboard clearContents];
+            NSPasteboard *pb = clipboard::pasteboard();
+            [pb clearContents];
             if (summaryCharts()) {
-                [NSPasteboard.generalPasteboard setData:[summary.charts pngData] forType:NSPasteboardTypePNG];
+                [pb setData:[summary.charts pngData] forType:NSPasteboardTypePNG];
             } else {
                 std::string text = adif::summaryReport(adifhost::text(scintilla()), lint(scintilla()).model, documentName());
-                [NSPasteboard.generalPasteboard setString:ADIFString(text) forType:NSPasteboardTypeString];
+                [pb setString:ADIFString(text) forType:NSPasteboardTypeString];
             }
             [summary.w.pane setStatus:@"Copied." severity:-1];
         }];

@@ -91,7 +91,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | Next (after the clean-up, the owner's, 2026-11-19) | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 next, then h9b, the split | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -123,6 +123,7 @@ integration, not only for faults.
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
 | Containment waves 1 to 6 (cw1 to cw6) | Opus 5.5 | Opus 5.5 |
 | The clean-up after containment (cu1) | Opus 5.5 | Opus 5.5 |
+| The suite green, H9's first half (h9a) | Opus 5.5 | Opus 5.5 |
 | The Log Table fix (ltfix) | Opus 5.5 | Opus 5.5 (at review, following rows found O(n²) and sent back: made O(n log n)) |
 | The Map Display plan (md1), steps 1 and 2 (md2, md3) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
@@ -992,6 +993,39 @@ integration, not only for faults.
   check in); unopened Map 93 of 93; `adif_tests` 2,031; `lang_check` the same 39 stale keys; `lang_layout` clean;
   `layer_check` with none listed. After the merge the tree is that worktree's, file for file. The owner's by-hand
   list: `cu1-report.md`, section 9. Snapshot base30. H8 is done; H9 next.
+- **2026-11-20. The owner's call on Map Display's Shape popup.** Its first item becomes "By layer", the shapes in the
+  popup's tooltip (Follow-ups, Map Display's open choices): as built, English had 4 points to spare of the popup's 260
+  and French 2, and the shortened translations read less naturally. md4 makes it, after h9a: an exception to Phase H for
+  the owner. Reset to Defaults' place and the dimmed names are still open.
+- **2026-11-20. The suite green, H9's first half, integrated (h9a): the clipboard in one place, the waits on their
+  conditions, `lang_check` clean.** `Foundation/Clipboard.{h,mm}`'s `clipboard::pasteboard()` is the one place the
+  plugin reaches the clipboard: the general pasteboard, or the one `ADIFLINT_TEST_PASTEBOARD` names (Copy Map's seam
+  folded in). Its 14 calls in 8 files go through it (the Log Table's copy and paste, the records table's Paste and ⌘V,
+  Summary, Uploads' Copy ADIF, Sync Activity's Copy as ADIF, Copy Map): outside the tests the same calls on the same
+  pasteboard. The harness makes its own pasteboard before the plugin loads and reads and seeds only that one; a new
+  check in each mode asks that the general pasteboard's change count be the same at the end as at the start (a copy
+  made in another app during a run fails it). Timing: one `waitUntil(condition, 15 s)`, with `queuedAfter` and
+  `documentFollowed` on it, replaces 38 polling loops and follows 27 fixed waits, each fixed wait kept so a run at
+  normal speed does what it did; found by reading and by runs about 3× slower; one missing wait added (Bulk Edit after
+  Apply). WWFF's failure had a second cause: the step before it waited for rows already there, so the switch met a
+  fetch in flight (a product race, Follow-ups). HRDLog On Air needs no seam: the harness posts it once, so the line
+  always shows at the least-size checks, and nothing is cut off in the 13 layouts. The window-order checks assert what
+  the plugin asked for, not what the window server shows: unchanged. `lang_layout`'s one clipping (2026-11-07) didn't
+  come back. `lang_check`: the 39 stale keys pruned (195 lines, deletions only, each saved first in
+  `h9a/pruned-keys.json`). The two baseline failures don't depend on the Mac: both check a design the code never had
+  (Follow-ups, the owner's call). Operating Aids' scripts have Dismiss and no Copy, and Prompt Style has List, Cards
+  (message bubbles) and Minimal, no Status Display, where the guide, the changelog, the guide's picture and the checks
+  have Copy and a Status Display; the last commit before the spike (b37101c) is the same. The Copy check now also asks
+  for the link, and on the run's empty pasteboard it can't print the owner's clipboard. Checks changed, none asking
+  less: the Copy check, the Log Table's copy and two pastes, Copy Map (each on the run's pasteboard). Before, base30:
+  `host_harness` three times 1,387 of 1,389, only the two. Mutations: the general pasteboard in the tests, the script
+  without its last line, WWFF's rows never arriving (the check fails at the limit and the run goes on), the least size
+  40 points smaller: each failed. A pruned key used again is not caught (`lang_check` counts it untranslated:
+  Follow-ups). The messages against base30 in each mode: the same but for the new check and four texts the clock or
+  the timing writes. Suite, three runs: 13 of 14 each; `host_harness` 1,388 of 1,390 (Copy and Prompt Style only),
+  containment 567 of 567, unopened Map 94 of 94, `adif_tests` 2,031, `lang_check` and `lang_layout` clean,
+  `layer_check` with none listed; build clean, no warnings. After the merge the tree is the worktree's, file for file.
+  The owner's by-hand list: `h9a-report.md`, section 12. Snapshot base31. Next md4, then h9b.
 
 ## Follow-ups found on the way
 
@@ -1109,17 +1143,46 @@ under the ground rules.
   2026-11-20 (cu1):** `toggleRow()` names its switch; search reads a toggle row's name from a table `toggleRow()` keeps
   (`isToggleName`); Map Display's workaround is gone, its names keeping their tooltips; checked for Editor's 7 and Map
   Display's 14, and an explanation still not found.
-- **Map Display's open choices (the owner's, asked 2026-11-19).** From md3: (1) the Shape popup's first item, "By layer:
-  dots, triangles, diamonds": three drafts shortened as built (de "Je Ebene: Punkt, Dreieck, Raute", es "Por capa:
-  punto, triángulo, rombo", fr "Point, triangle, losange par couche"), or the item "By layer" with the shapes in the
-  popup's tooltip (a new key in five languages); (2) Reset to Defaults at the foot's leading edge as built, or trailing,
-  where System Settings puts a form's own button; (3) a row's name dimmed with its control, the popups' names too, as
-  built and as System Settings dims a row.
+- **Map Display's open choices (the owner's, asked 2026-11-19; the first decided 2026-11-20).** From md3: (1) the Shape
+  popup's first item, "By layer: dots, triangles, diamonds": three drafts shortened as built (de "Je Ebene: Punkt,
+  Dreieck, Raute", es "Por capa: punto, triángulo, rombo", fr "Point, triangle, losange par couche"), or the item "By
+  layer" with the shapes in the popup's tooltip (a new key in five languages). **Decided 2026-11-20: "By layer", the
+  shapes in the tooltip** (as built, English had 4 points to spare of the popup's 260 and French 2; the translations
+  back to their natural words; md4, after h9a, an exception to Phase H for the owner). Still open: (2) Reset to
+  Defaults at the foot's leading edge as built, or trailing, where System Settings puts a form's own button; (3) a
+  row's name dimmed with its control, the popups' names too, as built and as System Settings dims a row.
 - **Identifiers in lower case (H6b).** md3 kept the names after `settings.mapdisplay.` as they were (`dayNight`,
   `greyLine`, `nightNote`, `spotLines`, `parkOutlines`, `sunTime`, `legendLayout`, `textSize`…), against section 10.1's
   lower case. They aren't stored, so H6b lowers them, with md3's list of the Map's old vocabulary
   (`md3/old-vocabulary.txt`: `applyStyle`, `fillStyle`, `savedStyle`, `ADIFMapStyle`, `_style` in 189 lines,
   `styleButton`, "Style Options" in 36 lines, "Map Appearance" in 20).
+- **Operating Aids' Copy and Prompt Style's Status Display (the owner's call, asked 2026-11-20).** Found by h9a
+  (`h9a-report.md`, section 3; pictures in `h9a/pictures/`). The guide (USER_GUIDE.md:196, :542-543, :622-626), the
+  changelog (:63, :66), the guide's picture `docs/images/operating-aids-scripts.png` and two harness checks describe a
+  **Copy** link on each script and a **Status Display** prompt style (with Cards a card a line). The code has never had
+  either: each script has Dismiss only (`UI/AidsView.mm`), and Prompt Style's layouts are List, Cards (message bubbles,
+  `ADIFAidBubble`) and Minimal; the same at b37101c and since Operating Aids arrived (05d1a26, 2026-11-03). Which is
+  right, the code or the guide? Copy: about 12 lines (tried in a copy: the check passes), its tooltip's translations
+  in `h9a/pruned-keys.json`. Prompt Style: if the code is right, the check and the guide change; if the guide is, the
+  Status Display comes back as a feature. Until then the suite is 13 of 14. Seen, not checked: at Large text in Cards,
+  the scripts' Dismiss sits at the panel's left edge, under the right-hand bubbles.
+- **The harness after h9a (H9b).** A surface run alone calls `ownClipboard()` before the plugin loads and
+  `clipboardUntouched()` at its end; anything a fixture, timer or the window server answers is waited for with
+  `waitUntil`, never a fixed wait. The lambdas inside `main()` to lift, the fixture's parts and the order a surface
+  alone would meet are in `h9a-report.md`, section 11. **The lead's calls:** H9b keeps a verbose switch
+  (`ADIFLINT_TEST_VERBOSE`, passing checks printed) for its before-and-after proof; it adds a test seam for the spot
+  feeds' intervals, so "shown again: … nor Spothole within two" and "offline: no feed runs" no longer need the run to
+  reach them within Spothole's 115 s (today 81 to 82 s, so a run 1.4× slower fails them); and `kOnAirAgain`'s seam if
+  the split posts On Air more than once. A clipboard manager, Universal Clipboard or a copy by hand during a run fails
+  the untouched check: its message says so.
+- **A pruned key coming back (H9b).** `lang_check` counts a source string no table has as untranslated (822 are), so a
+  pruned key used again isn't caught (h9a's mutant). The lead's call: a list of retired keys beside the tables that
+  `extract_strings.py --check` fails on, seeded from `h9a/pruned-keys.json` (and md4's).
+- **Activations & Spots shows the old program's spots after a quick switch (a bug, after the spike).** Found by h9a.
+  `spotsFetch()` returns at once while a fetch is loading (`ActivationsSpots.mm:281-283`); the program popup clears the
+  list and calls it (`:418-424`); the fetch in flight answers with its own program (`:288`, `:351`), so the table shows
+  POTA's spots under WWFF until the next minute's refresh. Met by choosing another program just after opening the
+  panel, Refresh, or the minute's refresh. Smallest fix: drop an answer for a program no longer chosen and fetch again.
 - **The harness's Map Display helpers (H9).** `styleOpen`, `styleWindow()`, `stylePanel()`, `closeStyle()`, `style()`,
   `stylePick()`, `styleSet()` (110 lines) still name the look "style"; H9's split renames them with Map Display's
   surface. For the split: a check that calls `recalculateKeyViewLoop` on a window changes what that window does when

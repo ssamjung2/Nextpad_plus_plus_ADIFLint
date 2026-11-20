@@ -2,6 +2,7 @@
 #import "Panels/SyncActivity/SyncActivity.h"
 #import "Services/Applications.h"
 #import "Services/Capture.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 
 #import "Foundation/PluginHost.h"
@@ -94,8 +95,9 @@ void copyRows() {
     if (out.empty()) {
         capture::setNote(tr("Select the QSOs to copy."), 1);
     } else {
-        [[NSPasteboard generalPasteboard] clearContents];
-        [[NSPasteboard generalPasteboard] setString:ADIFString(out) forType:NSPasteboardTypeString];
+        NSPasteboard *pb = clipboard::pasteboard();
+        [pb clearContents];
+        [pb setString:ADIFString(out) forType:NSPasteboardTypeString];
         capture::setNote(tr("Copied as ADIF records."), -1);
     }
     capture::refresh();

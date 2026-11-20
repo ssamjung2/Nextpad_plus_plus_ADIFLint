@@ -1,5 +1,6 @@
 // The map as a picture: Export PNG and Copy Map.
 #import "Panels/Map/MapInternal.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
@@ -36,8 +37,7 @@ void exportPng() {
 void copyMap() {
     NSBitmapImageRep *rep = mapImage();
     NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-    const char *name = getenv("ADIFLINT_TEST_PASTEBOARD");
-    NSPasteboard *pb = name ? [NSPasteboard pasteboardWithName:@(name)] : NSPasteboard.generalPasteboard;
+    NSPasteboard *pb = clipboard::pasteboard();
     [pb clearContents];
     if (!png || ![pb setData:png forType:NSPasteboardTypePNG]) return setStatus(tr("Could not copy the map."));
     [pb setData:rep.TIFFRepresentation forType:NSPasteboardTypeTIFF];  // for the apps that read only TIFF

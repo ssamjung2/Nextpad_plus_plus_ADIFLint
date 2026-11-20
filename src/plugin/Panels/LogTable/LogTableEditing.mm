@@ -1,4 +1,5 @@
 // The Log Table's editing, as in a spreadsheet: cells, copy and paste, fill down, rows and fields.
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Panels/LogTable/LogTable.h"
 #import "Panels/LogTable/LogTableInternal.h"
@@ -163,9 +164,10 @@ void tableCopy() {
         out.push_back(line);
     }
     NSString *tsv = ADIFString(adif::toTsv(out));
-    [NSPasteboard.generalPasteboard clearContents];
-    [NSPasteboard.generalPasteboard setString:tsv forType:NSPasteboardTypeString];
-    [NSPasteboard.generalPasteboard setString:tsv forType:@"public.utf8-tab-separated-values-text"];
+    NSPasteboard *pb = clipboard::pasteboard();
+    [pb clearContents];
+    [pb setString:tsv forType:NSPasteboardTypeString];
+    [pb setString:tsv forType:@"public.utf8-tab-separated-values-text"];
     [table.w setStatus:ADIFString(trf("Copied {rows} of {columns}, with a heading row of field names: paste into Numbers or Excel, or back "
                                       "into this table.",
                                       {{"rows", plural(rows.size(), "row")}, {"columns", plural(cols.size(), "column")}}))

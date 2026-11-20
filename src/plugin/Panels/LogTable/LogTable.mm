@@ -1,5 +1,6 @@
 // The Log Table panel: the active log's records as a table (logtable::open).
 #import "Panels/LogTable/LogTable.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Services/LotwUsers.h"
 #import "Panels/LogTable/LogTableInternal.h"
@@ -265,7 +266,7 @@ void open() {
         };
         rowItem(@"Copy", @"c", NSEventModifierFlagCommand, ^{ tableCopy(); });
         rowItem(@"Paste", @"v", NSEventModifierFlagCommand, ^{
-            NSString *text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+            NSString *text = [clipboard::pasteboard() stringForType:NSPasteboardTypeString];
             if (text) tablePaste(text);
         });
         rowItem(@"Fill Down", @"d", NSEventModifierFlagCommand, ^{ tableFillDown(); });

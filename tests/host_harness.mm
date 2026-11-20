@@ -279,6 +279,57 @@ static void pump(double seconds) {
     [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
 }
 
+// Runs the run loop until `arrived` holds or `seconds` have passed, and says which: for what comes when it comes (a fixture's answer
+// through the network's stand-ins, a timer, the window server), so a slow run waits longer instead of checking too soon. At the time
+// limit the check after it fails, as it would have after a fixed wait.
+static bool waitUntil(const std::function<bool()> &arrived, double seconds = 15) {
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (!arrived()) {
+        if (limit.timeIntervalSinceNow <= 0) return false;
+        pump(0.05);
+    }
+    return true;
+}
+// What the plugin queues on the main queue for a moment later (dispatch_after: the Map's list 1/6 s after a change) has run once a
+// marker queued for later still has: queuedAfter queues one `seconds` from now and waits for it.
+static bool queuedAfter(double seconds, double limit = 15) {
+    __block bool ran = false;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ran = true; });
+    return waitUntil(^bool { return ran; }, limit);
+}
+// The panels and tools that follow the active document (the Log Table, the log tools, Activations & Spots) do so 0.25 s after the
+// plugin has checked it again and said so (ADIFDocumentChanged; ADIFLint.mm's followDocumentSoon). For each such notice the harness
+// queues a marker 0.3 s on, which runs after their follow-up: documentFollowed(since) waits until they have followed a check made after
+// `since` (gDocChecks before the change).
+static int gDocChecks = 0, gDocFollowed = 0;
+static void watchDocument() {
+    [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFDocumentChanged" object:nil queue:nil usingBlock:^(NSNotification *) {
+        int n = ++gDocChecks;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ gDocFollowed = std::max(gDocFollowed, n); });
+    }];
+}
+static bool documentFollowed(int since, double limit = 15) {
+    return waitUntil([&] { return gDocFollowed > since; }, limit);
+}
+
+// The clipboard: the run's own pasteboard, named in ADIFLINT_TEST_PASTEBOARD before the plugin loads, so every copy and paste the plugin
+// makes goes there (Foundation/Clipboard.h), and the harness reads and seeds only that one. The general pasteboard, the clipboard of the
+// Mac the run is on, is never read or written: only its change count (not what it holds) is noted at the start and checked at the end.
+static NSPasteboard *gClipboard;
+static NSInteger gGeneralChanges;
+static void ownClipboard() {
+    gClipboard = [NSPasteboard pasteboardWithUniqueName];
+    setenv("ADIFLINT_TEST_PASTEBOARD", gClipboard.name.UTF8String, 1);
+    gGeneralChanges = NSPasteboard.generalPasteboard.changeCount;
+}
+// At the end of the run, in every mode (a copy made in another app while the run goes on changes the count too).
+static void clipboardUntouched() {
+    NSInteger now = NSPasteboard.generalPasteboard.changeCount;
+    CHECK(now == gGeneralChanges, "the clipboard: the general pasteboard untouched through the run (its change count %ld, at the start %ld)", (long)now,
+          (long)gGeneralChanges);
+    [gClipboard releaseGlobally];
+}
+
 static PBENOTIFIED gNotify;
 
 static void notify(unsigned code, int ch, intptr_t position, int modType, int updated, const char *text) {
@@ -967,6 +1018,8 @@ int main(int argc, char **argv) {
             return 2;
         }
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);  // lookups read fixtures, never the network
+        ownClipboard();                                     // copies and pastes on the run's own pasteboard, never the clipboard
+        watchDocument();                                    // the plugin's checks of the document, for documentFollowed()
         NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
         NSString *tqslDir = [tmp stringByAppendingPathComponent:@"tqsl-data"];  // never the developer's own TQSL data
         setenv("ADIFLINT_TEST_TQSL_DIR", tqslDir.UTF8String, 1);
@@ -1203,8 +1256,10 @@ int main(int argc, char **argv) {
                 gt = pane ? findTable(pane) : nil;
             };
             auto follow = [&](intptr_t at, int how) {  // the log changed (Scintilla's notice): the table follows it a moment later
+                int checked = gDocChecks;
                 notify(SCN_MODIFIED, 0, at, how);
                 pump(1.0);
+                documentFollowed(checked);
                 find();
             };
             auto callColumn = [&]() -> NSString * {
@@ -2020,7 +2075,7 @@ int main(int argc, char **argv) {
                 setenv("ADIFLINT_FAKE_LOOKUP_DIR", dir.UTF8String, 1);
                 for (NSTimer *t in gTimersMade)
                     if (t.timeInterval == 60 && t.valid) [t fire];
-                for (int i = 0; i < 20 && spotRows(panel) == was; ++i) pump(0.05);
+                waitUntil([&] { return spotRows(panel) != was; });
                 setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
                 return spotRows(panel);
             };
@@ -2849,7 +2904,7 @@ int main(int argc, char **argv) {
                     H.bufferId = buffer;
                     H.path = path;
                     notify(NPPN_BUFFERACTIVATED);
-                    for (int i = 0; i < 40 && ![own.title hasSuffix:want]; ++i) pump(0.05);
+                    waitUntil([&] { return [own.title hasSuffix:want]; });
                     pump(0.1);
                 };
                 activate(9601, std::string(tmp.UTF8String) + "/evening.adi", @"evening.adi");
@@ -3401,6 +3456,7 @@ int main(int argc, char **argv) {
             captureTimers(false);
 
             notify(NPPN_SHUTDOWN);
+            clipboardUntouched();
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
             std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
             return gFailures ? 1 : 0;
@@ -3532,6 +3588,7 @@ int main(int argc, char **argv) {
                   "Unopened Map: Map Display visited, a palette chosen and put back: mapStyleGroupsOpen as seeded (%s)", mapStyleGroupsOpen(tmp).c_str());
 
             notify(NPPN_SHUTDOWN);
+            clipboardUntouched();
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
             std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
             return gFailures ? 1 : 0;
@@ -4647,7 +4704,7 @@ int main(int argc, char **argv) {
                 // Newer versions: adif.org.uk's latest release number (here the fixture's "318"), looked at now.
                 [(NSButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.check") performClick:nil];
                 NSTextField *adifUpdate = (NSTextField *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.update");
-                for (int i = 0; i < 30 && ![adifUpdate.stringValue containsString:@"is the newest"]; ++i) pump(0.1);
+                waitUntil([&] { return [adifUpdate.stringValue containsString:@"is the newest"]; });
                 NSButton *weekly = (NSButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.weekly");
                 CHECK([adifUpdate.stringValue hasPrefix:@"ADIF 3.1.8 is the newest (looked "] && [adifUpdate.stringValue hasSuffix:@"ADIF Lint has it."] &&
                           weekly.state == NSControlStateValueOn,
@@ -5046,7 +5103,7 @@ int main(int argc, char **argv) {
                 SettingsRow row = accountRow(sw, [@"settings.account." stringByAppendingString:ident]);
                 openAccount(row);
                 [findButton(row.box, @"Test Sign-In") performClick:nil];
-                for (int i = 0; i < 40 && [row.pill.stringValue isEqualToString:@"Signing in..."]; ++i) pump(0.05);
+                waitUntil([&] { return ![row.pill.stringValue isEqualToString:@"Signing in..."]; });
                 return std::string(row.pill.stringValue.UTF8String ?: "") + ": " + (row.pill.toolTip.UTF8String ?: "");
             };
             std::string club = testSignIn(@"clubsota"), info = testSignIn(@"eqsl-info"), dx = testSignIn(@"dxqso"), cq = testSignIn(@"qrzcq"),
@@ -5541,7 +5598,9 @@ int main(int argc, char **argv) {
                 [findButton(bw.contentView, @"Preview") performClick:nil];
                 CHECK(tableRows(bt) == 10, "10 TIME_ON changes (%ld): %s", (long)tableRows(bt), status(bw).c_str());
                 snapshot(bw, "time-shift");
+                int checked = gDocChecks;
                 [findButton(bw.contentView, @"Apply 10 Changes") performClick:nil];
+                documentFollowed(checked);  // the log tools follow the change before the next Preview, or it is cleared ("The log changed")
                 CHECK(H.doc.find("<CALL:4>K1AB <QSO_DATE:8>20261006 <TIME_ON:4>2230") != std::string::npos &&
                           H.doc.find("<TIME_ON:4>2310") != std::string::npos,
                       "times moved 30 minutes:\n%s", H.doc.c_str());
@@ -5668,10 +5727,14 @@ int main(int argc, char **argv) {
             NSWindow *ww = windowTitled(@"Worked Before");
             if (ww) {
                 [findButton(ww.contentView, @"Choose...") performClick:nil];
-                for (int i = 0; i < 60 && status(ww).find("Searched") == std::string::npos; ++i) pump(0.05);
                 NSMutableArray *searches = [NSMutableArray array];
                 collect(ww.contentView, NSSearchField.class, searches);
                 NSSearchField *callField = searches.firstObject;
+                // The folder indexed: the window says so only when asked again (its search, still empty), not when the index is done.
+                waitUntil([&] {
+                    [callField sendAction:callField.action to:callField.target];
+                    return status(ww).find("Searched") != std::string::npos && status(ww).find("Updating...") == std::string::npos;
+                });
                 callField.stringValue = @"VE3/K1AD/P";
                 [callField sendAction:callField.action to:callField.target];
                 NSTableView *wt = findTable(ww.contentView);
@@ -5721,7 +5784,7 @@ int main(int argc, char **argv) {
             run("Spots & Hunting...");
             NSWindow *spw = windowTitled(@"Activations & Spots");
             NSTableView *spt = spw ? findTable(spw.contentView) : nil;
-            for (int i = 0; i < 40 && spt && [spt.dataSource numberOfRowsInTableView:spt] == 0; ++i) pump(0.05);
+            waitUntil([&] { return !spt || [spt.dataSource numberOfRowsInTableView:spt] != 0; });
             CHECK(spt && [spt.dataSource numberOfRowsInTableView:spt] == 3, "3 usable spots (%ld)",
                   spt ? (long)[spt.dataSource numberOfRowsInTableView:spt] : -1L);
             if (spt) {
@@ -5769,7 +5832,11 @@ int main(int argc, char **argv) {
                           [qsoControl(qw4, @"SIG_INFO").stringValue isEqualToString:@"US-12593"],
                       "spot copied to New QSO, with SIG and SIG_INFO rows added");
                 if (qw4) {
-                    pump(0.8);  // the lookup line (country, the park's history) fills in after a pause
+                    pump(0.8);
+                    waitUntil([&] {  // the lookup line (country, the park's history) fills in after a pause
+                        std::string f = detailsFacts();
+                        return f.find("Country: UNITED STATES OF AMERICA") == 0 && f.find("Reference: US-12593: a new park!") != std::string::npos;
+                    });
                     std::string spotInfo = detailsFacts();
                     CHECK(spotInfo.find("Country: UNITED STATES OF AMERICA") == 0 && spotInfo.find("Reference: US-12593: a new park!") != std::string::npos,
                           "a spot runs the lookup: %s", spotInfo.c_str());
@@ -5818,7 +5885,7 @@ int main(int argc, char **argv) {
                 [bandPop sendAction:bandPop.action to:bandPop.target];
                 // The station just logged shows as worked today; a park not in any log is NEW.
                 [findButton(spw.contentView, @"Refresh") performClick:nil];
-                for (int i = 0; i < 40 && [spt.dataSource numberOfRowsInTableView:spt] < 3; ++i) pump(0.05);
+                waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 3; });  // the fixture's 3, where the 4 before showed
                 std::map<std::string, std::string> workedCol;
                 for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
                     workedCol[cell(spt, r, @"1").UTF8String] = cell(spt, r, @"7").UTF8String;
@@ -5827,8 +5894,7 @@ int main(int argc, char **argv) {
                 // WWFF spots from spots.wwff.co (fixture).
                 [programPop selectItemWithTitle:@"WWFF"];
                 [programPop sendAction:programPop.action to:programPop.target];
-                for (int i = 0; i < 40 && ![cell(spt, 0, @"4") hasSuffix:@"FF-5255"] && ![cell(spt, 0, @"4") hasSuffix:@"FF-0100"]; ++i)
-                    pump(0.05);
+                waitUntil([&] { return [cell(spt, 0, @"4") hasSuffix:@"FF-5255"] || [cell(spt, 0, @"4") hasSuffix:@"FF-0100"]; });
                 NSInteger k3 = -1;
                 for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
                     if ([cell(spt, r, @"1") isEqualToString:@"K3MTO"]) k3 = r;
@@ -5846,6 +5912,7 @@ int main(int argc, char **argv) {
                               [qsoControl(qw5, @"SIG_INFO").stringValue isEqualToString:@"KFF-5255"],
                           "WWFF spot copied to New QSO");
                     pump(0.8);
+                    waitUntil([&] { return qw5 && detailsFacts().find("KFF-5255: a new reference!") != std::string::npos; });  // the lookup line, after a pause
                     std::string info = qw5 ? detailsFacts() : "";
                     CHECK(info.find("KFF-5255: a new reference!") != std::string::npos, "the reference's history: %s", info.c_str());
                     if (qw5) {
@@ -5858,7 +5925,7 @@ int main(int argc, char **argv) {
                 // More programs, from Spothole (fixtures): its programs without SOTA, POTA or WWFF, and a program filter.
                 [programPop selectItemWithTitle:@"More programs (Spothole)"];
                 [programPop sendAction:programPop.action to:programPop.target];
-                for (int i = 0; i < 40 && ![cell(spt, 0, @"6") isEqualToString:@"GMA"]; ++i) pump(0.05);
+                waitUntil([&] { return [cell(spt, 0, @"6") isEqualToString:@"GMA"]; });
                 NSInteger gma = -1;
                 for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
                     if ([cell(spt, r, @"1") isEqualToString:@"DL1ABC/P"]) gma = r;
@@ -5909,7 +5976,7 @@ int main(int argc, char **argv) {
                 // ClubsOTA's board (fixture): its own spots and POTA's, a QRT one left out; MHz shown as kHz, the club in the comments.
                 [programPop selectItemWithTitle:@"ClubsOTA"];
                 [programPop sendAction:programPop.action to:programPop.target];
-                for (int i = 0; i < 40 && [spt.dataSource numberOfRowsInTableView:spt] != 2; ++i) pump(0.05);
+                waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 2; });
                 NSInteger club = -1, pota = -1;
                 for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r) {
                     if ([cell(spt, r, @"1") isEqualToString:@"K9COT"]) club = r;
@@ -5999,7 +6066,7 @@ int main(int argc, char **argv) {
                 openAccount(wrlRow);
                 NSButton *wtest = wrlRow.box ? findButton(wrlRow.box, @"Test Sign-In") : nil;
                 [wtest performClick:nil];
-                for (int i = 0; i < 40 && ![wrlRow.pill.toolTip containsString:@"accepted the key"]; ++i) pump(0.05);
+                waitUntil([&] { return [wrlRow.pill.toolTip containsString:@"accepted the key"]; });
                 NSString *said = wrlRow.pill.toolTip ?: @"";
                 CHECK(wtest && !wtest.hidden && [wrlRow.pill.stringValue isEqualToString:@"Signed in"] &&
                           [said containsString:@"World Radio League accepted the key (membership: premium). Uploads of up to 50000 QSOs a day. Uploads go to your default logbook."],
@@ -6119,7 +6186,7 @@ int main(int argc, char **argv) {
             run("Upload to World Radio League...");
             NSWindow *wl = windowTitled(@"Upload to World Radio League");
             auto waitWrl = [&](NSWindow *w) {  // its steps say "..." until the run is over
-                for (int i = 0; i < 200 && (status(w).empty() || status(w).rfind("...") == status(w).size() - 3); ++i) pump(0.05);
+                waitUntil([&] { return !status(w).empty() && status(w).rfind("...") != status(w).size() - 3; });
             };
             if (wl) {
                 CHECK([labelContaining(wl.contentView, @"World Radio League API key saved") containsString:@"default logbook"],
@@ -6235,7 +6302,7 @@ int main(int argc, char **argv) {
             run("Upload to Wavelog...");
             if (NSWindow *ww = windowTitled(@"Upload to Wavelog")) {
                 NSPopUpButton *station = (NSPopUpButton *)viewWithIdentifier(ww.contentView, @"wavelog.station");
-                for (int i = 0; i < 40 && station.numberOfItems < 2; ++i) pump(0.05);
+                waitUntil([&] { return station.numberOfItems >= 2; });
                 CHECK(station.numberOfItems == 2 && [station.titleOfSelectedItem isEqualToString:@"Home (TEST)"] && station.enabled,
                       "Wavelog's station locations: %ld, %s", (long)station.numberOfItems, station.titleOfSelectedItem.UTF8String);
                 [findButton(ww.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
@@ -6311,7 +6378,7 @@ int main(int argc, char **argv) {
                     NSTableView *ct = findTable(cw.contentView);
                     CHECK(ct && [ct.dataSource numberOfRowsInTableView:ct] == 2, "ClubsOTA lists the 2 park QSOs");
                     [findButton(cw.contentView, @"Upload 2 QSOs") performClick:nil];
-                    for (int i = 0; i < 60 && status(cw).find("Sent 2 park logs") != 0; ++i) pump(0.05);
+                    waitUntil([&] { return status(cw).find("Sent 2 park logs") == 0; });
                     std::string cl = uploadsLog();
                     CHECK(count(cl, "CLUBSOTA LOG {\"adif\":") == 2 && cl.find("\"park_reference\":\"US-1234\"}") != std::string::npos &&
                               cl.find("\"park_reference\":\"US-5678\"}") != std::string::npos &&
@@ -6376,7 +6443,7 @@ int main(int argc, char **argv) {
                 [findButton(lw.contentView, @"Choose...") performClick:nil];
                 setenv("ADIFLINT_TEST_TQSL_SECONDS", "1", 1);
                 [findButton(lw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
-                for (int i = 0; i < 80 && status(lw).find("did not finish") == std::string::npos; ++i) pump(0.1);
+                waitUntil([&] { return status(lw).find("did not finish") != std::string::npos; });
                 CHECK(status(lw).find("did not finish within 1 seconds, so it was stopped") != std::string::npos,
                       "TQSL time limit: %s", status(lw).c_str());
                 unsetenv("ADIFLINT_TEST_TQSL_SECONDS");
@@ -6506,12 +6573,12 @@ int main(int argc, char **argv) {
             runItem("Awards...");
             NSWindow *aw = windowTitled(@"Awards");
             NSView *awardsView = aw ? viewWithIdentifier(aw.contentView, @"awards.view") : nil;
-            for (int i = 0; i < 80 && !([awardsView.accessibilityLabel containsString:@"ClubsOTA: 2 of 5 awards earned"] &&
-                                        [awardsView.accessibilityLabel containsString:@"eQSL.info: 1 of 3 awards earned"] &&
-                                        [awardsView.accessibilityLabel containsString:@"LoTW: 0 of 18 awards earned"] &&
-                                        [awardsView.accessibilityLabel containsString:@"POTA: 3 of 5 awards earned"]);
-                 ++i)
-                pump(0.05);
+            waitUntil([&] {
+                return [awardsView.accessibilityLabel containsString:@"ClubsOTA: 2 of 5 awards earned"] &&
+                       [awardsView.accessibilityLabel containsString:@"eQSL.info: 1 of 3 awards earned"] &&
+                       [awardsView.accessibilityLabel containsString:@"LoTW: 0 of 18 awards earned"] &&
+                       [awardsView.accessibilityLabel containsString:@"POTA: 3 of 5 awards earned"];
+            });
             NSString *spokenAwards = awardsView.accessibilityLabel ?: @"";
             CHECK(awardsView && [spokenAwards containsString:@"ClubsOTA: 2 of 5 awards earned"] && [spokenAwards containsString:@"not affiliated with Parks on the Air"] &&
                       [spokenAwards containsString:@"eQSL.info: 1 of 3 awards earned"] && NSHeight(awardsView.frame) > 300,
@@ -6569,7 +6636,7 @@ int main(int argc, char **argv) {
                 notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
                 [awardsSite selectItemWithTitle:@"QRZ.com"];
                 [awardsSite sendAction:awardsSite.action to:awardsSite.target];
-                for (int i = 0; i < 40 && ![awardsView.accessibilityLabel containsString:@"Counted from the 2 QSOs"]; ++i) pump(0.05);
+                waitUntil([&] { return [awardsView.accessibilityLabel containsString:@"Counted from the 2 QSOs"]; });
                 NSString *qrzSpoken = awardsView.accessibilityLabel ?: @"";
                 NSString *qrzBadges = [[awardsView.accessibilityChildren valueForKey:@"accessibilityLabel"] componentsJoinedByString:@" | "];
                 CHECK([qrzSpoken containsString:@"QRZ.com: 0 of 4 awards earned"] && [qrzSpoken containsString:@"Counted from the 2 QSOs"] &&
@@ -6653,7 +6720,7 @@ int main(int argc, char **argv) {
                 CHECK(iw != nil, "%s window", title.UTF8String);
                 if (!iw) return (NSWindow *)nil;
                 [findButton(iw.contentView, @"Download") performClick:nil];
-                for (int i = 0; i < 60 && ![labelWithLines(iw.contentView, 4) containsString:@"downloaded from"]; ++i) pump(0.05);
+                waitUntil([&] { return [labelWithLines(iw.contentView, 4) containsString:@"downloaded from"]; });
                 return iw;
             };
             auto dumpRows = [](const std::vector<std::string> &rows) {
@@ -6836,13 +6903,13 @@ int main(int argc, char **argv) {
                     if ([w.title isEqualToString:@"QSO Details"] && w.visible) [w performClose:nil];
                 pump(0.2);
                 NSButton *detailsLink = (NSButton *)viewWithIdentifier(qw.contentView, @"qso.lookup.details");
-                for (int i = 0; i < 40 && detailsLink.hidden; ++i) pump(0.05);
+                waitUntil([&] { return !detailsLink.hidden; });
                 bool linked = detailsLink && !detailsLink.hidden && [detailsLink.title isEqualToString:@"View Contact Details"] &&
                               detailsLink.bezelStyle != NSBezelStyleInline;
                 [detailsLink performClick:nil];
                 pump(0.3);
                 NSWindow *dw = windowTitled(@"QSO Details");
-                for (int i = 0; i < 40 && lookupInfo(dw, @"qsodetails.facts").find("km") == std::string::npos; ++i) pump(0.05);
+                waitUntil([&] { return lookupInfo(dw, @"qsodetails.facts").find("km") != std::string::npos; });
                 std::string info = lookupInfo(dw, @"qsodetails.facts");
                 CHECK(linked && dw.visible && detailsLink.hidden && lookupInfo(qw).find("Country") == std::string::npos &&
                           info.find("Country: FEDERAL REPUBLIC OF GERMANY \u00B7 EU \u00B7 CQ 14 \u00B7 ITU 28 \u00B7 DXCC 230") != std::string::npos &&
@@ -7135,7 +7202,7 @@ int main(int argc, char **argv) {
                 };
                 CHECK(countryStatus().find("(installed with ADIF Lint)") != std::string::npos, "country status: %s", countryStatus().c_str());
                 [findButton(country, @"Update") performClick:nil];
-                for (int i = 0; i < 40 && countryStatus().find("Updated") == std::string::npos; ++i) pump(0.05);
+                waitUntil([&] { return countryStatus().find("Updated") != std::string::npos; });
                 CHECK(countryStatus().find("Updated to bigcty-test") == 0 &&
                           [[NSFileManager defaultManager] fileExistsAtPath:[tmp stringByAppendingPathComponent:@"ADIFLint-cty.csv"]],
                       "country file updated: %s", countryStatus().c_str());
@@ -7257,7 +7324,6 @@ int main(int argc, char **argv) {
 
         // ── Log Table as a spreadsheet ──
         {
-            NSString *savedClipboard = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
             H.doc = "grid\n<ADIF_VER:5>3.1.7\n<EOH>\n"
                     "<CALL:4>K1AA <QSO_DATE:8>20261006 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n"
                     "<CALL:4>K1BB <QSO_DATE:8>20261006 <TIME_ON:4>2205 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n"
@@ -7340,23 +7406,23 @@ int main(int argc, char **argv) {
 
                 // Copy: the selected rows with a heading row, tab-separated, dates and times readable.
                 select({0, 1});
+                [gClipboard clearContents];
                 menuItem(gt.menu, @"Copy");
-                NSString *copied = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+                NSString *copied = [gClipboard stringForType:NSPasteboardTypeString];
                 CHECK([copied hasPrefix:@"QSO_DATE\tTIME_ON\tCALL\tBAND\tMODE\tSTATION_CALLSIGN\r\n2026-10-06\t22:00\tk1ax\t17m\tCW\tKW9D\r\n"],
                       "copied:\n%s", copied.UTF8String);
 
                 // Paste with a heading row and nothing selected: new QSOs at the end.
-                [NSPasteboard.generalPasteboard clearContents];
-                [NSPasteboard.generalPasteboard setString:@"CALL\tQSO_DATE\tTIME_ON\tBAND\tMODE\r\nN0NEW\t2026-10-07\t01:15\t40m\tSSB\r\n"
-                                                  forType:NSPasteboardTypeString];
+                [gClipboard clearContents];
+                [gClipboard setString:@"CALL\tQSO_DATE\tTIME_ON\tBAND\tMODE\r\nN0NEW\t2026-10-07\t01:15\t40m\tSSB\r\n" forType:NSPasteboardTypeString];
                 [gt deselectAll:nil];
                 undo = H.undoActions;
                 menuItem(gt.menu, @"Paste");
                 CHECK(has("<CALL:5>N0NEW <QSO_DATE:8>20261007 <TIME_ON:4>0115 <BAND:3>40m <MODE:3>SSB <EOR>") && H.undoActions == undo + 1,
                       "pasted rows become new QSOs:\n%s", H.doc.c_str());
                 // Paste a block of cells from the active cell down.
-                [NSPasteboard.generalPasteboard clearContents];
-                [NSPasteboard.generalPasteboard setString:@"15m\tFT8\r\n10m\tSSB\r\n" forType:NSPasteboardTypeString];
+                [gClipboard clearContents];
+                [gClipboard setString:@"15m\tFT8\r\n10m\tSSB\r\n" forType:NSPasteboardTypeString];
                 select({1});
                 [tw setValue:@(colOf(@"BAND")) forKey:@"activeColumn"];
                 menuItem(gt.menu, @"Paste");
@@ -7423,8 +7489,6 @@ int main(int argc, char **argv) {
                 }
                 [gw orderOut:nil];
             }
-            [NSPasteboard.generalPasteboard clearContents];
-            if (savedClipboard) [NSPasteboard.generalPasteboard setString:savedClipboard forType:NSPasteboardTypeString];
         }
 
         // ── Log Table: an edit goes into the record edited, or into none ──
@@ -7850,6 +7914,7 @@ int main(int argc, char **argv) {
             sendUdp(base, wsjtxQsoLogged("W1AW", "FT8", 14075123, (12 * 3600 + 15) * 1000));
             sendUdp(base, wsjtxMessage(12) + qString(adif));
             pump(0.4);
+            waitUntil([&] { return lastResult() == "Added as record 1"; });
             CHECK(count(H.doc, "<CALL:4>W1AW") == 1 && H.doc.find("<FREQ:9>14.075123") != std::string::npos &&
                       lastResult() == "Added as record 1",
                   "WSJT-X: one record from QSO Logged + Logged ADIF (%s):\n%s", lastResult().c_str(), H.doc.c_str());
@@ -7862,6 +7927,7 @@ int main(int argc, char **argv) {
             pump(0.3);
             CHECK(H.doc.find("K2XYZ") == std::string::npos, "QSO Logged waits for a Logged ADIF");
             pump(1.8);
+            waitUntil([&] { return H.doc.find("<CALL:5>K2XYZ") != std::string::npos; });  // used after a moment
             CHECK(H.doc.find("<CALL:5>K2XYZ") != std::string::npos && H.doc.find("<MODE:4>MFSK") != std::string::npos &&
                       H.doc.find("<SUBMODE:3>FT4") != std::string::npos && H.doc.find("<TIME_ON:6>123000") != std::string::npos &&
                       H.doc.find("<BAND:3>20m") != std::string::npos,
@@ -7872,12 +7938,14 @@ int main(int argc, char **argv) {
             sendUdp(base, "{\"type\":\"LOG.QSO\",\"value\":\"<call:5>K8JSC <qso_date:8>20261009 <time_on:6>121000 <band:3>40m "
                           "<mode:4>MFSK <submode:3>JS8\",\"params\":{\"CALL\":\"K8JSC\"}}");
             pump(0.4);
+            waitUntil([&] { return H.doc.find("<CALL:5>K8JSC") != std::string::npos; });
             CHECK(H.doc.find("<CALL:5>K8JSC") != std::string::npos && H.doc.find("<SUBMODE:3>JS8") != std::string::npos,
                   "JS8Call's LOG.QSO after a burst of decodes");
 
             // Plain ADIF over UDP (Log4OM's "ADD"), N1MM's add, replace and delete, HRD's command over TCP.
             sendUdp(base + 1, "ADD <CALL:5>K3ADD <QSO_DATE:8>20261009 <TIME_ON:4>1215 <FREQ:5>7.074 <MODE:3>FT8 <EOR>");
             pump(0.3);
+            waitUntil([&] { return H.doc.find("<CALL:5>K3ADD") != std::string::npos; });
             CHECK(H.doc.find("<CALL:5>K3ADD") != std::string::npos && H.doc.find("<BAND:3>40m") != std::string::npos, "ADIF over UDP");
             std::string n1mm = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<contactinfo><app>N1MM</app><contestname>CQ-WW-CW</contestname>"
                                "<timestamp>2026-10-09 16:43:38</timestamp><mycall>KW9D</mycall><band>3.5</band><rxfreq>352519</rxfreq>"
@@ -7885,6 +7953,7 @@ int main(int argc, char **argv) {
                                "<ID>abc123</ID></contactinfo>";
             sendUdp(base + 2, n1mm);
             pump(0.3);
+            waitUntil([&] { return H.doc.find("<CALL:5>W1N1M") != std::string::npos; });
             size_t before = count(H.doc, "<EOR>");
             CHECK(H.doc.find("<CALL:5>W1N1M") != std::string::npos && H.doc.find("<APP_N1MM_ID:6>abc123") != std::string::npos &&
                       H.doc.find("<CONTEST_ID:8>CQ-WW-CW") != std::string::npos,
@@ -7895,11 +7964,13 @@ int main(int argc, char **argv) {
             fixed.replace(fixed.find("W1N1M"), 5, "W1N1X");
             sendUdp(base + 2, fixed);
             pump(0.3);
+            waitUntil([&] { return H.doc.find("<CALL:5>W1N1X") != std::string::npos; });
             CHECK(H.doc.find("W1N1M") == std::string::npos && H.doc.find("<CALL:5>W1N1X") != std::string::npos &&
                       count(H.doc, "<EOR>") == before && lastResult().rfind("Replaced record", 0) == 0,
                   "N1MM's correction replaces the record (%s)", lastResult().c_str());
             sendUdp(base + 2, "<?xml version=\"1.0\"?><contactdelete><call>W1N1X</call><ID>abc123</ID></contactdelete>");
             pump(0.3);
+            waitUntil([&] { return H.doc.find("W1N1X") == std::string::npos; });
             CHECK(H.doc.find("W1N1X") == std::string::npos && count(H.doc, "<EOR>") == before - 1, "N1MM's delete removes it");
             {  // The sources above the list: each application's rows counted; one chosen shows only its rows.
                 NSButton *n1mmSource = (NSButton *)viewWithIdentifier(mw.contentView, @"activity.source.a3");
@@ -7917,10 +7988,12 @@ int main(int argc, char **argv) {
             CHECK(sendTcp(base + 3, "ver\rdb add {CALL=\"K4HRD\" QSO_DATE=\"20261009\" TIME_ON=\"121700\" FREQ=\"14074000\" MODE=\"FT8\" }\rexit\r"),
                   "connected to the TCP port");
             pump(0.4);
+            waitUntil([&] { return H.doc.find("<CALL:5>K4HRD") != std::string::npos; });
             CHECK(H.doc.find("<CALL:5>K4HRD") != std::string::npos && H.doc.find("<FREQ:6>14.074") != std::string::npos,
                   "HRD's db add over TCP");
             sendUdp(base + 1, "<CALL:5>K3ADD <QSO_DATE:8>20261009 <TIME_ON:4>1216 <FREQ:5>7.074 <MODE:3>FT8 <EOR>");
             pump(0.3);
+            waitUntil([&] { return lastResult().rfind("Already in the log", 0) == 0; });
             CHECK(count(H.doc, "K3ADD") == 1 && lastResult().rfind("Already in the log", 0) == 0, "a repeat isn't added (%s)",
                   lastResult().c_str());
             std::string hl;
@@ -7932,6 +8005,7 @@ int main(int argc, char **argv) {
             sendUdp(base + 1, "<CALL:5>K5QUE <QSO_DATE:8>20261009 <TIME_ON:4>1220 <BAND:3>20m <MODE:2>CW <EOR>");
             pump(0.3);
             std::string queuePath = std::string(tmp.UTF8String) + "/ADIFLint-queue.adi";
+            waitUntil([&] { return fileText(queuePath).find("<CALL:5>K5QUE") != std::string::npos; });
             CHECK(H.doc == otherDoc && fileText(queuePath).find("<CALL:5>K5QUE") != std::string::npos &&
                       lastResult().find("station.adi is open in another tab") != std::string::npos &&
                       findButton(mw.contentView, @"Add 1 Queued QSO") != nil,
@@ -7946,6 +8020,7 @@ int main(int argc, char **argv) {
             activate(otherPath, otherDoc, {});
             sendUdp(base + 1, "<CALL:5>K6DSK <QSO_DATE:8>20261009 <TIME_ON:4>1225 <BAND:3>20m <MODE:2>CW <EOR>");
             pump(0.3);
+            waitUntil([&] { return fileText(logPath).find("<CALL:5>K6DSK") != std::string::npos; });
             CHECK(H.doc == otherDoc && fileText(logPath).find("<CALL:5>K6DSK") != std::string::npos &&
                       lastResult().find("(in the file)") != std::string::npos,
                   "written to the log's file when it isn't open (%s)", lastResult().c_str());
@@ -7963,7 +8038,7 @@ int main(int argc, char **argv) {
             [fh writeData:[@"<call:5>K7FIL <qso_date:8>20261009 <time_on:6>122900 <band:3>20m <mode:3>FT8 <eor>\n"
                               dataUsingEncoding:NSUTF8StringEncoding]];
             [fh closeFile];
-            for (int i = 0; i < 30 && fileText(logPath).find("K7FIL") == std::string::npos; ++i) pump(0.1);
+            waitUntil([&] { return fileText(logPath).find("K7FIL") != std::string::npos; });
             CHECK(fileText(logPath).find("<CALL:5>K7FIL") != std::string::npos && fileText(logPath).find("OLD1") == std::string::npos,
                   "a QSO appended to a watched file is captured, the old ones aren't");
             head = labelWithLines(mw.contentView, 2);
@@ -7975,7 +8050,7 @@ int main(int argc, char **argv) {
             sendUdp(base + 4, "[Log Report:Call:N2BJ, RxMHz:21.08580, TxMHz:21.08580, Band:15M, Mode:FSK, Power:5, dxcc_num:291, "
                               "logged_time:2026-10-09 12:40:00 +0000, dxcc_string:United States, city:NEW LENOX, state:IL, first_name:Barry, last_name:COHEN]");
             pump(0.4);
-            for (int i = 0; i < 20 && (H.doc + fileText(logPath)).find("N2BJ") == std::string::npos; ++i) pump(0.1);
+            waitUntil([&] { return (H.doc + fileText(logPath)).find("N2BJ") != std::string::npos; });
             std::string mldx = H.doc + fileText(logPath);
             CHECK(count(mldx, "<CALL:4>N2BJ") == 1 && mldx.find("<MODE:4>RTTY") != std::string::npos && mldx.find("<FREQ:9>21.085800") != std::string::npos,
                   "MacLoggerDX Log Report logged:\n%s", mldx.c_str());
@@ -7983,16 +8058,20 @@ int main(int argc, char **argv) {
             NSButton *followMldx = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followRadio");
             followMldx.state = NSControlStateValueOn;
             [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.save") performClick:nil];
-            for (int i = 0; i < 20 && ![labelWithLines(mw.contentView, 2) containsString:@"MacLoggerDX"]; ++i) pump(0.1);  // listening again
+            waitUntil([&] { return [labelWithLines(mw.contentView, 2) containsString:@"MacLoggerDX"]; });  // listening again
             sendUdp(base + 4, "[Radio Report:RxMHz:14.07400, TxMHz:14.07400, Band:20M, Mode:USB, Power:5]");
             pump(0.3);
             NSView *mldxRadio = viewWithIdentifier(aset.contentView, @"settings.apps.a5.radio");
+            waitUntil([&] {
+                return [mldxRadio respondsToSelector:@selector(title)] && [[mldxRadio valueForKey:@"title"] isEqualToString:@"Used for the radio"];
+            });
             NSString *mldxRadioTitle = [mldxRadio respondsToSelector:@selector(title)] ? [mldxRadio valueForKey:@"title"] : @"";
             CHECK([mldxRadioTitle isEqualToString:@"Used for the radio"] && followMldx.state == NSControlStateValueOn,
                   "the radio from MacLoggerDX: its card says Used for the radio (%s)", mldxRadioTitle.UTF8String);
             if (NSWindow *rq = qsoWindow()) {
                 sendUdp(base + 4, "[Radio Report:RxMHz:7.03000, TxMHz:7.03000, Band:40M, Mode:CW, Power:5]");
                 pump(0.3);
+                waitUntil([&] { return [qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"]; });
                 CHECK([qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"] && [qsoControl(rq, @"BAND").stringValue isEqualToString:@"40m"] &&
                           [qsoControl(rq, @"MODE").stringValue isEqualToString:@"CW"],
                       "New QSO follows the radio: %s %s", qsoControl(rq, @"FREQ").stringValue.UTF8String, qsoControl(rq, @"MODE").stringValue.UTF8String);
@@ -8079,7 +8158,7 @@ int main(int argc, char **argv) {
                 sendUdp(base, wsjtxQsoLogged("9A5SYN", "FT8", 14074000, (13 * 3600) * 1000));
                 sendUdp(base, wsjtxMessage(12) + qString("<call:6>9A5SYN <mode:3>FT8 <qso_date:8>20261009 <time_on:6>130000 <band:3>20m "
                                                          "<freq:9>14.074000 <station_callsign:4>KW9D <eor>"));
-                for (int i = 0; i < 60 && fileText(std::string(syncLog.UTF8String)).find("<CLUBLOG_QSO_UPLOAD_STATUS:1>Y") == std::string::npos; ++i) pump(0.1);
+                waitUntil([&] { return fileText(std::string(syncLog.UTF8String)).find("<CLUBLOG_QSO_UPLOAD_STATUS:1>Y") != std::string::npos; });
                 std::string inPipe = fileText(std::string(syncLog.UTF8String)), sentNow = uploadsLog().substr(std::min(uploadsBefore.size(), uploadsLog().size()));
                 CHECK(count(inPipe, "<CALL:6>9A5SYN") == 1 && inPipe.find("<DXCC:3>497") != std::string::npos &&
                           inPipe.find("<COMMENT:13>via Sync, FT8") != std::string::npos && H.doc.find("9A5SYN") == std::string::npos &&
@@ -8109,7 +8188,7 @@ int main(int argc, char **argv) {
                 [append writeData:[@"<CALL:6>9A2NEW <QSO_DATE:8>20261009 <TIME_ON:4>1400 <BAND:3>40m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n"
                                       dataUsingEncoding:NSUTF8StringEncoding]];
                 [append closeFile];
-                for (int i = 0; i < 80 && fileText(std::string(syncLog.UTF8String)).find("9A2NEW") == std::string::npos; ++i) pump(0.1);
+                waitUntil([&] { return fileText(std::string(syncLog.UTF8String)).find("9A2NEW") != std::string::npos; });
                 std::string fromFile = fileText(std::string(syncLog.UTF8String));
                 CHECK(fileListed && fromFile.find("<CALL:6>9A2NEW") != std::string::npos && fromFile.find("9A1OLD") == std::string::npos &&
                           fromFile.find("<COMMENT:13>via Sync, FT8") != std::string::npos,
@@ -8303,6 +8382,7 @@ int main(int argc, char **argv) {
                 qsoControl(qwc, @"CQZ").stringValue = @"14";
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwc, @"CALL")];
                 pump(0.3);
+                waitUntil([&] { return [summaryLabel(panelView(qwc)).stringValue containsString:@"doesn't count 30m"]; });
                 std::string thirty = summaryLabel(panelView(qwc)).stringValue.UTF8String;
                 CHECK(thirty.find("doesn't count 30m") != std::string::npos, "CQ WW: 30 m isn't one of its bands: %s", thirty.c_str());
                 [findButton(cwin.contentView, @"Stop") performClick:nil];
@@ -8378,7 +8458,7 @@ int main(int argc, char **argv) {
             NSButton *update = section ? (NSButton *)viewWithIdentifier(section, @"settings.lotwusers.update") : nil;
             CHECK(update && [update.title isEqualToString:@"Download"], "LoTW users: not downloaded at first, with Download");
             [update performClick:nil];
-            for (int i = 0; i < 30 && ![labelContaining(section, @"calls") length]; ++i) pump(0.05);
+            waitUntil([&] { return [labelContaining(section, @"calls") length] > 0; });
             CHECK([labelContaining(section, @"5 calls, downloaded") length] > 0, "the list downloaded: %s",
                   labelContaining(section, @"calls").UTF8String);
             closeSettings();
@@ -8392,7 +8472,7 @@ int main(int argc, char **argv) {
                 qsoControl(qwl, @"CALL").stringValue = call;
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwl, @"CALL")];
                 pump(0.9);  // the lookup runs 0.6 s after typing; under load, a little later
-                for (int k = 0; k < 20 && detailsFacts() == previous; ++k) pump(0.1);
+                waitUntil([&] { return detailsFacts() != previous; });
                 return previous = detailsFacts();
             };
             std::string recent = lookupLine(@"K1AB"), old = lookupLine(@"K1PRK"), none = lookupLine(@"W9ZZZ");
@@ -9490,6 +9570,7 @@ int main(int argc, char **argv) {
                 pump(0.2);
                 setBox((NSButton *)inPopover(@"map.solar.on"), true);
                 pump(0.6);
+                waitUntil([&] { return [tile.title containsString:@"SFI 101"]; });
                 NSString *summary = tile.title;
                 NSView *facts = inPopover(@"map.solar.facts");
                 bool shown = facts && labelContaining(facts, @"B3.7") && labelContaining(facts, @"G1 minor") && labelContaining(facts, @"101 sfu") &&
@@ -9509,6 +9590,7 @@ int main(int argc, char **argv) {
                 NSBitmapImageRep *before = mapImage();
                 setBox(auroraBox, true);
                 pump(0.6);
+                waitUntil([&] { return colourGap(colourAt(before, pointFor(20, 66)), colourAt(mapImage(), pointFor(20, 66))) > 0.05; });
                 NSBitmapImageRep *after = mapImage();
                 double ring = colourGap(colourAt(before, pointFor(20, 66)), colourAt(after, pointFor(20, 66)));
                 double south = colourGap(colourAt(before, pointFor(20, 20)), colourAt(after, pointFor(20, 20)));
@@ -9638,7 +9720,7 @@ int main(int argc, char **argv) {
             CHECK(iotaSection && [labelContaining(iotaSection, @"Not installed") length] && infoButtonIn(iotaSection) != nil,
                   "Settings: IOTA Groups, not installed, explained with an i");
             [findButton(iotaSection, @"Download") performClick:nil];
-            for (int i = 0; i < 30 && ![labelContaining(iotaSection, @"groups,") length]; ++i) pump(0.05);
+            waitUntil([&] { return [labelContaining(iotaSection, @"groups,") length] > 0; });
             CHECK([labelContaining(iotaSection, @"4 groups, downloaded") length] > 0 &&
                       [[NSFileManager defaultManager] fileExistsAtPath:[tmp stringByAppendingPathComponent:@"ADIFLint-iota-groups.json"]],
                   "IOTA's group list downloaded (the 4 good groups of the test file) into the config folder: %s",
@@ -9698,7 +9780,7 @@ int main(int argc, char **argv) {
                   "Settings: POTA Parks, not installed, explained with an i");
             auto downloadParks = [&](NSString *expect) {
                 [(findButton(potaSection, @"Download") ?: findButton(potaSection, @"Update")) performClick:nil];
-                for (int i = 0; i < 40 && ![labelContaining(potaSection, expect) length]; ++i) pump(0.05);
+                waitUntil([&] { return [labelContaining(potaSection, expect) length] > 0; });
                 NSString *status = labelContaining(potaSection, @"active)");
                 return std::string(status ? status.UTF8String : "");
             };
@@ -10056,7 +10138,7 @@ int main(int argc, char **argv) {
                       outlinesStatus.stringValue.UTF8String);
                 where.stringValue = @"us-nj";
                 [(NSButton *)viewWithIdentifier(psw.contentView, @"settings.outlines.download") performClick:nil];
-                for (int i = 0; i < 60 && ![outlinesStatus.stringValue containsString:@"have an outline"]; ++i) pump(0.05);
+                waitUntil([&] { return [outlinesStatus.stringValue containsString:@"have an outline"]; });
                 NSString *log = [NSString stringWithContentsOfFile:[outDir stringByAppendingPathComponent:@"uploads.log"] encoding:NSUTF8StringEncoding
                                                              error:nil] ?: @"";
                 CHECK([outlinesStatus.stringValue isEqualToString:@"US-NJ: 2 of 3 parks have an outline (OSM 1, PAD-US 1)."] &&
@@ -10269,16 +10351,13 @@ int main(int argc, char **argv) {
                     bool back = shown(@"map.sidebar") && !shown(@"map.list") && shown(@"map.selected") && focus.state == NSControlStateValueOff;
                     [toggles[1] performClick:nil];
                     CHECK(focus && alone && back, "Focus Map: the map alone (%d), then the panes it hid back (%d)", alone, back);
-                    setenv("ADIFLINT_TEST_PASTEBOARD", "ADIFLintHarness", 1);
-                    NSPasteboard *pb = [NSPasteboard pasteboardWithName:@"ADIFLintHarness"];
+                    NSPasteboard *pb = gClipboard;
                     [pb clearContents];
                     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.copy") performClick:nil];
                     NSData *copied = [pb dataForType:NSPasteboardTypePNG];
                     NSBitmapImageRep *copiedRep = copied ? [NSBitmapImageRep imageRepWithData:copied] : nil;
                     CHECK(copiedRep && copiedRep.pixelsWide == (NSInteger)(mapView.bounds.size.width * 2) && [pb dataForType:NSPasteboardTypeTIFF],
                           "Copy Map: the map as a PNG (and TIFF) on the clipboard, %ld px wide", (long)copiedRep.pixelsWide);
-                    unsetenv("ADIFLINT_TEST_PASTEBOARD");
-                    [pb releaseGlobally];
                     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.saveview") performClick:nil];
                     pump(0.2);
                     NSTextField *named = nil;
@@ -10629,7 +10708,7 @@ int main(int argc, char **argv) {
                 NSTextField *detailStatus = (NSTextField *)viewWithIdentifier(setw.contentView, @"settings.mapdetail.status");
                 NSView *section = viewWithIdentifier(setw.contentView, @"settings.mapdetail");
                 auto waitFor = [&](NSString *text) {
-                    for (int i = 0; i < 400 && ![detailStatus.stringValue containsString:text]; ++i) pump(0.05);
+                    waitUntil([&] { return [detailStatus.stringValue containsString:text]; }, 40);
                     return (bool)[detailStatus.stringValue containsString:text];
                 };
                 NSInteger wi = [region indexOfItemWithRepresentedObject:@"state:WI"];
@@ -10953,7 +11032,7 @@ int main(int argc, char **argv) {
                 [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
                 pump(0.2);
                 NSTextField *spotStatus = (NSTextField *)popoverView(@"map.spots.status");
-                for (int k = 0; k < 40 && ![spotStatus.stringValue hasPrefix:@"5 stations on the map"]; ++k) pump(0.1);
+                waitUntil([&] { return [spotStatus.stringValue hasPrefix:@"5 stations on the map"]; });
                 std::string req = requests();
                 CHECK([spotStatus.stringValue hasPrefix:@"5 stations on the map, from 6 spots."] &&
                           [spotStatus.stringValue containsString:@"DX cluster: connected to 127.0.0.1"] &&
@@ -11442,7 +11521,8 @@ int main(int argc, char **argv) {
                     [findButton(panelView(qwLog), @"Log QSO") performClick:nil];
                     pump(0.3);
                 };
-                pump(0.6);  // the spots' change notice: the cluster is connected
+                pump(0.6);
+                waitUntil([&] { return [spotCluster.toolTip containsString:@"(127.0.0.1:"]; });  // the spots' change notice: the cluster is connected
                 CHECK(spotCluster && spotPota && spotCluster.state == NSControlStateValueOff && spotPota.state == NSControlStateValueOff &&
                           spotCluster.enabled && [spotCluster.toolTip containsString:@"(127.0.0.1:"] && spotPota.enabled &&
                           [spotPota.toolTip containsString:@"POTA activation"] && spotLine.hidden,
@@ -11461,7 +11541,7 @@ int main(int argc, char **argv) {
                 CHECK(dxSent() == 0 && spotLine.hidden, "logged with the boxes off: nothing spotted, nothing said");
                 setBox(spotCluster, true);
                 logIt();
-                for (int k = 0; k < 30 && ![spotLine.stringValue containsString:@"spotted"]; ++k) pump(0.1);
+                waitUntil([&] { return [spotLine.stringValue containsString:@"spotted"]; });
                 CHECK(heard.find("\r\ndx 7012.0 DL1ABC CW\r\n") != std::string::npos && dxSent() == 1 && !spotLine.hidden &&
                           [spotLine.stringValue hasPrefix:@"DX cluster: spotted (DX de K9TST:"],
                       "ticked: Log QSO spots DL1ABC on the cluster, the mode as its comment, and says the node's echo (%s)",
@@ -11488,7 +11568,7 @@ int main(int argc, char **argv) {
                 qsoControl(qwLog, @"FREQ").stringValue = @"7.012";
                 qsoControl(qwLog, @"MODE").stringValue = @"CW";
                 [findButton(panelView(qwLog), @"Log QSO") performClick:nil];
-                for (int k = 0; k < 30 && ![spotLine.stringValue containsString:@"On Air: 7012"]; ++k) pump(0.1);
+                waitUntil([&] { return [spotLine.stringValue containsString:@"On Air: 7012"]; });
                 CHECK(sentLog().find("HRDLOG ONAIR TEST 7012000 CW") != std::string::npos && [spotLine.stringValue containsString:@"HRDLog.net On Air: 7012"] &&
                           sentLog().find("HRDLOG ONAIR") != std::string::npos && sentLog().find("Code=") == std::string::npos,
                       "On Air: the frequency in Hz and the mode sent, never the upload code in the log (%s)", spotLine.stringValue.UTF8String);
@@ -12394,7 +12474,7 @@ int main(int argc, char **argv) {
 
                 // Off and on again: PSKReporter isn't asked again within five minutes; the cluster closes and reconnects.
                 setBox(mapBox(@"show", @"spots"), false);
-                for (int k = 0; k < 20 && !clientClosed; ++k) pump(0.1);
+                waitUntil(^bool { return clientClosed; });  // a block: clientClosed is __block
                 CHECK(clientClosed, "hiding the layer closes the cluster connection");
                 setBox(mapBox(@"show", @"spots"), true);
                 pump(0.5);
@@ -12429,6 +12509,7 @@ int main(int argc, char **argv) {
                         [dxccMenu selectItemWithTitle:@"New band"];
                         [dxccMenu sendAction:dxccMenu.action to:dxccMenu.target];
                         pump(0.3);
+                        queuedAfter(0.25);  // the list follows a sixth of a second later
                         bool newBand = views.selectedRow == 3 && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1;
                         std::string nbRows = std::to_string((long)views.selectedRow) + ":";
                         for (NSInteger r = 0; r < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++r) nbRows += std::string(" ") + cell(rowsTable, r, @"call").UTF8String;
@@ -12437,11 +12518,13 @@ int main(int argc, char **argv) {
                         [potaMenu selectItemWithTitle:@"POTA only"];
                         [potaMenu sendAction:potaMenu.action to:potaMenu.target];
                         pump(0.3);
+                        queuedAfter(0.25);
                         bool potaOnly = [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1 && [cell(rowsTable, 0, @"call") isEqualToString:@"K9ABC"];
                         NSString *clearTitle = ((NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear")).title;
                         [potaMenu selectItemAtIndex:0];
                         [potaMenu sendAction:potaMenu.action to:potaMenu.target];
                         pump(0.3);
+                        queuedAfter(0.25);
                         CHECK(!dxccMenu.hidden && newBand && potaOnly && [clearTitle isEqualToString:@"Clear (1)"] && views.selectedRow == 0 &&
                                   [rowsTable.dataSource numberOfRowsInTableView:rowsTable] > 1,
                               "Live's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly, clearTitle.UTF8String);
@@ -12500,7 +12583,7 @@ int main(int argc, char **argv) {
                         };
                         [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
                         std::string first = nameFact();
-                        for (int k = 0; k < 30 && nameFact().find("asking") != std::string::npos; ++k) pump(0.1);
+                        waitUntil([&] { return nameFact().find("asking") == std::string::npos; });
                         CHECK(lookupPop && (first == "asking QRZ.com..." || first == "not in your log or QRZ.com") &&
                                   nameFact() == "not in your log or QRZ.com",
                               "a spot's name from QRZ.com: '%s', then '%s'", first.c_str(), nameFact().c_str());
@@ -12617,6 +12700,7 @@ int main(int argc, char **argv) {
                        // another shows it again.
                         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
                         pump(0.2);
+                        queuedAfter(0.25);  // the list follows a sixth of a second later
                         NSRect legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
                         auto listed = [&]() {
                             for (NSInteger k = 0; k < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++k)
@@ -12630,11 +12714,13 @@ int main(int argc, char **argv) {
                             NSInteger was = [rowsTable.dataSource numberOfRowsInTableView:rowsTable];
                             [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, at, 1)];
                             [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
-                            pump(0.3);  // the list follows a sixth of a second later
+                            pump(0.3);
+                            queuedAfter(0.25);  // the list follows a sixth of a second later
                             if (!listed()) hid = [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == was - 1;
                             [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, at, 1)];
                             [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
                             pump(0.3);
+                            queuedAfter(0.25);
                         }
                         NSRect inView = legend;
                         CHECK(before && hid && listed() && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == rowsBefore &&
@@ -12770,6 +12856,7 @@ int main(int argc, char **argv) {
                 [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
                 pump(0.2);
                 spotStatus = (NSTextField *)popoverView(@"map.spots.status");
+                waitUntil([&] { return [spotStatus.stringValue containsString:@"Offline mode is on"]; });
                 CHECK([spotStatus.stringValue containsString:@"Offline mode is on"] && count(requests(), "SPOTHOLE ") == 1,
                       "offline: no feed runs (%s)", spotStatus.stringValue.UTF8String);
                 NSString *offScope = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue;
@@ -13348,13 +13435,12 @@ int main(int argc, char **argv) {
                               "a QSO's field; the scripts say them (%s)",
                               said.c_str());
                         closeSettings();
-                        // Copy: the script as written out (the clipboard as it was afterwards).
-                        NSString *savedClipboard = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
-                        press(named(@"copy", report));
-                        NSString *copied = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
-                        [NSPasteboard.generalPasteboard clearContents];
-                        if (savedClipboard) [NSPasteboard.generalPasteboard setString:savedClipboard forType:NSPasteboardTypeString];
-                        CHECK(copied && said == copied.UTF8String, "Copy: the script as written out (%s)", copied.UTF8String);
+                        // Copy: the script as written out, on the clipboard (the run's own, empty before the press).
+                        [gClipboard clearContents];
+                        bool copyLink = press(named(@"copy", report));
+                        NSString *copied = [gClipboard stringForType:NSPasteboardTypeString];
+                        CHECK(copyLink && copied && said == copied.UTF8String, "Copy: the script as written out (%s; its Copy link %s)", copied.UTF8String,
+                              copyLink ? "pressed" : "not found");
                         // A script hidden from the menu, and shown again: kept in the scripts file.
                         option(@"Report, name and QTH");
                         NSString *scriptsFile = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-scripts.adi"]
@@ -13941,7 +14027,7 @@ int main(int argc, char **argv) {
             run("Spots & Hunting...");
             NSWindow *spw = windowTitled(@"Activations & Spots");
             [findButton(spw.contentView, @"Refresh") performClick:nil];
-            for (int i = 0; i < 40 && !labelContaining(spw.contentView, @"Offline mode is on"); ++i) pump(0.05);
+            waitUntil([&] { return labelContaining(spw.contentView, @"Offline mode is on") != nil; });
             CHECK(labelContaining(spw.contentView, @"Offline mode is on") != nil, "offline: Spots makes no request and says why: %s",
                   labelWithLines(spw.contentView, 4).UTF8String);
             [spw orderOut:nil];
@@ -14086,6 +14172,7 @@ int main(int argc, char **argv) {
         notify(NPPN_SHUTDOWN);
 
         for (uint32_t m : H.unknown) CHECK(false, "plugin sent a message the harness does not model: %u", m);
+        clipboardUntouched();
         [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
         std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
         return gFailures ? 1 : 0;

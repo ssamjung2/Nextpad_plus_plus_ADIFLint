@@ -1,4 +1,5 @@
 #import "Tools/Uploads.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 
 #import "Tools/Families.h"
@@ -1331,8 +1332,9 @@ void openUpload(adif::UploadService s) {
                 for (size_t i = 0; i < pu->items.size() && i < ticks.size(); ++i)
                     if (ticks[i] && pu->items[i].problem.empty()) groups.push_back(pu->items[i].group);
                 std::string file = adif::uploadFile(adifhost::text(h), r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
-                [NSPasteboard.generalPasteboard clearContents];
-                [NSPasteboard.generalPasteboard setString:ADIFString(file) forType:NSPasteboardTypeString];
+                NSPasteboard *pb = clipboard::pasteboard();
+                [pb clearContents];
+                [pb setString:ADIFString(file) forType:NSPasteboardTypeString];
                 [pu->w.pane setStatus:ADIFString(trf("Copied the ADIF of the {qsos}, as it would be sent (without passwords or keys).",
                                                      {{"qsos", plural(groups.size(), "ticked QSO")}}))
                               severity:-1];

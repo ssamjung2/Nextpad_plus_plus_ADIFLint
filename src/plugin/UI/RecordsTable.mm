@@ -1,4 +1,5 @@
 // The records table: see RecordsTable.h.
+#import "Foundation/Clipboard.h"
 #import "Foundation/Strings.h"
 #import "UI/RecordsTable.h"
 #import "UI/Theme.h"
@@ -37,7 +38,7 @@
     if (self.owner.gridActive && self.owner.onCopy) self.owner.onCopy();
 }
 - (void)paste:(id)sender {
-    NSString *text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    NSString *text = [clipboard::pasteboard() stringForType:NSPasteboardTypeString];
     if (self.owner.gridActive && self.owner.onPaste && text) self.owner.onPaste(text);
 }
 - (void)delete:(id)sender {
@@ -608,7 +609,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
         return YES;
     }
     if ([key isEqualToString:@"v"]) {
-        NSString *text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+        NSString *text = [clipboard::pasteboard() stringForType:NSPasteboardTypeString];
         if (self.onPaste && text) self.onPaste(text);
         return YES;
     }

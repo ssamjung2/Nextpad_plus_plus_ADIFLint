@@ -196,6 +196,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Editor/LintCommands.mm
         src/plugin/Editor/RecordPanel.mm
         src/plugin/Editor/RecordPanelGlue.mm
+        src/plugin/Foundation/Clipboard.mm
         src/plugin/Foundation/Files.mm
         src/plugin/Foundation/L10n.mm
         src/plugin/Foundation/Network.mm
