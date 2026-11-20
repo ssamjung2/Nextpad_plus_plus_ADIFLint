@@ -1,13 +1,11 @@
-// The Operating Console (Start Logging): New QSO, Log Table, Map, Spots, contact map and QSO details as frames of one window. Each is still
-// the window it was (its code unchanged); while the layout is open its content is shown in a
-// frame of the layout's window, and the window's own calls (show, close, visible, first
-// responder, title) are answered for the frame.
+// The Operating Console (Start Logging): New QSO, Log Table, Map, Spots, contact map and QSO details as frames of one window. Each
+// panel's content is a view controller in its panel host (PanelHost.h); while the layout is open the console adopts it and shows
+// its view in a frame of the layout's window, and gives it back to the panel's own window as it leaves.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
 #import "UI/Theme.h"
-#import "UI/Dockable.h"
 
 #include <functional>
 #include <string>
@@ -59,15 +57,7 @@ void setStatus(const std::string &text);
 void setApplyPanesHandler(void (^handler)(void));
 void setListSuppressedHandler(void (^handler)(bool on));
 
-// The docked windows' own calls (the window host's overrides, WindowHost.mm): true when the layout answered.
-bool show(NSWindow<ADIFDockable> *window);
-bool hide(NSWindow<ADIFDockable> *window, bool closing);
-bool visible(NSWindow<ADIFDockable> *window);
-void retitle(NSWindow<ADIFDockable> *window);
-// What the window shows: while docked its content sits in a frame, not in the window.
-NSView *content(NSWindow<ADIFDockable> *window);
-
-// The same for a panel host (PanelHost.h; windowing::containment()): the console adopts its view controller into its frame.
+// A panel's host (PanelHost.h): the console adopts its view controller into its frame.
 bool adopt(ADIFPanelHost *host);   // shown in its frame, its tab in front: true when the console holds its place (as show)
 bool hide(ADIFPanelHost *host);    // its frame closed, its place kept: true when it was in the console
 bool visible(ADIFPanelHost *host);

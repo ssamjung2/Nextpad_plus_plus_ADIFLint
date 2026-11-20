@@ -43,7 +43,7 @@ std::string join(const std::vector<std::string> &v, const char *sep) {
 struct State {
     NSWindow *window = nil;  // the panel's window
     ADIFToolPane *w = nil;   // the window's content
-    ADIFPanelHost *host = nil;  // with windowing::containment(): w in a panel host, shown through it (in the window or a console frame)
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame)
     NSTextField *targetLabel = nil, *appsLabel = nil;
     NSStackView *sources = nil;      // All, then each application: the list's filter
     std::string sourcesKey;          // the applications the strip was built for
@@ -274,25 +274,22 @@ void cmdMonitor() {
     if (!m.w) {
         // Sync Activity: an operating panel, a window of its own or a frame of the Operating Console.
         // A normal window, as the operating panels are.
-        NSWindow<ADIFDockable> *window = windowing::makeHost(adif::layout::kActivity, windowing::HostKind::Window, NSMakeRect(0, 0, 900, 560),
-                                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                                   NSWindowStyleMaskMiniaturizable,
-                                                               nil, nil);
+        NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kActivity, windowing::HostKind::Window, NSMakeRect(0, 0, 900, 560),
+                                                                 NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                                     NSWindowStyleMaskMiniaturizable,
+                                                                 nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
         window.title = T(@"Sync Activity");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
         m.host = windowing::hostContent(window, w);
-        w.onClosePressed = ^{  // docked: its frame closes
-            if (m.host) [m.host hide];
-            else [window performClose:nil];
-        };
+        w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes
         m.window = window;
         m.w = w;
         capture::onChange(^{ refresh(); });  // from now on the engine's changes show here
         window.title = T(@"Sync Activity");
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Panels menu follows
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Panels menu follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -325,7 +322,7 @@ void cmdMonitor() {
         m.sources.identifier = @"activity.sources";
         [w addOptionRow:@[ ADIFLabel(@"Show:"), m.sources ]];
         ui::observeOnMain(ADIFApplicationsChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && shown()) capture::refresh();  // docked too: asked through its host, if it has one
+            if (shown()) capture::refresh();  // in the console too: asked through its host
         });
         m.syncLine = ADIFLabel(@"");
         m.syncLine.identifier = @"activity.sync";
@@ -346,7 +343,7 @@ void cmdMonitor() {
         ADIFOnAction(syncSettings, ^{ openSettings(-6); });
         [w addOptionRow:@[ ADIFLabel(@"Sync:"), m.syncLine, m.syncSend, syncSettings ]];
         ui::observeOnMain(ADIFSyncChangedNotification, nil, nil, ^(NSNotification *) {
-            if (m.w && shown()) capture::refresh();
+            if (shown()) capture::refresh();
         });
         m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", setting("monitorAutoStart") == "1");
         ADIFOnAction(m.autoStart, ^{ setSetting("monitorAutoStart", m.autoStart.state == NSControlStateValueOn ? "1" : "0"); });
@@ -376,18 +373,13 @@ void cmdMonitor() {
         [w setDefaultButton:m.startStop];
     }
     capture::refresh();
-    if (m.host) [m.host show];
-    else [m.window makeKeyAndOrderFront:nil];
+    [m.host show];
 }
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-bool shown() {
-    if (m.host) return m.host.shown;
-    return m.w && m.window.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+bool shown() { return m.host.shown; }
 void closePanel() {
-    if (m.host && shown()) [m.host hide];  // in the console: its frame closes
-    else if (shown()) [m.window performClose:nil];  // docked: its frame closes
+    if (shown()) [m.host hide];  // in the console, its frame closes
 }
 
 }  // namespace syncactivity

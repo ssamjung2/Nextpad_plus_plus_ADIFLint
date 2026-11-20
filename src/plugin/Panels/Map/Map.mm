@@ -707,31 +707,22 @@ void goToIssue(size_t i) {
     if (mw.issues[i].start < adifhost::text(h).size()) goTo(h, mw.issues[i].start, true);
 }
 
-bool mapShown() {
-    if (mw.host) return mw.host.shown;
-    return mw.window && mw.window.visible;
-}
+bool mapShown() { return mw.host.shown; }  // none until it is first made
 
 void closeMap() {
-    if (!mapShown()) return;
-    if (mw.host) [mw.host hide];  // in the console: its frame closes
-    else [mw.window performClose:nil];  // docked: its frame closes
+    if (mapShown()) [mw.host hide];  // in the console, its frame closes
 }
 
 void setMapTitle(NSString *title) {
-    if (mw.host) mw.host.title = title;  // its frame's too, which a hosted window's title doesn't reach
-    else mw.window.title = title;
+    mw.host.title = title;  // its frame's too, which its window's title doesn't reach
 }
 
-bool makeFirstResponder(NSResponder *responder) {
-    return mw.host ? [mw.host makeFirstResponder:responder] : [mw.window makeFirstResponder:responder];
-}
+bool makeFirstResponder(NSResponder *responder) { return [mw.host makeFirstResponder:responder]; }
 
-NSWindow *contentWindow() { return mw.host ? mw.host.contentWindow : mw.window; }
+NSWindow *contentWindow() { return mw.host.contentWindow; }
 
-// Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): with containment, docked,
-// the console's, not its own, which is hidden; behind a tab, where its content is in none, its own. Without containment its own, as
-// before (hidden too while it is docked).
+// Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): in the console, the
+// console's, not its own, which is hidden; behind a tab, where its content is in none, its own.
 void announce(NSString *said) {
     if (NSWindow *w = contentWindow() ?: mw.window)
         NSAccessibilityPostNotificationWithUserInfo(w, NSAccessibilityAnnouncementRequestedNotification,

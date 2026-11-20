@@ -52,7 +52,7 @@ enum { kSpotsPota, kSpotsWwff, kSpotsSpothole, kSpotsClubsota };
 struct Spots {
     NSWindow *window = nil;  // its panel's window
     ADIFToolPane *w = nil;   // the window's content
-    ADIFPanelHost *host = nil;  // with windowing::containment(): w in a panel host, shown through it (in the window or a console frame)
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame)
     NSSearchField *search = nil;
     NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
     NSButton *use = nil;
@@ -382,25 +382,21 @@ namespace activationsspots {
 void open() {
     if (!spots.w) {
         // A normal window, not a floating panel: its filters are typed in.
-        NSWindow<ADIFDockable> *window = windowing::makeHost(adif::layout::kSpots, windowing::HostKind::Window, NSMakeRect(0, 0, 1060, 520),
-                                                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                                 NSWindowStyleMaskMiniaturizable,
-                                                             nil, nil);
+        NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kSpots, windowing::HostKind::Window, NSMakeRect(0, 0, 1060, 520),
+                                                               NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                                   NSWindowStyleMaskMiniaturizable,
+                                                               nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
         window.title = T(@"Spots");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(1060, 520) headline:NO];
         spots.host = windowing::hostContent(window, w);
-        w.onClosePressed = ^{  // docked: its frame closes
-            if (spots.host) [spots.host hide];
-            else [window performClose:nil];
-        };
+        w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
         spots.window = window;
         spots.w = w;
-        if (spots.host) spots.host.title = T(@"Activations & Spots");  // its view controller's too (the host gave it "Spots")
-        else window.title = T(@"Activations & Spots");
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
+        spots.host.title = T(@"Activations & Spots");  // its view controller's too (the host gave it "Spots")
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
@@ -456,7 +452,7 @@ void open() {
         spots.use.enabled = NO;
         [w setDefaultButton:spots.use];
         spots.timer = ui::every(60, nil, ^(NSTimer *t) {
-            if (!shown()) return;  // docked too: asked through its host, if it has one
+            if (!shown()) return;  // in the console too: asked through its host
             // Spothole every 2 minutes, as it asks; POTA and WWFF every minute.
             if (spots.program.indexOfSelectedItem == kSpotsSpothole &&
                 CFAbsoluteTimeGetCurrent() - spots.lastSpothole < 115)
@@ -465,8 +461,7 @@ void open() {
         }, ui::TimerModes::Common);
     }
     [spots.w setTarget:logLine()];
-    if (spots.host) [spots.host show];
-    else [spots.window makeKeyAndOrderFront:nil];
+    [spots.host show];
     spotsFetch();
     ADIFPanelShownChanged();
 }
@@ -475,21 +470,17 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
     spots.handler = handler;
 }
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-bool shown() {
-    if (spots.host) return spots.host.shown;
-    return spots.w && spots.window.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+bool shown() { return spots.host.shown; }
 
 void toggle() {
     if (!shown()) return open();
-    if (spots.host) [spots.host hide];  // in the console: its frame closes
-    else [spots.window performClose:nil];  // docked: its frame closes
+    [spots.host hide];  // in the console, its frame closes
     ADIFPanelShownChanged();
 }
 
 void documentChanged() {
-    if (shown() && !spots.all.empty()) spotsShow();  // docked too: asked through its host, if it has one
+    if (shown() && !spots.all.empty()) spotsShow();  // in the console too: asked through its host
 }
 
 }  // namespace activationsspots

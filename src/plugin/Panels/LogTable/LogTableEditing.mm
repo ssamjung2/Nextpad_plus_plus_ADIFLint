@@ -369,8 +369,7 @@ void tableShowAddField() {
     [table.addName addItemsWithObjectValues:names];
     table.addName.stringValue = @"";
     table.addRow.hidden = NO;
-    if (table.host) [table.host makeFirstResponder:table.addName];  // in the window its content is in now: docked, the console's
-    else [table.window makeFirstResponder:table.addName];
+    [table.host makeFirstResponder:table.addName];  // in the window its content is in now: in the console, the console's
 }
 
 void tableAddField() {
@@ -395,8 +394,7 @@ void tableAddField() {
     tableRefresh();
     auto it = std::find(table.columns.begin(), table.columns.end(), f);
     if (it != table.columns.end()) table.w.table.activeColumn = (NSInteger)(it - table.columns.begin()) + 1;
-    if (table.host) [table.host makeFirstResponder:nil];
-    else [table.window makeFirstResponder:nil];
+    [table.host makeFirstResponder:nil];
     [table.w setStatus:ADIFString(trf("Added the column {field}: select a row and type its value (or paste a column of values).", {{"field", f}}))
               severity:-1];
 }

@@ -28,9 +28,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 @end
 
 @implementation ADIFQsoPanel {
-    NSWindow<ADIFDockable> *_window;
-    ADIFPanelHost *_host;  // with windowing::containment(): its content's host, which shows, hides and asks; else nil
-    NSView *_root;         // its content: its window's content view, or with containment a view of its own that its host shows
+    NSWindow<ADIFWindowHost> *_window;
+    ADIFPanelHost *_host;  // its content's host, which shows, hides and asks
+    NSView *_root;         // its content: a view of its own that its host shows
     NSTextField *_target, *_summary, *_note;
     NSScrollView *_scroll;
     ADIFFlippedView *_document;
@@ -71,13 +71,12 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _window.autorecalculatesKeyViewLoop = YES;
     _window.contentMinSize = NSMakeSize(420, 260);
     [_window center];
-    NSView *root = _window.contentView;
-    if (windowing::containment()) {  // in this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows
-        root = [[NSView alloc] initWithFrame:root.frame];
-        _host = windowing::hostContent(_window, root);
-        __weak ADIFQsoPanel *me = self;  // its frame closed by the console, which its window doesn't post: as its window's closing
-        ui::observe(ADIFPanelClosedInConsoleNotification, _host, self, ^(NSNotification *n) { [me windowWillClose:n]; });
-    }
+    // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
+    NSView *root = [[NSView alloc] initWithFrame:_window.contentView.frame];
+    _host = windowing::hostContent(_window, root);
+    __weak ADIFQsoPanel *me = self;
+    // Its frame closed by the console, which its window doesn't post: as its window's closing.
+    ui::observe(ADIFPanelClosedInConsoleNotification, _host, self, ^(NSNotification *n) { [me windowWillClose:n]; });
     _root = root;
 
     _target = [NSTextField labelWithString:@""];
@@ -217,7 +216,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     [buttons addLeading:_log];
     for (NSView *v in @[ _target, _stationRow, _scroll, _currentTime, _lookupRow, _facts, _note, _summary, _spotGrid, _spotStatus, buttons ])
         [root addSubview:v];
-    __weak ADIFQsoPanel *me = self;  // the link follows QSO Details opening and closing
+    // The link follows QSO Details opening and closing.
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [me showDetailsLink]; });
     const CGFloat m = kADIFMargin;
     _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
@@ -355,7 +354,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _scrollHeight.constant = MIN(520.0, 30.0 * rows.size() + 8);
     [self updateTimeEditability];
     // Fit the window to the rows (keeping any width the user gave it).
-    NSView *root = _root;  // its window's content view; docked, its frame's (the window, hidden, is fitted to it all the same)
+    NSView *root = _root;  // in its window, or in its frame in the console (the window, hidden, is fitted to it all the same)
     [root layoutSubtreeIfNeeded];
     NSSize fit = root.fittingSize;
     [_window setContentSize:NSMakeSize(MAX(NSWidth(root.frame), fit.width), fit.height)];
@@ -595,7 +594,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSString *now = [f.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     f.stringValue = now.length ? [NSString stringWithFormat:@"%@; %@", now, ADIFString(text)] : ADIFString(text);
     [self makeFirstResponder:f];
-    NSWindow *in = _host ? _host.contentWindow : _window;  // with containment, the window its content is in (docked, the console's)
+    NSWindow *in = _host.contentWindow;  // the window its content is in (in the console, the console's)
     if (NSText *editor = [in fieldEditor:NO forObject:f]) editor.selectedRange = NSMakeRange(f.stringValue.length, 0);  // the caret after it, to finish
     if (self.onChange) self.onChange();
 }
@@ -678,25 +677,22 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     if (i >= 0) [self makeFirstResponder:_controls[(NSUInteger)i]];
 }
 
-// The keyboard in its content: with containment through its host, in the window its content is in (docked, the console's); else
-// through its window, which the console answers for while it is docked.
+// The keyboard in its content, through its host: in the window its content is in (in the console, the console's).
 - (BOOL)makeFirstResponder:(NSResponder *)responder {
-    return _host ? [_host makeFirstResponder:responder] : [_window makeFirstResponder:responder];
+    return [_host makeFirstResponder:responder];
 }
 
 - (BOOL)shown {
-    return _host ? _host.shown : _window.visible;
+    return _host.shown;
 }
 
 - (void)show {
     [self updateTimeEditability];
-    if (_host) [_host show];
-    else [_window makeKeyAndOrderFront:nil];
+    [_host show];
 }
 
 - (void)hide {
-    if (_host) [_host hide];  // in the console: its frame closes
-    else [_window performClose:nil];
+    [_host hide];  // in the console, its frame closes
 }
 
 - (void)logPressed:(id)sender {

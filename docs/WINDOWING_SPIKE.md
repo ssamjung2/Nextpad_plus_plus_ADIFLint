@@ -26,7 +26,7 @@ basis of Phase H as written, chosen 2026-11-13. 6 to 12 were decided on 2026-11-
 Decisions; see Log); 17 goes with I.
 
 The order from 2026-11-19 (the owner's; see Log): Map Display step 2 (md3, done 2026-11-19); wave 6, the Map's containment (cw6, done 2026-11-20); the
-clean-up (the containment setting, the window overrides, the console's lines); **H9**, a green suite split by surface;
+clean-up (the containment setting, the window overrides, the console's lines; cu1, done 2026-11-20); **H9**, a green suite split by surface;
 **H10**, one checked way to write to the log; **H11**, the settings registry; **H8m**, the Map's structure and its
 layers; **H12**, the contracts brought in from Phase I; **H6b**, the second vocabulary pass; the **“Elmer” Operating
 Aids** rename, the foundation's first check; Phases J and K, the toolbar built once; then **the foundation's proof**,
@@ -87,11 +87,11 @@ about 6):
 | H4c | `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet`, and their call sites | G3, G28 | Done 2026-11-16 (waves C and D) | `Foundation/Observe` and `Foundation/Timers`, `UI/Presenting`; 64 observers, 19 timers, 8 popovers and 6 sheets converted, each as it behaved (a trace of every registration, timer, popover and sheet matched before and after). Left on purpose: Settings' info popover (made once and re-hosted on each show, which `ui::popover` doesn't fit), the Scripts alert, and four dispatch-source timers |
 | H6 | The vocabulary of section 10.1 | G25 | Done 2026-11-16 | By script: `workspace` → `console` (`Windowing/Console.*`, `ADIFConsole`, `ADIFConsoleFrame`, identifiers `console.*`), `worldmap` → `map`, `mapkit` → `mapview`, Contact Map → Static Map, QsoInfo → QsoDetails, `ADIFAccordion` → `ADIFCard`, `ADIFNewQsoPanel` → `ADIFQsoPanel`. Never inside string literals, so settings keys, layout ids and command identifiers are as they were. Monitor is split (wave E): `Services/Capture` (namespace `capture`: the sockets, the watched files, the queue, writing to the logs) names no window, and `Panels/SyncActivity/SyncActivity` reads its rows and state and gives it one block to call after each change. The classes H8 replaces keep their names until then |
 | H7 | The folders of section 10.4, imports naming them, the layer check | G29 | Done 2026-11-16 | 97 files moved into `Foundation/`, `Services/`, `UI/`, `Windowing/`, `Panels/`, `Settings/`, `Tools/` and `Editor/`; every import names its folder; `ToolWindow.h` holds only the tool window (80 importers now import what they use); `tools/check_layers.py` runs as the `layer_check` test, with 72 exceptions listed in `tools/layer_exceptions.txt` under the step that removes each |
-| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Wave 2, done 2026-11-19:** the Static Map and QSO Details. **Wave 3, done 2026-11-19:** Activations & Spots and the Log Table. **Wave 4, done 2026-11-19:** Spot Configuration and Your Station, with the console's first change: it tells a contained panel it closed it (`ADIFPanelClosedInConsoleNotification`, G19). **Wave 5, done 2026-11-19:** New QSO, with the console's second change: Start Logging's check that New QSO opened takes a contained host too. **Map Appearance out of the waves, 2026-11-19:** it is Settings' Map Display page (decision 8, step 1), so wave 6 is the Map alone. **Wave 6, done 2026-11-20:** the Interactive Map, the last panel: every panel has a host under containment, and through the containment mode the console's `windowOf:` never answers with a window (counted). **Left for H8:** the clean-up, the setting, the window overrides and the console's off-path lines removed (wave 6's list, `cw6-report.md` section 9; see Follow-ups) |
+| H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | Done 2026-11-20 | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Wave 2, done 2026-11-19:** the Static Map and QSO Details. **Wave 3, done 2026-11-19:** Activations & Spots and the Log Table. **Wave 4, done 2026-11-19:** Spot Configuration and Your Station, with the console's first change: it tells a contained panel it closed it (`ADIFPanelClosedInConsoleNotification`, G19). **Wave 5, done 2026-11-19:** New QSO, with the console's second change: Start Logging's check that New QSO opened takes a contained host too. **Map Appearance out of the waves, 2026-11-19:** it is Settings' Map Display page (decision 8, step 1), so wave 6 is the Map alone. **Wave 6, done 2026-11-20:** the Interactive Map, the last panel: every panel has a host under containment, and through the containment mode the console's `windowOf:` never answers with a window (counted). **The clean-up, done 2026-11-20 (cu1):** containment the only path: the setting `windowContainment` no longer read (a retired key, kept as it is in old ini files); `ADIF_DOCKABLE_WINDOW`'s docking overrides and `UI/Dockable.h` gone (the macro is `ADIF_WINDOW_HOST`, keeping the theming and the Map's shortcuts; the panel's item is `ADIFWindowHost`'s `panelItem`); the console's borrowing code, `windowOf:` and its four posts of a window's closing gone (`closedHost:` kept, G19); `host_harness_contained` gone with them (`host_harness` is that run). With it, Settings' switch rows named for VoiceOver and found by search. |
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | After the clean-up (the owner's, 2026-11-19) | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | Next (after the clean-up, the owner's, 2026-11-19) | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -122,6 +122,7 @@ integration, not only for faults.
 | h8a to h8d, the `PluginState.h` design | Opus 5.5 | Opus 5.5 |
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
 | Containment waves 1 to 6 (cw1 to cw6) | Opus 5.5 | Opus 5.5 |
+| The clean-up after containment (cu1) | Opus 5.5 | Opus 5.5 |
 | The Log Table fix (ltfix) | Opus 5.5 | Opus 5.5 (at review, following rows found O(n²) and sent back: made O(n log n)) |
 | The Map Display plan (md1), steps 1 and 2 (md2, md3) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
@@ -950,6 +951,48 @@ integration, not only for faults.
   `lang_layout` clean. After the merge the tree is that worktree's, file for file. The owner's by-hand list:
   `cw6-report.md`, section 7. Snapshot base29. Every panel has a host: the clean-up next.
 
+- **2026-11-20. The clean-up after containment integrated (cu1): containment the only path, and Settings' switch rows.**
+  Decision 6's last step. `windowing::containment()`, its read of `windowContainment` and `ADIFLINT_CONTAINMENT` are
+  gone; `hostContent` always gives a host, and every panel shows, hides, asks and retitles through it, its "made and
+  shown" tests asking the host alone (none before the panel is first made). `windowContainment` is never read or
+  written: an ini that has it keeps the line as it was (a new check, seeded with `windowContainment=0`).
+  `ADIF_DOCKABLE_WINDOW` is `ADIF_WINDOW_HOST`: 10 of its 12 methods, `dockHost` and `hosted` gone; its theming as it
+  shows and the Map's shortcuts (`performKeyEquivalent:`) kept. `dockItem` is still needed (the panel host finds its
+  panel by it, and the harness its windows): it is `ADIFWindowHost`'s `panelItem`, and `UI/Dockable.h` is gone. The
+  console's borrowing code went (`console::show`, `hide`, `visible`, `content` and `retitle` for a window; `dock:`,
+  `contentOf:`, `hide:closing:`, `retitle:`; `windowOf:`, its window table and its nine callers' window branches,
+  `frameToggled:`'s dead one included); `undock:` is folded into `disown:`, and `undockAll:` is `disownAll:`; its four
+  posts of `NSWindowWillCloseNotification` went, each `closedHost:` beside them kept (G19). Night Mode's `docked()` and
+  Clocks' `dockHost` test went: under containment both always answered no, so Night Mode still tints each panel once
+  (the shared checks, and a mutant). Each removal is base29's "on" branch, in the same order. In `src`, 497 lines
+  removed and 232 added (the clean-up alone net −272); 22 files smaller, 6 the same size (comments). Wave 6's list was
+  wrong or short in eight places (`cu1-report.md`, section 2): the macro had 12 methods, not eleven; only New QSO and
+  the Map had an `if (containment())` block; `MapWindow.mm:1698` and `NewQso.mm:58` weren't listed; `dockItem` is
+  still needed, with the harness's two uses of it; `SyncActivity.mm:245` isn't the off path; and the abandon check's
+  count of window closings is kept, against the list, since it still catches a panel's own window really closing.
+  The names the step left are listed for H6b (Follow-ups). **Settings' switch rows:** `toggleRow()` names its switch
+  for VoiceOver with the row's name, and search reads a toggle row's name however it wraps (it knows the names
+  `toggleRow()` made) and still skips explanations; Map Display dropped its own labels and one-line names, kept for
+  search only (md3), and its names keep their tooltips, the old checkboxes' explanations. The search dump of every
+  setting's text on every page, base29 against the change: only Editor's seven rows differ, now found. Map Display's
+  and Editor's pages are pixel for pixel the same in English; `lang_layout` covers the five languages. Tests:
+  `host_harness_contained` is gone; the harness lost `countWindowOf` and every `dockHost` test; G2's checks stay as
+  plain checks; none weakened (each change with its reason, `cu1-report.md`, section 4). Six mutations in three
+  builds (the old key honoured; the key dropped from the ini; `toggleRow()` unlabelled; search skipping a wrapping
+  name; Night Mode tinting a docked panel twice; a frame's menu without `closedHost:`) each failed their checks.
+  Proof (temporary probe, all 11 panels and the console): against base29 with containment on, the dumps, the check
+  messages and the settled pictures the same but for what the run's own time draws and the noise between two runs of
+  the change (the same 89 full-harness pictures differ in both comparisons; the lead looked at two of those left after
+  masking: a time stamp, and the sun's angle and a time). Against base29 off: G2, Clocks' first height, New QSO's
+  caret, the Map's list height, and one more of the same kind, **accepted by the lead as the Map's list height was:**
+  with containment off, New QSO's hidden own window came back 30 points taller after the console closed with the Map
+  in its frame (Follow-ups). Found, the same in both trees, not fixed: the Map's "Today" line says "the last at 08::5"
+  for 08:55 (Follow-ups). Suite: build clean, no warnings; 14 tests; `host_harness` 1,387 of 1,389 (three new
+  switch-row checks; the two baseline failures only); containment 566 of 566 (`windowOf:`'s count out, the old ini's
+  check in); unopened Map 93 of 93; `adif_tests` 2,031; `lang_check` the same 39 stale keys; `lang_layout` clean;
+  `layer_check` with none listed. After the merge the tree is that worktree's, file for file. The owner's by-hand
+  list: `cu1-report.md`, section 9. Snapshot base30. H8 is done; H9 next.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -1018,7 +1061,10 @@ under the ground rules.
   **Wave 6 (the Interactive Map) done 2026-11-20: every panel has a host.** Its by-hand list (the docked Map with
   VoiceOver, Find, the list's shortcuts, Next Opportunity's announcement, its frame closed and opened with spots on, its
   title, Full Screen on its own, Night Mode, its list's height) is `cw6-report.md`, section 7; what only the off path
-  uses, for the clean-up, its section 9.
+  uses, for the clean-up, its section 9. **The clean-up done 2026-11-20 (cu1): containment is the only path** (Log);
+  its by-hand list (an old ini with `windowContainment=0`, Night Mode docked and on its own, VoiceOver in New QSO, the
+  Map and the Log Table both ways, the Window Chooser, Settings' switches by VoiceOver and by search) is
+  `cu1-report.md`, section 9.
 - **Titles after a language change (after the spike, or J).** Found by wave 2, the same with containment off and on.
   Clocks, Sync Activity and Operating Aids set their titles once (`Clocks.mm:1248`, `SyncActivity.mm:282`,
   `AidsPanel.mm:66`) and don't follow a language change: once the frame is next built, `showItems:`
@@ -1053,13 +1099,16 @@ under the ground rules.
 - **The Map Display button's VoiceOver label (J, G12).** Found by md2. An image-only button's label is AppKit's, from
   its symbol: VoiceOver says "Paint palette", not "Map Display..." (it said the same for "Map Appearance..."). Set a
   label in J's accessibility work, and look at the header's other image-only buttons then.
-- **Settings' switch rows: no VoiceOver name, and not found by search (the clean-up).** Found by md3. `toggleRow()`
+- **Settings' switch rows: no VoiceOver name, and not found by search (done 2026-11-20, the clean-up).** Found by md3. `toggleRow()`
   (`SettingsPage.mm:117`) sets no accessibility label on its switch, so Editor's seven switches probably reach VoiceOver
   unnamed (read from the code, not heard); and its name wraps, while Settings' search skips wrapping labels as
   explanations (`SettingsWindow.mm:432-434`), so searching "Colour ADIF syntax" finds nothing. Map Display's page works
   around both on its own (its labels, its names on one line). The lead's call: fix it once in Settings, `toggleRow()`
   naming its switch and search reading a toggle row's name however it wraps, then drop the page's workaround; in the
-  clean-up, with a check for Editor's rows. H11's declarations later give search the names directly.
+  clean-up, with a check for Editor's rows. H11's declarations later give search the names directly. **Done
+  2026-11-20 (cu1):** `toggleRow()` names its switch; search reads a toggle row's name from a table `toggleRow()` keeps
+  (`isToggleName`); Map Display's workaround is gone, its names keeping their tooltips; checked for Editor's 7 and Map
+  Display's 14, and an explanation still not found.
 - **Map Display's open choices (the owner's, asked 2026-11-19).** From md3: (1) the Shape popup's first item, "By layer:
   dots, triangles, diamonds": three drafts shortened as built (de "Je Ebene: Punkt, Dreieck, Raute", es "Por capa:
   punto, triángulo, rombo", fr "Point, triangle, losange par couche"), or the item "By layer" with the shapes in the
@@ -1105,7 +1154,7 @@ under the ground rules.
   its own first responder. New QSO... while docked focuses it as expected.
 - **Start Logging given up hides the Map and the Log Table (a bug, after the spike).** Found by wave 5, the same with
   containment off and on. With a document that isn't ADIF in front, Start Logging shows its tip and no console;
-  `abandon` (`undockAll:NO`) has given the Map and the Log Table their content back but doesn't show their windows
+  `abandon` (`disownAll:NO`; `undockAll:` before the clean-up) has given the Map and the Log Table their content back but doesn't show their windows
   again, so if they were on screen on their own they are gone (shown again from their menus). New QSO on its own is
   untouched. Wave 6 found that the hidden Map's spot feeds, space weather and beacons keep running after it (it isn't
   told it closed), in both modes; the containment mode's abandon check pins that, so the fix changes that check too.
@@ -1120,7 +1169,13 @@ under the ground rules.
   `restorePane` falls back to the default 230 (it does below 110): the height you left is lost, and from the code its
   saved `mapListHeight` with it. With containment the host lays the view out as it goes in, and the list keeps its
   height. The lead's call, as for wave 5's caret: the setting's improvement (G2), and what remains after the clean-up.
-- **The clean-up (next), from wave 6.** `cw6-report.md`, section 9, lists every line only the off path uses: the
+- **New QSO's own window after the console closes (decided 2026-11-20: containment's kept).** Found by the
+  clean-up's proof (cu1). With containment off, once the console closed with the Map in its frame, New QSO's own
+  window, hidden, came back 30 points taller (560 by 768, against 738) and stayed so until the next Start Logging;
+  shown on its own in that stretch it would have opened taller (inferred, not seen). The same kind as the Map's list
+  height (the off path's swap of a window's content laying the view out late). The lead's call, as for the list:
+  containment's frame, the only path now.
+- **The clean-up, from wave 6 (done 2026-11-20, cu1).** `cw6-report.md`, section 9, lists every line only the off path uses: the
   window overrides and their callers (`ADIF_DOCKABLE_WINDOW`, `hosted`, `dockHost`, `console::show`, `hide`,
   `visible`, `content`, `retitle`, the console's `dock:`, `contentOf:`, `hide:closing:`, `retitle:`, and
   `dockHost`'s users in `Night.mm` and `Clocks.mm`); `windowOf:` and its nine callers, `frameToggled:`'s dead in both
@@ -1130,13 +1185,16 @@ under the ground rules.
   says "the panels moved so far"); and in the harness `dockedIn`'s `dockHost` branch, `countWindowOf`, the G2-only
   checks, which then always hold, and every "With ADIFLINT_CONTAINMENT=0" comment and run. The windows' own
   `NSWindowWillCloseNotification` observers stay: a panel on its own still closes its window. With it, Settings'
-  switch rows (below).
-- **VoiceOver's announcements from the docked Map (by hand, before the clean-up).** Next Opportunity's "Opportunity
+  switch rows (below). Done as listed, but for eight places where the list was wrong or short (`cu1-report.md`,
+  section 2; Log), among them the abandon check's count of window closings, kept.
+- **VoiceOver's announcements from the docked Map (by hand).** Next Opportunity's "Opportunity
   n of N" and a style chosen or saved were posted on the Map's own window, hidden while it is docked; with
   containment they are posted on the window its content is in, the console's while docked (behind a tab, still its
   own, hidden). Apple's example posts an announcement on the main window (AppKit's `announcementRequested`, read
   through Context7 by wave 6, 2026-11-19). Hear both modes (`cw6-report.md`, section 7, item 5): if VoiceOver says
   nothing from the hidden window, containment fixes that too; behind a tab a later step could post on the console's.
+  Since the clean-up (2026-11-20) the console's window is the only way; to hear the old one, build base29
+  (`refs/spike/base29`) with the setting off.
 - **Start Logging's Map not centred on the Home View (a bug, after the spike).** Found by wave 6, the same with
   containment off and on. `showForLogging` centres the Map on the Home View once the console lays out, but its frame is
   laid out again after, and the map keeps its west edge: a Home View at 43.07 N, 89.4 W ends at 43.07 N, 28.15 W (the
@@ -1153,7 +1211,9 @@ under the ground rules.
   notification, one "closed" from the host. The two `layoutIfNeeded` lines (`MapWindow.mm:1719`, `MapPanes.mm:178`)
   lay out nothing of the docked Map in either mode, so `revealSection`'s scroll to a card in the docked Map may use
   frames not yet laid out (inferred, not seen): drop or move them with the structure. `Map.h` imports Cocoa only for
-  what `mapWindow()` needed.
+  what `mapWindow()` needed. After the clean-up (cu1), `mw.window` is left for its made-yet tests, its making and
+  centring, `announce`'s fallback behind a tab, the two `layoutIfNeeded` lines and the close observer beside the
+  console's notification; `keyEquivalent` is a window-host property only the Map uses, reached through its host.
 - **The harness after wave 6 (H9).** The shared retitle check now takes the rest of a window's title after the panel's
   name as its frame's title (the Map's "— sample.adi") for every panel, a little looser for the Static Map and QSO
   Details, whose rest should be empty: give each panel the rest it expects. The full harness's Map section (`mapw`,
@@ -1162,7 +1222,30 @@ under the ground rules.
   `gScheduledMade`); `containedController` finds a panel by its title, which works for the Map only because the host
   titles its view controller with the window. One timing failure seen once, "WWFF spots: 3 rows" (Activations &
   Spots' fixture not in its table within its 2 s), in wave 6's suite run with base28's code, not repeated since: if it
-  comes back, wait for the rows, not a fixed time.
+  comes back, wait for the rows, not a fixed time. After the clean-up (cu1) the containment mode is the
+  panels-in-their-hosts mode, keeping the old vocabulary for H9 to name (`dockedIn`, `containedController`,
+  `Contained`, `containedChecks`, `ADIFLINT_TEST_CONTAINMENT`, the test's name and its "Containment:" messages);
+  `panelView` keeps a fallback to a window's content view for windows that are no panel's; Arrange Panels and
+  `windowShows` find windows by `panelItem`; the full harness's `mapw` is right everywhere. A probe that
+  recalculates the console's key view loop at every check breaks New QSO's Tab check.
+- **The names the clean-up left (H6b).** cu1 renamed only what it rewrote or emptied (`ADIFDockable` folded into
+  `ADIFWindowHost`, `dockItem` to `panelItem`, `ADIF_DOCKABLE_WINDOW` to `ADIF_WINDOW_HOST`, `undockAll:` to
+  `disownAll:`). Left, no longer describing anything or the console's dock vocabulary (`cu1-report.md`, section 3):
+  `ADIFDockItem` and `kDockNone` to `kDockCount` (`Console.h`, `PanelTable.mm`, `Console.mm`, `Panels.h`), G1's panel
+  id in their place; the console's `hideHost:`, `hostShows:` and `retitleHost:`, named apart from window versions now
+  gone; `docked` as a local, and "docked" in comments for "in the console" (the console, the Map, New QSO, QSO Details,
+  the Static Map, Sync Activity, the section panels, `UI/Controls.h`, and `Tools/TaskWindow.h`'s "never docks");
+  `theme::rehost` and `ADIFNightRetint`; the panels' `window` fields beside `host`, whose made-yet tests could ask the
+  host; `ADIFHostPanel` and `ADIFHostWindow` against 10.2's `ADIFWindowHost`, now the protocol's name.
+  `adif_layout.cpp`'s `dockItemPanel` reads old settings: stored data, its meaning kept.
+- **The Map's "Today" line reads "the last at 08::5" (a bug, after the spike).** Found by the clean-up's proof, the
+  same in both trees. For a QSO at 08:55, `SelectedPanel.mm:1095` puts a colon into a time that `displayTime`
+  (`adif_world.cpp:191`) has already formatted ("08:55" becomes "08" + ":" + ":5"). Fix: show the formatted time as
+  it is, and check the line in the harness.
+- **`windowContainment`, a retired key (H11).** Since the clean-up it is never read or written, and an ini that has it
+  keeps the line (checked, seeded with `=0`), as with `mapStyleGroupsOpen`: the registry lists it as retired.
+  Settings' search knows toggle rows' names from a table `toggleRow()` keeps (`isToggleName`); the declarations can
+  give search the names directly, and that table go.
 - **A test for the docked spreadsheet (I or J).** The Log Table's editing is checked undocked; a harness
   check that types into a cell of the docked Log Table, and receives rows mid-edit, would pin down the
   fix F1 brought.

@@ -2,7 +2,6 @@
 
 #import <CoreImage/CoreImage.h>
 
-#import "UI/Dockable.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
 #include "Foundation/PluginHost.h"
@@ -39,9 +38,6 @@ void tint(NSView *v, BOOL on) {
     }
 }
 
-// Docked, its content is in the console's window, under the console's own filter: none of its own.
-BOOL docked(NSWindow *w) { return [w conformsToProtocol:@protocol(ADIFDockable)] && ((id<ADIFDockable>)w).dockHost != nil; }
-
 // ADIF Lint's own windows go dark and back to the system's look; another (Nextpad++'s) gets its own look back after.
 void tintWindow(NSWindow *w, BOOL on) {
     if (!gAppearance) gAppearance = [NSMapTable weakToStrongObjectsMapTable];
@@ -55,7 +51,7 @@ void tintWindow(NSWindow *w, BOOL on) {
     } else {
         w.appearance = nil;
     }
-    tint(w.contentView, on && !docked(w));
+    tint(w.contentView, on);  // a panel in the console has none here: its view is under the console's filter only
 }
 
 // Every window of the application, not only ADIF Lint's: Nextpad++'s editor windows and its own panels too (a plugin

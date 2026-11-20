@@ -55,7 +55,7 @@ struct SectionPanel {
     const char *id;  // its panel's (adif_layout.h); its Settings group, dock item and title are in the panel table (Panels.mm)
     ADIFHostWindow *window;
     ADIFSectionPanel *content;  // the window's content view's controller
-    ADIFPanelHost *host;        // with windowing::containment(): its content's host, which shows, hides and asks; else nil
+    ADIFPanelHost *host;        // its content's host, which shows, hides and asks
 };
 static SectionPanel gSectionPanels[] = {
     {adif::layout::kSpotSources, nil, nil, nil},
@@ -73,20 +73,20 @@ static void openSectionPanel(SectionPanel &p) {
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
-        ADIFPanelHost *host = windowing::hostContent(w, content);  // with windowing::containment(): in this window or a console frame
+        ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame
         [w center];
         NSString *section = spec.section;
-        void (^closed)(NSNotification *) = ^(NSNotification *) {  // closed (or its frame): the controls back in Settings
+        void (^closed)(NSNotification *) = ^(NSNotification *) {  // closed (its window, or its frame): the controls back in Settings
             [[settings() pageWithGroup:section] returnSection:section];
             ADIFPanelShownChanged();
         };
         ui::observe(NSWindowWillCloseNotification, w, nil, closed);
-        if (host) ui::observe(ADIFPanelClosedInConsoleNotification, host, nil, closed);  // its frame's closing, which its window doesn't post
+        ui::observe(ADIFPanelClosedInConsoleNotification, host, nil, closed);  // its frame's closing, which its window doesn't post
         p.window = w;
         p.content = content;
         p.host = host;
     }
-    NSView *page = p.content.document;  // docked too: its frame shows this same view
+    NSView *page = p.content.document;  // in the console too: its frame shows this same view
     if (NSView *controls = [[settings() pageWithGroup:spec.section] takeSection:spec.section]; controls && controls.superview != page) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];
@@ -98,19 +98,13 @@ static void openSectionPanel(SectionPanel &p) {
         ]];
     }
     [settings() showSource:-1];  // its values as they are now
-    if (p.host) [p.host show];
-    else [p.window makeKeyAndOrderFront:nil];
+    [p.host show];
 }
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-static bool sectionPanelShown(const SectionPanel &p) {
-    if (p.host) return p.host.shown;
-    return p.window && p.window.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+static bool sectionPanelShown(const SectionPanel &p) { return p.host.shown; }
 static void closeSectionPanel(const SectionPanel &p) {
-    if (!sectionPanelShown(p)) return;
-    if (p.host) [p.host hide];  // in the console: its frame closes
-    else [p.window performClose:nil];
+    if (sectionPanelShown(p)) [p.host hide];  // in the console, its frame closes
 }
 
 bool spotSourcesShown() { return sectionPanelShown(gSectionPanels[0]); }

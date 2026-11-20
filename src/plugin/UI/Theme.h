@@ -1,8 +1,8 @@
 // One look for every panel (docs/WINDOWING_ARCHITECTURE.md, "Theming"): the spacing, type and
 // colour tokens panels draw with, and the appearance (the system's light or dark, Night Mode's
-// red) applied by whatever hosts a panel. A window that docks (a window host, WindowHost.h) is hosted
-// when it shows, with no call of its own; docked in the Operating Console it takes the
-// console's look, so its content is themed once, by the console.
+// red) applied by whatever hosts a panel. A panel's window (a window host, WindowHost.h) is hosted
+// when it shows, with no call of its own; a panel in the Operating Console takes the console's
+// look, so its content is themed once, by the console.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -39,7 +39,7 @@ NSColor *markColour(NSString *symbol);
 // (held weakly). Hosting again does nothing more.
 void host(NSWindow *window);
 void hostPopover(NSPopover *popover);
-// A window just docked in the console, or given its content back: the console's look, or its own.
+// A panel's window given its content back from the console: its own look again.
 void rehost(NSWindow *window);
 
 }  // namespace theme

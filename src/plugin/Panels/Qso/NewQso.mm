@@ -55,7 +55,7 @@ static bool isBlank(std::string_view text) {
     return true;
 }
 
-bool qsoVisible() { return gNewQso.qso && gNewQso.qso.shown; }
+bool qsoVisible() { return gNewQso.qso.shown; }  // none until it is first made
 
 
 struct QsoCheck {
@@ -460,7 +460,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         gNewQso.qso.onLog = ^{ logQso(); };
-        ui::observe(NSWindowWillCloseNotification, gNewQso.qso.window, nil,  // closed (or its frame): the Map's button follows
+        ui::observe(NSWindowWillCloseNotification, gNewQso.qso.window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         ui::observe(ADIFOperatingStyleChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(true, false); });
         ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {  // Chasing's aids follow the spots
@@ -698,7 +698,7 @@ void cmdNewQso() {
 
 void toggleNewQso() {
     if (!qsoVisible()) return cmdNewQso();
-    [gNewQso.qso hide];  // docked: its frame closes
+    [gNewQso.qso hide];  // in the console, its frame closes
     ADIFPanelShownChanged();
 }
 

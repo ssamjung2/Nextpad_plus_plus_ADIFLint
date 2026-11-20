@@ -158,14 +158,10 @@ struct DisplayChoice {
                 saveFlag(key.c_str(), toggle.state == NSControlStateValueOn);
                 [page choiceChanged:kSwitch];  // the Map: applyStyle(); fillStyle();
             });
-            toggle.accessibilityLabel = T(c.title);  // VoiceOver's name for it, as the checkbox's title was
             control = toggle;
-            NSStackView *row = toggleRow(T(c.title), toggle);
-            // Its name on one line, as Settings' search takes a setting's name to be (SettingsWindow.mm, matchingSettingInView:), so
-            // that a search finds it; pointed at, it explains itself as the checkbox's title did.
-            NSTextField *name = (NSTextField *)row.arrangedSubviews.firstObject;
-            name.lineBreakMode = NSLineBreakByTruncatingTail;
-            name.toolTip = T(c.tip);
+            NSStackView *row = toggleRow(T(c.title), toggle);  // VoiceOver's name for the switch, as the checkbox's title was
+            // Pointed at, its name explains itself as the checkbox's title did.
+            ((NSTextField *)row.arrangedSubviews.firstObject).toolTip = T(c.tip);
             [groups.back().views addObject:row];
         }
         control.identifier = c.ident;

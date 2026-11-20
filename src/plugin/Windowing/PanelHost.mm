@@ -1,25 +1,9 @@
 // The panel host: see PanelHost.h.
 #import "Windowing/PanelHost.h"
 
-#import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Windowing/Console.h"
 #import "Windowing/WindowHost.h"
-
-#include <cstdlib>
-#include <string>
-
-namespace windowing {
-
-bool containment() {
-    static const bool on = [] {
-        if (const char *e = std::getenv("ADIFLINT_CONTAINMENT")) return std::string(e) == "1";
-        return adifhost::setting("windowContainment") == "1";
-    }();
-    return on;
-}
-
-}  // namespace windowing
 
 NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsoleNotification";
 
@@ -28,19 +12,18 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
     BOOL _contained;  // the console has adopted its content
 }
 
-- (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFDockable> *)window {
+- (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window {
     if (!(self = [super init])) return nil;
     _content = content;
     _window = window;
-    _window.hosted = YES;  // never the console's frame: the host places its content
     if (!_content.title) _content.title = _window.title;
     [self putInWindow];
     return self;
 }
 
-- (NSWindow<ADIFDockable> *)window { return _window; }
+- (NSWindow<ADIFWindowHost> *)window { return _window; }
 
-- (int)item { return _window.dockItem; }
+- (int)item { return _window.panelItem; }
 
 - (ADIFPanelPlace)place {
     if (_contained) return ADIFPanelPlaceConsole;
@@ -104,19 +87,11 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
 
 namespace windowing {
 
-ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSViewController *content) {
-    if (!containment()) {
-        window.contentView = content.view;
-        return nil;
-    }
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFWindowHost> *window, NSViewController *content) {
     return [[ADIFPanelHost alloc] initWithContent:content window:window];
 }
 
-ADIFPanelHost *hostContent(__kindof NSWindow<ADIFDockable> *window, NSView *content) {
-    if (!containment()) {
-        window.contentView = content;
-        return nil;
-    }
+ADIFPanelHost *hostContent(__kindof NSWindow<ADIFWindowHost> *window, NSView *content) {
     NSViewController *panel = [[NSViewController alloc] initWithNibName:nil bundle:nil];
     panel.view = content;
     return [[ADIFPanelHost alloc] initWithContent:panel window:window];

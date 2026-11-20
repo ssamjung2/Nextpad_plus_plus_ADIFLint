@@ -11,8 +11,8 @@
 @interface ADIFToolPane : NSViewController
 
 @property(nonatomic, readonly) ADIFRecordsTable *table;
-// What Close (and Esc) does. Unset, it closes the window the pane is in, or ends it as a sheet. A panel's window sets it to close
-// itself: docked in the Operating Console the pane is in the console's window, and the panel's window closes its frame.
+// What Close (and Esc) does. Unset, it closes the window the pane is in, or ends it as a sheet. A panel sets it to hide through its
+// host (Windowing/PanelHost.h): in the Operating Console the pane is in the console's window, and its frame closes.
 @property(nonatomic, copy) void (^onClosePressed)(void);
 
 // `size`: the view's, as the content of a window of that size. `headline`: reserve a line of large text above the status.

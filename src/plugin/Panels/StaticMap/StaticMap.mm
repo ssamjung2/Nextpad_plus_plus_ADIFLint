@@ -11,15 +11,14 @@
 
 namespace {
 ADIFHostPanel *gStaticMapWindow;
-ADIFStaticMapView *gStaticMapView;  // its content, kept: docked under windowing::containment(), its window has none
-ADIFPanelHost *gStaticMapHost;      // with windowing::containment(): its content a view controller, shown through its host
+ADIFStaticMapView *gStaticMapView;  // its content, kept: in the console, its window has none
+ADIFPanelHost *gStaticMapHost;      // its content a view controller, shown through its host
 }  // namespace
 
 namespace {
 // Its title in the language chosen (the console's retitleMenu did this, on the same notification).
 void retitle() {
-    if (gStaticMapHost) gStaticMapHost.title = T(@"Static Map");  // its frame's too, which a hosted window's title doesn't reach
-    else if (gStaticMapWindow) gStaticMapWindow.title = T(@"Static Map");
+    gStaticMapHost.title = T(@"Static Map");  // its frame's too, which its window's title doesn't reach
 }
 }  // namespace
 
@@ -33,28 +32,23 @@ void open() {
         window.contentMinSize = NSMakeSize(240, 160);
         window.title = T(@"Static Map");
         gStaticMapView = [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        gStaticMapHost = windowing::hostContent(window, gStaticMapView);  // with windowing::containment(): in this window or a console frame
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
+        gStaticMapHost = windowing::hostContent(window, gStaticMapView);  // in this window or a console frame
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) { retitle(); });
         gStaticMapWindow = window;
     }
     [gStaticMapView setNeedsDisplay:YES];
-    if (gStaticMapHost) [gStaticMapHost show];
-    else [window makeKeyAndOrderFront:nil];
+    [gStaticMapHost show];
     ADIFPanelShownChanged();
 }
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-bool shown() {
-    if (gStaticMapHost) return gStaticMapHost.shown;
-    return gStaticMapWindow && gStaticMapWindow.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+bool shown() { return gStaticMapHost.shown; }
 
 void toggle() {
     if (!shown()) return open();
-    if (gStaticMapHost) [gStaticMapHost hide];  // in the console: its frame closes
-    else [gStaticMapWindow performClose:nil];  // docked: its frame closes
+    [gStaticMapHost hide];  // in the console, its frame closes
     ADIFPanelShownChanged();
 }
 

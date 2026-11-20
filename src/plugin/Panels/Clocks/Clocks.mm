@@ -925,7 +925,7 @@ struct {
     ADIFHostPanel *window;
     NSView *root;
     ADIFClockShelf *shelf;
-    ADIFPanelHost *host;  // with windowing::containment(): the panel's content a view controller, shown through its host
+    ADIFPanelHost *host;  // the panel's content a view controller, shown through its host
 } gClocks;
 
 const char *const kZonesKey = "clockZones", *const kLooksKey = "clockLooks";
@@ -1215,10 +1215,10 @@ NSMenu *clockMenu(const std::string &zone) {
 }
 
 // As its own window, the panel as tall as its clocks need (a large or analog clock is taller),
-// never shorter than you made it; docked, its frame's size is the console's.
+// never shorter than you made it; in the console (its window hidden), its frame's size is the console's.
 void fitHeight() {
     ADIFHostPanel *w = gClocks.window;
-    if (!w || w.dockHost || !w.visible) return;
+    if (!w || !w.visible) return;
     [gClocks.root layoutSubtreeIfNeeded];
     NSSize now = gClocks.root.frame.size;
     CGFloat need = std::ceil(gClocks.shelf.intrinsicContentSize.height + 2 * theme::kMargin);
@@ -1264,9 +1264,9 @@ void make() {
         [gClocks.shelf.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
         [gClocks.shelf.bottomAnchor constraintLessThanOrEqualToAnchor:root.bottomAnchor constant:-m],
     ]];
-    gClocks.host = windowing::hostContent(w, root);  // the pilot (decision 6): its content a view controller, in this window or a console frame
+    gClocks.host = windowing::hostContent(w, root);  // its content a view controller, in this window or a console frame
     [w center];
-    ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): the Map's button follows
+    ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
     gClocks.window = w;
     fill();
@@ -1276,23 +1276,18 @@ void make() {
 
 namespace clocks {
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-bool shown() {
-    if (gClocks.host) return gClocks.host.shown;
-    return gClocks.window && gClocks.window.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+bool shown() { return gClocks.host.shown; }
 
 void open() {
     make();
-    if (gClocks.host) [gClocks.host show];
-    else [gClocks.window makeKeyAndOrderFront:nil];
+    [gClocks.host show];
     fitHeight();
     ADIFPanelShownChanged();
 }
 
 void close() {
-    if (gClocks.host && shown()) [gClocks.host hide];  // in the console: its frame closes
-    else if (shown()) [gClocks.window performClose:nil];  // docked: its frame closes
+    if (shown()) [gClocks.host hide];  // in the console, its frame closes
 }
 
 std::vector<std::string> zones() { return savedZones(); }

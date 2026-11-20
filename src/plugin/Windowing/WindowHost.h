@@ -3,14 +3,11 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "UI/Dockable.h"
-
-// What both window hosts are besides dockable: their panel's shortcuts, and whether a panel host places them.
-@protocol ADIFWindowHost <ADIFDockable>
+// What both window hosts are: their panel's item, and their panel's shortcuts. A panel's content shows in it through its
+// ADIFPanelHost (PanelHost.h), which takes the content into a console frame and gives it back; the window never answers for a frame.
+@protocol ADIFWindowHost <NSObject>
+@property(nonatomic) int panelItem;  // its panel's item in the console (an ADIFDockItem, Console.h); kDockNone: a task window's
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
-// Its panel's ADIFPanelHost (PanelHost.h) shows and hides it: it never answers for a console frame, so each override is
-// NSWindow's own (its dockHost stays nil). Only with windowing::containment(), for every panel.
-@property(nonatomic) BOOL hosted;
 @end
 
 // The panel the tool windows are.
@@ -18,7 +15,7 @@
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);  // its panel's shortcuts before the app's menus see them (the Map's)
 @end
 
-// A normal window that docks: New QSO (HIG: no typing in floating panels).
+// A normal window: New QSO (HIG: no typing in floating panels).
 @interface ADIFHostWindow : NSWindow <ADIFWindowHost>
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
 @end
@@ -27,10 +24,10 @@ namespace windowing {
 
 enum class HostKind { Panel, Window };  // an ADIFHostPanel, or an ADIFHostWindow: the base classes differ
 
-// Makes a panel's window, or a task window's (no panel id: it never docks): the window, its dock item from the panel
+// Makes a panel's window, or a task window's (no panel id: it is no panel's): the window, its panel's item from the panel
 // table (Panels.h), its title and identifier when given, and not released when closed, in that order. What only some
 // hosts are (floating, hidden with the app, of a least size, centred) their makers set after.
-__kindof NSWindow<ADIFDockable> *makeHost(const char *panelId, HostKind kind, NSRect contentRect, NSWindowStyleMask styleMask, NSString *title,
-                                          NSString *identifier, BOOL defer = YES);
+__kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, NSRect contentRect, NSWindowStyleMask styleMask, NSString *title,
+                                            NSString *identifier, BOOL defer = YES);
 
 }  // namespace windowing

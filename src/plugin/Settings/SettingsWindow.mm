@@ -429,8 +429,9 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     NSMutableString *text = [NSMutableString string];
     if ([view isKindOfClass:NSTextField.class]) {
         NSTextField *field = (NSTextField *)view;
-        // A setting's name, field, status and heading are on one line; an explanation wraps over several, and is not searched.
-        if (field.editable || field.lineBreakMode != NSLineBreakByWordWrapping)
+        // A setting's name, field, status and heading are on one line, and a toggle row's name however it wraps; an explanation wraps
+        // over several, and is not searched.
+        if (field.editable || field.lineBreakMode != NSLineBreakByWordWrapping || isToggleName(field))
             [text appendFormat:@"%@ %@", field.stringValue ?: @"", field.placeholderString ?: @""];
     } else if ([view isKindOfClass:NSButton.class]) {
         [text appendString:((NSButton *)view).title ?: @""];

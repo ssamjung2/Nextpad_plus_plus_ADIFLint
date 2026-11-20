@@ -595,23 +595,19 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)closeLayout;
 - (void)presetChosen:(NSMenuItem *)sender;
 - (BOOL)shows:(int)item;
-- (BOOL)dock:(NSWindow<ADIFDockable> *)window;
-- (NSView *)contentOf:(int)item;
 - (void)setStatus:(NSString *)text;
-- (BOOL)hide:(NSWindow<ADIFDockable> *)window closing:(BOOL)closing;
-- (void)retitle:(NSWindow<ADIFDockable> *)window;
 @end
 
 // The console: its arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
 // as `consoleLayoutPreset`), shown as a tree of split views whose leaves are frames, one per stack
-// of panels. Each panel is still the window it was: docked, its content sits in its frame (the
-// front one of a stack shows; the others wait behind their tabs), and the window's own calls
-// (show, close, visible, title) are answered for it. Only what has docked is shown; a panel in the
-// arrangement that hasn't opened yet (New QSO before an activation's log exists) takes its place
-// when it docks. A panel not in the arrangement opens as a window of its own, unless it was closed
-// from the console: then it goes back to its place there (kept in the arrangement). Each layout
-// keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as big
-// as their panels need.
+// of panels. Each panel's content is a view controller in its panel host (PanelHost.h): adopted, it is
+// a child of the console window's and its view sits in its frame (the front one of a stack shows; the
+// others wait behind their tabs), and the panel shows, hides and is asked through its host. Only what
+// has been adopted is shown; a panel in the arrangement that hasn't opened yet (New QSO before an
+// activation's log exists) takes its place when it opens. A panel not in the arrangement opens as a
+// window of its own, unless it was closed from the console: then it goes back to its place there
+// (kept in the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets
+// them), and the frames are kept at least as big as their panels need.
 @implementation ADIFConsole {
     ADIFConsoleWindow *_host;
     NSView *_treeHolder;
@@ -632,9 +628,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     std::string _builtShape;  // the tree the frames were built for
     NSView *_root;            // the frames' tree
     NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
-    NSMutableDictionary<NSNumber *, NSValue *> *_window;   // by item (not retained: each is owned by its own module)
-    NSMutableDictionary<NSNumber *, NSView *> *_content;   // the docked windows' content, while docked
-    NSMapTable<NSNumber *, ADIFPanelHost *> *_hosts;       // the contained panels' hosts, by item, while contained (PanelHost.h)
+    NSMutableDictionary<NSNumber *, NSView *> *_content;   // the adopted panels' views, by item, while in the console
+    NSMapTable<NSNumber *, ADIFPanelHost *> *_hosts;       // the adopted panels' hosts, by item, while in the console (PanelHost.h)
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
@@ -651,16 +646,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _window = [NSMutableDictionary dictionary];
     _content = [NSMutableDictionary dictionary];
     _hosts = [NSMapTable strongToWeakObjectsMapTable];
     _shares = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
     return self;
-}
-
-- (NSWindow<ADIFDockable> *)windowOf:(int)item {
-    return (NSWindow<ADIFDockable> *)_window[@(item)].nonretainedObjectValue;
 }
 
 // In the arrangement, and docked: showing (in front, or behind a tab).
@@ -849,9 +839,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSView *responder = [_host.firstResponder isKindOfClass:NSView.class] ? (NSView *)_host.firstResponder : nil;
     for (NSNumber *key in _content) {
         if (!responder || ![responder isDescendantOf:_content[key]]) continue;
-        NSWindow *w = [self windowOf:key.intValue];
-        if (w && [w performKeyEquivalent:event]) return YES;  // the Map's shortcuts
-        if ([[_hosts objectForKey:key] keyEquivalent:event]) return YES;  // a contained panel's, through its host
+        if ([[_hosts objectForKey:key] keyEquivalent:event]) return YES;  // its panel's (the Map's shortcuts), through its host
         if ([_content[key] performKeyEquivalent:event]) return YES;
         // Return and Escape belong to the frame with the focus, not to another frame's buttons.
         NSString *k = event.charactersIgnoringModifiers;
@@ -911,9 +899,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     for (int item = 1; item < kDockCount; ++item) {
         if (!layout::inConsole(_layout, panelOf(item))) continue;
         openItem(item);
-        // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens). Docked: its window, or
-        // with containment its host (its window then never docks).
-        if (![self windowOf:item].dockHost && ![_hosts objectForKey:@(item)] && item == kDockNewQso && !allowEmptyQso) {
+        // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens): its host adopted.
+        if (![_hosts objectForKey:@(item)] && item == kDockNewQso && !allowEmptyQso) {
             ok = NO;
             break;
         }
@@ -956,7 +943,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)abandon {
-    [self undockAll:NO];
+    [self disownAll:NO];
     [self stopClock];
     _active = NO;
     [_host orderOut:nil];
@@ -964,45 +951,22 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (void)closeLayout {
     if (!_active) return;
-    [self undockAll:YES];
+    [self disownAll:YES];
     [self stopClock];
     _active = NO;
     [_host orderOut:nil];
     if (self.onChange) self.onChange(NO);
 }
 
-// A window's own content back in it, no longer docked.
-- (void)undock:(int)item {
-    if ([_hosts objectForKey:@(item)]) return [self disown:item];  // a contained panel
-    NSWindow<ADIFDockable> *w = [self windowOf:item];
-    NSView *content = _content[@(item)];
-    if (w && content) {
-        w.dockHost = nil;
-        [content removeFromSuperview];
-        content.translatesAutoresizingMaskIntoConstraints = YES;
-        content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        w.contentView = content;
-        theme::rehost(w);  // its own look again
-    }
-    [_content removeObjectForKey:@(item)];
-    [_window removeObjectForKey:@(item)];
-}
-
-// Each window gets its own content back; those that were showing are told they closed.
-- (void)undockAll:(BOOL)closed {
+// Each panel's content back in its own window, not shown; those that were showing are told they closed.
+- (void)disownAll:(BOOL)closed {
     _closing = YES;
     for (int item = 1; item < kDockCount; ++item) {
-        NSWindow<ADIFDockable> *w = [self windowOf:item];
-        if (ADIFPanelHost *h = w ? nil : [_hosts objectForKey:@(item)]) {  // a contained panel: back in its own window, not shown
-            BOOL shown = [self shows:item];
-            [self disown:item];
-            if (shown && closed) [self closedHost:h];  // told it closed, as a window is
-            continue;
-        }
-        if (!w || !_content[@(item)]) continue;
+        ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+        if (!h) continue;
         BOOL shown = [self shows:item];
-        [self undock:item];
-        if (shown && closed) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
+        [self disown:item];
+        if (shown && closed) [self closedHost:h];
     }
     for (ADIFConsoleFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
     [_frames removeAllObjects];
@@ -1017,47 +981,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (notification.object == _host && _active && !_closing) [self closeLayout];
 }
 
-// ── Docking ──
-
-- (BOOL)dock:(NSWindow<ADIFDockable> *)w {
-    if (!_active || _closing || w.dockItem == kDockNone) return NO;
-    int item = w.dockItem;
-    // Its place in the arrangement, or the one it was closed from (back there); with neither it
-    // stays a window of its own, rather than put out what is in a frame (New QSO, in the middle of
-    // an activation).
-    if (!layout::inConsole(_layout, panelOf(item))) {
-        if (!_layout.closed.count(panelOf(item))) return NO;
-        _layout = layout::reopenPanel(_layout, panelOf(item));
-        [self saveSettings];
-    }
-    if (!_content[@(item)]) {
-        [w orderOut:nil];
-        NSView *content = w.contentView;
-        w.contentView = [[NSView alloc] initWithFrame:NSZeroRect];
-        _content[@(item)] = content;
-        _window[@(item)] = [NSValue valueWithNonretainedObject:w];
-        w.dockHost = _host;
-        theme::rehost(w);  // the console's look: its content tinted once, by the console
-    }
-    if (!_batching) {  // shown: its tab to the front
-        _layout = layout::bringToFront(_layout, panelOf(item));
-        [self saveSettings];
-    }
-    [self rebuild];
-    if (!_batching) [_host makeKeyAndOrderFront:nil];
-    ADIFPanelShownChanged();
-    return YES;
-}
-
-- (NSView *)contentOf:(int)item {
-    return _content[@(item)];
-}
-
-- (BOOL)hide:(NSWindow<ADIFDockable> *)w closing:(BOOL)closing {
-    if (!w.dockHost || _closing) return w.dockHost != nil;
-    [self closeItem:w.dockItem];
-    return YES;
-}
+// ── The panels' hosts (PanelHost.h): a panel's view controller a child of the console's, its view in its frame ──
 
 // A panel out of the console: told it closed, its content back in its window. Where it was is
 // kept, for opening it there again.
@@ -1065,10 +989,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (item == kDockNone || !layout::inConsole(_layout, panelOf(item))) return;
     _layout = layout::closePanel(_layout, panelOf(item));
     [self saveSettings];
-    NSWindow<ADIFDockable> *w = [self windowOf:item];
-    if (w) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
     [self closedHost:[_hosts objectForKey:@(item)]];
-    [self undock:item];
+    [self disown:item];
     ADIFPanelShownChanged();
     if (layout::shown([self shownLayout]).empty()) {
         [self closeLayout];
@@ -1076,14 +998,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     }
     [self rebuild];
 }
-
-- (void)retitle:(NSWindow<ADIFDockable> *)w {
-    for (ADIFConsoleFrame *f in _frames)
-        if (f.item == w.dockItem && w.dockHost) [f showItems:f.items front:f.item title:w.title content:_content[@(w.dockItem)]];
-}
-
-// ── Containment (windowing::containment(), PanelHost.h): a panel's view controller a child of the console's, its view in its
-// frame. The same steps as dock:, undock:, hide:closing: and retitle: above, through the panel's host, not its window. ──
 
 // The console window's view controller, the parent of the contained panels': given one over the content view it has, which stays.
 - (NSViewController *)controller {
@@ -1097,7 +1011,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return _host.contentViewController;
 }
 
-// As dock:. Its place in the arrangement, or the one it was closed from (back there); with neither it stays in its own window.
+// Its place in the arrangement, or the one it was closed from (back there); with neither it stays in its own window, rather than
+// put out what is in a frame (New QSO, in the middle of an activation).
 - (BOOL)adopt:(ADIFPanelHost *)h {
     int item = h.item;
     if (!_active || _closing || item == kDockNone) return NO;
@@ -1122,25 +1037,25 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return YES;
 }
 
-// As undock:. Out of its frame and no longer the console's child: its own window's content again, not shown.
+// Out of its frame and no longer the console's child: its own window's content again, not shown.
 - (void)disown:(int)item {
     ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+    if (!h) return (void)[_content removeObjectForKey:@(item)];  // none adopted
     [_content[@(item)] removeFromSuperview];
     [h.content removeFromParentViewController];
     [h movedToWindow];
     [_content removeObjectForKey:@(item)];
     [_hosts removeObjectForKey:@(item)];
-    ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow (a window would have posted its closing)
+    ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow
 }
 
-// A contained panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h) wherever a docked window is
-// told by its closing notification: its frame closed (closeItem:), the console closed while it showed (undockAll:), and out of a
-// layout (applyArrangement:) or of its frame's menu (assign:to:).
+// A panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h): its frame closed (closeItem:), the
+// console closed while it showed (disownAll:), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
 - (void)closedHost:(ADIFPanelHost *)h {
     if (h) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedInConsoleNotification object:h];
 }
 
-// As hide:closing:. Its frame closed, its place kept.
+// Its frame closed, its place kept.
 - (BOOL)hideHost:(ADIFPanelHost *)h {
     if ([_hosts objectForKey:@(h.item)] != h || _closing) return [_hosts objectForKey:@(h.item)] == h;
     [self closeItem:h.item];
@@ -1151,17 +1066,16 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return _active && _host.isVisible && [_hosts objectForKey:@(h.item)] == h && [self shows:h.item];
 }
 
-// As retitle:.
+// Its frame's title, as its host's.
 - (void)retitleHost:(ADIFPanelHost *)h {
     for (ADIFConsoleFrame *f in _frames)
         if (f.item == h.item && [_hosts objectForKey:@(h.item)] == h) [f showItems:f.items front:f.item title:h.title content:_content[@(h.item)]];
 }
 
-// A frame's title: its panel's window's, or its host's.
+// A frame's title: its panel's host's.
 - (NSString *)titleOf:(int)item {
-    if (ADIFPanelHost *h = [_hosts objectForKey:@(item)]) return h.title;
-    NSWindow<ADIFDockable> *w = [self windowOf:item];
-    return w ? w.title : @"";
+    ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+    return h ? h.title : @"";
 }
 
 - (int)frontOf:(int)index {
@@ -1270,10 +1184,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     }
     _layout = layout::hide(layout::showInConsole(_layout, panelOf(item), panelOf(old)), panelOf(old));  // in its place
     [self saveSettings];
-    NSWindow<ADIFDockable> *oldWindow = [self windowOf:old];
-    if (oldWindow) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:oldWindow];
     [self closedHost:[_hosts objectForKey:@(old)]];
-    [self undock:old];
+    [self disown:old];
     openItem(item);
     [self rebuild];
     ADIFPanelShownChanged();
@@ -1304,10 +1216,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     for (int item = 1; item < kDockCount; ++item) {
         bool in = layout::inConsole(_layout, panelOf(item));
         if (was[item] && !in) {
-            NSWindow<ADIFDockable> *w = [self windowOf:item];
-            if (w) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:w];
             [self closedHost:[_hosts objectForKey:@(item)]];
-            [self undock:item];
+            [self disown:item];
         } else if (!was[item] && in) {
             openItem(item);
         }
@@ -1340,8 +1250,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         [self rebuild];
         return;
     }
-    NSWindow<ADIFDockable> *w = [self windowOf:item];
-    if (w.visible && !w.dockHost) [w orderOut:nil];  // its own window: into the console
     openItem(item);
 }
 
@@ -1890,7 +1798,7 @@ static double weightOf(NSView *v, bool width) {
 
 @end
 
-// ── What the docked windows and the menu call ──
+// ── What the panels' hosts and the menu call ──
 
 namespace console {
 
@@ -1950,10 +1858,6 @@ void setListSuppressedHandler(void (^handler)(bool on)) { gSetListSuppressed = h
 
 void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onChange); }
 
-bool show(NSWindow<ADIFDockable> *window) { return [ADIFConsole.shared dock:window]; }
-
-bool hide(NSWindow<ADIFDockable> *window, bool closing) { return [ADIFConsole.shared hide:window closing:closing]; }
-
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 
 bool stylesArrange() { return adifhost::setting("stylesArrangePanels") != "0"; }
@@ -1982,17 +1886,6 @@ std::string styleLayoutName(const std::string &style) {
 }
 
 void setPane(const char *panel, const char *pane, bool shown) { [ADIFConsole.shared setPane:panel pane:pane shown:shown]; }
-
-bool visible(NSWindow<ADIFDockable> *window) {
-    ADIFConsole *ws = ADIFConsole.shared;
-    return ws.active && ws.host.isVisible && [ws shows:window.dockItem];
-}
-
-NSView *content(NSWindow<ADIFDockable> *window) { return [ADIFConsole.shared contentOf:window.dockItem]; }
-
-void retitle(NSWindow<ADIFDockable> *window) {
-    if (window.dockHost) [ADIFConsole.shared retitle:window];
-}
 
 bool adopt(ADIFPanelHost *host) { return [ADIFConsole.shared adopt:host]; }
 

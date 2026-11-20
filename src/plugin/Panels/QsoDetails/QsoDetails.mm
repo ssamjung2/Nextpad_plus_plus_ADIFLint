@@ -12,15 +12,14 @@
 
 namespace {
 ADIFHostPanel *gQsoDetailsWindow;
-ADIFQsoDetailsView *gQsoDetailsView;  // its content, kept: docked under windowing::containment(), its window has none
-ADIFPanelHost *gQsoDetailsHost;       // with windowing::containment(): its content a view controller, shown through its host
+ADIFQsoDetailsView *gQsoDetailsView;  // its content, kept: in the console, its window has none
+ADIFPanelHost *gQsoDetailsHost;       // its content a view controller, shown through its host
 }  // namespace
 
 namespace {
 // Its title in the language chosen (the console's retitleMenu did this, on the same notification).
 void retitle() {
-    if (gQsoDetailsHost) gQsoDetailsHost.title = T(@"QSO Details");  // its frame's too, which a hosted window's title doesn't reach
-    else if (gQsoDetailsWindow) gQsoDetailsWindow.title = T(@"QSO Details");
+    gQsoDetailsHost.title = T(@"QSO Details");  // its frame's too, which its window's title doesn't reach
 }
 }  // namespace
 
@@ -34,29 +33,24 @@ void open() {
         window.contentMinSize = NSMakeSize(240, 160);
         window.title = T(@"QSO Details");
         gQsoDetailsView = [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        gQsoDetailsHost = windowing::hostContent(window, gQsoDetailsView);  // with windowing::containment(): in this window or a console frame
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // closed (or its frame): the Map's button follows
+        gQsoDetailsHost = windowing::hostContent(window, gQsoDetailsView);  // in this window or a console frame
+        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) { retitle(); });
         gQsoDetailsWindow = window;
     }
     [gQsoDetailsView show:currentqso::details()];
-    if (gQsoDetailsHost) [gQsoDetailsHost show];
-    else [window makeKeyAndOrderFront:nil];
+    [gQsoDetailsHost show];
     ADIFPanelShownChanged();
 }
 
-// Through its host with windowing::containment() (docked too, so newqso::updateQsoDetails goes on working it out there); else
-// through its window, which the console answers for while it is docked.
-bool shown() {
-    if (gQsoDetailsHost) return gQsoDetailsHost.shown;
-    return gQsoDetailsWindow && gQsoDetailsWindow.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console (so newqso::updateQsoDetails goes
+// on working it out there).
+bool shown() { return gQsoDetailsHost.shown; }
 
 void toggle() {
     if (!shown()) return open();
-    if (gQsoDetailsHost) [gQsoDetailsHost hide];  // in the console: its frame closes
-    else [gQsoDetailsWindow performClose:nil];
+    [gQsoDetailsHost hide];  // in the console, its frame closes
     ADIFPanelShownChanged();
 }
 

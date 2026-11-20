@@ -383,12 +383,10 @@ if(NOT ADIF_SANITIZE)
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
-    # The same harness, only its checks of controller containment (windowing::containment(), docs/WINDOWING_ARCHITECTURE.md decision 6).
+    # The same harness, only its checks of the panels in their hosts (controller containment, docs/WINDOWING_ARCHITECTURE.md decision 6):
+    # every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host.
     add_test(NAME host_harness_containment COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_containment PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTAINMENT=1)
-    # The whole harness with controller containment on, for the panels moved so far (decision 6's waves).
-    add_test(NAME host_harness_contained COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
-    set_tests_properties(host_harness_contained PROPERTIES ENVIRONMENT ADIFLINT_CONTAINMENT=1)
     # The same harness, only its checks of what the other panels ask of the Map's spots before the Map has opened (Chasing saved).
     add_test(NAME host_harness_unopened_map COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_unopened_map PROPERTIES ENVIRONMENT ADIFLINT_TEST_UNOPENED_MAP=1)

@@ -87,11 +87,9 @@ void cmdMap() {
                                         T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
         mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
         mw.window.contentMinSize = NSMakeSize(1100, 700);
-        NSView *root = mw.window.contentView;
-        if (windowing::containment()) {  // in this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows
-            root = [[NSView alloc] initWithFrame:root.frame];
-            mw.host = windowing::hostContent(mw.window, root);
-        }
+        // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
+        NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
+        mw.host = windowing::hostContent(mw.window, root);
         // The layers: a row each, in sections (areas, programs, places), with its Show, Overlay and
         // Labels boxes under their titles.
         ADIFMapStyle saved = savedStyle();
@@ -1695,7 +1693,7 @@ void cmdMap() {
             mw.beaconTimer = nil;
         };
         mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, closed);
-        if (mw.host) ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
+        ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
         mw.solarObserver = ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
             fillSolarTile();
             fillBandConditions();
@@ -1713,10 +1711,9 @@ void cmdMap() {
             else if (mapShown()) showSituation();  // the sun moves on
         });
     refresh();
-    if (mw.host) [mw.host show];
-    else [mw.window makeKeyAndOrderFront:nil];
+    [mw.host show];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height
-        [mw.window layoutIfNeeded];  // its own window's: docked (contained or not) none of its content, which the console lays out after
+        [mw.window layoutIfNeeded];  // its own window's: in the console none of its content, which the console lays out after
         for (int i = 0; i < 3; ++i)
             if (paneWanted(i)) restorePane(i);
         mw.splitsRestored = true;

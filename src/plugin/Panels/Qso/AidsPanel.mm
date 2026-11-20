@@ -57,7 +57,7 @@ static struct {
     ADIFAidsView *view;
     ADIFAidsPage *page;
     NSTextField *empty;  // why there are none: no style chosen, or New QSO not open
-    ADIFPanelHost *host;  // with windowing::containment(): the panel's content (its scroll view) a view controller, shown through its host
+    ADIFPanelHost *host;  // the panel's content (its scroll view) a view controller, shown through its host
 } gAidsPanel;
 
 static void makeAidsPanel() {
@@ -98,9 +98,9 @@ static void makeAidsPanel() {
         [gAidsPanel.view.widthAnchor constraintEqualToAnchor:page.widthAnchor constant:-2 * kADIFMargin],
         [gAidsPanel.empty.widthAnchor constraintEqualToAnchor:gAidsPanel.view.widthAnchor],
     ]];
-    gAidsPanel.host = windowing::hostContent(w, scroll);  // with windowing::containment(): in this window or a console frame
+    gAidsPanel.host = windowing::hostContent(w, scroll);  // in this window or a console frame
     [w center];
-    ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): the Map's button follows
+    ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
     gAidsPanel.window = w;
 }
@@ -121,21 +121,16 @@ static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMen
     gAidsPanel.empty.hidden = title != nil;
 }
 
-// Through its host with windowing::containment(); else through its window, which the console answers for while it is docked.
-bool aidsPanelShown() {
-    if (gAidsPanel.host) return gAidsPanel.host.shown;
-    return gAidsPanel.window && gAidsPanel.window.visible;
-}
+// Through its host (none until it is first made): its own window, or its frame in the console.
+bool aidsPanelShown() { return gAidsPanel.host.shown; }
 void openAidsPanel() {
     makeAidsPanel();
-    if (gAidsPanel.host) [gAidsPanel.host show];
-    else [gAidsPanel.window makeKeyAndOrderFront:nil];
+    [gAidsPanel.host show];
     if (gNewQso.qso) updateAids(false, false);
     else showAids(nil, {}, nil, NO);  // no New QSO yet: why there are none
 }
 void closeAidsPanel() {
-    if (gAidsPanel.host && aidsPanelShown()) [gAidsPanel.host hide];  // in the console: its frame closes
-    else if (aidsPanelShown()) [gAidsPanel.window performClose:nil];  // docked: its frame closes
+    if (aidsPanelShown()) [gAidsPanel.host hide];  // in the console, its frame closes
 }
 
 // The scripts' variables now: New QSO's fields (the call's name and QTH from your last QSO with them

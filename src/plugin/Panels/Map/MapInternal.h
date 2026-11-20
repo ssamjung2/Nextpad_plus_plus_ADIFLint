@@ -99,8 +99,8 @@ struct ADIFWatchedSpot {
 };
 
 struct MapWindowState {
-    NSWindow<ADIFDockable> *window = nil;  // its own (windowing::makeHost's): with containment, shown only while the console doesn't hold it
-    ADIFPanelHost *host = nil;             // with windowing::containment(): its content's host, which shows, hides and asks; else nil
+    NSWindow<ADIFWindowHost> *window = nil;  // its own (windowing::makeHost's): shown only while the console doesn't hold it
+    ADIFPanelHost *host = nil;               // its content's host, which shows, hides and asks
     ADIFMapView *view = nil;
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;
@@ -260,8 +260,7 @@ struct MapWindowState {
 };
 extern MapWindowState mw;
 
-// Its window or its frame, through its host with windowing::containment(); else through its window, which the console answers
-// for while it is docked (Map.mm).
+// Its window or its frame, through its host (Map.mm).
 void setMapTitle(NSString *title);           // its window's, and docked its frame's
 bool makeFirstResponder(NSResponder *responder);  // the keyboard to a view of its content, in the window its content is in
 NSWindow *contentWindow();                   // the window its content is in now: its own, or docked the console's (none behind a tab)
