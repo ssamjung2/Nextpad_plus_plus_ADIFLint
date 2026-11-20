@@ -20,10 +20,6 @@ void cmdMap();
 void cmdLiveMap();
 bool mapShown();  // open: its window, or its frame in the Operating Console
 void closeMap();
-// Map Style (it was the Style Options card): a panel of its own, made with the Map.
-bool mapStyleShown();
-void openMapStyle();
-void closeMapStyle();
 // Chasing (OPERATING_STYLES_PLAN.md, Stage 4): the spots ranked as opportunities (adif_chase.h).
 // Next Opportunity: the one after the spot chosen (the best when none is; step -1 the one before),
 // chosen on the map; false when there is none. A QSO logged in New QSO with a station spotted: in

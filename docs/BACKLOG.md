@@ -37,12 +37,15 @@ windowing and UI code they build on. Their **Build** notes name today's files; t
 
 ### Map Settings
 
-- [ ] Move the Map Appearance panel into the Settings window, renamed Map Display or Map Preferences.
+- [x] Move the Map Appearance panel into the Settings window, renamed Map Display or Map Preferences.
   - **Correction:** Map Appearance became a panel by decision. `docs/WINDOWING_ARCHITECTURE.md` (Decision 4 and Phase F) makes it a registry panel (`mapstyle`) that docks beside the Map. Moving it into Settings reverses that decision and removes it from the Panels menu and the Operating Console.
   - **Constraint:** Settings already has a **Map** page (Map Detail, `src/plugin/Settings/Pages/MapPage.mm`), so the new name must not clash with it. A new name needs translations in `data/lang/*.json`.
   - **Decide:** confirm the reversal, and choose the name.
   - **Decided 2026-11-18:** the reversal is confirmed, and the page is named **Map Display**, beside the Map page;
-    the Map's Appearance button opens it (`docs/WINDOWING_ARCHITECTURE.md`, decision 8; built in Phase J).
+    the Map's Appearance button opens it (`docs/WINDOWING_ARCHITECTURE.md`, decision 8; planned for Phase J).
+  - **Done 2026-11-19** (in the windowing spike, ahead of Phase J, before the Map's containment): moved as it was into
+    Settings' **Map Display** page; the Map's button, now **Map Display...**, opens Settings at it; it left the Panels
+    menu and the Operating Console, its layout id `mapstyle` kept reserved. Settings' own look for the page is the next step.
 - [ ] Move the spot settings from Map Appearance into a Spots Preferences page, as a new layer setting.
   - **Today:** the Spots group in Map Appearance (`src/plugin/Map.mm`, its `spots` section) holds Spotters, Lines, the label contents (Mode, Frequency, Time since spotted, Last heard, Signal report), Fade older spots and Show the spot rate. Settings has no Spots Preferences page. Its closest page is **Spot Sources** (`settings.spots`), which covers where spots come from and where yours are posted.
   - **Decide:** whether Spots Preferences is a new page or a rename of Spot Sources; and what "as a new layer setting" means: a default the Spots layer uses, or a setting edited from the Layers card. Today the values are style keys such as `mapSpotters` and `mapSpotLabelMode`.

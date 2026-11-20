@@ -5,6 +5,7 @@
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/DatabasePage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
 #import "Settings/Pages/PreferencesPage.h"
@@ -48,6 +49,10 @@ const std::vector<Entry> &all() {
            @"activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; "
            @"more detail means a bigger download."),
          @"map", ADIFMapPage.class},
+        {@"map-display", N(@"Map Display"),
+         N(@"How the Map looks: its colours, markers, worked areas, lines to contacts, spots, parks, the sun and the legend. Each choice shows on "
+           @"the Map at once."),
+         @"paintpalette", ADIFMapDisplayPage.class},
         {@"data", N(@"QSO Data"), N(@"What QSOs are checked and filled in from: country data, LoTW users, IOTA groups and POTA parks."), @"cylinder.split.1x2",
          ADIFQsoDataPage.class},
         {@"pota", N(@"POTA"), N(@"POTA parks and their outlines for the Map."), @"leaf", ADIFPotaPage.class},

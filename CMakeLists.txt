@@ -207,7 +207,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
         src/plugin/Panels/Map/Map.mm
-        src/plugin/Panels/Map/MapAppearance.mm
         src/plugin/Panels/Map/MapControls.mm
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFooter.mm
@@ -257,6 +256,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Lookup.mm
         src/plugin/Services/LotwUsers.mm
         src/plugin/Services/MapDetail.mm
+        src/plugin/Services/MapDisplay.mm
         src/plugin/Services/Opportunities.mm
         src/plugin/Services/ParkOutlines.mm
         src/plugin/Services/PotaParks.mm
@@ -277,6 +277,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/ApplicationsPage.mm
         src/plugin/Settings/Pages/DatabasePage.mm
         src/plugin/Settings/Pages/EditorPage.mm
+        src/plugin/Settings/Pages/MapDisplayPage.mm
         src/plugin/Settings/Pages/MapPage.mm
         src/plugin/Settings/Pages/PotaPage.mm
         src/plugin/Settings/Pages/PreferencesPage.mm

@@ -62,8 +62,6 @@ const std::vector<Spec> &all() {
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
          @"map.qsodetails", true,
          kDockQsoDetails, {320, 200}, NSZeroSize, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil},
-        {adif::layout::kMapStyle, N(@"Map Appearance"), @"paintpalette", nil, nil, false,  // the Interactive Map's own button opens it
-         kDockMapStyle, {300, 260}, NSZeroSize, map::mapStyleShown, map::openMapStyle, map::closeMapStyle, nil},
         {adif::layout::kAids, N(@"Operating Aids"), @"text.bubble",
          N(@"Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)"),
          @"map.aids", true,

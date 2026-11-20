@@ -1,23 +1,28 @@
-// Map Appearance (Style Options): how the map looks, in groups; each choice applies at once and is kept.
-#import "Panels/Map/MapInternal.h"
-#import "UI/Cards.h"
-#import "UI/Night.h"
-#import "Services/ParkOutlines.h"
+// Settings' Map Display page: how the Map looks, in groups; each choice applies at once and is kept (it was Map Appearance).
+#import "Settings/Pages/MapDisplayPage.h"
+
 #import "Foundation/L10n.h"
-#import "Panels/Map/MapView.h"
+#import "Foundation/Observe.h"
 #import "Foundation/PluginHost.h"
-#import "Windowing/Panels.h"
 #import "Foundation/Strings.h"
+#import "Services/MapDisplay.h"
+#import "Services/Opportunities.h"
+#import "Services/ParkOutlines.h"
+#import "UI/Cards.h"
 #import "UI/Controls.h"
-#include "adif_layout.h"
+#import "UI/Night.h"
+#import "UI/Theme.h"
 
 #include <algorithm>
 #include <set>
-#include <tuple>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace adifhost;
+using namespace mapdisplay;
 
-namespace map {
+namespace {
 
 // Style Options: how the map looks, in sections; each choice applies at once and is kept.
 struct StyleChoice {
@@ -27,62 +32,91 @@ struct StyleChoice {
     NSArray<NSString *> *titles;  // a popup; nil: a checkbox
     NSString *title, *tip;
 };
-NSArray<NSString *> *const kPaletteTitles = @[ N(@"Standard"), N(@"Colour-blind safe"), N(@"High contrast"), N(@"Light (for printing)"), N(@"Night (red)") ];
 
-void syncStyleControls();
+// The view with this identifier inside v, or nil (as the Map's own, Map.mm).
+NSView *findView(NSView *v, NSString *ident) {
+    if ([v.identifier isEqualToString:ident]) return v;
+    for (NSView *sub in v.subviews)
+        if (NSView *found = findView(sub, ident)) return found;
+    return nil;
+}
 
-void fillStyle() {
-    ADIFMapStyle s = savedStyle();
-    mw.greyLineBox.state = s.greyLine ? NSControlStateValueOn : NSControlStateValueOff;  // the sidebar's, as Style Options left them
-    mw.dayNightBox.state = s.dayNight ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
-    mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.paletteBar.selectedSegment = number("mapPalette", 0, 4);  // the sidebar's and Style Options' the same
-    mw.paletteBar.enabled = !ADIFNightMode();
-    int terrain = number("mapTerrain", 0, 2);  // Layers → Base map
-    mw.terrainBox.state = terrain ? NSControlStateValueOn : NSControlStateValueOff;
-    if (terrain) [mw.terrainStrength selectItemAtIndex:terrain - 1];
-    mw.terrainStrength.enabled = terrain > 0;
-    syncStyleControls();
-    if (!mw.styleBody) return;
-    NSView *root = mw.styleBody;
+}  // namespace
+
+@implementation ADIFMapDisplayPage {
+    // Style Options' controls and their settings, to show what is saved (after Reset, or a box in the
+    // sidebar that is also here).
+    std::vector<std::pair<StyleChoice, NSControl *>> _styleControls;
+    // Each group's card, with the popups whose choices its heading sums up.
+    std::vector<std::pair<ADIFCard *, NSArray<NSPopUpButton *> *>> _styleGroups;
+    NSView *_styleBody;
+    NSTextField *_nightNote;  // under the palette while Night Mode is on: why it can't be chosen
+    NSUInteger _shown;        // how many times the controls were shown again (changed: below)
+}
+
+- (NSArray<NSView *> *)sections {
+    // The Map's own changes (fillStyle's post: its sidebar, a style, the legend dragged), Night Mode and park outlines downloaded,
+    // shown at once, the Map open or not. Only shown: nothing here is written on a post.
+    __weak ADIFMapDisplayPage *weakSelf = self;
+    ui::observe(ADIFMapDisplayChangedNotification, nil, self, ^(NSNotification *note) {
+        ADIFMapDisplayPage *me = weakSelf;
+        if (me && note.object != me) [me showStyle];
+    });
+    ui::observe(ADIFNightModeChangedNotification, nil, self, ^(NSNotification *) { [weakSelf showStyle]; });
+    ui::observe(ADIFParkOutlinesChangedNotification, nil, self, ^(NSNotification *) { [weakSelf showStyle]; });
+    return @[ [self buildStyleOptions] ];
+}
+
+// A control wrote its setting: the Map draws it, as the control did beside the Map, and shows the page again through its post
+// (fillStyle's). The Map not made yet, the page shows it again itself (Sun at follows Day and night), once either way.
+- (void)changed:(Change)change {
+    NSUInteger before = _shown;
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFMapDisplayChangedNotification object:self userInfo:@{ADIFMapDisplayChangeKey : @(change)}];
+    if (_shown == before) [self showStyle];
+}
+
+// The controls as saved, and which of them can be used now (the Map's fillStyle did it for Map Appearance).
+- (void)showStyle {
+    ++_shown;
+    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedStyle).
+    struct {
+        bool paths, spots, dayNight, greyLine;
+    } s = {flag("mapPaths", false), flag("mapShowSpots", false), flag("mapDayNight", false), flag("mapGreyLine", false)};
+    [self syncStyleControls];
+    if (!_styleBody) return;
+    NSView *root = _styleBody;
     if (NSPopUpButton *p = (NSPopUpButton *)findView(root, @"map.style.palette")) [p selectItemAtIndex:number("mapPalette", 0, 4)];
     for (NSString *ident in @[ @"map.style.line", @"map.style.width", @"map.style.strength" ])
         if (NSControl *c = (NSControl *)findView(root, ident)) c.enabled = s.paths;
-    if (NSControl *c = (NSControl *)findView(root, @"map.style.arcs")) c.enabled = s.paths || s[kLayerSpots].show;  // the spots' lines arch too
-    if (NSControl *c = (NSControl *)findView(root, @"map.style.rings")) c.enabled = !mw.home.empty();
+    if (NSControl *c = (NSControl *)findView(root, @"map.style.arcs")) c.enabled = s.paths || s.spots;  // the spots' lines arch too
+    if (NSControl *c = (NSControl *)findView(root, @"map.style.rings")) c.enabled = !opportunities::stationHome().empty();  // the Map's home
     if (NSControl *c = (NSControl *)findView(root, @"map.style.sunTime")) c.enabled = s.dayNight || s.greyLine;
     if (NSControl *c = (NSControl *)findView(root, @"map.style.palette")) c.enabled = !ADIFNightMode();  // Night Mode sets it
+    _nightNote.hidden = !ADIFNightMode();                                                                // and says so
     if (NSControl *c = (NSControl *)findView(root, @"map.style.parkOutlines")) c.enabled = !parkoutlines::all().empty();
     for (NSString *ident in @[ @"map.style.spotters", @"map.style.spotLines", @"map.style.spotMode", @"map.style.spotFreq", @"map.style.spotAge", @"map.style.spotTime", @"map.style.spotSnr",
                                @"map.style.spotFade", @"map.style.spotRate" ])
-        if (NSControl *c = (NSControl *)findView(root, ident)) c.enabled = s[kLayerSpots].show;
+        if (NSControl *c = (NSControl *)findView(root, ident)) c.enabled = s.spots;
 }
 
-// Style Options' controls and their settings, to show what is saved (after Reset, or a box in the
-// sidebar that is also here).
-std::vector<std::pair<StyleChoice, NSControl *>> styleControls;
-// Each group's card, with the popups whose choices its heading sums up.
-std::vector<std::pair<ADIFCard *, NSArray<NSPopUpButton *> *>> styleGroups;
-
-void syncStyleControls() {
-    for (const auto &[c, control] : styleControls) {
+- (void)syncStyleControls {
+    for (const auto &[c, control] : _styleControls) {
         if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(number(c.key, c.fallback, (int)c.titles.count - 1), 0, (int)c.titles.count - 1)];
         else ((NSButton *)control).state = flag(c.key, c.fallback) ? NSControlStateValueOn : NSControlStateValueOff;
     }
-    for (const auto &[card, popups] : styleGroups) {
+    for (const auto &[card, popups] : _styleGroups) {
         NSMutableArray *chosen = [NSMutableArray array];
         for (NSPopUpButton *p in popups) [chosen addObject:p.titleOfSelectedItem ?: @""];
-        card.header.summary = [chosen componentsJoinedByString:@" \u00B7 "];
+        card.header.summary = [chosen componentsJoinedByString:@" · "];
     }
 }
 
 // Style Options: how the map looks, a card in the selected panel, in groups (each opens and closes,
 // remembered); each choice applies at once and is kept.
-NSView *buildStyleOptions() {
-    styleControls.clear();
-    styleGroups.clear();
+- (NSView *)buildStyleOptions {
+    _styleControls.clear();
+    _styleGroups.clear();
+    __weak ADIFMapDisplayPage *weakSelf = self;
     struct Group {
         NSString *ident, *title, *symbol;
         NSMutableArray<NSView *> *views;
@@ -97,14 +131,13 @@ NSView *buildStyleOptions() {
     };
     auto add = [&](const StyleChoice &c) {
         NSControl *control;
+        __weak ADIFMapDisplayPage *page = weakSelf;  // the blocks' own (the lambda has only a reference to weakSelf)
         if (c.titles) {
             NSPopUpButton *pop = ADIFPopup(c.titles);
             std::string key = c.key;
             ADIFOnAction(pop, ^{
                 setSetting(key.c_str(), std::to_string(pop.indexOfSelectedItem));
-                applyStyle();
-                fillStyle();
-                fillPrograms();  // program swatches follow the palette
+                [page changed:kPopup];  // the Map: applyStyle(); fillStyle(); fillPrograms(); (program swatches follow the palette)
             });
             [pop setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];  // the panel's width rules
             control = pop;
@@ -114,20 +147,23 @@ NSView *buildStyleOptions() {
             std::string key = c.key;
             ADIFOnAction(box, ^{
                 saveFlag(key.c_str(), box.state == NSControlStateValueOn);
-                applyStyle();
-                fillStyle();
+                [page changed:kBox];  // the Map: applyStyle(); fillStyle();
             });
             control = box;
         }
         control.identifier = c.ident;
         control.toolTip = T(c.tip);
         [groups.back().views addObject:control];
-        styleControls.emplace_back(c, control);
+        _styleControls.emplace_back(c, control);
     };
     section(@"colours", N(@"Colours"), @"paintpalette");
     add({"mapPalette", @"map.style.palette", 0, kPaletteTitles, N(@"Palette:"),
          N(@"Colour-blind safe: colours that stay apart for red-green and blue-yellow colour blindness. Light: for printing. Night (red): red on "
          @"black, to keep your night vision")});
+    // Under the palette while Night Mode is on (showStyle): the reason it can't be chosen, as the switch is on another page.
+    _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (Preferences).", NSFont.smallSystemFontSize, theme::faint());
+    _nightNote.identifier = @"map.style.nightNote";
+    [groups.back().views addObject:_nightNote];
     section(@"markers", N(@"Markers"), @"mappin.and.ellipse");
     add({"mapMarkerSize", @"map.style.size", 1, @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
     add({"mapMarkerShape", @"map.style.shape", 0, @[ N(@"By layer: dots, triangles, diamonds"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"), nil});
@@ -194,16 +230,14 @@ NSView *buildStyleOptions() {
     add({"mapRings", @"map.style.rings", 0, nil, N(@"Distance rings from my grid"), nil});
     NSButton *reset = [NSButton buttonWithTitle:T(@"Reset to Defaults") target:nil action:nil];
     reset.identifier = @"map.style.reset";
-    reset.toolTip = T(@"Every Style Option back as it was at first (the layers stay as they are)");
+    reset.toolTip = T(@"Every Map Display setting back as it was at first (the Map's layers stay as they are)");
     ADIFOnAction(reset, ^{
         for (const char *key : {"mapPalette", "mapMarkerSize", "mapMarkerShape", "mapContactMarker", "mapSquareFill", "mapAreaShade", "mapLineStyle",
                                 "mapLineWidth", "mapLineOpacity", "mapArcs", "mapLegend", "mapLegendLayout", "mapSpotRate", "mapTextSize", "mapHatch", "mapRings", "mapDayNight", "mapGreyLine", "mapSunTime",
                                 "mapSpotters", "mapSpotterStyle", "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge",
                                 "mapSpotLabelTime", "mapSpotLabelSnr", "mapSpotFade", "mapParkOutlines", "mapReference", "mapSpotlight", "mapFlags"})
             setSetting(key, "");
-        applyStyle();
-        fillPrograms();
-        fillStyle();
+        [weakSelf changed:kReset];  // the Map: applyStyle(); fillPrograms(); fillStyle();
     });
     // The groups, each a card closed at first (its heading sums up what is chosen in it): the ones
     // opened are remembered.
@@ -220,6 +254,8 @@ NSView *buildStyleOptions() {
             if ([v isKindOfClass:NSPopUpButton.class]) {
                 [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;  // as wide as the panel
                 [body setCustomSpacing:9 afterView:v];
+            } else if (v == _nightNote) {
+                [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;  // it wraps at the page's width
             } else if ([v isKindOfClass:NSTextField.class]) {
                 [body setCustomSpacing:3 afterView:v];  // a name, close to its popup or boxes
             }
@@ -228,7 +264,7 @@ NSView *buildStyleOptions() {
         NSMutableArray<NSPopUpButton *> *popups = [NSMutableArray array];
         for (NSView *v in g.views)
             if ([v isKindOfClass:NSPopUpButton.class]) [popups addObject:(NSPopUpButton *)v];
-        styleGroups.emplace_back(group, popups);
+        _styleGroups.emplace_back(group, popups);
         std::string name = ADIFStd(g.ident);
         group.open = opened.count(name) > 0;
         group.onToggle = ^(BOOL open) {
@@ -252,12 +288,27 @@ NSView *buildStyleOptions() {
     for (NSView *v in parts)
         if (v != reset) [v.widthAnchor constraintEqualToAnchor:all.widthAnchor].active = YES;
     all.identifier = @"map.style";
-    mw.styleBody = all;
-    fillStyle();
+    _styleBody = all;
+    [self showStyle];
     return all;
 }
 
-// The Map Style button: its panel shown (Panels.h, as the Panels menu does it).
-void showStyleOptions() { panels::setShown(adif::layout::kMapStyle, true); }
+- (NSView *)firstControl {
+    if (_styleGroups.empty() || _styleControls.empty()) return nil;
+    ADIFCard *colours = _styleGroups.front().first;
+    return colours.open ? _styleControls.front().second : colours.header;
+}
 
-}  // namespace map
+// Settings' summarize, on every open: the page as saved.
+- (void)summarizeGroups {
+    [self showStyle];
+}
+
+// A setting search found here: the group holding it opened, as a click on its heading opens it (not remembered: the search didn't
+// choose it).
+- (void)revealMatch:(NSView *)match {
+    for (const auto &[card, popups] : _styleGroups)
+        if (match && [match isDescendantOf:card]) card.open = YES;
+}
+
+@end

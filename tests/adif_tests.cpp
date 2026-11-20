@@ -5852,7 +5852,7 @@ static void testLayouts() {
     // Written and read back exactly; another version, or something else, reads as nothing.
     Arrangement a = showInWindow(act->arrangement, kMap, {10, 20, 800, 600});
     a = setPane(a, kMap, "sidebar", false);
-    a = showInConsole(a, kMapStyle, kContactMap);
+    a = showInConsole(a, kClocks, kContactMap);
     std::string text = write(a), why;
     std::optional<Arrangement> back = read(text, &why);
     CHECK(back && *back == a, "an arrangement written and read back is the same (%s)", text.c_str());
@@ -5862,6 +5862,59 @@ static void testLayouts() {
           "broken arrangements read as nothing");
     std::optional<Arrangement> stray = read("{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"gone\"]},{\"stack\":[\"newqso\"]}]},\"windows\":{\"newqso\":{}}}");
     CHECK(stray && shown(*stray) == (Ids{kNewQso}) && stray->console.kind == Node::Kind::Stack, "read tidied: an unknown panel and a repeated one dropped");
+
+    // Map Appearance's id (kMapStyle), reserved since it became Settings' Map Display page (decision 8): a panel no longer, so a
+    // layout of version 1 that names it reads without it, everything else as it was, and nothing of it is written back.
+    {
+        const std::vector<std::string> &known = knownPanels();
+        CHECK(known.size() == 11 && std::find(known.begin(), known.end(), kMapStyle) == known.end(), "the layouts' %zu panels: mapstyle none of them",
+              known.size());
+        // A tab: its stack keeps the others, the one in front kept there, else the first.
+        const std::string tabJson = R"({"v":1,"console":{"row":[{"stack":["newqso","mapstyle"],"front":1,"share":0.5},)"
+                                    R"({"stack":["mapstyle","logtable","clocks"],"front":2,"share":0.5}]}})";
+        std::optional<Arrangement> tabbed = read(tabJson);
+        CHECK(tabbed && tabbed->console.children.size() == 2 && tabbed->console.children[0].panels == (Ids{kNewQso}) &&
+                  tabbed->console.children[0].front == 0 && tabbed->console.children[1].panels == (Ids{kLogTable, kClocks}) &&
+                  tabbed->console.children[1].front == 1 && tabbed->console.children[0].share == 0.5 && problems(*tabbed).empty(),
+              "mapstyle as a tab read: the others in its stack, the one in front kept, else the first (%s)", tabbed ? write(*tabbed).c_str() : "unread");
+        // A frame of its own, in a row and in a column: gone, the column left with one child that child, the shares summing to 1.
+        const std::string frameJson = R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.25},{"stack":["mapstyle"],"share":0.25},)"
+                                      R"({"column":[{"stack":["mapstyle"],"share":0.5},{"stack":["clocks"],"share":0.5}],"share":0.5}]}})";
+        std::optional<Arrangement> framed = read(frameJson);
+        CHECK(framed && framed->console.kind == Node::Kind::Row && framed->console.children.size() == 2 &&
+                  framed->console.children[0].panels == (Ids{kNewQso}) && framed->console.children[1].panels == (Ids{kClocks}) &&
+                  std::fabs(framed->console.children[0].share - 1.0 / 3) < 1e-9 && std::fabs(framed->console.children[1].share - 2.0 / 3) < 1e-9 &&
+                  problems(*framed).empty(),
+              "mapstyle in frames of its own read: a row of New QSO and Clocks, their shares a third and two (%s)",
+              framed ? write(*framed).c_str() : "unread");
+        // The whole console: an empty one. A window and a closed place of its own: dropped. Another panel's place beside it or next to
+        // it: kept, and that panel opens again at the end of the top row.
+        std::optional<Arrangement> alone = read(R"({"v":1,"console":{"stack":["mapstyle"]}})");
+        CHECK(alone && shown(*alone).empty() && alone->console.kind == Node::Kind::Stack && problems(*alone).empty(),
+              "mapstyle as the whole console read: an empty console (%s)", alone ? write(*alone).c_str() : "unread");
+        std::optional<Arrangement> placed =
+            read(R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]},"windows":{"mapstyle":{"x":10,"y":20,"w":340,"h":640}},)"
+                 R"("closed":{"mapstyle":{"tab":"newqso","at":1},"clocks":{"tab":"mapstyle","at":1},)"
+                 R"("aids":{"next":["mapstyle"],"split":"row","before":false,"share":0.4}}})");
+        CHECK(placed && placed->windows.empty() && placed->closed.size() == 2 && !placed->closed.count(kMapStyle) && placed->closed.count(kClocks) &&
+                  placed->closed.count(kAids) && problems(*placed).empty(),
+              "mapstyle's window and closed place read: dropped, the places beside it kept (%s)", placed ? write(*placed).c_str() : "unread");
+        Arrangement clocksBack = placed ? reopenPanel(*placed, kClocks) : Arrangement();
+        Arrangement aidsBack = placed ? reopenPanel(*placed, kAids) : Arrangement();
+        CHECK(shown(clocksBack) == (Ids{kNewQso, kLogTable, kClocks}) && clocksBack.console.children.size() == 3 && problems(clocksBack).empty() &&
+                  shown(aidsBack) == (Ids{kNewQso, kLogTable, kAids}) && aidsBack.console.children.size() == 3 && problems(aidsBack).empty(),
+              "a panel whose place was beside mapstyle, or next to it, opens again at the end of the top row (%s; %s)", write(clocksBack).c_str(),
+              write(aidsBack).c_str());
+        // Your layouts and the layouts as adjusted read so too. Written again, no layout has it as a panel; another panel's closed place
+        // still names it as its neighbour (tidy keeps a place by its own panel), and that panel reopens at the end of the top row, as above.
+        std::vector<Named> yours = readNamed(R"({"v":1,"layouts":[{"name":"Old","layout":)" + tabJson + "}]}");
+        std::map<std::string, Arrangement> adjustedOld = readAdjusted(R"({"v":1,"adjusted":{"logging":)" + frameJson + "}}");
+        CHECK(tabbed && framed && yours.size() == 1 && yours[0].arrangement == *tabbed && adjustedOld.size() == 1 && adjustedOld["logging"] == *framed,
+              "a layout of yours and an adjusted one naming mapstyle read the same way");
+        CHECK(placed && writeNamed(yours).find("mapstyle") == std::string::npos && writeAdjusted(adjustedOld).find("mapstyle") == std::string::npos &&
+                  read(write(*placed)) == placed,
+              "written again, mapstyle no panel of a layout; only as another closed place's neighbour (%s)", placed ? write(*placed).c_str() : "unread");
+    }
 
     // Tidy: unknown and repeated panels out, empty stacks and one-child splits gone, a row in a row merged, shares summing to 1.
     Arrangement messy;
@@ -5876,14 +5929,14 @@ static void testLayouts() {
     CHECK(shares.console.children.size() == 3 && std::fabs(shares.console.children[1].share - 0.25) < 1e-9, "a row in a row: its shares scaled into the outer one");
 
     // Tabs: beside a panel, to the front, to another stack; panels appended; windows; swaps.
-    Arrangement b = showInConsole(qsoLog->arrangement, kMapStyle, kNewQso);
+    Arrangement b = showInConsole(qsoLog->arrangement, kClocks, kNewQso);
     const Node &first = b.console.children[0];
-    CHECK(first.panels == (Ids{kNewQso, kMapStyle}) && first.front == 1 && problems(b).empty(), "Map Style a tab beside New QSO, in front");
+    CHECK(first.panels == (Ids{kNewQso, kClocks}) && first.front == 1 && problems(b).empty(), "Clocks a tab beside New QSO, in front");
     b = bringToFront(b, kNewQso);
     CHECK(b.console.children[0].front == 0, "New QSO back in front");
-    b = moveToTab(b, kMapStyle, kLogTable);
-    CHECK(b.console.children[0].panels == (Ids{kNewQso}) && b.console.children[1].panels == (Ids{kLogTable, kMapStyle}) && b.console.children[1].front == 1,
-          "Map Style moved to the log's stack");
+    b = moveToTab(b, kClocks, kLogTable);
+    CHECK(b.console.children[0].panels == (Ids{kNewQso}) && b.console.children[1].panels == (Ids{kLogTable, kClocks}) && b.console.children[1].front == 1,
+          "Clocks moved to the log's stack");
     b = showInConsole(b, kSpots);
     CHECK(shown(b).back() == kSpots && b.console.children.size() == 3, "a panel shown without a neighbour: a stack of its own at the end of the row");
     b = showInWindow(b, kSpots, {});
@@ -5907,9 +5960,9 @@ static void testLayouts() {
         CHECK(at && !at->tab && back == act->arrangement, "Activation: %s closed and opened again, back in its place (%s)", p.c_str(), write(back).c_str());
     }
     {
-        Arrangement tabs = showInConsole(act->arrangement, kMapStyle, kLogTable);
-        std::optional<Place> tab = placeOf(tabs, kMapStyle);
-        CHECK(tab && tab->tab && tab->beside == kLogTable && showAt(hide(tabs, kMapStyle), kMapStyle, *tab) == tabs, "a tab: back beside the log, in front");
+        Arrangement tabs = showInConsole(act->arrangement, kClocks, kLogTable);
+        std::optional<Place> tab = placeOf(tabs, kClocks);
+        CHECK(tab && tab->tab && tab->beside == kLogTable && showAt(hide(tabs, kClocks), kClocks, *tab) == tabs, "a tab: back beside the log, in front");
         std::optional<Place> details = placeOf(act->arrangement, kQsoDetails);
         Arrangement gone = hide(hide(act->arrangement, kQsoDetails), kContactMap);
         Arrangement again = details ? showAt(gone, kQsoDetails, *details) : gone;
@@ -5928,7 +5981,7 @@ static void testLayouts() {
         CHECK(r && *r == c && c.closed.size() == 2 && !shows(c, kLogTable) && problems(c).empty(), "closed places kept, written and read back (%s)",
               write(c).c_str());
         CHECK(reopenPanel(reopenPanel(c, kLogTable), kQsoDetails) == act->arrangement, "both opened again: Activation as it was");
-        CHECK(reopenPanel(c, kMapStyle) == showInConsole(c, kMapStyle) && showInConsole(c, kLogTable).closed.count(kLogTable) == 0,
+        CHECK(reopenPanel(c, kClocks) == showInConsole(c, kClocks) && showInConsole(c, kLogTable).closed.count(kLogTable) == 0,
               "a panel with no place: at the end of the top row; one shown another way: its place forgotten");
         CHECK(read("{\"v\":1,\"console\":{\"stack\":[\"map\"]},\"closed\":{\"logtable\":{\"split\":\"diagonal\"},\"spots\":{\"tab\":\"map\",\"at\":0}}}")
                       ->closed.size() == 1,
@@ -6005,6 +6058,42 @@ static void testLayouts() {
     ini["mapSidebar"] = "0", ini["mapList"] = "1";
     Arrangement m = migrate(get);
     CHECK(!paneShown(m, kMap, "sidebar") && paneShown(m, kMap, "list") && paneShown(m, kMap, "selected"), "the Map's panes as they were left");
+    {  // Each of the nine presets, and places naming each item of layoutItemsV3 (0 none to 6 QSO Details), read exactly as before Map
+       // Appearance's id was retired (its dock item was never one of these: layoutItemsV3 has its own numbers).
+        struct Legacy {
+            const char *preset, *items, *json;
+        };
+        static const Legacy kLegacy[] = {
+            {"0", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["newqso"]},{"stack":["logtable"]}]},{"column":[{"stack":["spots"]},)"
+                      R"({"row":[{"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"1", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"column":[{"stack":["logtable"]},{"row":[{"stack":["spots"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"2", "", R"({"v":1,"console":{"column":[{"row":[{"stack":["logtable"]},{"stack":["newqso"]}]},{"row":[{"stack":["spots"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]},"windows":{},"panes":{}})"},
+            {"3", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["newqso"]},{"stack":["logtable"]}]},{"column":[{"stack":["spots"]},)"
+                      R"({"row":[{"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"4", "", R"({"v":1,"console":{"row":[{"stack":["spots"]},{"column":[{"stack":["newqso"]},{"row":[{"stack":["logtable"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"5", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]},"windows":{},"panes":{}})"},
+            {"6", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["spots"]},{"stack":["qsodetails"]}]},"windows":{},"panes":{}})"},
+            {"7", "", R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.34},{"column":[{"row":[{"stack":["qsodetails"],"share":0.6},)"
+                      R"({"stack":["contactmap"],"share":0.4}],"share":0.29},{"stack":["logtable"],"share":0.27},{"stack":["spots"],"share":0.44}],)"
+                      R"("share":0.66}]},"windows":{},"panes":{}})"},
+            {"8", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["map"]},{"stack":["logtable"]}]},{"stack":["newqso"]}]},"windows":{},)"
+                      R"("panes":{}})"},
+            {"0", "6,5,4,3,2", R"({"v":1,"console":{"row":[{"column":[{"stack":["qsodetails"]},{"stack":["contactmap"]}]},)"
+                               R"({"column":[{"stack":["spots"]},{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]}]}]},"windows":{},"panes":{}})"},
+            {"0", "1,0,2,0,3", R"({"v":1,"console":{"row":[{"stack":["map"]},{"column":[{"stack":["logtable"]},{"stack":["newqso"]}]}]},)"
+                               R"("windows":{},"panes":{}})"},
+        };
+        std::string bad;
+        for (const Legacy &l : kLegacy) {
+            std::map<std::string, std::string> old = {{"layoutPreset", l.preset}, {"layoutItemsV3", l.items}};
+            std::string got = write(migrate([&](const std::string &k) { return old.count(k) ? old[k] : std::string(); }));
+            if (got != l.json) bad += std::string(" ") + l.preset + "/" + l.items + ": " + got;
+        }
+        CHECK(bad.empty(), "the console's settings from before layouts: each preset and place as before;%s", bad.c_str());
+    }
 
     // Your own layouts: names cleaned, kept in order, one per name (letter case ignored), written and read back.
     CHECK(cleanName("  Evening\non 40m  ") == "Evening on 40m" && cleanName("   ").empty() && cleanName(std::string(70, 'x')).size() == 60 &&

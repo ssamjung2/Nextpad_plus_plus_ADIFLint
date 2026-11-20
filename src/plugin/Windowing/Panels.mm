@@ -62,6 +62,8 @@ NSMenuItem *menuItem() {
     target = [[ADIFPanelsMenu alloc] init];
     NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Panels")];
     menu.delegate = target;
+    // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). Map Appearance's, org.nextpad.adiflint.panels.mapstyle,
+    // left the menu with it when it became Settings' Map Display page (decision 8): it is reserved, never to be used again.
     for (const Spec &s : all()) {
         NSMenuItem *mi = [menu addItemWithTitle:TF(@"Show {panel}", @{@"panel" : T(s.title)}) action:@selector(panelChosen:) keyEquivalent:@""];
         mi.target = target;

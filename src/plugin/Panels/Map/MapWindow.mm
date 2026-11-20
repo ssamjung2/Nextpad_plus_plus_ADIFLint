@@ -211,10 +211,10 @@ void cmdMap() {
         mw.contacts = ADIFCheckbox(@"QSO markers", flag("mapContacts", false));
         mw.contacts.identifier = @"map.contacts";
         mw.contacts.toolTip = T(@"A marker at each contact's own place: its LAT and LON, else a GRIDSQUARE of 6 or 8 characters (a 4-character "
-                              @"square is 100 km or more across: Show grid squares shows those). Map Appearance chooses pins, dots or crosshairs");
+                              @"square is 100 km or more across: Show grid squares shows those). Map Display (Settings) chooses pins, dots or crosshairs");
         mw.lines = ADIFCheckbox(@"Contact paths", flag("mapPaths", false));
         mw.lines.identifier = @"map.lines";
-        mw.lines.toolTip = T(@"A great-circle line from your station to each contact, in its marker's colour; Map Appearance chooses their look");
+        mw.lines.toolTip = T(@"A great-circle line from your station to each contact, in its marker's colour; Map Display (Settings) chooses their look");
         mw.mine = ADIFCheckbox(@"Home station", flag("mapMine", true));
         mw.mine.identifier = @"map.mine";
         mw.mine.toolTip = T(@"A star at each MY_GRIDSQUARE in the log");
@@ -298,9 +298,9 @@ void cmdMap() {
         mw.projection.toolTip = T(@"Equirectangular: the grid as rectangles. Mercator: familiar shapes. Equal Earth: true sizes. Globe: the Earth "
                                 @"as seen from space, centred on your grid; drag (or the arrow keys) to turn it any way, zoom in for detail, "
                                 @"World to come home. Bearings from the centre are true (beam headings)");
-        NSButton *styleButton = smallButton(@"Map Appearance...", @"Map Appearance: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
+        NSButton *styleButton = smallButton(@"Map Display...", @"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
                                                              @"distance rings, day and night, the grey line",
-                                            ^{ showStyleOptions(); });
+                                            ^{ openSettings(-7); });  // Settings at its Map Display page
         styleButton.identifier = @"map.style.open";
         mw.mapPreset = pullDown(@"Map Presets", @"Quickly switch to a world, globe or regional view. World and regional presets use Equal Earth; Home returns to your saved view. Map colours and filters are unchanged.");
         mw.mapPreset.identifier = @"map.preset";
@@ -1211,9 +1211,9 @@ void cmdMap() {
             });
             return b;
         };
-        mw.greyLineBox = sunBox(@"Grey line", "mapGreyLine", N(@"The band of dawn and dusk round the Earth, where low-band paths open (Map Appearance: when)"));
+        mw.greyLineBox = sunBox(@"Grey line", "mapGreyLine", N(@"The band of dawn and dusk round the Earth, where low-band paths open (Settings, Map Display: when)"));
         mw.greyLineBox.identifier = @"map.greyline";
-        mw.dayNightBox = sunBox(@"Day and night", "mapDayNight", N(@"Night shaded on the map (Map Appearance: now or at the QSO chosen)"));
+        mw.dayNightBox = sunBox(@"Day and night", "mapDayNight", N(@"Night shaded on the map (Settings, Map Display: now or at the QSO chosen)"));
         mw.dayNightBox.identifier = @"map.daynight";
         auto layerBox = [](NSString *title, const char *setting, NSString *tip, NSString *ident) {
             NSButton *b = ADIFCheckbox(title, flag(setting, false));
@@ -1526,25 +1526,6 @@ void cmdMap() {
         awardsCard.open = !flag("mapAwardsClosed", false);
         awardsCard.onToggle = ^(BOOL open) { saveFlag("mapAwardsClosed", !open); };
         mw.awardsSection = awardsCard;
-        // Map Style: how the map looks, a panel of its own (docs/WINDOWING_ARCHITECTURE.md, decision 4;
-        // it was the Style Options card here): an inspector beside the Map, or a tab in the console.
-        {
-            NSView *options = buildStyleOptions();
-            NSStackView *page = [NSStackView stackViewWithViews:@[ options ]];
-            page.orientation = NSUserInterfaceLayoutOrientationVertical;
-            page.edgeInsets = NSEdgeInsetsMake(12, 12, 12, 12);
-            [options.widthAnchor constraintEqualToAnchor:page.widthAnchor constant:-24].active = YES;
-            ADIFHostPanel *w = windowing::makeHost(adif::layout::kMapStyle, windowing::HostKind::Panel, NSMakeRect(0, 0, 340, 640),
-                                                   NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
-                                                   T(@"Map Appearance"), @"map.style.window");
-            w.floatingPanel = YES;
-            w.hidesOnDeactivate = YES;
-            w.contentMinSize = NSMakeSize(300, 240);
-            w.contentView = scrolling(page, @"map.style.pane", NO);
-            ui::observe(NSWindowWillCloseNotification, w, nil,  // closed (or its frame): its button follows
-                        ^(NSNotification *) { ADIFPanelShownChanged(); });
-            mw.styleWindow = w;
-        }
         NSMutableArray<NSView *> *cards = [NSMutableArray arrayWithArray:@[ chosenCard, situationCard, awardsCard ]];
         NSStackView *selectedColumn = cardColumn(cards, "mapPanelOrder");
         mw.selectedPanel = scrolling(selectedColumn, @"map.selected", NO);
@@ -1691,6 +1672,16 @@ void cmdMap() {
             applyStyle();
             fillStyle();
             fillPrograms();
+        });
+        // Settings' Map Display page changed the look: drawn at once, as its control did beside the Map. Only the page's posts say what
+        // changed; the Map's own (fillStyle's) are for the page.
+        ui::observe(ADIFMapDisplayChangedNotification, nil, nil, ^(NSNotification *note) {
+            NSNumber *change = note.userInfo[ADIFMapDisplayChangeKey];
+            if (!change) return;
+            applyStyle();
+            if (change.intValue == mapdisplay::kReset) fillPrograms();
+            fillStyle();
+            if (change.intValue == mapdisplay::kPopup) fillPrograms();  // program swatches follow the palette
         });
         mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
         mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, ^(NSNotification *) {

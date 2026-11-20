@@ -118,7 +118,7 @@ void setSetting(const std::string &key, const std::string &value);
 // Removes the settings whose keys match (moved elsewhere: the accounts, to ADIFLint-integrations.json).
 void removeSettings(const std::function<bool(std::string_view key)> &matching);
 
-void openSettings(long source);  // the Settings window, at a source's section (-1: top)
+void openSettings(long source);  // the Settings window, at a source's section (-1: top; -7: Map Display, the Map's look)
 // The Settings window at its Profiles: the profile named opened (none: the list), at its Station Facts.
 void openProfiles(const std::string &profile, bool facts);
 // Settings → Accounts at an integration's card (the catalog's id), opened; one not set up yet is set up at once.

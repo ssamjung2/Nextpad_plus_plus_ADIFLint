@@ -60,7 +60,7 @@ describe every window and option.
   [moving around](#moving-around), [the list](#the-list-the-qsos-chosen-and-whats-in-view),
   [the selected panel](#the-selected-panel-and-the-situation),
   [space weather and propagation](#space-weather-and-propagation), [the watch list](#the-watch-list),
-  [Map Detail](#map-detail-streets-and-buildings), [Map Appearance and export](#map-appearance-and-export)
+  [Map Detail](#map-detail-streets-and-buildings), [Map Display and export](#map-display-and-export)
 - [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota)
 - [Editing the whole log](#editing-the-whole-log): [Sort and Organize](#sort-and-organize)
 - [Importing and exporting](#importing-and-exporting)
@@ -772,8 +772,10 @@ it, else in a window of its own.
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
 | **Operating Aids** | The operating style's facts, your QSOs with the call before, the scripts and suggestions for the contact ([Operating Aids](#operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
-| **Map Appearance** | The Map's palette, markers and text ([Map Appearance and export](#map-appearance-and-export)). |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
+
+Map Appearance, a panel until 2026-11-19, is Settings' **Map Display** page now (see
+[Map Display and export](#map-display-and-export)).
 
 A panel you close in the console (with Panels, a toolbar button or its frame's close button)
 opens there again in the same place.
@@ -1409,7 +1411,7 @@ goes full screen with the green button):
   click opens Uploads & Confirmations), **Find** (a call, a grid
   square, a DXCC entity or a POTA park: Return chooses it on the map, or offers a menu when
   several match; a call chooses your QSOs with it, or its spot), the **bell** (see
-  [The watch list](#the-watch-list)), **Map Appearance** (the palette: its panel), **Export PNG**
+  [The watch list](#the-watch-list)), **Map Display...** (the palette: Settings at its Map Display page), **Export PNG**
   (the arrow out of a box), **Settings** (the gear: the Settings window) and **Help** (this
   guide, in your browser). The window's title names the
   log too.
@@ -1458,7 +1460,7 @@ goes full screen with the green button):
     [Layers](#layers-worked-all-and-labels)), then
     **Contacts** (QSO markers, contact paths, your home station), **Sun and propagation**
     (the grey line, day and night, the aurora and the NCDXF beacons) and **Base map**
-    (**Terrain**, subtle or strong; see [Map Appearance and export](#map-appearance-and-export)).
+    (**Terrain**, subtle or strong; see [Map Display and export](#map-display-and-export)).
     Each group (**Worked areas**, **Programs**, **Places**, **Contacts**, **Sun and
     propagation**, **Base map**) is a card of its own inside the card, closing on its own
     with its heading.
@@ -1468,14 +1470,14 @@ goes full screen with the green button):
     descriptions. **Colour by** and the projection pop-up also explain their choices on hover.
 - **The map**, with the zoom buttons at its top left: **+**, the zoom, **−**, then
   **Home**, **Fit Log** and **World** (see [Moving around](#moving-around)). The legend is
-  at its top right (Map Appearance can put it at the bottom left), a distance scale at its
+  at its top right (Map Display can put it at the bottom left), a distance scale at its
   bottom left; a map lower than its room sits at the top.
 - **Under the map**, [the list](#the-list-the-qsos-chosen-and-whats-in-view), its tabs
   saying how many each has.
 - **On the right**, the selected panel, in cards as the sidebar is: **Selected** and
   **Situation** (see [the selected panel and the situation](#the-selected-panel-and-the-situation)),
-  **Awards** (in History; see the same section). Map Appearance and Settings, cards here before,
-  are a panel and a window of their own (see [Map Appearance and export](#map-appearance-and-export) and
+  **Awards** (in History; see the same section). Style Options and Settings, cards here before,
+  are in the Settings window, Style Options as its Map Display page (see [Map Display and export](#map-display-and-export) and
   [Settings](#settings)).
 - **The status bar**, under the map: what the map shows, then what is under the pointer (or a
   hint for the workflow you're in). In History, the QSOs and the dates they span; in Live, the
@@ -1550,7 +1552,7 @@ Where a QSO counts on each layer:
 - **CQ zones** and **ITU zones**: the QSO's CQZ or ITUZ, else where the QSO was, else the
   zone the country data gives its call.
 
-**Map Appearance → Other areas** sets how strongly they are shaded.
+**Map Display → Other areas** sets how strongly they are shaded.
 
 ### Contacts
 
@@ -1559,7 +1561,7 @@ The **Contacts** group, under the layers:
 - **QSO markers**: a marker at each contact's own place (see
   [contacts and their places](#contacts-and-their-places)).
 - **Contact paths**: a great-circle line from your station to each contact, in the
-  colour of the contact's marker (see [Map Appearance](#map-appearance-and-export)).
+  colour of the contact's marker (see [Map Display](#map-display-and-export)).
 - **Home station**: a star at each MY_GRIDSQUARE.
 
 **Other programs** (**Others**, in the Programs group of the layers): its name is a list with a colour and
@@ -1742,7 +1744,7 @@ PSKReporter's reports of your own station come from the programs you run that up
 of 6 or 8 characters. A 4-character square is 100 km or more across, so **Grid squares**
 shows those instead. QSOs at the same place share one marker. Point at one for the calls,
 where the place came from and how far it is from home, or click it to list its QSOs.
-**Map Appearance** chooses pins, dots or crosshairs.
+**Map Display** (in Settings) chooses pins, dots or crosshairs.
 
 ![Europe in the Mercator projection, with country outlines and names and a pin at each contact](images/map-europe.png)
 
@@ -1801,7 +1803,7 @@ its layer shows):
   outline came from. An outline matched by name (PAD-US's, for US parks) is dashed and says
   which PAD-US unit it is ("Outline: PAD-US, matched by name: Rock Cave State Natural Area"),
   so a doubtful one is easy to spot. The sources are credited at the bottom right of the map.
-  To see the outlines without the badges on them, choose **Map Appearance → POTA parks →
+  To see the outlines without the badges on them, choose **Map Display → POTA parks →
   Parks with an outline: Outline only**: a park whose outline is big enough to see is then
   just its outline and its label; zoomed further out, where the outline would be too small,
   it gets its badge back.
@@ -1850,7 +1852,7 @@ settings).
 - **By band** and **by mode**, their own band and mode.
 - **By QSO count** and **by year**, your QSOs with that call (grey: none).
 
-The spotters' lines take their spot's colour (Map Appearance can make them faint or grey),
+The spotters' lines take their spot's colour (Map Display can make them faint or grey),
 and the spot's information box says what it means for the log ("For this log: new band for
 Sov Mil Order of Malta (40m)"). The box is in the order you work a station: what to tune
 (frequency, mode, band), why it is worth having, what to log (its park, reference and name),
@@ -1858,7 +1860,7 @@ how fresh the spot is (when, the spotter's comment, the report), where to point 
 bearing), whether it is in this log, then the facts of the place (grid, country, zones,
 position), the source, and who heard it.
 
-**Map Appearance** has five palettes: **Standard**, **Colour-blind safe**, **High contrast**,
+**Map Display** has five palettes: **Standard**, **Colour-blind safe**, **High contrast**,
 **Light** for printing, and **Night (red)**. The sidebar's Map section has them too, a
 swatch each (its sea, land, confirmed and worked colours): one click changes the map.
 
@@ -2028,7 +2030,7 @@ The panel on the right shows what you clicked (pointing only describes it, in th
 - **Its name and kind**: a call and frequency, a park, a square, a DXCC entity, an area, a
   beacon, with a badge (**Live spot**, **QSO**, **DXCC entity**, **POTA park**, **NCDXF
   beacon**…) and a line under it (its entity, grid and distance, or its DXCC number and QSOs).
-  A station's call or an entity's name has its country's flag before it (Map Appearance →
+  A station's call or an entity's name has its country's flag before it (Map Display →
   Country flags).
 - **Its facts**, each with its symbol. For a spot: the frequency in MHz with its band, the
   mode, the operator's **Name**, the signal (in dB, and who measured it: an RBN skimmer or PSKReporter), the spotter
@@ -2202,17 +2204,18 @@ once downloaded, the detail works offline. The data is © OpenStreetMap contribu
 the [Open Database License](https://www.openstreetmap.org/copyright): keep the files for
 your own use; if you pass them on, the licence goes with them.
 
-### Map Appearance and export
+### Map Display and export
 
-**Map Appearance** is a panel of its own (it was the Style Options card in the selected panel):
-the header's palette button opens it beside the Map, **Panels → Show Map Appearance** does too, and
-in the Operating Console it can sit as a tab beside the Map (the frame's **⋯ → Add Tab**). In
+**Map Display** is a page of Settings, after **Map** (it was Map Appearance, a panel of its own, and before that
+the Style Options card in the selected panel): the header's palette button, **Map Display...**, opens Settings at
+it, wherever the Map is, and **Settings… → Map Display** does too. On
 it, each group is a card of its own, closed at first,
 its heading saying what is chosen in it (such as "Dashed · Thick · Medium" for the lines), so
 you can find the setting you want without opening them all. Each choice applies at once and
 is kept; **Reset to Defaults** puts them all back (the layers stay as they are).
 
-- **Colours**: the palettes above.
+- **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and a line under the
+  palette says so.
 - **Markers**: size; shapes by layer (dots, triangles, diamonds) or all circles or squares;
   contacts as pins, dots or crosshairs.
 - **Worked areas**: grid squares solid, see-through or as outlines; other areas (countries,
@@ -2741,11 +2744,11 @@ Rules for every source:
 Settings is a window of its own, **ADIF Lint Settings** (it was a card in the Map's selected
 panel): **Settings…** in the ADIF Lint menu, the gear in the Map's header, and every "add one in
 Settings" open it, at the section that needs you. A sidebar, as in macOS System Settings, lists
-twelve categories, each with its icon: **Station** (with your callsign and grid under it),
+thirteen categories, each with its icon: **Station** (with your callsign and grid under it),
 **Profiles**, **Editor**, **Preferences** (Night Mode, Offline Mode, Slow Network Connection, Language and Keyboard
 Shortcuts; it was **Application**), **Online Accounts**, **Applications** (the programs Sync Activity listens to), **Sync**
 (where their QSOs go, and when: see [Sync](#sync)), **Database** (local logbooks, recorded spots and backups), **Map**,
-**QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was **Data**), **POTA** and **Spot Sources**. Select one to see
+**Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)), **QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was **Data**), **POTA** and **Spot Sources**. Select one to see
 its settings alone. Settings that can be turned on or off are cards with a switch in the heading
 (**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
 for data that is there and ready to use, **Downloading** only while a download runs, **Not
@@ -3042,7 +3045,7 @@ only listens to the programs on your Mac. The setting is kept until you turn it 
 **Night Mode** (**Settings → Preferences → Night Mode**) keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
 the Spots window, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
-any window opened while it is on; the Map takes its **Night (red)** palette. Map Appearance's
+any window opened while it is on; the Map takes its **Night (red)** palette. Map Display's
 palette choice, and each Nextpad++ window's own look, come back when you turn it off. The setting
 is kept.
 

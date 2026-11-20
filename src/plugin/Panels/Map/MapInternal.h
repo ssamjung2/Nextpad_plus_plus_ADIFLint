@@ -2,6 +2,7 @@
 #pragma once
 
 #import "Panels/Map/Map.h"
+#import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/MapView.h"
 #import "Windowing/Panels.h"
@@ -102,8 +103,6 @@ struct MapWindowState {
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;
     NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil, *mapPreset = nil, *region = nil;
-    NSView *styleBody = nil;  // Map Style's options
-    NSPanel *styleWindow = nil;  // Map Style: a panel of its own, beside the Map or a tab in the console
     NSTimer *sunTimer = nil;     // day and night, while it shows now
     NSPopUpButton *band = nil, *mode = nil, *dates = nil, *confirmed = nil;
     NSTextField *status = nil, *zoomLabel = nil;
@@ -271,7 +270,7 @@ int quickView();
 void fillQuickViews();
 void showHover(const std::string &text);
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
-std::vector<std::string> splitSetting(const char *key, char sep);
+using mapdisplay::splitSetting;
 void applyViewFilters();
 int historyViewOf(int layer);
 std::vector<std::string> watchList();
@@ -307,9 +306,9 @@ void goHomeView();
 // Map.mm
 bool moreContrast();
 NSColor *faintInk();
-bool flag(const char *key, bool fallback);
-int number(const char *key, int fallback, int max);
-void saveFlag(const char *key, bool on);
+using mapdisplay::flag;  // Services/MapDisplay.h: Settings' Map Display page reads and saves them too
+using mapdisplay::number;
+using mapdisplay::saveFlag;
 std::set<std::string> hiddenPrograms();
 void saveHidden(const std::set<std::string> &hidden);
 struct LayerUi {
@@ -320,7 +319,8 @@ struct LayerUi {
     NSString *showTip, *overlayTip, *labelsTip;
 };
 extern const LayerUi kLayerUi[kLayerCount];
-int spotterStyleFallback();
+using mapdisplay::spotterStyleFallback;
+using mapdisplay::kPaletteTitles;
 ADIFMapStyle savedStyle();
 void setStatus(const std::string &text);
 NSAttributedString *dotted(const std::string &text, NSColor *dot, NSFont *font);
@@ -331,6 +331,7 @@ std::string flagged(int dxcc, const std::string &text);
 void updateZoomLabel();
 void applyProjection();
 void applyStyle();
+void fillStyle();
 void fillPrograms();
 void otherProgramsChanged();
 NSView *findView(NSView *v, NSString *ident);
@@ -363,12 +364,6 @@ NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void
 // UI/Controls.h's buttons and pull-downs, by the names the Map's parts call them
 using ui::smallButton;
 using ui::pullDown;
-
-// MapAppearance.mm
-extern NSArray<NSString *> *const kPaletteTitles;
-void fillStyle();
-NSView *buildStyleOptions();
-void showStyleOptions();
 
 // MapExport.mm
 void exportPng();

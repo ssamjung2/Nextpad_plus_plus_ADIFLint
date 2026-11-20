@@ -6,6 +6,7 @@
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
 #import "Settings/Pages/PreferencesPage.h"
@@ -95,11 +96,11 @@ using namespace settingsinternal;
 }
 @end
 
-// The pages, in the order Settings has always built them (summarize asks them in it too). A list of its own until each page is
-// built when it is first shown (G20).
+// The pages, in the order Settings has always built them (summarize asks them in it too), Map Display last, so that the others'
+// observers register as they always did. A list of its own until each page is built when it is first shown (G20).
 static NSArray<NSString *> *pagesInBuildOrder() {
     return @[ @"station", @"editor", @"application", @"data", @"pota", @"map", @"spot-sources", @"applications", @"sync", @"database", @"accounts",
-              @"profiles" ];
+              @"profiles", @"map-display" ];
 }
 
 @implementation ADIFSettingsWindow {
@@ -362,6 +363,10 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     return (ADIFMapPage *)_pages[@"map"];
 }
 
+- (ADIFMapDisplayPage *)mapDisplay {
+    return (ADIFMapDisplayPage *)_pages[@"map-display"];
+}
+
 - (ADIFAccountsPage *)accounts {
     return (ADIFAccountsPage *)_pages[@"accounts"];
 }
@@ -530,6 +535,12 @@ static NSArray<NSString *> *pagesInBuildOrder() {
 }
 
 - (void)showSource:(NSInteger)source {
+    if (source == -7) {  // Map Display, from the Map's button: its page alone shown again (refresh rebuilds every account and profile card)
+        [self selectCategory:@"map-display"];
+        [self.mapDisplay summarizeGroups];
+        [self focusSetting:self.mapDisplay.firstControl];
+        return;
+    }
     [self refresh];
     if (source == -3) {  // country data
         [self openGroup:@"settings.country"];

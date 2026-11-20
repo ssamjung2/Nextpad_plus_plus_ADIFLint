@@ -17,7 +17,7 @@
 @class ADIFPanelHost;
 
 // Each panel's number in the console: the panel table (PanelTable.mm) gives each entry its own, and checks it has one entry for each.
-enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockMapStyle, kDockAids, kDockSpotSources, kDockStation,
+enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockAids, kDockSpotSources, kDockStation,
                     kDockClocks, kDockActivity, kDockCount };
 
 namespace console {

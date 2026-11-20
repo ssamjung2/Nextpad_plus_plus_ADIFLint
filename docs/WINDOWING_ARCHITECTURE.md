@@ -122,9 +122,9 @@ Every surface is one of these kinds, each with its own rules and its own type in
 
 | Kind | What it is | Hosts | Examples |
 |---|---|---|---|
-| **Operating panel** | Something you keep open while operating | A console frame, or its own window | The 12 in the registry: QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, Operating Aids, Clocks, Map Appearance, Sync Activity, Spot Configuration, Your Station |
+| **Operating panel** | Something you keep open while operating | A console frame, or its own window | The 11 in the registry: QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, Operating Aids, Clocks, Sync Activity, Spot Configuration, Your Station (Map Appearance, the twelfth, is Settings' Map Display page since 2026-11-19: decision 8) |
 | **Pane** | A part of one panel that can be hidden | Inside its panel (sidebar, inspector, list) | The Map's sidebar, list and selected panel |
-| **Inspector** | Details or settings of the thing in view | A pane of its panel, or an operating panel of its own | The Record panel (the record at the editor's caret), a floating panel today. Map Appearance is an operating panel; no pane is an inspector yet |
+| **Inspector** | Details or settings of the thing in view | A pane of its panel, or an operating panel of its own | The Record panel (the record at the editor's caret), a floating panel today. Map Appearance was an operating panel until 2026-11-19 (Settings' Map Display page now, decision 8); no pane is an inspector yet |
 | **Task window** | Does one job, then closes (HIG: an auxiliary window "presents a specific task") | Its own window | Bulk Edit, Sort and Organize, Remove Duplicates, Enrich, imports, exports and uploads |
 | **Settings page** | Preferences that persist across the app | The Settings window; two can also be operating panels | Station, Profiles, Accounts, Applications, Sync, Database, Map, QSO Data, POTA, Spot Sources |
 | **Card** | A group of related settings or facts, with a header that discloses it | A page or a panel | Settings' cards; the Map's sidebar and selected-panel sections |
@@ -153,8 +153,9 @@ The target (Phase H) is one table describing every operating panel and pane:
 
 ```text
 PanelSpec (target)
-  id            "newqso", "logtable", "map", "spots", "contactmap", "qsodetails", "mapstyle",
+  id            "newqso", "logtable", "map", "spots", "contactmap", "qsodetails",
                 "aids", "spotsources", "station", "clocks", "activity"; panes "map.sidebar"…
+                ("mapstyle", Map Appearance's until decision 8: reserved, never used again)
   kind          operating panel | pane
   title         "QSO"                (translated; menu titles "Show QSO" / "Hide QSO")
   symbol        "square.and.pencil"  (toolbar and menu image)
@@ -188,7 +189,7 @@ Arrangement (version 1)
   closed      where each panel closed from the console was, to reopen it there
 ```
 
-- **Stacks (tabs)**: a frame can hold several panels as tabs: the Map with its Map Appearance panel,
+- **Stacks (tabs)**: a frame can hold several panels as tabs: New QSO with Clocks,
   say. A panel moves between stacks by dragging its tab (or its frame header). A stack of one shows no
   tab bar.
 - It lives in the core (`src/core/adif_layout`) as plain data with parse, write, validate and
@@ -315,15 +316,15 @@ A small set of **tokens**, defined once (`src/plugin/Theme.{h,mm}`), used by eve
 | Content | Before (2026-10-31) | Now (2026-11-13) | Why |
 |---|---|---|---|
 | Map → Settings card | A card in the Map's selected panel | The Settings window's pages (Map, Spot Sources, POTA) | App-wide preferences |
-| Map → Style Options | A card in the selected panel | **Map Appearance**, an operating panel, stackable with the Map as a tab; by decision 8 (2026-11-18), Settings' **Map Display** page | Settings of what's in view |
+| Map → Style Options | A card in the selected panel | Settings' **Map Display** page (decision 8, built 2026-11-19); from 2026-11-01 until then **Map Appearance**, an operating panel, stackable with the Map as a tab | Settings of what's in view |
 | Spots → Sources and Filters | Popover from the Map's sidebar | Spot Sources in Settings, also an operating panel (Spot Configuration) | App-wide, and wanted beside the map |
 | Your Station | Settings section | Also an operating panel (Your Station) | Wanted while operating |
 | Operating Aids | A strip in the QSO panel | An operating panel only | Some want it beside the map |
 | Clocks | In the QSO panel | An operating panel | The QSO panel keeps to logging |
 
 Each move is a registry entry and a view controller; the controller doesn't change the hosts' code.
-Map Appearance became a panel rather than a Settings page by decision 4; decision 8 (2026-11-18) moves it
-into Settings as a page of its own, Map Display, which the Map's Appearance button opens.
+Map Appearance became a panel rather than a Settings page by decision 4; decision 8 (2026-11-18) moved it
+into Settings as a page of its own, Map Display (built 2026-11-19), which the Map's Map Display... button opens.
 
 ### 9. Focus and events
 
@@ -436,11 +437,11 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 | Folder | Files (from today's; → a new name or a split) |
 |---|---|
 | `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `L10n`, `Network`, `Observe`, `Timers` |
-| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `TqslCertificates` (from `Tools/TqslCertificate`), `MapDetail` (the downloads, from `Panels/Map`), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
+| `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `TqslCertificates` (from `Tools/TqslCertificate`), `MapDetail` (the downloads, from `Panels/Map`), `MapDisplay` (what the Map and Settings' Map Display page share: the look's settings helpers and one notification posted both ways), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
 | `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
 | `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
-| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`, Map Appearance), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
-| `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `SettingsPage` and `PageTable` (the base page and the page table), `Pages/` (one file a page, from `SettingsPanel`), `Cards/`, `SectionPanels`; done 2026-11-18 |
+| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`; Map Appearance left for Settings' `Pages/MapDisplayPage`, decision 8), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
+| `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `SettingsPage` and `PageTable` (the base page and the page table), `Pages/` (one file a page, from `SettingsPanel`; `MapDisplayPage` from the Map's Map Appearance, 2026-11-19), `Cards/`, `SectionPanels`; done 2026-11-18 |
 | `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslPassphrase` (the passphrase sheet, from `TqslCertificate`), `Enrich` |
 | `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |
 | (top) | `ADIFLint.mm`: the exports, the menu and the commands, and how one module reaches another; `PanelTable.mm`: the panel table |
@@ -582,7 +583,8 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
   Settings"), no longer a card in the Map; Settings... no longer opens the Map. **Map Appearance**
   (the Style Options card) is an operating panel: registry id `mapstyle`, dock item `kDockMapStyle`,
   an `ADIFDockPanel` made with the Map, opened by the Map's palette button and the Panels menu,
-  dockable as a tab beside the Map. Settings' sections and Operating Aids became panels after this
+  dockable as a tab beside the Map (until 2026-11-19: by decision 8 it is Settings' Map Display page, `kDockMapStyle`
+  gone, `mapstyle` reserved). Settings' sections and Operating Aids became panels after this
   phase (next three entries).
 - **After Phase F** (2026-11-01): **Settings sections as panels**: Spot Configuration
   (`spotsources`) and Your Station (`station`), normal windows that dock. Opened, the section's
@@ -633,7 +635,7 @@ and one home for each kind of surface each later change is made in one place ins
 | G. Adjusted layouts and regions | Closed places, each layout's adjustments, Split, Move and Align, `fitFrames` after every rebuild | Fitting only on a shape change | Built 2026-11-01 |
 | **H. Structure** (proposed) | In steps that each build and change nothing on screen: **H1** `Foundation/Strings.h` and a `Dockable.h` out of `ToolWindow.h` and `Workspace.h` (G29). **H2** one panel table, from which the dock items, `panelOf`, `itemOf`, `itemMinimum`, `callsFor` and the section panels come (G1). **H3** content out of hosts and the shell: the Static Map, QSO Details, the Aids page, the section panels, the Settings window, New QSO's logic, the editor's lint (G30). **H4** the UI kit: one wrapping row, one card family with one drag-to-reorder, the control factories, `ui::observe`, `ui::every`, `ui::popover`, `ui::sheet` (G27, G28). **H5** the four large files split along their section comments (G31). **H6** the vocabulary of 10.1 (G25). **H7** the folders of 10.4, imports naming them, and the layer check (G29). **H8** content as view controllers in one window host and the console frame (G2, G18, G19; decisions 6 and 15) | `ADIFDockItem` and its maps; `ToolWindow.h` as a shared header; content in hosts and the shell; three wrap rows, two card systems, scattered factories; the one-folder layout; `ADIF_DOCKABLE_WINDOW` | Every kind of surface has one type (10.2); the layer check passes; adding a panel is one table entry and one view controller; the suite and snapshots are unchanged at every step |
 | **I. Reliability and performance** (proposed) | Measure first (`os_signpost`, Instruments). Then: no constraints left by docking (G18); weak window references and no posted close notifications (G19); observers and timers through the UI kit, with tolerance and occlusion pauses and one shared clock tick (G3, G4, G28); the Map's base layers cached, hover in its own layer, its Night palette as a content filter (G5); the tool tables' search index, debounce and row updates (G6); Settings pages built when first shown (G20); the rebuild's layout passes measured and cut (G21); panels' window frames in the arrangement (G22); undo for layout changes (G23); layout migration and named presets (G13, G14); the per-command invariant and appearance matrix (G16); a written main-thread rule (G17) | The 1-second Night sweep (become-key and window notifications instead, once measured); the CPU Night loop; per-keystroke rebuilds; positional presets | Each item's interval measured before and after and recorded here; no regression in the suite |
-| **J. HIG conformance** (proposed) | Settings out of the Map header (G7); toolbar groups down to three (G9); the Next Opportunity shortcut (G10); enablement validated per action (G11); map, legend and frame accessibility (G12); tokens for the remaining sizes and colours, none below 10 points (G8); a menu route for every header action (G24); the Settings window per HIG Settings (the page remembered, the title naming it, no minimise); Map Appearance into Settings as the Map Display page (decision 8); no status by colour alone under Night Mode (decision 9); the checklist's open rows | The Map header's Settings button; the shortcut conflict; `menuNeedsUpdate:`-only enablement | Every row of the checklist below holds or has a recorded reason |
+| **J. HIG conformance** (proposed) | Settings out of the Map header (G7); toolbar groups down to three (G9); the Next Opportunity shortcut (G10); enablement validated per action (G11); map, legend and frame accessibility (G12); tokens for the remaining sizes and colours, none below 10 points (G8); a menu route for every header action (G24); the Settings window per HIG Settings (the page remembered, the title naming it, no minimise); Map Appearance into Settings as the Map Display page (decision 8; done early, in Phase H: moved 2026-11-19, Settings' own look for it next); no status by colour alone under Night Mode (decision 9); the checklist's open rows | The Map header's Settings button; the shortcut conflict; `menuNeedsUpdate:`-only enablement | Every row of the checklist below holds or has a recorded reason |
 | **K. Native adoption** (proposed) | `NSToolbar` for the console and Map windows; `NSSplitViewController` for the Map's panes; `NSTableViewDiffableDataSource` for the records table; `NSBackgroundActivityScheduler` for chores; `NSVisualEffectView`, and `NSGlassEffectView` on macOS 26 behind an availability check, for floating map controls | `ADIFFlowView` as the window toolbar; `ADIFSplitKeeper` | Each adoption keeps macOS 11 working (availability checks) and passes the suite |
 
 ## Decisions
@@ -644,8 +646,8 @@ Made 2026-10-31:
    style.
 2. **The QSO panel is a normal window** when it isn't in the console.
 3. **Tabs (stacked panels) are in scope now**: a console frame can hold several panels as tabs, first
-   for the Map Appearance panel and Settings sections. (Map Appearance leaves the console with
-   decision 8.)
+   for the Map Appearance panel and Settings sections. (Map Appearance left the console with
+   decision 8, 2026-11-19.)
 4. **A Map Appearance panel** replaces the Style Options card. (Reversed by decision 8, 2026-11-18.)
 5. **Toolbar order follows Apple's**: the sidebar button at the far left, the panel buttons at the
    right, the list and selected-panel (inspector) buttons at the far right.
@@ -664,7 +666,16 @@ VoiceOver checked by hand):
    (Map Detail), which the Map's Appearance button opens. It leaves the Panels menu, the console and
    the layouts; its panel id `mapstyle` stays reserved, so a saved layout naming it still reads (10.1).
    This reverses decision 4. The name needs translating into the five languages. Sequenced 2026-11-19: built before the
-   Map's containment wave (an exception to Phase H), so Map Appearance never moves into containment.
+   Map's containment wave (an exception to Phase H), so Map Appearance never moves into containment. Planned
+   2026-11-19 (`MAP_DISPLAY_PLAN.md` in the spike's trail), with the owner's calls: moved as it is first, then given
+   Settings' own look (groups, label-and-popup rows, mini switches) as a second step; named Kartenanzeige, Vista del
+   mapa, Affichage de la carte, マップ表示 and 지도 표시 (Apple's words for Display, none of them its Appearance
+   word); the Panels item's command identifier `org.nextpad.adiflint.panels.mapstyle` retired and reserved (no
+   shortcut can stand on it: Keyboard Shortcuts, Nextpad++'s Shortcut Mapper and macOS App Shortcuts bind by name,
+   position or title); and a line under the palette saying Night Mode sets it while it is on. Step 1 built
+   2026-11-19 (md2): the page (`Settings/Pages/MapDisplayPage`), `Services/MapDisplay` shared by both sides, the
+   button "Map Display..." (`openSettings(-7)`); the panel, its dock item and its Panels item gone, `mapstyle` reserved
+   in `adif_layout.h`, a saved layout naming it read without it. Step 2, Settings' own look, follows.
 9. **Night Mode stays**, documented as the night-vision exception, with the system appearance as the
    default; under it, no status is shown by colour alone (HIG Toggles: "Avoid relying solely on
    different colors to communicate state"). Phase J checks it.
@@ -751,14 +762,14 @@ extraction step, so spot-check apostrophes and dashes before reusing them.
 | Panels like Colors or Fonts "become the key window only when people click the window's title bar or a component that requires keyboard input" (Windows) | `becomesKeyOnlyIfNeeded` is set nowhere | Set it on the floating panels with nothing to type (Clocks, Operating Aids) |
 | Avoid critical actions in a bottom bar (Windows) | The Map's footer and the console's status bar show status only | Holds |
 | "Let people resize, hide, show, and move your windows" (Designing for macOS) | The console keeps its frame; other windows reopen centred | G22 |
-| "Prefer simple adjustment controls in a panel" (Panels) | Map Appearance and Clocks fit; 23 tool windows are floating panels | Audit which should be task windows (G26) |
+| "Prefer simple adjustment controls in a panel" (Panels) | Clocks fits (Map Appearance did too, until decision 8 made it a Settings page); 23 tool windows are floating panels | Audit which should be task windows (G26) |
 | Name a panel in menus without the word "panel" (Panels) | "Show Interactive Map" and so on | Holds |
 | A HUD must not obscure the content it adjusts (Panels) | The map's zoom bar, legend and cards float over the map | Audit with the legend and card work (decision 12) |
 | "Provide multiple ways to reveal hidden panes" (Split views) | Pane buttons, Focus Map and the Panels menu | Holds |
 | Keep a divider visible when a pane gets small (Split views) | Least sizes for the map and its list | Holds |
 | "Avoid hiding the sidebar by default" (Sidebars) | The Map sidebar shows unless hidden (`paneShown`) | Holds |
 | "In general, aim for a maximum of three" toolbar groups (Toolbars) | Six groups; the toolbar wraps | G9 |
-| "Avoid adding settings buttons to a window's toolbar" (Settings) | The Map header has one | G7 |
+| "Avoid adding settings buttons to a window's toolbar" (Settings) | The Map header has one (Settings...); and the Map Display... button (it was Map Appearance...), which opens Settings at Map Display (decision 8) | G7 for Settings...; the Appearance button stays by decision 8: it opens the settings of what is in view, from beside it, in place of the panel it opened before, and Settings… → Map Display is its menu route (the lead's note, 2026-11-19) |
 | "Use switches, checkboxes, and radio buttons in the window body, not the window frame" (Toggles) | None in a toolbar | Holds |
 | "Within a grouped form, consider using a mini switch" (Toggles) | Every Settings switch is mini, checked by the harness | Holds |
 | "Use a checkbox instead of a switch if you need to present a hierarchy of settings" (Toggles) | Not checked: cards whose header switch governs the settings under it | Audit the cards |

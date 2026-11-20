@@ -6,7 +6,7 @@
 #import "Settings/SettingsWindow.h"
 
 @class ADIFSettingsPage, ADIFStationPage, ADIFProfilesPage, ADIFEditorPage, ADIFPreferencesPage, ADIFAccountsPage, ADIFApplicationsPage,
-    ADIFSyncPage, ADIFMapPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
+    ADIFSyncPage, ADIFMapPage, ADIFMapDisplayPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
 
 // ADIF Lint Settings: a persistent category sidebar, searchable settings, and a page for each entry of the page table
 // (settingspage::all, Settings/Pages/), with the window round them.
@@ -25,6 +25,7 @@
 @property(nonatomic, readonly) ADIFApplicationsPage *applications;
 @property(nonatomic, readonly) ADIFSyncPage *sync;
 @property(nonatomic, readonly) ADIFMapPage *map;
+@property(nonatomic, readonly) ADIFMapDisplayPage *mapDisplay;
 @property(nonatomic, readonly) ADIFQsoDataPage *qsoData;
 @property(nonatomic, readonly) ADIFPotaPage *pota;
 @property(nonatomic, readonly) ADIFSpotSourcesPage *spotSources;
@@ -33,7 +34,9 @@
 - (void)summarize;                                                 // what each group's heading says, at a glance
 - (void)setSubtitle:(NSString *)subtitle ofPage:(NSString *)key;  // a second line under a page's name in the sidebar
 - (void)showWelcome;                   // first run: a welcome, and Your Station open
-- (void)showSource:(NSInteger)source;  // navigates to that setting and focuses its first field (-3: country data, -4: spots)
+// Navigates to that setting and focuses its first field (-3: country data, -4: spots, -7: Map Display, the Map's own button, without
+// reloading the other pages).
+- (void)showSource:(NSInteger)source;
 - (void)openGroup:(NSString *)ident;   // navigates to the category containing "settings.station", "settings.accounts"...
 - (void)refresh;                       // reload what is saved
 @end

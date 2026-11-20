@@ -25,21 +25,6 @@ namespace map {
 
 const char *const kContinents[7] = {"AF", "AN", "AS", "EU", "NA", "OC", "SA"};
 
-std::vector<std::string> splitSetting(const char *key, char sep) {
-    std::string v = setting(key);
-    std::vector<std::string> out;
-    for (size_t b = 0; b <= v.size();) {
-        size_t e = v.find(sep, b);
-        if (e == std::string::npos) e = v.size();
-        std::string item = v.substr(b, e - b);
-        while (!item.empty() && item.front() == ' ') item.erase(item.begin());
-        while (!item.empty() && item.back() == ' ') item.pop_back();
-        if (!item.empty()) out.push_back(item);
-        b = e + 1;
-    }
-    return out;
-}
-
 void saveSetting(const char *key, const std::vector<std::string> &items, char sep) {
     std::string v;
     for (const std::string &i : items) v += (v.empty() ? "" : std::string(1, sep)) + i;

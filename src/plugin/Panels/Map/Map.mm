@@ -75,17 +75,6 @@ MapWindowState mw;
 bool moreContrast() { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast; }
 NSColor *faintInk() { return moreContrast() ? theme::faint() : theme::fainter(); }
 
-bool flag(const char *key, bool fallback) {
-    std::string v = setting(key);
-    return v.empty() ? fallback : v == "1";
-}
-int number(const char *key, int fallback, int max) {
-    std::string v = setting(key);
-    int n = v.empty() ? fallback : std::atoi(v.c_str());
-    return std::clamp(n, 0, max);
-}
-void saveFlag(const char *key, bool on) { setSetting(key, on ? "1" : "0"); }
-
 std::set<std::string> hiddenPrograms() {
     std::string v = setting("mapHiddenPrograms");
     if (v.empty() && setting("mapHiddenProgramsSet").empty()) return {"IOTA"};  // callbooks fill IOTA in for every island station
@@ -144,14 +133,6 @@ const LayerUi kLayerUi[] = {
      @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
      N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room")},
 };
-
-// Spotters before "Faint grey" was a choice (mapSpotters: 0 hidden, 1 markers, 2 with calls).
-int spotterStyleFallback() {
-    std::string old = setting("mapSpotters");
-    if (old.empty()) return 2;
-    static const int kWas[] = {0, 2, 3};
-    return kWas[std::clamp(std::atoi(old.c_str()), 0, 2)];
-}
 
 ADIFMapStyle savedStyle() {
     ADIFMapStyle s;
@@ -314,10 +295,26 @@ void applyStyle() {
     fillOperatingStyleBar();  // its title says when the style's settings were changed
 }
 
+// The look's settings shown again in the Map's sidebar; Settings' Map Display page follows (Services/MapDisplay.h).
+void fillStyle() {
+    ADIFMapStyle s = savedStyle();
+    mw.greyLineBox.state = s.greyLine ? NSControlStateValueOn : NSControlStateValueOff;  // the sidebar's, as Style Options left them
+    mw.dayNightBox.state = s.dayNight ? NSControlStateValueOn : NSControlStateValueOff;
+    mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
+    mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
+    mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
+    mw.paletteBar.selectedSegment = number("mapPalette", 0, 4);  // the sidebar's and Style Options' the same
+    mw.paletteBar.enabled = !ADIFNightMode();
+    int terrain = number("mapTerrain", 0, 2);  // Layers → Base map
+    mw.terrainBox.state = terrain ? NSControlStateValueOn : NSControlStateValueOff;
+    if (terrain) [mw.terrainStrength selectItemAtIndex:terrain - 1];
+    mw.terrainStrength.enabled = terrain > 0;
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFMapDisplayChangedNotification object:mw.view];  // no change: the page follows
+}
+
 void refresh();
 void refreshSpots();
 void fillPrograms();
-void fillStyle();
 adif::MapFilter savedPlaceFilter();
 void updateFilterButton();
 
@@ -711,23 +708,6 @@ void goToIssue(size_t i) {
 }
 
 bool mapShown() { return mw.window && mw.window.visible; }
-
-bool mapStyleShown() { return mw.styleWindow && mw.styleWindow.visible; }
-
-void openMapStyle() {
-    if (!mw.styleWindow) cmdMap();  // made with the Map, whose look it sets
-    ADIFHostPanel *w = (ADIFHostPanel *)mw.styleWindow;
-    if (!w.visible && !w.dockHost) {  // at the Map's top right, as an inspector
-        NSWindow *anchor = ((ADIFHostWindow *)mw.window).dockHost ?: mw.window;
-        NSRect a = anchor.frame;
-        [w setFrameTopLeftPoint:NSMakePoint(std::max(NSMinX(a), NSMaxX(a) - NSWidth(w.frame) - 24), NSMaxY(a) - 70)];
-    }
-    [w makeKeyAndOrderFront:nil];
-}
-
-void closeMapStyle() {
-    if (mapStyleShown()) [mw.styleWindow performClose:nil];  // docked: its frame closes
-}
 
 void closeMap() {
     if (mapShown()) [mw.window performClose:nil];  // docked: its frame closes

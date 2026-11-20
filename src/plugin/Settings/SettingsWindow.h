@@ -9,7 +9,7 @@
 namespace settingswindow {
 
 NSWindow *settingsWindow();  // made, with its pages, on first use
-void openSettings(NSInteger source);  // at a source's section (-1: top)
+void openSettings(NSInteger source);  // at a source's section (-1: top; -7: Map Display, the Map's look)
 void refreshSettingsOptions();  // the editor's switches, as they are now
 void refreshMapDetail();  // Settings → Map Detail: the regions to choose from, and the ones downloaded
 

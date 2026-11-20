@@ -1625,9 +1625,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *visible = [_optionsMenu addItemWithTitle:T(@"VISIBLE PANELS") action:nil keyEquivalent:@""];
     visible.identifier = @"org.nextpad.adiflint.layouts.visible";
     visible.enabled = NO;
-    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockStaticMap, kDockQsoDetails, kDockMap, kDockMapStyle, kDockAids, kDockClocks,
-                     kDockSpotSources, kDockStation}) {
-        if (item == kDockLog || item == kDockSpots || item == kDockStaticMap || item == kDockMap || item == kDockMapStyle || item == kDockClocks)
+    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockStaticMap, kDockQsoDetails, kDockMap, kDockAids, kDockClocks, kDockSpotSources,
+                     kDockStation}) {
+        if (item == kDockLog || item == kDockSpots || item == kDockStaticMap || item == kDockMap || item == kDockAids || item == kDockClocks)
             [_optionsMenu addItem:NSMenuItem.separatorItem];
         NSMenuItem *mi = [_optionsMenu addItemWithTitle:itemName(item) action:@selector(frameToggled:) keyEquivalent:@""];
         mi.target = self;

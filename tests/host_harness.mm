@@ -644,6 +644,62 @@ static NSWindow *settingsWindow() {
 }
 static void doneWithSettings() { [settingsWindow() orderOut:nil]; }
 static void closeSettings() { doneWithSettings(); }
+// The page Settings shows ("station", "map-display"...), nil before it is made; and a page shown, as a click on its name does.
+static NSString *settingsPageShown() {
+    NSStackView *pages = (NSStackView *)viewWithIdentifier(settingsWindow().contentView, @"settings.pages");
+    for (NSView *page in pages.arrangedSubviews)
+        if (!page.hidden && [page.identifier hasPrefix:@"settings.page."]) return [page.identifier substringFromIndex:14];
+    return nil;
+}
+static void showSettingsPage(NSString *key) {
+    NSWindow *w = settingsWindow();
+    [(NSButton *)viewWithIdentifier(w.contentView, [@"settings.nav." stringByAppendingString:key]) performClick:nil];
+    [w.contentView layoutSubtreeIfNeeded];
+}
+// The window last asked to come in front as the key window (makeKeyAndOrderFront:), from when watchFront() is first called. The harness's
+// application is never active, so no window becomes key, and how the window server orders its windows can change with what else is on
+// the screen: what the plugin asks for is what is checked.
+static __weak NSWindow *gAskedFront;
+@interface NSWindow (HarnessFront)
+@end
+@implementation NSWindow (HarnessFront)
+- (void)harness_makeKeyAndOrderFront:(id)sender {
+    gAskedFront = self;
+    [self harness_makeKeyAndOrderFront:sender];  // NSWindow's own: the two are exchanged
+}
+@end
+static void watchFront() {
+    static bool exchanged = false;
+    if (!exchanged)
+        method_exchangeImplementations(class_getInstanceMethod(NSWindow.class, @selector(makeKeyAndOrderFront:)),
+                                       class_getInstanceMethod(NSWindow.class, @selector(harness_makeKeyAndOrderFront:)));
+    exchanged = true;
+    gAskedFront = nil;
+}
+
+// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map Display
+// alone, chosen in the sidebar and named in the heading, the keyboard on its first control (its first group's heading, or the palette
+// while that group is open). What it shows, in `said`.
+static bool settingsAtMapDisplay(std::string *said) {
+    NSWindow *w = settingsWindow();
+    NSMutableArray<NSString *> *shown = [NSMutableArray array];
+    for (NSView *page in ((NSStackView *)viewWithIdentifier(w.contentView, @"settings.pages")).arrangedSubviews)
+        if (!page.hidden) [shown addObject:page.identifier ?: @"?"];
+    NSMutableArray *labels = [NSMutableArray array];
+    collect(w.contentView, NSTextField.class, labels);
+    NSString *heading = @"";
+    for (NSTextField *f in labels)
+        if (f.font.pointSize == 24 && !f.hiddenOrHasHiddenAncestor) heading = f.stringValue;
+    NSView *colours = viewWithIdentifier(w.contentView, @"map.stylegroup.colours");
+    NSResponder *fr = w.firstResponder;
+    bool focused = [fr isKindOfClass:NSView.class] && colours && [(NSView *)fr isDescendantOf:colours];
+    *said = std::string([shown componentsJoinedByString:@","].UTF8String) + "; " + heading.UTF8String + "; asked in front " +
+            (gAskedFront.title.UTF8String ?: "none") + " (in front now " + (NSApp.orderedWindows.firstObject.title.UTF8String ?: "none") +
+            "); keyboard " + NSStringFromClass(fr.class).UTF8String;
+    return w.visible && gAskedFront == w && shown.count == 1 && [shown.firstObject isEqualToString:@"settings.page.map-display"] &&
+           ((NSButton *)viewWithIdentifier(w.contentView, @"settings.nav.map-display")).state == NSControlStateValueOn &&
+           [heading isEqualToString:@"Map Display"] && focused;
+}
 // Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...).
 static void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
@@ -902,8 +958,12 @@ int main(int argc, char **argv) {
             [@"clockZones=America/New_York,local,America/Denver,America/Los_Angeles,Pacific/Honolulu,UTC\n"
              @"clockLooks=America/New_York face=dial hours=12 seconds=no;local face=dial hours=12 seconds=no;America/Denver face=dial hours=12 "
              @"seconds=no;America/Los_Angeles face=dial hours=12 seconds=no;Pacific/Honolulu face=dial hours=12 seconds=no;UTC face=dial "
-             @"hours=12 seconds=no\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding
-                                         error:nil];
+             @"hours=12 seconds=no\n"
+             // and a layout of yours from before Map Appearance became Settings' Map Display page, with it as New QSO's tab beside Clocks
+             @"consoleLayouts={\"v\":1,\"layouts\":[{\"name\":\"Old\",\"layout\":{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"mapstyle\"],"
+             @"\"front\":1},{\"stack\":[\"clocks\"]}]}}}]}\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
+                                                         encoding:NSUTF8StringEncoding
+                                                            error:nil];
         if (getenv("ADIFLINT_TEST_UNOPENED_MAP"))  // its checks: the Chasing style saved before the plugin reads its settings
             [@"mapOperatingStyle=chasing\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
                                                 encoding:NSUTF8StringEncoding error:nil];
@@ -1394,6 +1454,9 @@ int main(int argc, char **argv) {
             notify(NPPN_BUFFERACTIVATED);
             notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
             pump(0.3);
+            const bool oldLayoutNamed = [[NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]  // as seeded (below)
+                                                                   encoding:NSUTF8StringEncoding
+                                                                      error:nil] containsString:@"\"mapstyle\""];
             auto panelItem = [&](NSString *ident) {  // a panel's item in the Panels menu
                 NSMenuItem *found = nil;
                 std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -2047,6 +2110,24 @@ int main(int argc, char **argv) {
                                        @"org.nextpad.adiflint.panels.spotsources", @"settings.panel.spotsources", false};
             const Section stationSection{"Your Station", @"settings.station", @"settings.station.call", @"settings.station.call",
                                          @"org.nextpad.adiflint.panels.station", @"settings.panel.station", true};
+            {  // The Map's Map Display... before Settings was ever made: Settings made with its pages and shown at Map Display
+               // (settingsAtMapDisplay). Then put away at the page Settings shows first, and the Map closed, as they were.
+                bool unmade = !settingsWindow();
+                bool mapWas = windowIdentified(@"map.window").visible;
+                run("Map & Explorer...");
+                pump(0.3);
+                NSWindow *mapW = windowIdentified(@"map.window");
+                NSButton *b = mapW ? (NSButton *)viewWithIdentifier(mapW.contentView, @"map.style.open") : nil;
+                watchFront();
+                [b performClick:nil];
+                std::string said;
+                bool shown = settingsWindow() && settingsAtMapDisplay(&said);
+                CHECK(unmade && b && shown, "Containment: Map Display... with Settings never made: made, and shown at Map Display (%s)", said.c_str());
+                if (settingsWindow()) showSettingsPage(@"station");
+                doneWithSettings();
+                if (!mapWas) [mapW performClose:nil];
+                pump(0.2);
+            }
             run("Settings...");  // Settings' window, where the sections are when not lent: made, then put away (its views are what is asked)
             pump(0.3);
             NSWindow *setW = settingsWindow();
@@ -2695,6 +2776,42 @@ int main(int argc, char **argv) {
                 [console performClose:nil];
                 pump(0.3);
             }
+            {  // A layout of yours saved before Map Appearance became Settings' Map Display page, naming it as New QSO's tab beside Clocks
+               // (the ini, seeded before the start): chosen, New QSO and Clocks in two frames, nothing of Map Appearance. Your layouts were
+               // written again since (No QSO, saved and deleted above), without it: the ini named it only until then.
+                NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                                             error:nil] ?: @"";
+                run("Start Logging");
+                pump(0.5);
+                console = windowTitled(@"Operating Console");
+                NSMenu *options = nil;  // Console Layout Options: the menu of the layouts
+                std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                    for (NSMenuItem *mi in m.itemArray) {
+                        if (mi.action == NSSelectorFromString(@"presetChosen:")) options = m;
+                        if (mi.submenu) seek(mi.submenu);
+                    }
+                };
+                seek(NSApp.mainMenu);
+                [options.delegate menuNeedsUpdate:options];  // as when it opens: your layouts listed
+                NSMenuItem *old = nil;
+                for (NSMenuItem *mi in options.itemArray)
+                    if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.mine.Old"]) old = mi;
+                if (old) [options performActionForItemAtIndex:[options indexOfItem:old]];
+                pump(0.5);
+                std::string seen, appearance;
+                for (NSView *f in frames()) {
+                    Header h = header(f);
+                    seen += (seen.empty() ? "" : " | ") + (h.tabs.empty() ? h.choice : h.tabs);
+                    if (h.said().find("Map Appearance") != std::string::npos) appearance += " " + h.said();
+                }
+                CHECK(oldLayoutNamed && old && frames().count == 2 && (seen == "QSO | Clocks" || seen == "Clocks | QSO") && appearance.empty() &&
+                          ![ini containsString:@"mapstyle"],
+                      "Containment: your layout naming Map Appearance chosen: QSO and Clocks in two frames (%s), no Map Appearance; written since "
+                      "without it",
+                      seen.c_str());
+                [console performClose:nil];
+                pump(0.3);
+            }
             captureTimers(false);
 
             notify(NPPN_SHUTDOWN);
@@ -2806,6 +2923,24 @@ int main(int argc, char **argv) {
                   "Unopened Map: JA1XYZ logged in Chasing; the Aids say the same line; the Map never made (%s)", rowsSaid().c_str());
             [qw orderOut:nil];
 
+            // Settings' Map Display before the Map was ever made: its page shows, a palette chosen there is kept, nothing of the Map made, and
+            // the distance rings can't be chosen yet (the Map's home is found as it opens). The palette put back.
+            run("Settings...");
+            pump(0.2);
+            showSettingsPage(@"map-display");
+            NSView *display = settingsWindow() ? viewWithIdentifier(settingsWindow().contentView, @"settings.page.map-display") : nil;
+            NSPopUpButton *palette = (NSPopUpButton *)viewWithIdentifier(display, @"map.style.palette");
+            NSButton *rings = (NSButton *)viewWithIdentifier(display, @"map.style.rings");
+            [palette selectItemWithTitle:@"High contrast"];
+            [palette sendAction:palette.action to:palette.target];
+            NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                                         error:nil] ?: @"";
+            CHECK(display && !display.hidden && palette.enabled && [ini containsString:@"mapPalette=2\n"] && rings && !rings.enabled && !mapMade(),
+                  "Unopened Map: Settings' Map Display shows, a palette chosen is kept, the rings unavailable (no home yet), the Map never made");
+            [palette selectItemWithTitle:@"Standard"];
+            [palette sendAction:palette.action to:palette.target];
+            doneWithSettings();
+
             notify(NPPN_SHUTDOWN);
             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
             std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
@@ -2893,26 +3028,36 @@ int main(int argc, char **argv) {
             NSString *openTitle = panelItem(@"logtable").title;
             [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"logtable")]];
             pump(0.3);
-            CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 12 &&
+            CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 11 &&
                       [closedTitle isEqualToString:@"Show Log Table"] && table.visible == NO && [openTitle isEqualToString:@"Hide Log Table"] &&
                       [panelItem(@"logtable").title isEqualToString:@"Show Log Table"] &&
                       [panelItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ? @"Hide Interactive Map" : @"Show Interactive Map"],  // the welcome's Settings is the Map's
-                  "the Panels menu in Logging & Operating: twelve panels, Show or Hide as each is (%s, then %s), the Log Table opened and closed",
+                  "the Panels menu in Logging & Operating: eleven panels, Show or Hide as each is (%s, then %s), the Log Table opened and closed",
                   closedTitle.UTF8String, openTitle.UTF8String);
             CHECK(tableNormal, "the Log Table: a normal window (its cells are typed in), which minimizes to the Dock");
-            {  // Map Style: a panel, from the Panels menu; Settings: a window of its own (the welcome's). Both were cards in the Map.
+            {  // Map Appearance left the Panels menu (decision 8: it is Settings' Map Display page), its item's identifier with it, reserved:
+               // no menu item anywhere carries it. Settings: a window of its own (the welcome's). Neither is a card in the Map, opened here
+               // as Map Appearance's item opened it.
                 bool mapWas = windowIdentified(@"map.window").visible;
-                [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"mapstyle")]];
+                run("Map & Explorer...");
                 pump(0.3);
-                NSWindow *styleW = windowIdentified(@"map.style.window");
-                bool shown = styleW.visible && viewWithIdentifier(styleW.contentView, @"map.style") && [panelItem(@"mapstyle").title isEqualToString:@"Hide Map Appearance"];
-                [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"mapstyle")]];
                 pump(0.3);
+                NSString *const retired = @"org.nextpad.adiflint.panels.mapstyle";
+                int carrying = 0;
+                std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                    for (NSMenuItem *mi in m.itemArray) {
+                        if ([mi.identifier isEqualToString:retired]) ++carrying;
+                        if (mi.submenu) seek(mi.submenu);
+                    }
+                };
+                seek(NSApp.mainMenu);
                 NSWindow *setW = windowIdentified(@"settings.window"), *mapW = windowIdentified(@"map.window");
-                CHECK(shown && !styleW.visible && [panelItem(@"mapstyle").title isEqualToString:@"Show Map Appearance"] && setW &&
-                          [setW.title isEqualToString:@"ADIF Lint Settings"] && viewWithIdentifier(setW.contentView, @"settings") &&
-                          !viewWithIdentifier(mapW.contentView, @"map.group.settings") && !viewWithIdentifier(mapW.contentView, @"map.group.style"),
-                      "Map Style: a panel, shown and hidden from the Panels menu; Settings: a window of its own; no card of either in the Map");
+                CHECK(carrying == 0 && !panelItem(@"mapstyle") && !windowIdentified(@"map.style.window"),
+                      "Map Appearance is no panel: no Panels item, no menu item carrying %s (%d), no window of its own", retired.UTF8String, carrying);
+                CHECK(mapW && setW && [setW.title isEqualToString:@"ADIF Lint Settings"] && viewWithIdentifier(setW.contentView, @"settings") &&
+                          !viewWithIdentifier(mapW.contentView, @"map.group.settings") && !viewWithIdentifier(mapW.contentView, @"map.group.style") &&
+                          !viewWithIdentifier(mapW.contentView, @"map.style"),
+                      "Settings: a window of its own; no card of it or of the Map's look in the Map");
                 if (!mapWas) [mapW performClose:nil];  // as it was
                 pump(0.2);
             }
@@ -2957,8 +3102,34 @@ int main(int argc, char **argv) {
                 [search sendAction:search.action to:search.target];
                 NSView *spotsPage = viewWithIdentifier(setW.contentView, @"settings.page.spot-sources");
                 bool spotsFound = !spotsPage.hidden && viewWithIdentifier(spotsPage, @"settings.spots.psk") != nil;
+                {  // Map Display's settings are found in their groups, which are closed at first: Grey line shows its page with the Sun group
+                   // opened (not remembered as opened: the search didn't choose it). The search put back as it was.
+                    auto groupsOpen = [&]() {
+                        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                                                     error:nil] ?: @"";
+                        for (NSString *line in [ini componentsSeparatedByString:@"\n"])
+                            if ([line hasPrefix:@"mapStyleGroupsOpen="]) return std::string(line.UTF8String);
+                        return std::string();
+                    };
+                    NSView *displayPage = viewWithIdentifier(setW.contentView, @"settings.page.map-display");
+                    NSView *sunGroup = viewWithIdentifier(displayPage, @"map.stylegroup.sun");
+                    NSButton *greyBox = (NSButton *)viewWithIdentifier(displayPage, @"map.style.greyLine");
+                    bool wasOpen = [[sunGroup valueForKey:@"open"] boolValue];
+                    std::string openWas = groupsOpen();
+                    search.stringValue = @"Grey line";
+                    [search sendAction:search.action to:search.target];
+                    bool shown = displayPage && !displayPage.hidden && greyBox && !greyBox.hiddenOrHasHiddenAncestor &&
+                                 [[sunGroup valueForKey:@"open"] boolValue] &&
+                                 ((NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.map-display")).state == NSControlStateValueOn;
+                    CHECK(!wasOpen && shown && groupsOpen() == openWas,
+                          "Search: Grey line shows Map Display, its Sun group opened (closed before: %d), not remembered (%s, was %s)", !wasOpen,
+                          groupsOpen().c_str(), openWas.c_str());
+                    [sunGroup setValue:@(wasOpen) forKey:@"open"];
+                    search.stringValue = @"PSKReporter";
+                    [search sendAction:search.action to:search.target];
+                }
                 NSArray<NSString *> *categories = @[ @"station", @"profiles", @"editor", @"application", @"accounts", @"applications", @"sync", @"database",
-                                                     @"map", @"data", @"pota", @"spot-sources" ];
+                                                     @"map", @"map-display", @"data", @"pota", @"spot-sources" ];
                 bool sidebarComplete = true;
                 bool sidebarSized = true;
                 for (NSString *category in categories) {
@@ -2986,7 +3157,7 @@ int main(int argc, char **argv) {
                     CHECK(switches.count >= 10 && other.count == 0, "Settings: all %zu switches are the mini size; not: %s", (size_t)switches.count,
                           [other componentsJoinedByString:@", "].UTF8String);
                 }
-                {  // The sidebar's order: Preferences after Editor, Map after Data, then POTA; Accounts named Online Accounts.
+                {  // The sidebar's order: Preferences after Editor, Map and Map Display after Database, then Data and POTA; Accounts named Online Accounts.
                     NSMutableArray<NSString *> *order = [NSMutableArray array];
                     std::function<void(NSView *)> navs = [&](NSView *v) {
                         if ([v.identifier hasPrefix:@"settings.nav."]) [order addObject:[v.identifier substringFromIndex:13]];
@@ -3222,6 +3393,11 @@ int main(int argc, char **argv) {
                 // An icon alone shows no title (it is the accessibility label): it only has to fit its button.
                 if ([v isKindOfClass:NSButton.class] && ![v isKindOfClass:NSPopUpButton.class] && ((NSButton *)v).imagePosition == NSImageOnly && ((NSButton *)v).image)
                     need = ((NSButton *)v).image.size.width;
+                // Settings' sidebar draws each page's title itself, after its symbol (SettingsWindow.mm's ADIFSettingsNavButton): from there it
+                // has to fit to the button's edge.
+                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFSettingsNavButton"])
+                    need = 12 + ((NSImage *)[v valueForKey:@"glyph"]).size.width + 10 +
+                           [t sizeWithAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:13]}].width;
                 if (t.length && need != NSViewNoIntrinsicMetric && need > NSWidth(v.frame) + 1)
                     out.insert(std::string(t.UTF8String) + " (" + std::to_string((int)need) + " > " + std::to_string((int)NSWidth(v.frame)) + ")");
                 for (NSView *sub in v.subviews) clips(sub, out);
@@ -3282,9 +3458,11 @@ int main(int argc, char **argv) {
                     }
                     for (NSString *ident in @[ @"map.style.open", @"map.filter.more" ])
                         if (NSButton *b = (NSButton *)viewWithIdentifier(w.contentView, ident)) {
+                            NSString *pageWas = settingsPageShown() ?: @"station";  // Map Display opens Settings at its page: the one before put back
                             [b performClick:nil];
                             pump(0.2);
                             visit();
+                            if ([ident isEqualToString:@"map.style.open"]) showSettingsPage(pageWas);
                         }
                 }
                 if (const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR"))
@@ -8125,12 +8303,20 @@ int main(int argc, char **argv) {
             NSButton *styleOpen = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.style.open");
             NSPopUpButton *programsMenu = findPopupWith(mapw.contentView, @"Show All");
             NSPopUpButton *regionMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.region");
-            CHECK(proj && colour && [styleOpen.title isEqualToString:@"Map Appearance..."] && !findPopupWith(mapw.contentView, @"Legend") &&
+            CHECK(proj && colour && [styleOpen.title isEqualToString:@"Map Display..."] && !findPopupWith(mapw.contentView, @"Legend") &&
                       programsMenu && regionMenu && (NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines") &&
                       [proj itemAtIndex:3].enabled &&
                       [[proj itemAtIndex:3].title isEqualToString:@"Globe from EN52WA"],
                   "projection, colour, Style and Other programs controls; the globe from the log's grid: %s",
                   proj ? [proj itemAtIndex:3].title.UTF8String : "");
+            // The Map's look button opens Settings' Map Display page (decision 8). It shows its symbol alone: its title and its tooltip name the
+            // page; its identifier and symbol are as they were. (VoiceOver's label is AppKit's, from the symbol, as it was: none is set.)
+            CHECK([styleOpen.title isEqualToString:@"Map Display..."] &&
+                      [styleOpen.toolTip isEqualToString:@"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the "
+                                                         @"legend, distance rings, day and night, the grey line"] &&
+                      styleOpen.imagePosition == NSImageOnly && [styleOpen.image.description containsString:@"paintpalette"],
+                  "the Map's Map Display... button: its title, tooltip and symbol (%s; %s; VoiceOver's label %s)", styleOpen.title.UTF8String,
+                  styleOpen.toolTip.UTF8String, styleOpen.accessibilityLabel.UTF8String ?: "none");
             auto pick = [&](NSPopUpButton *p, NSString *title) {
                 [p selectItemWithTitle:title];
                 [p sendAction:p.action to:p.target];
@@ -8145,14 +8331,25 @@ int main(int argc, char **argv) {
                     if ([i.title hasPrefix:prefix]) return i.state == NSControlStateValueOn;
                 return false;
             };
-            // Map Style: a panel of its own (it was the Style Options card), opened by its button; its controls by identifier (map.style.<name>).
-            auto styleWindow = [&]() { return windowIdentified(@"map.style.window"); };
+            // Map Display: Settings' page (it was the Map's Map Appearance panel, the Style Options card before), opened by the Map's button;
+            // its controls by identifier (map.style.<name>). Settings put back after as it was before the button: its page, and closed unless
+            // it was open, so that the checks after that open Settings see what they did.
+            auto styleWindow = [&]() { return settingsWindow(); };
+            NSString *stylePageWas = nil;  // the page Settings showed before the button (kept while Map Display shows for it), and if it was open
+            bool styleSettingsWasOpen = false;
             auto stylePanel = [&]() -> NSView * {
+                if (!stylePageWas || ![settingsPageShown() isEqualToString:@"map-display"])
+                    stylePageWas = settingsPageShown() ?: @"station", styleSettingsWasOpen = settingsWindow().visible;
                 [styleOpen performClick:nil];
                 NSWindow *w = styleWindow();
-                return w.visible ? viewWithIdentifier(w.contentView, @"map.style") : nil;
+                NSView *page = w.visible ? viewWithIdentifier(w.contentView, @"settings.page.map-display") : nil;
+                return page && !page.hidden ? viewWithIdentifier(page, @"map.style") : nil;
             };
-            auto closeStyle = [&]() { [styleWindow() orderOut:nil]; };  // the panel closed again
+            auto closeStyle = [&]() {
+                if (stylePageWas) showSettingsPage(stylePageWas);
+                if (!styleSettingsWasOpen) doneWithSettings();
+                stylePageWas = nil;
+            };
             auto style = [&](NSString *name) {
                 NSView *v = stylePanel();
                 return v ? (NSControl *)viewWithIdentifier(v, [@"map.style." stringByAppendingString:name]) : nil;
@@ -8170,6 +8367,37 @@ int main(int argc, char **argv) {
                 setBox(b, on);
                 return (((NSButton *)style(name)).state == NSControlStateValueOn) == on;
             };
+            // The button shows Settings at Map Display (settingsAtMapDisplay): first with Settings closed (made, at another page); then open at
+            // Station, with a callsign typed there and not saved, which it keeps. Each time Settings put back as it was.
+            {
+                auto atMapDisplay = [&](std::string *said) { return settingsAtMapDisplay(said); };
+                NSString *pageWas = settingsPageShown();
+                bool closedBefore = settingsWindow() && !settingsWindow().visible && pageWas && ![pageWas isEqualToString:@"map-display"];
+                watchFront();
+                [styleOpen performClick:nil];
+                std::string said;
+                bool opened = atMapDisplay(&said);
+                showSettingsPage(pageWas);
+                doneWithSettings();
+                CHECK(closedBefore && opened && [settingsPageShown() isEqualToString:pageWas],
+                      "Map Display...: Settings, closed at %s, shown at Map Display (%s)", pageWas.UTF8String, said.c_str());
+                [settingsWindow() makeKeyAndOrderFront:nil];
+                showSettingsPage(@"station");
+                NSTextField *call = (NSTextField *)viewWithIdentifier(settingsWindow().contentView, @"settings.station.call");
+                NSString *callWas = call.stringValue;
+                call.stringValue = @"N0CALL";
+                watchFront();
+                [styleOpen performClick:nil];
+                std::string switched;
+                bool fromStation = atMapDisplay(&switched);
+                showSettingsPage(@"station");
+                bool kept = [call.stringValue isEqualToString:@"N0CALL"];
+                call.stringValue = callWas;
+                showSettingsPage(pageWas);
+                doneWithSettings();
+                CHECK(call && fromStation && kept, "Map Display...: Settings, open at Station, switched to Map Display (%s); Station's callsign typed kept",
+                      switched.c_str());
+            }
             // The map as drawn now, and the colour at a window point in it (sRGB).
             auto mapImage = [&]() {
                 NSBitmapImageRep *rep = [mapView bitmapImageRepForCachingDisplayInRect:mapView.bounds];
@@ -8228,14 +8456,20 @@ int main(int argc, char **argv) {
                   "Lines to contacts (Markers), then their style and width (Style Options); arching over the globe starts on");
             CHECK(styleSet(@"rings", true), "distance rings on");
             if (NSView *sp = stylePanel()) {
-                [mapw.contentView layoutSubtreeIfNeeded];
-                NSView *panel = viewWithIdentifier(mapw.contentView, @"map.selected");
-                CHECK(overlaps(sp) == 0 && style(@"palette") && style(@"dayNight") && style(@"reset") &&
-                          NSMaxX([sp convertRect:sp.bounds toView:nil]) <= NSMaxX([panel convertRect:panel.bounds toView:nil]),
-                      "Style Options: a card in the selected panel, its groups within it, with no overlaps (%d)", overlaps(sp));
-                snapshotView(viewWithIdentifier(windowIdentified(@"map.style.window").contentView, @"map.style.pane"), "map-style-options");
+                NSView *page = viewWithIdentifier(styleWindow().contentView, @"settings.page.map-display");
+                [styleWindow().contentView layoutSubtreeIfNeeded];
+                NSRect within = [page convertRect:page.bounds toView:nil];
+                std::string outside;
+                for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"map" ]) {
+                    NSView *group = viewWithIdentifier(sp, [@"map.stylegroup." stringByAppendingString:g]);
+                    NSRect at = [group convertRect:group.bounds toView:nil];
+                    if (!group || NSMinX(at) < NSMinX(within) - 0.5 || NSMaxX(at) > NSMaxX(within) + 0.5) outside += std::string(" ") + g.UTF8String;
+                }
+                CHECK(overlaps(sp) == 0 && style(@"palette") && style(@"dayNight") && style(@"reset") && outside.empty(),
+                      "Map Display: Settings' page, its groups within it (outside:%s), with no overlaps (%d)", outside.c_str(), overlaps(sp));
+                snapshotView(page, "settings-map-display");
             } else {
-                CHECK(false, "Style Options opens");
+                CHECK(false, "Map Display opens");
             }
             {  // each line is its contact's marker colour: K1AB's pin, and the middle of the line to it from EN52wa
                 setBox(contactsBox, true);
@@ -8399,6 +8633,59 @@ int main(int argc, char **argv) {
                 stylePick(@"palette", @"Light (for printing)");
                 styleSet(@"dayNight", false), styleSet(@"greyLine", false);
                 setBox(contactsBox, false);
+            }
+            {  // The Map to Map Display, live: with the page open, and never opened again, a palette chosen in the Map's sidebar, its Grey line
+               // box, its Lines and Night Mode (the command, then Preferences' switch) each show on the page at once. Each put back after.
+                NSView *page = stylePanel();
+                auto control = [&](NSString *name) {
+                    return page ? (NSControl *)viewWithIdentifier(page, [@"map.style." stringByAppendingString:name]) : nil;
+                };
+                NSPopUpButton *palette = (NSPopUpButton *)control(@"palette");
+                NSButton *grey = (NSButton *)control(@"greyLine");
+                NSView *nightNote = control(@"nightNote");
+                NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+                NSButton *sideGrey = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.greyline");
+                NSInteger paletteWas = bar.selectedSegment, other = paletteWas == 2 ? 1 : 2;
+                bar.selectedSegment = other;
+                [bar sendAction:bar.action to:bar.target];
+                bool paletteFollows = palette.indexOfSelectedItem == other;
+                bar.selectedSegment = paletteWas;
+                [bar sendAction:bar.action to:bar.target];
+                paletteFollows &= palette.indexOfSelectedItem == paletteWas;
+                bool greyWas = sideGrey.state == NSControlStateValueOn;
+                setBox(sideGrey, !greyWas);
+                bool greyFollows = (grey.state == NSControlStateValueOn) == !greyWas;
+                setBox(sideGrey, greyWas);
+                greyFollows &= (grey.state == NSControlStateValueOn) == greyWas;
+                auto linesUsable = [&]() { return control(@"line").enabled && control(@"width").enabled && control(@"strength").enabled; };
+                bool linesWere = linesBox.state == NSControlStateValueOn;
+                setBox(linesBox, false);
+                bool linesOff = !linesUsable();
+                setBox(linesBox, true);
+                bool linesOn = linesUsable();
+                setBox(linesBox, linesWere);
+                run("Night Mode");
+                pump(0.1);
+                bool nightSet = !palette.enabled && !nightNote.hidden;
+                run("Night Mode");
+                pump(0.1);
+                bool nightUnset = palette.enabled && nightNote.hidden;
+                NSSwitch *night = (NSSwitch *)viewWithIdentifier(styleWindow().contentView, @"settings.night.switch");
+                showSettingsPage(@"application");
+                night.state = NSControlStateValueOn;
+                [night sendAction:night.action to:night.target];
+                showSettingsPage(@"map-display");
+                bool prefsSet = !palette.enabled && !nightNote.hidden;
+                showSettingsPage(@"application");
+                night.state = NSControlStateValueOff;
+                [night sendAction:night.action to:night.target];
+                showSettingsPage(@"map-display");
+                bool prefsUnset = palette.enabled && nightNote.hidden;
+                CHECK(page && paletteFollows && greyFollows && linesWere && linesOff && linesOn && nightSet && nightUnset && night && prefsSet &&
+                          prefsUnset,
+                      "Map Display follows the Map live: the sidebar's palette (%d) and Grey line (%d), Lines (%d %d), Night Mode from its command (%d %d) "
+                      "and from Preferences (%d %d)",
+                      paletteFollows, greyFollows, linesOff, linesOn, nightSet, nightUnset, prefsSet, prefsUnset);
             }
             {  // Terrain: the Himalaya shaded, the open sea as it was, on every projection
                 auto change = [&](NSBitmapImageRep *a, NSBitmapImageRep *b, NSPoint at) {  // the mean change over 21 by 21 points
@@ -9517,7 +9804,8 @@ int main(int argc, char **argv) {
                     setBox(mapBox(@"show", @"states"), false), setBox(mapBox(@"overlay", @"states"), false);
                     setBox(mapBox(@"overlay", @"grid"), true);
                 }
-                snapshotView(viewWithIdentifier(windowIdentified(@"map.style.window").contentView, @"map.style.pane"), "map-style");
+                if (stylePanel())
+                    snapshotView(viewWithIdentifier(styleWindow().contentView, @"settings.page.map-display"), "settings-map-display-layers");
                 closeStyle();
             }
             {  // At its smallest the header and the panes fit, the map keeps its room; nothing overlaps or runs off the window.
@@ -10192,8 +10480,8 @@ int main(int argc, char **argv) {
                 CHECK(stylePick(@"spotters", @"Markers and calls"), "spotters with their calls");
                 if (mapw) snapshot(mapw, "map-spotters");
                 if (NSView *sp = stylePanel()) {
-                    CHECK(overlaps(sp) == 0, "Style Options with Spots: no overlaps (%d)", overlaps(sp));
-                    snapshotView(viewWithIdentifier(windowIdentified(@"map.style.window").contentView, @"map.style.pane"), "map-style-spots");
+                    CHECK(overlaps(sp) == 0, "Map Display with Spots: no overlaps (%d)", overlaps(sp));
+                    snapshotView(viewWithIdentifier(styleWindow().contentView, @"settings.page.map-display"), "settings-map-display-spots");
                 }
                 {
                     NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
@@ -10205,6 +10493,7 @@ int main(int argc, char **argv) {
                 }
                 stylePick(@"spotters", @"Markers"), stylePick(@"spotLines", @"In the spot's colour"), styleSet(@"spotFreq", false),
                     styleSet(@"spotFade", true);
+                closeStyle();  // Settings as it was, for its visit below
                 // Settings → Spots: PSKReporter around the grid square; switching doesn't ask again within five minutes.
                 run("Settings...");
                 openSettingsGroup(setw, @"settings.spots");  // its status line, in Settings' own window
@@ -10245,8 +10534,10 @@ int main(int argc, char **argv) {
                 };
                 NSView *stylew = stylePanel();
                 NSControl *palettePick = style(@"palette");
-                CHECK(nightOn(mapw) && nightOn(setw) && stylew && nightOn(styleWindow()) && palettePick && !palettePick.enabled,
-                      "Night Mode: the Map, Settings and Map Style red on black; the palette set by it");
+                NSView *nightNote = stylew ? viewWithIdentifier(stylew, @"map.style.nightNote") : nil;
+                CHECK(nightOn(mapw) && nightOn(setw) && stylew && styleWindow() == setw && palettePick && !palettePick.enabled && nightNote &&
+                          !nightNote.hidden,
+                      "Night Mode: the Map and Settings red on black, Settings at Map Display; the palette set by it, and said so");
                 [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
                 pump(0.2);
                 NSView *spotsContent = popoverView(@"map.spots");
@@ -10266,13 +10557,11 @@ int main(int argc, char **argv) {
                     if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
                 if (mapw) snapshot(mapw, "map-night");
                 run("Night Mode");
-                CHECK(mapw.contentView.contentFilters.count == 0 && !mapw.appearance && style(@"palette").enabled,
-                      "Night Mode off: the windows as they were (filters %lu, appearance %s, palette %d)", (unsigned long)mapw.contentView.contentFilters.count,
-                      mapw.appearance.name.UTF8String ?: "none", (int)style(@"palette").enabled);
-                for (NSWindow *w in NSApp.windows)
-                    if ([w.identifier isEqualToString:@"map.style"]) [w orderOut:nil];
-                for (NSWindow *w in NSApp.windows)
-                    if ([w.identifier isEqualToString:@"map.style"]) [w orderOut:nil];
+                CHECK(mapw.contentView.contentFilters.count == 0 && !mapw.appearance && style(@"palette").enabled && nightNote.hidden,
+                      "Night Mode off: the windows as they were (filters %lu, appearance %s, palette %d, its line %s)",
+                      (unsigned long)mapw.contentView.contentFilters.count, mapw.appearance.name.UTF8String ?: "none", (int)style(@"palette").enabled,
+                      nightNote.hidden ? "gone" : "shown");
+                closeStyle();  // Settings as it was, for the checks after
 
                 // More Filters' Spots. Who hears one station: DL1ABC (the cluster's spot), with K1TTT, which heard it.
                 [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.more") performClick:nil];
@@ -11140,28 +11429,58 @@ int main(int argc, char **argv) {
                             [mapw0 performClose:nil];
                             pump(0.2);
                         }
-                        {  // Map Style as a tab beside the Map in the console (the frame's Add Tab), then closed
+                        {  // Map Appearance, Settings' Map Display page now (decision 8), is no panel: the Map's frame offers it in none of its
+                           // menus (Add Tab, Split Right, Split Down, its contents), nor does VISIBLE PANELS. The docked Map's Map Display... shows
+                           // Settings, open behind the console, in front of it at Map Display; Settings put back after.
                             chooseLayout(8);
                             pump(0.3);
                             NSView *mapFrame = frameShowing(mapw0);
                             NSPopUpButton *more = mapFrame ? (NSPopUpButton *)viewWithIdentifier(mapFrame, @"frame.actions") : nil;
+                            NSPopUpButton *contents = nil;
+                            NSMutableArray *popups = [NSMutableArray array];
+                            if (mapFrame) collect(mapFrame, NSPopUpButton.class, popups);
+                            for (NSPopUpButton *p in popups)
+                                if ([p.accessibilityLabel isEqualToString:@"Frame contents"]) contents = p;
                             [more.menu.delegate menuNeedsUpdate:more.menu];
-                            NSMenuItem *addTab = nil;
+                            NSMenu *options = layouts.firstObject.menu;
+                            [options.delegate menuNeedsUpdate:options];
+                            std::string offered;
+                            int lists = 0;
+                            auto offers = [&](NSMenu *m, const char *where) {
+                                ++lists;
+                                for (NSMenuItem *mi in m.itemArray)
+                                    if ([mi.title containsString:@"Map Appearance"] || [mi.title containsString:@"Map Display"])
+                                        offered += std::string(" ") + where;
+                            };
                             for (NSMenuItem *mi in more.menu.itemArray)
-                                if ([mi.identifier isEqualToString:@"frame.actions.addTab"]) addTab = mi;
-                            NSInteger styleAt = [addTab.submenu indexOfItemWithTitle:@"Map Appearance"];
-                            if (styleAt >= 0) [addTab.submenu performActionForItemAtIndex:styleAt];
-                            pump(0.4);
-                            NSWindow *styleW = windowIdentified(@"map.style.window");
-                            NSView *tabbed = frameShowing(styleW);
-                            NSArray *items = [tabbed valueForKey:@"items"];
-                            CHECK(styleAt >= 0 && [styleW valueForKey:@"dockHost"] == host && tabbed && items.count == 2 && !frameShowing(mapw0) &&
-                                      viewWithIdentifier(tabbed, @"map.style"),
-                                  "Map Style as a tab in the Map's frame: in front, the Map behind its tab");
-                            [styleW performClose:nil];  // its frame's tab closes
-                            pump(0.3);
-                            CHECK(!styleW.visible && frameShowing(mapw0) && [[frameShowing(mapw0) valueForKey:@"items"] count] == 1,
-                                  "Map Style closed: the Map alone in its frame again");
+                                if ([@[ @"frame.actions.addTab", @"frame.actions.splitRight", @"frame.actions.splitDown" ]
+                                        containsObject:mi.identifier ?: @""])
+                                    offers(mi.submenu, mi.identifier.UTF8String);
+                            if (contents) offers(contents.menu, "contents");
+                            if (options) offers(options, "Console Layout Options");
+                            CHECK(lists == 5 && offered.empty(), "the Map's frame and Console Layout Options offer no Map Appearance (%d menus;%s)", lists,
+                                  offered.c_str());
+                            NSString *pageWas = settingsPageShown();
+                            watchFront();
+                            [settingsWindow() makeKeyAndOrderFront:nil];
+                            [host makeKeyAndOrderFront:nil];
+                            auto above = [&]() {  // as the window server orders them now (the check's own is what was asked)
+                                NSArray *order = NSApp.orderedWindows;
+                                NSUInteger s = [order indexOfObject:settingsWindow()], c = [order indexOfObject:host];
+                                return s != NSNotFound && c != NSNotFound && s < c;
+                            };
+                            bool behind = settingsWindow().visible && gAskedFront == host;
+                            NSButton *docked = mapFrame ? (NSButton *)viewWithIdentifier(mapFrame, @"map.style.open") : nil;
+                            [docked performClick:nil];
+                            pump(0.2);
+                            NSView *displayPage = viewWithIdentifier(settingsWindow().contentView, @"settings.page.map-display");
+                            CHECK(behind && docked && gAskedFront == settingsWindow() && displayPage && !displayPage.hidden &&
+                                      [settingsPageShown() isEqualToString:@"map-display"],
+                                  "the docked Map's Map Display...: Settings, open behind the console (%d), asked in front of it at Map Display (%s, "
+                                  "%s; in front now: %d)",
+                                  behind, gAskedFront.title.UTF8String ?: "none", settingsPageShown().UTF8String, above());
+                            showSettingsPage(pageWas);
+                            doneWithSettings();
                             chooseLayout(0);
                             pump(0.3);
                         }
@@ -12957,7 +13276,7 @@ int main(int argc, char **argv) {
                     !on || off)
                     bad += " " + id + " (" + onTitle.UTF8String + ", " + offTitle.UTF8String + ", window " + (on ? "shown" : "not shown") + " then " +
                            (off ? "shown" : "hidden") + ");";
-                for (const auto &[other, shows] : before)  // another it opened (the Map with Map Appearance): as it was
+                for (const auto &[other, shows] : before)  // another it opened: as it was
                     if (states().at(other) != shows) choose(other);
             }
             CHECK(menu && bad.empty() && states() == found,

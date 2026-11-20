@@ -29,6 +29,8 @@ inline constexpr const char *kNewQso = "newqso";
 inline constexpr const char *kSpots = "spots";
 inline constexpr const char *kContactMap = "contactmap";
 inline constexpr const char *kQsoDetails = "qsodetails";
+// Reserved: Map Appearance's id until it became Settings' Map Display page (decision 8). A layout naming it reads, and drops it
+// (it is in no knownPanels()); never to be used again.
 inline constexpr const char *kMapStyle = "mapstyle";
 inline constexpr const char *kAids = "aids";
 inline constexpr const char *kSpotSources = "spotsources";  // Settings' Spots section as a panel
