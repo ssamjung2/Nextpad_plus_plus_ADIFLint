@@ -2208,11 +2208,11 @@ your own use; if you pass them on, the licence goes with them.
 
 **Map Display** is a page of Settings, after **Map** (it was Map Appearance, a panel of its own, and before that
 the Style Options card in the selected panel): the header's palette button, **Map Display...**, opens Settings at
-it, wherever the Map is, and **Settings… → Map Display** does too. On
-it, each group is a card of its own, closed at first,
-its heading saying what is chosen in it (such as "Dashed · Thick · Medium" for the lines), so
-you can find the setting you want without opening them all. Each choice applies at once and
-is kept; **Reset to Defaults** puts them all back (the layers stay as they are).
+it, wherever the Map is, and **Settings… → Map Display** does too. Its settings are in
+groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
+for the lines); each choice is a menu beside its name, or a switch for what is on or off, dimmed while it
+can't be used. Each choice applies at once and is kept; **Reset to Defaults**, at the page's foot, puts them all
+back (the layers stay as they are).
 
 - **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and a line under the
   palette says so.

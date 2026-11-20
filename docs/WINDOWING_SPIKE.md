@@ -25,12 +25,25 @@ Decisions taken with it (WINDOWING_ARCHITECTURE.md, Decisions to make): 6, 13, 1
 basis of Phase H as written, chosen 2026-11-13. 6 to 12 were decided on 2026-11-18 (WINDOWING_ARCHITECTURE.md,
 Decisions; see Log); 17 goes with I.
 
+The order from 2026-11-19 (the owner's; see Log): Map Display step 2 (md3, done 2026-11-19); wave 6, the Map's containment; the
+clean-up (the containment setting, the window overrides, the console's lines); **H9**, a green suite split by surface;
+**H10**, one checked way to write to the log; **H11**, the settings registry; **H8m**, the Map's structure and its
+layers; **H12**, the contracts brought in from Phase I; **H6b**, the second vocabulary pass; the **“Elmer” Operating
+Aids** rename, the foundation's first check; Phases J and K, the toolbar built once; then **the foundation's proof**,
+two features built on the new base (see Exit).
+
 ## Ground rules
 
 - Each step builds and passes the suite, with no failures beyond the baseline's (below).
 - Phase H changes nothing on screen: code moves, names and types only; `host_harness`, `lang_check` and
   `lang_layout` pass unchanged.
 - Stored ids, settings keys and command identifiers never change (section 10.1).
+- **The owner's direction (2026-11-19): consistency over preservation.** The spike pays off technical debt and brings
+  the plugin to Apple's UI and HIG in full. Internals that don't fit one vocabulary (section 10.1) and good practice
+  are renamed and realigned, not kept for provability. Reworking how something presents is welcome where it presents
+  better to the user. Such reworks are built in steps judged on screen (Phase J, or an owner's exception such as Map
+  Display), so that Phase H's structural steps stay provable by "nothing changes". The rule above for stored ids,
+  settings keys and command identifiers stands: they hold the owner's data and shortcuts.
 - Nothing is committed unless the owner asks.
 
 ## How the work runs
@@ -77,9 +90,18 @@ about 6):
 | H8 | Content as view controllers in one window host and the console frame | G2, G19, G26 | In progress | **One window host, done 2026-11-16 (wave E):** `Windowing/WindowHost` has `ADIFHostWindow`, `ADIFHostPanel` and `windowing::makeHost`, the one way to make a panel's or a task window's window; the three earlier classes and the public macro are gone; a dump of every such window's properties at each point the harness opens one is unchanged. **The tool window split, done 2026-11-17 (decision 16):** `UI/RecordsTable` (the table), `UI/ToolPane` (the standard layout, a view controller that knows no window) and `Tools/TaskWindow`; the Log Table, Activations & Spots and Sync Activity show a tool pane in their own panel window and import nothing from `Tools/`; a dump of all 37 such windows, docked and not, is unchanged but for the window delegate. **Containment behind a flag, done 2026-11-17 (decision 6):** `Windowing/PanelHost` (`ADIFPanelHost`, `windowing::containment()`, setting `windowContainment`, off by default) with Clocks as the pilot: its content a view controller the console adopts as a child, its own window ordered out and honest while docked (G2), the console holding hosts weakly (G19). `host_harness_containment` runs 106 checks with the flag on, with the owner's six 12-hour clocks; with it off, five of them fail, exactly on G2. The owner's first trial crashed in the clocks' AM/PM drawing, fixed 2026-11-18 (see Log); the other panels move over once a second trial passes (decision 6). **The layer exceptions, 2026-11-17 to 18:** 62 → 0, by everything that doesn't depend on decision 6 (see Log): windowing holds no content, services no windows, each panel and the editor, Settings and Enrich own their state, `PluginState.h` gone, TQSL's certificates a service. **Settings pages as view controllers, done 2026-11-18:** the gap look's drag source in `UI/Cards` (step 1), the section panels' content an `ADIFSectionPanel` (2), and (3a, 3b) all 12 pages `ADIF…Page : ADIFSettingsPage` view controllers named by a page table, `settingspage::all()`, in an `ADIFSettingsWindow` the shell reaches only through `settingswindow::` functions; `ADIFSettingsPanel` and its categories are gone, and a method declared and never implemented fails the build. **Containment adopted 2026-11-18** (decision 6, after the owner's second trial). **Wave 1, done 2026-11-18:** Sync Activity and Operating Aids contained like Clocks (`windowing::hostContent`), and `host_harness_contained` runs the whole harness with containment on. **Wave 2, done 2026-11-19:** the Static Map and QSO Details. **Wave 3, done 2026-11-19:** Activations & Spots and the Log Table. **Wave 4, done 2026-11-19:** Spot Configuration and Your Station, with the console's first change: it tells a contained panel it closed it (`ADIFPanelClosedInConsoleNotification`, G19). **Wave 5, done 2026-11-19:** New QSO, with the console's second change: Start Logging's check that New QSO opened takes a contained host too. **Map Appearance out of the waves, 2026-11-19:** it is Settings' Map Display page (decision 8, step 1), so wave 6 is the Map alone. **Left for H8:** the Map's move into containment (wave 6; see Follow-ups), then the setting and the window overrides removed |
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
-| J | HIG conformance | G7 to G12, G24 | After H | |
-| K | Native adoption | G9 | After J | |
-| I | Reliability and performance | G3 to G6, G13 to G17, G19 to G23 | After the base | |
+| Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | After the clean-up (the owner's, 2026-11-19) | |
+| H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
+| H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
+| H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
+| H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2) | G13, G17, G20 | After H8m | |
+| H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | After H12 | |
+| “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
+| J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
+| K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
+| Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
+| I | Reliability and performance: measured tuning (its structural parts moved into H on 2026-11-19: G5's layers to H8m, G16 to H9, G13, G17 and G20 to H12) | G3 to G6 (G5's tuning), G14, G19, G21 to G23 | After the base | |
 
 ## Who built each step
 
@@ -101,7 +123,7 @@ integration, not only for faults.
 | h8e (three steps), mapnil, maplink, h8f, the Settings pages design, clockfix | Opus 5.5 | Opus 5.5 (clockfix's guard widened to the clocks' other text, with the log line, at review) |
 | Containment waves 1 to 5 (cw1 to cw5) | Opus 5.5 | Opus 5.5 |
 | The Log Table fix (ltfix) | Opus 5.5 | Opus 5.5 (at review, following rows found O(n²) and sent back: made O(n log n)) |
-| The Map Display plan (md1), step 1 (md2) | Opus 5.5 | Opus 5.5 |
+| The Map Display plan (md1), steps 1 and 2 (md2, md3) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -818,6 +840,72 @@ integration, not only for faults.
   the five translations; German "Einstellungen" names both Settings and Preferences, so the Night line's
   "(Einstellungen)" may want "Voreinstellungen").
 
+- **2026-11-19. The owner's direction: consistency over preservation (see Ground rules).** Asked about step 2's
+  rename of the page's identifiers to `settings.mapdisplay.*`, the owner wants it, and more generally: rename, update
+  and realign the old panels' and windows' internals to coding best practice and design principles, rework included,
+  where it presents better to the user. md3 (Map Display, step 2: Settings' own look) started from base27 with the
+  rename; its scope was widened while it was early to the page's and `Services/MapDisplay`'s internal names (no "Style
+  Options", "Map Appearance" or look-as-"style" left there) and the Map's button identifier (`map.style.open` →
+  `map.display.open`). The Map's own look vocabulary (`applyStyle`, `fillStyle`, `savedStyle`, `ADIFMapStyle`) and the
+  rest of section 10.1's leftovers wait for H6b, a second vocabulary pass by script after wave 6 and the clean-up, so
+  that nothing about to be deleted is renamed first; md3 lists what it meets as H6b's input. Phase J's scope widens to
+  realign each panel's and window's presentation with HIG and Settings' design. Order now: md3, wave 6 (the Map's
+  containment), the clean-up (the setting, the window overrides, the console's lines), H6b, then J.
+
+- **2026-11-19. The owner's goal, and two steps added.** The goal: a world-class, cutting-edge ADIF plugin for
+  logging and operating, with features rich enough to push what a logging application can do. Creativity is core to its
+  design: the Interactive Map is the best example of what it can hold, Elmer (Operating Aids, the operating coach)
+  another. The spike is the firm foundation that makes delivering such features easier, and the owner will keep
+  pushing the limits. Two steps follow, both the owner's. **H8m, the Map's structure:** `cmdMap()` (about 1,640 lines)
+  split into parts new Map features plug into, with the Map's 86 unnamed helpers made file-private, after wave 6 and
+  the clean-up so that it splits one hosting path, and before H6b, naming its new parts in the vocabulary from the
+  start. **The foundation's proof,** last before Exit: Elmer and an Interactive Map feature built on the new base, each
+  counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6; anything beyond a table entry and a view
+  controller is recorded and paid off. Order now: md3, wave 6, the clean-up, H8m, H6b, J, K, the proof.
+
+- **2026-11-19. The rest of the spike reviewed against the owner's goal; all of it adopted.** The windowing work is sound
+  and nearly done, but the foundation ambitious features stand on needs more than windowing. Found (WINDOWING_ARCHITECTURE.md,
+  G32 to G35): every write to the log is applied by position with no check that the log is still the version it was
+  worked out from (`ADIFLint.mm:618-622`), so the two data-at-risk bugs left after ltfix are one family with any future
+  writer; settings are declared nowhere, at least 127 keys read by name where used and `mapPaths`' default written in five
+  files (md2 had to copy defaults); the Map draws everything in one `drawRect` on any change, a layer named in 8 files;
+  the suite has never been green (two harness checks always fail, one reading the owner's clipboard; `lang_check` always
+  fails on 39 stale keys), and `host_harness.mm` is 13,294 lines, nearly all one `main()`. Some of Phase I is foundation,
+  not tuning (G13, G16, G17, G20); J's toolbar and K's `NSToolbar` would build the toolbar twice. The owner adopted every
+  recommendation: **H9** a green suite split by surface (moved first by the lead, so every later step is checked green
+  and writes its tests in the split harness; not before wave 6 and the clean-up, which rewrite much of the harness);
+  **H10** one checked way to write to the log, with the two bugs fixed on it; **H11** the settings registry; **H8m**
+  widened to the Map's layers; **H12** the contracts from I; the **“Elmer” Operating Aids** rename (the owner's name,
+  2026-11-19) after H6b as the foundation's first check; J and K's toolbar built once. Order now: md3, wave 6, the
+  clean-up, H9, H10, H11, H8m, H12, H6b, the “Elmer” rename, J and K, the proof.
+
+- **2026-11-19. Map Display, step 2, integrated (md3): the page in Settings' own look.** Built as `MAP_DISPLAY_PLAN.md`
+  section 10, step 2, with md2's notes and the renaming the owner's direction widened. The page is eight Settings groups
+  (`sectionGroup`, each registered), always open, each heading's pill its popups' choices joined by " · "; the 17 popups
+  in `field()` rows at Settings' 260 points; the 14 checkboxes mini switches in `toggleRow()`s, each named for VoiceOver;
+  a row's name dimmed with its control; the Night line under the palette while Night Mode is on; Reset to Defaults at the
+  page's foot, after a rule (no page had a page-wide action to follow). Each control writes its key and posts its kind of
+  change as in step 1, and the Map runs the same calls. `mapStyleGroupsOpen` is reserved: never read or written, an ini
+  that has it keeps it. Renamed, each use searched in base27 (nothing reads them by prefix, nothing stores them, Settings'
+  search matches text): `map.style.<name>` and `map.stylegroup.<g>` → `settings.mapdisplay.<name>` and `.<g>`, the
+  Map's button `map.style.open` → `map.display.open`; in the code `StyleChoice` → `DisplayChoice`, `showStyle` →
+  `fillDisplay`, `syncStyleControls` → `fillChoices`, `changed:` → `choiceChanged:`, `kBox` → `kSwitch`,
+  `spotterStyleFallback` → `spottersFallback` and others (`md3-report.md`, section 3); the Map's own names wait for H6b,
+  which takes md3's list of the old vocabulary (`md3/old-vocabulary.txt` in the trail). No settings key changed and no
+  word key added; the Shape popup's first item didn't fit 260 points in German, Spanish and French (`lang_layout` failed
+  on exactly those three), so those drafts are shorter. Proof against two runs of base27: the ini's look keys at each
+  step, each of the 43 actions' Map calls in order with one page refresh, the sidebar and the other 12 pages, the visits,
+  observers and console layouts identical; of the Map's 60 settled pictures, every difference is something drawn at the
+  run's own time. Six mutants (a switch that doesn't post, one that writes the inverse, summaries one change behind,
+  `mapStyleGroupsOpen` written at a visit or at a search, the Night line never shown) each fail their checks. Found:
+  Settings' search skips a toggle row's name, which wraps, so Editor's switch rows can't be found by name, and
+  `toggleRow()` gives its switch no VoiceOver name (Follow-ups). In the harness, recalculating a window's key-view loop
+  changes what it does when shown again (its first field goes into editing); N5 puts the links back. Suite: `host_harness`
+  and `host_harness_contained` 1,384 of 1,386 (the two baseline failures), containment 499 of 499, unopened Map 93 of 93,
+  `adif_tests` 2,031, `lang_check` the same 39 stale keys, `lang_layout` clean. The owner's by-hand list (VoiceOver, Tab
+  order with Keyboard navigation on, a narrow window, the shortened drafts): `md3-report.md`, section 13. Snapshot
+  base28. Wave 6, the Map's containment, next.
+
 ## Follow-ups found on the way
 
 Things the steps found that later steps (or work after the spike) take up. None was changed when found,
@@ -829,13 +917,13 @@ under the ground rules.
   the console's hold on the Static Map's and QSO Details' state went the same day. Operating Aids and New
   QSO still reach into each other, now inside one unit (`Panels/Qso`), on purpose.
 - **`cmdMap` (H8, J).** The Map window and its toolbar are built by one function of 1,639 lines
-  (`Panels/Map/MapWindow.mm`, by brace count, 2026-11-19; Map Appearance's window left it with Map Display); splitting it is a rewrite, due with the window host
-  (H8) and the toolbar (J, G9).
+  (`Panels/Map/MapWindow.mm`, by brace count, 2026-11-19; Map Appearance's window left it with Map Display); splitting it is a rewrite, scheduled as
+  H8m (see Status: after wave 6 and the clean-up); the toolbar's own redesign stays with J (G9).
 - **Linkage (H7; the Map's header items done 2026-11-18).** Helpers used by one file only lost their
   internal linkage in the Map and Settings splits. For the Map, the 11 items in `MapInternal.h` and
   `MapView.h` that one file uses (and defines) are file-private again (maplink; the symbol table shows
   exactly those 9 symbols gone, the other 2 were constants). Left: 86 Map helpers with external linkage
-  that appear in no header and no other file uses (the list builders in `MapList.mm` among them), 49
+  that appear in no header and no other file uses (H8m takes them) (the list builders in `MapList.mm` among them), 49
   header items one file uses but another defines (moving the definition is more than a linkage
   change), and the Settings files, which the pages step reshapes.
 - **Carbon's `tilde` (H6, H7).** Carbon's `Script.h` declares a global `tilde`, which makes the tools'
@@ -897,11 +985,11 @@ under the ground rules.
   Organize, a paste or an undo in the editor, a QSO inserted in time order), Return writes the edit into the record above:
   an edit of K7AFS went into K7TDX in the experiment. A record arriving at the end is fine (the containment checks test
   that). To fix: keep the pending rows and `table.recs` in step, or send the edit by record key.
-- **Remove FIELD from Every Record can remove another field (a bug; data at risk; after the spike).** Found by ltfix.
+- **Remove FIELD from Every Record can remove another field (a bug; data at risk; in the spike: H10).** Found by ltfix.
   The Log Table's headings menu keeps the column's index when it opens (`table.menuColumn`); if a refresh rebuilds the
   columns while the menu is open (the log's fields changed), the index can name another field than the one in the
   item's title, which is then removed from every record. To fix: keep the field's name when the menu opens.
-- **Bulk Edit and the row actions just after a change (a bug; data at risk, a narrow window; after the spike).** Found
+- **Bulk Edit and the row actions just after a change (a bug; data at risk, a narrow window; in the spike: H10).** Found
   by ltfix. They take groups from `table.recs` and write them into the log as it is now (`tableChange()`,
   `bulkPlan()`); `table.recs` follows the log a moment late (the lint's debounce, then a quarter of a second), so in
   that moment a group can name another record. Bulk Edit's Apply refuses a changed count, which catches some of it;
@@ -917,11 +1005,36 @@ under the ground rules.
 - **The Map Display button's VoiceOver label (J, G12).** Found by md2. An image-only button's label is AppKit's, from
   its symbol: VoiceOver says "Paint palette", not "Map Display..." (it said the same for "Map Appearance..."). Set a
   label in J's accessibility work, and look at the header's other image-only buttons then.
+- **Settings' switch rows: no VoiceOver name, and not found by search (the clean-up).** Found by md3. `toggleRow()`
+  (`SettingsPage.mm:117`) sets no accessibility label on its switch, so Editor's seven switches probably reach VoiceOver
+  unnamed (read from the code, not heard); and its name wraps, while Settings' search skips wrapping labels as
+  explanations (`SettingsWindow.mm:432-434`), so searching "Colour ADIF syntax" finds nothing. Map Display's page works
+  around both on its own (its labels, its names on one line). The lead's call: fix it once in Settings, `toggleRow()`
+  naming its switch and search reading a toggle row's name however it wraps, then drop the page's workaround; in the
+  clean-up, with a check for Editor's rows. H11's declarations later give search the names directly.
+- **Map Display's open choices (the owner's, asked 2026-11-19).** From md3: (1) the Shape popup's first item, "By layer:
+  dots, triangles, diamonds": three drafts shortened as built (de "Je Ebene: Punkt, Dreieck, Raute", es "Por capa:
+  punto, triángulo, rombo", fr "Point, triangle, losange par couche"), or the item "By layer" with the shapes in the
+  popup's tooltip (a new key in five languages); (2) Reset to Defaults at the foot's leading edge as built, or trailing,
+  where System Settings puts a form's own button; (3) a row's name dimmed with its control, the popups' names too, as
+  built and as System Settings dims a row.
+- **Identifiers in lower case (H6b).** md3 kept the names after `settings.mapdisplay.` as they were (`dayNight`,
+  `greyLine`, `nightNote`, `spotLines`, `parkOutlines`, `sunTime`, `legendLayout`, `textSize`…), against section 10.1's
+  lower case. They aren't stored, so H6b lowers them, with md3's list of the Map's old vocabulary
+  (`md3/old-vocabulary.txt`: `applyStyle`, `fillStyle`, `savedStyle`, `ADIFMapStyle`, `_style` in 189 lines,
+  `styleButton`, "Style Options" in 36 lines, "Map Appearance" in 20).
+- **The harness's Map Display helpers (H9).** `styleOpen`, `styleWindow()`, `stylePanel()`, `closeStyle()`, `style()`,
+  `stylePick()`, `styleSet()` (110 lines) still name the look "style"; H9's split renames them with Map Display's
+  surface. For the split: a check that calls `recalculateKeyViewLoop` on a window changes what that window does when
+  shown again in the harness (md3's N5 puts the links and the first responder back).
+- **The selected panel's dead "style" card (H8m).** `MapPanes.mm:138` (closed until opened) and `:175` still name the
+  Style Options card, gone since Map Appearance. "style" may be stored in `mapSectionsOpen` by owners who opened it, so
+  removing it treats that as stored data.
 - **A closed place naming `mapstyle` as its neighbour (after the spike, if wanted).** Found by md2. `tidy` keeps a
   closed place by its own panel (`adif_layout.cpp:556-557`), so another panel's place beside Map Appearance or next to
   it keeps naming `mapstyle` and is written back so. Harmless: that panel reopens at the end of the top row (a core
   check pins it). Dropping such neighbours would be a core change.
-- **Settings' first open (I, G20).** Measured by md2: the Map's button making Settings with its 13 pages takes 1,103 ms
+- **Settings' first open (H12, G20).** Measured by md2: the Map's button making Settings with its 13 pages takes 1,103 ms
   in the harness (15 ms median once made). Building each page when it is first shown (G20) is what would shorten it.
 - **Two Log Table selection slips while rows wait (UI only, after the spike).** Found by ltfix. `selectRow:` while
   rows wait (New QSO logging into the console as a cell is edited) selects by the new index among the rows shown, so a
@@ -1018,5 +1131,8 @@ under the ground rules.
 ## Exit
 
 The spike ends when Phase H's "done when" holds (WINDOWING_ARCHITECTURE.md, Plan), J's checklist rows
-hold or have a recorded reason, and K's adoptions pass on macOS 11 and later. Then Phase I is scheduled
+hold or have a recorded reason, and K's adoptions pass on macOS 11 and later, and the foundation's proof is built:
+“Elmer” Operating Aids and an Interactive Map feature, the first features on the new base (the owner's exceptions to the backlog's
+pause), each made through the panel or page table and its own view controller, with the places each touched counted
+against WINDOWING_ARCHITECTURE.md 10.6 and anything beyond them recorded and paid off. Then Phase I is scheduled
 and the paused work resumes.

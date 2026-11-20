@@ -168,7 +168,7 @@ ADIFMapStyle savedStyle() {
     s.greyLine = flag("mapGreyLine", false);
     s.sunTime = number("mapSunTime", 0, 1);
     s.mine = flag("mapMine", true);
-    s.spotters = number("mapSpotterStyle", spotterStyleFallback(), 3);
+    s.spotters = number("mapSpotterStyle", spottersFallback(), 3);
     s.spotLines = number("mapSpotLineStyle", 0, 2);
     s.spotLabel.mode = flag("mapSpotLabelMode", true);
     s.spotLabel.khz = flag("mapSpotLabelFreq", false);

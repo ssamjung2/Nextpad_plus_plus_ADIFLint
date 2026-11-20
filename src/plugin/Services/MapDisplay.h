@@ -15,17 +15,18 @@ extern NSString *const ADIFMapDisplayChangeKey;  // the page's posts: an NSNumbe
 
 namespace mapdisplay {
 
-// What the page changed, which says what the Map does, as the control did beside it: a box draws the Map again; a popup and
+// What the page changed, which says what the Map does, as the control did beside it: a switch draws the Map again; a popup and
 // Reset to Defaults redraw the Other programs' swatches too, a popup after the look's settings and Reset before them.
-enum Change { kBox, kPopup, kReset };
+enum Change { kSwitch, kPopup, kReset };
 
 extern NSArray<NSString *> *const kPaletteTitles;  // the palettes, in mapPalette's order (English, N())
 
-// Saved choices, in ADIFLint.ini: a box's ("1" or "0", empty the fallback), a number clamped to 0...max, a box saved, a list.
+// Saved choices, in ADIFLint.ini: an on-or-off one ("1" or "0", empty the fallback), a number clamped to 0...max, an on-or-off one
+// saved, a list.
 bool flag(const char *key, bool fallback);
 int number(const char *key, int fallback, int max);
 void saveFlag(const char *key, bool on);
 std::vector<std::string> splitSetting(const char *key, char sep);
-int spotterStyleFallback();
+int spottersFallback();  // the Spotters choice (mapSpotterStyle) when it was never made
 
 }  // namespace mapdisplay

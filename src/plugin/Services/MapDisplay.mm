@@ -43,7 +43,7 @@ std::vector<std::string> splitSetting(const char *key, char sep) {
 }
 
 // Spotters before "Faint grey" was a choice (mapSpotters: 0 hidden, 1 markers, 2 with calls).
-int spotterStyleFallback() {
+int spottersFallback() {
     std::string old = setting("mapSpotters");
     if (old.empty()) return 2;
     static const int kWas[] = {0, 2, 3};

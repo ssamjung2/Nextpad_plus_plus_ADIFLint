@@ -4,5 +4,5 @@
 #import "Settings/SettingsPage.h"
 
 @interface ADIFMapDisplayPage : ADIFSettingsPage
-- (NSView *)firstControl;  // the palette, or its group's heading while the group is closed: where the Map's button puts the keyboard
+- (NSView *)firstControl;  // the palette (its group is always open): where the Map's button puts the keyboard
 @end

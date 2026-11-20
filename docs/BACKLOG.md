@@ -45,7 +45,8 @@ windowing and UI code they build on. Their **Build** notes name today's files; t
     the Map's Appearance button opens it (`docs/WINDOWING_ARCHITECTURE.md`, decision 8; planned for Phase J).
   - **Done 2026-11-19** (in the windowing spike, ahead of Phase J, before the Map's containment): moved as it was into
     Settings' **Map Display** page; the Map's button, now **Map Display...**, opens Settings at it; it left the Panels
-    menu and the Operating Console, its layout id `mapstyle` kept reserved. Settings' own look for the page is the next step.
+    menu and the Operating Console, its layout id `mapstyle` kept reserved. Settings' own look followed the same day (step 2):
+    its settings in Settings' groups, always open, each heading saying what is chosen, with switches for what is on or off.
 - [ ] Move the spot settings from Map Appearance into a Spots Preferences page, as a new layer setting.
   - **Today:** the Spots group in Map Appearance (`src/plugin/Map.mm`, its `spots` section) holds Spotters, Lines, the label contents (Mode, Frequency, Time since spotted, Last heard, Signal report), Fade older spots and Show the spot rate. Settings has no Spots Preferences page. Its closest page is **Spot Sources** (`settings.spots`), which covers where spots come from and where yours are posted.
   - **Decide:** whether Spots Preferences is a new page or a rename of Spot Sources; and what "as a new layer setting" means: a default the Spots layer uses, or a setting edited from the Layers card. Today the values are style keys such as `mapSpotters` and `mapSpotLabelMode`.
@@ -228,6 +229,10 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
 - [ ] Rename the Operating Aids panel to "Elmer".
   - **Today:** the title is `N(@"Operating Aids")` in `src/plugin/Panels.mm`. The Panels menu, the Map's toolbar button and USER_GUIDE all use it. Translations live in `data/lang/*.json` (de, es, fr, ja, ko).
   - **Decide:** whether "Elmer" is translated in each language or kept as a name, and whether the menu reads "Show Elmer".
+  - **Decided 2026-11-19 (the owner):** the panel is named **“Elmer” Operating Aids**; the menu reads Show “Elmer” Operating
+    Aids. The lead's reading, to confirm when it is built: “Elmer” stays a name in every language, in each language's own
+    quotation marks, and Operating Aids is translated as today; the panel id `aids` and its command identifier
+    (`org.nextpad.adiflint.panels.aids`) stay. Built in the windowing spike's last step, the foundation's proof.
   - **Design:** docs/PANEL_PRESENTATIONS.md uses the present name until this is decided.
 - [ ] Separate scripted prompt bubbles from suggested prompt bubbles.
   - Scripted: exactly what to say.

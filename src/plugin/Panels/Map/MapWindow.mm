@@ -301,7 +301,7 @@ void cmdMap() {
         NSButton *styleButton = smallButton(@"Map Display...", @"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
                                                              @"distance rings, day and night, the grey line",
                                             ^{ openSettings(-7); });  // Settings at its Map Display page
-        styleButton.identifier = @"map.style.open";
+        styleButton.identifier = @"map.display.open";
         mw.mapPreset = pullDown(@"Map Presets", @"Quickly switch to a world, globe or regional view. World and regional presets use Equal Earth; Home returns to your saved view. Map colours and filters are unchanged.");
         mw.mapPreset.identifier = @"map.preset";
         mw.mapPreset.accessibilityLabel = T(@"Map Presets");

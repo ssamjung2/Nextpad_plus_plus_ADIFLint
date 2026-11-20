@@ -319,7 +319,7 @@ struct LayerUi {
     NSString *showTip, *overlayTip, *labelsTip;
 };
 extern const LayerUi kLayerUi[kLayerCount];
-using mapdisplay::spotterStyleFallback;
+using mapdisplay::spottersFallback;
 using mapdisplay::kPaletteTitles;
 ADIFMapStyle savedStyle();
 void setStatus(const std::string &text);
