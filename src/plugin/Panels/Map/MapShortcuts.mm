@@ -51,7 +51,7 @@ bool mapShortcut(NSEvent *e) {
         return true;
     }
     if ([k isEqualToString:@"f"]) {
-        [mw.window makeFirstResponder:mw.findField];
+        makeFirstResponder(mw.findField);
         return true;
     }
     return false;

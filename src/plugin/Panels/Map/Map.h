@@ -52,9 +52,6 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
 void setListSuppressed(bool on);
 // The panes as the console's arrangement has them now (one of your layouts chosen).
 void applyPanes();
-#ifdef __OBJC__
-NSWindow *mapWindow();  // nil before the Map opens
-#endif
 // The QSO with this record number shown on the Map, when it is open (after New QSO logs it):
 // listed in Selected, its square chosen.
 void showRecord(int record);

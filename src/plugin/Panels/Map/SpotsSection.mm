@@ -175,7 +175,7 @@ void refreshSpots() {
     bool show = st[kLayerSpots].show;
     spotfeeds::setHomeGrid(mw.home);
     spotfeeds::setFocusCall(spotFilter().onlyCall);
-    spotfeeds::setWanted(show && mw.window.visible);
+    spotfeeds::setWanted(show && mapShown());
     fillModeChoices();
     std::vector<ADIFMapSpot> marks;
     long long now = (long long)time(nullptr);

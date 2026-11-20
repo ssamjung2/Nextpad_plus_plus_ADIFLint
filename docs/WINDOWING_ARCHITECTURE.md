@@ -666,7 +666,7 @@ VoiceOver checked by hand):
    smallest first (WINDOWING_SPIKE.md, follow-ups), each wave adding harness checks for what is not yet
    exercised (window restoration, frame autosave, appear callbacks). Once all have moved, containment
    is the only path: the setting goes, with `ADIF_DOCKABLE_WINDOW`'s eleven overrides and the console's
-   borrowing code.
+   borrowing code. All have moved since 2026-11-20 (wave 6, the Interactive Map, the last); the clean-up follows.
 7. **Toolbars: `NSToolbar` for the console and Map windows** (G9), three groups and a More menu; frame
    headers stay custom. Phase K builds it; the Layout Stencils proposal's console toolbar depends on it.
 8. **Map Appearance moves into Settings** as a page of its own, **Map Display**, beside the Map page

@@ -154,7 +154,7 @@ void showSolarPopover() {
 // What propagation wants while the Map is open: space weather (the tile's switch, the Aurora layer)
 // and the beacons' timer, which redraws them as they take turns.
 void updatePropagation() {
-    bool open = mw.window && mw.window.visible;
+    bool open = mapShown();
     solar::setWanted(open && flag("mapSolar", false), open && flag("mapAurora", false));
     if (open && flag("mapBeacons", false)) {
         if (!mw.beaconTimer)

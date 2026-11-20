@@ -88,6 +88,10 @@ void cmdMap() {
         mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
         mw.window.contentMinSize = NSMakeSize(1100, 700);
         NSView *root = mw.window.contentView;
+        if (windowing::containment()) {  // in this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows
+            root = [[NSView alloc] initWithFrame:root.frame];
+            mw.host = windowing::hostContent(mw.window, root);
+        }
         // The layers: a row each, in sections (areas, programs, places), with its Show, Overlay and
         // Labels boxes under their titles.
         ADIFMapStyle saved = savedStyle();
@@ -515,7 +519,7 @@ void cmdMap() {
         ADIFOnAction(mw.listFrom, ^{
             setSetting("mapListFrom", std::to_string(mw.listFrom.indexOfSelectedItem));
             fillViewList();
-            if (mw.listFrom.indexOfSelectedItem == 2 && !mw.listGrid.stringValue.length) [mw.window makeFirstResponder:mw.listGrid];
+            if (mw.listFrom.indexOfSelectedItem == 2 && !mw.listGrid.stringValue.length) makeFirstResponder(mw.listGrid);
         });
         ADIFOnAction(mw.listGrid, ^{
             mw.listGrid.stringValue = [mw.listGrid.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
@@ -1684,12 +1688,14 @@ void cmdMap() {
             if (change.intValue == mapdisplay::kPopup) fillPrograms();  // program swatches follow the palette
         });
         mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
-        mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, ^(NSNotification *) {
+        void (^closed)(NSNotification *) = ^(NSNotification *) {
             spotfeeds::setWanted(false);
             solar::setWanted(false, false);
             [mw.beaconTimer invalidate];
             mw.beaconTimer = nil;
-        });
+        };
+        mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, closed);
+        if (mw.host) ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
         mw.solarObserver = ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
             fillSolarTile();
             fillBandConditions();
@@ -1700,21 +1706,22 @@ void cmdMap() {
     if (!mw.sunTimer)
         mw.sunTimer = ui::every(60, nil, ^(NSTimer *) {
             ADIFMapStyle st = mw.view.style;
-            if (mw.window.visible && (st.dayNight || st.greyLine) && st.sunTime == 0)
+            if (mapShown() && (st.dayNight || st.greyLine) && st.sunTime == 0)
                 mw.view.needsDisplay = YES;
             // Spots age: their filter, fading and labels follow.
-            if (mw.window.visible && st[kLayerSpots].show) refreshSpots();
-            else if (mw.window.visible) showSituation();  // the sun moves on
+            if (mapShown() && st[kLayerSpots].show) refreshSpots();
+            else if (mapShown()) showSituation();  // the sun moves on
         });
     refresh();
-    [mw.window makeKeyAndOrderFront:nil];
+    if (mw.host) [mw.host show];
+    else [mw.window makeKeyAndOrderFront:nil];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height
-        [mw.window layoutIfNeeded];
+        [mw.window layoutIfNeeded];  // its own window's: docked (contained or not) none of its content, which the console lays out after
         for (int i = 0; i < 3; ++i)
             if (paneWanted(i)) restorePane(i);
         mw.splitsRestored = true;
     }
-    [mw.window makeFirstResponder:mw.view];
+    makeFirstResponder(mw.view);
     refreshSpots();  // the feeds start once the window shows
     updatePropagation();
 }

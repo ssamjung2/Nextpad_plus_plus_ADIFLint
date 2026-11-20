@@ -7,6 +7,7 @@
 #import "Panels/Map/MapView.h"
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
+#import "Windowing/PanelHost.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 #include "adif_styles.h"
@@ -98,7 +99,8 @@ struct ADIFWatchedSpot {
 };
 
 struct MapWindowState {
-    NSWindow *window = nil;
+    NSWindow<ADIFDockable> *window = nil;  // its own (windowing::makeHost's): with containment, shown only while the console doesn't hold it
+    ADIFPanelHost *host = nil;             // with windowing::containment(): its content's host, which shows, hides and asks; else nil
     ADIFMapView *view = nil;
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;
@@ -257,6 +259,13 @@ struct MapWindowState {
     NSInteger callbookSource = -1;
 };
 extern MapWindowState mw;
+
+// Its window or its frame, through its host with windowing::containment(); else through its window, which the console answers
+// for while it is docked (Map.mm).
+void setMapTitle(NSString *title);           // its window's, and docked its frame's
+bool makeFirstResponder(NSResponder *responder);  // the keyboard to a view of its content, in the window its content is in
+NSWindow *contentWindow();                   // the window its content is in now: its own, or docked the console's (none behind a tab)
+void announce(NSString *said);               // said by VoiceOver, from the window its content is in
 
 // Saved choices, in ADIFLint.ini.
 void revealSection(NSString *name);

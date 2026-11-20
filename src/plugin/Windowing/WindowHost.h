@@ -9,7 +9,7 @@
 @protocol ADIFWindowHost <ADIFDockable>
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
 // Its panel's ADIFPanelHost (PanelHost.h) shows and hides it: it never answers for a console frame, so each override is
-// NSWindow's own (its dockHost stays nil). Only with windowing::containment(), for the panels moved so far.
+// NSWindow's own (its dockHost stays nil). Only with windowing::containment(), for every panel.
 @property(nonatomic) BOOL hosted;
 @end
 

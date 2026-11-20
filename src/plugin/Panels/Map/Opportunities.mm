@@ -92,8 +92,7 @@ bool stepOpportunity(int step) {
     NSString *said = TF(@"Opportunity {n} of {count}: {call}, {band} {mode}. {why}",
                         @{@"n" : @(next + 1), @"count" : @(ranked.size()), @"call" : ADIFString(ms.spot.activator), @"band" : ADIFString(ms.spot.band),
                           @"mode" : ADIFString(ms.spot.mode), @"why" : ADIFString(ms.why)});
-    NSAccessibilityPostNotificationWithUserInfo(mw.window, NSAccessibilityAnnouncementRequestedNotification,
-                                                @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    announce(said);
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOpportunitiesChangedNotification object:nil];
     return true;
 }

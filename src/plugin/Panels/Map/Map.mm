@@ -489,7 +489,7 @@ void refresh() {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         mw.buffer = buffer();
-        mw.window.title = TF(@"Interactive Map — {name}", @{@"name" : ADIFString(documentName())});
+        setMapTitle(TF(@"Interactive Map — {name}", @{@"name" : ADIFString(documentName())}));
         // The bands, modes and years in the log, for the filters.
         std::set<std::string> bands, modes, years;
         std::map<std::string, size_t> qsosPerBand, myGrids;
@@ -707,10 +707,35 @@ void goToIssue(size_t i) {
     if (mw.issues[i].start < adifhost::text(h).size()) goTo(h, mw.issues[i].start, true);
 }
 
-bool mapShown() { return mw.window && mw.window.visible; }
+bool mapShown() {
+    if (mw.host) return mw.host.shown;
+    return mw.window && mw.window.visible;
+}
 
 void closeMap() {
-    if (mapShown()) [mw.window performClose:nil];  // docked: its frame closes
+    if (!mapShown()) return;
+    if (mw.host) [mw.host hide];  // in the console: its frame closes
+    else [mw.window performClose:nil];  // docked: its frame closes
+}
+
+void setMapTitle(NSString *title) {
+    if (mw.host) mw.host.title = title;  // its frame's too, which a hosted window's title doesn't reach
+    else mw.window.title = title;
+}
+
+bool makeFirstResponder(NSResponder *responder) {
+    return mw.host ? [mw.host makeFirstResponder:responder] : [mw.window makeFirstResponder:responder];
+}
+
+NSWindow *contentWindow() { return mw.host ? mw.host.contentWindow : mw.window; }
+
+// Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): with containment, docked,
+// the console's, not its own, which is hidden; behind a tab, where its content is in none, its own. Without containment its own, as
+// before (hidden too while it is docked).
+void announce(NSString *said) {
+    if (NSWindow *w = contentWindow() ?: mw.window)
+        NSAccessibilityPostNotificationWithUserInfo(w, NSAccessibilityAnnouncementRequestedNotification,
+                                                    @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
 }
 
 // Live Map...: the Map showing who is on the air now. DX Chase and POTA are Live already.
@@ -750,8 +775,6 @@ void showForLogging() {
 void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields)) { mw.spotHandler = handler; }
 
 
-NSWindow *mapWindow() { return mw.window; }
-
 // The list is out of the way while the Log Table is docked with the Map, and back after (the saved
 // choice of showing it stays as it was).
 void setListSuppressed(bool on) {
@@ -780,7 +803,7 @@ void applyPanes() {
 }
 
 void showRecord(int record) {
-    if (!mw.window || !mw.window.visible) return;
+    if (!mapShown()) return;
     refresh();
     for (size_t i = 0; i < mw.data.qsos.size(); ++i) {
         if (mw.data.qsos[i].record != record) continue;
@@ -811,7 +834,7 @@ void parkListChanged() {
 }
 
 bool shownArea(std::array<double, 4> *box) {
-    if (!mw.window || !mw.window.visible || !mw.view) return false;
+    if (!mapShown() || !mw.view) return false;
     double w, s, e, n;
     [mw.view visibleWest:&w south:&s east:&e north:&n];
     if (e - w >= 359 || n - s >= 170) return false;  // the whole world: not an area to download
@@ -824,7 +847,7 @@ void detailChanged() {
 }
 
 void documentChanged() {
-    if (mw.window && mw.window.visible) refresh();
+    if (mapShown()) refresh();
 }
 
 bool nextOpportunity(int step) { return stepOpportunity(step); }

@@ -113,8 +113,7 @@ void noteStyleChange(std::optional<styles::OperatingStyle> from, std::optional<s
     fillOperatingStyleBar();
     NSString *said = to ? TF(@"{style} style: {n} settings changed", @{@"style" : T(ADIFString(styles::title(*to))), @"n" : @(lastStyleChange->changes.size())})
                         : T(@"No operating style: the map stays as it is");
-    if (mw.window) NSAccessibilityPostNotificationWithUserInfo(mw.window, NSAccessibilityAnnouncementRequestedNotification,
-                                                         @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    announce(said);
 }
 
 // The panels as the style lays them out (Console.h; unless Arrange Panels is off). After the
@@ -165,8 +164,7 @@ void saveOperatingStyle() {
     console::keepStyleLayout(std::string(styles::id(*s)));  // the console's arrangement too, when it is open
     fillOperatingStyleBar();
     NSString *said = TF(@"{style}: these settings are now its own defaults", @{@"style" : T(ADIFString(styles::title(*s)))});
-    if (mw.window) NSAccessibilityPostNotificationWithUserInfo(mw.window, NSAccessibilityAnnouncementRequestedNotification,
-                                                         @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    announce(said);
 }
 
 // The recommended defaults again: your own (Save) forgotten, and the style reset to them.
