@@ -178,8 +178,9 @@ struct DisplayChoice {
     [groups.back().views addObject:_nightNote];
     group(@"markers", N(@"Markers"), @"mappin.and.ellipse");
     add({"mapMarkerSize", @"settings.mapdisplay.size", 1, @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
-    add({"mapMarkerShape", @"settings.mapdisplay.shape", 0, @[ N(@"By layer: dots, triangles, diamonds"), N(@"All circles"), N(@"All squares") ],
-         N(@"Shape:"), nil});
+    add({"mapMarkerShape", @"settings.mapdisplay.shape", 0, @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"),
+         N(@"By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the other programs (WWFF, SOTA, IOTA and the rest) "
+         @"as diamonds. With All squares, contacts shown as dots are squares too")});
     add({"mapContactMarker", @"settings.mapdisplay.contact", 0, @[ N(@"Pins"), N(@"Dots"), N(@"Crosshairs") ], N(@"Contacts:"), nil});
     group(@"areas", N(@"Worked areas"), @"square.grid.3x3.fill");
     add({"mapSquareFill", @"settings.mapdisplay.fill", 0, @[ N(@"Solid##fill"), N(@"See-through"), N(@"Outlines") ], N(@"Grid squares:"), nil});
@@ -269,8 +270,12 @@ struct DisplayChoice {
         [parts addObject:group];
     }
     // Reset acts on every group, so it is the page's, at its foot: no other page has an action for the whole page to follow (each
-    // page's actions are its groups', in their headings).
-    [parts addObject:[ADIFWrapRow rowWithViews:@[ reset ]]];
+    // page's actions are its groups', in their headings). At the foot's trailing edge, flush with the groups' cards, as System Settings
+    // puts a pane's own buttons: a page that nothing dismisses has no OK or Cancel to keep that place for. Pinned right (not a button
+    // row, whose height is a constraint of its own), the row keeps its height and its gap above at every width.
+    ADIFWrapRow *foot = [ADIFWrapRow rowWithViews:@[ reset ]];
+    foot.pinnedRight = reset;
+    [parts addObject:foot];
     [self fillDisplay];
     return parts;
 }

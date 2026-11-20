@@ -91,7 +91,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 next, then h9b, the split | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); aids1 next, then h9b, the split | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -996,7 +996,7 @@ integration, not only for faults.
 - **2026-11-20. The owner's call on Map Display's Shape popup.** Its first item becomes "By layer", the shapes in the
   popup's tooltip (Follow-ups, Map Display's open choices): as built, English had 4 points to spare of the popup's 260
   and French 2, and the shortened translations read less naturally. md4 makes it, after h9a: an exception to Phase H for
-  the owner. Reset to Defaults' place and the dimmed names are still open.
+  the owner. Then Reset to Defaults moves to the foot's trailing edge, in md4 too, and the dimmed names stay as built.
 - **2026-11-20. The suite green, H9's first half, integrated (h9a): the clipboard in one place, the waits on their
   conditions, `lang_check` clean.** `Foundation/Clipboard.{h,mm}`'s `clipboard::pasteboard()` is the one place the
   plugin reaches the clipboard: the general pasteboard, or the one `ADIFLINT_TEST_PASTEBOARD` names (Copy Map's seam
@@ -1026,6 +1026,30 @@ integration, not only for faults.
   containment 567 of 567, unopened Map 94 of 94, `adif_tests` 2,031, `lang_check` and `lang_layout` clean,
   `layer_check` with none listed; build clean, no warnings. After the merge the tree is the worktree's, file for file.
   The owner's by-hand list: `h9a-report.md`, section 12. Snapshot base31. Next md4, then h9b.
+- **2026-11-20. The owner's call on Operating Aids: the guide is right, not the code.** h9a found that the two checks
+  failing since 2026-11-06 describe what the guide does (a Copy link on each script; Prompt Style's Cards a card a line
+  and a Status Display), which the code never had. aids1 builds the guide's design after md4, before h9b, so H9b's
+  split starts from a suite of 14 of 14 (Follow-ups).
+- **2026-11-20. Map Display's Shape popup and Reset to Defaults, integrated (md4).** The owner's two exceptions to
+  Phase H, from Map Display's open choices. The Shape popup's first item is "By layer" (de "Nach Ebene", es "Por
+  capa", fr "Par couche", ja "レイヤー別", ko "레이어별"), and the popup has a tooltip in five languages that names each
+  layer's shape as the Map draws it: "By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the
+  other programs (WWFF, SOTA, IOTA and the rest) as diamonds. With All squares, contacts shown as dots are squares too".
+  The parenthesis is the legend's own words: a park the POTA parks layer places itself is a badge, not a triangle. The
+  second sentence is md4's finding that `marker:at:size:` overrides marker kinds 0 to 2, contacts' dots among them.
+  The widest item now needs 177.5 points (Spanish) of the popup's 260, where md3's shortened item needed up to 258.
+  The Markers heading reads "Medium · By layer · Pins". Reset to Defaults sits at the foot's trailing edge,
+  `pinnedRight` on its row, flush with the groups' cards (740 at Settings' least width, 758). It is aligned with the
+  cards rather than the controls' column 14 points in: its leading place was flush with the cards' left border, and
+  the headings' summaries end at the same edge. The row's height, gap and narrowest-width behaviour are unchanged.
+  The old key was pruned in five languages, saved first (`md4/pruned-keys.json`). Two checks were added: the Shape
+  popup's items, tooltip, heading and its writes of 1, 2 and 0 to `mapMarkerShape`; and Reset's place at both
+  widths. `host_harness` is 1,390 of 1,392, failing only Copy and Prompt Style. The pictures were compared in six
+  languages at three widths, 54 per tree: every differing pixel is inside Reset's row, the Shape popup or the Markers
+  heading. The messages differ only by the new checks, the three that quote the Markers summary, and h9a's three
+  timing messages. Mutants: the old title, a nil tooltip and Reset at the leading edge each fail. A German
+  "By layer" removed fails nothing; that is a follow-up for H9b (below). After the merge the tree is the worktree's,
+  file for file. The owner's by-hand list: `md4-report.md`, section 13. Snapshot base32. Next aids1.
 
 ## Follow-ups found on the way
 
@@ -1143,20 +1167,40 @@ under the ground rules.
   2026-11-20 (cu1):** `toggleRow()` names its switch; search reads a toggle row's name from a table `toggleRow()` keeps
   (`isToggleName`); Map Display's workaround is gone, its names keeping their tooltips; checked for Editor's 7 and Map
   Display's 14, and an explanation still not found.
-- **Map Display's open choices (the owner's, asked 2026-11-19; the first decided 2026-11-20).** From md3: (1) the Shape
+- **Map Display's open choices (the owner's, asked 2026-11-19; all three decided 2026-11-20).** From md3: (1) the Shape
   popup's first item, "By layer: dots, triangles, diamonds": three drafts shortened as built (de "Je Ebene: Punkt,
   Dreieck, Raute", es "Por capa: punto, triángulo, rombo", fr "Point, triangle, losange par couche"), or the item "By
   layer" with the shapes in the popup's tooltip (a new key in five languages). **Decided 2026-11-20: "By layer", the
   shapes in the tooltip** (as built, English had 4 points to spare of the popup's 260 and French 2; the translations
-  back to their natural words; md4, after h9a, an exception to Phase H for the owner). Still open: (2) Reset to
-  Defaults at the foot's leading edge as built, or trailing, where System Settings puts a form's own button; (3) a
-  row's name dimmed with its control, the popups' names too, as built and as System Settings dims a row.
+  back to their natural words; md4, after h9a, an exception to Phase H for the owner). (2) Reset to Defaults at the
+  foot's leading edge as built, or trailing, where System Settings puts a form's own button. **Decided 2026-11-20:
+  trailing** (md4 with the Shape popup). The evidence: the current HIG has no rule for it (only a settings pane's Help
+  button, lower left or lower right, Buttons, Dec 2025); the left came from the 2008 HIG for dialogs whose right holds
+  the dismissal buttons (still so in Keyboard Shortcuts' sheet, Restore Defaults beside Done); this page has no
+  dismissal button, and System Settings' panes put their foot buttons trailing (Displays' "Night Shift…", from
+  third-party descriptions, not Apple's words). Settings' other button rows (Station's Save, Map Detail's Check,
+  Download and Stop, POTA's outlines row) are leading: J decides whether they follow. (3) A row's name dimmed with its
+  control, the popups' names too, as built and as System Settings dims a row, or only the switches' names, as Map
+  Appearance's checkbox titles were. **Decided 2026-11-20: as built**, the whole row. For J: "Labels show:" stays bright
+  over its seven dimmed switches when the spots are off; a dimmed row doesn't say why, except the palette under Night
+  Mode (the Map's spots hidden, its lines off, no home grid, no outlines downloaded), so a short note or tooltip as the
+  Night line's; and Map Display is the only Settings page that dims names (its own loop, `fillDisplay`), so J makes it
+  Settings' rule, in its shared rows, for every page. **(1) and (2) built 2026-11-20 by md4 (base32)**: the item "By
+  layer" with a tooltip naming each layer's shape (and, with All squares, the contacts' dots); Reset pinned to the
+  foot's trailing edge, flush with the groups' cards, not the controls' column 14 points in (the lead's call, as its
+  leading place was flush with the cards' left border).
+- **"All squares" translated as grid squares (for J, or sooner if the owner asks).** Found by md4. Map Display's
+  Shape choice "All squares" (the marker's shape) reads as Maidenhead squares in four tables: de "Alle Felder", es
+  "Todas las cuadrículas", ja "すべてのスクエア", ko "모든 스퀘어" (fr "Tous les carrés" is right). md4's suggestion:
+  de "Alle Quadrate", es "Todos los cuadrados", ja "すべて四角形", ko "모든 사각형". The Shape popup's tooltip quotes
+  each table's item, so it changes with it. A change on screen, so not in Phase H unless the owner makes it an
+  exception.
 - **Identifiers in lower case (H6b).** md3 kept the names after `settings.mapdisplay.` as they were (`dayNight`,
   `greyLine`, `nightNote`, `spotLines`, `parkOutlines`, `sunTime`, `legendLayout`, `textSize`…), against section 10.1's
   lower case. They aren't stored, so H6b lowers them, with md3's list of the Map's old vocabulary
   (`md3/old-vocabulary.txt`: `applyStyle`, `fillStyle`, `savedStyle`, `ADIFMapStyle`, `_style` in 189 lines,
   `styleButton`, "Style Options" in 36 lines, "Map Appearance" in 20).
-- **Operating Aids' Copy and Prompt Style's Status Display (the owner's call, asked 2026-11-20).** Found by h9a
+- **Operating Aids' Copy and Prompt Style's Status Display (decided 2026-11-20: the guide is right).** Found by h9a
   (`h9a-report.md`, section 3; pictures in `h9a/pictures/`). The guide (USER_GUIDE.md:196, :542-543, :622-626), the
   changelog (:63, :66), the guide's picture `docs/images/operating-aids-scripts.png` and two harness checks describe a
   **Copy** link on each script and a **Status Display** prompt style (with Cards a card a line). The code has never had
@@ -1164,8 +1208,14 @@ under the ground rules.
   `ADIFAidBubble`) and Minimal; the same at b37101c and since Operating Aids arrived (05d1a26, 2026-11-03). Which is
   right, the code or the guide? Copy: about 12 lines (tried in a copy: the check passes), its tooltip's translations
   in `h9a/pruned-keys.json`. Prompt Style: if the code is right, the check and the guide change; if the guide is, the
-  Status Display comes back as a feature. Until then the suite is 13 of 14. Seen, not checked: at Large text in Cards,
-  the scripts' Dismiss sits at the panel's left edge, under the right-hand bubbles.
+  Status Display comes back as a feature. Seen, not checked: at Large text in Cards, the scripts' Dismiss sits at the
+  panel's left edge, under the right-hand bubbles. **The owner's call (2026-11-20): Operating Aids follow the guide,
+  not the code.** aids1 (after md4, an exception to Phase H) builds what the guide says: a Copy link on each script;
+  the layouts List, Cards (a card a line, as the guide's picture) and Status Display (a dark block lit in the colour,
+  as the Clocks are); the two checks, unchanged, are its specification. The guide names three layouts, so the code's
+  Minimal and its message bubbles go (Operating Aids are unreleased, under the changelog's Unreleased, so no released
+  setting holds them; a saved `aidsLayout=minimal` reads as List). The scripts' Dismiss, which the guide doesn't
+  mention, stays beside Copy.
 - **The harness after h9a (H9b).** A surface run alone calls `ownClipboard()` before the plugin loads and
   `clipboardUntouched()` at its end; anything a fixture, timer or the window server answers is waited for with
   `waitUntil`, never a fixed wait. The lambdas inside `main()` to lift, the fixture's parts and the order a surface
@@ -1177,7 +1227,9 @@ under the ground rules.
   the untouched check: its message says so.
 - **A pruned key coming back (H9b).** `lang_check` counts a source string no table has as untranslated (822 are), so a
   pruned key used again isn't caught (h9a's mutant). The lead's call: a list of retired keys beside the tables that
-  `extract_strings.py --check` fails on, seeded from `h9a/pruned-keys.json` (and md4's).
+  `extract_strings.py --check` fails on, seeded from `h9a/pruned-keys.json` (and md4's). And, from md4's mutant (a
+  German key removed failed neither `lang_check` nor `lang_layout`, the item falling back to English): a rule that
+  every table has the same keys (the five share 3,280 today), so a key lost from one table fails the check.
 - **Activations & Spots shows the old program's spots after a quick switch (a bug, after the spike).** Found by h9a.
   `spotsFetch()` returns at once while a fetch is loading (`ActivationsSpots.mm:281-283`); the program popup clears the
   list and calls it (`:418-424`); the fetch in flight answers with its own program (`:288`, `:351`), so the table shows

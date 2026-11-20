@@ -2211,12 +2211,13 @@ the Style Options card in the selected panel): the header's palette button, **Ma
 it, wherever the Map is, and **Settings… → Map Display** does too. Its settings are in
 groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
 for the lines); each choice is a menu beside its name, or a switch for what is on or off, dimmed while it
-can't be used. Each choice applies at once and is kept; **Reset to Defaults**, at the page's foot, puts them all
+can't be used. Each choice applies at once and is kept; **Reset to Defaults**, at the right of the page's foot, puts them all
 back (the layers stay as they are).
 
 - **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and a line under the
   palette says so.
-- **Markers**: size; shapes by layer (dots, triangles, diamonds) or all circles or squares;
+- **Markers**: size; shape **By layer** (DXCC entities as dots, POTA parks as triangles, the other programs as
+  diamonds, as its tooltip says), **All circles** or **All squares** (contacts shown as dots then square too);
   contacts as pins, dots or crosshairs.
 - **Worked areas**: grid squares solid, see-through or as outlines; other areas (countries,
   states, counties, zones) shaded lightly, medium or strongly.

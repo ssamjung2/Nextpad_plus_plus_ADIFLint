@@ -9288,6 +9288,54 @@ int main(int argc, char **argv) {
                           said.c_str(), (size_t)popups.count, (size_t)switches.count, off.c_str(), foot);
                 }
                 snapshotView(page, "settings-map-display");
+                {  // The Shape popup (the owner's, 2026-11-20): "By layer" first, the shapes it gives each layer in its tooltip, as the Map
+                   // draws them (MapView.mm's marker:at:size:); each choice kept as its index, as the Map reads mapMarkerShape. By layer after.
+                    NSPopUpButton *shape = (NSPopUpButton *)style(@"shape");
+                    NSArray *items = [shape isKindOfClass:NSPopUpButton.class] ? shape.itemTitles : @[];
+                    NSString *tip = @"By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the other programs (WWFF, SOTA, "
+                                    @"IOTA and the rest) as diamonds. With All squares, contacts shown as dots are squares too";
+                    NSString *heading = groupSummary(page, @"markers");
+                    std::string kept;
+                    for (NSString *t in @[ @"All circles", @"All squares", @"By layer" ])
+                        kept += std::string(kept.empty() ? "" : ", ") + t.UTF8String + (stylePick(@"shape", t) ? " " : " (not chosen) ") +
+                                iniSetting(tmp, @"mapMarkerShape");
+                    bool firstByLayer = [items isEqualToArray:@[ @"By layer", @"All circles", @"All squares" ]];
+                    CHECK(firstByLayer && [shape.toolTip isEqualToString:tip] && [heading isEqualToString:@"Medium · By layer · Pins"] &&
+                              kept == "All circles 1, All squares 2, By layer 0",
+                          "Map Display's Shape: %s; its tooltip the shapes by layer (%s); the Markers heading %s; each choice kept as its index (%s)",
+                          [items componentsJoinedByString:@", "].UTF8String, shape.toolTip.UTF8String ?: "none", heading.UTF8String ?: "none",
+                          kept.c_str());
+                }
+                {  // Reset to Defaults at the foot's trailing edge (the owner's, 2026-11-20): its right edge on the groups' (their cards' edge),
+                   // its left edge right of its row's middle; as the page shows, and at Settings' least width. Settings' size put back after.
+                    NSWindow *sw = styleWindow();
+                    NSRect was = sw.frame;
+                    auto atFoot = [&](std::string *said) {
+                        [sw.contentView layoutSubtreeIfNeeded];
+                        NSView *reset = viewWithIdentifier(page, @"settings.mapdisplay.reset");
+                        NSRect at = [reset convertRect:reset.bounds toView:nil], row = [reset.superview convertRect:reset.superview.bounds toView:nil];
+                        CGFloat edge = -1;  // the groups' trailing edge, when the eight share it
+                        bool shared = true;
+                        for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"map" ]) {
+                            NSView *group = viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:g]);
+                            CGFloat x = group ? NSMaxX([group convertRect:group.bounds toView:nil]) : -1;
+                            if (edge < 0) edge = x;
+                            else shared &= std::fabs(x - edge) < 0.5;
+                        }
+                        char text[200];
+                        std::snprintf(text, sizeof text, "%.0f wide: its right edge %.1f, the groups' %.1f%s; its left edge %.1f, its row's middle %.1f",
+                                      NSWidth(sw.contentView.frame), NSMaxX(at), edge, shared ? "" : " (not shared)", NSMinX(at), NSMidX(row));
+                        *said += std::string(said->empty() ? "" : "; at Settings' least width, ") + text;
+                        return reset && shared && std::fabs(NSMaxX(at) - edge) <= 1 && NSMinX(at) > NSMidX(row);
+                    };
+                    std::string said;
+                    bool shown = atFoot(&said);
+                    [sw setContentSize:NSMakeSize(sw.contentMinSize.width, NSHeight(sw.contentView.frame))];
+                    bool least = atFoot(&said);
+                    [sw setFrame:was display:NO];
+                    [sw.contentView layoutSubtreeIfNeeded];
+                    CHECK(shown && least, "Map Display: Reset to Defaults at the foot's trailing edge (%s)", said.c_str());
+                }
             } else {
                 CHECK(false, "Map Display opens");
             }
