@@ -30,7 +30,8 @@ clean-up (the containment setting, the window overrides, the console's lines; cu
 **H10**, one checked way to write to the log; **H11**, the settings registry; **H8m**, the Map's structure and its
 layers; **H12**, the contracts brought in from Phase I; **H6b**, the second vocabulary pass; the **“Elmer” Operating
 Aids** rename, the foundation's first check; Phases J and K, the toolbar built once; then **the foundation's proof**,
-two features built on the new base (see Exit).
+two features built on the new base (see Exit); last, **the review** (the owner's, 2026-11-17), ending with its comments and
+documentation pass (the owner's, 2026-11-20).
 
 ## Ground rules
 
@@ -91,7 +92,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); aids1 next, then h9b, the split | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 next, then h9b, the split | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -101,6 +102,7 @@ about 6):
 | J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
 | Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
+| Review | The end-of-spike review (the owner's, 2026-11-17): what each step built, checked for improvement and integration (much of it built by agents). Its last part (the owner's, 2026-11-20) is **comments and documentation**, to CONTRIBUTING.md's "Comments and documentation": the screen files first (`Panels/`, `Settings/`, `Tools/`, and the `UI/` and `Windowing/` they are built from), then the rest of `src/` and the tests. Each file gets its licence line (`SPDX-License-Identifier: GPL-3.0-or-later`, the owner's, 2026-11-20) and a short block of key facts at its top, a `///` comment on each declaration in its header, and sections marked for Xcode's jump bar (`#pragma mark` in the plugin, `// MARK:` in the portable core). Comments say why and carry no history. Only comments change: each file's tokens are the same before and after (comments aside), and the suite is as before. Clang's `-Wdocumentation` is turned on and clean, and a `comment_check` test keeps the standard: the licence line and a block on every file, none of the old `// ──` banners, no spike history in comments | — | After the proof, before Exit | |
 | I | Reliability and performance: measured tuning (its structural parts moved into H on 2026-11-19: G5's layers to H8m, G16 to H9, G13, G17 and G20 to H12) | G3 to G6 (G5's tuning), G14, G19, G21 to G23 | After the base | |
 
 ## Who built each step
@@ -127,6 +129,7 @@ integration, not only for faults.
 | The Log Table fix (ltfix) | Opus 5.5 | Opus 5.5 (at review, following rows found O(n²) and sent back: made O(n log n)) |
 | The Map Display plan (md1), steps 1 and 2 (md2, md3), the owner's choices (md4) | Opus 5.5 | Opus 5.5 |
 | "All squares" translated as a shape (tr1, the lead's own, data only) | Opus 5.5 | Opus 5.5 |
+| The licence made GPL v3 or later (lic1, the lead's own: the About box's sentence and the docs) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1063,6 +1066,46 @@ integration, not only for faults.
   each table, 0 problems. No source line or check changed (the Shape check reads English only). `lang_layout`, which
   needs the GUI, runs at aids1's merge, as aids1 holds the GUI until then. Made in the main tree while aids1 ran from
   base32; `integrate.py`'s dry run checks its patch against these lines. Snapshot base33.
+- **2026-11-20. The owner's direction: comments and documentation, the review's last part.** Every screen
+  file, and then the rest, documented so that a developer understands the code quickly and can find issues: a
+  top-of-file block of key facts, not an essay; comments that say what the logic does and, where it isn't plain,
+  why; general open-source practice and Apple's tooling, with Linux ahead for the core. Counted at base33:
+  - Of `Panels/`' 57 files, 5 open with no comment and 7 with a block of three lines or more.
+  - None of `Settings/`' 38 files has a block of three lines.
+  - Sections are marked by 253 `// ── Title ──` banners, which no tool reads, and 8 `#pragma mark` lines.
+
+  The standard is CONTRIBUTING.md's "Comments and documentation" (2026-11-20), from these sources:
+  - Apple, "Editing source files in Xcode" (2026): `#pragma mark` is Objective-C's form.
+  - The GCC 15.2 manual, Darwin Pragmas and `-Wunknown-pragmas`: GCC accepts `#pragma mark` only on Darwin, so
+    the core uses `// MARK:`.
+  - Doxygen's manual (current): `///` and `/** */` blocks in C, C++ and Objective-C.
+  - Apple, "New Features in Xcode 5" (2013, archived 2017), and WWDC22 session 110368: Quick Help shows
+    documentation comments in Objective-C and C.
+  - The Clang Users Manual: Doxygen comments are attached to declarations; `-Wdocumentation` is off by default.
+  - "Software Architecture with C++" (2025): interface documentation in headers, none in the implementation.
+  - "Clean Code Cookbook" (2023), 8.2: keep comments for design decisions.
+
+  DocC is not used: Build Documentation needs an Xcode target, and an Apple engineer said in 2022 that
+  Objective-C++ is unsupported. Two points are unverified and get a by-hand check when the pass starts: whether
+  Xcode's jump bar shows `// MARK:` in a `.cpp`, and whether Quick Help shows C++ declarations. The owner chose
+  the licence line the same day, `SPDX-License-Identifier: GPL-3.0-or-later` (lic1, below). Open for the owner:
+  whether files carry a copyright line. From now
+  on each step's new code follows the standard (SPIKE_BRIEF.md, rules 3 and 8); moved code keeps its comments
+  for the pass.
+- **2026-11-20. The licence: GPL v3 or later (lic1, the owner's, the lead's own).** The owner chose
+  `GPL-3.0-or-later`, "GNU General Public License v3.0 or later" in the SPDX License List (3.29.0, 2026-09-16, read
+  2026-11-20). LICENSE is unchanged: the GPL's text is the same either way and may not be altered; "or later" is said
+  in the notices, in the words of its "How to Apply These Terms" (LICENSE :623). Changed:
+  - The About box's sentence, "Free software under the GNU GPL v3 or later." (`ADIFLint.mm`, one source line, and
+    one entry in each of the five tables: de "v3 oder später", es "v3 o posterior", fr "v3 ou ultérieure", ja
+    "v3 以降", ko "v3 이상"; the old entries saved in `lic1/old-values.json`). The owner's exception to Phase H.
+  - README: the badge, the introduction and "Licence and credits", which now gives the notice's words.
+  - CONTRIBUTING: contributions are under the same licence, and each file's top starts with the SPDX line.
+  - The changelog's Unreleased, Changed.
+
+  The SPDX lines go into the files with the documentation pass, not now: a line at the top of every file would
+  touch every file the steps still to come change. New files carry it from now (SPIKE_BRIEF.md, rule 3).
+  `third_party/` keeps its own (the Nextpad++ header is GPL-3.0). Git shows one author. Snapshot base34.
 
 ## Follow-ups found on the way
 
@@ -1237,7 +1280,8 @@ under the ground rules.
   feeds' intervals, so "shown again: … nor Spothole within two" and "offline: no feed runs" no longer need the run to
   reach them within Spothole's 115 s (today 81 to 82 s, so a run 1.4× slower fails them); and `kOnAirAgain`'s seam if
   the split posts On Air more than once. A clipboard manager, Universal Clipboard or a copy by hand during a run fails
-  the untouched check: its message says so.
+  the untouched check: its message says so. Each surface's new file opens with the block CONTRIBUTING.md's "Comments
+  and documentation" describes.
 - **A pruned key coming back (H9b).** `lang_check` counts a source string no table has as untranslated (822 are), so a
   pruned key used again isn't caught (h9a's mutant). The lead's call: a list of retired keys beside the tables that
   `extract_strings.py --check` fails on, seeded from `h9a/pruned-keys.json` (and md4's). And, from md4's mutant (a
@@ -1443,5 +1487,6 @@ The spike ends when Phase H's "done when" holds (WINDOWING_ARCHITECTURE.md, Plan
 hold or have a recorded reason, and K's adoptions pass on macOS 11 and later, and the foundation's proof is built:
 “Elmer” Operating Aids and an Interactive Map feature, the first features on the new base (the owner's exceptions to the backlog's
 pause), each made through the panel or page table and its own view controller, with the places each touched counted
-against WINDOWING_ARCHITECTURE.md 10.6 and anything beyond them recorded and paid off. Then Phase I is scheduled
+against WINDOWING_ARCHITECTURE.md 10.6 and anything beyond them recorded and paid off; and the review is done, its
+comments and documentation pass included (Status, Review). Then Phase I is scheduled
 and the paused work resumes.

@@ -498,7 +498,7 @@ static void cmdAbout() {
             @"Online services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from "
             @"QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent "
             @"only when you press Upload. Accounts stay in your macOS Keychain.\n\n"
-            @"Free software under the GNU GPL v3. Country data by Jim Reisert AD1C (MIT licence)."),
+            @"Free software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence)."),
             adif::specVersion(), adif::specDate()];
     [alert addButtonWithTitle:@"OK"];
     [alert addButtonWithTitle:T(@"Project Page")];

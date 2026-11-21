@@ -1,7 +1,7 @@
 # ADIF Lint for Nextpad++ (macOS)
 
 [![Latest release](https://img.shields.io/github/v/release/ssamjung2/Nextpad_plus_plus_ADIFLint?label=release)](https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/releases/latest)
-[![Licence: GPL v3](https://img.shields.io/badge/licence-GPL%20v3-blue)](LICENSE)
+[![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL%20v3%20or%20later-blue)](LICENSE)
 ![macOS 11+, Apple silicon and Intel](https://img.shields.io/badge/macOS-11%2B%20%C2%B7%20universal-lightgrey)
 ![ADIF 3.1.8](https://img.shields.io/badge/ADIF-3.1.8-green)
 
@@ -70,7 +70,7 @@ Log and eQSL.
 
 *The Operating Console: the Interactive Map over the Log Table, QSO with QSO Details and the Clocks split in under it.*
 
-ADIF Lint is free software under the [GNU GPL v3](LICENSE). It is an independent project,
+ADIF Lint is free software under the [GNU GPL v3 or later](LICENSE). It is an independent project,
 not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 
 ## Screenshots
@@ -475,8 +475,10 @@ The [user guide](docs/USER_GUIDE.md#limits) lists the rest.
 
 ## Licence and credits
 
-ADIF Lint is licensed under the [GNU General Public License v3](LICENSE), the licence of
-Nextpad++ and its plugins.
+ADIF Lint is free software: you can redistribute and change it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, version 3 or
+(at your option) any later version (SPDX `GPL-3.0-or-later`). It comes with no warranty; the licence
+gives the details. Nextpad++, its host, is under the GPL v3 too.
 
 - The validation tables and field descriptions are generated from the
   [ADIF 3.1.8 specification](https://www.adif.org/318/ADIF_318.htm) and its JSON export, and

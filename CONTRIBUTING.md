@@ -8,7 +8,7 @@ say what you expected, ideally with the section of the
 security problem, see [SECURITY.md](SECURITY.md) instead.
 
 By contributing, you agree that your contribution is licensed under the
-[GNU GPL v3](LICENSE), like the rest of the project.
+[GNU GPL v3 or later](LICENSE) (`GPL-3.0-or-later`), like the rest of the project.
 
 ## Build
 
@@ -143,7 +143,59 @@ Also run, before a pull request that touches the plugin or the core:
   comments at the top of `src/plugin/ADIFLint.mm` list what the plugin relies on.
 - **Objective-C++:** don't put braced initialisers (`{...}`) inside an Objective-C message
   send; build a named variable or `std::vector<T>{...}` first.
-- Match the surrounding code's style, naming and comment density.
+- Match the surrounding code's style and naming; comment as the next section says.
+
+## Comments and documentation
+
+Comments are for the next developer who has to understand, fix or change the code. They say what the
+code can't quickly say for itself, and they stay short.
+
+**The top of each file** starts with its licence line, `// SPDX-License-Identifier: GPL-3.0-or-later` (the
+licence by its SPDX identifier, which licence tools read; `third_party/` files keep their own). Then comes a
+block of a few lines (ten at most) with the facts to know before reading on. Its first sentence says what the file is, in the project's vocabulary
+([docs/WINDOWING_ARCHITECTURE.md](docs/WINDOWING_ARCHITECTURE.md), section 10.1). Then, only where they
+apply: how it is reached or hosted; the settings keys, identifiers and notifications it owns (stored keys
+and command identifiers never change, so a reader should find them here); what it sends over the network;
+threading, where anything runs off the main thread; and the document or guide section to read. A `.mm` or
+`.cpp` file's block names its parts and points to its header for the interface. History stays out: what
+the code used to be, and which change or release made it so, belong to git and the changelog.
+
+```objc
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Clocks panel: a clock for each time zone the user chooses, each drawn as an operating
+// position's status display, in rows as the panel's width allows.
+//
+// Hosting:   a panel of the console (Windowing/Panels.h).
+// Settings:  clockZones, clockLooks (stored keys: never renamed).
+// See:       docs/USER_GUIDE.md, "Clocks".
+#pragma once
+...
+namespace clocks {
+/// The chosen zones, in order: "UTC", "local", or IANA names such as "America/Chicago".
+/// UTC and local time when none are chosen.
+std::vector<std::string> zones();
+}  // namespace clocks
+```
+
+**Headers** document each declaration other files use (class, method, function, property, constant,
+notification name) with a `///` comment just above it: what it does, and what a caller must know that the
+name and types don't say (main thread only, may return `nil`, posts a notification, units). Use `@param`,
+`@return` and `@note` only where they add something. Xcode's Quick Help and Doxygen both read `///`
+comments, and Clang's `-Wdocumentation` can check them against the declaration. The definitions in `.mm`
+and `.cpp` files don't repeat them.
+
+**Sections:** a long file is divided with `#pragma mark - Title` in `src/plugin` (Apple's form for
+Objective-C, shown in Xcode's jump bar and minimap) and `// MARK: - Title` in `src/core` and `src/cli`,
+which are to build on Linux, where GCC warns about `#pragma mark`.
+
+**Inside the code**, comments say why: a constraint (an AppKit or Nextpad++ behaviour, with the macOS
+version where it matters), an invariant, a performance or safety decision, or a workaround and what would
+let it go. Facts about other services carry their source and the date checked (above). An unclear name is
+renamed rather than explained.
+
+**Comments stay true:** a change that makes one wrong corrects it in the same change. No commented-out
+code. Open work goes in [docs/BACKLOG.md](docs/BACKLOG.md), not in TODO or FIXME comments.
 
 ## Translations
 

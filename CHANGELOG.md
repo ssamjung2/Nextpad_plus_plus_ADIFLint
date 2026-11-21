@@ -86,6 +86,7 @@ Versions before 0.8.0 were development builds and were not published.
 - Panels renamed: **New QSO** is **QSO**, **Map** is **Interactive Map**, **Contact Map** is **Static Map**, **Map Style** is **Map Appearance** and **Spot Sources** is **Spot Configuration**. The **New QSO…** menu command keeps its name.
 - Operating Aids' options are their Control-click menu (VoiceOver: Show Menu), in place of the Options button.
 - The published ADX schemas were compared with ADIF Lint's ADI rules on 9,347 values; every difference has a stated reason ([ADIF conformance](docs/ADIF_CONFORMANCE.md#adx)). Three ADI rules were weaker than the specification and are now as strict as it: a SponsoredAwardList item must be `SPONSOR_PROGRAM_AWARD` (`ARRL_DXCC` passed), a SOTA reference has a two-letter region and a three-digit number (`W2/WE-0003` passed), and VUCC_GRIDS mixing 4- and 6-character locators is a warning.
+- **The licence is the GNU GPL v3 or later** (`GPL-3.0-or-later`): version 3 or, at your option, any later version. The README, the About box and CONTRIBUTING said "GPL v3" without saying which; the licence's text is unchanged.
 
 ### Fixed
 
