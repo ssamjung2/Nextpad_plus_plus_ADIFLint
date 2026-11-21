@@ -177,7 +177,8 @@ target_compile_options(pmtiles_dev PRIVATE ${WARNINGS})
 
 add_test(NAME adiflint_official COMMAND adiflint_cli --quiet ${OFFICIAL_ADI})
 add_test(NAME adiflint_official_adx COMMAND adiflint_cli --quiet ${OFFICIAL_ADX})
-# The language tables parse, every key is still in the sources, and placeholders and plurals match.
+# The language tables parse, every key is still in the sources, every table has the same keys, no source uses a retired
+# string (data/lang-retired.json), and placeholders and plurals match.
 find_program(PYTHON3 python3)
 if(PYTHON3)
     add_test(NAME lang_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/extract_strings.py --check)

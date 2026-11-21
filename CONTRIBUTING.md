@@ -207,7 +207,16 @@ pieces, so a language can reorder them. A word with two meanings gets a context 
 (`"Solid##line"`), which is never shown.
 
 - `tools/extract_strings.py` lists every key (`--keys`), what a language lacks
-  (`--missing fr`), and checks the tables (`--check`, the `lang_check` test).
+  (`--missing fr`), and checks the tables (`--check`, the `lang_check` test): it fails on a
+  key no source has (stale), placeholders or plural forms that differ, a key only some
+  tables have, and a source using a retired string again.
+- A string no source uses any more is retired, not deleted: after the change that drops it,
+  `python3 tools/extract_strings.py --retire` moves each stale key, with its translations and
+  its place in each table, to `data/lang-retired.json`. To bring one back, use it in a source
+  again; `--check` names it, and `--restore "text"` (the exact English) puts its translations
+  back where they were. Use the tool for both, not a hand edit, so the tables keep their
+  format and order. The list sits beside `data/lang/`, not in it: everything in `data/lang/`
+  ships with the plugin.
 - `tools/merge_translations.py KEYS.json BATCH.txt...` merges drafted translations into the
   tables (the format is at the top of the script).
 - `tools/lang-report.sh fr` opens every window in French and lists text the table didn't

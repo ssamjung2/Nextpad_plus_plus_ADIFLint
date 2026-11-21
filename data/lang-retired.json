@@ -1,0 +1,629 @@
+{
+ "about": "Strings no source uses any more, kept with their translations (and the key each followed in each table) so one can come back translated. Not a language table: nothing loads or ships this file. A source using one again fails tools/extract_strings.py --check; --restore \"text\" moves it back into every table; --retire moves the tables' stale keys here.",
+ "retired": {
+  "%s (zoom %d, %s)": {
+   "translations": {
+    "de": "%s (Zoom %d, %s)",
+    "es": "%s (zoom %d, %s)",
+    "fr": "%s (zoom %d, %s)",
+    "ja": "%s (ズーム %d、%s)",
+    "ko": "%s (줌 %d, %s)"
+   },
+   "after": {
+    "de": "%d seconds",
+    "es": "%d seconds",
+    "fr": "%d seconds",
+    "ja": "%d seconds",
+    "ko": "%d seconds"
+   }
+  },
+  "Accounts and API keys for the online services. They are saved in your macOS Keychain (items named \"ADIF Lint: ...\"), never in a file, and a saved password is never shown here.": {
+   "translations": {
+    "de": "Konten und API-Schlüssel für die Online-Dienste. Sie werden im macOS-Schlüsselbund gesichert (Objekte namens „ADIF Lint: ...“), nie in einer Datei, und ein gesichertes Passwort wird hier nie angezeigt.",
+    "es": "Cuentas y claves API de los servicios en línea. Se guardan en tu llavero de macOS (elementos llamados «ADIF Lint: ...»), nunca en un archivo, y una contraseña guardada nunca se muestra aquí.",
+    "fr": "Comptes et clés API des services en ligne. Ils sont enregistrés dans votre trousseau macOS (éléments nommés « ADIF Lint: ... »), jamais dans un fichier, et un mot de passe enregistré n'est jamais affiché ici.",
+    "ja": "オンラインサービスのアカウントと API キーです。macOS のキーチェーン (「ADIF Lint: ...」という名前の項目) に保存され、ファイルには保存されません。保存したパスワードがここに表示されることはありません。",
+    "ko": "온라인 서비스의 계정과 API 키입니다. macOS 키체인(\"ADIF Lint: ...\"라는 이름의 항목)에 저장되며 파일에는 저장되지 않고, 저장된 비밀번호는 여기에 표시되지 않습니다."
+   },
+   "after": {
+    "de": "Account:",
+    "es": "Account:",
+    "fr": "Account:",
+    "ja": "Account:",
+    "ko": "Account:"
+   }
+  },
+  "By layer: dots, triangles, diamonds": {
+   "translations": {
+    "de": "Je Ebene: Punkt, Dreieck, Raute",
+    "es": "Por capa: punto, triángulo, rombo",
+    "fr": "Point, triangle, losange par couche",
+    "ja": "レイヤー別: 点、三角、ひし形",
+    "ko": "레이어별: 점, 삼각형, 마름모"
+   },
+   "after": {
+    "de": "By a fixed amount",
+    "es": "By a fixed amount",
+    "fr": "By a fixed amount",
+    "ja": "By a fixed amount",
+    "ko": "By a fixed amount"
+   }
+  },
+  "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3. Country data by Jim Reisert AD1C (MIT licence).": {
+   "translations": {
+    "de": "Prüft und bearbeitet .adi-Amateurfunk-Logs nach ADIF %s (%s): Probleme werden beim Tippen markiert (rot Fehler, orange Warnung, blau Hinweis; zum Lesen darauf zeigen), Log prüfen mit Reparaturen, Längen korrigieren, Syntaxfarben, Umformatieren, Autovervollständigung und die Datensatz-Leiste.\n\nLoggen und Log-Werkzeuge: Neues QSO mit Rufzeichensuche und POTA/WWFF-Spots; eine Logtabelle, die sich wie eine Tabellenkalkulation bearbeiten lässt; Übersicht, Aktivierungs-Tracker und Export für POTA, WWFF und SOTA; Schon gearbeitet; Massenbearbeitung und Zeitverschiebung; Sortieren, Duplikate, Zusammenführen, CSV und Cabrillo. Jede Änderung ist ein Widerrufen-Schritt.\n\nOnline-Dienste: Importieren Sie Ihre QSOs und Bestätigungen von LoTW, QRZ.com Logbook und eQSL; ergänzen Sie aus QRZ.com, HamQTH oder Offline-Länderdaten; laden Sie zu QRZ.com Logbook, LoTW (TQSL), Club Log und eQSL hoch, gesendet nur, wenn Sie auf Hochladen drücken. Konten bleiben im macOS-Schlüsselbund.\n\nFreie Software unter der GNU GPL v3. Länderdaten von Jim Reisert AD1C (MIT-Lizenz).",
+    "es": "Comprueba y edita logs de radioaficionado .adi en ADIF %s (%s): problemas marcados al escribir (rojo error, naranja aviso, azul nota; pasa el puntero para leerlos), Comprobar el log con reparaciones, Corregir longitudes, colores de sintaxis, Reformatear, autocompletado y el Panel de registro.\n\nRegistro y herramientas de log: Nuevo QSO con búsqueda de indicativos y spots de POTA/WWFF; una Tabla del log que se edita como una hoja de cálculo; Resumen, Seguimiento de activaciones y exportación para POTA, WWFF y SOTA; Trabajado antes; Edición en bloque y Desplazar horas; ordenar, duplicados, combinar, CSV y Cabrillo. Cada cambio es un solo paso de deshacer.\n\nServicios en línea: importa tus QSO y confirmaciones de LoTW, QRZ.com Logbook y eQSL; completa desde QRZ.com, HamQTH o los datos de países sin conexión; sube a QRZ.com Logbook, LoTW (TQSL), Club Log y eQSL, solo cuando pulsas Subir. Las cuentas quedan en tu llavero de macOS.\n\nSoftware libre bajo la GNU GPL v3. Datos de países de Jim Reisert AD1C (licencia MIT).",
+    "fr": "Vérifie et modifie les journaux radioamateur .adi au format ADIF %s (%s) : problèmes marqués pendant la saisie (rouge erreur, orange avertissement, bleu remarque ; survolez pour lire), Vérifier le journal avec réparations, Corriger les longueurs, coloration syntaxique, Reformater, complétion automatique et le panneau d'enregistrement.\n\nSaisie et outils de journal : Nouveau QSO avec recherche d'indicatif et spots POTA/WWFF ; un Tableau du journal qui se modifie comme un tableur ; Résumé, Suivi des activations et export pour POTA, WWFF et SOTA ; Déjà contacté ; Modification groupée et Décalage horaire ; tri, doublons, fusion, CSV et Cabrillo. Chaque changement s'annule en une fois.\n\nServices en ligne : importez vos QSO et confirmations depuis LoTW, QRZ.com Logbook et eQSL ; complétez depuis QRZ.com, HamQTH ou les données de pays hors ligne ; envoyez vers QRZ.com Logbook, LoTW (TQSL), Club Log et eQSL, uniquement quand vous appuyez sur Envoyer. Les comptes restent dans votre trousseau macOS.\n\nLogiciel libre sous licence GNU GPL v3. Données de pays de Jim Reisert AD1C (licence MIT).",
+    "ja": "ADIF %s (%s) のアマチュア無線ログ (.adi) をチェックし、編集します。入力中に問題に印を付け (赤はエラー、オレンジは警告、青は注記。ポインタを合わせると読めます)、修正付きのログチェック、長さを修正、構文の色分け、整形、自動補完、レコードパネルを備えています。\n\nロギングとログツール: コールサイン検索と POTA/WWFF スポット付きの新規 QSO、表計算のように編集できるログ表、概要、アクティベーション追跡、POTA・WWFF・SOTA 用のエクスポート、交信済み、一括編集と時刻シフト、並べ替え、重複、統合、CSV と Cabrillo。すべての変更は 1 回の取り消しで元に戻せます。\n\nオンラインサービス: LoTW、QRZ.com Logbook、eQSL から QSO と確認を取り込み、QRZ.com、HamQTH、オフラインの国データで補完し、QRZ.com Logbook、LoTW (TQSL)、Club Log、eQSL にアップロードします。送信するのは「アップロード」を押したときだけです。アカウントは macOS のキーチェーンに保管されます。\n\nGNU GPL v3 のフリーソフトウェアです。国データは Jim Reisert AD1C (MIT ライセンス)。",
+    "ko": "ADIF %s(%s) .adi 아마추어 무선 로그를 검사하고 편집합니다. 입력하는 동안 문제를 표시하고(빨강은 오류, 주황은 경고, 파랑은 참고, 포인터를 올리면 내용 표시), 수정 기능이 있는 로그 검사, 길이 수정, 구문 색상, 재정렬, 자동 완성, 레코드 패널을 제공합니다.\n\n로깅과 로그 도구: 호출부호 조회와 POTA/WWFF 스팟이 있는 새 QSO, 스프레드시트처럼 편집하는 로그 표, 요약, 액티베이션 추적, POTA·WWFF·SOTA용 내보내기, 이전 교신, 일괄 편집과 시간 이동, 정렬, 중복 제거, 병합, CSV와 Cabrillo. 모든 변경은 실행 취소 한 번으로 되돌릴 수 있습니다.\n\n온라인 서비스: LoTW, QRZ.com Logbook, eQSL에서 QSO와 확인을 가져오고, QRZ.com, HamQTH 또는 오프라인 국가 데이터로 보강하며, QRZ.com Logbook, LoTW(TQSL), Club Log, eQSL에 업로드합니다. 업로드는 업로드를 누를 때만 보냅니다. 계정은 macOS 키체인에 보관됩니다.\n\nGNU GPL v3에 따른 자유 소프트웨어입니다. 국가 데이터: Jim Reisert AD1C(MIT 라이선스)."
+   },
+   "after": {
+    "de": "Checking...",
+    "es": "Checking...",
+    "fr": "Checking...",
+    "ja": "Checking...",
+    "ko": "Checking..."
+   }
+  },
+  "Country data, LoTW users, award references and service accounts.": {
+   "translations": {
+    "de": "Länderdaten, LoTW-Nutzer, Award-Referenzdaten und Dienstkonten.",
+    "es": "Datos de países, usuarios de LoTW, referencias de diplomas y cuentas de servicios.",
+    "fr": "Données pays, utilisateurs LoTW, références de diplômes et comptes de services.",
+    "ja": "カントリーデータ、LoTW ユーザー、アワード参照データ、サービスアカウント。",
+    "ko": "국가 데이터, LoTW 사용자, 어워드 참조 데이터 및 서비스 계정."
+   },
+   "after": {
+    "de": "{h} h {m} min",
+    "es": "{h} h {m} min",
+    "fr": "{h} h {m} min",
+    "ja": "{h} h {m} min",
+    "ko": "{h} h {m} min"
+   }
+  },
+  "DXCC entity, CQ and ITU zones and continent from a call's prefix, offline, for Enrich from Country Data and New QSO. From Jim Reisert AD1C's country files (country-files.com, MIT licence), updated every few weeks. Update downloads the newest release.": {
+   "translations": {
+    "de": "DXCC-Gebiet, CQ- und ITU-Zone und Kontinent aus dem Präfix eines Rufzeichens, offline, für Ergänzen aus Länderdaten und Neues QSO. Aus den Länderdateien von Jim Reisert AD1C (country-files.com, MIT-Lizenz), alle paar Wochen aktualisiert. Aktualisieren lädt die neueste Ausgabe.",
+    "es": "La entidad DXCC, las zonas CQ e ITU y el continente según el prefijo de un indicativo, sin conexión, para Completar con datos de países y Nuevo QSO. De los archivos de países de Jim Reisert AD1C (country-files.com, licencia MIT), actualizados cada pocas semanas. Actualizar descarga la versión más reciente.",
+    "fr": "L'entité DXCC, les zones CQ et ITU et le continent d'après le préfixe d'un indicatif, hors ligne, pour Compléter depuis les données de pays et Nouveau QSO. D'après les fichiers de pays de Jim Reisert AD1C (country-files.com, licence MIT), mis à jour toutes les quelques semaines. Mettre à jour télécharge la dernière version.",
+    "ja": "コールサインのプリフィックスから DXCC エンティティ、CQ・ITU ゾーン、大陸をオフラインで求め、「国データで補完」と新規 QSO で使います。Jim Reisert AD1C の国ファイル (country-files.com、MIT ライセンス) によるもので、数週間ごとに更新されます。「更新」を押すと最新版をダウンロードします。",
+    "ko": "호출부호의 프리픽스로 DXCC 엔터티, CQ 존과 ITU 존, 대륙을 오프라인으로 알아내며, 국가 데이터로 보강하기와 새 QSO에서 사용합니다. Jim Reisert AD1C의 국가 파일(country-files.com, MIT 라이선스)을 쓰며 몇 주마다 갱신됩니다. 업데이트를 누르면 최신 판을 내려받습니다."
+   },
+   "after": {
+    "de": "DXCC entity {code}",
+    "es": "DXCC entity {code}",
+    "fr": "DXCC entity {code}",
+    "ja": "DXCC entity {code}",
+    "ko": "DXCC entity {code}"
+   }
+  },
+  "Data & Awards": {
+   "translations": {
+    "de": "Daten & Auszeichnungen",
+    "es": "Datos y premios",
+    "fr": "Données et diplômes",
+    "ja": "データとアワード",
+    "ko": "데이터 및 어워드"
+   },
+   "after": {
+    "de": "Country data, LoTW users, award references and service accounts.",
+    "es": "Country data, LoTW users, award references and service accounts.",
+    "fr": "Country data, LoTW users, award references and service accounts.",
+    "ja": "Country data, LoTW users, award references and service accounts.",
+    "ko": "Country data, LoTW users, award references and service accounts."
+   }
+  },
+  "Digital (RTTY, PSK...)": {
+   "translations": {
+    "de": "Digital (RTTY, PSK...)",
+    "es": "Digital (RTTY, PSK...)",
+    "fr": "Numérique (RTTY, PSK...)",
+    "ja": "デジタル (RTTY、PSK など)",
+    "ko": "디지털(RTTY, PSK 등)"
+   },
+   "after": {
+    "de": "Digital",
+    "es": "Digital",
+    "fr": "Digital",
+    "ja": "Digital",
+    "ko": "Digital"
+   }
+  },
+  "Downloaded": {
+   "translations": {
+    "de": "Heruntergeladen",
+    "es": "Descargado",
+    "fr": "Téléchargé",
+    "ja": "ダウンロード済み",
+    "ko": "다운로드됨"
+   },
+   "after": {
+    "de": "Installed",
+    "es": "Installed",
+    "fr": "Installed",
+    "ja": "Installed",
+    "ko": "Installed"
+   }
+  },
+  "Downloaded:": {
+   "translations": {
+    "de": "Geladen:",
+    "es": "Descargado:",
+    "fr": "Téléchargé :",
+    "ja": "ダウンロード済み:",
+    "ko": "내려받음:"
+   },
+   "after": {
+    "de": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "es": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "fr": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "ja": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "ko": "Downloaded {region}: {size}. Zoom in on the Map to see it."
+   }
+  },
+  "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.": {
+   "translations": {
+    "de": "Zeichnet die IOTA-Inselgruppen auf die Karte (Überlagerungen: IOTA) und füllt die Gruppen in Ihrem Log. Die Gruppenliste ist © RSGB and IOTA Ltd, die das Herunterladen nur für den persönlichen, nichtkommerziellen Gebrauch erlauben; deshalb liegt sie ADIF Lint nicht bei: Herunterladen holt sie von iota-world.org (etwa 290 KB) in den Einstellungsordner des Plugins auf diesem Mac. Erneut herunterladen, um sie zu aktualisieren.",
+    "es": "Dibuja los grupos de islas IOTA en el mapa (Capas: IOTA), rellenando los de tu log. La lista de grupos es © RSGB and IOTA Ltd, que permiten descargarla para uso personal y no comercial, así que ADIF Lint no la incluye: Descargar la obtiene de iota-world.org (unos 290 KB) en la carpeta de ajustes del complemento en este Mac. Descárgala otra vez para actualizarla.",
+    "fr": "Dessine les groupes d'îles IOTA sur la carte (Calques : IOTA), en remplissant ceux de votre journal. La liste des groupes est © RSGB and IOTA Ltd, qui en autorisent le téléchargement pour un usage personnel et non commercial ; ADIF Lint ne l'inclut donc pas : Télécharger la récupère sur iota-world.org (environ 290 Ko) dans le dossier de réglages du module sur ce Mac. Téléchargez de nouveau pour la mettre à jour.",
+    "ja": "IOTA の島グループをマップに描き (オーバーレイ: IOTA)、ログにあるグループを塗ります。グループ一覧は © RSGB and IOTA Ltd のもので、個人的・非営利の利用に限りダウンロードが許可されているため、ADIF Lint には含まれていません。「ダウンロード」で iota-world.org からこの Mac のプラグイン設定フォルダに取得します (約 290 KB)。もう一度ダウンロードすると更新されます。",
+    "ko": "IOTA의 섬 그룹을 지도에 그리고(오버레이: IOTA) 로그에 있는 그룹을 채웁니다. 그룹 목록은 © RSGB and IOTA Ltd의 것으로, 개인적이고 비상업적인 용도로만 내려받기를 허용하므로 ADIF Lint에는 들어 있지 않습니다. 다운로드를 누르면 iota-world.org에서 이 Mac의 플러그인 설정 폴더로 받아 옵니다(약 290 KB). 다시 내려받으면 갱신됩니다."
+   },
+   "after": {
+    "de": "Draw day and night for now (updated each minute), or for the time of the QSO you clicked",
+    "es": "Draw day and night for now (updated each minute), or for the time of the QSO you clicked",
+    "fr": "Draw day and night for now (updated each minute), or for the time of the QSO you clicked",
+    "ja": "Draw day and night for now (updated each minute), or for the time of the QSO you clicked",
+    "ko": "Draw day and night for now (updated each minute), or for the time of the QSO you clicked"
+   }
+  },
+  "Draws parks as their outlines on the Map's POTA layer, for one POTA location at a time (US-IL, DE-HE, VK-NSW), downloaded when you press Download: OpenStreetMap's areas tagged with the park's reference (through Overpass), pota-map.info's for Austria, Czechia, Denmark, Germany, Luxembourg and Switzerland, and for US parks USGS's PAD-US, matched by name and by POTA's place for the park (dashed on the map, and said so). A state can take a minute; Overpass is sometimes too busy, and then OpenStreetMap's are left for another try.": {
+   "translations": {
+    "de": "Zeichnet Parks als Umrisse auf der POTA-Ebene der Karte, für jeweils einen POTA-Ort (US-IL, DE-HE, VK-NSW), heruntergeladen, wenn Sie Herunterladen drücken: OpenStreetMap-Flächen mit der Referenz des Parks (über Overpass), die von pota-map.info für Dänemark, Deutschland, Luxemburg, Österreich, die Schweiz und Tschechien, und für US-Parks PAD-US der USGS, zugeordnet über den Namen und POTAs Ort des Parks (auf der Karte gestrichelt, und so angegeben). Ein Bundesstaat kann eine Minute dauern; Overpass ist manchmal zu ausgelastet, dann bleiben die OpenStreetMap-Umrisse für einen späteren Versuch.",
+    "es": "Dibuja los parques por sus contornos en la capa POTA del mapa, una ubicación POTA cada vez (US-IL, DE-HE, VK-NSW), descargados al pulsar Descargar: las áreas de OpenStreetMap con la referencia del parque (a través de Overpass), las de pota-map.info para Alemania, Austria, Chequia, Dinamarca, Luxemburgo y Suiza, y para los parques de EE. UU. PAD-US del USGS, emparejado por el nombre y por el lugar del parque en POTA (con trazos en el mapa, y así se indica). Un estado puede tardar un minuto; a veces Overpass está demasiado ocupado, y los contornos de OpenStreetMap quedan para otro intento.",
+    "fr": "Dessine les parcs par leurs contours sur la couche POTA de la carte, un emplacement POTA à la fois (US-IL, DE-HE, VK-NSW), téléchargés quand vous cliquez Télécharger : les zones OpenStreetMap portant la référence du parc (via Overpass), celles de pota-map.info pour l'Allemagne, l'Autriche, le Danemark, le Luxembourg, la Suisse et la Tchéquie, et pour les parcs américains PAD-US de l'USGS, rapproché par le nom et par l'emplacement du parc chez POTA (en pointillés sur la carte, et indiqué). Un État peut prendre une minute ; Overpass est parfois trop occupé, et les contours OpenStreetMap restent alors pour un autre essai.",
+    "ja": "マップの POTA レイヤーに公園を輪郭で描きます。POTA の地域 1 つずつ (US-IL、DE-HE、VK-NSW)、「ダウンロード」を押したときに取得: 公園のリファレンスがタグ付けされた OpenStreetMap の範囲 (Overpass 経由)、オーストリア、チェコ、デンマーク、ドイツ、ルクセンブルク、スイスは pota-map.info、米国の公園は USGS の PAD-US を名前と POTA の公園の位置で照合 (マップでは破線、その旨を表示)。1 州に 1 分ほどかかることがあります。Overpass が混雑しているときは、OpenStreetMap の輪郭は後でもう一度取得してください。",
+    "ko": "지도의 POTA 레이어에 공원을 윤곽으로 그립니다. POTA 위치 하나씩(US-IL, DE-HE, VK-NSW) 다운로드를 누를 때 받습니다: 공원 레퍼런스가 태그된 OpenStreetMap 영역(Overpass를 통해), 오스트리아, 체코, 덴마크, 독일, 룩셈부르크, 스위스는 pota-map.info, 미국 공원은 USGS의 PAD-US를 이름과 POTA의 공원 위치로 맞춰서(지도에는 점선으로 표시되고 그렇다고 알려 줍니다). 주 하나에 1분쯤 걸릴 수 있습니다. Overpass가 너무 바쁠 때는 OpenStreetMap 윤곽을 다음에 다시 받으세요."
+   },
+   "after": {
+    "de": "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.",
+    "es": "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.",
+    "fr": "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.",
+    "ja": "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.",
+    "ko": "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it."
+   }
+  },
+  "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.": {
+   "translations": {
+    "de": "Jedes Konto meldet ADIF Lint bei einem Online-Dienst an. Die Suche verwendet das als Standard markierte Konto.",
+    "es": "Cada cuenta inicia sesión de ADIF Lint en un servicio en línea. La búsqueda usa la cuenta marcada como predeterminada.",
+    "fr": "Chaque compte connecte ADIF Lint à un service en ligne. La recherche utilise le compte marqué comme par défaut.",
+    "ja": "各アカウントは、ADIF Lint をオンラインサービスにサインインさせます。検索では既定に設定されたアカウントを使用します。",
+    "ko": "각 계정은 ADIF Lint가 온라인 서비스에 로그인하는 데 사용합니다. 조회는 기본으로 표시된 계정을 사용합니다."
+   },
+   "after": {
+    "de": "Configured Accounts",
+    "es": "Configured Accounts",
+    "fr": "Configured Accounts",
+    "ja": "Configured Accounts",
+    "ko": "Configured Accounts"
+   }
+  },
+  "Expand an account to change its credentials. Switch an account off to keep its credentials without using it. Drag its handle, or use its menu, to set the order.": {
+   "translations": {
+    "de": "Öffnen Sie ein Konto, um seine Zugangsdaten zu ändern. Schalten Sie ein Konto aus, um seine Zugangsdaten zu behalten, ohne es zu nutzen. Ziehen Sie den Griff oder nutzen Sie sein Menü, um die Reihenfolge festzulegen.",
+    "es": "Despliegue una cuenta para cambiar sus credenciales. Desactive una cuenta para conservar sus credenciales sin usarla. Arrastre su asa, o use su menú, para ordenar las cuentas.",
+    "fr": "Développez un compte pour modifier ses identifiants. Désactivez un compte pour conserver ses identifiants sans l'utiliser. Faites glisser sa poignée, ou utilisez son menu, pour définir l'ordre.",
+    "ja": "アカウントを展開すると認証情報を変更できます。アカウントをオフにすると、認証情報は残したまま使用されません。ハンドルをドラッグするか、メニューを使って順序を設定します。",
+    "ko": "계정을 펼쳐 인증 정보를 바꿀 수 있습니다. 계정을 끄면 인증 정보는 남기고 사용하지 않습니다. 손잡이를 끌거나 메뉴를 사용해 순서를 정하세요."
+   },
+   "after": {
+    "de": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
+    "es": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
+    "fr": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
+    "ja": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
+    "ko": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default."
+   }
+  },
+  "Field Day: answer with your exchange": {
+   "translations": {
+    "de": "Field Day: mit Ihrem Austausch antworten",
+    "es": "Field Day: responder con su intercambio",
+    "fr": "Field Day : répondre avec votre échange",
+    "ja": "Field Day: 自局のナンバーで応答",
+    "ko": "Field Day: 내 교환 정보로 응답"
+   },
+   "after": {
+    "de": "Field",
+    "es": "Field",
+    "fr": "Field",
+    "ja": "Field",
+    "ko": "Field"
+   }
+  },
+  "Field Day: call CQ": {
+   "translations": {
+    "de": "Field Day: CQ rufen",
+    "es": "Field Day: llamar CQ",
+    "fr": "Field Day : appeler CQ",
+    "ja": "Field Day: CQ を出す",
+    "ko": "Field Day: CQ 호출"
+   },
+   "after": {
+    "de": "Field Day: answer with your exchange",
+    "es": "Field Day: answer with your exchange",
+    "fr": "Field Day: answer with your exchange",
+    "ja": "Field Day: answer with your exchange",
+    "ko": "Field Day: answer with your exchange"
+   }
+  },
+  "Field Day: received, RR73": {
+   "translations": {
+    "de": "Field Day: erhalten, RR73",
+    "es": "Field Day: recibido, RR73",
+    "fr": "Field Day : reçu, RR73",
+    "ja": "Field Day: 受信、RR73",
+    "ko": "Field Day: 수신, RR73"
+   },
+   "after": {
+    "de": "Field Day: call CQ",
+    "es": "Field Day: call CQ",
+    "fr": "Field Day: call CQ",
+    "ja": "Field Day: call CQ",
+    "ko": "Field Day: call CQ"
+   }
+  },
+  "Field Day: theirs received, and yours": {
+   "translations": {
+    "de": "Field Day: deren erhalten, und Ihrer",
+    "es": "Field Day: el suyo recibido, y el de usted",
+    "fr": "Field Day : le leur reçu, et le vôtre",
+    "ja": "Field Day: 相手のナンバー受信と自局のナンバー",
+    "ko": "Field Day: 상대 정보 수신, 그리고 내 정보"
+   },
+   "after": {
+    "de": "Field Day: received, RR73",
+    "es": "Field Day: received, RR73",
+    "fr": "Field Day: received, RR73",
+    "ja": "Field Day: received, RR73",
+    "ko": "Field Day: received, RR73"
+   }
+  },
+  "Geographic data and map detail downloads.": {
+   "translations": {
+    "de": "Geografische Daten und Downloads für Kartendetails.",
+    "es": "Datos geográficos y descargas de detalles del mapa.",
+    "fr": "Données géographiques et téléchargements des détails de carte.",
+    "ja": "地理データと地図詳細のダウンロード。",
+    "ko": "지리 데이터 및 지도 상세 정보 다운로드."
+   },
+   "after": {
+    "de": "Data & Awards",
+    "es": "Data & Awards",
+    "fr": "Data & Awards",
+    "ja": "Data & Awards",
+    "ko": "Data & Awards"
+   }
+  },
+  "Marks the stations that upload to LoTW, with their last upload, in New QSO's lookup line and the Spots window. It uses ARRL's list of LoTW users (lotw.arrl.org, about 6 MB, updated weekly), downloaded when you press Update and again when a week old.": {
+   "translations": {
+    "de": "Kennzeichnet die Stationen, die zu LoTW hochladen, mit ihrem letzten Upload, in der Suchzeile von Neues QSO und im Fenster Spots. Verwendet ARRLs Liste der LoTW-Nutzer (lotw.arrl.org, etwa 6 MB, wöchentlich aktualisiert), geladen, wenn Sie auf Aktualisieren drücken, und erneut, wenn sie eine Woche alt ist.",
+    "es": "Marca las estaciones que suben a LoTW, con su última subida, en la línea de búsqueda de Nuevo QSO y en la ventana Spots. Usa la lista de usuarios de LoTW de la ARRL (lotw.arrl.org, unos 6 MB, actualizada cada semana), descargada al pulsar Actualizar y otra vez cuando tiene una semana.",
+    "fr": "Signale les stations qui envoient à LoTW, avec leur dernier envoi, dans la ligne de recherche de Nouveau QSO et la fenêtre Spots. Utilise la liste des utilisateurs LoTW de l'ARRL (lotw.arrl.org, environ 6 Mo, mise à jour chaque semaine), téléchargée quand vous appuyez sur Mettre à jour, puis de nouveau au bout d'une semaine.",
+    "ja": "LoTW にアップロードしている局を、最後のアップロードとともに新規 QSO の検索行とスポットウインドウに表示します。ARRL の LoTW ユーザー一覧 (lotw.arrl.org、約 6 MB、毎週更新) を使い、「更新」を押したときと、1 週間たったときにダウンロードします。",
+    "ko": "LoTW에 업로드하는 국을 마지막 업로드 날짜와 함께 새 QSO의 조회 줄과 스팟 창에 표시합니다. ARRL의 LoTW 사용자 목록(lotw.arrl.org, 약 6 MB, 매주 갱신)을 쓰며, 업데이트를 누를 때와 일주일이 지났을 때 다시 내려받습니다."
+   },
+   "after": {
+    "de": "Markers and calls",
+    "es": "Markers and calls",
+    "fr": "Markers and calls",
+    "ja": "Markers and calls",
+    "ko": "Markers and calls"
+   }
+  },
+  "Not set.": {
+   "translations": {
+    "de": "Nicht festgelegt.",
+    "es": "Sin definir.",
+    "fr": "Non défini.",
+    "ja": "未設定。",
+    "ko": "설정 안 됨."
+   },
+   "after": {
+    "de": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).",
+    "es": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).",
+    "fr": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).",
+    "ja": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).",
+    "ko": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules)."
+   }
+  },
+  "Off##summary": {
+   "translations": {
+    "de": "Aus",
+    "es": "Desactivado",
+    "fr": "Désactivé",
+    "ja": "オフ",
+    "ko": "끔"
+   },
+   "after": {
+    "de": "Off##legend",
+    "es": "Off##legend",
+    "fr": "Off##legend",
+    "ja": "Off##legend",
+    "ko": "Off##legend"
+   }
+  },
+  "On##summary": {
+   "translations": {
+    "de": "An",
+    "es": "Activado",
+    "fr": "Activé",
+    "ja": "オン",
+    "ko": "켬"
+   },
+   "after": {
+    "de": "On your watch list ({what})",
+    "es": "On your watch list ({what})",
+    "fr": "On your watch list ({what})",
+    "ja": "On your watch list ({what})",
+    "ko": "On your watch list ({what})"
+   }
+  },
+  "Online-service accounts, saved in your macOS Keychain.": {
+   "translations": {
+    "de": "Online-Dienstkonten, gespeichert im macOS-Schlüsselbund.",
+    "es": "Cuentas de servicios en línea, guardadas en el llavero de macOS.",
+    "fr": "Comptes des services en ligne, enregistrés dans le trousseau macOS.",
+    "ja": "オンラインサービスのアカウント。macOSのキーチェーンに保存されます。",
+    "ko": "온라인 서비스 계정, macOS 키체인에 저장됩니다."
+   },
+   "after": {
+    "de": "Downloaded",
+    "es": "Downloaded",
+    "fr": "Downloaded",
+    "ja": "Downloaded",
+    "ko": "Downloaded"
+   }
+  },
+  "Places POTA parks on the Map's POTA layer: with Show, a badge (a tree in a circle) at each park you've hunted or activated, at the park itself; with Overlay, a smaller badge or a dot at each park you haven't worked; and the Map's Parks in View lists them. Download fetches POTA's list of parks (pota.app, about 9.5 MB: every park's name and place) into the plugin's settings folder on this Mac; download again for new parks. ADIF Lint isn't affiliated with Parks on the Air.": {
+   "translations": {
+    "de": "Setzt POTA-Parks auf die POTA-Ebene der Karte: mit Anzeigen ein Abzeichen (ein Baum im Kreis) an jedem gejagten oder aktivierten Park, am Park selbst; mit Überlagerung ein kleineres Abzeichen oder einen Punkt an jedem nicht gearbeiteten Park; und Parks im Ausschnitt der Karte listet sie auf. Herunterladen holt POTAs Parkliste (pota.app, etwa 9,5 MB: Name und Ort jedes Parks) in den Einstellungsordner des Plugins auf diesem Mac; erneut laden für neue Parks. ADIF Lint ist nicht mit Parks on the Air verbunden.",
+    "es": "Sitúa los parques POTA en la capa POTA del mapa: con Mostrar, una insignia (un árbol en un círculo) en cada parque cazado o activado, en el propio parque; con Capa, una insignia más pequeña o un punto en cada parque no trabajado; y Parques a la vista del mapa los enumera. Descargar obtiene la lista de parques de POTA (pota.app, unos 9,5 MB: el nombre y el lugar de cada parque) en la carpeta de ajustes del complemento en este Mac; descárgala otra vez para los parques nuevos. ADIF Lint no está afiliado a Parks on the Air.",
+    "fr": "Place les parcs POTA sur le calque POTA de la carte : avec Afficher, un badge (un arbre dans un cercle) à chaque parc chassé ou activé, sur le parc lui-même ; avec Calque, un badge plus petit ou un point à chaque parc non contacté ; et les Parcs dans la vue de la carte les listent. Télécharger récupère la liste des parcs POTA (pota.app, environ 9,5 Mo : le nom et le lieu de chaque parc) dans le dossier de réglages du module sur ce Mac ; téléchargez de nouveau pour les nouveaux parcs. ADIF Lint n'est pas affilié à Parks on the Air.",
+    "ja": "マップの POTA レイヤーに POTA の公園を配置します。「表示」では、ハントまたはアクティベーションした公園ごとにその公園の位置にバッジ (円の中の木) を、「オーバーレイ」では、交信していない公園ごとに小さなバッジか点を描き、マップの「表示中の公園」に一覧表示します。「ダウンロード」で POTA の公園一覧 (pota.app、約 9.5 MB: すべての公園の名前と場所) をこの Mac のプラグイン設定フォルダに取得します。新しい公園を加えるにはもう一度ダウンロードしてください。ADIF Lint は Parks on the Air とは無関係です。",
+    "ko": "지도의 POTA 레이어에 POTA 공원을 표시합니다. 표시를 켜면 헌트하거나 액티베이션한 공원마다 그 공원 위치에 배지(원 안의 나무)를, 오버레이를 켜면 교신하지 않은 공원마다 작은 배지나 점을 그리고, 지도의 보이는 공원 목록에 나열합니다. 다운로드를 누르면 POTA의 공원 목록(pota.app, 약 9.5 MB: 모든 공원의 이름과 위치)을 이 Mac의 플러그인 설정 폴더로 받아 옵니다. 새 공원을 받으려면 다시 내려받으세요. ADIF Lint는 Parks on the Air와 관련이 없습니다."
+   },
+   "after": {
+    "de": "Places",
+    "es": "Places",
+    "fr": "Places",
+    "ja": "Places",
+    "ko": "Places"
+   }
+  },
+  "Received: RR73": {
+   "translations": {
+    "de": "Erhalten: RR73",
+    "es": "Recibido: RR73",
+    "fr": "Reçu : RR73",
+    "ja": "受信: RR73",
+    "ko": "수신: RR73"
+   },
+   "after": {
+    "de": "QTH:",
+    "es": "QTH:",
+    "fr": "QTH:",
+    "ja": "QTH:",
+    "ko": "QTH:"
+   }
+  },
+  "Removed from your Keychain.": {
+   "translations": {
+    "de": "Aus dem Schlüsselbund entfernt.",
+    "es": "Eliminado de tu llavero.",
+    "fr": "Supprimé de votre trousseau.",
+    "ja": "キーチェーンから削除しました。",
+    "ko": "키체인에서 삭제했습니다."
+   },
+   "after": {
+    "de": "Remove “{name}”",
+    "es": "Remove “{name}”",
+    "fr": "Remove “{name}”",
+    "ja": "Remove “{name}”",
+    "ko": "Remove “{name}”"
+   }
+  },
+  "Report": {
+   "translations": {
+    "de": "Rapport",
+    "es": "Reporte",
+    "fr": "Report",
+    "ja": "レポート",
+    "ko": "리포트"
+   },
+   "after": {
+    "de": "Removed {n} script.|Removed {n} scripts.",
+    "es": "Removed {n} script.|Removed {n} scripts.",
+    "fr": "Removed {n} script.|Removed {n} scripts.",
+    "ja": "Removed {n} script.|Removed {n} scripts.",
+    "ko": "Removed {n} script.|Removed {n} scripts."
+   }
+  },
+  "Report received, and yours": {
+   "translations": {
+    "de": "Rapport erhalten, und Ihrer",
+    "es": "Reporte recibido, y el suyo",
+    "fr": "Report reçu, et le vôtre",
+    "ja": "レポート受信と自局のレポート",
+    "ko": "리포트 수신, 그리고 내 리포트"
+   },
+   "after": {
+    "de": "Report and state",
+    "es": "Report and state",
+    "fr": "Report and state",
+    "ja": "Report and state",
+    "ko": "Report and state"
+   }
+  },
+  "Saved in your Keychain (type to replace)": {
+   "translations": {
+    "de": "Im Schlüsselbund gesichert (tippen zum Ersetzen)",
+    "es": "Guardado en tu llavero (escribe para reemplazarlo)",
+    "fr": "Enregistré dans votre trousseau (tapez pour remplacer)",
+    "ja": "キーチェーンに保存済み (入力すると置き換え)",
+    "ko": "키체인에 저장됨(입력하면 바꿈)"
+   },
+   "after": {
+    "de": "Saved ",
+    "es": "Saved ",
+    "fr": "Saved ",
+    "ja": "Saved ",
+    "ko": "Saved "
+   }
+  },
+  "Saved in your Keychain.": {
+   "translations": {
+    "de": "Im Schlüsselbund gesichert.",
+    "es": "Guardado en tu llavero.",
+    "fr": "Enregistré dans votre trousseau.",
+    "ja": "キーチェーンに保存しました。",
+    "ko": "키체인에 저장했습니다."
+   },
+   "after": {
+    "de": "Saved in your Keychain (type to replace)",
+    "es": "Saved in your Keychain (type to replace)",
+    "fr": "Saved in your Keychain (type to replace)",
+    "ja": "Saved in your Keychain (type to replace)",
+    "ko": "Saved in your Keychain (type to replace)"
+   }
+  },
+  "Service Accounts": {
+   "translations": {
+    "de": "Dienstkonten",
+    "es": "Cuentas de servicios",
+    "fr": "Comptes de services",
+    "ja": "サービスアカウント",
+    "ko": "서비스 계정"
+   },
+   "after": {
+    "de": "Accounts for the online services ADIF Lint looks up and uploads to.",
+    "es": "Accounts for the online services ADIF Lint looks up and uploads to.",
+    "fr": "Accounts for the online services ADIF Lint looks up and uploads to.",
+    "ja": "Accounts for the online services ADIF Lint looks up and uploads to.",
+    "ko": "Accounts for the online services ADIF Lint looks up and uploads to."
+   }
+  },
+  "Show LoTW users": {
+   "translations": {
+    "de": "LoTW-Nutzer zeigen",
+    "es": "Mostrar usuarios de LoTW",
+    "fr": "Afficher les utilisateurs LoTW",
+    "ja": "LoTW ユーザーを表示",
+    "ko": "LoTW 사용자 표시"
+   },
+   "after": {
+    "de": "Show All",
+    "es": "Show All",
+    "fr": "Show All",
+    "ja": "Show All",
+    "ko": "Show All"
+   }
+  },
+  "Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose. They are OpenStreetMap's (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), cut from Protomaps' newest daily build (protomaps.com) and kept on this Mac; the Map draws only from what is kept here. Check Size reads the build's index for the region and says what it would take (a city is about 10 MB with streets and buildings, a state hundreds); Download fetches it.": {
+   "translations": {
+    "de": "Straßen, Gebäude, Landnutzung, Gewässer und Ortsnamen auf der Karte beim Hineinzoomen, für die Regionen, die Sie wählen. Sie stammen von OpenStreetMap (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), aus dem neuesten täglichen Build von Protomaps (protomaps.com) geschnitten und auf diesem Mac aufbewahrt; die Karte zeichnet nur aus dem, was hier liegt. Größe prüfen liest den Index des Builds für die Region und sagt, was es bräuchte (eine Stadt etwa 10 MB mit Straßen und Gebäuden, ein Bundesstaat Hunderte); Herunterladen holt es.",
+    "es": "Calles, edificios, usos del suelo, agua y nombres de lugares en el mapa al acercar, para las regiones que elijas. Son de OpenStreetMap (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), recortados de la compilación diaria más reciente de Protomaps (protomaps.com) y guardados en este Mac; el mapa solo dibuja con lo que se guarda aquí. Comprobar tamaño lee el índice de la compilación para la región y dice lo que ocuparía (una ciudad unos 10 MB con calles y edificios, un estado cientos); Descargar lo obtiene.",
+    "fr": "Rues, bâtiments, occupation du sol, eau et noms de lieux sur la carte quand vous zoomez, pour les régions choisies. Ce sont les données d'OpenStreetMap (© OpenStreetMap contributors, ODbL : openstreetmap.org/copyright), découpées dans la dernière version quotidienne de Protomaps (protomaps.com) et conservées sur ce Mac ; la carte ne dessine qu'à partir de ce qui est conservé ici. Vérifier la taille lit l'index de la version pour la région et indique ce qu'il faudrait (une ville fait environ 10 Mo avec rues et bâtiments, un État des centaines) ; Télécharger la récupère.",
+    "ja": "選んだ地域を拡大すると、マップに街路、建物、土地利用、水域、地名を表示します。データは OpenStreetMap のもので (© OpenStreetMap contributors、ODbL: openstreetmap.org/copyright)、Protomaps の最新の日次ビルド (protomaps.com) から切り出してこの Mac に保管し、マップはここに保管したものだけで描きます。「サイズを確認」でその地域のビルドの索引を読み、必要な容量を示します (都市なら街路と建物込みで約 10 MB、州なら数百 MB)。「ダウンロード」で取得します。",
+    "ko": "선택한 지역을 확대하면 지도에 거리, 건물, 토지 이용, 물, 지명을 표시합니다. 데이터는 OpenStreetMap의 것으로(© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), Protomaps의 최신 일일 빌드(protomaps.com)에서 잘라내 이 Mac에 보관하며, 지도는 여기에 보관된 것만으로 그립니다. 크기 확인은 그 지역에 대한 빌드의 색인을 읽고 필요한 크기를 알려 줍니다(도시 하나는 거리와 건물을 포함해 약 10 MB, 주 하나는 수백 MB). 다운로드를 누르면 받아 옵니다."
+   },
+   "after": {
+    "de": "Streets and buildings (zoom 15)",
+    "es": "Streets and buildings (zoom 15)",
+    "fr": "Streets and buildings (zoom 15)",
+    "ja": "Streets and buildings (zoom 15)",
+    "ko": "Streets and buildings (zoom 15)"
+   }
+  },
+  "Thanks, in free text (13 characters at most)": {
+   "translations": {
+    "de": "Danke, als freier Text (höchstens 13 Zeichen)",
+    "es": "Gracias, en texto libre (13 caracteres como máximo)",
+    "fr": "Merci, en texte libre (13 caractères au plus)",
+    "ja": "フリーテキストでお礼 (13 文字まで)",
+    "ko": "자유 텍스트로 감사(최대 13자)"
+   },
+   "after": {
+    "de": "Thanks, and your call",
+    "es": "Thanks, and your call",
+    "fr": "Thanks, and your call",
+    "ja": "Thanks, and your call",
+    "ko": "Thanks, and your call"
+   }
+  },
+  "WSJT-X (FT8, FT4...)": {
+   "translations": {
+    "de": "WSJT-X (FT8, FT4...)",
+    "es": "WSJT-X (FT8, FT4...)",
+    "fr": "WSJT-X (FT8, FT4...)",
+    "ja": "WSJT-X (FT8、FT4 など)",
+    "ko": "WSJT-X(FT8, FT4 등)"
+   },
+   "after": {
+    "de": "Violet",
+    "es": "Violet",
+    "fr": "Violet",
+    "ja": "Violet",
+    "ko": "Violet"
+   }
+  },
+  "{have} of {n} park has an outline ({from}).": {
+   "translations": {
+    "de": "{have} von {n} Park hat einen Umriss ({from}).",
+    "es": "{have} de {n} parque tiene contorno ({from}).",
+    "fr": "{have} parc sur {n} a un contour ({from}).",
+    "ja": "{n} 件の公園のうち {have} 件に輪郭があります ({from})。",
+    "ko": "공원 {n}개 중 {have}개에 윤곽이 있습니다 ({from})."
+   },
+   "after": {
+    "de": "{level}: {name}",
+    "es": "{level}: {name}",
+    "fr": "{level}: {name}",
+    "ja": "{level}: {name}",
+    "ko": "{level}: {name}"
+   }
+  },
+  "{have} of {n} parks have an outline ({from}).": {
+   "translations": {
+    "de": "{have} von {n} Parks haben einen Umriss ({from}).",
+    "es": "{have} de {n} parques tienen contorno ({from}).",
+    "fr": "{have} parcs sur {n} ont un contour ({from}).",
+    "ja": "{n} 件の公園のうち {have} 件に輪郭があります ({from})。",
+    "ko": "공원 {n}개 중 {have}개에 윤곽이 있습니다 ({from})."
+   },
+   "after": {
+    "de": "{have} of {n} park has an outline ({from}).",
+    "es": "{have} of {n} park has an outline ({from}).",
+    "fr": "{have} of {n} park has an outline ({from}).",
+    "ja": "{have} of {n} park has an outline ({from}).",
+    "ko": "{have} of {n} park has an outline ({from})."
+   }
+  },
+  "{n} calls, downloaded {date} (off).": {
+   "translations": {
+    "de": "{n} Rufzeichen, geladen am {date} (aus).",
+    "es": "{n} indicativos, descargados el {date} (desactivado).",
+    "fr": "{n} indicatifs, téléchargés le {date} (désactivé).",
+    "ja": "コールサイン {n} 件、{date} にダウンロード (オフ)。",
+    "ko": "호출부호 {n}개, {date}에 내려받음(꺼짐)."
+   },
+   "after": {
+    "de": "{n} byte|{n} bytes",
+    "es": "{n} byte|{n} bytes",
+    "fr": "{n} byte|{n} bytes",
+    "ja": "{n} byte|{n} bytes",
+    "ko": "{n} byte|{n} bytes"
+   }
+  }
+ }
+}
