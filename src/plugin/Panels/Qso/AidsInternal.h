@@ -6,6 +6,7 @@
 
 #import "Panels/Qso/AidsPanel.h"
 #import "Panels/Qso/QsoInternal.h"
+#import "UI/Theme.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_aids.h"
 #include "adif_scripts.h"
@@ -40,6 +41,7 @@ struct AidsState {
     std::vector<aids::Suggestion> shown;
     size_t facts = 0;                      // the rows before the suggestions
     std::vector<std::string> scriptIds;    // by row: a script's id ("" for the other rows), for its Dismiss
+    std::vector<std::string> scriptTexts;  // by row: a script's text as the row shows it (written out), for its Copy
     // The earlier QSOs with the call in this log: how many, the last, their notes, the newest few.
     std::string earlierFor;
     uint64_t earlierEdit = 0;
@@ -64,6 +66,7 @@ extern const std::vector<const char *> kAidsSizes, kAidsLayouts, kAidsFonts, kAi
 extern const std::vector<const char *> kAidsHistory;
 size_t aidsHistoryCount(adif::styles::OperatingStyle s);
 NSColor *aidsTint(adif::styles::OperatingStyle s);
+theme::StatusDisplayColours aidsDisplayColours(adif::styles::OperatingStyle s);
 void aidsEarlier(NppHandle h, const std::string &call);
 void aidsSync(NppHandle h);
 std::string aidsNoteField();

@@ -5,6 +5,7 @@
 
 #import "Services/AidScripts.h"
 #import "UI/AidsView.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "UI/Night.h"
@@ -115,6 +116,7 @@ static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMen
     v.layoutStyle = aidsChoice("aidsLayout", kAidsLayouts, 0);
     v.fontFamily = aidsChoice("aidsFont", kAidsFonts, 0);
     v.tint = style ? aidsTint(*style) : nil;
+    if (style) v.displayColours = aidsDisplayColours(*style);
     [v setTitle:title rows:rows menu:menu hidden:hidden];
     gAidsPanel.page.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
     gAidsPanel.page.enclosingScrollView.menu = menu;
@@ -241,7 +243,7 @@ void updateAids(bool pause, bool logged) {
     aids::Level level = aids::parseLevel(adifhost::setting(aidsKey("Level", *style)));
     aids::Timing timing = aids::parseTiming(adifhost::setting(aidsKey("Timing", *style)));
     std::vector<ADIFAidRow> rows;
-    std::vector<std::string> scriptIds;
+    std::vector<std::string> scriptIds, scriptTexts;
     try {
         NppHandle h = adifhost::scintilla();
         std::string call = qsoValue("CALL");
@@ -376,6 +378,8 @@ void updateAids(bool pause, bool logged) {
                         }
                         scriptIds.resize(rows.size() + 1);
                         scriptIds[rows.size()] = s->id;
+                        scriptTexts.resize(rows.size() + 1);
+                        scriptTexts[rows.size()] = r.text;
                         rows.push_back(r);
                     }
                 }
@@ -418,7 +422,9 @@ void updateAids(bool pause, bool logged) {
     } catch (...) {
     }
     scriptIds.resize(rows.size());
+    scriptTexts.resize(rows.size());
     gAids.scriptIds = scriptIds;
+    gAids.scriptTexts = scriptTexts;
     NSString *title = level == aids::Level::Off ? TF(@"Operating Aids ({style}): off", @{@"style" : styleName})
                                                 : TF(@"Operating Aids ({style})", @{@"style" : styleName});
     showAids(title, rows, aidsMenu(*style), NO, style);
@@ -440,7 +446,15 @@ void aidPressed(NSString *action, NSInteger row) {
         opportunities::nextOpportunity(1);
         return updateAids(false, false);
     }
-    if ([action isEqualToString:@"dismiss"] && row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty())
+    const bool script = row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty();
+    if ([action isEqualToString:@"copy"]) {  // a script as the row shows it ({VARIABLE}s with no value as they stand), as plain text
+        if (!script) return;
+        NSPasteboard *pb = clipboard::pasteboard();
+        [pb clearContents];
+        [pb setString:ADIFString(gAids.scriptTexts[(size_t)row]) forType:NSPasteboardTypeString];
+        return;  // the aids have no status line to say so: the clipboard is all that changes
+    }
+    if ([action isEqualToString:@"dismiss"] && script)
         return aidscripts::setShown(gAids.scriptIds[(size_t)row], false);  // a script: not shown (the menu's Scripts ticks it again)
     if (!style || row < (NSInteger)gAids.facts || (size_t)row - gAids.facts >= gAids.shown.size()) return;
     const aids::Prompt &p = *gAids.shown[(size_t)row - gAids.facts].prompt;
@@ -573,11 +587,11 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     for (int i = 0; i < 3; ++i) choice(size, T(kSizes[i]), sizeNow == i, setting("aidsTextSize", kAidsSizes[(size_t)i]));
     NSMenu *look = submenu(menu, T(@"Prompt Style"));
     heading(look, T(@"Layout"));
-    static NSString *const kLayouts[] = {N(@"List"), N(@"Cards"), N(@"Minimal")};
+    static NSString *const kLayouts[] = {N(@"List"), N(@"Cards"), N(@"Status Display")};
     int layoutNow = aidsChoice("aidsLayout", kAidsLayouts, 0);
     static NSString *const kLayoutTips[] = {N(@"Each line with its symbol, the groups under their headings"),
-                                            N(@"Message bubbles: what the aids tell you on the left, your scripts on the right"),
-                                            N(@"Only the prompts: the scripts' words, the suggestions and warnings, without headings, symbols or facts")};
+                                            N(@"Each line on a card of its own, tinted in the colour, the groups under their headings"),
+                                            N(@"A dark block lit in the colour, as the Clocks are, the same in light and dark")};
     for (int i = 0; i < 3; ++i) {
         NSMenuItem *l = choice(look, T(kLayouts[i]), layoutNow == i, setting("aidsLayout", kAidsLayouts[(size_t)i]));
         l.indentationLevel = 1;

@@ -193,8 +193,9 @@ See [Station profiles and activations](#station-profiles-and-activations).
 2. Type the call: the aids show your QSOs with it before and what you noted, the scripts for
    the mode (the report, name and QTH, your station, the weather, the close), written out
    with your station's facts, then a couple of suggestions for the conversation.
-3. **Copy** puts a script on the clipboard for your keyer or digital-mode program. **Note**
-   starts a note on a topic, **Skip** brings the next one, **Dismiss** stops it.
+3. **Copy** puts a script on the clipboard for your keyer or digital-mode program; a script's
+   **Dismiss** hides it until the menu's **Scripts** ticks it again. On a suggestion, **Note**
+   starts a note on its topic, **Skip** brings the next one, and **Dismiss** stops it.
 4. Control-click the aids for their menu: which scripts show, **Station Facts…** (your name,
    QTH, weather and the rest), how many suggestions, the text size and the look.
 
@@ -542,7 +543,7 @@ A **{VARIABLE}** that has no value yet stays in the text, in orange, and the too
 **Copy** puts the script, as written out, on the clipboard, to paste into a keyer or a
 digital-mode program.
 
-![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH](images/operating-aids-scripts.png)
+![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH, each with Copy and Dismiss](images/operating-aids-scripts.png)
  The menu's **Scripts** ticks which show for the style and mode, chooses
 the mode (**From New QSO's Mode** or one of the four), and opens **Edit Scripts…** and
 **Station Facts…**.
@@ -619,16 +620,21 @@ Menu) for, in each style:
   them up.
 - **Scripts** and **Previous QSOs**, as above.
 - **Text Size**: small, medium or large.
-- **Prompt Style**: the **layout** (a **List**; **Cards**, a card for each line; or a **Status
-  Display**, a dark block lit in the colour, as the Clocks are), the **font** (System, Rounded,
-  Monospaced or Serif) and the **colour** of the symbols, headings and scripts' names (Plain;
-  **The Operating Style's**: Social purple, Chasing orange, Contest red, Portable green; the
-  Accent Colour; or the status displays' green, amber or blue).
+- **Prompt Style**: the **layout** (a **List**; **Cards**, a card for each line, tinted in the
+  colour, with the groups' headings between them; or a **Status Display**, a dark block lit in the
+  colour, as the Clocks are, the same in light and dark), the **font** (System, Rounded, Monospaced
+  or Serif) and the **colour** (Plain; **The Operating Style's**: Social purple, Chasing orange,
+  Contest red, Portable green; the Accent Colour; or the status displays' green, amber or blue). In
+  a List or Cards it colours the symbols, headings and scripts' names. In a Status Display it lights
+  the lines and symbols, and the title, headings, scripts' names and suggestions take its dimmer
+  shade, as a clock's name does; Plain is the clocks' white. Night Mode turns it red, as it does
+  the clocks.
 - In Portable, **Night Mode** and **Offline Mode** too.
 
 The panel can be beside the Map or a frame or tab in the Operating Console; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
-suggestion as "Suggestion: …", so it isn't mistaken for a fact.
+suggestion as "Suggestion: …", so it isn't mistaken for a fact, and names the script each
+**Copy** copies ("Copy: Answer a CQ").
 
 ### Contests and Field Day
 

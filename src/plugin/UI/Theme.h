@@ -35,6 +35,25 @@ NSColor *severity(int s);
 NSString *interestSymbol(int kind);
 NSColor *markColour(NSString *symbol);
 
+// A status display, as an operating position's (the Clocks; Operating Aids' Status Display): a dark block lit in a colour. Its
+// colours: the lit text, the dim border and name, the dark block, each 0xRRGGBB in sRGB. Fixed, light or dark: a status display
+// looks the same either way (Night Mode tints it red, as it does every window). The palette, each colour kept by its key (the
+// Clocks' looks, Operating Aids' colour), is the one place they are set.
+struct StatusDisplayColours {
+    const char *key;  // nullptr: lit in another colour (statusDisplayLitIn)
+    int lit, dim, back;
+};
+inline constexpr StatusDisplayColours kStatusDisplayColours[] = {
+    {"green", 0x4BE07A, 0x2E7D46, 0x0C1D12}, {"amber", 0xFFB938, 0x8A6418, 0x221807},  {"blue", 0x5CC8F5, 0x2B6A85, 0x061820},
+    {"red", 0xFF6159, 0x8C332E, 0x230B0A},   {"violet", 0xB894FF, 0x5E4B8C, 0x130D22}, {"white", 0xE4EBF0, 0x737B82, 0x121517},
+};
+inline constexpr int kStatusDisplayColourCount = sizeof kStatusDisplayColours / sizeof *kStatusDisplayColours;
+const StatusDisplayColours *statusDisplayColours(const char *key);  // the palette's, by its key; nullptr when it has none
+// A status display lit in any colour (an operating style's, the accent), as it is in Dark Mode: its dim and its block darkened
+// from it as the palette's are (about half for the dim, an eighth for the block).
+StatusDisplayColours statusDisplayLitIn(NSColor *colour);
+NSColor *srgb(int hex);  // 0xRRGGBB
+
 // Hosting: each window and popover the plugin shows, themed now and whenever Night Mode changes
 // (held weakly). Hosting again does nothing more.
 void host(NSWindow *window);

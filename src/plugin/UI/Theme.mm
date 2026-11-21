@@ -4,6 +4,10 @@
 #import "UI/Night.h"
 #include "adif_needs.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
 namespace theme {
 
 NSFont *small(NSFontWeight weight) { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:weight]; }
@@ -63,6 +67,29 @@ NSColor *markColour(NSString *symbol) {
     if ([symbol hasPrefix:@"leaf"] || [symbol isEqualToString:@"checkmark.circle.fill"]) return fine();  // new for an activation, confirmed
     if ([symbol hasPrefix:@"exclamationmark"]) return error();
     return faint();
+}
+
+const StatusDisplayColours *statusDisplayColours(const char *key) {
+    for (const StatusDisplayColours &c : kStatusDisplayColours)
+        if (key && std::strcmp(c.key, key) == 0) return &c;
+    return nullptr;
+}
+
+StatusDisplayColours statusDisplayLitIn(NSColor *colour) {
+    __block NSColor *dark = nil;
+    [[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] performAsCurrentDrawingAppearance:^{
+        dark = [colour colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    NSColor *lit = dark;
+    auto scaled = [&](CGFloat by) {
+        auto part = [&](CGFloat c) { return (int)std::lround(std::clamp<CGFloat>(c, 0, 1) * by * 255); };
+        return lit ? part(lit.redComponent) << 16 | part(lit.greenComponent) << 8 | part(lit.blueComponent) : 0;
+    };
+    return {nullptr, scaled(1), scaled(0.53), scaled(0.12)};
+}
+
+NSColor *srgb(int hex) {
+    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
 }
 
 void host(NSWindow *window) { ADIFNightTrack(window); }

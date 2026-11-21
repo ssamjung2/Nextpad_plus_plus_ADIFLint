@@ -92,7 +92,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 next, then h9b, the split | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); h9b next, the split | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -130,6 +130,7 @@ integration, not only for faults.
 | The Map Display plan (md1), steps 1 and 2 (md2, md3), the owner's choices (md4) | Opus 5.5 | Opus 5.5 |
 | "All squares" translated as a shape (tr1, the lead's own, data only) | Opus 5.5 | Opus 5.5 |
 | The licence made GPL v3 or later (lic1, the lead's own: the About box's sentence and the docs) | Opus 5.5 | Opus 5.5 |
+| Operating Aids as the guide describes them (aids1) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1106,6 +1107,38 @@ integration, not only for faults.
   The SPDX lines go into the files with the documentation pass, not now: a line at the top of every file would
   touch every file the steps still to come change. New files carry it from now (SPIKE_BRIEF.md, rule 3).
   `third_party/` keeps its own (the Nextpad++ header is GPL-3.0). Git shows one author. Snapshot base34.
+- **2026-11-20. Operating Aids as the guide describes them (aids1, the owner's).** The owner's exception to Phase H:
+  what the guide, the changelog, the guide's picture and two checks describe, and the code never had. Built (report
+  `aids1-report.md`; pictures in `aids1/pictures/`):
+  - **Copy** on each script, before its Dismiss (`aids.copy.N`): the script as the row shows it, a {VARIABLE} with no
+    value as it stands, as plain text on `clipboard::pasteboard()`. VoiceOver: "Copy: Answer a CQ". The aids have no
+    status line, so the clipboard is all that changes.
+  - **Prompt Style's layouts** List, Cards and Status Display. Cards: a card a line (`ADIFAidCard`, the colour at 8%,
+    its border at 22%), the groups' headings between them; the message bubbles (`ADIFAidBubble`) and Minimal are gone.
+    Status Display: the clocks' dark block round the aids, drawn in `ADIFAidsView`'s `drawRect:` so snapshots have it,
+    Dark Aqua inside so it is the same in light and dark; Night Mode's red filter tints it as the clocks.
+  - **The status display's palette in one place**, `UI/Theme` (`theme::kStatusDisplayColours`, `statusDisplayColours`,
+    `statusDisplayLitIn`), the Clocks' values moved there unchanged; the Clocks and the aids both use it, and the aids'
+    own copies of the clocks' colours are gone. `layer_check` with no listed exception.
+  - `aidsLayout` (key unchanged) holds "list", "cards" or "display"; a saved "minimal" reads as List and the ini keeps
+    its line until the owner chooses again.
+  - Translations: "Status Display" and Copy's tooltip back from `h9a/pruned-keys.json`; the three layouts' tooltips new
+    in five languages; nothing pruned (the bubbles' and Minimal's tooltips were in no table; "Minimal" is still the
+    Clocks' analog face). `lang_check` 3,285 of 4,104 translated in each table, 0 problems.
+
+  The two specification checks pass as written. Five checks added in the full mode and one in the unopened mode (Copy's
+  VoiceOver name; a card a line and no bubble; every script's Copy and Dismiss inside its row, at its trailing end, on its
+  name's line, with nothing overlapping, in three layouts at three sizes; the green block a green clock's, light and
+  dark; Night Mode's filter the clocks'; a saved "minimal" opens as List). Five mutants each failed as meant. Messages
+  compared with base32 in each mode: the only differences are the new checks and the two now passing, and four that
+  differ between base32's own two runs (the clock's). Pictures: List unchanged apart from Copy (pixel-identical with
+  the links hidden); every other snapshot the same, or differing only where two base runs differ. Its suite: 14 of 14,
+  three times. **Merged** onto base34: `integrate.py`'s dry run clean; every source file equal to the worktree's, the
+  tables differing only by tr1's and lic1's lines. The integrated tree's suite: 14 of 14, `host_harness` 1,399 of 1,399,
+  containment 567, unopened Map 95, `lang_layout` clean (owed since tr1). The lead: the guide (:196-197
+  a script's Dismiss; :545 the picture replaced by the harness's `aids-scripts` snapshot, its alt text naming Copy and
+  Dismiss; :622-628 Cards' and the Status Display's colours; VoiceOver's "Copy: …"); the changelog already matched.
+  Found, not aids1's: below (New QSO's grid; a fixed wait; the colours a harness check reads). Snapshot base35.
 
 ## Follow-ups found on the way
 
@@ -1268,7 +1301,7 @@ under the ground rules.
   panel's left edge, under the right-hand bubbles. **The owner's call (2026-11-20): Operating Aids follow the guide,
   not the code.** aids1 (after md4, an exception to Phase H) builds what the guide says: a Copy link on each script;
   the layouts List, Cards (a card a line, as the guide's picture) and Status Display (a dark block lit in the colour,
-  as the Clocks are); the two checks, unchanged, are its specification. The guide names three layouts, so the code's
+  as the Clocks are); the two checks, unchanged, are its specification. **Built 2026-11-20 (aids1, base35).** The guide names three layouts, so the code's
   Minimal and its message bubbles go (Operating Aids are unreleased, under the changelog's Unreleased, so no released
   setting holds them; a saved `aidsLayout=minimal` reads as List). The scripts' Dismiss, which the guide doesn't
   mention, stays beside Copy.
@@ -1281,7 +1314,16 @@ under the ground rules.
   reach them within Spothole's 115 s (today 81 to 82 s, so a run 1.4× slower fails them); and `kOnAirAgain`'s seam if
   the split posts On Air more than once. A clipboard manager, Universal Clipboard or a copy by hand during a run fails
   the untouched check: its message says so. Each surface's new file opens with the block CONTRIBUTING.md's "Comments
-  and documentation" describes.
+  and documentation" describes. Two more from aids1 (report, section 9): the fixed `pump(0.5)` before "the log line: No
+  problems · to upload: QRZ 1" (base32 `host_harness.mm:7275`) failed once under load and becomes a `waitUntil`; and a
+  check of drawn colours draws with `displayRectIgnoringOpacity:inContext:` into an sRGB bitmap and reads its bytes, as
+  aids1's palette checks do (`bitmapImageRepForCachingDisplayInRect` gives the screen's profile, so 0C1D12 reads as
+  132618, and `colorAtX:y:` converts again; `aids1/tools/px.mm`).
+- **New QSO's "Spot when logging" grid: spare height with no owner.** Found by aids1 (report, section 9). The
+  `NSGridView` (base32 `Panels/Qso/QsoPanel.mm:191-200`) gives its spare height to one of its rows, and which one varies
+  between runs of the same tree: in snapshot `new-qso-spotted` the ClubsOTA box sits above the gap in one run and below
+  it in the next. Not from aids1: the snapshot is taken before any Operating Aids or Clocks code runs. To fix: give the
+  spare height an owner (a row, or the space under the grid). Until then the snapshot differs between runs.
 - **A pruned key coming back (H9b).** `lang_check` counts a source string no table has as untranslated (822 are), so a
   pruned key used again isn't caught (h9a's mutant). The lead's call: a list of retired keys beside the tables that
   `extract_strings.py --check` fails on, seeded from `h9a/pruned-keys.json` (and md4's). And, from md4's mutant (a
@@ -1489,4 +1531,5 @@ hold or have a recorded reason, and K's adoptions pass on macOS 11 and later, an
 pause), each made through the panel or page table and its own view controller, with the places each touched counted
 against WINDOWING_ARCHITECTURE.md 10.6 and anything beyond them recorded and paid off; and the review is done, its
 comments and documentation pass included (Status, Review). Then Phase I is scheduled
-and the paused work resumes.
+and the paused work resumes. The spike's work is then committed and pushed to GitHub (the owner's, 2026-11-20), with no release: that waits for
+the owner's hands-on testing and the work before it.

@@ -1045,9 +1045,12 @@ int main(int argc, char **argv) {
                                                          encoding:NSUTF8StringEncoding
                                                             error:nil];
         if (getenv("ADIFLINT_TEST_UNOPENED_MAP"))  // its checks: the Chasing style saved before the plugin reads its settings
-            // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open)
-            [@"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
-                                                                         encoding:NSUTF8StringEncoding error:nil];
+            // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open), and
+            // Operating Aids' layout from before the guide's three (Minimal: read as the list, the line kept until another is chosen)
+            [@"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
+                                                                                            atomically:YES
+                                                                                              encoding:NSUTF8StringEncoding
+                                                                                                 error:nil];
 
         void *lib = dlopen(argv[1], RTLD_LAZY | RTLD_LOCAL);
         if (!lib) {
@@ -3543,6 +3546,24 @@ int main(int argc, char **argv) {
             pump(0.3);
             CHECK(onAid && rowsSaid() == typed && !mapMade(), "Unopened Map: Next chooses nothing, the Aids as they were, the Map not opened (%s)",
                   rowsSaid().c_str());
+            {  // The layout seeded from before the guide's three (aidsLayout=minimal): the Aids as the list, Prompt Style's List ticked; the
+               // line kept as it was
+                NSMenu *look = nil;
+                for (NSMenuItem *mi in aidsView.menu.itemArray)
+                    if ([mi.title isEqualToString:@"Prompt Style"]) look = mi.submenu;
+                std::string ticked;
+                for (NSMenuItem *mi in look.itemArray)
+                    if (mi.state == NSControlStateValueOn) ticked += std::string(ticked.empty() ? "" : ", ") + mi.title.UTF8String;
+                std::function<int(NSView *)> cards = [&](NSView *v) {
+                    int n = 0;
+                    for (NSView *k in v.subviews) n += [NSStringFromClass(k.class) isEqualToString:@"ADIFAidCard"] + cards(k);
+                    return n;
+                };
+                CHECK(look && ticked == "List, System, Plain" && ((NSStackView *)aidsView).edgeInsets.top == 0 && cards(aidsView) == 0 &&
+                          viewWithIdentifier(pw.contentView, @"aids.row.0") && iniSetting(tmp, @"aidsLayout") == "minimal",
+                      "Unopened Map: Operating Aids' layout saved as minimal opens as the list (Prompt Style's ticks: %s), the line kept as it was (%s)",
+                      ticked.c_str(), iniSetting(tmp, @"aidsLayout").c_str());
+            }
 
             // The Static Map, Spot Info on: the contact placed by its country (no spot places it), no spot card.
             bool staticItem = showPanel(@"org.nextpad.adiflint.panels.contactmap");
@@ -13489,6 +13510,13 @@ int main(int argc, char **argv) {
                         NSString *copied = [gClipboard stringForType:NSPasteboardTypeString];
                         CHECK(copyLink && copied && said == copied.UTF8String, "Copy: the script as written out (%s; its Copy link %s)", copied.UTF8String,
                               copyLink ? "pressed" : "not found");
+                        {  // Copy as VoiceOver says it: named for the script it copies, as its row is said ("Report, name and QTH: K1ABC DE ...")
+                            NSButton *copyButton = (NSButton *)viewWithIdentifier(pw.contentView, named(@"copy", report));
+                            NSString *spoken = copyButton.accessibilityLabel ?: @"";
+                            CHECK([spoken isEqualToString:@"Copy: Report, name and QTH"] &&
+                                      [copyButton.toolTip isEqualToString:@"Copy the script, as written out, to paste into your keyer or digital-mode program"],
+                                  "Copy: VoiceOver says which script it copies (%s), its tooltip what it is for", spoken.UTF8String);
+                        }
                         // A script hidden from the menu, and shown again: kept in the scripts file.
                         option(@"Report, name and QTH");
                         NSString *scriptsFile = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-scripts.adi"]
@@ -13534,6 +13562,150 @@ int main(int argc, char **argv) {
                         option(@"Plain");
                         CHECK(((NSStackView *)av).edgeInsets.top == 0 && !has(av, @"ADIFAidCard") && titleFont().pointSize == NSFont.smallSystemFontSize,
                               "Prompt Style: back to a plain list");
+                        // The layouts line by line: what each draws, where each script's links sit, the Status Display's colours.
+                        auto inside = [&](NSView *v, NSString *cls) -> NSView * {  // v's nearest enclosing view of that class, up to the aids
+                            for (NSView *p = v.superview; p && p != av; p = p.superview)
+                                if ([NSStringFromClass(p.class) isEqualToString:cls]) return p;
+                            return nil;
+                        };
+                        std::function<int(NSView *, NSString *)> count = [&](NSView *v, NSString *cls) {
+                            int n = 0;
+                            for (NSView *k in v.subviews) n += [NSStringFromClass(k.class) isEqualToString:cls] + count(k, cls);
+                            return n;
+                        };
+                        {  // Cards: a card for each line, the group's heading between them (as the guide's picture has it); no message bubbles
+                            option(@"Cards");
+                            [pw.contentView layoutSubtreeIfNeeded];
+                            int lines = 0, carded = 0;
+                            std::string uncarded;
+                            std::set<NSView *> cardsHolding;
+                            for (int k = 0; k < 40; ++k)
+                                if (NSView *v = viewWithIdentifier(pw.contentView, row(k))) {
+                                    ++lines;
+                                    if (NSView *card = inside(v, @"ADIFAidCard")) ++carded, cardsHolding.insert(card);
+                                    else uncarded += (uncarded.empty() ? "" : ", ") + text(row(k));
+                                }
+                            int cards = count(av, @"ADIFAidCard"), bubbles = count(av, @"ADIFAidBubble");
+                            CHECK(lines > 4 && carded == lines - 1 && cards == carded && (int)cardsHolding.size() == carded && uncarded == "Scripts · CW" &&
+                                      bubbles == 0,
+                                  "Cards: each line on a card of its own (%d lines, %d on cards, %d cards), the heading between them (%s); no message bubbles (%d)",
+                                  lines, carded, cards, uncarded.c_str(), bubbles);
+                        }
+                        {  // In each layout and text size: every script's Copy and Dismiss inside its row (its card in Cards), at its trailing
+                           // end after its name, Copy first, on its name's line; nothing overlapping
+                            std::string misplaced;
+                            int laid = 0, scripts = 0, overlapping = 0;
+                            for (NSString *layout in @[ @"List", @"Cards", @"Status Display" ])
+                                for (NSString *size in @[ @"Small", @"Medium", @"Large" ]) {
+                                    option(layout);
+                                    option(size);
+                                    [pw.contentView layoutSubtreeIfNeeded];
+                                    ++laid;
+                                    overlapping += overlaps(pw.contentView);
+                                    NSRect aids = [av convertRect:av.bounds toView:nil];
+                                    for (int k = 0; k < 40; ++k) {
+                                        NSView *name = viewWithIdentifier(pw.contentView, named(@"name", k));
+                                        if (!name) continue;  // not a script
+                                        ++scripts;
+                                        NSView *copy = viewWithIdentifier(pw.contentView, named(@"copy", k)), *dismiss = viewWithIdentifier(pw.contentView, named(@"dismiss", k));
+                                        NSView *rowView = copy;  // its row: the aids' line (or card) it is in
+                                        while (rowView.superview && rowView.superview != av) rowView = rowView.superview;
+                                        NSRect r = [rowView convertRect:rowView.bounds toView:nil], c = [copy convertRect:copy.bounds toView:nil],
+                                               d = [dismiss convertRect:dismiss.bounds toView:nil], n = [name convertRect:name.bounds toView:nil];
+                                        bool in = copy && dismiss && NSContainsRect(r, c) && NSContainsRect(r, d) && NSMinX(r) >= NSMinX(aids) - 0.5 &&
+                                                  NSMaxX(r) <= NSMaxX(aids) + 0.5;
+                                        bool trailing = NSMaxX(r) - NSMaxX(d) <= 10 && NSMaxX(c) <= NSMinX(d) && NSMinX(c) >= NSMaxX(n) - 0.5;
+                                        bool onName = std::fabs(NSMidY(c) - NSMidY(n)) <= NSHeight(c) / 2 && std::fabs(NSMidY(d) - NSMidY(n)) <= NSHeight(d) / 2;
+                                        if (!(in && trailing && onName))
+                                            misplaced += std::string("; ") + layout.UTF8String + " " + size.UTF8String + " " + text(named(@"name", k)) + ": row " +
+                                                         NSStringFromRect(r).UTF8String + ", Copy " + NSStringFromRect(c).UTF8String + ", Dismiss " +
+                                                         NSStringFromRect(d).UTF8String;
+                                    }
+                                }
+                            option(@"Small");
+                            option(@"List");
+                            CHECK(laid == 9 && scripts >= 9 * 4 && misplaced.empty() && overlapping == 0,
+                                  "Each layout at each text size: every script's Copy and Dismiss inside its row, at its trailing end, on its name's line; "
+                                  "nothing overlaps (%d layouts and sizes, %d scripts, %d overlaps%s)",
+                                  laid, scripts, overlapping, misplaced.c_str());
+                        }
+                        {  // The Status Display in the Clocks' palette: in green, its block a green clock's (UTC's), the same in light and dark;
+                           // in Night Mode tinted as the clocks are, by its window's red filter, its own colours as they were
+                            option(@"Status Display");
+                            option(@"Green");
+                            [pw.contentView layoutSubtreeIfNeeded];
+                            auto drawn = [&](NSPoint at) -> int {  // the aids' colour at a point of theirs, as drawn (0xRRGGBB, sRGB)
+                                // drawn into a bitmap in sRGB, a pixel a point, so what it holds is the colour drawn, unconverted (read as
+                                // its bytes: colorAtX:y: of a bitmap tagged sRGB gives other values)
+                                NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                                                                pixelsWide:(NSInteger)NSWidth(av.bounds)
+                                                                                                pixelsHigh:(NSInteger)NSHeight(av.bounds)
+                                                                                             bitsPerSample:8
+                                                                                           samplesPerPixel:4
+                                                                                                  hasAlpha:YES
+                                                                                                  isPlanar:NO
+                                                                                            colorSpaceName:NSDeviceRGBColorSpace
+                                                                                               bytesPerRow:0
+                                                                                              bitsPerPixel:0];
+                                rep = [rep bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+                                [av displayRectIgnoringOpacity:av.bounds inContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:rep]];
+                                NSInteger x = (NSInteger)at.x, y = (NSInteger)(av.isFlipped ? at.y : NSHeight(av.bounds) - at.y);  // its rows from the top
+                                NSUInteger rgba[4] = {0, 0, 0, 0};
+                                if (x < 0 || y < 0 || x >= rep.pixelsWide || y >= rep.pixelsHigh) return -1;
+                                [rep getPixel:rgba atX:x y:y];
+                                return rgba[3] == 255 ? (int)(rgba[0] << 16 | rgba[1] << 8 | rgba[2]) : -1;
+                            };
+                            auto hexOf = [](CGColorRef cg) -> int {
+                                NSColor *c = cg ? [[NSColor colorWithCGColor:cg] colorUsingColorSpace:NSColorSpace.sRGBColorSpace] : nil;
+                                return c ? (int)std::lround(c.redComponent * 255) << 16 | (int)std::lround(c.greenComponent * 255) << 8 |
+                                               (int)std::lround(c.blueComponent * 255)
+                                         : -2;
+                            };
+                            auto same = [](int a, int b) {  // within a step of each channel (rounding)
+                                for (int shift : {16, 8, 0})
+                                    if (a < 0 || b < 0 || std::abs(((a >> shift) & 255) - ((b >> shift) & 255)) > 1) return false;
+                                return true;
+                            };
+                            const NSPoint fillAt = NSMakePoint(4.5, NSHeight(av.bounds) / 2), edgeAt = NSMakePoint(0.5, NSHeight(av.bounds) / 2);
+                            NSAppearance *was = pw.appearance;
+                            pw.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+                            int lightFill = drawn(fillAt), lightEdge = drawn(edgeAt);
+                            pw.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+                            int darkFill = drawn(fillAt), darkEdge = drawn(edgeAt);
+                            pw.appearance = was;
+                            NSWindow *cw = showPanel(@"clocks", @"Clocks");
+                            NSView *utc = cw ? viewWithIdentifier(cw.contentView, @"clock.utc") : nil;
+                            int clockBack = hexOf(utc.layer.backgroundColor), clockBorder = hexOf(utc.layer.borderColor);
+                            CHECK(utc && same(lightFill, clockBack) && same(lightEdge, clockBorder) && same(darkFill, lightFill) && same(darkEdge, lightEdge),
+                                  "Status Display in green: its block a green clock's, the same light and dark (block %06X, border %06X; dark %06X, %06X; "
+                                  "UTC's clock %06X, %06X)",
+                                  lightFill, lightEdge, darkFill, darkEdge, clockBack, clockBorder);
+                            auto filterAbove = [&](NSView *v, int *n) -> CIFilter * {  // the content filters from v up: how many views have one, the first
+                                CIFilter *first = nil;
+                                *n = 0;
+                                for (NSView *p = v; p; p = p.superview)
+                                    if (p.contentFilters.count) ++*n, first = first ?: p.contentFilters.firstObject;
+                                return first;
+                            };
+                            run("Night Mode");
+                            pump(0.2);
+                            int aidsFilters = 0, clockFilters = 0;
+                            CIFilter *aidsTint = filterAbove(av, &aidsFilters), *clockTint = filterAbove(utc, &clockFilters);
+                            bool alike = aidsTint && clockTint && [aidsTint.name isEqualToString:clockTint.name] &&
+                                         [[aidsTint valueForKey:@"inputRVector"] isEqual:[clockTint valueForKey:@"inputRVector"]] &&
+                                         [[aidsTint valueForKey:@"inputGVector"] isEqual:[clockTint valueForKey:@"inputGVector"]];
+                            int nightFill = drawn(fillAt), nightEdge = drawn(edgeAt);
+                            run("Night Mode");
+                            pump(0.2);
+                            [cw performClose:nil];
+                            pump(0.2);
+                            CHECK(aidsFilters == 1 && clockFilters == 1 && alike && same(nightFill, clockBack) && same(nightEdge, clockBorder),
+                                  "Status Display in Night Mode: tinted as the clocks are, once, by the same red filter (%d, %d, %s), its block in its own "
+                                  "colours under it (%06X, %06X)",
+                                  aidsFilters, clockFilters, aidsTint.name.UTF8String ?: "none", nightFill, nightEdge);
+                            option(@"Plain");
+                            option(@"List");
+                        }
                         option(@"From New QSO's Mode");
                     }
                     {  // Contest: the contest and its exchange (or that none is running), and contest practice

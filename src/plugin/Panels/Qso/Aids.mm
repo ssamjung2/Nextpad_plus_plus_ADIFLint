@@ -77,7 +77,9 @@ int aidsChoice(const std::string &key, const std::vector<const char *> &ids, int
         if (v == ids[i]) return (int)i;
     return otherwise;
 }
-const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAidsLayouts = {"list", "cards", "minimal"},
+// The layouts: a list, cards, a status display. A layout kept from before these three ("minimal") reads as the list; its line stays
+// in the settings until another is chosen.
+const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAidsLayouts = {"list", "cards", "display"},
                                        kAidsFonts = {"system", "rounded", "monospaced", "serif"},
                                        kAidsColours = {"plain", "style", "accent", "green", "amber", "blue"};
 // How many earlier QSOs Before lists: none, the last, three, ten. At first three for Social and
@@ -88,19 +90,24 @@ size_t aidsHistoryCount(adif::styles::OperatingStyle s) {
     return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(aidsKey("History", s), kAidsHistory, otherwise)]);
 }
 
-static NSColor *aidsRgb(int hex) {
-    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
-}
-// The aids' tint: none (plain grey), the style's own colour, the system accent, or the Clocks' green, amber or blue.
+// The aids' tint: none (plain grey), the style's own colour, the system accent, or the Clocks' green, amber or blue (a status
+// display's lit colour, Theme.h).
 NSColor *aidsTint(adif::styles::OperatingStyle s) {
-    switch (aidsChoice("aidsColour", kAidsColours, 0)) {
+    int colour = aidsChoice("aidsColour", kAidsColours, 0);
+    switch (colour) {
         case 1: return theme::styleAccent((int)s);
         case 2: return NSColor.controlAccentColor;
-        case 3: return aidsRgb(0x4BE07A);
-        case 4: return aidsRgb(0xFFB938);
-        case 5: return aidsRgb(0x5CC8F5);
+        case 3:
+        case 4:
+        case 5: return theme::srgb(theme::statusDisplayColours(kAidsColours[(size_t)colour])->lit);
     }
     return nil;
+}
+// The Status Display's colours: the Clocks' green, amber or blue; plain, their white; else lit in the style's colour or the accent.
+theme::StatusDisplayColours aidsDisplayColours(adif::styles::OperatingStyle s) {
+    int colour = aidsChoice("aidsColour", kAidsColours, 0);
+    if (colour == 1 || colour == 2) return theme::statusDisplayLitIn(aidsTint(s));
+    return *theme::statusDisplayColours(colour >= 3 ? kAidsColours[(size_t)colour] : "white");
 }
 
 // The earlier QSOs with the call in this log (worked out again when the log changes).

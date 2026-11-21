@@ -3486,6 +3486,11 @@
   "Showing matching setting.": "一致する設定を表示しています。",
   "Spot Sources": "スポットソース",
   "Station identity, callsign, grid square and logs folder.": "局の識別情報、コールサイン、グリッドスクエア、ログフォルダー。",
-  "{n} s": "{n} 秒"
+  "{n} s": "{n} 秒",
+  "Status Display": "ステータス表示",
+  "Copy the script, as written out, to paste into your keyer or digital-mode program": "値を入れたスクリプトをコピーします (キーヤーやデジタルモードのソフトに貼り付け)",
+  "Each line with its symbol, the groups under their headings": "各行に記号を付け、グループを見出しの下にまとめて表示",
+  "Each line on a card of its own, tinted in the colour, the groups under their headings": "各行をそれぞれのカードに、選んだ色でうっすら色付けし、グループを見出しの下にまとめて表示",
+  "A dark block lit in the colour, as the Clocks are, the same in light and dark": "時計と同じく、暗いブロックに選んだ色で点灯。ライトでもダークでも同じ表示"
  }
 }

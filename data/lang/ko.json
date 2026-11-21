@@ -3486,6 +3486,11 @@
   "Showing matching setting.": "일치하는 설정을 표시합니다.",
   "Spot Sources": "스팟 소스",
   "Station identity, callsign, grid square and logs folder.": "국 식별 정보, 콜사인, 그리드 스퀘어 및 로그 폴더.",
-  "{n} s": "{n}초"
+  "{n} s": "{n}초",
+  "Status Display": "상태 표시",
+  "Copy the script, as written out, to paste into your keyer or digital-mode program": "값을 채운 스크립트를 복사합니다(키어나 디지털 모드 프로그램에 붙여넣기)",
+  "Each line with its symbol, the groups under their headings": "각 줄에 기호를 붙이고, 묶음은 머리글 아래에",
+  "Each line on a card of its own, tinted in the colour, the groups under their headings": "각 줄을 저마다의 카드에, 선택한 색으로 옅게 물들이고, 묶음은 머리글 아래에",
+  "A dark block lit in the colour, as the Clocks are, the same in light and dark": "시계처럼 어두운 블록에 선택한 색으로 켜짐. 라이트와 다크 모드에서 똑같이"
  }
 }

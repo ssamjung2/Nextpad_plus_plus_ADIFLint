@@ -27,7 +27,7 @@ namespace {
 
 // From its own menu; kept as `clockLooks` (Clocks.h), only what differs from these.
 struct Look {
-    int colour = -1;  // -1: its zone's (UTC green, local amber, a city's blue); else kColours
+    int colour = -1;  // -1: its zone's (UTC green, local amber, a city's blue); else theme::kStatusDisplayColours
     int size = 1;     // 0 small, 1 medium, 2 large
     int label = 1;    // its name's and date's size, the same three
     bool date = true;
@@ -38,17 +38,6 @@ struct Look {
     int digital = 0;  // digital: kDigitals
 };
 
-// A status display's colours: the lit digits, the dim border and name, the dark block. Fixed,
-// light or dark: a status display looks the same either way (Night Mode tints it red).
-struct Colour {
-    const char *key;
-    int lit, dim, back;
-};
-const Colour kColours[] = {
-    {"green", 0x4BE07A, 0x2E7D46, 0x0C1D12}, {"amber", 0xFFB938, 0x8A6418, 0x221807},  {"blue", 0x5CC8F5, 0x2B6A85, 0x061820},
-    {"red", 0xFF6159, 0x8C332E, 0x230B0A},   {"violet", 0xB894FF, 0x5E4B8C, 0x130D22}, {"white", 0xE4EBF0, 0x737B82, 0x121517},
-};
-const int kColourCount = sizeof kColours / sizeof *kColours;
 const char *const kSizes[] = {"small", "medium", "large"};
 // Analog faces: Studio, a broadcast studio's ring of LEDs filling with the seconds; Dial, a
 // rig's dial, numbered; Minimal, bars and a dot for the seconds.
@@ -63,13 +52,9 @@ NSArray<NSString *> *sizeNames() { return @[ T(@"Small"), T(@"Medium##size"), T(
 NSArray<NSString *> *faceNames() { return @[ T(@"Studio"), T(@"Dial"), T(@"Minimal") ]; }
 NSArray<NSString *> *digitalNames() { return @[ T(@"LED"), T(@"VFD") ]; }
 
-NSColor *rgb(int hex) {
-    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
-}
-
-const Colour &colourOf(const std::string &zone, const Look &look) {
-    if (look.colour >= 0 && look.colour < kColourCount) return kColours[look.colour];
-    return kColours[zone == "UTC" ? 0 : zone == "local" ? 1 : 2];
+const theme::StatusDisplayColours &colourOf(const std::string &zone, const Look &look) {
+    if (look.colour >= 0 && look.colour < theme::kStatusDisplayColourCount) return theme::kStatusDisplayColours[look.colour];
+    return theme::kStatusDisplayColours[zone == "UTC" ? 0 : zone == "local" ? 1 : 2];
 }
 
 NSTimeZone *zoneOf(const std::string &id) {
@@ -541,13 +526,13 @@ static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPa
     _zone = zone;
     _look = look;
     bool utc = zone == "UTC", local = zone == "local";
-    const Colour &colour = colourOf(zone, look);
-    NSColor *lit = rgb(colour.lit), *dim = rgb(colour.dim);
+    const theme::StatusDisplayColours &colour = colourOf(zone, look);
+    NSColor *lit = theme::srgb(colour.lit), *dim = theme::srgb(colour.dim);
     self.wantsLayer = YES;
     self.layer.cornerRadius = 6;
     self.layer.borderWidth = 1;
     self.layer.borderColor = dim.CGColor;
-    self.layer.backgroundColor = rgb(colour.back).CGColor;
+    self.layer.backgroundColor = theme::srgb(colour.back).CGColor;
     self.identifier = utc ? @"clock.utc" : local ? @"clock.local" : [@"clock." stringByAppendingString:ADIFString(zone)];
     NSString *what = utc ? T(@"UTC: the time QSOs are logged in")
                      : local ? T(@"Your local time (this Mac's time zone)")
@@ -959,7 +944,6 @@ std::map<std::string, Look> savedLooks() {
     std::string v = adifhost::setting(kLooksKey);
     std::istringstream clocks(v);
     std::string one;
-    const char *const colourKeys[] = {kColours[0].key, kColours[1].key, kColours[2].key, kColours[3].key, kColours[4].key, kColours[5].key};
     while (std::getline(clocks, one, ';')) {
         std::istringstream words(one);
         std::string zone, word;
@@ -972,7 +956,10 @@ std::map<std::string, Look> savedLooks() {
             if (key == "style") l.analog = value == "analog";
             else if (key == "face") l.face = indexOf(kFaces, 3, value, 0);
             else if (key == "digital") l.digital = indexOf(kDigitals, 2, value, 0);
-            else if (key == "colour") l.colour = indexOf(colourKeys, kColourCount, value, -1);
+            else if (key == "colour") {
+                const theme::StatusDisplayColours *c = theme::statusDisplayColours(value.c_str());
+                l.colour = c ? (int)(c - theme::kStatusDisplayColours) : -1;
+            }
             else if (key == "size") l.size = indexOf(kSizes, 3, value, 1);
             else if (key == "label") l.label = indexOf(kSizes, 3, value, 1);
             else if (key == "date") l.date = value != "no";
@@ -1001,7 +988,7 @@ void saveLooks(const std::map<std::string, Look> &looks) {
         if (l.analog) word("style", "analog");
         if (l.face > 0 && l.face < 3) word("face", kFaces[l.face]);
         if (l.digital == 1) word("digital", kDigitals[1]);
-        if (l.colour >= 0 && l.colour < kColourCount) word("colour", kColours[l.colour].key);
+        if (l.colour >= 0 && l.colour < theme::kStatusDisplayColourCount) word("colour", theme::kStatusDisplayColours[l.colour].key);
         if (l.size != 1) word("size", kSizes[std::clamp(l.size, 0, 2)]);
         if (l.label != 1) word("label", kSizes[std::clamp(l.label, 0, 2)]);
         if (!l.date) word("date", "no");
@@ -1184,10 +1171,11 @@ NSMenu *clockMenu(const std::string &zone) {
     NSMenu *colour = submenu(menu, T(@"Colour"));
     NSMenuItem *byZone = choice(colour, T(@"By Time Zone"), l.colour < 0, set([](Look &x) { x.colour = -1; }));
     byZone.toolTip = T(@"UTC green, local time amber, a city's blue");
-    byZone.image = swatch(rgb(colourOf(zone, Look()).lit));
+    byZone.image = swatch(theme::srgb(colourOf(zone, Look()).lit));
     [colour addItem:NSMenuItem.separatorItem];
     NSArray<NSString *> *colours = colourNames();
-    for (int i = 0; i < kColourCount; ++i) choice(colour, colours[i], l.colour == i, set([i](Look &x) { x.colour = i; })).image = swatch(rgb(kColours[i].lit));
+    for (int i = 0; i < theme::kStatusDisplayColourCount; ++i)
+        choice(colour, colours[i], l.colour == i, set([i](Look &x) { x.colour = i; })).image = swatch(theme::srgb(theme::kStatusDisplayColours[i].lit));
 
     NSArray<NSString *> *sizes = sizeNames();
     NSMenu *size = submenu(menu, T(@"Size"));
