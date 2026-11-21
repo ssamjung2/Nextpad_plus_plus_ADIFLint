@@ -330,6 +330,9 @@ void offline();
 namespace paneltable {
 /// The panel table, the Panels menu and the console's frames agree; each panel shown and hidden.
 void panels();
+/// Every command that shows, hides, moves or arranges a panel, each followed by one check that every panel says the same in every
+/// place that shows it; each panel left as it was found.
+void commands();
 }  // namespace paneltable
 
 #pragma mark - PanelHosts

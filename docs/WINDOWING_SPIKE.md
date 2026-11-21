@@ -92,7 +92,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b done 2026-11-21 (base37: `tests/host_harness.mm` split into `tests/harness/`, a file per surface over a shared fixture, each surface runnable alone; the same checks, messages and order in every mode; 14 of 14); h9c next, G16's invariant over the panel table, written on the split | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | Done 2026-11-21 | After the clean-up (the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b done 2026-11-21 (base37: `tests/host_harness.mm` split into `tests/harness/`, a file per surface over a shared fixture, each surface runnable alone; the same checks, messages and order in every mode; 14 of 14); h9c done 2026-11-21 (base38: G16's invariant, `PanelTable.commands`, 256 commands each followed by one check that every panel says the same in every place that shows it; no known exception; G18 measured, nothing left; 14 of 14, `host_harness` 1,671 of 1,671) |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -133,6 +133,7 @@ integration, not only for faults.
 | Operating Aids as the guide describes them (aids1) | Opus 5.5 | Opus 5.5 |
 | The tables' retired strings and the same keys (keys1) | Opus 5.5 | Opus 5.5 |
 | The harness split by surface (h9b) | Opus 5.5 | Opus 5.5 |
+| The per-command invariant over the panel table (h9c) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1186,6 +1187,45 @@ integration, not only for faults.
   harness's layout, a surface alone, `--list`, verbose) and its layout table; WINDOWING_ARCHITECTURE's references to the
   old file, and G35. Found: below (a frame back 24 points short; the containment file; a part on another log ending the
   run). Snapshot base37.
+- **2026-11-21. The per-command invariant over the panel table (h9c, H9's last part; G16).** Tests only, in
+  `tests/harness/PanelTable.mm` (report `h9c-report.md`; scripts, probes and logs in `h9c/`); nothing in `src` changed.
+  `panelStates()` reads, for each of the 11 panels, every place that says whether and where it shows: its Panels menu
+  item as the menu opens, its own window, the console's frames holding it (in front or behind a tab), its controller
+  and view, the Map's toolbar button, Console Layout Options' tick, New QSO's View Contact Details (QSO Details), the
+  Settings section's controls and note (Spot Configuration, Your Station), each frame's header, ⋯ menu and close
+  button, and the Map's pane buttons and Focus Map. `disagreements()` compares them; `agreeAfter(command)` is the one
+  check after each command, naming the command and, on a failure, each panel, the places and what each said (pictures
+  under `ADIFLINT_SNAPSHOT_DIR`). `panels()`'s helpers are at file scope; its checks and messages are unchanged.
+  - **The new part** `PanelTable.commands`, right after `panels` in the full run, needs no earlier part (`PanelTable`
+    runs alone): 256 commands, 163 different. The Panels menu; each window's close button and each panel's own Close
+    (and Escape in a frame); the menu commands that open panels; the Map's 7 panel buttons, pane buttons, the selected
+    panel's Hide and Focus Map; New QSO's Spots... and View Contact Details; Settings' "show as a panel" and Show It;
+    every item of the frame's ⋯ menu, its close button, header menu (another panel, a swap, Empty), tabs and three
+    drags; Console Layout Options (all 13 layouts, a saved layout saved, chosen and deleted, every VISIBLE PANELS tick,
+    Restore Default Layout, Reset Panel Sizes); Start Logging, Activation and Contest, the console open and closed, and
+    Start Logging refused; the console closed both ways; the four styles with Arrange Panels, Reset, Restore Previous
+    Layout and No Style. Each panel, pane, style and Arrange Panels left as found. Ten routes excused, each with its
+    reason (report, section 3). 272 checks more in the full run (1,399 to 1,671) and about 65 s (`PanelTable` alone
+    11 s to about a minute; the checks themselves about 10 s, the rest the plugin's own work).
+  - **No known exception**: every command leaves every panel the same in every place. The list (`kKnown`: command,
+    panel, places, why) is at the top of the file, empty; a listed exception that stops happening fails, and so does
+    one whose command never runs. Mutants: the ⋯ menu's Close leaving the Panels menu at Hide, a Map button not turned
+    off after a Panels menu Hide, a header menu choice leaving the old view in the frame, a stale listed exception:
+    each fails at that command, panel and place.
+  - **G18 measured** (a probe, not kept): 1, 5 and 20 moves of the Clocks, the Map and the Log Table between the
+    console and their own windows leave the same constraint counts in both windows and on the view. The containment
+    mode: h9c's answer is the check alone at three points there (all eleven in the console, the old layout chosen, the
+    end; its probe passed, 570 of 570), not the commands; left for that file's split (below).
+  - **Proof.** Every existing check's message, verbose, against base37 run twice: the full run's 1,399 differ only in
+    the three messages base37's own runs differ in; `PanelTable` alone, 88 identical; containment 567 and unopened 95.
+    Its suite: 14 of 14, three times (`host_harness` 1,671 of 1,671).
+
+  **Merged** onto base37: `integrate.py` clean (3 files), the tree equal to the worktree's. The integrated tree's suite:
+  14 of 14 (`host_harness` 1,671 of 1,671, containment 567, unopened Map 95, `lang_layout` clean). The lead:
+  CONTRIBUTING's Test (the `host_harness` row; where a new route goes, and `kKnown`); WINDOWING_ARCHITECTURE's 10.7,
+  its testing section, G16, G18 and phase I (G18's row and its "Not yet" were stale: its checks date from
+  2026-11-14). Found: below (a refused Start Logging closes the Map's and the Log Table's windows; a section panel's
+  page grows with each open). **H9 done.** Snapshot base38.
 
 ## Follow-ups found on the way
 
@@ -1396,6 +1436,10 @@ under the ground rules.
   picture. On the owner's by-hand list.
 - **The containment mode's file (the review, or after).** `tests/harness/PanelHosts.mm` (1,971 lines) is one interleaved
   run over about 40 shared lambdas; a folder with a file per panel once they are functions (h9b, report section 1).
+  With it, h9c's three invariant checks there: all eleven panels in the console, the old layout chosen, and the end
+  (`agreeAfter` declared in `Parts.h`, say as `paneltable::checkEveryPanel`; its probe, `h9c/probes/containment-probe.diff`
+  in the trail, passed 570 of 570). They compare the places the mode's own checks don't ask, in two states the full run
+  never reaches.
 - **A harness part on a log it wasn't written for (the review).** Uploads' own code (`H.doc.replace(st + 12, …)` with no
   record found) throws `std::out_of_range` and ends the run (exit 250) instead of failing a check; its `after` prevents
   it. A guard in such checks makes it a failure. And for the documentation pass: one moved banner (`// ── Sync: … ──`,
@@ -1589,6 +1633,18 @@ under the ground rules.
   sheet's paths: Enter Passphrase… with none saved (`ask` true), a second sheet while one is open,
   `openTqsl` (no TQSL in the tests), and Save's no-passphrase, unreadable-key and Keychain-failure
   branches. Read and built, not run.
+- **A refused Start Logging closes windows (a bug, after the spike).** With the document not a log, Start Logging opens
+  the console, adopts the panels before New QSO in its order (the Map, the Log Table), finds New QSO won't open, and
+  abandons (`Windowing/Console.mm`, `openPreset:` and `abandon`): the Map's and the Log Table's own windows, open
+  before, are gone and nothing shows. Every place agrees, so the invariant passes ("Start Logging refused, the document
+  no log"). Smallest fix: ask whether New QSO can open before adopting anything, or have `abandon` show again, in its
+  own window, each panel it took from one. Found by h9c; on the owner's by-hand list.
+- **A section panel's page grows with each open (Phase I, with G18).** Opening Spot Configuration or Your Station as a
+  panel moves the Settings section's controls into a new stack on the panel's page (`Settings/SettingsPage.mm`
+  `takeSection:`, from `Settings/SectionPanels.mm` `openSectionPanel`); closing moves them back (`returnSection:`) but
+  leaves the empty stack and its constraints: one stack and about 18 constraints more per open, for as long as
+  Nextpad++ runs. Nothing shows wrong. Smallest fix: `[out removeFromSuperview]` at the end of `returnSection:`, or
+  one stack reused. Found by h9c (measured: 1,217, 1,289 and 1,559 constraints after the 1st, 5th and 20th open).
 
 ## Exit
 

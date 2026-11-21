@@ -113,6 +113,7 @@ const std::vector<Mode> &modes() {
         {"InteractiveMap", "closing", interactivemap::closing, {}},
         {"OfflineMode", "offline", offlinemode::offline, {}},
         {"PanelTable", "panels", paneltable::panels, {}},
+        {"PanelTable", "commands", paneltable::commands, {}},
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
         {"Shell", "exports", shell::exports, {}},
         }, false},

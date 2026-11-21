@@ -54,7 +54,7 @@ cd build && ctest --output-on-failure
 | `lang_check` | Each language table in `data/lang/` parses, has no key the sources no longer have, has the same keys as the others, keeps every placeholder (`{name}` and printf ones, the latter in order unless numbered `%2$@`) and gives each count its plural forms; no source uses a string retired to `data/lang-retired.json`. |
 | `layer_check` | Every plugin file imports only the layers below its own (`tools/check_layers.py`): no import goes up a layer or across content folders, except those listed in `tools/layer_exceptions.txt`, and no listed exception is stale. |
 | `lang_layout` | Every window in every language: no text cut short and no controls overlapping (label `slow`, about a minute; `ctest -LE slow` skips it). |
-| `host_harness` | Loads the built dylib through its plugin exports and drives every window against a simulated Nextpad++ and Scintilla: the menu, validation, colouring, autocomplete, the Record Panel, QSO, Enrich, Import, Settings, the log tools, the Interactive Map (its layers, filters, list, selected panel, terrain, flags, space weather from fixtures in NOAA SWPC's layout, beacons; spots with a stand-in DX cluster node on a loopback port), uploads (a stand-in TQSL), the Monitor (real UDP and TCP messages to loopback ports from `ADIFLINT_TEST_PORTS`, and a watched file) and layout (no two controls may overlap). Network replies come from `tests/fixtures/lookup`; credentials are kept in memory, never in the Keychain. |
+| `host_harness` | Loads the built dylib through its plugin exports and drives every window against a simulated Nextpad++ and Scintilla: the menu, validation, colouring, autocomplete, the Record Panel, QSO, Enrich, Import, Settings, the log tools, the Interactive Map (its layers, filters, list, selected panel, terrain, flags, space weather from fixtures in NOAA SWPC's layout, beacons; spots with a stand-in DX cluster node on a loopback port), uploads (a stand-in TQSL), the Monitor (real UDP and TCP messages to loopback ports from `ADIFLINT_TEST_PORTS`, and a watched file), layout (no two controls may overlap) and the panel table (after every command that shows, hides, moves or arranges a panel, every place that shows each panel agrees). Network replies come from `tests/fixtures/lookup`; credentials are kept in memory, never in the Keychain. |
 | `host_harness_containment`, `host_harness_unopened_map` | The same harness in two short modes: the panels in their hosts (every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host), and with the Chasing style saved and the Interactive Map never opened (what other panels ask of the Map's spots before it exists) |
 
 The harness is `tests/harness/`: a file for each surface (`LogTable.mm`, `InteractiveMap/Spots.mm`, …) over a shared
@@ -68,6 +68,13 @@ build/host_harness build/ADIFLint.dylib tests/fixtures/lookup LogTable
 
 `build/host_harness --list` names each mode's surfaces, and `ADIFLINT_TEST_VERBOSE=1` prints the checks that pass as
 well.
+
+Every way to show, hide, move or arrange a panel is driven in `PanelTable.mm`'s `commands()`, and after each one
+`agreeAfter()` checks that every panel says the same in every place that shows it: its Panels menu item, its window or
+console frame, its view controller and view, the Interactive Map's buttons, Console Layout Options, and the frame's
+header and menus. A new route goes there too. A disagreement that can't be fixed in the same change goes in `kKnown` at
+the top of that file, naming the command, the panel and the places exactly; the check fails once it no longer
+happens, so the fix removes its line.
 
 Also run, before a pull request that touches the plugin or the core:
 
