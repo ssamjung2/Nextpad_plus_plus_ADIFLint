@@ -82,6 +82,7 @@ static void csvAdd() {
             return;
         }
         adif::LintResult r = lint(h);
+        Version v = version(h);
         std::string_view text = adifhost::text(h);
         bool blank = text.find_first_not_of(" \t\r\n") == std::string_view::npos;
         std::string problem = structureProblem(r);
@@ -110,7 +111,8 @@ static void csvAdd() {
             }
         }
         size_t n = csvIn.data.records.size();
-        adifhost::apply(h, {adif::TextEdit{0, text.size(), merged}});
+        // The list is the CSV's rows, appended to the log as it is, in this turn: never stale.
+        if (!adifhost::apply(h, v, {adif::TextEdit{0, text.size(), merged}})) return;
         csvIn.add.enabled = NO;
         [csvIn.w.pane.table setRows:kNoRows severities:kNoSev];
         [csvIn.w.pane setStatus:ADIFString(trf(note.empty() ? "Added {qsos} from {file} (one undo step)."

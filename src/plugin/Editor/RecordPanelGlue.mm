@@ -121,6 +121,7 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     s.canPrevious = gi > 0;
     s.canNext = (size_t)gi + 1 < m.groups.size();
     gEditor.panelGroupStart = (intptr_t)start;
+    gEditor.panelBuffer = adifhost::buffer();
 
     auto worst = [](int a, adif::Severity s) { return std::max(a, (int)s); };
     for (size_t i = 0; i < grp.fieldCount; ++i) {
@@ -179,9 +180,9 @@ void schedulePanelRefresh() {
 }
 
 // The group the panel shows, re-found in a fresh lint; nullptr if the document
-// changed so that the panel's rows no longer match.
+// changed so that the panel's rows no longer match, or another is active.
 static const adif::ModelGroup *panelGroup(NppHandle h, const adif::LintResult &r) {
-    if (gEditor.panelGroupStart < 0) return nullptr;
+    if (gEditor.panelGroupStart < 0 || gEditor.panelBuffer != adifhost::buffer()) return nullptr;
     int gi = adif::groupAt(r.model, (size_t)gEditor.panelGroupStart);
     if (gi < 0) return nullptr;
     const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
@@ -203,6 +204,7 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
                 return;
             }
             const adif::LintResult &r = lintNow(h);
+            adifhost::Version v = adifhost::version(h);
             const adif::ModelGroup *grp = panelGroup(h, r);
             if (!grp) {
                 NSBeep();
@@ -215,7 +217,11 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
             edits.erase(std::remove_if(edits.begin(), edits.end(),
                                        [&](const adif::TextEdit &e) { return text.substr(e.start, e.end - e.start) == e.text; }),
                         edits.end());
-            if (!edits.empty()) applyEdits(h, edits, true);
+            if (!edits.empty() && !editor::applyEdits(h, v, edits, true)) {  // worked out in this turn: never stale
+                NSBeep();
+                refreshPanel();
+                return;
+            }
             validateNow(h, adifhost::options().autoValidate);
         } catch (...) {
         }

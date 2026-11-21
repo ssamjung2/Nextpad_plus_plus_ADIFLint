@@ -54,6 +54,7 @@ struct Import {
     std::vector<adif::SiteQso> qsos;     // the download
     std::vector<adif::ImportItem> items; // planned against the log now
     std::vector<size_t> rowItem;         // table row -> index into items
+    Version planned;                     // the log they were planned against: Apply writes nothing into another, or into it changed
 };
 Import imps[adif::kImportSites];
 
@@ -132,6 +133,7 @@ void plan(Import &u, bool keepTicks) {
     try {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
+        u.planned = version(h);
         std::string_view text = adifhost::text(h);
         u.items = adif::planImport(text, r.model, u.qsos, u.site);
         bool includeInLog = u.includeInLog.state == NSControlStateValueOn;
@@ -257,7 +259,8 @@ void applyImport(Import &u) {
             [u.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
-        plan(u, true);  // against the log as it is now
+        Version planned = u.planned;  // the list Apply was pressed on
+        plan(u, true);                // against the log as it is now
         adif::LintResult r = lint(h);  // a copy: the edits below change the document
         std::string_view text = adifhost::text(h);
         bool blank = text.find_first_not_of(" \t\r\n") == std::string_view::npos;
@@ -313,7 +316,12 @@ void applyImport(Import &u) {
                 }
             }
         }
-        adifhost::apply(h, {adif::TextEdit{0, text.size(), merged}});
+        // The ticked rows, planned again against the log as it is: written only if it is still the log the list was planned against
+        // (another active log too), the list made again showing it as it is now.
+        if (!adifhost::apply(h, planned, {adif::TextEdit{0, text.size(), merged}})) {
+            [u.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         std::string st = trf(note.empty() ? "Added {qsos} and updated {records} from {site} (one undo step)."
                                           : "Added {qsos} and updated {records} from {site}, sorted by date and time (one undo step).",
                              {{"qsos", plural(adds.size(), "QSO")}, {"records", plural(updated.size(), "record")}, {"site", adif::importSiteName(u.site)}});

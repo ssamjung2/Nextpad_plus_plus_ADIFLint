@@ -49,6 +49,10 @@ std::vector<std::string> recordKeys(const std::vector<Record> &recs);
 long rowFollowed(const std::vector<std::string> &keys, long row, const std::vector<std::string> &now);
 // rowFollowed for each of `rows`, the same answers, in O(n log n) for them all (each set of keys sorted once).
 std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::vector<long> &rows, const std::vector<std::string> &now);
+// The records `rows` of `then` (indices into it) among `now`, the same log's records later: each one's index in `now`, or -1. By
+// place when `now` is `then` field for field (nothing that names a record changed, so twins are told apart by their order); else
+// by key (rowsFollowed), so a record that went, or that can't be told from another, is -1.
+std::vector<long> recordsFollowed(const std::vector<Record> &then, const std::vector<long> &rows, const std::vector<Record> &now);
 
 // Apply sorted, non-overlapping edits to a copy of the text.
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits);

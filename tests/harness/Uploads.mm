@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Uploads & Confirmations' checks, with no network (the fixtures) and a stand-in TQSL: each service's upload, what it sends and
-// keeps, the confirmations downloaded.
+// keeps, the confirmations downloaded; and the marks for replies that come after the log changed, in their own records or named.
 //
 // Needs:    the log the log tools and Activations & Spots leave (it adds two QSOs to it).
 
@@ -651,6 +651,98 @@ void uploads() {
         [aw orderOut:nil];
     }
     setStationCall(@"");  // later tests log into logs that name their own station
+    [[NSFileManager defaultManager] removeItemAtPath:logPath error:nil];
+}
+
+#pragma mark - Marks for replies that come later
+
+// QRZ.com Logbook's replies come after the log may have changed: each QSO sent is marked in its record, found in the log as it is
+// then; one that went is marked nowhere and named; another log active then gets nothing (the text byte for byte), and every QSO
+// sent is named.
+void marks() {
+    const std::string was = H.doc, wasPath = H.path;
+    const intptr_t wasBuffer = H.bufferId;
+    NSString *logPath = [@(argv[2]) stringByAppendingPathComponent:@"uploads.log"];
+    auto rec = [](const char *call, const char *time) {
+        return "<CALL:" + std::to_string(std::strlen(call)) + ">" + call + " <QSO_DATE:8>20261006 <TIME_ON:4>" + time +
+               " <BAND:3>20m <MODE:3>SSB <STATION_CALLSIGN:4>KW9D <EOR>\n";
+    };
+    const std::string head = "marks\n<ADIF_VER:5>3.1.7\n<EOH>\n", base = head + rec("K1AA", "2200") + rec("K1AB", "2205");
+    const size_t top = head.size();
+    auto status = [](NSWindow *w) { return std::string(labelWithLines(w.contentView, 4).UTF8String); };
+    auto shown = [&](const std::string &doc) {
+        int checked = gDocChecks;
+        H.doc = doc;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    auto lineOf = [](const std::string &doc, const char *call) {
+        size_t at = doc.find("<CALL:" + std::to_string(std::strlen(call)) + ">" + call + " ");
+        if (at == std::string::npos) return std::string();
+        size_t b = doc.rfind('\n', at) + 1, e = doc.find('\n', at);
+        return doc.substr(b, e - b + 1);
+    };
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+    auto marked = [&](const char *call) { return lineOf(H.doc, call).find("<QRZCOM_QSO_UPLOAD_STATUS:1>Y") != std::string::npos; };
+    H.path = "/tmp/marks.adi";
+    shown(base);
+    run("Upload to QRZ.com Logbook...");
+    NSWindow *qz = windowTitled(@"Upload to QRZ.com Logbook");
+    if (!qz) return;
+    auto start = [&]() {  // the list made again, then Upload: the replies come on later turns
+        [findButton(qz.contentView, @"Refresh") performClick:nil];
+        NSButton *send = findButton(qz.contentView, @"Upload 2 QSOs");
+        press(send);
+        return send != nil && status(qz).find("Sending") != std::string::npos;
+    };
+    auto done = [&]() { return waitUntil([&] { return status(qz).find("Sending") == std::string::npos; }); };
+    const std::string notMarked = "Not written: 1 QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: "
+                                  "K1AB 2026-10-06 22:05. Find it, then mark it by hand or send it again.";
+    const std::string bothNotMarked = "Not written: 2 QSOs changed, or weren't in the active log, when the reply came, so they aren't "
+                                      "marked as sent: K1AA 2026-10-06 22:00, K1AB 2026-10-06 22:05. Find them, then mark them by hand or "
+                                      "send them again.";
+
+    // A record arriving above them before the replies: both marked, each in its own record; the new one left alone.
+    bool sent = start();
+    H.doc.insert(top, rec("W9ZZ", "2100"));
+    notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_INSERTTEXT);
+    std::string w9zz = lineOf(H.doc, "W9ZZ");
+    bool finished = done();
+    CHECK(sent && finished && marked("K1AA") && marked("K1AB") && lineOf(H.doc, "W9ZZ") == w9zz &&
+              status(qz).find("Not written") == std::string::npos,
+          "Uploads, a record arriving above while the replies come: each QSO sent marked in its own record, the new one left alone:\n%s",
+          H.doc.c_str());
+
+    // One sent deleted before the replies: the other marked; it, marked nowhere and named.
+    shown(base);
+    sent = start();
+    if (size_t k1ab = H.doc.find(lineOf(base, "K1AB")); k1ab != std::string::npos) H.doc.erase(k1ab, lineOf(base, "K1AB").size());
+    notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_DELETETEXT);
+    finished = done();
+    CHECK(sent && finished && marked("K1AA") && lineOf(H.doc, "K1AB").empty() && std::count(H.doc.begin(), H.doc.end(), '\n') == 4 &&
+              status(qz).find(notMarked) != std::string::npos,
+          "Uploads, a QSO sent deleted before the replies: the other marked, it named: %s", status(qz).c_str());
+
+    // Another log active when the replies come (here a copy of the same QSOs): nothing written into it, every QSO sent named.
+    shown(base);
+    sent = start();
+    const std::string copy = "copy\n<ADIF_VER:5>3.1.7\n<EOH>\n" + rec("K1AA", "2200") + rec("K1AB", "2205");
+    H.bufferId = wasBuffer + 7;
+    H.path = "/tmp/marks-copy.adi";
+    H.doc = copy;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    finished = done();
+    CHECK(sent && finished && H.doc == copy && status(qz).find(bothNotMarked) != std::string::npos,
+          "Uploads, another log active when the replies come: nothing written into it (%s), every QSO sent named: %s",
+          H.doc == copy ? "so" : "written", status(qz).c_str());
+
+    [qz orderOut:nil];
+    H.bufferId = wasBuffer;
+    H.path = wasPath;
+    H.doc = was;
+    notify(NPPN_BUFFERACTIVATED);
+    shown(was);
     [[NSFileManager defaultManager] removeItemAtPath:logPath error:nil];
 }
 

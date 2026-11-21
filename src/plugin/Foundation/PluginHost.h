@@ -1,6 +1,7 @@
-// What the plugin's files reach through Foundation: the host, the active document and the saved settings (PluginHost.mm),
-// and the calls the shell defines (ADIFLint.mm) that reach the editor, Settings and the panels: the document's lint
-// result, edits as one undo step, the windows.
+// What the plugin's files reach through Foundation: the host, the active document and its version, and the saved settings
+// (PluginHost.mm), and the calls the shell defines (ADIFLint.mm) that reach the editor, Settings and the panels: the document's
+// lint result, the one way to write to the log (apply: edits as one undo step, refused when the log is no longer the version
+// they were worked out from), the windows.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -51,6 +52,22 @@ void setReady(bool on);
 uint64_t editCount();
 void countEdit();
 
+/// The active document as edits were worked out from it: the view it was read through, its buffer, the edits counted in every
+/// document by then (editCount) and its length, the same key the lint's cache keeps. An edit in another document makes it stale
+/// too (the count is every document's), which only refuses a write that would have been right.
+struct Version {
+    NppHandle view = 0;
+    intptr_t buffer = 0;
+    uint64_t edits = ~0ull;
+    intptr_t length = -1;
+};
+/// The active document's version now, read through `h`, the view it is in (scintilla()); a view that isn't the active one has none
+/// (never current).
+Version version(NppHandle h);
+/// Whether the active document is still `v`, unchanged, in the same view `h`: what apply checks before it writes. A writer that shows
+/// the user a list asks it to say why it won't apply before it makes the list again.
+bool current(NppHandle h, const Version &v);
+
 // Lint text that isn't the active document (another log, a download), with its model.
 adif::LintResult lintText(std::string_view text);
 // Why the log's structure rules out an edit that moves or rebuilds records, or "".
@@ -71,10 +88,19 @@ void chooseAdifVersion(const std::string &choice);
 // Treat the active buffer as ADIF (any extension) and re-check it now.
 void validate(NppHandle h);
 void treatAsAdif();  // the same, without checking it now
-// Apply sorted, non-overlapping edits as one undo step, then treat the buffer as ADIF and re-check: the check's result.
-const adif::LintResult &apply(NppHandle h, const std::vector<adif::TextEdit> &edits);
-// The edits as one undo step only, and the active document checked again as typing would check it (Enrich Log's Apply).
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits);
+/// The one way to write to a log: sorted, non-overlapping edits worked out from the active document at version `v`, applied as one
+/// undo step, then the buffer treated as ADIF and checked again. Nothing is written, and nullptr returned, when the document in `h`
+/// is no longer `v` (it changed, or another is active); else the check's result. The caller says a refusal ("Not written: …").
+[[nodiscard]] const adif::LintResult *apply(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits);
+/// The same write, the active document then checked again as typing would check it, not marked as validated on request (Enrich
+/// Log's Apply). False, and nothing written, when the document is no longer `v`.
+[[nodiscard]] bool applyEdits(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits);
+/// What a writer that showed a list of changes says, in its status line and to VoiceOver, when apply refused it because the log
+/// changed after the list was made (the list then made again): "Not written: …", in the language in use.
+std::string notWrittenListChanged();
+/// What a writer whose result arrived later (a reply, a background job) says of the records it couldn't find again in the log as it
+/// is then (they changed or went, or another log was active), naming each (`names`: "K7AFS 2026-10-06 10:10"): "Not written: …".
+std::string notWrittenNotFound(const std::vector<std::string> &names);
 void recheck(NppHandle h);
 bool readOnly(NppHandle h);
 void fixLengths();  // Fix Lengths on the active document (the menu command)

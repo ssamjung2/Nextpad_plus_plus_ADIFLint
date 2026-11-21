@@ -241,10 +241,12 @@ bool writeActive(const std::vector<adif::CapturedQso> &qsos, std::vector<adif::C
         *why = tr("the log is read-only");
         return false;
     }
+    // Worked out from the log as it is when the QSOs arrive, and written in the same turn, so never stale; were it refused, they
+    // would stay in the queue. The log is the active one by its path (whereTo): another log never gets them.
+    Version v = version(h);
     std::string before(text(h)), after = before;
     if (!adif::applyCaptured(after, qsos, format(eol(h), utf8(h)), outs, why)) return false;
-    if (after != before) apply(h, {adif::minimalEdit(before, after)});
-    return true;
+    return after == before || apply(h, v, {adif::minimalEdit(before, after)});
 }
 
 bool writeDisk(const std::string &log, const std::vector<adif::CapturedQso> &qsos, std::vector<adif::CaptureOutcome> *outs, std::string *why) {

@@ -89,6 +89,9 @@ void qrz();
 void lookupsAgain();
 /// Country data proposed and written for the features log.
 void countryData();
+/// Apply: changes proposed before the log changed go into their own records, found in the log as it is, or stay listed; none into
+/// another log.
+void stale();
 }  // namespace enrichlog
 
 #pragma mark - LogTools
@@ -100,6 +103,8 @@ void tools();
 void distance();
 /// Sort and Organize by CALL, and from the Log Table its sort.
 void sort();
+/// Bulk Edit, Remove Duplicates and Compare and Merge: a list made before the log changed writes nothing, and says so.
+void stale();
 }  // namespace logtools
 
 #pragma mark - ActivationsSpots
@@ -114,6 +119,8 @@ void spots();
 namespace uploads {
 /// Each service's upload and download, through the stand-ins.
 void uploads();
+/// The marks for replies that come later: in each record sent, found in the log as it is; none in another log; the rest named.
+void marks();
 }  // namespace uploads
 
 #pragma mark - Imports
@@ -125,6 +132,8 @@ extern NSString *outDir;
 void confirmations();
 /// Import CSV: a spreadsheet's names and formats become ADIF.
 void csv();
+/// Apply: a list made before the log changed, or for another log, writes nothing, and says so.
+void stale();
 }  // namespace imports
 
 #pragma mark - LogTable
@@ -140,6 +149,9 @@ void features();
 void spreadsheet();
 /// The edit checks, the Log Table on its own.
 void edits();
+/// The row actions, Bulk Edit Selected... and Remove FIELD from Every Record just after the log changed: into the records chosen, found
+/// in the log as it is, or into none and said; the field the headings' menu opened over, by its name.
+void rows();
 }  // namespace logtable
 
 #pragma mark - Exports
@@ -149,6 +161,8 @@ namespace exports {
 void cabrillo();
 /// QSL labels as a PDF.
 void labels();
+/// Mark as Sent: labels made before the log changed write nothing, and say so.
+void stale();
 }  // namespace exports
 
 #pragma mark - Activations
@@ -165,6 +179,8 @@ void profiles();
 namespace checklog {
 /// Every problem, and the known repairs applied together.
 void problems();
+/// Repair Ticked: a list made before the log changed writes nothing, and says so.
+void stale();
 }  // namespace checklog
 
 #pragma mark - SyncActivity

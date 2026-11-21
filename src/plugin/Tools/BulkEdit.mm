@@ -42,6 +42,7 @@ static struct {
     NSView *rowField = nil, *rowSet = nil, *rowReplace = nil, *rowRename = nil, *rowShift = nil, *rowCase = nil;
     size_t previewCount = 0;
     intptr_t buffer = 0;
+    Version planned;  // the log the preview was made from: Apply writes nothing into any other, or into it changed
 } bulk;
 
 void bulkClear(NSString *why) {
@@ -130,6 +131,10 @@ static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *p
         case kScopeTable:
             if (!tableSelection || !tableSelection(&groups)) {
                 *error = tr("Select records in the Log Table first (it must show this log).");
+                return false;
+            }
+            if (std::find(groups.begin(), groups.end(), -1) != groups.end()) {  // a row's record went, or can't be told from another
+                *error = tr("Not written: the table changed as you chose these rows. Find their records and choose them again.");
                 return false;
             }
             break;
@@ -250,6 +255,7 @@ static void bulkPreview() {
         std::string error;
         bulkClear(nil);
         bulk.buffer = buffer();
+        bulk.planned = version(h);
         [bulk.w.pane setTarget:logLine()];
         if (!bulkPlan(h, r, &plan, &error)) {
             [bulk.w.pane setStatus:ADIFString(error) severity:2];
@@ -296,6 +302,12 @@ static void bulkPreview() {
     }
 }
 
+// Apply refused, the log having changed since the preview: the preview made again from the log as it is, and the refusal said.
+static void bulkPreviewAgain() {
+    bulkPreview();
+    [bulk.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+}
+
 static void bulkApply() {
     try {
         if (!bulk.previewCount) return;
@@ -312,6 +324,7 @@ static void bulkApply() {
         adif::ChangePlan plan;
         std::string error;
         if (!bulkPlan(h, r, &plan, &error) || plan.changes.size() != bulk.previewCount) {
+            if (!current(h, bulk.planned)) return bulkPreviewAgain();  // the log changed: said as apply's refusal is
             bulkClear(nil);
             [bulk.w.pane setStatus:@"The log changed since the preview. Preview again." severity:1];
             return;
@@ -339,7 +352,8 @@ static void bulkApply() {
         }
         edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, lengthUnit(), utf8(h)));
         bulkClear(nil);
-        adifhost::apply(h, edits);
+        // The changes the preview showed, worked out again from the log as it is: written only if it is still the log previewed.
+        if (!adifhost::apply(h, bulk.planned, edits)) return bulkPreviewAgain();
         [bulk.w.pane setStatus:ADIFString(trf("Applied {changes} to {records} (one undo step).",
                                               {{"changes", plural(chosen.size(), "change")}, {"records", plural(records.size(), "record")}}))
                       severity:-1];

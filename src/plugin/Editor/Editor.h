@@ -2,6 +2,7 @@
 // The shell calls these, and the adifhost:: calls it defines for content reach them.
 #pragma once
 
+#import "Foundation/PluginHost.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_edit.h"
 #include "adif_lint.h"
@@ -15,7 +16,11 @@ namespace editor {
 bool isAdxBuffer(intptr_t buffer);
 bool isAdifBuffer(intptr_t buffer);
 void treatAsAdif();  // the active buffer is checked as ADIF from now on, whatever its extension
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser = false);
+/// Where the log's text is written, the only place (tools/check_layers.py keeps it so): edits worked out from the active document
+/// at version `v` (sorted by position, not overlapping), applied as one undo step. False, and nothing written, when the document in
+/// `h` is no longer `v`. An ADX buffer is refused as before, with a call tip (its result true). `byUser`: an edit made through the
+/// plugin by hand (the Record Panel, autocomplete), which counts as hand editing for the upload status.
+[[nodiscard]] bool applyEdits(NppHandle h, const adifhost::Version &v, const std::vector<adif::TextEdit> &edits, bool byUser = false);
 void noteEdit(const SCNotification *n);
 void setIndicatorBase();  // the indicators' ids from the host's allocator (NPPN_READY); until then the fallback's
 const adif::LintResult &lintNow(NppHandle h);

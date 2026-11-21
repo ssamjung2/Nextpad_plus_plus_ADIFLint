@@ -29,6 +29,7 @@ void cmdFixLengths() {
         if (refuseAdx(h)) return;
         gEditor.pending.active = false;
         adif::LintResult r = lintNow(h);  // a copy: the edits below change the document
+        adifhost::Version v = adifhost::version(h);
         if (r.fixes.empty()) {
             validateNow(h);
             adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS), tr("ADIF Lint: no data lengths need fixing."));
@@ -37,20 +38,16 @@ void cmdFixLengths() {
         size_t count = r.fixes.size();
         if (count > 2000) {
             // One replacement is much faster than thousands of small ones.
-            std::string fixedText = adif::applyFixes(adifhost::text(h), r.fixes);
+            std::string_view text = adifhost::text(h);
+            std::string fixedText = adif::applyFixes(text, r.fixes);
             intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS), firstLine = adifhost::sci(h, SCI_GETFIRSTVISIBLELINE);
-            gEditor.ownEdit = true;
-            adifhost::sci(h, SCI_BEGINUNDOACTION);
-            adifhost::sci(h, SCI_TARGETWHOLEDOCUMENT);
-            adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)fixedText.size(), (intptr_t)fixedText.data());
-            adifhost::sci(h, SCI_ENDUNDOACTION);
-            gEditor.ownEdit = false;
+            if (!editor::applyEdits(h, v, {{0, text.size(), fixedText}})) return;  // worked out in this turn: never stale
             adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)std::min<intptr_t>(caret, (intptr_t)fixedText.size()));
             adifhost::sci(h, SCI_SETFIRSTVISIBLELINE, (uintptr_t)firstLine);
         } else {
             std::vector<adif::TextEdit> edits;
             for (const adif::LengthFix &f : r.fixes) edits.push_back({f.start, f.end, f.digits});
-            applyEdits(h, edits);
+            if (!editor::applyEdits(h, v, edits)) return;
         }
         const adif::LintResult &after = validateNow(h);
         adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS),
@@ -110,6 +107,7 @@ static void reformatAs(adif::Layout layout) {
         if (refuseAdx(h)) return;
         gEditor.pending.active = false;
         adif::LintResult r = lintNow(h);
+        adifhost::Version v = adifhost::version(h);
         if (!adif::canReformat(r)) {
             validateNow(h);
             std::string why = tr("ADIF Lint: reformatting needs every data length right and every tag well formed, so that no data is moved by "
@@ -129,12 +127,7 @@ static void reformatAs(adif::Layout layout) {
         intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
         int field = adif::fieldAt(r.model, (size_t)caret);
         intptr_t offset = field >= 0 ? caret - (intptr_t)r.model.fields[(size_t)field].tagB : 0;
-        adifhost::sci(h, SCI_BEGINUNDOACTION);
-        adifhost::sci(h, SCI_TARGETWHOLEDOCUMENT);
-        gEditor.ownEdit = true;
-        adifhost::sci(h, SCI_REPLACETARGET, (uintptr_t)out.size(), (intptr_t)out.data());
-        gEditor.ownEdit = false;
-        adifhost::sci(h, SCI_ENDUNDOACTION);
+        if (!editor::applyEdits(h, v, {{0, text.size(), out}})) return;  // worked out in this turn: never stale
         const adif::LintResult &after = validateNow(h);
         if (field >= 0 && (size_t)field < after.model.fields.size()) {
             adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)(after.model.fields[(size_t)field].tagB + offset));

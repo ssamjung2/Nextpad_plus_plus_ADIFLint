@@ -104,6 +104,7 @@ struct Host {
     std::vector<std::string> opened;     // NPPM_DOOPEN requests
     std::vector<std::string> openFiles;  // what NPPM_GETOPENFILENAMES lists besides the active document
     intptr_t bufferId = 1;               // NPPM_GETCURRENTBUFFERID: the active document's (a test may open another)
+    int view = 0;                        // NPPM_GETCURRENTSCINTILLA: the view the user is in (1: the second; both show doc)
     std::vector<uint32_t> unknown;
 };
 /// The host the plugin is loaded into (one per run).

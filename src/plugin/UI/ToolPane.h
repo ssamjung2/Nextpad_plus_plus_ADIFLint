@@ -25,6 +25,10 @@
 
 - (void)setHeadline:(NSString *)text severity:(int)severity;
 - (void)setStatus:(NSString *)text severity:(int)severity;
+/// A write refused or left undone ("Not written: …"): the status line, as an error, and VoiceOver told it at once.
+- (void)setNotWritten:(NSString *)text;
+/// VoiceOver told `text` at once (high priority), from the window the pane is in: what the status line says that mustn't be missed.
+- (void)announce:(NSString *)text;
 
 // Show a monospaced, read-only report instead of the table.
 - (void)setText:(NSString *)text;

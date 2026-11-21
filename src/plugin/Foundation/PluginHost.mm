@@ -297,6 +297,34 @@ bool ready() { return gReady; }
 void setReady(bool on) { gReady = on; }
 uint64_t editCount() { return gEditCount; }
 void countEdit() { ++gEditCount; }
+// The count is every document's: SCN_MODIFIED names the view, not the buffer, and the view may show another document by the time
+// it is handled, so a count per buffer couldn't be as certain. The length catches a change made without a notice.
+Version version(NppHandle h) {
+    Version v;
+    if (h != scintilla()) return v;
+    v.view = h;
+    v.buffer = buffer();
+    v.edits = gEditCount;
+    v.length = sci(h, SCI_GETLENGTH);
+    return v;
+}
+std::string notWrittenListChanged() {
+    return tr("Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.");
+}
+std::string notWrittenNotFound(const std::vector<std::string> &names) {
+    const size_t kNamed = 10;  // a status line's worth
+    std::string list;
+    for (size_t i = 0; i < names.size() && i < kNamed; ++i) list += (i ? ", " : "") + names[i];
+    if (names.size() > kNamed) list += ", …";
+    return trp("Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. "
+               "Find it, then mark it by hand or send it again.",
+               "Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. "
+               "Find them, then mark them by hand or send them again.",
+               (long long)names.size(), {{"list", list}});
+}
+bool current(NppHandle h, const Version &v) {
+    return v.view && h == v.view && h == scintilla() && buffer() == v.buffer && gEditCount == v.edits && sci(h, SCI_GETLENGTH) == v.length;
+}
 bool fileVersion() { return gFileVersion; }
 Options &options() { return gOptions; }
 }  // namespace adifhost

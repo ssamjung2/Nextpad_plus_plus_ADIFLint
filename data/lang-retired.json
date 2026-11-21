@@ -624,6 +624,22 @@
     "ja": "{n} byte|{n} bytes",
     "ko": "{n} byte|{n} bytes"
    }
+  },
+  "{records} changed or were in another document, so their status was not set.": {
+   "translations": {
+    "de": "{records} haben sich geändert oder waren in einem anderen Dokument, daher wurde ihr Status nicht gesetzt.",
+    "es": "{records} cambiaron o estaban en otro documento, así que no se fijó su estado.",
+    "fr": "{records} ont changé ou étaient dans un autre document : leur état n'a pas été défini.",
+    "ja": "{records} は変更されたか別の文書にあったため、状態を設定しませんでした。",
+    "ko": "{records}이(가) 바뀌었거나 다른 문서에 있어 상태를 설정하지 않았습니다."
+   },
+   "after": {
+    "de": "{qsos}, confirmed ({calls})",
+    "es": "{qsos}, confirmed ({calls})",
+    "fr": "{qsos}, confirmed ({calls})",
+    "ja": "{qsos}, confirmed ({calls})",
+    "ko": "{qsos}, confirmed ({calls})"
+   }
   }
  }
 }

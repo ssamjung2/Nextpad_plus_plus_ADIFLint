@@ -271,6 +271,7 @@ static void logQso() {
         std::string_view text = adifhost::text(h);
         bool blank = isBlank(text);
         adif::LintResult r = adifhost::lintNow(h);  // a copy: the edit below changes the document
+        adifhost::Version v = adifhost::version(h);
         if (!blank && r.model.fields.empty() && r.model.groups.empty()) {
             [gNewQso.qso setSummary:"This document is not an ADIF log. Open an .adi file, or start a new empty document." severity:2];
             NSBeep();
@@ -313,7 +314,9 @@ static void logQso() {
         } else {
             edit = adif::appendRecord(text, r.model, br.text, eol, &start);
         }
-        const adif::LintResult &after = adifhost::apply(h, {edit});
+        const adif::LintResult *written = adifhost::apply(h, v, {edit});
+        if (!written) return;  // worked out in this turn: never stale
+        const adif::LintResult &after = *written;
         adifhost::sci(h, SCI_GOTOPOS, start);
         adifhost::sci(h, SCI_SCROLLCARET);
 

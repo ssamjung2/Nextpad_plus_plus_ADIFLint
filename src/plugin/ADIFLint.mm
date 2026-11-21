@@ -615,12 +615,12 @@ void validate(NppHandle h) {
     editor::validateNow(h, options().autoValidate);
 }
 void treatAsAdif() { editor::treatAsAdif(); }
-const adif::LintResult &apply(NppHandle h, const std::vector<adif::TextEdit> &edits) {
-    editor::applyEdits(h, edits);
+const adif::LintResult *apply(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits) {
+    if (!editor::applyEdits(h, v, edits)) return nullptr;
     editor::treatAsAdif();
-    return editor::validateNow(h, options().autoValidate);
+    return &editor::validateNow(h, options().autoValidate);
 }
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits) { editor::applyEdits(h, edits); }
+bool applyEdits(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits) { return editor::applyEdits(h, v, edits); }
 void recheck(NppHandle h) { editor::validateNow(h, options().autoValidate); }
 void fixLengths() { editor::cmdFixLengths(); }
 void openSettings(long source) { settingswindow::openSettings((NSInteger)source); }

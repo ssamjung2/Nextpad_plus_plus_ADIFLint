@@ -69,6 +69,7 @@ struct EditorState {
     uint64_t panelHandle = 0;
     NSPanel *panelWindow = nil;  // fallback when the host cannot dock
     intptr_t panelGroupStart = -1;
+    intptr_t panelBuffer = 0;             // the document the record is in: edits made in the panel go into it or nowhere
     std::vector<std::string> panelNames;  // field names shown, to check edits still match
 };
 extern EditorState gEditor;  // Editor/Lint.mm

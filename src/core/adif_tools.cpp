@@ -345,6 +345,15 @@ std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::
     return out;
 }
 
+std::vector<long> recordsFollowed(const std::vector<Record> &then, const std::vector<long> &rows, const std::vector<Record> &now) {
+    bool same = std::equal(now.begin(), now.end(), then.begin(), then.end(), [](const Record &a, const Record &b) { return a.fields == b.fields; });
+    if (!same) return rowsFollowed(recordKeys(then), rows, recordKeys(now));
+    std::vector<long> out;
+    out.reserve(rows.size());
+    for (long row : rows) out.push_back(row >= 0 && (size_t)row < then.size() ? row : -1);
+    return out;
+}
+
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits) {
     std::string out;
     out.reserve(text.size());

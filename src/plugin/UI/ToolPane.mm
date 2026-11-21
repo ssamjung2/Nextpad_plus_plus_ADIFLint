@@ -135,6 +135,18 @@
     _status.textColor = severity < 0 ? theme::faint() : ADIFSeverityColor(severity);
 }
 
+- (void)setNotWritten:(NSString *)text {
+    [self setStatus:text severity:2];
+    [self announce:text];
+}
+
+- (void)announce:(NSString *)text {
+    if (NSWindow *window = self.view.window)
+        NSAccessibilityPostNotificationWithUserInfo(
+            window, NSAccessibilityAnnouncementRequestedNotification,
+            @{NSAccessibilityAnnouncementKey : text, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+}
+
 // ── Text report ─────────────────────────────────────────────────────────────
 
 - (void)setText:(NSString *)text {

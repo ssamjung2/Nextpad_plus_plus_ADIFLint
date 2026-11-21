@@ -83,6 +83,7 @@ struct Cmp {
     std::vector<size_t> shown;           // the table's rows: indexes into rows
     std::string counts;                  // "15 only in that log, ..."
     intptr_t buffer = 0;
+    adifhost::Version planned;           // the log the list was made from: Apply writes nothing into any other, or into it changed
     bool ready = false;
 };
 extern Cmp cmp;

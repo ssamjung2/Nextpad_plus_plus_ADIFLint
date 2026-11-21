@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The log tools' checks: Bulk Edit, Shift QSO Times, Sort and Organize, Remove Duplicates, Compare and Merge, Log Summary, Activation
-// Tracker, Worked Before; Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log.
+// Tracker, Worked Before; Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log; and a
+// list made before the log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge).
 //
 // Needs:    the features log as the parts of it before leave it (New QSO's lookups; the CSV import).
 
@@ -535,6 +536,125 @@ void sort() {
         tt.sortDescriptors = @[];
         [tw2 orderOut:nil];
     }
+}
+
+#pragma mark - A list made before the log changed
+
+// Bulk Edit, Remove Duplicates and Compare and Merge apply what their list showed only to the log it was made from: the log edited in
+// the editor between the list and Apply, nothing is written (the text byte for byte), the status line says so, and the list is made
+// again from the log as it is. (With nothing changed in between, the tools' checks above write as they always have.)
+void stale() {
+    const std::string was = H.doc, wasPath = H.path;
+    const char *openFile = getenv("ADIFLINT_TEST_OPEN_FILE");
+    const std::string wasOpenFile = openFile ? openFile : "";
+    auto spec = [](const char *name, const std::string &v) { return "<" + std::string(name) + ":" + std::to_string(v.size()) + ">" + v + " "; };
+    auto rec = [&](const char *call, const char *time) {
+        return spec("CALL", call) + spec("QSO_DATE", "20261006") + spec("TIME_ON", time) + spec("BAND", "20m") + spec("MODE", "SSB") +
+               spec("STATION_CALLSIGN", "KW9D") + "<EOR>\n";
+    };
+    const std::string base = "stale\n<ADIF_VER:5>3.1.7\n<EOH>\n" + rec("K1AA", "2200") + rec("K1AB", "2205") + rec("K1AB", "2206") +
+                             rec("K1AC", "2210");
+    const std::string refused = "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then "
+                                "apply again.";
+    auto status = [](NSWindow *w) { return std::string(labelWithLines(w.contentView, 4).UTF8String); };
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+
+    auto tableRows = [](NSTableView *t) { return t ? (long)[t.dataSource numberOfRowsInTableView:t] : -1L; };
+    auto shown = [&](const std::string &doc) {
+        int checked = gDocChecks;
+        H.doc = doc;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    // The log edited in the editor (K1AA's band, the same length): Scintilla's notice, and Apply at once.
+    auto edited = [&]() {
+        size_t at = H.doc.find("<BAND:3>20m");
+        H.doc.replace(at, 11, "<BAND:3>40m");
+        notify(SCN_MODIFIED, 0, (intptr_t)at, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+        return H.doc;
+    };
+    H.path = "/tmp/stale.adi";
+    shown(base);
+
+    // Bulk Edit: MY_STATE for every record, previewed; the log edited; Apply.
+    run("Bulk Edit...");
+    NSWindow *bw = windowTitled(@"Bulk Edit");
+    if (bw) {
+        NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
+                       *boxes = [NSMutableArray array];
+        collect(bw.contentView, NSComboBox.class, combos);
+        collect(bw.contentView, NSTextField.class, fields);
+        collect(bw.contentView, NSPopUpButton.class, pops);
+        collect(bw.contentView, NSButton.class, boxes);
+        for (NSPopUpButton *pb in pops) {
+            NSString *pick = [pb indexOfItemWithTitle:@"Set a field"] >= 0   ? @"Set a field"
+                             : [pb indexOfItemWithTitle:@"All records"] >= 0 ? @"All records"
+                                                                              : nil;
+            if (pick) {
+                [pb selectItemWithTitle:pick];
+                [pb sendAction:pb.action to:pb.target];
+            }
+        }
+        for (NSButton *b in boxes)
+            if (([b.title isEqualToString:@"Only where"] || [b.title hasPrefix:@"Only where it is missing"]) && b.state == NSControlStateValueOn)
+                [b performClick:nil];
+        for (NSComboBox *c in combos)
+            if ([c.placeholderString hasPrefix:@"e.g. MY_GRIDSQUARE"]) c.stringValue = @"MY_STATE";
+        for (NSTextField *f in fields)
+            if ([f.placeholderString isEqualToString:@"new value"]) f.stringValue = @"KS";
+        [findButton(bw.contentView, @"Preview") performClick:nil];
+        NSButton *apply = findButton(bw.contentView, @"Apply 4 Changes");
+        std::string then = edited();
+        press(apply);
+        CHECK(apply && H.doc == then && status(bw) == refused && findButton(bw.contentView, @"Apply 4 Changes") != nil,
+              "Bulk Edit, the log edited after the preview: Apply writes nothing (%s), says so (%s), and previews again",
+              H.doc == then ? "so" : "written", status(bw).c_str());
+        // The second view active at Apply (Nextpad++'s other view): the preview was made through the first, so nothing is written.
+        H.view = 1;
+        apply = findButton(bw.contentView, @"Apply 4 Changes");
+        press(apply);
+        H.view = 0;
+        CHECK(apply && H.doc == then && status(bw) == refused, "Bulk Edit, the other view active at Apply: nothing written (%s), and said: %s",
+              H.doc == then ? "so" : "written", status(bw).c_str());
+        [bw orderOut:nil];
+    }
+
+    // Remove Duplicates: K1AB's second record found; the log edited; Remove.
+    shown(base);
+    run("Remove Duplicates...");
+    NSWindow *dw = windowTitled(@"Remove Duplicates");
+    if (dw) {
+        NSButton *remove = findButton(dw.contentView, @"Remove 1 Record");
+        std::string then = edited();
+        press(remove);
+        CHECK(remove && H.doc == then && status(dw) == refused && tableRows(findTable(dw.contentView)) == 1,
+              "Remove Duplicates, the log edited after the list was made: Remove writes nothing (%s), says so (%s), and finds them again",
+              H.doc == then ? "so" : "written", status(dw).c_str());
+        [dw orderOut:nil];
+    }
+
+    // Compare and Merge: a QSO only in the other log, listed; the log edited; Apply.
+    shown(base);
+    NSString *other = [tmp stringByAppendingPathComponent:@"stale-other.adi"];
+    std::string otherText = "other\n<ADIF_VER:5>3.1.7\n<EOH>\n" + rec("W2XY", "2233");
+    [@(otherText.c_str()) writeToFile:other atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    setenv("ADIFLINT_TEST_OPEN_FILE", other.UTF8String, 1);
+    run("Compare and Merge Logs...");
+    NSWindow *mw = windowTitled(@"Compare and Merge Logs");
+    if (mw) {
+        [findButton(mw.contentView, @"Choose...") performClick:nil];
+        NSButton *apply = findButton(mw.contentView, @"Apply 1");
+        std::string then = edited();
+        press(apply);
+        CHECK(apply && H.doc == then && status(mw) == refused && findButton(mw.contentView, @"Apply 1") != nil,
+              "Compare and Merge, the log edited after the comparison: Apply writes nothing (%s), says so (%s), and compares again",
+              H.doc == then ? "so" : "written", status(mw).c_str());
+        [mw orderOut:nil];
+    }
+    if (wasOpenFile.empty()) unsetenv("ADIFLINT_TEST_OPEN_FILE");
+    else setenv("ADIFLINT_TEST_OPEN_FILE", wasOpenFile.c_str(), 1);
+    H.path = wasPath;
+    shown(was);
 }
 
 }  // namespace logtools

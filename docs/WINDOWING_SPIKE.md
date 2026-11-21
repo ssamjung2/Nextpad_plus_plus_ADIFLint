@@ -93,9 +93,9 @@ about 6):
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
 | H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | Done 2026-11-21 | After the clean-up (the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b done 2026-11-21 (base37: `tests/host_harness.mm` split into `tests/harness/`, a file per surface over a shared fixture, each surface runnable alone; the same checks, messages and order in every mode; 14 of 14); h9c done 2026-11-21 (base38: G16's invariant, `PanelTable.commands`, 256 commands each followed by one check that every panel says the same in every place that shows it; no known exception; G18 measured, nothing left; 14 of 14, `host_harness` 1,671 of 1,671) |
-| H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
-| H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
-| H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
+| H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | Done 2026-11-21 | h10 (base39): `adifhost::Version` (the view, the buffer, the edit count, the length: the lint cache's key and the view); `apply` and `applyEdits` take it and return a refusal the caller can't ignore (`[[nodiscard]]`); every writer through `editor::applyEdits`, whose `writeEdits` is the only code that sends a Scintilla write, kept so by `layer_check`'s write check; each writer in one of three classes (the Log); the two bugs fixed, each with checks that failed on base38; 25 new harness checks (23 fail on base38), `host_harness` 1,710 of 1,710; three strings, in the five tables |
+| H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10, in two halves (the lead, 2026-11-21): h11a, the registry and every read and write through it (`Options` folded in, the ini byte for byte the same, a check keeping it so, the harness's one ini reader); h11b, what follows from the declarations (one "setting changed" notification, Reset, search, the styles' key lists) | |
+| H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. **Its main measured goal (the owner's, 2026-11-21): dragging and zooming the Map smooth on a large log.** First a benchmark, before any change: a large log with paths, worked areas (counties among them), squares and parks shown, timed a frame and a layer at a time (`os_signpost`) panning at three zooms, pinching, turning the globe and on the Night palette, against a frame's budget (16.7 ms at 60 Hz, 8.3 ms at 120 Hz). Then, in two halves: (a) nothing recomputed that a pan or zoom leaves the same: each data layer projected once a projection on the plane (as the base map's `projectedLayer` already is) and drawn through the view's transform, items outside the view skipped before they are built, the per-frame indexes (`drawLines`' three maps) made when the data changes, the 1:10m detail cached by area; (b) the layers' cached pictures, with a margin round the view, moved by Core Animation during a drag and redrawn where new map shows, drawn off the main thread where measuring shows it pays (`CATiledLayer`, `drawsAsynchronously`: Apple, "measure the actual performance benefits"); the Night palette as a filter on the GPU (G5) taken in. During a pinch or a drag the Map may show its cached picture scaled or moved, soft where it has to be, and draws it sharp once the user lets go (the owner's exception, 2026-11-21). Nothing else changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19; the order left to the lead, the owner's, 2026-11-21, provided the Map gets faster). Its benchmark first, measuring only: h8mb, running from 2026-11-21 (from base38, beside H10 and H11) | |
 | H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2) | G13, G17, G20 | After H8m | |
 | H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | After H12 | |
 | “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
@@ -103,7 +103,7 @@ about 6):
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
 | Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
 | Review | The end-of-spike review (the owner's, 2026-11-17): what each step built, checked for improvement and integration (much of it built by agents). Its last part (the owner's, 2026-11-20) is **comments and documentation**, to CONTRIBUTING.md's "Comments and documentation": the screen files first (`Panels/`, `Settings/`, `Tools/`, and the `UI/` and `Windowing/` they are built from), then the rest of `src/` and the tests. Each file gets its licence line (`SPDX-License-Identifier: GPL-3.0-or-later`, the owner's, 2026-11-20) and a short block of key facts at its top, a `///` comment on each declaration in its header, and sections marked for Xcode's jump bar (`#pragma mark` in the plugin, `// MARK:` in the portable core). Comments say why and carry no history. Only comments change: each file's tokens are the same before and after (comments aside), and the suite is as before. Clang's `-Wdocumentation` is turned on and clean, and a `comment_check` test keeps the standard: the licence line and a block on every file, none of the old `// ──` banners, no spike history in comments | — | After the proof, before Exit | |
-| I | Reliability and performance: measured tuning (its structural parts moved into H on 2026-11-19: G5's layers to H8m, G16 to H9, G13, G17 and G20 to H12) | G3 to G6 (G5's tuning), G14, G19, G21 to G23 | After the base | |
+| I | Reliability and performance: measured tuning (its structural parts moved into H on 2026-11-19: G5's layers to H8m, and on 2026-11-21 the Map's pan and zoom speed and the Night palette's filter, G16 to H9, G13, G17 and G20 to H12) | G3 to G6 (G5's tuning), G14, G19, G21 to G23 | After the base | |
 
 ## Who built each step
 
@@ -134,6 +134,7 @@ integration, not only for faults.
 | The tables' retired strings and the same keys (keys1) | Opus 5.5 | Opus 5.5 |
 | The harness split by surface (h9b) | Opus 5.5 | Opus 5.5 |
 | The per-command invariant over the panel table (h9c) | Opus 5.5 | Opus 5.5 |
+| One checked way to write to the log (h10) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1226,6 +1227,61 @@ integration, not only for faults.
   its testing section, G16, G18 and phase I (G18's row and its "Not yet" were stale: its checks date from
   2026-11-14). Found: below (a refused Start Logging closes the Map's and the Log Table's windows; a section panel's
   page grows with each open). **H9 done.** Snapshot base38.
+- **2026-11-21. The Map's pan and zoom made H8m's main goal (the owner's).** The owner: dragging and zooming the Map
+  over a lot of data can feel laggy; most of the time usable, but they want a real improvement; the order of the steps
+  doesn't matter to them provided it comes. Read in the code (not yet measured): each pan or zoom step
+  (`viewChanged`) redraws every layer on the main thread, and several work again what the step left the same:
+  `drawLines` makes three maps over every QSO and a great-circle path for each, in view or not; the worked areas
+  and squares project every outline point and test the view after; `placeParks`' key holds the pan, so the parks are
+  placed again at each step; past 12x the 1:10m detail is projected again (`detailPath`, no cache); the relief is
+  drawn again at high quality; the Night palette recolours every pixel on the CPU; the globe, its projection
+  changed by each turn, projects the world again and samples the relief again (up to 600,000 points). Only the
+  1:50m base map is kept a projection (`projectedLayer`). H8m's row now holds the benchmark and the two halves; G5's
+  row the causes. Asked of the owner the same day, and answered: the Map may be soft during a pinch or a drag,
+  drawn sharp once the user lets go (the owner's exception on screen, in H8m's row).
+- **2026-11-21. One checked way to write to the log (h10, H10; G32).** `adifhost::Version` is the active document as
+  edits were worked out from it: the view, the buffer, the edit count (one count for every document: `SCN_MODIFIED` names
+  the view, not the buffer, so a count a buffer would be less certain; an edit elsewhere only refuses a write that would
+  have been right) and the length. `adifhost::apply(h, v, edits)` returns the check's result or nullptr, and
+  `applyEdits(h, v, edits)` true or false, both `[[nodiscard]]`; both go through `editor::applyEdits` (`Editor/Lint.mm`),
+  which checks `current()` and then calls `writeEdits`, now the only code that sends a Scintilla write (Fix Lengths and
+  Reformat sent `SCI_REPLACETARGET` themselves). `layer_check` fails, naming the file and line, on any of 45 Scintilla
+  and 7 Nextpad++ text-writing messages outside it, a call of `writeEdits` elsewhere, or a raw `SendMessage`.
+  - **The census:** 23 writers of an open log and 2 of a log's file. Beyond the two known bugs, data was at risk on
+    base38 in Import's Apply (no buffer check: it wrote into whichever log was active), QSL labels' Mark as Sent (by
+    position after the log changed), Bulk Edit, Remove Duplicates and Compare and Merge (a plan made again and applied
+    unseen), and the Record Panel (a value into another log of the same layout; from the code).
+  - **Class 1, worked out and written in one turn:** the Log Table's cell edit and row actions (rows followed into the
+    log as it is), Add Row, New QSO, Organize and Import CSV (moved here from class 2: their lists are field names and
+    CSV rows, not places in the log), autocomplete, the hand-edit mark, Fix Lengths, Reformat, the Record Panel (its
+    record tied to its document). **Class 2, a list the user confirmed:** Bulk Edit, Remove Duplicates, Compare and
+    Merge, Check Log, Import, the labels: the list keeps its version; if the log changed, nothing is written, the list
+    is made again, and the refusal is said. **Class 3, a result that arrives later:** Uploads' marks follow each QSO by
+    identity (`adif::recordsFollowed`: by place while the log is unchanged, else by key), name those they can't follow
+    and never write into another log; Sync already waited for a log's tab, and now names the QSOs it used to drop
+    silently; Capture unchanged; Enrich is class 3, each change followed by identity (an existing check wants what still
+    matches applied), the skipped still listed and counted. Enrich keeps its difference (not marked validated).
+  - **Said:** `ADIFToolPane` gained `setNotWritten:` and `announce:` (the status line and VoiceOver, as the Log Table's
+    "Not written" was; the Log Table's own now uses it). Three strings, in the five tables, one retired: "Not written:
+    the log changed since the list was made. The list now shows the log as it is: check it, then apply again."; "Not
+    written: the table changed as you chose these rows. Find their records and choose them again."; and a plural one
+    naming the QSOs a reply couldn't mark.
+  - **The two bugs:** the headings menu keeps the field's name (`table.menuField`), and each row of the row actions and
+    Bulk Edit Selected is followed into the log as it is. All 8 of their checks failed on base38 (NAME removed for
+    COMMENT, data into the record above).
+  - **Proof.** 25 new checks in 7 parts (and 14 the fixture's helpers make), 23 failing on base38; `adif_tests` 2,032;
+    every existing check's message, verbose, identical to base38's second run in the full mode (the first differs in
+    the PSKReporter line, as base38's two runs do), containment and unopened identical. Mutations: the version check
+    removed (the 10 class 2 refusals fail), a writer around the one way (`layer_check` names `Tools/Organize.mm:184`),
+    the headings by index (both Remove FIELD checks fail), the row groups and the selection unchecked (5 and 1 fail).
+    Speed: the check 0.007 to 0.011 µs a call; following on 30,000 records 8 to 9 ms unchanged, 50 ms by key, against
+    the 79 ms re-check `apply` already makes. Its suite: 14 of 14, three times (`host_harness` 1,710 of 1,710).
+
+  **Merged** onto base38: `integrate.py` clean (49 files), the tree equal to the worktree's but for the lead's docs. The
+  integrated tree's suite: 14 of 14 (`host_harness` 1,710 of 1,710, containment 567, unopened Map 95, `lang_layout`
+  clean). The lead: CONTRIBUTING's `layer_check` row; WINDOWING_ARCHITECTURE's G32 and 10.5's "Write to the log";
+  the two bugs' follow-ups closed, Enrich's kept, h10's findings below. The owner's by-hand list, a step at a time for
+  each class: `h10-report.md`, section 10. **H10 done.** Snapshot base39.
 
 ## Follow-ups found on the way
 
@@ -1313,16 +1369,18 @@ under the ground rules.
   Organize, a paste or an undo in the editor, a QSO inserted in time order), Return writes the edit into the record above:
   an edit of K7AFS went into K7TDX in the experiment. A record arriving at the end is fine (the containment checks test
   that). To fix: keep the pending rows and `table.recs` in step, or send the edit by record key.
-- **Remove FIELD from Every Record can remove another field (a bug; data at risk; in the spike: H10).** Found by ltfix.
+- **Remove FIELD from Every Record can remove another field (a bug; data at risk; fixed in H10, 2026-11-21).** Found by ltfix.
   The Log Table's headings menu keeps the column's index when it opens (`table.menuColumn`); if a refresh rebuilds the
   columns while the menu is open (the log's fields changed), the index can name another field than the one in the
-  item's title, which is then removed from every record. To fix: keep the field's name when the menu opens.
-- **Bulk Edit and the row actions just after a change (a bug; data at risk, a narrow window; in the spike: H10).** Found
+  item's title, which is then removed from every record. To fix: keep the field's name when the menu opens. Done (h10):
+  the menu keeps `table.menuField`; with that field gone from the log, nothing is written ("No record has FIELD.").
+- **Bulk Edit and the row actions just after a change (a bug; data at risk, a narrow window; fixed in H10, 2026-11-21).** Found
   by ltfix. They take groups from `table.recs` and write them into the log as it is now (`tableChange()`,
   `bulkPlan()`); `table.recs` follows the log a moment late (the lint's debounce, then a quarter of a second), so in
   that moment a group can name another record. Bulk Edit's Apply refuses a changed count, which catches some of it;
   the cell edit now checks (`recordNow`). To fix: the same check for each group in `tableChange()` and
-  `logtable::selection()`.
+  `logtable::selection()`. Done (h10): each row is followed into the log as it is (`adif::recordsFollowed`); one that
+  can't be followed means nothing is written, said ("Not written: the table changed as you chose these rows…").
 - **The stencils plan and the presentations doc predate decisions 8 and 11 (for the session that edits them).** Found
   by md1. `LAYOUT_STENCILS_PLAN.md`: a layout carrying the Map's overlays (:111, :210-211, :313) would give the legend's
   place and layout and the spot rate, Map Display settings, a second home; its keys "added to version 1" (:317-320,
@@ -1613,7 +1671,8 @@ under the ground rules.
   showing the logged contact until the next edit; inferred from the code by the planning pass, not seen.
 - **Enrich's Apply (after the spike).** Enrich applies its edits without marking the buffer as validated on
   request, unlike every other tool's `adifhost::apply`; kept exact in H8 (`adifhost::` edit and recheck
-  calls), to decide whether it should match the others.
+  calls), to decide whether it should match the others. Since H10 (2026-11-21) its writes go through the checked call
+  (`applyEdits` with the version) and each change is followed by record identity; only this difference remains.
 - **The tools' refresh in two halves (after the spike).** The shell's refresh pass calls
   `logtools::documentChanged()` and `documentChangedLast()` with Activations & Spots between them, only to
   keep the order they always ran in (Summary to Export Activation Logs, then Spots, then Organize and
@@ -1645,6 +1704,15 @@ under the ground rules.
   leaves the empty stack and its constraints: one stack and about 18 constraints more per open, for as long as
   Nextpad++ runs. Nothing shows wrong. Smallest fix: `[out removeFromSuperview]` at the end of `returnSection:`, or
   one stack reused. Found by h9c (measured: 1,217, 1,289 and 1,559 constraints after the 1st, 5th and 20th open).
+- **From H10's census (after the spike; `h10-report.md`, section 9).** The row menu's actions take `activeColumn`, an
+  index a column rebuild keeps (the active cell is drawn, so it isn't hidden; keep it by field). Uploads marks Y on a
+  record found by key whose other fields changed while it was sent (M would be truer: compare with `sentFrom`). Sync
+  marks the first of two records with the same `qsoKey`. Sync's "not found" line isn't announced to VoiceOver (the
+  engine has no window). The Record Panel's refusal is a beep (it has no status line). Bulk Edit's and Remove
+  Duplicates' previews are cleared by the shell's follow pass 0.65 s after any check, a preview made again by a refusal
+  too. Opening a file while a class 2 list shows refuses its Apply (the conservative count). The harness's Scintilla
+  sends no `SCN_MODIFIED` for the plugin's own writes, and its fixture has one document (two logs in two views not
+  modelled).
 
 ## Exit
 

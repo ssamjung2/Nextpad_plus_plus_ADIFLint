@@ -136,7 +136,9 @@ void tableRefresh() {
         [table.menu addItem:NSMenuItem.separatorItem];
         ADIFBlockMenuItem([table.menu addItemWithTitle:T(@"Add Field...") action:nil keyEquivalent:@""], ^{ tableShowAddField(); });
         table.removeItem = [table.menu addItemWithTitle:T(@"Remove Field from Every Record") action:nil keyEquivalent:@""];
-        ADIFBlockMenuItem(table.removeItem, ^{ tableRemoveField(table.menuColumn); });
+        ADIFBlockMenuItem(table.removeItem, ^{
+            tableRemoveField(table.menuField.empty() ? tableField(table.w.table.activeColumn) : table.menuField);
+        });
         std::vector<std::vector<std::string>> rows;
         table.starts.clear();
         rows.reserve(table.recs.size());
@@ -243,8 +245,8 @@ void open() {
         w.table.onClearCells = ^{ tableClearCells(); };
         w.table.onDeleteRows = ^{ tableDeleteRows(); };
         w.table.onHeaderMenuOpen = ^(NSInteger column) {
-            table.menuColumn = column;
-            std::string field = tableField(column);
+            table.menuField = tableField(column);
+            const std::string &field = table.menuField;
             table.removeItem.title = field.empty() ? T(@"Remove Field from Every Record")
                                                    : ADIFString("Remove " + field + " from Every Record");
             table.removeItem.enabled = !field.empty();
@@ -275,7 +277,7 @@ void open() {
         [rowMenu addItem:NSMenuItem.separatorItem];
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
         rowItem(@"Add Field...", @"", 0, ^{ tableShowAddField(); });
-        rowItem(@"Remove This Column's Field from Every Record", @"", 0, ^{ tableRemoveField(-1); });
+        rowItem(@"Remove This Column's Field from Every Record", @"", 0, ^{ tableRemoveField(tableField(table.w.table.activeColumn)); });
         [w.table setRowMenu:rowMenu];
         w.table.onSortChanged = ^(NSInteger column, BOOL ascending) {
             std::string field = column == 0 ? "#" : column > 0 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : "";

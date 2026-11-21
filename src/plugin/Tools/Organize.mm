@@ -138,6 +138,7 @@ static void orgApply() {
     try {
         NppHandle h = scintilla();
         adif::LintResult r = lint(h);  // a copy: the edit changes the document
+        Version v = version(h);
         if (!hasRecords(r)) {
             [org.w.pane setStatus:@"This document has no ADIF records." severity:2];
             return;
@@ -177,7 +178,8 @@ static void orgApply() {
             [org.w.pane setStatus:@"Already in this order: nothing changed." severity:-1];
             return;
         }
-        adifhost::apply(h, {adif::TextEdit{0, text.size(), merged}});
+        // The sort keys and field order are names, not places: worked out from the log as it is, in this turn, never stale.
+        if (!adifhost::apply(h, v, {adif::TextEdit{0, text.size(), merged}})) return;
         std::string st;
         if (moved) st += trf("Sorted {records} by {keys}.", {{"records", plural(adif::recordCount(r.model), "record")}, {"keys", orgKeysText(keys)}}) + " ";
         if (edited) st += trf("Put the fields of {records} in order.", {{"records", plural(edited, "record")}}) + " ";

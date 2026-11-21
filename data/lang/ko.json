@@ -993,6 +993,11 @@
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "아직 값이 없음: {variables}(새 QSO 또는 프로필의 국 정보)",
   "Not well-formed XML: {problem}": "올바른 XML이 아닙니다: {problem}",
   "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "기록되지 않음: “{value}”을(를) 입력하는 동안 표가 바뀌었습니다. 해당 레코드를 찾아 다시 입력하세요.",
+  "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.": "기록되지 않음: 목록을 만든 뒤 로그가 바뀌었습니다. 이제 목록은 지금의 로그를 보여 줍니다. 확인한 다음 다시 적용하세요.",
+  "Not written: the table changed as you chose these rows. Find their records and choose them again.": "기록되지 않음: 이 행을 고르는 동안 표가 바뀌었습니다. 해당 레코드를 찾아 다시 고르세요.",
+  "Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. Find it, then mark it by hand or send it again.|Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. Find them, then mark them by hand or send them again.": {
+   "other": "기록되지 않음: 응답이 왔을 때 QSO {n}건이 바뀌었거나 활성 로그에 없어 보냄으로 표시되지 않았습니다: {list}. 찾아서 직접 표시하거나 다시 보내세요."
+  },
   "Now: {text}": "지금: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "RTTY에서는 일련번호를 두 번 보내기: 이 모드는 오류를 정정하지 않음",
   "Only if you like to give it": "말하고 싶을 때만",
@@ -2988,7 +2993,6 @@
   "{qsos} with an exact place (Contacts).": "정확한 위치가 있는 {qsos}(교신 상대).",
   "{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).": "정확한 위치가 있는 {qsos}(교신 상대, LAT/LON {n}개는 쓰지 않음: 자리표시 값이거나 QSO의 그리드에서 멀리 떨어짐).",
   "{qsos}, confirmed ({calls})": "{qsos}, 확인됨({calls})",
-  "{records} changed or were in another document, so their status was not set.": "{records}이(가) 바뀌었거나 다른 문서에 있어 상태를 설정하지 않았습니다.",
   "{records} left out (no CALL, date, time, band or mode)": "{records} 제외(CALL, 날짜, 시각, 밴드, 모드 없음)",
   "{records} skipped: {why}.": "{records} 건너뜀: {why}.",
   "{records} with a wrong length or text between fields left as they were.": "길이가 틀리거나 필드 사이에 텍스트가 있는 {records}은(는) 그대로 두었습니다.",

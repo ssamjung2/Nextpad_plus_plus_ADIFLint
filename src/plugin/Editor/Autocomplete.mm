@@ -74,6 +74,7 @@ static void finishPendingField(intptr_t dataEnd) {
     NppHandle h = adifhost::scintilla();
     if (gEditor.pending.buffer != adifhost::buffer()) return;
     const adif::LintResult &r = lintNow(h);
+    adifhost::Version v = adifhost::version(h);
     for (const adif::ModelField &f : r.model.fields) {
         if ((intptr_t)f.tagB != gEditor.pending.tagB) continue;
         std::string_view text = adifhost::text(h);
@@ -83,10 +84,10 @@ static void finishPendingField(intptr_t dataEnd) {
             if (e < b) return;
             while (e > b && (text[e - 1] == ' ' || text[e - 1] == '\t' || text[e - 1] == '\r' || text[e - 1] == '\n')) --e;
             std::string digits = std::to_string(adif::measureLength(text.substr(b, e - b), adifhost::lengthUnit(), adifhost::utf8(h)));
-            if (text.substr(f.lenB, f.lenE - f.lenB) != digits) applyEdits(h, {{f.lenB, f.lenE, digits}});
+            if (text.substr(f.lenB, f.lenE - f.lenB) != digits && !editor::applyEdits(h, v, {{f.lenB, f.lenE, digits}})) return;
         } else {
             for (const adif::LengthFix &fix : r.fixes)
-                if (fix.start == f.lenB) applyEdits(h, {{fix.start, fix.end, fix.digits}});
+                if (fix.start == f.lenB && !editor::applyEdits(h, v, {{fix.start, fix.end, fix.digits}})) return;
         }
         return;
     }
@@ -148,7 +149,7 @@ static void insertChosenName(intptr_t start, std::string name) {
     bool marker = name == "EOR" || name == "EOH";
     bool closed = (size_t)caret < text.size() && text[(size_t)caret] == '>';
     std::string insert = marker ? name + (closed ? "" : ">") : name + ":0>";
-    applyEdits(h, {{(size_t)start, (size_t)caret, insert}}, true);
+    if (!editor::applyEdits(h, adifhost::version(h), {{(size_t)start, (size_t)caret, insert}}, true)) return;  // worked out in this turn
     intptr_t after = start + (intptr_t)insert.size() + (marker && closed ? 1 : 0);
     adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)after);
     if (marker) return;
@@ -168,10 +169,11 @@ static void insertChosenValue(intptr_t start, std::string value) {
     NppHandle h = adifhost::scintilla();
     intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
     const adif::LintResult &r = lintNow(h);
+    adifhost::Version v = adifhost::version(h);
     for (const adif::ModelField &f : r.model.fields) {
         if ((intptr_t)f.gt + 1 != start) continue;
         std::string digits = std::to_string(adif::measureLength(value, adifhost::lengthUnit(), adifhost::utf8(h)));
-        applyEdits(h, {{f.lenB, f.lenE, digits}, {(size_t)start, (size_t)std::max(caret, start), value}}, true);
+        if (!editor::applyEdits(h, v, {{f.lenB, f.lenE, digits}, {(size_t)start, (size_t)std::max(caret, start), value}}, true)) return;
         intptr_t shift = (intptr_t)digits.size() - (intptr_t)(f.lenE - f.lenB);
         adifhost::sci(h, SCI_GOTOPOS, (uintptr_t)(start + shift + (intptr_t)value.size()));
         gEditor.pending.active = false;

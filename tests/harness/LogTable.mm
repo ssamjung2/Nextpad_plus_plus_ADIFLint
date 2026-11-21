@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Log Table's checks: readable dates and times, edits written back, columns chosen, the sort remembered; a spreadsheet's copy, paste
-// and fill; and an edit going into the record edited, or into none (editChecks, also run docked in the containment mode).
+// and fill; and an edit going into the record edited, or into none (editChecks, also run docked in the containment mode); the row
+// actions and Remove FIELD just after a change, into the records chosen or into none.
 //
 // Shares:   editChecks (PanelHosts.mm runs it docked).
 // Needs:    the sort the log tools saved and the imports' features log; for the spreadsheet, the table as Sort and Organize leaves it
@@ -530,6 +531,186 @@ void edits() {
     CHECK(pane() && findTable(pane()) && panelShown(windowTitled(@"Log Table")), "the Log Table on its own, for its edits");
     editChecks("on its own", pane, nullptr);
     [findButton(pane(), @"Close") performClick:nil];
+    pump(0.2);
+}
+
+#pragma mark - Just after a change, and across a column rebuild
+
+// The row actions, Bulk Edit Selected... and the headings' Remove FIELD from Every Record, the log having changed a moment before (the
+// table follows it a moment late, so its rows and columns may be a refresh behind): each writes into the records chosen, found in the
+// log as it is, or into none and says so; Remove FIELD removes the field the menu was opened over, by its name.
+void rows() {
+    auto rec = [](const char *call, const char *time, const char *comment, const char *extra = "") {
+        return "<QSO_DATE:8>20261006 <TIME_ON:4>" + std::string(time) + " <CALL:" + std::to_string(std::strlen(call)) + ">" + call +
+               " <BAND:3>20m <MODE:2>CW <COMMENT:" + std::to_string(std::strlen(comment)) + ">" + comment + " " + extra + "<EOR>\n";
+    };
+    const std::string was = H.doc, head = "rows\n<ADIF_VER:5>3.1.7\n<EOH>\n";
+    const std::string base = head + rec("K7TDX", "1000", "one") + rec("K7AFS", "1010", "two") + rec("K7BKV", "1020", "three") +
+                             rec("K7CCC", "1030", "four");
+    const size_t top = head.size();
+    const std::string rowsNotWritten = "Not written: the table changed as you chose these rows. Find their records and choose them again.";
+    run("Log Table...");
+    NSWindow *lw = windowTitled(@"Log Table");
+    NSView *pane = lw ? panelView(lw) : nil;
+    NSTableView *gt = pane ? findTable(pane) : nil;
+    id tw = gt.delegate;
+    CHECK(gt && tw, "the Log Table on its own, for its row actions just after a change");
+    if (!gt) return;
+    auto follow = [&]() {  // the log changed, with Scintilla's notice: the table follows a moment later
+        int checked = gDocChecks;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    auto colOf = [&](NSString *title) -> NSInteger {
+        for (NSTableColumn *c in gt.tableColumns)
+            if ([c.title isEqualToString:title]) return c.identifier.integerValue;
+        return -1;
+    };
+    auto select = [&](std::vector<std::string> calls, NSString *column) {
+        [gt.window makeFirstResponder:nil];
+        NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
+        NSString *callColumn = [NSString stringWithFormat:@"%ld", (long)colOf(@"CALL")];
+        for (NSInteger r = 0; r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+            for (const std::string &c : calls)
+                if ([cell(gt, r, callColumn) isEqualToString:@(c.c_str())]) [set addIndex:(NSUInteger)r];
+        [gt selectRowIndexes:set byExtendingSelection:NO];
+        if (column) [tw setValue:@(colOf(column)) forKey:@"activeColumn"];
+        return set.count == calls.size();
+    };
+    auto shown = [&](const std::string &doc) {  // the log `doc`, the table showing it
+        H.doc = doc;
+        follow();
+    };
+    // A record typed above the others in the editor: Scintilla's notice, and the action at once, before the table follows.
+    auto arriveAbove = [&]() {
+        H.doc.insert(top, rec("K9NEW", "0900", "new"));
+        notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_INSERTTEXT);
+        return H.doc;
+    };
+    auto menuItem = [&](NSMenu *menu, NSString *prefix) {
+        for (NSInteger i = 0; i < menu.numberOfItems; ++i)
+            if ([[menu itemAtIndex:i].title hasPrefix:prefix]) {
+                [menu performActionForItemAtIndex:i];
+                return true;
+            }
+        return false;
+    };
+    auto lineOf = [](const std::string &doc, const char *call) {
+        size_t at = doc.find("<CALL:" + std::to_string(std::strlen(call)) + ">" + call + " ");
+        if (at == std::string::npos) return std::string();
+        size_t b = doc.rfind('\n', at) + 1, e = doc.find('\n', at);
+        return doc.substr(b, e - b + 1);
+    };
+    // `now` is `before` but for `call`'s record, whose line has `has` (and not `hasNot`).
+    auto onlyIn = [&](const std::string &now, const std::string &before, const char *call, const std::string &has, const std::string &hasNot) {
+        std::string mine = lineOf(now, call), old = lineOf(before, call);
+        if (mine.empty() || old.empty()) return false;
+        std::string expect = before;
+        expect.replace(expect.find(old), old.size(), mine);
+        return now == expect && mine.find(has) != std::string::npos && (hasNot.empty() || mine.find(hasNot) == std::string::npos);
+    };
+    auto status = [&]() { return std::string(labelWithLines(pane, 4).UTF8String); };
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and the table follows
+
+    // Fill Down, Clear Cells, Paste and Delete Rows, a record having arrived above the rows chosen a moment before.
+    shown(base);
+    bool chosen = select({"K7AFS", "K7CCC"}, @"COMMENT");
+    std::string arrived = arriveAbove();
+    bool menu = menuItem(gt.menu, @"Fill Down");
+    CHECK(chosen && menu && onlyIn(H.doc, arrived, "K7CCC", "<COMMENT:3>two ", ""),
+          "Log Table, just after a change: Fill Down writes K7AFS's COMMENT into K7CCC, the row chosen, and nothing else:\n%s", H.doc.c_str());
+    shown(base);
+    chosen = select({"K7BKV"}, @"COMMENT");
+    arrived = arriveAbove();
+    menu = menuItem(gt.menu, @"Clear Cells");
+    CHECK(chosen && menu && onlyIn(H.doc, arrived, "K7BKV", "<BAND:3>20m", "<COMMENT"),
+          "Log Table, just after a change: Clear Cells clears K7BKV's COMMENT, the row chosen, and nothing else:\n%s", H.doc.c_str());
+    shown(base);
+    chosen = select({"K7BKV"}, @"COMMENT");
+    [gClipboard clearContents];
+    [gClipboard setString:@"pasted" forType:NSPasteboardTypeString];
+    arrived = arriveAbove();
+    menu = menuItem(gt.menu, @"Paste");
+    CHECK(chosen && menu && onlyIn(H.doc, arrived, "K7BKV", "<COMMENT:6>pasted ", ""),
+          "Log Table, just after a change: Paste writes into K7BKV, the row chosen, and nothing else:\n%s", H.doc.c_str());
+    shown(base);
+    chosen = select({"K7BKV"}, nil);
+    arrived = arriveAbove();
+    menu = menuItem(gt.menu, @"Delete Rows");
+    std::string deleted = arrived;
+    deleted.erase(deleted.find(lineOf(arrived, "K7BKV")), lineOf(arrived, "K7BKV").size());
+    CHECK(chosen && menu && H.doc == deleted, "Log Table, just after a change: Delete Rows deletes K7BKV, the row chosen, and no other:\n%s",
+          H.doc.c_str());
+
+    // The row chosen gone from the log a moment before (deleted in the editor, or by an undo): nothing written, and said.
+    shown(base);
+    chosen = select({"K7BKV"}, nil);
+    H.doc.erase(H.doc.find(lineOf(base, "K7BKV")), lineOf(base, "K7BKV").size());
+    notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_DELETETEXT);
+    std::string gone = H.doc;
+    menu = menuItem(gt.menu, @"Delete Rows");
+    CHECK(chosen && menu && H.doc == gone && status() == rowsNotWritten,
+          "Log Table, the row chosen gone a moment before: Delete Rows writes nothing (%s), and says so: %s",
+          H.doc == gone ? "so" : "written", status().c_str());
+
+    // Bulk Edit Selected... just after a change: the record chosen, found in the log as it is.
+    shown(base);
+    chosen = select({"K7BKV"}, nil);
+    arrived = arriveAbove();
+    press(findButton(pane, @"Bulk Edit Selected..."));
+    NSWindow *bw = windowTitled(@"Bulk Edit");
+    NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
+                   *boxes = [NSMutableArray array];
+    collect(bw.contentView, NSComboBox.class, combos);
+    collect(bw.contentView, NSTextField.class, fields);
+    collect(bw.contentView, NSPopUpButton.class, pops);
+    collect(bw.contentView, NSButton.class, boxes);
+    for (NSPopUpButton *pb in pops)
+        if ([pb indexOfItemWithTitle:@"Set a field"] >= 0) {
+            [pb selectItemWithTitle:@"Set a field"];
+            [pb sendAction:pb.action to:pb.target];
+        }
+    for (NSButton *b in boxes)
+        if (([b.title isEqualToString:@"Only where"] || [b.title hasPrefix:@"Only where it is missing"]) && b.state == NSControlStateValueOn)
+            [b performClick:nil];
+    for (NSComboBox *c in combos)
+        if ([c.placeholderString hasPrefix:@"e.g. MY_GRIDSQUARE"]) c.stringValue = @"BAND";
+    for (NSTextField *f in fields)
+        if ([f.placeholderString isEqualToString:@"new value"]) f.stringValue = @"17m";
+    press(findButton(bw.contentView, @"Preview"));
+    press(findButton(bw.contentView, @"Apply 1 Change"));
+    [bw orderOut:nil];
+    CHECK(chosen && bw && onlyIn(H.doc, arrived, "K7BKV", "<BAND:3>17m", ""),
+          "Log Table, just after a change: Bulk Edit Selected... sets BAND in K7BKV, the row chosen, and nothing else:\n%s", H.doc.c_str());
+
+    // Remove FIELD from Every Record, the columns made again while its menu is open: a field arriving before COMMENT (NAME) moves
+    // COMMENT's column; the field the menu opened over is removed, and no other. And the field gone meanwhile: removed from none.
+    shown(base);
+    void (^menuOpen)(NSInteger) = [tw valueForKey:@"onHeaderMenuOpen"];
+    menuOpen(colOf(@"COMMENT"));
+    H.doc.insert(top, rec("K9NEW", "0900", "new", "<NAME:3>BOB "));
+    follow();
+    bool moved = colOf(@"NAME") > 0 && colOf(@"NAME") < colOf(@"COMMENT");
+    menu = menuItem(gt.headerView.menu, @"Remove ");
+    CHECK(moved && menu && H.doc.find("<COMMENT") == std::string::npos && H.doc.find("<NAME:3>BOB ") != std::string::npos,
+          "Log Table: Remove COMMENT from Every Record, the columns made again while its menu was open (NAME before it now): COMMENT "
+          "removed, NAME kept:\n%s", H.doc.c_str());
+    shown(base);
+    menuOpen = [tw valueForKey:@"onHeaderMenuOpen"];
+    menuOpen(colOf(@"COMMENT"));
+    std::string none = base;
+    for (size_t at; (at = none.find("<COMMENT:")) != std::string::npos;) none.erase(at, none.find(' ', at) + 1 - at);
+    H.doc = none;
+    follow();
+    menu = menuItem(gt.headerView.menu, @"Remove ");
+    CHECK(menu && H.doc == none && status() == "No record has COMMENT.",
+          "Log Table: Remove COMMENT from Every Record, COMMENT gone from the log while its menu was open: nothing written (%s), and "
+          "said: %s", H.doc == none ? "so" : "written", status().c_str());
+
+    [gt.window makeFirstResponder:nil];
+    H.doc = was;
+    follow();
+    [findButton(pane, @"Close") performClick:nil];
     pump(0.2);
 }
 

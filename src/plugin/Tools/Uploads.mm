@@ -53,12 +53,14 @@ struct Upload {
     std::string locationFor;  // LoTW: the profile (lastLocationKey) the Station Location and certificate were offered for
     NSButton *includeDone = nil, *selectionOnly = nil, *upload = nil, *stop = nil;
     intptr_t buffer = 0;
+    Version planned;  // the log the list was made from: Upload sends nothing from any other, or from it changed
     std::vector<adif::UploadItem> items;  // model rows
     bool running = false, cancelled = false, results = false;
     // The run: what was sent, and what came back.
     struct Sent {
         size_t row;
         int group;
+        long record = -1;  // its index in sentFrom
         std::string call, date, time, adi;
         std::string key;   // HRDLog: the QSO as the log has it, to update it (adif::qsoKeyAdi)
         std::string json;  // HamQTH: the request (adif::hamqthQsoJson)
@@ -66,6 +68,7 @@ struct Upload {
         bool ok = false;
     };
     std::vector<Sent> sent;
+    std::vector<adif::Record> sentFrom;  // the log's records as the run started: the marks follow each record sent from there
     // eQSL.info: what its imports counted (imported, skipped as duplicates, invalid), and the QSOs left unmarked.
     long long imported = 0, duplicates = 0, invalid = 0, unmarked = 0;
     std::string lockedUntil;  // ClubsOTA: when the first log sent stops being changeable (mutable_until)
@@ -260,6 +263,7 @@ void plan(Upload &u, bool keepTicks = false) {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         u.buffer = buffer();
+        u.planned = version(h);
         u.results = false;
         [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         if (u.account) u.account.stringValue = accountLine(u.service);
@@ -399,42 +403,60 @@ void plan(Upload &u, bool keepTicks = false) {
     }
 }
 
-// The run is over: mark the records that the service accepted, in one undo step.
+// The run is over: mark the records that the service accepted, in one undo step. The replies came later: each record sent is found
+// again in the log as it is now (by place while nothing that names a record changed, else by its key), and a record that went, can't
+// be told from another or is in a log no longer active is marked nowhere and named. Another log is never marked: the marks say what
+// a service took from the log the user had open, so they wait for no other moment; sending again is safe (a service answers that it
+// has the QSO, and Uploads marks it then).
 void finish(Upload &u, const std::string &summary, int severity) {
     setRunning(u, false);
     u.results = true;
     u.upload.enabled = NO;  // Refresh lists what is left, so nothing is sent twice by accident
     u.upload.title = T(@"Upload");
     std::vector<int> groups;
-    size_t ok = 0, moved = 0;
+    std::vector<std::string> unmarked;  // "K7AFS 2026-10-06 10:10"
+    auto name = [](const Upload::Sent &s) { return s.call + " " + adif::displayDate(s.date) + " " + adif::displayTime(s.time); };
     try {
+        std::vector<const Upload::Sent *> taken;
+        std::vector<long> records;
+        for (const Upload::Sent &s : u.sent) {
+            if (!s.ok) continue;
+            taken.push_back(&s);
+            records.push_back(s.record);
+        }
         NppHandle h = scintilla();
-        if (buffer() == u.buffer && !readOnly(h)) {
+        if (!taken.empty() && buffer() == u.buffer && !readOnly(h)) {
             adif::LintResult r = lint(h);  // a copy: the edit changes the document
+            Version v = version(h);
             std::string_view text = adifhost::text(h);
-            for (const Upload::Sent &s : u.sent) {
-                if (!s.ok) continue;
-                ++ok;
-                bool same = s.group >= 0 && (size_t)s.group < r.model.groups.size() &&
-                            adif::equalsNoCase(adif::groupValue(text, r.model, r.model.groups[(size_t)s.group], "CALL"), s.call) &&
-                            adif::groupValue(text, r.model, r.model.groups[(size_t)s.group], "QSO_DATE") == s.date &&
-                            adif::groupValue(text, r.model, r.model.groups[(size_t)s.group], "TIME_ON") == s.time;
-                if (same) groups.push_back(s.group);
-                else ++moved;
+            std::vector<adif::Record> now = adif::records(text, r.model);
+            std::vector<long> at = adif::recordsFollowed(u.sentFrom, records, now);
+            for (size_t i = 0; i < taken.size(); ++i) {
+                if (at[i] >= 0) groups.push_back(now[(size_t)at[i]].group);
+                else unmarked.push_back(name(*taken[i]));
             }
-            if (!groups.empty())
-                adifhost::apply(h, adif::markUploaded(text, r.model, groups, u.service, utcNow("%Y%m%d"), lengthUnit(), utf8(h)));
+            // Worked out from the log as it is, in this turn: never stale.
+            if (!groups.empty() &&
+                !adifhost::apply(h, v, adif::markUploaded(text, r.model, groups, u.service, utcNow("%Y%m%d"), lengthUnit(), utf8(h)))) {
+                groups.clear();
+                unmarked.clear();
+                for (const Upload::Sent *s : taken) unmarked.push_back(name(*s));
+            }
         } else {
-            for (const Upload::Sent &s : u.sent) ok += s.ok;
-            moved = ok;
+            for (const Upload::Sent *s : taken) unmarked.push_back(name(*s));
         }
     } catch (...) {
     }
     adif::UploadFields f = adif::uploadFields(u.service);
     std::string st = summary;
     if (!groups.empty()) st += " " + trf("Marked {records} {status} Y (one undo step).", {{"records", plural(groups.size(), "record")}, {"status", f.status}});
-    if (moved) st += " " + trf("{records} changed or were in another document, so their status was not set.", {{"records", plural(moved, "record")}});
-    [u.w.pane setStatus:ADIFString(st) severity:severity];
+    if (unmarked.empty()) {
+        [u.w.pane setStatus:ADIFString(st) severity:severity];
+        return;
+    }
+    std::string notWritten = notWrittenNotFound(unmarked);
+    [u.w.pane setStatus:ADIFString(st + " " + notWritten) severity:2];
+    [u.w.pane announce:ADIFString(notWritten)];
 }
 
 void sendNext(Upload &u);
@@ -1020,7 +1042,7 @@ void startUpload(Upload &u) {
     if (u.running) return;
     try {
         NppHandle h = scintilla();
-        if (buffer() != u.buffer) {
+        if (buffer() != u.buffer || !current(h, u.planned)) {  // send only what the list showed
             plan(u);
             [u.w.pane setStatus:@"The log changed; check the list, then Upload again." severity:1];
             return;
@@ -1029,6 +1051,9 @@ void startUpload(Upload &u) {
         std::string_view text = adifhost::text(h);
         std::vector<bool> ticks = [u.w.pane.table ticked];
         u.sent.clear();
+        u.sentFrom = adif::records(text, r.model);
+        std::map<int, long> recordOf;  // group -> its index in sentFrom
+        for (size_t k = 0; k < u.sentFrom.size(); ++k) recordOf[u.sentFrom[k].group] = (long)k;
         u.next = u.inFlight = 0;
         ++u.run;
         u.fatal.clear();
@@ -1050,6 +1075,7 @@ void startUpload(Upload &u) {
             Upload::Sent s;
             s.row = row;
             s.group = i.group;
+            s.record = recordOf.count(i.group) ? recordOf[i.group] : -1;
             s.call = i.call;
             s.date = i.date;
             s.time = i.time;

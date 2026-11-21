@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Enrich Log's checks: QRZ.com (missing fields, a changed record skipped, Connection refused held for 24 hours), HamQTH, the country
-// data, and lookups again once an account is back; the country data from the AD1C file on the features log.
+// data, and lookups again once an account is back; the country data from the AD1C file on the features log; and changes proposed
+// before the log changed going into their own records, or none.
 //
 // Shares:   its window (ew), its Find Data button and choose(): Settings' accounts check what an account removed does to Find Data.
 // Needs:    Settings' accounts, for lookups again; the features log as the Log Table's part leaves it, for its country data.
@@ -194,6 +195,92 @@ void countryData() {
         snapshot(ce, "enrich-country");
         [ce orderOut:nil];
     }
+}
+
+#pragma mark - Changes proposed before the log changed
+
+// The lookups come before the log may have been edited: Apply finds each change's record again in the log as it is (a record typed
+// above them moves them, and they are written into their own records); a record that went gets nothing, and its changes stay listed;
+// another log active, nothing is written into it.
+void stale() {
+    const std::string was = H.doc, wasPath = H.path;
+    const intptr_t wasBuffer = H.bufferId;
+    const std::string head = "stale\n<ADIF_VER:5>3.1.7\n<EOH>\n";
+    const std::string base = head + "<CALL:5>3A2MW <QSO_DATE:8>20261006 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <EOR>\n"
+                                    "<CALL:5>4L1AB <QSO_DATE:8>20261006 <TIME_ON:4>2205 <BAND:3>20m <MODE:2>CW <EOR>\n";
+    const std::string above = "<CALL:4>W9ZZ <QSO_DATE:8>20261006 <TIME_ON:4>2100 <BAND:3>20m <MODE:2>CW <EOR>\n";
+    auto shown = [&](const std::string &doc) {
+        int checked = gDocChecks;
+        H.doc = doc;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    auto lineOf = [](const std::string &doc, const char *call) {
+        size_t at = doc.find("<CALL:" + std::to_string(std::strlen(call)) + ">" + call + " ");
+        if (at == std::string::npos) return std::string();
+        size_t b = doc.rfind('\n', at) + 1, e = doc.find('\n', at);
+        return doc.substr(b, e - b + 1);
+    };
+    H.path = "/tmp/stale.adi";
+    shown(base);
+    run("Enrich from Country Data...");
+    NSWindow *ce = windowTitled(@"Enrich from Country Data");
+    if (!ce) return;
+    auto find = [&]() {
+        [findButton(ce.contentView, @"Find Data") performClick:nil];
+        waitUntil([&] { return [labelWithLines(ce.contentView, 3) containsString:@"known prefix"]; });
+        return reviewRows(findTable(ce.contentView));
+    };
+    auto said = [&]() { return std::string(labelWithLines(ce.contentView, 3).UTF8String); };
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+    auto applyThem = [&](size_t n) {  // "Apply n Change(s)", as applyAll finds it, pressed at once
+        NSButton *b = findButton(ce.contentView, [NSString stringWithFormat:@"Apply %zu Change%@", n, n == 1 ? @"" : @"s"]);
+        press(b);
+        return b != nil;
+    };
+
+    // A record typed above them in the editor after Find Data: each change written into its own record; the new one left alone.
+    std::vector<std::string> proposed = find();
+    H.doc.insert(head.size(), above);
+    notify(SCN_MODIFIED, 0, (intptr_t)head.size(), SC_MOD_INSERTTEXT);
+    bool applied = applyThem(proposed.size());
+    CHECK(applied && hasRow(proposed, "2 4L1AB DXCC=75") && hasRow(proposed, "1 3A2MW DXCC=260") && lineOf(H.doc, "W9ZZ") == above &&
+              lineOf(H.doc, "4L1AB").find("<DXCC:2>75") != std::string::npos && lineOf(H.doc, "3A2MW").find("<DXCC:3>260") != std::string::npos &&
+              said().find("Skipped") == std::string::npos,
+          "Enrich, a record typed above after Find Data: each change in its own record, the new one left alone (%s):\n%s", said().c_str(),
+          H.doc.c_str());
+
+    // 4L1AB deleted after Find Data: 3A2MW's written; 4L1AB's written nowhere, still listed, and counted.
+    shown(base);
+    proposed = find();
+    if (size_t gone = H.doc.find(lineOf(base, "4L1AB")); gone != std::string::npos) H.doc.erase(gone, lineOf(base, "4L1AB").size());
+    notify(SCN_MODIFIED, 0, (intptr_t)head.size(), SC_MOD_DELETETEXT);
+    applied = applyThem(proposed.size());
+    std::vector<std::string> left = reviewRows(findTable(ce.contentView));
+    CHECK(applied && lineOf(H.doc, "3A2MW").find("<DXCC:3>260") != std::string::npos && lineOf(H.doc, "4L1AB").empty() && !left.empty() &&
+              hasRow(left, "2 4L1AB DXCC=75") && said().find("Skipped") != std::string::npos,
+          "Enrich, a record deleted after Find Data: the other's changes written, its own still listed (%zu) and counted: %s", left.size(),
+          said().c_str());
+
+    // Another log active when Apply is pressed (a copy of the same QSOs): nothing written into it.
+    shown(base);
+    proposed = find();
+    const std::string copy = "copy\n<ADIF_VER:5>3.1.7\n<EOH>\n" + base.substr(head.size());
+    H.bufferId = wasBuffer + 11;
+    H.path = "/tmp/stale-copy.adi";
+    H.doc = copy;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    applied = applyThem(proposed.size());
+    CHECK(applied && H.doc == copy && said() == "Switch back to the log these changes are for, then Apply.",
+          "Enrich, another log active at Apply: nothing written into it (%s): %s", H.doc == copy ? "so" : "written", said().c_str());
+
+    [ce orderOut:nil];
+    H.bufferId = wasBuffer;
+    H.path = wasPath;
+    H.doc = was;
+    notify(NPPN_BUFFERACTIVATED);
+    shown(was);
 }
 
 }  // namespace enrichlog

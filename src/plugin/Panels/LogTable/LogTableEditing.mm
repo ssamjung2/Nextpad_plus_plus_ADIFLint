@@ -55,9 +55,15 @@ std::string tableField(NSInteger column) {
     return column >= 1 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : std::string();
 }
 
-// Apply cell changes, record removals and new records as one undo step. An
-// uploaded QSO whose data changes becomes M. Then the table is redrawn at once.
-static bool tableChange(const std::vector<adif::CellChange> &changes, const std::vector<int> &removeGroups,
+// A row action refused: a row chosen in the table names no record in the log as it is now (the table follows the log a moment
+// late), or one it can't tell from another. The status line says so, and VoiceOver.
+static void tableRowsNotWritten() {
+    [table.w setNotWritten:ADIFString(tr("Not written: the table changed as you chose these rows. Find their records and choose them again."))];
+}
+
+// Apply cell changes, record removals and new records, worked out from the log at version `v` (their groups are its), as one
+// undo step. An uploaded QSO whose data changes becomes M. Then the table is redrawn at once.
+static bool tableChange(const Version &v, const std::vector<adif::CellChange> &changes, const std::vector<int> &removeGroups,
                         const std::vector<std::vector<std::pair<std::string, std::string>>> &newRecords) {
     NppHandle h = scintilla();
     adif::LintResult r = lint(h);  // a copy: the edit changes the document
@@ -89,28 +95,49 @@ static bool tableChange(const std::vector<adif::CellChange> &changes, const std:
         }
     }
     if (edits.empty()) return false;
-    adifhost::apply(h, edits);
+    if (!adifhost::apply(h, v, edits)) {  // the callers read `v` in this turn: never stale
+        tableRowsNotWritten();
+        return false;
+    }
     tableRefresh();
     return true;
 }
 
 // The table's record `row` in the log as it is now (the table follows the log a moment after it changes): its place among
-// `now`, the log's records, found by its key once the log has changed (adif::rowFollowed); -1 when it went or can't be told.
+// `now`, the log's records, found by its key once the log has changed (adif::recordsFollowed); -1 when it went or can't be told.
 static NSInteger recordNow(NSInteger row, const std::vector<adif::Record> &now) {
-    if (row < 0 || (size_t)row >= table.recs.size()) return -1;
-    bool same = std::equal(now.begin(), now.end(), table.recs.begin(), table.recs.end(),
-                           [](const adif::Record &a, const adif::Record &b) { return a.fields == b.fields; });
-    return same ? row : adif::rowFollowed(adif::recordKeys(table.recs), row, adif::recordKeys(now));
+    return adif::recordsFollowed(table.recs, {row}, now)[0];
+}
+
+// The table's records, or the log's as it is now when the table shows it and tableChange can edit it (else tableChange refuses,
+// saying why, as it always has).
+static std::vector<adif::Record> logRecords(NppHandle h, const adif::LintResult &r) {
+    return table.buffer == buffer() && !r.structuralErrors ? adif::records(adifhost::text(h), r.model) : table.recs;
+}
+
+// The table's `rows` (model rows, as the table gives them) in the log as it is now, ready for an edit: each one's group in it,
+// found as recordNow finds a record, all at once, and the log's version. False, nothing to write, when a row's record went or
+// can't be told from another; the status line and VoiceOver say so.
+static bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, Version *v) {
+    NppHandle h = scintilla();
+    const adif::LintResult &r = lint(h);
+    *v = version(h);
+    std::vector<adif::Record> now = logRecords(h, r);
+    groups->clear();
+    for (long at : adif::recordsFollowed(table.recs, std::vector<long>(rows.begin(), rows.end()), now)) {
+        if (at < 0) {
+            tableRowsNotWritten();
+            return false;
+        }
+        groups->push_back(now[(size_t)at].group);
+    }
+    return true;
 }
 
 // An edit written nowhere: the status line says so, and VoiceOver, with the value typed, to type again.
 static void tableNotWritten(NSString *text) {
-    NSString *said = ADIFString(trf("Not written: the table changed while you typed “{value}”. Find its record and type it again.",
-                                    {{"value", ADIFStd(text)}}));
-    [table.w setStatus:said severity:2];
-    if (NSWindow *window = table.w.table.view.window)
-        NSAccessibilityPostNotificationWithUserInfo(window, NSAccessibilityAnnouncementRequestedNotification,
-                                                    @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    [table.w setNotWritten:ADIFString(trf("Not written: the table changed while you typed “{value}”. Find its record and type it again.",
+                                          {{"value", ADIFStd(text)}}))];
 }
 
 // A value edited in the Log Table: written with its length (an empty value removes the field), as
@@ -128,6 +155,7 @@ NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!tableEditable(h, r)) return row;
+        Version v = version(h);
         std::vector<adif::Record> now = adif::records(adifhost::text(h), r.model);
         NSInteger at = recordNow(row, now);
         if (at < 0) {
@@ -136,7 +164,7 @@ NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
         }
         std::string value = adif::cellValue(field, ADIFStd(text));  // shown as 2026-10-06 and 22:30
         int number = now[(size_t)at].number;
-        if (!tableChange({{now[(size_t)at].group, field, value}}, {}, {})) return row;
+        if (!tableChange(v, {{now[(size_t)at].group, field, value}}, {}, {})) return row;
         [table.w setStatus:ADIFString(value.empty() ? trf("Record {n}: {field} removed (one undo step).", {{"n", std::to_string(number)}, {"field", field}})
                                                     : trf("Record {n}: {field} set to {value} (one undo step).",
                                                           {{"n", std::to_string(number)}, {"field", field}, {"value", value}}))
@@ -237,6 +265,11 @@ void tablePaste(NSString *pasted) {
         std::vector<NSInteger> shown = [table.w.table shownRows], sel = tableSelection();
         size_t anchor = shown.size();
         if (!sel.empty()) anchor = (size_t)(std::find(shown.begin(), shown.end(), sel.front()) - shown.begin());
+        std::vector<NSInteger> into;  // the rows pasted into, as the table gives them
+        for (size_t at = anchor; at < shown.size() && at - anchor < rows.size(); ++at) into.push_back(shown[at]);
+        std::vector<int> groups;
+        Version v;
+        if (!rowsNow(into, &groups, &v)) return;
         std::vector<adif::CellChange> changes;
         std::vector<std::vector<std::pair<std::string, std::string>>> added;
         size_t updated = 0, ignored = 0;
@@ -245,7 +278,7 @@ void tablePaste(NSString *pasted) {
             if (cells.size() > fields.size()) ignored = std::max(ignored, cells.size() - fields.size());
             size_t at = anchor + i;
             if (at < shown.size()) {
-                int group = table.recs[(size_t)shown[at]].group;
+                int group = groups[i];
                 for (size_t j = 0; j < cells.size() && j < fields.size(); ++j)
                     if (!fields[j].empty()) changes.push_back({group, fields[j], adif::cellValue(fields[j], cells[j])});
                 ++updated;
@@ -258,7 +291,7 @@ void tablePaste(NSString *pasted) {
                 if (!rec.empty()) added.push_back(rec);
             }
         }
-        if (!tableChange(changes, {}, added) && changes.empty() && added.empty()) return;
+        if (!tableChange(v, changes, {}, added) && changes.empty() && added.empty()) return;
         std::string st = added.empty() ? trf("Pasted {rows}: {records} changed (one undo step).",
                                              {{"rows", plural(rows.size(), "row")}, {"records", plural(updated, "record")}})
                                        : trf("Pasted {rows}: {records} changed, {added} (one undo step).",
@@ -281,9 +314,12 @@ void tableFillDown() {
     }
     const std::vector<std::string> &first = table.cells[(size_t)rows[0]];
     std::string value = adif::cellValue(field, (size_t)table.w.table.activeColumn < first.size() ? first[(size_t)table.w.table.activeColumn] : "");
+    std::vector<int> groups;
+    Version v;
+    if (!rowsNow(std::vector<NSInteger>(rows.begin() + 1, rows.end()), &groups, &v)) return;
     std::vector<adif::CellChange> changes;
-    for (size_t i = 1; i < rows.size(); ++i) changes.push_back({table.recs[(size_t)rows[i]].group, field, value});
-    if (tableChange(changes, {}, {}))
+    for (int group : groups) changes.push_back({group, field, value});
+    if (tableChange(v, changes, {}, {}))
         [table.w setStatus:ADIFString(value.empty() ? trf("Filled {field} (empty) down {records} (one undo step).",
                                                           {{"field", field}, {"records", plural(rows.size() - 1, "record")}})
                                                     : trf("Filled {field} = {value} down {records} (one undo step).",
@@ -298,9 +334,12 @@ void tableClearCells() {
         [table.w setStatus:@"Click a cell to clear (or select rows and click a column)." severity:1];
         return;
     }
+    std::vector<int> groups;
+    Version v;
+    if (!rowsNow(rows, &groups, &v)) return;
     std::vector<adif::CellChange> changes;
-    for (NSInteger row : rows) changes.push_back({table.recs[(size_t)row].group, field, ""});
-    if (tableChange(changes, {}, {}))
+    for (int group : groups) changes.push_back({group, field, ""});
+    if (tableChange(v, changes, {}, {}))
         [table.w setStatus:ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(rows.size(), "record")}}))
                   severity:-1];
 }
@@ -312,8 +351,9 @@ void tableDeleteRows() {
         return;
     }
     std::vector<int> groups;
-    for (NSInteger row : rows) groups.push_back(table.recs[(size_t)row].group);
-    if (tableChange({}, groups, {}))
+    Version v;
+    if (!rowsNow(rows, &groups, &v)) return;
+    if (tableChange(v, {}, groups, {}))
         [table.w setStatus:ADIFString(trf("Deleted {records} (one undo step: Command-Z brings them back).", {{"records", plural(rows.size(), "record")}}))
                   severity:-1];
 }
@@ -343,11 +383,12 @@ void tableAddRow() {
     try {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
+        Version v = version(h);
         std::vector<std::pair<std::string, std::string>> fields;
         for (const adif::QsoField &q : adif::newQsoTemplate(adifhost::text(h), r.model, utcNow("%Y%m%d"), utcNow("%H%M%S")))
             if (!q.value.empty()) fields.emplace_back(q.name, q.value);
         if (fields.empty()) return;
-        if (!tableChange({}, {}, {fields})) return;
+        if (!tableChange(v, {}, {}, {fields})) return;
         NSInteger last = (NSInteger)table.recs.size() - 1;
         auto call = std::find(table.columns.begin(), table.columns.end(), "CALL");
         [table.w setStatus:@"Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL."
@@ -401,15 +442,18 @@ void tableAddField() {
               severity:-1];
 }
 
-// Remove a column's field from every record (one undo step).
-void tableRemoveField(NSInteger column) {
-    std::string field = tableField(column >= 1 ? column : table.w.table.activeColumn);
+// Remove a field from every record that has it in the log as it is now (one undo step): named, not by its column, which a refresh
+// may make again while a menu is open; a field no record has any more is removed from none, and the status line says so.
+void tableRemoveField(const std::string &field) {
     if (field.empty()) {
         [table.w setStatus:@"Right-click the heading of the column to remove." severity:1];
         return;
     }
+    NppHandle h = scintilla();
+    const adif::LintResult &r = lint(h);
+    Version v = version(h);
     std::vector<adif::CellChange> changes;
-    for (const adif::Record &rec : table.recs)
+    for (const adif::Record &rec : logRecords(h, r))
         if (rec.has(field)) changes.push_back({rec.group, field, ""});
     table.extra.erase(std::remove(table.extra.begin(), table.extra.end(), field), table.extra.end());
     if (changes.empty()) {
@@ -417,7 +461,7 @@ void tableRemoveField(NSInteger column) {
         [table.w setStatus:ADIFString(trf("No record has {field}.", {{"field", field}})) severity:-1];
         return;
     }
-    if (tableChange(changes, {}, {}))
+    if (tableChange(v, changes, {}, {}))
         [table.w setStatus:ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(changes.size(), "record")}}))
                   severity:-1];
 }
@@ -426,11 +470,16 @@ void tableRemoveField(NSInteger column) {
 
 namespace logtable {
 
-// Groups (DocModel indices) of the rows selected in the Log Table, when it shows the active log.
+// Groups (DocModel indices) of the rows selected in the Log Table, when it shows the active log: in the log as it is now (the
+// table follows it a moment late), each found as recordNow finds a record; -1 for one that went or can't be told from another.
 bool selection(std::vector<int> *groups) {
     if (!tableVisible() || table.buffer != buffer()) return false;
+    std::vector<long> rows;
     for (NSInteger row : [table.w.table selectedRows])
-        if ((size_t)row < table.recs.size()) groups->push_back(table.recs[(size_t)row].group);
+        if ((size_t)row < table.recs.size()) rows.push_back(row);
+    NppHandle h = scintilla();
+    std::vector<adif::Record> now = adif::records(adifhost::text(h), lint(h).model);
+    for (long at : adif::recordsFollowed(table.recs, rows, now)) groups->push_back(at < 0 ? -1 : now[(size_t)at].group);
     return !groups->empty();
 }
 

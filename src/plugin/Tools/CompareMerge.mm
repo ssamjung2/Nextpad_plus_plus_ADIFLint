@@ -109,6 +109,7 @@ void cmpPlan(bool keepTicks) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         cmp.buffer = buffer();
+        cmp.planned = version(h);
         std::string error;
         auto fail = [&](const std::string &why) {
             [cmp.w.pane.table setRows:kNoRows severities:kNoSev];
@@ -170,7 +171,8 @@ static void cmpApply() {
             [cmp.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
-        cmpPlan(true);  // against the log as it is now
+        Version planned = cmp.planned;  // the list Apply was pressed on
+        cmpPlan(true);                  // against the log as it is now
         if (!cmp.ready) return;
         adif::LintResult r = lint(h);  // a copy: the edits below change the document
         std::string text(adifhost::text(h));
@@ -221,7 +223,12 @@ static void cmpApply() {
                 }
             }
         }
-        adifhost::apply(h, {adif::minimalEdit(text, merged)});
+        // The ticked rows, worked out again from the log as it is: written only if it is still the log the list was made from (the
+        // list made again shows it as it is now).
+        if (!adifhost::apply(h, planned, {adif::minimalEdit(text, merged)})) {
+            [cmp.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         std::string what = adds.empty()      ? trf("updated {records}", {{"records", plural(updated.size(), "record")}})
                            : updated.empty() ? trf("added {qsos}", {{"qsos", plural(adds.size(), "QSO")}})
                                              : trf("added {qsos}, updated {records}",

@@ -33,6 +33,7 @@ struct Check {
     NSTextField *versionNote = nil;             // which one they followed, and the log's own
     NSButton *group = nil, *repair = nil, *fixLengths = nil;
     intptr_t buffer = 0;
+    Version planned;        // the log the list was made from: Repair writes nothing into any other, or into it changed
     std::vector<Row> rows;  // in table-row order
 };
 Check chk;
@@ -106,6 +107,7 @@ void plan(bool keepTicks) {
         NppHandle h = scintilla();
         chk.buffer = buffer();
         const adif::LintResult &r = lint(h);
+        chk.planned = version(h);
         std::string_view doc = text(h);
         [chk.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         NSInteger choice = [chk.version indexOfItemWithRepresentedObject:ADIFString(adifVersionChoice())];
@@ -196,6 +198,11 @@ void repairTicked() {
                     if (!d.fixes.empty()) todo.push_back(d);
         size_t applied = 0;
         std::vector<adif::TextEdit> edits = adif::quickFixEdits(text(h), r.model, todo, lengthUnit(), utf8(h), &applied);
+        if (edits.empty() && !current(h, chk.planned)) {  // the log changed: said as apply's refusal is
+            plan(true);
+            [chk.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         if (edits.empty()) {
             [chk.w.pane setStatus:todo.empty() ? N(@"The log changed since the list was made; it has been checked again.")
                                                : N(@"Those repairs wait for Fix Lengths (their records have wrong lengths).")
@@ -203,7 +210,12 @@ void repairTicked() {
             plan(true);
             return;
         }
-        adifhost::apply(h, edits);
+        // The ticked rows' repairs, found again in the log as it is: written only if it is still the log the list was made from.
+        if (!adifhost::apply(h, chk.planned, edits)) {
+            plan(true);
+            [chk.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         plan(true);
         [chk.w.pane setStatus:ADIFString(trf("Repaired {problems} (one undo step). A repair can reveal another: the list shows what is left.",
                                              {{"problems", plural(applied, "problem")}}))

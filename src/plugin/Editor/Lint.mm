@@ -1,5 +1,5 @@
-// The editor's lint: the editor's state, the buffers it checks and edits as one undo step, indicators, the lint cache,
-// colouring, validation and hover.
+// The editor's lint: the editor's state, the buffers it checks, the one place a log's text is written (applyEdits, after its
+// version check), indicators, the lint cache, colouring, validation and hover.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -58,11 +58,10 @@ bool refuseAdx(NppHandle h) {
     return true;
 }
 
-// Apply edits (sorted by position, non-overlapping) as one undo step.
-// `byUser`: an edit you made through the plugin (Record Panel, autocomplete), which
-// counts as hand editing for the upload status; other plugin edits mark it themselves.
-void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser) {
-    if (refuseAdx(h)) return;  // the edits come from ADI records
+// Edits (sorted by position, non-overlapping) applied as one undo step, unchecked: only applyEdits calls it, once it has checked the
+// version (tools/check_layers.py fails on a Scintilla write message, or a call of this, anywhere else). Other plugin edits than
+// `byUser` ones mark the upload status themselves.
+static void writeEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUser) {
     gEditor.ownEdit = !byUser;
     adifhost::sci(h, SCI_BEGINUNDOACTION);
     for (auto it = edits.rbegin(); it != edits.rend(); ++it) {  // from the end: earlier offsets stay valid
@@ -71,6 +70,13 @@ void applyEdits(NppHandle h, const std::vector<adif::TextEdit> &edits, bool byUs
     }
     adifhost::sci(h, SCI_ENDUNDOACTION);
     gEditor.ownEdit = false;
+}
+
+bool applyEdits(NppHandle h, const adifhost::Version &v, const std::vector<adif::TextEdit> &edits, bool byUser) {
+    if (!adifhost::current(h, v)) return false;  // worked out from another document, or this one as it was
+    if (refuseAdx(h)) return true;  // the edits come from ADI records
+    writeEdits(h, edits, byUser);
+    return true;
 }
 
 // Keep the hand-edit places in step with every change; note the ones you made.
@@ -293,6 +299,7 @@ static void markHandEdits(NppHandle h) {
     const adif::LintResult &r = gEditor.last;
     if (!lastIsFresh(h) || r.structuralErrors || !r.fixes.empty() || gEditor.pending.active) return;  // wait for a clean read
     std::string_view text = adifhost::text(h);
+    adifhost::Version v = adifhost::version(h);
     std::vector<int> groups;
     for (intptr_t p : gEditor.touched.pos) {
         int gi = adif::groupAt(r.model, (size_t)p);
@@ -306,7 +313,7 @@ static void markHandEdits(NppHandle h) {
     gEditor.touched.pos.clear();
     std::vector<adif::TextEdit> edits = adif::markModified(text, r.model, groups, adifhost::lengthUnit(), adifhost::utf8(h));
     if (edits.empty() || adifhost::sci(h, SCI_GETREADONLY)) return;
-    applyEdits(h, edits);
+    if (!editor::applyEdits(h, v, edits)) return;  // worked out in this turn: never stale
     validateNow(h, adifhost::options().autoValidate);
 }
 

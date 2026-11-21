@@ -993,6 +993,11 @@
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "まだ値がありません: {variables} (新規 QSO、またはプロファイルの局の情報)",
   "Not well-formed XML: {problem}": "整形式の XML ではありません: {problem}",
   "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "書き込まれませんでした: 「{value}」の入力中に表が変わりました。そのレコードを探して、もう一度入力してください。",
+  "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.": "書き込まれませんでした: 一覧を作った後でログが変わりました。一覧は今のログを表示しています。確認してから、もう一度適用してください。",
+  "Not written: the table changed as you chose these rows. Find their records and choose them again.": "書き込まれませんでした: これらの行を選んでいる間に表が変わりました。そのレコードを探して、もう一度選んでください。",
+  "Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. Find it, then mark it by hand or send it again.|Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. Find them, then mark them by hand or send them again.": {
+   "other": "書き込まれませんでした: 応答が届いたとき、QSO {n} 件が変わっていたか、アクティブなログにありませんでした。そのため送付済みの印が付いていません: {list}。探して手で印を付けるか、もう一度送ってください。"
+  },
   "Now: {text}": "現在: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "RTTY ではシリアル番号を 2 回送る: このモードは誤りを訂正しない",
   "Only if you like to give it": "伝えたいときだけ",
@@ -2988,7 +2993,6 @@
   "{qsos} with an exact place (Contacts).": "正確な場所のある {qsos} (交信相手)。",
   "{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).": "正確な場所のある {qsos} (交信相手。{n} 件の LAT/LON は使っていません: 仮の値か、QSO のグリッドから遠く離れています)。",
   "{qsos}, confirmed ({calls})": "{qsos}、確認済み ({calls})",
-  "{records} changed or were in another document, so their status was not set.": "{records} は変更されたか別の文書にあったため、状態を設定しませんでした。",
   "{records} left out (no CALL, date, time, band or mode)": "{records} を除外 (CALL、日付、時刻、バンド、モードがありません)",
   "{records} skipped: {why}.": "{records} をスキップ: {why}。",
   "{records} with a wrong length or text between fields left as they were.": "長さの誤りやフィールドの間にテキストがある {records} は、そのままにしました。",

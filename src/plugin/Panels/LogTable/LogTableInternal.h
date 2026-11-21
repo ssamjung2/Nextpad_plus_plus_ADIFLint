@@ -26,7 +26,7 @@ struct Table {
     std::vector<std::string> extra;   // columns added with Add Field, before any record has the field
     NSMenu *menu = nil;               // the headings' menu: show or hide columns, add or remove a field
     NSMenuItem *removeItem = nil;     // "Remove FIELD from Every Record" in it
-    NSInteger menuColumn = -1;        // the column the headings' menu opened over
+    std::string menuField;            // the field the headings' menu opened over (its name: the columns may be made again meanwhile)
     NSView *addRow = nil;        // Add Field: the name to add
     NSComboBox *addName = nil;
     bool lotwShown = false;           // the LoTW column (each call's last LoTW upload) after the fields
@@ -51,6 +51,6 @@ void tableOpenFile();
 void tableAddRow();
 void tableShowAddField();
 void tableAddField();
-void tableRemoveField(NSInteger column);
+void tableRemoveField(const std::string &field);
 
 }  // namespace logtable::internal

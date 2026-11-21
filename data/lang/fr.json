@@ -999,6 +999,12 @@
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "Pas encore connu : {variables} (Nouveau QSO, ou les informations de station du profil)",
   "Not well-formed XML: {problem}": "XML mal formé : {problem}",
   "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "Non écrit : le tableau a changé pendant que vous tapiez « {value} ». Retrouvez son enregistrement et tapez de nouveau la valeur.",
+  "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.": "Non écrit : le journal a changé depuis la création de la liste. La liste montre maintenant le journal tel qu'il est : vérifiez-la, puis appliquez de nouveau.",
+  "Not written: the table changed as you chose these rows. Find their records and choose them again.": "Non écrit : le tableau a changé pendant que vous choisissiez ces lignes. Retrouvez leurs enregistrements et choisissez-les de nouveau.",
+  "Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. Find it, then mark it by hand or send it again.|Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. Find them, then mark them by hand or send them again.": {
+   "one": "Non écrit : {n} QSO avait changé, ou n'était pas dans le journal actif, quand la réponse est arrivée ; il n'est donc pas marqué comme envoyé : {list}. Retrouvez-le, puis marquez-le à la main ou envoyez-le de nouveau.",
+   "other": "Non écrit : {n} QSO avaient changé, ou n'étaient pas dans le journal actif, quand la réponse est arrivée ; ils ne sont donc pas marqués comme envoyés : {list}. Retrouvez-les, puis marquez-les à la main ou envoyez-les de nouveau."
+  },
   "Now: {text}": "Maintenant : {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "En RTTY, envoyez le numéro de série deux fois : le mode ne corrige pas les erreurs",
   "Only if you like to give it": "Seulement si vous aimez le donner",
@@ -3075,7 +3081,6 @@
   "{qsos} with an exact place (Contacts).": "{qsos} avec un lieu exact (Contacts).",
   "{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).": "{qsos} avec un lieu exact (Contacts ; {n} LAT/LON non utilisés : une valeur bouche-trou, ou loin du locator du QSO).",
   "{qsos}, confirmed ({calls})": "{qsos}, confirmés ({calls})",
-  "{records} changed or were in another document, so their status was not set.": "{records} ont changé ou étaient dans un autre document : leur état n'a pas été défini.",
   "{records} left out (no CALL, date, time, band or mode)": "{records} laissés de côté (sans CALL, date, heure, bande ou mode)",
   "{records} skipped: {why}.": "{records} ignorés : {why}.",
   "{records} with a wrong length or text between fields left as they were.": "{records} avec une longueur fausse ou du texte entre les champs laissés tels quels.",

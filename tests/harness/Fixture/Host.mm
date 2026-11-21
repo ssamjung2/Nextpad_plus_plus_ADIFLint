@@ -35,7 +35,7 @@ static void clearFills(int indicator, intptr_t from, intptr_t to) {
 intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
     if (handle == kNpp) {
         switch (msg) {
-            case NPPM_GETCURRENTSCINTILLA: *(int *)l = 0; return 0;
+            case NPPM_GETCURRENTSCINTILLA: *(int *)l = H.view; return 0;
             case NPPM_GETCURRENTBUFFERID: return H.bufferId;
             case NPPM_GETFULLCURRENTPATH: std::strncpy((char *)l, H.path.c_str(), 1023); return 0;
             case NPPM_GETPLUGINSCONFIGDIR: std::strncpy((char *)l, H.configDir.c_str(), 1023); return (intptr_t)H.configDir.size();

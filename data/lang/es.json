@@ -999,6 +999,12 @@
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "Aún desconocido: {variables} (Nuevo QSO, o los datos de la estación del perfil)",
   "Not well-formed XML: {problem}": "XML mal formado: {problem}",
   "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "No se escribió: la tabla cambió mientras escribías «{value}». Busca su registro y vuelve a escribirlo.",
+  "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.": "No se escribió: el log cambió desde que se hizo la lista. La lista muestra ahora el log tal como está: revísala y vuelve a aplicarla.",
+  "Not written: the table changed as you chose these rows. Find their records and choose them again.": "No se escribió: la tabla cambió mientras elegías estas filas. Busca sus registros y vuelve a elegirlas.",
+  "Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. Find it, then mark it by hand or send it again.|Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. Find them, then mark them by hand or send them again.": {
+   "one": "No se escribió: {n} QSO cambió, o no estaba en el log activo, cuando llegó la respuesta, así que no está marcado como enviado: {list}. Búscalo y márcalo a mano o vuelve a enviarlo.",
+   "other": "No se escribió: {n} QSO cambiaron, o no estaban en el log activo, cuando llegó la respuesta, así que no están marcados como enviados: {list}. Búscalos y márcalos a mano o vuelve a enviarlos."
+  },
   "Now: {text}": "Ahora: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "En RTTY, envíe el número de serie dos veces: el modo no corrige errores",
   "Only if you like to give it": "Solo si le gusta darla",
@@ -3075,7 +3081,6 @@
   "{qsos} with an exact place (Contacts).": "{qsos} con un lugar exacto (Contactos).",
   "{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).": "{qsos} con un lugar exacto (Contactos; {n} LAT/LON sin usar: un valor de relleno, o lejos de la cuadrícula del QSO).",
   "{qsos}, confirmed ({calls})": "{qsos}, confirmados ({calls})",
-  "{records} changed or were in another document, so their status was not set.": "{records} cambiaron o estaban en otro documento, así que no se fijó su estado.",
   "{records} left out (no CALL, date, time, band or mode)": "{records} omitidos (sin CALL, fecha, hora, banda o modo)",
   "{records} skipped: {why}.": "{records} omitidos: {why}.",
   "{records} with a wrong length or text between fields left as they were.": "{records} con una longitud errónea o texto entre campos se dejaron como estaban.",

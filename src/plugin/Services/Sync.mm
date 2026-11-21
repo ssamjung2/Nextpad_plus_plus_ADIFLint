@@ -188,6 +188,16 @@ adif::LintResult parsed(std::string_view text) {
     return adif::lint(text, opt);
 }
 
+// A QSO as a message names it: "K7AFS 2026-10-06 10:10".
+std::string qsoName(const adif::FieldList &f) {
+    auto get = [&](const char *name) {
+        for (const auto &[n, value] : f)
+            if (adif::equalsNoCase(n, name)) return value;
+        return std::string();
+    };
+    return get("CALL") + " " + adif::displayDate(get("QSO_DATE")) + " " + adif::displayTime(get("TIME_ON"));
+}
+
 // Each record's group, by its identity (dbn::qsoKey); the first one when two share it.
 std::map<std::string, int> groupsByKey(std::string_view text, const adif::DocModel &m) {
     std::map<std::string, int> out;
@@ -195,7 +205,9 @@ std::map<std::string, int> groupsByKey(std::string_view text, const adif::DocMod
     return out;
 }
 
-// Mark the QSOs sent from each log in it, where it can be changed now: the service's status Y and its date.
+// Mark the QSOs sent from each log in it, where it can be changed now: the service's status Y and its date. The replies came
+// later: each QSO is found by its identity in the log as it is now (a log open in another tab waits until its tab is active), and
+// one no longer there is marked nowhere and named in its account's line.
 void markLogs() {
     std::vector<std::string> logs;
     localdb::with([&](dbn::Database &d) { logs = d.outboxLogs(); });
@@ -205,17 +217,21 @@ void markLogs() {
         if (access == LogAccess::Active && readOnly(scintilla())) continue;
         std::vector<dbn::OutboxQso> sent;
         localdb::with([&](dbn::Database &d) { sent = d.outboxUnmarked(log); });
+        Version v = version(scintilla());  // the active log as its text is read, when it is the one
         std::string text;
         if (!readLog(log, access, &text)) continue;
         adif::LintResult r = parsed(text);  // this text's own model: the editor's may not have caught up with an edit just made
         std::map<std::string, int> groups = groupsByKey(text, r.model);
         std::map<int, std::vector<int>> byService;  // the records to mark for each service
         std::vector<std::pair<long long, std::string>> done;
+        std::map<std::pair<std::string, std::string>, std::vector<std::string>> missing;  // pipeline and account -> QSOs not found
         for (const dbn::OutboxQso &q : sent) {
             done.emplace_back(q.id, q.destination);  // not in the log any more: nothing to mark
-            const AccountKind *a = accountKind(q.destination.substr(q.destination.find(':') + 1));
+            std::string account = q.destination.substr(q.destination.find(':') + 1);
+            const AccountKind *a = accountKind(account);
             auto g = groups.find(q.qkey);
             if (a && g != groups.end()) byService[(int)a->service].push_back(g->second);
+            else if (a) missing[{q.pipeline, account}].push_back(qsoName(q.fields));
         }
         std::string today = utcNow("%Y%m%d");
         bool utf = access == LogAccess::Active ? utf8(scintilla()) : true;
@@ -223,14 +239,17 @@ void markLogs() {
         for (const auto &[service, list] : byService)
             edits = adif::mergeEdits(edits, adif::markUploaded(text, r.model, list, (adif::UploadService)service, today, lengthUnit(), utf));
         if (!edits.empty()) {
-            if (access == LogAccess::Active) adifhost::apply(scintilla(), edits);
-            else {
+            if (access == LogAccess::Active) {
+                if (!adifhost::apply(scintilla(), v, edits)) continue;  // read in this turn: never stale; were it refused, tried again next time
+            } else {
                 std::string after = adif::applyTextEdits(text, edits);
                 if (![[NSData dataWithBytes:after.data() length:after.size()] writeToFile:ADIFString(log) options:NSDataWritingAtomic error:nil])
                     continue;  // tried again next time
             }
         }
         localdb::with([&](dbn::Database &d) { d.outboxMarked(done, nullptr); });
+        for (const auto &[pipelineAndAccount, names] : missing)
+            runtimeOf(pipelineAndAccount.first, pipelineAndAccount.second).last = notWrittenNotFound(names);
     }
 }
 

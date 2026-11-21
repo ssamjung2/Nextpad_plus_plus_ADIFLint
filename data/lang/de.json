@@ -999,6 +999,12 @@
   "Not known yet: {variables} (New QSO, or the profile's Station Facts)": "Noch unbekannt: {variables} („Neues QSO“ oder die Stationsangaben des Profils)",
   "Not well-formed XML: {problem}": "Kein wohlgeformtes XML: {problem}",
   "Not written: the table changed while you typed “{value}”. Find its record and type it again.": "Nicht geschrieben: Die Tabelle hat sich geändert, während Sie „{value}“ eingegeben haben. Suchen Sie den Datensatz und geben Sie den Wert erneut ein.",
+  "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then apply again.": "Nicht geschrieben: Das Log hat sich seit dem Erstellen der Liste geändert. Die Liste zeigt jetzt das Log, wie es ist: Prüfen Sie sie, und wenden Sie sie dann erneut an.",
+  "Not written: the table changed as you chose these rows. Find their records and choose them again.": "Nicht geschrieben: Die Tabelle hat sich geändert, während Sie diese Zeilen gewählt haben. Suchen Sie die Datensätze und wählen Sie sie erneut.",
+  "Not written: {n} QSO changed, or wasn't in the active log, when the reply came, so it isn't marked as sent: {list}. Find it, then mark it by hand or send it again.|Not written: {n} QSOs changed, or weren't in the active log, when the reply came, so they aren't marked as sent: {list}. Find them, then mark them by hand or send them again.": {
+   "one": "Nicht geschrieben: {n} QSO hatte sich geändert oder war nicht im aktiven Log, als die Antwort kam, daher ist es nicht als gesendet markiert: {list}. Suchen Sie es, und markieren Sie es von Hand oder senden Sie es erneut.",
+   "other": "Nicht geschrieben: {n} QSOs hatten sich geändert oder waren nicht im aktiven Log, als die Antwort kam, daher sind sie nicht als gesendet markiert: {list}. Suchen Sie sie, und markieren Sie sie von Hand oder senden Sie sie erneut."
+  },
   "Now: {text}": "Jetzt: {text}",
   "On RTTY, send the serial number twice: the mode doesn't correct errors": "In RTTY die laufende Nummer zweimal senden: die Betriebsart korrigiert keine Fehler",
   "Only if you like to give it": "Nur wenn Sie es nennen möchten",
@@ -3075,7 +3081,6 @@
   "{qsos} with an exact place (Contacts).": "{qsos} mit genauem Ort (Kontakte).",
   "{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).": "{qsos} mit genauem Ort (Kontakte; {n} LAT/LON nicht verwendet: ein Platzhalter oder weit vom Locator des QSOs entfernt).",
   "{qsos}, confirmed ({calls})": "{qsos}, bestätigt ({calls})",
-  "{records} changed or were in another document, so their status was not set.": "{records} haben sich geändert oder waren in einem anderen Dokument, daher wurde ihr Status nicht gesetzt.",
   "{records} left out (no CALL, date, time, band or mode)": "{records} ausgelassen (ohne CALL, Datum, Uhrzeit, Band oder Betriebsart)",
   "{records} skipped: {why}.": "{records} übersprungen: {why}.",
   "{records} with a wrong length or text between fields left as they were.": "{records} mit falscher Länge oder Text zwischen den Feldern blieben, wie sie waren.",

@@ -27,6 +27,7 @@ struct {
     std::vector<adif::QslLabel> labels;
     std::vector<int> groups;  // the records the labels are for
     intptr_t buffer = 0;
+    Version planned;  // the log the labels were made from: Mark as Sent writes nothing into any other, or into it changed
 } lw;
 
 const adif::LabelSheet &chosenSheet() {
@@ -50,6 +51,7 @@ void plan() {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         lw.buffer = buffer();
+        lw.planned = version(h);
         [lw.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         if (lw.which.indexOfSelectedItem == 1) {  // the records the editor selection touches
             size_t b = (size_t)sci(h, SCI_GETSELECTIONSTART), e = (size_t)sci(h, SCI_GETSELECTIONEND);
@@ -199,7 +201,13 @@ void markSent() {
         std::string_view text = adifhost::text(h);
         std::vector<int> groups = lw.groups;
         if (groups.empty()) return;
-        adifhost::apply(h, adif::cellEdits(text, r.model, adif::qslSentChanges(groups, utcNow("%Y%m%d")), lengthUnit(), utf8(h)));
+        // The labels' records by their places when the labels were made: written only if it is still that log, unchanged.
+        std::vector<adif::TextEdit> edits = adif::cellEdits(text, r.model, adif::qslSentChanges(groups, utcNow("%Y%m%d")), lengthUnit(), utf8(h));
+        if (!adifhost::apply(h, lw.planned, edits)) {
+            plan();
+            [lw.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         plan();
         [lw.w.pane setStatus:ADIFString(trf("Marked {qsos} QSL_SENT Y with today's QSLSDATE (one undo step).", {{"qsos", plural(groups.size(), "QSO")}}))
                 severity:3];

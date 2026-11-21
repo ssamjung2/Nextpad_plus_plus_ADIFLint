@@ -115,6 +115,13 @@ const std::vector<Mode> &modes() {
         {"PanelTable", "panels", paneltable::panels, {}},
         {"PanelTable", "commands", paneltable::commands, {}},
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
+        {"LogTable", "rows", logtable::rows, {}},
+        {"LogTools", "stale", logtools::stale, {}},
+        {"CheckLog", "stale", checklog::stale, {}},
+        {"Exports", "stale", exports::stale, {}},
+        {"EnrichLog", "stale", enrichlog::stale, {}},
+        {"Imports", "stale", imports::stale, {"Settings.accounts"}},
+        {"Uploads", "marks", uploads::marks, {"Settings.accounts"}},
         {"Shell", "exports", shell::exports, {}},
         }, false},
     };

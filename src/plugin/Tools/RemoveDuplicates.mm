@@ -24,6 +24,7 @@ static struct {
     NSButton *fill = nil, *remove = nil, *find = nil;
     size_t found = 0;
     intptr_t buffer = 0;
+    Version planned;  // the log the duplicates were found in: Remove writes nothing into any other, or into it changed
 } dupes;
 
 static adif::DupeOptions dupeOptions(NSTextField *f) {
@@ -51,6 +52,7 @@ static void dupesFind() {
         std::string_view text = adifhost::text(h);
         dupesClear(nil);
         dupes.buffer = buffer();
+        dupes.planned = version(h);
         [dupes.w.pane setTarget:logLine()];
         std::string problem = structureProblem(r);
         if (!hasRecords(r) || !problem.empty()) {
@@ -92,6 +94,12 @@ static void dupesFind() {
     }
 }
 
+// Remove refused, the log having changed since the duplicates were found: found again in the log as it is, and the refusal said.
+static void dupesFindAgain() {
+    dupesFind();
+    [dupes.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+}
+
 static void dupesRemove() {
     try {
         if (!dupes.found) return;
@@ -108,6 +116,7 @@ static void dupesRemove() {
         std::string_view text = adifhost::text(h);
         std::vector<adif::DupeSet> sets = adif::findDuplicates(text, r.model, dupeOptions(dupes.window));
         if (sets.size() != dupes.found || !structureProblem(r).empty()) {
+            if (!current(h, dupes.planned)) return dupesFindAgain();  // the log changed: said as apply's refusal is
             dupesClear(nil);
             [dupes.w.pane setStatus:@"The log changed. Find Duplicates again." severity:1];
             return;
@@ -134,7 +143,8 @@ static void dupesRemove() {
             edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, lengthUnit(), utf8(h)));
         }
         dupesClear(nil);
-        adifhost::apply(h, edits);
+        // The sets the list showed, found again in the log as it is: written only if it is still the log they were found in.
+        if (!adifhost::apply(h, dupes.planned, edits)) return dupesFindAgain();
         [dupes.w.pane setStatus:ADIFString("Removed " + plural(removed, "duplicate record") + " (one undo step).") severity:-1];
     } catch (...) {
         [dupes.w.pane setStatus:@"Something went wrong removing the duplicates." severity:2];

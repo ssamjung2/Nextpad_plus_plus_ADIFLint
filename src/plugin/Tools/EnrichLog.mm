@@ -44,6 +44,7 @@ static struct {
     std::string firstError;
     std::map<std::string, adif::FieldMap> found;
     std::vector<adif::EnrichChange> changes;
+    std::vector<adif::Record> proposedFrom;  // the log's records the changes were proposed against: Apply follows them from there
     ADIFCallbookClient *client = nil;
 } gEnrich;
 
@@ -128,6 +129,7 @@ static void enrichFinish() {
             }
         }
         gEnrich.changes = changes;
+        gEnrich.proposedFrom = adif::records(text, r.model);
         std::vector<ADIFEnrichRow> rows;
         std::set<int> records;
         for (const adif::EnrichChange &c : changes) {
@@ -314,18 +316,37 @@ static void enrichApply() {
         }
         std::vector<bool> accepted = [e.panel accepted];
         adif::LintResult r = adifhost::lintNow(h);  // a copy: the edits below change the document
+        adifhost::Version v = adifhost::version(h);
         std::string_view text = adifhost::text(h);
-        std::vector<adif::EnrichChange> verified;
+        // The lookups came before the log may have been edited: each change's record is found again in the log as it is (by place
+        // while nothing that names a record changed, else by its key), and written only where it still matches; one that can't be
+        // is written nowhere, and stays listed.
+        std::vector<adif::Record> now = adif::records(text, r.model);
+        std::map<int, long> proposedAt;  // a group as proposed -> its record's index in proposedFrom
+        for (size_t k = 0; k < e.proposedFrom.size(); ++k) proposedAt[e.proposedFrom[k].group] = (long)k;
+        std::vector<size_t> taken;
+        std::vector<long> rows;
+        for (size_t i = 0; i < e.changes.size() && i < accepted.size(); ++i)
+            if (accepted[i]) {
+                taken.push_back(i);
+                auto it = proposedAt.find(e.changes[i].group);
+                rows.push_back(it == proposedAt.end() ? -1 : it->second);
+            }
+        std::vector<long> at = adif::recordsFollowed(e.proposedFrom, rows, now);
+        std::vector<adif::EnrichChange> verified, unwritten;
         size_t skipped = 0;
-        for (size_t i = 0; i < e.changes.size() && i < accepted.size(); ++i) {
-            if (!accepted[i]) continue;
-            adif::EnrichChange c = e.changes[i];
-            // The log may have been edited since Find Data: apply only where the record still matches.
+        for (size_t k = 0; k < taken.size(); ++k) {
+            adif::EnrichChange c = e.changes[taken[k]];
+            c.group = at[k] >= 0 ? now[(size_t)at[k]].group : -1;
             bool ok = c.group >= 0 && (size_t)c.group < r.model.groups.size() && !r.model.groups[(size_t)c.group].header &&
                       adif::equalsNoCase(adif::groupValue(text, r.model, r.model.groups[(size_t)c.group], "CALL"), c.call) &&
                       adif::groupValue(text, r.model, r.model.groups[(size_t)c.group], c.field) == c.current;
-            if (ok) verified.push_back(c);
-            else ++skipped;
+            if (ok) {
+                verified.push_back(c);
+            } else {
+                ++skipped;
+                unwritten.push_back(e.changes[taken[k]]);
+            }
         }
         std::set<int> records;
         for (const adif::EnrichChange &c : verified) records.insert(c.group);
@@ -334,13 +355,19 @@ static void enrichApply() {
         for (const adif::EnrichChange &c : verified)
             if (!adif::isTrackingField(c.field)) changedData.push_back(c.group);
         edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, adifhost::lengthUnit(), adifhost::utf8(h)));
-        if (!edits.empty()) adifhost::applyEdits(h, edits);
+        if (!edits.empty() && !adifhost::applyEdits(h, v, edits)) {  // worked out in this turn: never stale
+            [e.panel setStatus:@"Something went wrong applying the changes." severity:2];
+            return;
+        }
         adifhost::recheck(h);
         std::string status = trf("Applied {changes} changes to {records} records (one undo step).",
                                  {{"changes", std::to_string(verified.size())}, {"records", std::to_string(records.size())}});
         if (skipped) status += " " + trf("Skipped {n} whose record changed since Find Data.", {{"n", std::to_string(skipped)}});
-        e.changes.clear();
-        [e.panel setRows:std::vector<ADIFEnrichRow>()];
+        e.changes = unwritten;  // the ones skipped stay listed: their records, named
+        std::vector<ADIFEnrichRow> left;
+        for (const adif::EnrichChange &c : unwritten)
+            left.push_back({c.accepted, c.record, c.call, c.field, c.current, c.value, c.replace, c.note});
+        [e.panel setRows:left];
         [e.panel setStatus:@(status.c_str()) severity:skipped ? 1 : -1];
     } catch (...) {
         [e.panel setStatus:@"Something went wrong applying the changes." severity:2];

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Check Log's checks: every problem found, and the known repairs applied together, the Record Panel's repair and its log line.
+// Check Log's checks: every problem found, and the known repairs applied together, the Record Panel's repair and its log line; and a
+// list made before the log changed repairing nothing.
 //
 // Needs:    the Record Panel shown, as the Editor's checks leave it.
 
@@ -124,6 +125,44 @@ void problems() {
     CHECK(!has("2026-10-06") && !has("<IOTA") && has("<USER_DEFINED_9"), "dates and IOTA none repaired in every record:\n%s",
           H.doc.c_str());
     [cw close];
+}
+
+#pragma mark - A list made before the log changed
+
+// Repair Ticked repairs what the list showed only in the log it was made from: the log edited in the editor between the list and the
+// click, nothing is written (the text byte for byte), the status line says so, and the list is made again; then it repairs.
+void stale() {
+    const std::string was = H.doc, wasPath = H.path;
+    const std::string base = "stale\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+                             "<CALL:4>K1AA <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <EOR>\n"
+                             "<CALL:4>K1AB <QSO_DATE:10>2026-10-06 <TIME_ON:4>2205 <BAND:3>20m <MODE:2>CW <EOR>\n";
+    const std::string refused = "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then "
+                                "apply again.";
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+    H.doc = base;
+    H.path = "/tmp/stale.adi";
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    run("Check Log...");
+    NSWindow *cw = windowTitled(@"Check Log");
+    NSButton *repair = cw ? findButton(cw.contentView, @"Repair 2 Ticked") : nil;
+    size_t at = H.doc.find("<BAND:3>20m");
+    H.doc.replace(at, 11, "<BAND:3>40m");  // K1AA's band, in the editor
+    notify(SCN_MODIFIED, 0, (intptr_t)at, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+    const std::string then = H.doc;
+    press(repair);
+    std::string said = cw ? std::string(labelWithLines(cw.contentView, 4).UTF8String) : "";
+    CHECK(repair && H.doc == then && said == refused, "Check Log, the log edited after the list was made: Repair Ticked writes nothing (%s), "
+          "and says so: %s", H.doc == then ? "so" : "written", said.c_str());
+    NSButton *again = cw ? findButton(cw.contentView, @"Repair 2 Ticked") : nil;
+    press(again);
+    CHECK(again && H.doc.find("2026-10-06") == std::string::npos && H.doc.find("<BAND:3>40m") != std::string::npos,
+          "and the list made again, Repair Ticked repairs both:\n%s", H.doc.c_str());
+    [cw close];
+    H.doc = was;
+    H.path = wasPath;
+    int checked = gDocChecks;
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    documentFollowed(checked);
 }
 
 }  // namespace checklog

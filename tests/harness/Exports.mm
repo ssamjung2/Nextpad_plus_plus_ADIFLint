@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Export window's checks: Cabrillo from the features log, and QSL labels as a PDF.
+// The Export window's checks: Cabrillo from the features log, and QSL labels as a PDF; labels made before the log changed marking
+// nothing.
 //
 // Needs:    the features log as Bulk Edit's DISTANCE leaves it, and its folder (imports::outDir).
 
@@ -92,6 +93,49 @@ void labels() {
           "marked sent:\n%s", H.doc.c_str());
     unsetenv("ADIFLINT_TEST_SAVE_DIR");
     [lwin orderOut:nil];
+}
+
+#pragma mark - Labels made before the log changed
+
+// Mark as Sent marks the labels' QSOs only in the log they were made from: a record typed above them in the editor between the labels
+// and the click, nothing is written (the text byte for byte), the status line says so, and the labels are made again; then it marks
+// the QSOs the labels are for.
+void stale() {
+    const std::string was = H.doc, wasPath = H.path;
+    const std::string head = "cards\n<ADIF_VER:5>3.1.7\n<EOH>\n";
+    const std::string base = head + "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1230 <BAND:3>20m <MODE:3>SSB <QSL_SENT:1>R <EOR>\n"
+                                    "<CALL:4>W2CD <QSO_DATE:8>20261009 <TIME_ON:4>1240 <BAND:3>20m <MODE:2>CW <QSL_SENT:1>R <EOR>\n"
+                                    "<CALL:4>W3EF <QSO_DATE:8>20261009 <TIME_ON:4>1250 <BAND:3>20m <MODE:2>CW <QSL_SENT:1>N <EOR>\n";
+    const std::string refused = "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then "
+                                "apply again.";
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+    H.doc = base;
+    H.path = std::string(tmp.UTF8String) + "/cards.adi";
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    run("Print QSL Labels...");
+    NSWindow *lwin = windowTitled(@"Print QSL Labels");
+    NSButton *mark = lwin ? findButton(lwin.contentView, @"Mark 2 QSOs as Sent") : nil;
+    H.doc.insert(head.size(), "<CALL:4>W9ZZ <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <QSL_SENT:1>N <EOR>\n");
+    notify(SCN_MODIFIED, 0, (intptr_t)head.size(), SC_MOD_INSERTTEXT);
+    const std::string then = H.doc;
+    press(mark);
+    std::string said = lwin ? std::string(labelWithLines(lwin.contentView, 4).UTF8String) : "";
+    CHECK(mark && H.doc == then && said == refused, "QSL labels, a record typed above after they were made: Mark as Sent writes nothing "
+          "(%s), and says so: %s", H.doc == then ? "so" : "written", said.c_str());
+    NSButton *again = lwin ? findButton(lwin.contentView, @"Mark 2 QSOs as Sent") : nil;
+    press(again);
+    auto sent = [](const char *call) {
+        size_t at = H.doc.find(std::string("<CALL:4>") + call);
+        return at != std::string::npos && H.doc.substr(at, H.doc.find('\n', at) - at).find("<QSL_SENT:1>Y") != std::string::npos;
+    };
+    CHECK(again && sent("K1AB") && sent("W2CD") && !sent("W9ZZ") && !sent("W3EF"),
+          "and the labels made again, Mark as Sent marks the two QSOs they are for, no other:\n%s", H.doc.c_str());
+    [lwin orderOut:nil];
+    H.doc = was;
+    H.path = wasPath;
+    int checked = gDocChecks;
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    documentFollowed(checked);
 }
 
 }  // namespace exports

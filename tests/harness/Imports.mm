@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Import window's checks: confirmations from QRZ.com Logbook, eQSL, LoTW, eQSL.info and DxQSO on the features log (QSOs the log
-// lacks added, the ones it has gaining confirmations), and a CSV spreadsheet's names and formats made ADIF.
+// lacks added, the ones it has gaining confirmations), and a CSV spreadsheet's names and formats made ADIF; a list made before the log
+// changed, or for another log, importing nothing.
 //
 // Shares:   outDir, the features log's folder for what its tools save.
 // Needs:    for the CSV import, the features log as Cabrillo's export leaves it.
@@ -189,6 +190,72 @@ void csv() {
         std::string hl;
         CHECK(noErrors(&hl), "the log lints clean after all of that: %s", hl.c_str());
     }
+}
+
+#pragma mark - A list made before the log changed
+
+// Apply imports what the list showed only into the log it was made from: the log edited in the editor between the download and Apply,
+// or another log active then, nothing is written (the text byte for byte), the status line says so, and the list is made again.
+void stale() {
+    const std::string was = H.doc, wasPath = H.path;
+    const intptr_t wasBuffer = H.bufferId;
+    const std::string base = "features\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+                             "<CALL:4>K1AD <QSO_DATE:8>20261006 <TIME_ON:4>2250 <BAND:3>20m <MODE:3>SSB <STATION_CALLSIGN:4>KW9D "
+                             "<MY_GRIDSQUARE:4>EN52 <GRIDSQUARE:6>FN42aa <QRZCOM_QSO_UPLOAD_STATUS:1>Y <EOR>\n"
+                             "<CALL:4>K1AE <QSO_DATE:8>20261006 <TIME_ON:4>2255 <BAND:3>20m <MODE:3>SSB <STATION_CALLSIGN:4>KW9D "
+                             "<MY_GRIDSQUARE:4>EN52 <GRIDSQUARE:4>FN31 <CLUBLOG_QSO_UPLOAD_STATUS:1>Y <EOR>\n";
+    const std::string refused = "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then "
+                                "apply again.";
+    auto shown = [&](const std::string &doc) {
+        int checked = gDocChecks;
+        H.doc = doc;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    H.path = "/tmp/features.adi";
+    shown(base);
+    run("Import from QRZ.com Logbook...");
+    NSWindow *qi = windowTitled(@"Import from QRZ.com Logbook");
+    if (!qi) return;
+    auto download = [&]() {
+        [findButton(qi.contentView, @"Download") performClick:nil];
+        return waitUntil([&] { return [labelWithLines(qi.contentView, 4) containsString:@"downloaded from"]; });
+    };
+    auto said = [&]() { return std::string(labelWithLines(qi.contentView, 4).UTF8String); };
+    auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
+
+
+    // The log edited (K1AD's band, in the editor) after the download was listed.
+    bool listed = download();
+    NSButton *apply = findButton(qi.contentView, @"Apply 2 Changes");
+    size_t at = H.doc.find("<BAND:3>20m");
+    H.doc.replace(at, 11, "<BAND:3>40m");
+    notify(SCN_MODIFIED, 0, (intptr_t)at, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+    std::string then = H.doc;
+    press(apply);
+    CHECK(listed && apply && H.doc == then && said() == refused, "Import, the log edited after the list was made: Apply writes nothing "
+          "(%s), and says so: %s", H.doc == then ? "so" : "written", said().c_str());
+
+    // Another log active (a copy of the same QSOs) when Apply is pressed on the list made for this one.
+    shown(base);
+    listed = download();
+    apply = findButton(qi.contentView, @"Apply 2 Changes");
+    const std::string copy = "copy\n<ADIF_VER:5>3.1.7\n<EOH>\n" + base.substr(base.find("<CALL:4>K1AD"));
+    H.bufferId = wasBuffer + 9;
+    H.path = "/tmp/features-copy.adi";
+    H.doc = copy;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    press(apply);
+    CHECK(listed && apply && H.doc == copy && said() == refused, "Import, another log active when Apply is pressed: nothing written into it "
+          "(%s), and said: %s", H.doc == copy ? "so" : "written", said().c_str());
+
+    [qi orderOut:nil];
+    H.bufferId = wasBuffer;
+    H.path = wasPath;
+    H.doc = was;
+    notify(NPPN_BUFFERACTIVATED);
+    shown(was);
 }
 
 }  // namespace imports

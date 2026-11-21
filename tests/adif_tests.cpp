@@ -1663,6 +1663,28 @@ static void testRowFollowing() {
     bool all = at.size() == rows.size();
     for (size_t i = 0; all && i < at.size(); ++i) all = at[i] == (long)i + 1;
     CHECK(all && ms < 2000, "30,000 rows followed past a record arriving above, each to its place, in %.0f ms (bound 2,000)", ms);
+
+    // recordsFollowed: records by place while nothing that names one changed (twins included), else by key.
+    {
+        auto rec = [](const char *call, const char *time, const char *name = "") {
+            Record r;
+            r.fields = {{"CALL", call}, {"QSO_DATE", "20261006"}, {"TIME_ON", time}, {"BAND", "20m"}, {"MODE", "CW"}};
+            if (*name) r.fields.push_back({"NAME", name});
+            return r;
+        };
+        std::vector<Record> then = {rec("K7TDX", "1000"), rec("K7AFS", "1010"), rec("K7AFS", "1010", "BOB"), rec("K7BKV", "1020")};
+        std::vector<long> rows = {0, 1, 2, 3, 4, -1};
+        std::vector<Record> above = then, gone = then, twin = then;
+        above.insert(above.begin(), rec("K9NEW", "0900"));
+        gone.erase(gone.begin());
+        twin.insert(twin.begin(), rec("K7AFS", "1010", "SUE"));
+        CHECK(recordsFollowed(then, rows, then) == (std::vector<long>{0, 1, 2, 3, -1, -1}) &&
+                  recordsFollowed(then, rows, above) == (std::vector<long>{1, -1, -1, 4, -1, -1}) &&
+                  recordsFollowed(then, rows, gone) == (std::vector<long>{-1, -1, -1, 2, -1, -1}) &&
+                  recordsFollowed(then, rows, twin) == (std::vector<long>{1, -1, -1, 4, -1, -1}) &&
+                  recordsFollowed({}, {0}, {}) == std::vector<long>{-1},
+              "recordsFollowed: by place when nothing changed, twins too; by key once it did, twins and the gone refused");
+    }
 }
 
 // ── Features added 2026-10-07: distance, country data, SOTA/WWFF, hunting, CSV, Cabrillo, confirmations ──
