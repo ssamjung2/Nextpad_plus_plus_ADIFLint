@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The surfaces' parts, each a function in its surface's namespace (the namespace is the file's name in lower case; the Interactive
+// Map's files share interactivemap), and what a surface lets another use: the state and helpers a part of another surface reads (the
+// Map's window and helpers, the Enrich window, New QSO in the console). main.mm lists the parts in each mode's order.
+#pragma once
+
+#import "Harness.h"
+
+#pragma mark - Shell
+
+namespace shell {
+/// The menu's sections in order, none a command; Reformat Log in Edit & Transform.
+void sections();
+/// The Logging & Operating and Map & Spots items; Settings above About; Integrations & Sync; the Panels menu, Map Appearance no panel, and
+/// Settings' sections as panels of their own.
+void panelsMenu();
+/// The submenus' commands and the checkable preference keep their native state.
+void nativeState();
+/// The four toolbar buttons, each with a light and a dark icon.
+void toolbar();
+/// messageProc answers.
+void exports();
+}  // namespace shell
+
+#pragma mark - Settings
+
+namespace settings {
+/// Settings' search, Map Display's settings found in their groups, the switches, the sidebar's order, Database.
+void search();
+/// The first run's welcome: Settings at Your Station, a bad grid refused, the station saved.
+void welcome();
+/// The Accounts list: a card each, their pills and sign-in tests, Add, reordering, Off and On.
+void accounts();
+/// The country file updated (the fixture's partial table, used from then on), saved beside ADIFLint.ini.
+void countryFile();
+/// LoTW users downloaded, then in New QSO's lookup line.
+void lotwUsers();
+}  // namespace settings
+
+#pragma mark - Editor
+
+namespace editor {
+/// The dwell time armed on both views.
+void dwell();
+/// The one error marked, the syntax coloured.
+void colouring();
+/// The hover tip, Next Problem and Fix Field Lengths.
+void hover();
+/// Reformat both ways, one undo step each; refused with a wrong length.
+void reformat();
+/// An ADX file checked against its schemas and the rules, never coloured or changed.
+void adx();
+/// Autocomplete: names, then values, with the length set; Escape ends it.
+void autocomplete();
+/// The Record Panel: the record under the caret, field by field.
+void recordPanel();
+/// Settings' Editor switches, saved; the log checked clean.
+void settings();
+/// Check Log on an ADI file's first activation, when the switch asks; not again, nor for a text file.
+void checkLogOnOpen();
+/// The ADIF version the checks follow (Settings, Editor).
+void adifVersion();
+}  // namespace editor
+
+#pragma mark - NewQso
+
+namespace newqso {
+/// Logging: required fields, the same contact again, a new log with a header.
+void logging();
+/// Choosing New QSO's fields: automatic, the log's fields; chosen, kept.
+void fields();
+/// New QSO's lookup line as the call is typed: country, zones, distance and bearing.
+void lookups();
+}  // namespace newqso
+
+#pragma mark - EnrichLog
+
+namespace enrichlog {
+/// Enrich from QRZ.com's window, as qrz() opened it.
+extern NSWindow *ew;
+/// Its Find Data button.
+extern NSButton *findData;
+/// Enrich from QRZ.com, HamQTH or Country Data (0, 1, 2), as its menu item chooses it.
+void choose(NSInteger i);
+/// Enrich from QRZ.com, HamQTH and Country Data; QRZ.com's Connection refused held for 24 hours.
+void qrz();
+/// With the account back, lookups work again.
+void lookupsAgain();
+/// Country data proposed and written for the features log.
+void countryData();
+}  // namespace enrichlog
+
+#pragma mark - LogTools
+
+namespace logtools {
+/// The log tools, each on its own log.
+void tools();
+/// Bulk Edit's DISTANCE from both grid squares.
+void distance();
+/// Sort and Organize by CALL, and from the Log Table its sort.
+void sort();
+}  // namespace logtools
+
+#pragma mark - ActivationsSpots
+
+namespace activationsspots {
+/// POTA, WWFF, Spothole and ClubsOTA spots, worked and new, used in New QSO.
+void spots();
+}  // namespace activationsspots
+
+#pragma mark - Uploads
+
+namespace uploads {
+/// Each service's upload and download, through the stand-ins.
+void uploads();
+}  // namespace uploads
+
+#pragma mark - Imports
+
+namespace imports {
+/// The features log's folder for what its tools save (ADIFLINT_TEST_SAVE_DIR and ADIFLINT_TEST_FOLDER), as confirmations() made it.
+extern NSString *outDir;
+/// The features log; confirmations from five services, imported.
+void confirmations();
+/// Import CSV: a spreadsheet's names and formats become ADIF.
+void csv();
+}  // namespace imports
+
+#pragma mark - LogTable
+
+namespace logtable {
+/// The Log Table's edit checks: an edit goes into the record edited, or into none, as rows arrive, the log changes and the table is sorted,
+/// deleted from or made again. `where` names the table in the messages; `paneOf` finds its pane; `closeFrame`, docked, closes its frame and
+/// shows it again (nullptr on its own).
+void editChecks(const char *where, std::function<NSView *()> paneOf, std::function<void()> closeFrame);
+/// The features log in the Log Table: readable dates, an edit written back, a column hidden and shown.
+void features();
+/// The Log Table as a spreadsheet: copy, paste, fill.
+void spreadsheet();
+/// The edit checks, the Log Table on its own.
+void edits();
+}  // namespace logtable
+
+#pragma mark - Exports
+
+namespace exports {
+/// Cabrillo from the features log.
+void cabrillo();
+/// QSL labels as a PDF.
+void labels();
+}  // namespace exports
+
+#pragma mark - Activations
+
+namespace activations {
+/// WWFF and SOTA: the tracker and the export follow the program.
+void programs();
+/// Station profiles, Start Activation, its log and layout, the tracker and the export.
+void profiles();
+}  // namespace activations
+
+#pragma mark - CheckLog
+
+namespace checklog {
+/// Every problem, and the known repairs applied together.
+void problems();
+}  // namespace checklog
+
+#pragma mark - SyncActivity
+
+namespace syncactivity {
+/// QSOs other programs announce, into the chosen log; the Logs pipelines.
+void capture();
+}  // namespace syncactivity
+
+#pragma mark - Contest
+
+namespace contest {
+/// Field Day's exchange, then serial numbers.
+void fieldDay();
+}  // namespace contest
+
+#pragma mark - InteractiveMap
+
+namespace interactivemap {
+/// The Map's own window, as opening() found it.
+extern NSWindow *mapw;
+/// The map itself (an ADIFMapView, inside the split views).
+extern NSView *mapView;
+/// The list beside the map.
+extern NSTableView *qsoList;
+/// The Contacts box.
+extern NSButton *contactsBox;
+/// The projection, Colour by, Other programs and Region popups.
+extern NSPopUpButton *proj, *colour, *programsMenu, *regionMenu;
+/// The log at a glance, as the selected panel's rows have it (map.situation).
+NSString *mapSummary();
+/// Whether the Map's view with that identifier shows.
+bool shown(NSString *ident);
+/// The Map's view with that identifier, in window coordinates (NSZeroRect none).
+NSRect inWindow(NSString *ident);
+/// A layer's box: map.<show|overlay|labels>.<layer>.
+NSButton *mapBox(NSString *kind, NSString *layer);
+/// A box set on or off, as a click sets it.
+void setBox(NSButton *bx, bool on);
+/// The zoom the Map shows ("2.2×"), "" none.
+std::string zoomShown();
+/// Where a place is drawn, in the Map's window.
+NSPoint pointFor(double lon, double lat);
+/// A mouse event at a point of the Map's window.
+NSEvent *mouse(NSEventType type, NSPoint at, NSInteger clicks);
+/// A popup's item chosen, as a person chooses it.
+void pick(NSPopUpButton *p, NSString *title);
+/// A popup menu's item by the start of its title, sent; whether it was.
+bool menuAction(NSPopUpButton *p, NSString *prefix);
+/// Whether a popup menu's item, by the start of its title, is ticked.
+bool menuState(NSPopUpButton *p, NSString *prefix);
+/// The Map opened on the map log: its status, Export PNG, the band filter, History at first, its cards moved and put back, zoom, a click, a
+/// hover, the list to the record, Contacts' pins.
+void opening();
+/// The Lines box.
+extern NSButton *linesBox;
+/// The CQ zones', ITU zones' and US states' Overlay boxes.
+extern NSButton *cqBox, *ituBox, *statesBox;
+/// The map as drawn now.
+NSBitmapImageRep *mapImage();
+/// The colour at a window point of the map as mapImage() drew it (sRGB); nil outside it.
+NSColor *colourAt(NSBitmapImageRep *rep, NSPoint at);
+/// How far apart two colours are: the largest of their components' differences (9 if either is nil).
+double colourGap(NSColor *a, NSColor *b);
+/// How far a place is drawn from the middle of what the floating controls leave clear.
+double regionMiddle(double lon, double lat);
+/// Projections, colours, lines, Fit Log, the globe, Region, the zones, the palettes, day and night.
+void drawing();
+/// Terrain: the Himalaya shaded, the open sea as it was, on every projection.
+void terrain();
+/// Space weather from NOAA SWPC's fixtures, the aurora, the NCDXF beacons.
+void propagation();
+/// Region and overlays, worked states, More Filters' places, counties and cities, IOTA.
+void overlays();
+/// The map turned and zoomed to show that box (west, south, east, north).
+void showBox(double w, double s, double e, double n);
+/// The Map's hover line (map.hover).
+NSString *hoverText();
+/// POTA's parks: downloaded, found, hunted and activated, in your location, listed, outlined, many.
+void pota();
+/// The other programs' own box; the Layers section's groups close on their own.
+void programs();
+/// The panes hidden, shown and sized; the Map at its smallest.
+void panes();
+/// The map zoomed by `factor` about its middle.
+void zoomMap(double factor);
+/// Map Detail: a region cut out of the build in Settings, drawn by the Map, removed.
+void mapDetail();
+/// Spothole, PSKReporter and a DX cluster: Live's spots, described, listed, used and posted.
+void spots();
+/// Off and on again within the feeds' limits; Live's Quick Views; offline; Only DX.
+void spotsAgain();
+/// The toolbar's operating styles (map.operatingStyle), as stylesFirst() found it; nil if the Map has none.
+extern NSSegmentedControl *styleBar;
+/// The workflows (History, Live) in the Map's toolbar.
+extern NSSegmentedControl *wfBar;
+/// A style chosen (its id: social, chasing, contest, portable: its segment clicked), or the menu beside them by an item's title (No Style,
+/// Reset, Save, Info..., Arrange Panels; Restore Previous Layout through Info's button); whether it was there.
+bool styleMenu(NSString *titleOrId);
+/// The styles: none at first, each chosen, kept, reset, saved, restored, explained; the map's place kept; VoiceOver and the keyboard.
+void stylesFirst();
+/// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
+void arrangePanels();
+/// The panels' buttons in the toolbar, in Apple's order; each on while its panel shows.
+void toolbarPanels();
+/// The documentation's screenshots (ADIFLINT_DOCS only).
+void docs();
+/// The Map closed after its checks.
+void closing();
+/// The unopened mode's ini, written before the plugin reads its settings.
+void seedIni();
+/// What the other panels ask of the Map's spots before it opens, answered as a Map with no spots.
+void unopened();
+}  // namespace interactivemap
+
+#pragma mark - MapDisplay
+
+namespace mapdisplay {
+/// The Map's Map Display... button: its title, tooltip and symbol; Settings shown at Map Display and put back as it was.
+void button();
+/// The Map follows Map Display live, the page open and never opened again.
+void live();
+/// Reset to Defaults: the headings follow at once; the cards' old memory never written.
+void defaults();
+/// Map Display's groups always open: mapStyleGroupsOpen never written through the run.
+void neverWritten();
+}  // namespace mapdisplay
+
+#pragma mark - OperatingConsole
+
+namespace operatingconsole {
+/// New QSO's window, as Start Logging's layout holds it (startLogging()).
+extern NSWindow *qwL;
+/// Start Logging's layout: the Map, the Log Table and New QSO; its Map put back for the checks after.
+void startLogging();
+/// The layouts at the least size, frames into tabs, least sizes left behind, Start Contest.
+void layouts();
+}  // namespace operatingconsole
+
+#pragma mark - Clocks
+
+namespace clocks {
+/// The Clocks panel: its clocks added, removed, looked at, moved.
+void panel();
+}  // namespace clocks
+
+#pragma mark - OperatingAids
+
+namespace operatingaids {
+/// Operating Aids in Social and Portable: before, notes, suggestions, scripts, Copy, options, Prompt Style.
+void aids();
+}  // namespace operatingaids
+
+#pragma mark - OfflineMode
+
+namespace offlinemode {
+/// Every request refused, links not opened; the menu tick and Settings agree.
+void offline();
+}  // namespace offlinemode
+
+#pragma mark - PanelTable
+
+namespace paneltable {
+/// The panel table, the Panels menu and the console's frames agree; each panel shown and hidden.
+void panels();
+}  // namespace paneltable
+
+#pragma mark - PanelHosts
+
+namespace panelhosts {
+/// The containment mode's ini, written before the plugin reads its settings.
+void seedIni();
+/// Every panel in its host, on its own and in the console, moved and closed every way.
+void panelHosts();
+}  // namespace panelhosts
+
+#pragma mark - LanguageReport
+
+namespace languagereport {
+/// Every window in the language: what its table didn't change, overlaps, text cut short.
+void report();
+}  // namespace languagereport

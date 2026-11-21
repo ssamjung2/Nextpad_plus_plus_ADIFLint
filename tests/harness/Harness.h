@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The host harness's fixture: the simulated Nextpad++ and Scintilla document the plugin is loaded into, the plugin's exports and
+// menu, the run's folder and pasteboard, and the helpers every surface's checks share (waits, view finders, windows, Settings,
+// snapshots). Every surface's file imports this header; the runner (main.mm) sets the fixture up and tears it down.
+//
+// Environment: ADIFLINT_TEST_VERBOSE=1 prints each passing check too; the modes' variables are in main.mm.
+// See:         CONTRIBUTING.md, "Test".
+#pragma once
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <functional>
+#include <tuple>
+#include "NppPluginInterfaceMac.h"
+#include "Scintilla.h"
+
+#import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#include "adif_layout.h"
+
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+
+#include <dlfcn.h>
+#include <algorithm>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#pragma mark - Checks
+
+/// The checks made so far, and how many of them failed; quiet ones (gQuiet) are in neither.
+extern int gFailures, gChecks;
+/// Whether passing checks are printed too ("ok <file>:<line>: <message>"): ADIFLINT_TEST_VERBOSE set, and not "0".
+extern bool gVerbose;
+/// Whether checks are neither counted nor printed: while the runner brings about, for a surface run alone, the state an earlier
+/// part of another surface would have left (main.mm).
+extern bool gQuiet;
+/// Whether the part "Surface.part" has run in this run (main.mm): a helper that brings about what an earlier part of another surface
+/// leaves does nothing when that part ran.
+bool partRan(const char *id);
+/// A file's path as a check reports it: the part after tests/harness/ ("InteractiveMap/Spots.mm"), else the path as given.
+const char *harnessPath(const char *file);
+
+/// Checks `cond`: counts it, and prints "FAIL <file>:<line>: <message>" when it fails (and "ok …" when verbose). The message is a
+/// printf format and its arguments, worked out only when it is printed.
+#define CHECK(cond, ...)                                                                \
+    do {                                                                                \
+        if (gQuiet) {                                                                   \
+            (void)(cond);                                                               \
+            break;                                                                      \
+        }                                                                               \
+        ++gChecks;                                                                      \
+        bool passed_ = (cond);                                                          \
+        if (!passed_) ++gFailures;                                                      \
+        if (!passed_ || gVerbose) {                                                     \
+            std::printf("%s %s:%d: ", passed_ ? "ok" : "FAIL", harnessPath(__FILE__), __LINE__); \
+            std::printf(__VA_ARGS__);                                                   \
+            std::printf("\n");                                                          \
+        }                                                                               \
+    } while (0)
+
+#pragma mark - The simulated host and its document
+
+/// The handles Nextpad++ gives the plugin: itself, and its two Scintilla views.
+enum : uintptr_t { kNpp = 1, kSciMain = 2, kSciSecond = 3 };
+
+/// What the simulated Nextpad++ and Scintilla hold: the active document and its path, the caret and selection, the indicators the
+/// plugin fills, the call tip, undo, autocompletion, the docking panel, the toolbar, the files asked to open, and any message the
+/// host doesn't model (each a failure at the end of the run).
+struct Host {
+    std::string doc;
+    bool modified = false;  // the document has changes not saved (SCI_GETMODIFY)
+    std::string path = "/tmp/test.adi";
+    std::string configDir;
+    intptr_t pos = 0;
+    intptr_t selStart = -1, selEnd = -1;  // -1: an empty selection at the caret
+    int indicatorCurrent = 0;
+    std::map<int, std::vector<std::pair<intptr_t, intptr_t>>> fills;  // indicator -> [start, end)
+    std::string tip;
+    int undoDepth = 0, undoActions = 0;
+    intptr_t targetStart = 0, targetEnd = 0;
+    std::map<uintptr_t, intptr_t> dwell;
+    std::map<uintptr_t, intptr_t> checks;  // cmdID -> checked
+    // autocompletion
+    bool acActive = false;
+    char acSeparator = ' ';
+    std::string acList;
+    intptr_t acEntered = 0;
+    int acShows = 0, acCancels = 0;
+    // docking panel
+    NSView *panelView = nil;
+    NSWindow *panelWindow = nil;
+    std::vector<std::pair<uintptr_t, std::string>> toolbar;  // NPPM_ADDTOOLBARICON_FORDARKMODE: command, icon hint
+    std::vector<std::string> opened;     // NPPM_DOOPEN requests
+    std::vector<std::string> openFiles;  // what NPPM_GETOPENFILENAMES lists besides the active document
+    intptr_t bufferId = 1;               // NPPM_GETCURRENTBUFFERID: the active document's (a test may open another)
+    std::vector<uint32_t> unknown;
+};
+/// The host the plugin is loaded into (one per run).
+extern Host H;
+
+/// Nextpad++'s and Scintilla's messages as the plugin sends them, answered from H; a message not modelled is noted in H.unknown.
+intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l);
+/// The plugin's beNotified export, resolved when it loads.
+extern PBENOTIFIED gNotify;
+/// A notification (NPPN_… or SCN_…) sent to the plugin as Nextpad++ would, with the fields its code uses.
+void notify(unsigned code, int ch = 0, intptr_t position = 0, int modType = 0, int updated = 0, const char *text = nullptr);
+/// One character typed at the caret as Scintilla would: inserted, then SCN_MODIFIED and SCN_CHARADDED.
+void type(char c);
+/// Each character of `s` typed, with a moment between.
+void typeString(const char *s);
+/// Whether the plugin filled `indicator` at `pos`.
+bool filledAt(int indicator, intptr_t pos);
+/// How many ranges the plugin filled with `indicator`.
+size_t countFills(int indicator);
+/// Whether the autocompletion list shown has `item`.
+bool listHas(const char *item);
+
+#pragma mark - The plugin, its menu and the run's folder
+
+/// The run's own folder (a new one under the temporary folder): the plugins' config folder, where ADIFLint.ini is written. Removed at
+/// the end of the run.
+extern NSString *tmp;
+/// The stand-in TQSL's data folder in the run's folder (ADIFLINT_TEST_TQSL_DIR), never the developer's own.
+extern NSString *tqslDir;
+/// The harness's arguments: argv[1] the plugin, argv[2] the lookup fixtures' folder (ADIFLINT_FAKE_LOOKUP_DIR, which a check that
+/// points the stand-in network elsewhere puts back to argv[2]).
+extern char **argv;
+/// The plugin's menu entries as getFuncsArray gives them (separators included), and how many.
+extern FuncItem *items;
+extern int n;
+/// The plugin's menu entries by name.
+extern std::map<std::string, FuncItem *> byName;
+/// The ADIF Lint menu as the host shows it (the plugin builds its sections into it at NPPN_READY).
+extern NSMenu *pluginMenu;
+/// The plugin's messageProc export, resolved when it loads.
+extern PMESSAGEPROC gMessageProc;
+/// Where the CALL tag is in the document the plugin starts with (its length wrong, the run's first error).
+extern intptr_t callTag;
+
+/// Loads the plugin as Nextpad++ does, into a new run folder seeded by `seedIni` (a mode's ini, or none), and sends NPPN_READY as a
+/// first run: the fixture's own checks (its exports, name and menu entries; the overlap check catching an overlap). False if it
+/// can't go on (the plugin didn't load).
+bool setUp(void (*seedIni)());
+/// The end of a run: NPPN_SHUTDOWN, a failure for each message the host doesn't model, the general pasteboard untouched, the run's
+/// folder removed, and the count printed. The exit status: 1 if any check failed.
+int tearDown();
+
+/// Runs the menu command `name` as its menu item does (a check that it exists).
+void runItem(const char *name);
+/// Runs the menu command `name` as a person gets there: a command the Import, Export, Upload and Enrich windows took over opens its
+/// family's window and switches its popup (Uploads & Confirmations: the service's row, then Upload...); any other, its menu item.
+void run(const char *name);
+/// Check Log's headline: "No problems found." or the counts (the window opened and closed again).
+std::string checkLogHeadline();
+/// Whether Check Log finds no errors; its headline in `h`.
+bool noErrors(std::string *h);
+/// Whether Check Log finds no errors and no warnings; its headline in `h`.
+bool noWarnings(std::string *h);
+
+#pragma mark - Waits and timers
+
+/// The run loop run for `seconds`: for what the plugin does after a fixed time of its own.
+void pump(double seconds);
+/// Runs the run loop until `arrived` holds or `seconds` have passed, and says which: for what comes when it comes (a fixture's answer
+/// through the network's stand-ins, a timer, the window server), so a slow run waits longer instead of checking too soon. At the time
+/// limit the check after it fails, as it would have after a fixed wait.
+bool waitUntil(const std::function<bool()> &arrived, double seconds = 15);
+/// Waits until what the plugin queued on the main queue for up to `seconds` from now has run (a marker queued then has).
+bool queuedAfter(double seconds, double limit = 15);
+/// How many times the plugin has said it checked the document again (ADIFDocumentChanged), counted from watchDocument().
+extern int gDocChecks;
+/// Starts counting the plugin's checks of the document, for documentFollowed (once, before the plugin loads).
+void watchDocument();
+/// Waits until the panels and tools that follow the document (the Log Table, the log tools, Activations & Spots) have followed a
+/// check made after `since` (gDocChecks before the change).
+bool documentFollowed(int since, double limit = 15);
+/// The timers +[NSTimer timerWithTimeInterval:repeats:block:] makes while captureTimers is on (ui::every's, in the common modes), and
+/// those +scheduledTimerWithTimeInterval:repeats:block: makes (the Map's sun minute and beacons, the spot feeds', NOAA SWPC's).
+extern NSMutableArray<NSTimer *> *gTimersMade, *gScheduledMade;
+/// Starts (the lists emptied) or stops capturing the timers the plugin makes, so a check can fire a panel's own timer.
+void captureTimers(bool on);
+/// Waits for Check Log's status line (three lines) to say `needle`, up to `seconds`.
+void waitForStatus(NSWindow *w, NSString *needle, double seconds);
+
+#pragma mark - The clipboard
+
+/// The run's own pasteboard: named in ADIFLINT_TEST_PASTEBOARD before the plugin loads, so every copy and paste the plugin makes goes
+/// there (Foundation/Clipboard.h). The harness reads and seeds only this one.
+extern NSPasteboard *gClipboard;
+/// Makes the run's pasteboard and notes the general pasteboard's change count (never what it holds). Before the plugin loads.
+void ownClipboard();
+/// The check, at the end of every run, that the general pasteboard's change count is as it was at the start; releases the run's
+/// pasteboard. A copy made in another app while the run goes on fails it too.
+void clipboardUntouched();
+
+#pragma mark - Views
+
+/// The first table in `v` (v itself, or a descendant).
+NSTableView *findTable(NSView *v);
+/// The first larger, non-editable label among `v`'s subviews (a panel's title), "" none.
+NSString *findTitle(NSView *v);
+/// The text of a table's cell, as its delegate makes it ("" if it isn't a label).
+NSString *cell(NSTableView *t, NSInteger row, NSString *column);
+/// The first grid view in `v`.
+NSGridView *findGrid(NSView *v);
+/// The first button in `v` titled `title`.
+NSButton *findButton(NSView *v, NSString *title);
+/// The wrapping label (four lines) among `v`'s subviews: a window's summary under its grid.
+NSTextField *summaryLabel(NSView *v);
+/// Every view in `v` (v included) of class `cls`, added to `out` in order.
+void collect(NSView *v, Class cls, NSMutableArray *out);
+/// The view in `v` (v included) with that identifier.
+NSView *viewWithIdentifier(NSView *v, NSString *ident);
+/// The popup offering `item` (a window can have several).
+NSPopUpButton *findPopupWith(NSView *v, NSString *item);
+/// The first popup in `v`.
+NSPopUpButton *findPopup(NSView *v);
+/// The switch in the row of the setting named `title` (a toggle row: its name, then its switch).
+NSSwitch *toggleBeside(NSView *v, NSString *title);
+/// The ? beside a card's explanation (its details are in a popover).
+NSButton *infoButtonIn(NSView *v);
+/// A visible label containing `text` (not a table's cell, nor the Map's contact title), or nil.
+NSString *labelContaining(NSView *v, NSString *text);
+/// The text of the status label among `v`'s subviews that wraps to `lines` lines, "" none.
+NSString *labelWithLines(NSView *v, NSInteger lines);
+/// A review table's rows as "record CALL FIELD=value" strings.
+std::vector<std::string> reviewRows(NSTableView *t);
+/// Whether `rows` has `row`.
+bool hasRow(const std::vector<std::string> &rows, const std::string &row);
+/// A view's area in window coordinates, clipped by the scroll views it is in (rows scrolled out of sight are hidden, not overlapping).
+NSRect visibleInWindow(NSView *v);
+/// Overlapping controls are the symptom of a broken layout: how many pairs of controls in `root` intersect (each pair printed under
+/// ADIFLINT_DEBUG_OVERLAPS).
+int overlaps(NSView *root);
+/// The row of a table whose "name" column says `name`, -1 none.
+NSInteger tableRowNamed(NSTableView *t, NSString *name);
+/// Whether `v` has `x`.
+bool contains(const std::vector<std::string> &v, const char *x);
+
+/// What a drag destination is told of a drag in progress: where the pointer is (in the window) and what is on the pasteboard. The
+/// real NSDraggingInfo comes only from a mouse drag the window server tracks.
+@interface FakeDrag : NSObject
+/// Where the pointer is, in the window.
+@property NSPoint draggingLocation;
+/// What is dragged.
+@property(strong) NSPasteboard *draggingPasteboard;
+@end
+
+#pragma mark - Windows and panels
+
+/// The window titled `title` (shown or not).
+NSWindow *windowTitled(NSString *title);
+/// The window with that identifier ("map.window", "console.window"…).
+NSWindow *windowIdentified(NSString *ident);
+/// A panel's view controller while the console holds it (PanelHost.h): a child of the console window's, titled as its panel is. Its
+/// own window then has no content and says it is hidden (G2), so a check asks the panel, not the window. Nil while the panel is in
+/// its own window, or for a window that is no panel's.
+NSViewController *panelController(NSWindow *w);
+/// A panel's view, asked of the panel: its view controller's while the console holds it (behind a tab too), else its window's content.
+NSView *panelView(NSWindow *w);
+/// Whether a panel shows, asked of the panel: the console's window while the console holds it, else its own window's.
+bool panelShown(NSWindow *w);
+/// The console's window, while the console holds the panel of `w` (its view controller's parent's window); else nil.
+NSWindow *consoleOf(NSWindow *w);
+/// A panel shown from the Panels menu ("clocks", "contactmap"…) as a person would, unless it shows already; then its window.
+NSWindow *showPanel(NSString *panel, NSString *title);
+/// The window the plugin is told is key, while given (nil: AppKit's own answer). The harness's application is never active, so it
+/// has no key window; the console finds the field being typed in in the key window.
+void keyWindowIs(NSWindow *w);
+/// The window last asked to come in front as the key window (makeKeyAndOrderFront:), since watchFront(): the harness's application is
+/// never active, so no window becomes key, and the window server's order depends on what else is on the screen.
+extern __weak NSWindow *gAskedFront;
+/// Starts noting (or notes afresh) the window asked to come in front.
+void watchFront();
+
+#pragma mark - New QSO and QSO Details
+
+/// New QSO's window (titled "QSO").
+NSWindow *qsoWindow();
+/// New QSO's control for a field, by its row's name (asked of the panel: in the console its window has none).
+NSTextField *qsoControl(NSWindow *w, NSString *name);
+/// New QSO's rows by their names, in order.
+std::vector<std::string> qsoRowNames(NSWindow *w);
+/// New QSO's "Look up:" row (its label and popup).
+NSStackView *lookupRow(NSWindow *w);
+/// A lookup's facts, "Name: fact" each, " | " between: New QSO's (`qso.facts`), or QSO Details' (`qsodetails.facts`).
+std::string lookupInfo(NSWindow *w, NSString *grid = @"qso.facts");
+/// The lookup's facts, where they are now: QSO Details (opened from the Panels menu when it isn't; it works them out while open).
+std::string detailsFacts();
+
+#pragma mark - Settings
+
+/// An account's card in the Accounts list: its username and password fields, its status pill and its title.
+struct SettingsRow {
+    NSTextField *user = nil;
+    NSSecureTextField *secret = nil;
+    NSTextField *pill = nil;  // the group's status pill, in its heading
+    NSTextField *title = nil;
+    NSView *box = nil;
+};
+/// Settings' window, once made (nil before).
+NSWindow *settingsWindow();
+/// Settings done with: its window closed.
+void doneWithSettings();
+/// The same as doneWithSettings.
+void closeSettings();
+/// The page Settings shows ("station", "map-display"…), nil before it is made.
+NSString *settingsPageShown();
+/// A Settings page shown, as a click on its name in the sidebar does.
+void showSettingsPage(NSString *key);
+/// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map
+/// Display alone, chosen in the sidebar and named in the heading, the keyboard on its palette popup. What it shows, in `said`.
+bool settingsAtMapDisplay(std::string *said);
+/// A setting as ADIFLint.ini in the folder `dir` has it now, "" none.
+std::string iniSetting(NSString *dir, NSString *key);
+/// The ini's mapStyleGroupsOpen (a stored key): the cards Map Appearance remembered open, reserved since Map Display's groups are always
+/// open.
+std::string mapDisplayGroupsOpen(NSString *dir);
+/// The sidebar's page that holds a settings group ("settings.station", "settings.account.qrz-xml"…) chosen.
+void openSettingsGroup(NSWindow *w, NSString *ident);
+/// An account's card by its identifier ("settings.account.qrz-xml"; "settings.account.qrz-logbook.W1AW" for a log's), in Settings'
+/// list or in Add Account's sheet (".new" for the one being set up).
+SettingsRow accountRow(NSWindow *w, NSString *ident);
+/// The integration catalog's id for each of the plugin's sources (Lookup.h's ADIFSource; data/integrations/catalog.json).
+NSString *integrationId(NSInteger source);
+/// A source's account card (accountRow by its catalog id).
+SettingsRow settingsRow(NSWindow *w, NSInteger source);
+/// An account's card opened, as a click on its chevron does, if it is closed.
+void openAccount(const SettingsRow &r);
+
+/// The Map's Map Display... button (map.display.open), which opens Settings at its Map Display page; set when the Map first opens.
+extern NSButton *mapDisplayButton;
+/// The page Settings showed before Map Display... showed it (put back by closeMapDisplay), and whether Settings was open then.
+extern NSString *mapDisplayPageWas;
+extern bool mapDisplaySettingsWasOpen;
+/// Settings' window, where Map Display is.
+NSWindow *mapDisplayWindow();
+/// Map Display's page, shown by the Map's button (the page Settings showed before, and whether it was open, noted first); nil if it
+/// doesn't show.
+NSView *mapDisplayPage();
+/// Settings put back as it was before Map Display... showed it: its page, and closed unless it was open.
+void closeMapDisplay();
+/// A Map Display control by its name (settings.mapdisplay.<name>: a popup, or a switch), the page shown first.
+NSControl *mapDisplayControl(NSString *name);
+/// A Map Display popup set to `title`, as a person chooses it; whether it then says so.
+bool mapDisplayPick(NSString *name, NSString *title);
+/// A Map Display switch turned on or off, as a click turns it; whether it then is.
+bool mapDisplaySet(NSString *name, bool on);
+/// A Map Display group's summary (its heading's pill), as the page shows it now; nil if the group has none.
+NSString *groupSummary(NSView *page, NSString *g);
+/// Whether every Map Display group is open with its summary its popups' choices (" · " between), as the page shows them now; what each
+/// says, in `said`.
+bool groupsSaid(NSView *page, std::string *said);
+
+#pragma mark - Pictures and colours
+
+/// With ADIFLINT_SNAPSHOT_DIR set, a window saved there as `name`.png (dark appearance, like the user's setup), its panel's view (in
+/// the console its window has no content), so its layout can be looked at without the real editor.
+void snapshot(NSWindow *w, const char *name);
+/// A view saved as a PNG under ADIFLINT_SNAPSHOT_DIR, all of it (scrolled out of sight or not), in its window's appearance.
+void snapshotView(NSView *v, const char *name);
+/// A view as drawn (it and its descendants, displayRectIgnoringOpacity:inContext:) into a bitmap in sRGB, `scale` pixels a point, so
+/// its bytes are the colours drawn, unconverted. (bitmapImageRepForCachingDisplayInRect: gives a bitmap in the screen's profile, and
+/// colorAtX:y: converts again, so 0C1D12 drawn reads as 132618.)
+NSBitmapImageRep *drawnImage(NSView *v, CGFloat scale = 1);
+/// The colour drawn at `at` (in `v`'s coordinates, as drawnImage(v) drew it into `rep`), read from its bytes; nil outside it or where
+/// nothing opaque is drawn.
+NSColor *drawnColour(NSBitmapImageRep *rep, NSView *v, NSPoint at);
+/// A pixel of a drawnImage (its rows from the top), read from its bytes; nil outside it or where nothing opaque is drawn.
+NSColor *drawnPixel(NSBitmapImageRep *rep, NSInteger x, NSInteger y);
+
+#pragma mark - Logs and dates
+
+/// Today's date in UTC, as ADIF writes it (YYYYMMDD).
+std::string utcDate();
+/// A sample log for the documentation's screenshots: a few hundred QSOs with stations in cities worldwide (approximate places),
+/// generated calls, bands, modes and confirmations from a fixed seed so the pictures don't change from run to run. No real log.
+std::string demoLog();
+/// Whether the document has `s`.
+bool has(const std::string &s);
+/// ADIFLint.ini's text now.
+std::string ini();
+/// A setting as ADIFLint.ini has it now, "" none.
+std::string iniValue(const std::string &key);
+/// A table's rows, -1 with no table.
+long tableRows(NSTableView *t);
+/// A window's status line (the label wrapping to four lines).
+std::string status(NSWindow *w);
+/// A review window's "Apply N Change(s)" pressed (a check that it is there).
+void applyAll(NSWindow *ew, size_t n);
+
+#pragma mark - The network's stand-ins
+
+/// A UDP datagram sent to a loopback port, as WSJT-X, N1MM or GridTracker would send it.
+void sendUdp(int port, const std::string &bytes);
+/// A TCP connection to a loopback port, `bytes` sent and closed; whether they were.
+bool sendTcp(int port, const std::string &bytes);
+/// WSJT-X's NetworkMessage.hpp layout: `v` big endian in `n` bytes, appended to `o`.
+void bigEndian(std::string &o, uint64_t v, int n);
+/// A QString as WSJT-X sends it: its length, then its UTF-8 bytes.
+std::string qString(const std::string &s);
+/// A WSJT-X message's header for message `type`, from the id "WSJT-X".
+std::string wsjtxMessage(uint32_t type);
+/// A QDateTime as WSJT-X sends it: 2026-10-09 (Julian day 2461323) at `ms` after midnight, UTC.
+std::string qDateTime(uint32_t ms);
+/// WSJT-X's QSO Logged message (5) for `call` in `mode` on `hz`, on at `onMs` and off a minute later.
+std::string wsjtxQsoLogged(const std::string &call, const std::string &mode, uint64_t hz, uint32_t onMs);
+/// A file's bytes, "" if it can't be read.
+std::string fileText(const std::string &path);

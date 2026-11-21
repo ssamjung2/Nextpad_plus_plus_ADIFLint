@@ -185,6 +185,18 @@ constexpr long long kKeep = 86400;      // spots older than a day go (the longes
 constexpr long long kPskWindow = 3600;  // PSKReporter's callsign query: the last hour (the live feed brings the rest)
 const int kRetry[] = {15, 30, 60, 120, 300, 600};  // seconds before reconnecting a cluster, one step each failure
 
+// The clock the feeds' asking intervals keep to (Spothole's two minutes and Refresh's minute, PSKReporter's five): the system's, or
+// in the tests the Unix time ADIFLINT_TEST_SPOTS_CLOCK holds, which the harness sets, so that how fast a run goes doesn't decide
+// whether a feed is asked again. feedsTime() in Unix seconds, feedsClock() the same as CFAbsoluteTime.
+long long feedsTime() {
+    const char *t = getenv("ADIFLINT_TEST_SPOTS_CLOCK");
+    return t ? std::atoll(t) : (long long)time(nullptr);
+}
+double feedsClock() {
+    const char *t = getenv("ADIFLINT_TEST_SPOTS_CLOCK");
+    return t ? std::atof(t) - kCFAbsoluteTimeIntervalSince1970 : CFAbsoluteTimeGetCurrent();
+}
+
 // A DX cluster node's connection: one a node that is on, while the Spots layer shows.
 struct Link {
     ClusterNode node;  // as Settings had it when it started
@@ -274,7 +286,7 @@ void spotholeFetch() {
         f.spotholeStatus = tr("Spothole: neither its programs' spots nor plain DX spots are chosen (Settings, Spot Sources).");
         return changed();
     }
-    double now = CFAbsoluteTimeGetCurrent();
+    double now = feedsClock();
     if (f.spotholeAsked > 0 && now - f.spotholeAsked < spotholeEvery() - 5) return;
     f.spotholeBusy = true;
     f.spotholeAsked = now;
@@ -612,7 +624,7 @@ void pskFetch() {
         f.pskTrouble = true;
         return changed();
     }
-    long long now = (long long)time(nullptr), last = std::atoll(setting("spotsPskLast").c_str());
+    long long now = feedsTime(), last = std::atoll(setting("spotsPskLast").c_str());
     if (last > 0 && last <= now && now - last < kPskEvery) {  // asked less than five minutes ago (the timer tries again)
         if (f.pskStatus.empty())
             f.pskStatus = trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.", {{"time", adif::spotTime(last + kPskEvery)}}), changed();
@@ -956,7 +968,7 @@ std::string refreshNow() {
     if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) return tr("No spot source is turned on: choose them in Settings (Spot Sources).");
     std::vector<std::string> said;
     if (c.spothole) {
-        double now = CFAbsoluteTimeGetCurrent();
+        double now = feedsClock();
         if (f.spotholeBusy) said.push_back(tr("Spothole: asking now."));
         else if (f.spotholeAsked > 0 && now - f.spotholeAsked < kSpotholeRefresh)
             said.push_back(tr("Spothole: asked less than a minute ago."));
@@ -979,7 +991,7 @@ std::string refreshNow() {
         else if (!L->status.empty()) said.push_back(L->status);
     }
     if (c.psk) {
-        long long now = (long long)time(nullptr), last = std::atoll(setting("spotsPskLast").c_str());
+        long long now = feedsTime(), last = std::atoll(setting("spotsPskLast").c_str());
         if (f.pskBusy) said.push_back(tr("PSKReporter: asking now."));
         else if (last > 0 && last <= now && now - last < kPskEvery)
             said.push_back(trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.", {{"time", adif::spotTime(last + kPskEvery)}}));

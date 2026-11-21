@@ -51,11 +51,23 @@ cd build && ctest --output-on-failure
 | `adx_tests` | ADX: every built-in schema compiles, the official ADX test file gives no errors or warnings from the schemas or the rules, one case per XML, §IV.B.1, schema and user-field rule, the version chosen for each ADIF_VER, CNTY_ALT's restated pattern against the published one, and 9,347 values from the spec tables judged by the 3.1.8 schemas and by the ADI rules, which must agree or differ for a reason `docs/ADIF_CONFORMANCE.md` lists. |
 | `fuzz_smoke` | Mutated logs, ADX files, network replies, CSV and country files, the datagrams and TCP messages the Monitor reads, a DX cluster's byte stream, PSKReporter's replies, park outline sources, PMTiles and vector tiles and NOAA SWPC's files, must give in-bounds results and safe edits without crashing; 2 MB hostile inputs must stay fast. |
 | `adiflint_official`, `adiflint_official_adx`, `adiflint_tools` | The command-line checker on the official ADI and ADX test files, and the log tools. |
-| `lang_check` | Each language table in `data/lang/` parses, has no key the sources no longer have, keeps every placeholder (`{name}` and printf ones, the latter in order unless numbered `%2$@`) and gives each count its plural forms. |
+| `lang_check` | Each language table in `data/lang/` parses, has no key the sources no longer have, has the same keys as the others, keeps every placeholder (`{name}` and printf ones, the latter in order unless numbered `%2$@`) and gives each count its plural forms; no source uses a string retired to `data/lang-retired.json`. |
 | `layer_check` | Every plugin file imports only the layers below its own (`tools/check_layers.py`): no import goes up a layer or across content folders, except those listed in `tools/layer_exceptions.txt`, and no listed exception is stale. |
 | `lang_layout` | Every window in every language: no text cut short and no controls overlapping (label `slow`, about a minute; `ctest -LE slow` skips it). |
 | `host_harness` | Loads the built dylib through its plugin exports and drives every window against a simulated Nextpad++ and Scintilla: the menu, validation, colouring, autocomplete, the Record Panel, QSO, Enrich, Import, Settings, the log tools, the Interactive Map (its layers, filters, list, selected panel, terrain, flags, space weather from fixtures in NOAA SWPC's layout, beacons; spots with a stand-in DX cluster node on a loopback port), uploads (a stand-in TQSL), the Monitor (real UDP and TCP messages to loopback ports from `ADIFLINT_TEST_PORTS`, and a watched file) and layout (no two controls may overlap). Network replies come from `tests/fixtures/lookup`; credentials are kept in memory, never in the Keychain. |
 | `host_harness_containment`, `host_harness_unopened_map` | The same harness in two short modes: the panels in their hosts (every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host), and with the Chasing style saved and the Interactive Map never opened (what other panels ask of the Map's spots before it exists) |
+
+The harness is `tests/harness/`: a file for each surface (`LogTable.mm`, `InteractiveMap/Spots.mm`, …) over a shared
+fixture (`Harness.h`, `Fixture/`), run in order by `main.mm`. A failure names its file and line
+(`FAIL LogTable.mm:<line>: …`). A new check goes in its surface's file, and a helper two surfaces use goes in the
+fixture. While working on one surface, run it alone; the parts of other surfaces it needs run first, unprinted:
+
+```bash
+build/host_harness build/ADIFLint.dylib tests/fixtures/lookup LogTable
+```
+
+`build/host_harness --list` names each mode's surfaces, and `ADIFLINT_TEST_VERBOSE=1` prints the checks that pass as
+well.
 
 Also run, before a pull request that touches the plugin or the core:
 
@@ -108,9 +120,9 @@ Also run, before a pull request that touches the plugin or the core:
 | `spec/adif-3.1.8/` | ADIF's JSON export and HTML specification the tables are generated from (see `SOURCE.md`) |
 | `spec/adx/` | The ADX XML Schemas published with ADIF 3.0.3 to 3.1.8, unmodified, with their sources and hashes and the one change made when they are built in (`SOURCE.md`) |
 | `spec/adif-history.json` | Which ADIF versions (3.0.2 on) have each field, value, data type and band edge, read from their specifications by `tools/adif_history.py` (see `adif-history.md`) |
-| `data/` | AD1C's country file (see `SOURCE.md`), the Map's 1:10m detail (`map-detail.bin`) and terrain (`relief.jpg`), `toolbar/`, the toolbar icons, and `lang/`, the language tables, all installed beside the plugin |
+| `data/` | AD1C's country file (see `SOURCE.md`), the Map's 1:10m detail (`map-detail.bin`) and terrain (`relief.jpg`), `toolbar/`, the toolbar icons, and `lang/`, the language tables, all installed beside the plugin; and `lang-retired.json`, strings no source uses any more, kept with their translations (not installed) |
 | `third_party/` | The Nextpad++ plugin header and Scintilla headers, unchanged (see `README.md` there) |
-| `tests/` | The tests above, their fixtures and the official ADIF test file |
+| `tests/` | The tests above, their fixtures and the official ADIF test file; `harness/`, the host harness (a file per surface, the fixture in `Fixture/`) |
 | `tools/` | The table generator; the map data generators (`gen_world_outline.py`, `gen_map_overlays.py`, `gen_map_detail.py`, `gen_relief.py`); `make-release.sh`; `docs-screenshots.sh`; the translation tools (`extract_strings.py`, `merge_translations.py`, `lang-report.sh`, `lang-layout-check.sh`); `pmtiles_dev.cpp`, a developer's tool for PMTiles files; and `make-toolbar-icons.m`, which draws the toolbar icons (run it after changing them) |
 
 ## Guidelines for changes

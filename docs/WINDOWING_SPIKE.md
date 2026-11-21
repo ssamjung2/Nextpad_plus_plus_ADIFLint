@@ -92,7 +92,7 @@ about 6):
 | Log Table fix | An edit in the Log Table goes into the record edited, or into none (the owner's exception to Phase H) | — | Done 2026-11-19 | Rows held back while a cell is edited are followed by their keys, the edit by the log as it is now; 15 new harness checks, 14 docked in the containment mode, and a core check that the batch following answers as the one-row one; four mutants, the old lookup by index among them, each fails its checks |
 | Map Display, step 1 | Map Appearance moved, as it is, into Settings as the Map Display page (decision 8; the owner's exception to Phase H) | — | Done 2026-11-19 | `Settings/Pages/MapDisplayPage` and `Services/MapDisplay`; the Map's button opens Settings at the page; the panel, its dock item and its Panels item gone, `mapstyle` reserved; proof P1 to P5 against two runs of base26 shows only what the plan allowed; five mutants, each failing its checks. Step 2, Settings' own look, next |
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
-| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b running from 2026-11-20 (the split by surface, each runnable alone); then h9c, G16's invariant over the panel table, written on the split | |
+| H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | In progress (after the clean-up, the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b done 2026-11-21 (base37: `tests/host_harness.mm` split into `tests/harness/`, a file per surface over a shared fixture, each surface runnable alone; the same checks, messages and order in every mode; 14 of 14); h9c next, G16's invariant over the panel table, written on the split | |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | After H9 | |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10 | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. Nothing changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19) | |
@@ -132,6 +132,7 @@ integration, not only for faults.
 | The licence made GPL v3 or later (lic1, the lead's own: the About box's sentence and the docs) | Opus 5.5 | Opus 5.5 |
 | Operating Aids as the guide describes them (aids1) | Opus 5.5 | Opus 5.5 |
 | The tables' retired strings and the same keys (keys1) | Opus 5.5 | Opus 5.5 |
+| The harness split by surface (h9b) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1155,6 +1156,36 @@ integration, not only for faults.
   **Merged** onto base35: `integrate.py` clean, the tree equal to the worktree's; `lang_check` and `layer_check` on it
   pass (no compiled file changed, so not the GUI tests: h9b held their lock). The lead: CONTRIBUTING's "Translations"
   (the check's rules; retiring and restoring), the comment over `lang_check` in CMake. Snapshot base36.
+- **2026-11-21. The harness split by surface (h9b, H9's second half).** `tests/host_harness.mm` (14,400 lines, nearly all
+  one `main()`) is `tests/harness/` (report `h9b-report.md`; the cut's scripts in `h9b/tools/`): the fixture (`Harness.h`,
+  `///` on each declaration; `Fixture/`, a file per concern: Checks, Host, Plugin, Waits, Clipboard, Views, Windows,
+  Settings, Snapshots, Logs, Network), the runner (`main.mm`, `Parts.h`), and a file per surface in 10.1's names (21, and
+  `InteractiveMap/`, a file per feature, 10). The language report and the containment mode keep a file each
+  (`LanguageReport.mm`, one sweep; `PanelHosts.mm`, one interleaved run, 1,971 lines). The cut is a script that places
+  each of base35's lines once; the same 1,211 `CHECK` sites.
+  - **The runner.** A mode is its ini and its parts in order, chosen by the same variables. `host_harness LIB FIXTURES
+    [surface …]` runs only those surfaces' parts; a part's `after` (27 of them) runs the earlier parts it needs first,
+    quietly. `--list` names each mode's surfaces; an unknown name exits 2. A failure prints `FAIL <file>:<line>:` under
+    `tests/harness/`; `ADIFLINT_TEST_VERBOSE=1` prints the passes too.
+  - **Fixes.** The fixed waits before the Record Panel's log line (three) and the Editor's first check after READY are
+    followed by `waitUntil`. The spot feeds' intervals keep to a clock the harness sets (`ADIFLINT_TEST_SPOTS_CLOCK`, read
+    only when set, in `Services/Spots.mm`, the one change in `src`), so the two feed checks no longer need a quick run:
+    with the seam off and the run slowed about 3×, exactly those two fail. Drawn colours are read one way (`drawnImage`,
+    `drawnColour`, `drawnPixel`: sRGB bytes); about ten checks print other values, all passing.
+  - **Renames.** The Map Display helpers, `panelController`, `consoleOf`, `HostedPanel`; no message, stored key or
+    variable changed.
+  - **Proof.** The cut alone against base35 run twice, message by message: full 1,399 (three messages differ, as between
+    base35's own runs), containment 567 and unopened 95 identical, the language report identical but the clock. Each
+    surface alone green in every mode; the full mode's 22 together run the full run's 1,315 non-fixture checks (907 s,
+    against about 415 s). Snapshots: 145 each, 56 the same, 89 differing only where base35's two runs differ. Mutants: a
+    failure's file and line, an `after` left out, the seam off, an unknown name, each as meant. Its suite: 14 of 14, three
+    times.
+
+  **Merged** onto base36: `integrate.py` clean (49 files), CMake's harness list by hand; the tree equal to the worktree's
+  but keys1's files and the lead's docs. The integrated tree's suite: 14 of 14 (`host_harness` 1,399 of 1,399, containment 567, unopened Map 95, `lang_layout` clean). The lead: CONTRIBUTING's "Test" (the
+  harness's layout, a surface alone, `--list`, verbose) and its layout table; WINDOWING_ARCHITECTURE's references to the
+  old file, and G35. Found: below (a frame back 24 points short; the containment file; a part on another log ending the
+  run). Snapshot base37.
 
 ## Follow-ups found on the way
 
@@ -1334,7 +1365,8 @@ under the ground rules.
   problems · to upload: QRZ 1" (base32 `host_harness.mm:7275`) failed once under load and becomes a `waitUntil`; and a
   check of drawn colours draws with `displayRectIgnoringOpacity:inContext:` into an sRGB bitmap and reads its bytes, as
   aids1's palette checks do (`bitmapImageRepForCachingDisplayInRect` gives the screen's profile, so 0C1D12 reads as
-  132618, and `colorAtX:y:` converts again; `aids1/tools/px.mm`).
+  132618, and `colorAtX:y:` converts again; `aids1/tools/px.mm`). **Done 2026-11-21 (h9b, base37)**, as its report's
+  sections 3 and 5 say; `kOnAirAgain` needed no seam (any run posts On Air once).
 - **New QSO's "Spot when logging" grid: spare height with no owner.** Found by aids1 (report, section 9). The
   `NSGridView` (base32 `Panels/Qso/QsoPanel.mm:191-200`) gives its spare height to one of its rows, and which one varies
   between runs of the same tree: in snapshot `new-qso-spotted` the ClubsOTA box sits above the gap in one run and below
@@ -1354,7 +1386,25 @@ under the ground rules.
 - **The harness's Map Display helpers (H9).** `styleOpen`, `styleWindow()`, `stylePanel()`, `closeStyle()`, `style()`,
   `stylePick()`, `styleSet()` (110 lines) still name the look "style"; H9's split renames them with Map Display's
   surface. For the split: a check that calls `recalculateKeyViewLoop` on a window changes what that window does when
-  shown again in the harness (md3's N5 puts the links and the first responder back).
+  shown again in the harness (md3's N5 puts the links and the first responder back). **Renamed 2026-11-21 (h9b):**
+  `mapDisplayButton`, `mapDisplayWindow()`, `mapDisplayPage()`, `closeMapDisplay()`, `mapDisplayControl()`,
+  `mapDisplayPick()`, `mapDisplaySet()`, `mapDisplayGroupsOpen()`.
+- **The Log Table's frame back 24 points short (to confirm by hand).** Found by h9b (report, section 11). With the Map's
+  checks run without Operating Aids' before Arrange Panels, the Map's Log Table button closed the Log Table's frame and
+  opened it again at `{864, 438}`, was `{864, 462}` (`h9b/logs/alone-a2-InteractiveMap.log`). In the whole run, and with
+  the aids' checks first, it comes back the same. Which state of the console makes the difference wasn't found; no
+  picture. On the owner's by-hand list.
+- **The containment mode's file (the review, or after).** `tests/harness/PanelHosts.mm` (1,971 lines) is one interleaved
+  run over about 40 shared lambdas; a folder with a file per panel once they are functions (h9b, report section 1).
+- **A harness part on a log it wasn't written for (the review).** Uploads' own code (`H.doc.replace(st + 12, …)` with no
+  record found) throws `std::out_of_range` and ends the run (exit 250) instead of failing a check; its `after` prevents
+  it. A guard in such checks makes it a failure. And for the documentation pass: one moved banner (`// ── Sync: … ──`,
+  `tests/harness/SyncActivity.mm:274`, inside a part) becomes a plain comment.
+- **Each surface alone, regularly (the owner's call).** h9b's recommendation: no CTest per surface (907 s together
+  against the full run's ~415 s), but a loop of each surface alone before a release: about 15 minutes of the GUI lock,
+  and 6 for the containment mode.
+- **The harness's ini readers (H11).** `iniSetting`, `iniValue`, `ini()` and local copies read the ini five ways; the
+  settings registry can give the harness one.
 - **The selected panel's dead "style" card (H8m).** `MapPanes.mm:138` (closed until opened) and `:175` still name the
   Style Options card, gone since Map Appearance. "style" may be stored in `mapSectionsOpen` by owners who opened it, so
   removing it treats that as stored data.

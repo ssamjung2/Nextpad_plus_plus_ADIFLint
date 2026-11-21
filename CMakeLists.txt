@@ -379,8 +379,54 @@ if(NOT ADIF_SANITIZE)
     ")
 
     # Drives the built dylib through a simulated host and Scintilla.
-    add_executable(host_harness tests/host_harness.mm)
-    target_include_directories(host_harness PRIVATE third_party/nextpad third_party/scintilla/include)
+    add_executable(host_harness
+        tests/harness/Activations.mm
+        tests/harness/ActivationsSpots.mm
+        tests/harness/CheckLog.mm
+        tests/harness/Clocks.mm
+        tests/harness/Contest.mm
+        tests/harness/Editor.mm
+        tests/harness/EnrichLog.mm
+        tests/harness/Exports.mm
+        tests/harness/Fixture/Checks.mm
+        tests/harness/Fixture/Clipboard.mm
+        tests/harness/Fixture/Host.mm
+        tests/harness/Fixture/Logs.mm
+        tests/harness/Fixture/Network.mm
+        tests/harness/Fixture/Plugin.mm
+        tests/harness/Fixture/Settings.mm
+        tests/harness/Fixture/Snapshots.mm
+        tests/harness/Fixture/Views.mm
+        tests/harness/Fixture/Waits.mm
+        tests/harness/Fixture/Windows.mm
+        tests/harness/Imports.mm
+        tests/harness/InteractiveMap/Docs.mm
+        tests/harness/InteractiveMap/Drawing.mm
+        tests/harness/InteractiveMap/Layers.mm
+        tests/harness/InteractiveMap/Map.mm
+        tests/harness/InteractiveMap/MapDetail.mm
+        tests/harness/InteractiveMap/OperatingStyles.mm
+        tests/harness/InteractiveMap/Panes.mm
+        tests/harness/InteractiveMap/Parks.mm
+        tests/harness/InteractiveMap/Spots.mm
+        tests/harness/InteractiveMap/Unopened.mm
+        tests/harness/LanguageReport.mm
+        tests/harness/LogTable.mm
+        tests/harness/LogTools.mm
+        tests/harness/main.mm
+        tests/harness/MapDisplay.mm
+        tests/harness/NewQso.mm
+        tests/harness/OfflineMode.mm
+        tests/harness/OperatingAids.mm
+        tests/harness/OperatingConsole.mm
+        tests/harness/PanelHosts.mm
+        tests/harness/PanelTable.mm
+        tests/harness/Settings.mm
+        tests/harness/Shell.mm
+        tests/harness/SyncActivity.mm
+        tests/harness/Uploads.mm
+    )
+    target_include_directories(host_harness PRIVATE third_party/nextpad third_party/scintilla/include tests/harness)
     target_link_libraries(host_harness PRIVATE adif_core "-framework Cocoa" "-framework Security")  # adif_core: the layouts' panel ids
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)

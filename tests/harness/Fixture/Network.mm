@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The network's stand-ins the checks drive: UDP and TCP to loopback ports, and WSJT-X's messages, as other programs send them to Sync
+// Activity; and a file's bytes.
+
+#import "Harness.h"
+
+// Network senders for the Monitor tests: what WSJT-X, N1MM or GridTracker would send.
+void sendUdp(int port, const std::string &bytes) {
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    sockaddr_in a{};
+    a.sin_len = sizeof a;
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    sendto(fd, bytes.data(), bytes.size(), 0, (sockaddr *)&a, sizeof a);
+    close(fd);
+}
+bool sendTcp(int port, const std::string &bytes) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in a{};
+    a.sin_len = sizeof a;
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    bool ok = connect(fd, (sockaddr *)&a, sizeof a) == 0 && send(fd, bytes.data(), bytes.size(), 0) == (ssize_t)bytes.size();
+    close(fd);
+    return ok;
+}
+// WSJT-X's NetworkMessage.hpp layout: big endian, utf8 = length + bytes, QDateTime = Julian day, ms, timespec.
+void bigEndian(std::string &o, uint64_t v, int n) {
+    for (int i = n - 1; i >= 0; --i) o.push_back((char)((v >> (8 * i)) & 0xff));
+}
+std::string qString(const std::string &s) {
+    std::string o;
+    bigEndian(o, s.size(), 4);
+    return o + s;
+}
+std::string wsjtxMessage(uint32_t type) {
+    std::string o;
+    bigEndian(o, 0xadbccbda, 4);
+    bigEndian(o, 3, 4);
+    bigEndian(o, type, 4);
+    return o + qString("WSJT-X");
+}
+std::string qDateTime(uint32_t ms) {  // 2026-10-09 (Julian day 2461323), UTC
+    std::string o;
+    bigEndian(o, 2461323, 8);
+    bigEndian(o, ms, 4);
+    bigEndian(o, 1, 1);
+    return o;
+}
+std::string wsjtxQsoLogged(const std::string &call, const std::string &mode, uint64_t hz, uint32_t onMs) {
+    std::string o = wsjtxMessage(5) + qDateTime(onMs + 60000) + qString(call) + qString("FN31");
+    bigEndian(o, hz, 8);
+    o += qString(mode) + qString("-10") + qString("-12") + qString("30") + qString("") + qString("");
+    o += qDateTime(onMs) + qString("") + qString("KW9D") + qString("EN52") + qString("") + qString("") + qString("");
+    return o;
+}
+std::string fileText(const std::string &path) {
+    NSData *d = [NSData dataWithContentsOfFile:@(path.c_str())];
+    return d ? std::string((const char *)d.bytes, d.length) : std::string();
+}
+
