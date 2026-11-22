@@ -36,6 +36,11 @@ void accounts();
 void countryFile();
 /// LoTW users downloaded, then in New QSO's lookup line.
 void lotwUsers();
+/// A setting changed: the registry's one notification, once a change and none for a value written as it was; a Reset's, once; a
+/// panel and Settings in step.
+void changes();
+/// The search's results list: typed, chosen by the keyboard, the sidebar back.
+void results();
 }  // namespace settings
 
 #pragma mark - Editor

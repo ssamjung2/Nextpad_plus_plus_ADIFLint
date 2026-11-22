@@ -57,10 +57,9 @@ const Settings &defaults(OperatingStyle s) {
     return kPortable;
 }
 
-std::vector<std::string> ownedKeys(const std::vector<std::string> &workflowKeys) {
-    std::set<std::string> keys(workflowKeys.begin(), workflowKeys.end());
-    for (const Style &s : kStyles)
-        for (const auto &kv : defaults(s.style)) keys.insert(kv.first);
+std::vector<std::string> ownedKeys() {
+    std::set<std::string> keys;
+    for (const settings::Spec *s : settings::inGroup(settings::kKeptByWorkflow | settings::kKeptByStyle)) keys.insert(s->key);
     return {keys.begin(), keys.end()};
 }
 

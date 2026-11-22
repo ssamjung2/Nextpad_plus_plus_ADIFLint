@@ -22,6 +22,49 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// PSKReporter's Reports and ClubsOTA's Spots: their items, in order (English, N()).
+NSArray<NSString *> *pskQueries() { return @[ N(@"My callsign"), N(@"Around my grid square"), N(@"My ARRL section's region"), N(@"My state") ]; }
+NSArray<NSString *> *clubsotaBoards() { return @[ N(@"Its own spots and the RBN's"), N(@"Its whole board, with POTA's") ]; }
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.spots", nil, N(@"Configured Sources")},
+        {@"settings.spots", @"settings.spots.add", N(@"Add...")},
+        // Each card: its name (its chevron opens it), the line under it, then what it holds.
+        {@"settings.spots", @"settings.spots.chevron.spothole", @"SpotHole", nil, &settings::spotsSpothole.spec, false},
+        {@"settings.spots", @"settings.spots.card.spothole", N(@"POTA, WWFF, GMA and other programs, and DX clusters")},
+        {@"settings.spots", @"settings.spots.spotholePrograms", @"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)",
+         nil, &settings::spotsSpotholePrograms.spec},
+        {@"settings.spots", @"settings.spots.spotholeDx", @"Plain DX spots: the DX clusters it reads", nil, &settings::spotsSpotholeDx.spec},
+        {@"settings.spots", @"settings.spots.chevron.psk", @"PSKReporter", nil, &settings::spotsPsk.spec, false},
+        {@"settings.spots", @"settings.spots.card.psk", N(@"Who hears whom, on the digital modes")},
+        {@"settings.spots", @"settings.spots.pskQuery", N(@"Reports"), nil, &settings::spotsPskQuery.spec, true, nil,
+         ^NSString * { return T(pskQueries()[(NSUInteger)std::clamp(spotfeeds::config().pskQuery, 0, 3)]); }, true},
+        {@"settings.spots", @"settings.spots.pskCall", N(@"Callsign:"), nil, &settings::spotsPskCall.spec, true, N(@"your callsign (Your Station)")},
+        {@"settings.spots", @"settings.spots.pskArea", N(@"State or section"), nil, &settings::spotsPskArea.spec, true, N(@"from your grid square"), nil, true},
+        {@"settings.spots", @"settings.spots.email", N(@"Your email"), nil, &settings::spotsPskEmail.spec, true, N(@"optional"), nil, true},
+        {@"settings.spots", @"settings.spots.save", N(@"Save")},
+        {@"settings.spots", @"settings.spots.chevron.clubsota", @"ClubsOTA", nil, &settings::spotsClubsota.spec, false},
+        {@"settings.spots", @"settings.spots.card.clubsota", N(@"Park activations, from an independent club programme")},
+        {@"settings.spots", @"settings.spots.clubsotaWhich", N(@"Spots"), nil, &settings::spotsClubsotaBoard.spec, true, nil,
+         ^NSString * { return T(clubsotaBoards()[spotfeeds::config().clubsotaBoard ? 1 : 0]); }, true},
+        {@"settings.spots", @"settings.spots.account.clubsota", N(@"Account...")},
+        {@"settings.spots", @"settings.spots.clubsota.remove", N(@"Remove")},
+        {@"settings.spots", @"settings.spots.chevron.hrdlog", @"HRDLog.net On Air", nil, &settings::spotsHrdlog.spec, false},
+        {@"settings.spots", @"settings.spots.card.hrdlog", N(@"Your frequency, mode and rig, as you log")},
+        {@"settings.spots", @"settings.spots.account.hrdlog", N(@"Account...")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 // A DX cluster node's settings, in Settings (Configure) and in Add Spot Source: its name, its host and port (a list of known
 // nodes, or typed), the login, the commands sent after logging in (with ones its software documents to insert), and
 // whether to leave out skimmer spots. Identifiers: <prefix>.nodeName, .node, .login, .commands, .insert, .noSkimmer.
@@ -144,6 +187,30 @@ using namespace settingsinternal;
 
 @end
 
+namespace {
+
+// The cards' order, as dragged ("spothole,psk,node.c1,..."): the keys in that order, and any not in it (a new node, an account set up)
+// after them, in their own order.
+NSArray<NSString *> *spotOrder(NSArray<NSString *> *keys) {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (NSString *k in [ADIFString(settings::spotsOrder.get()) componentsSeparatedByString:@","])
+        if ([keys containsObject:k] && ![out containsObject:k]) [out addObject:k];
+    for (NSString *k in keys)
+        if (![out containsObject:k]) [out addObject:k];
+    return out;
+}
+
+// The cards' keys in their natural order: the two always there, the nodes, then ClubsOTA and HRDLog.net.
+NSArray<NSString *> *naturalSpotKeys(const spotfeeds::Config &c) {
+    NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithObjects:@"spothole", @"psk", nil];
+    for (const spotfeeds::ClusterNode &n : c.clusters) [keys addObject:[@"node." stringByAppendingString:ADIFString(n.id)]];
+    if (c.clubsotaShown) [keys addObject:@"clubsota"];
+    if (c.hrdlogShown) [keys addObject:@"hrdlog"];
+    return keys;
+}
+
+}  // namespace
+
 @implementation ADIFSpotSourcesPage {
     NSStackView *_spotsView;
     NSSwitch *_spotsSpothole, *_spotsPsk, *_spotsClubsota, *_spotsHrdlog;  // the sources' switches (the nodes' are below)
@@ -207,20 +274,21 @@ using namespace settingsinternal;
     __weak ADIFSpotSourcesPage *panel = self;
     _spotsCards.onOrderChanged = ^{ [panel refreshSpotPostingPills]; };  // Used for spotting follows a card being dragged
     _spotsCards.onDropped = ^(ADIFCard *) { [panel spotCardsReordered]; };
-    _spotsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddSpotSource:)];
+    _spotsAdd = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.add") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
     if (!_spotsObserver)
         _spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { [self fillSpotsStatus]; });
     // Spothole's settings: which of its spots to ask for.
-    _spotsSpotholePrograms = [ADIFWrappingCheckbox boxWithTitle:@"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)"
+    _spotsSpotholePrograms = [ADIFWrappingCheckbox boxWithTitle:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spotholePrograms")
                                                          target:self
                                                          action:@selector(spotsChanged:)];
     _spotsSpotholePrograms.identifier = @"settings.spots.spotholePrograms";
-    _spotsSpotholeDx = [ADIFWrappingCheckbox boxWithTitle:@"Plain DX spots: the DX clusters it reads" target:self action:@selector(spotsChanged:)];
+    _spotsSpotholeDx = [ADIFWrappingCheckbox boxWithTitle:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spotholeDx") target:self
+                                                   action:@selector(spotsChanged:)];
     _spotsSpotholeDx.identifier = @"settings.spots.spotholeDx";
     // PSKReporter's: whose reports.
     _spotsPskQuery = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [_spotsPskQuery addItemsWithTitles:@[ T(@"My callsign"), T(@"Around my grid square"), T(@"My ARRL section's region"), T(@"My state") ]];
+    for (NSString *q in pskQueries()) [_spotsPskQuery addItemWithTitle:T(q)];
     _spotsPskQuery.target = self, _spotsPskQuery.action = @selector(spotsChanged:);
     _spotsPskQuery.toolTip = T(@"My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears "
                                @"(WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, "
@@ -229,30 +297,30 @@ using namespace settingsinternal;
                                @"state, so the live feed is asked for the squares over it and the reports are kept to it)");
     _spotsPskQuery.identifier = @"settings.spots.pskQuery";
     _spotsPskCall = [NSTextField textFieldWithString:@""];
-    _spotsPskCall.placeholderString = T(@"your callsign (Your Station)");
+    _spotsPskCall.placeholderString = settingssearch::hint(entries(), @"settings.spots", @"settings.spots.pskCall");
     _spotsPskCall.toolTip = T(@"The callsign whose reception reports PSKReporter gives: your own (Your Station) when empty, or another one: a "
                               @"club station, a portable call, or a friend's");
     _spotsPskCall.identifier = @"settings.spots.pskCall";
     _spotsPskArea = [NSTextField textFieldWithString:@""];
-    _spotsPskArea.placeholderString = T(@"from your grid square");
+    _spotsPskArea.placeholderString = settingssearch::hint(entries(), @"settings.spots", @"settings.spots.pskArea");
     _spotsPskArea.toolTip = T(@"The state (WI) or ARRL section (WI, EMA, STX) for My state and My ARRL section's region; empty is where Your Station's "
                               @"grid square is");
     _spotsPskArea.identifier = @"settings.spots.pskArea";
     _spotsEmail = [NSTextField textFieldWithString:@""];
-    _spotsEmail.placeholderString = T(@"optional");
+    _spotsEmail.placeholderString = settingssearch::hint(entries(), @"settings.spots", @"settings.spots.email");
     _spotsEmail.toolTip = T(@"PSKReporter asks the programs that query it often for a contact email address (appcontact), in case of a problem. "
                             @"Leave it empty to send none.");
     _spotsEmail.identifier = @"settings.spots.email";
-    _spotsPskSave = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(spotsChanged:)];
+    _spotsPskSave = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.save") target:self action:@selector(spotsChanged:)];
     _spotsPskSave.identifier = @"settings.spots.save";
     // ClubsOTA's: which of its spots.
     _spotsClubsotaWhich = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [_spotsClubsotaWhich addItemsWithTitles:@[ T(@"Its own spots and the RBN's"), T(@"Its whole board, with POTA's") ]];
+    for (NSString *b in clubsotaBoards()) [_spotsClubsotaWhich addItemWithTitle:T(b)];
     _spotsClubsotaWhich.target = self, _spotsClubsotaWhich.action = @selector(spotsChanged:);
     _spotsClubsotaWhich.identifier = @"settings.spots.clubsotaWhich";
     _spotsClubsotaWhich.toolTip = T(@"ClubsOTA's own spots (with their clubs) and the RBN's, or its whole board, which adds POTA's spots: Spothole "
                                     @"brings those too, so the Map would have them twice");
-    _spotsView = sectionGroup(N(@"Configured Sources"), @"antenna.radiowaves.left.and.right", @[ help, _spotsCards ], @"settings.spots", NO, _spotsAdd);
+    _spotsView = sectionGroup(groupTitle(@"settings.spots"), @"antenna.radiowaves.left.and.right", @[ help, _spotsCards ], @"settings.spots", NO, _spotsAdd);
     [self fillSpots];
     return _spotsView;
 }
@@ -276,13 +344,9 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 // The cards' order, as dragged ("spothole,psk,node.c1,..."): the keys in that order, and any not in it (a new node, an
 // account set up) after them, in their own order.
 - (NSArray<NSString *> *)spotOrder:(NSArray<NSString *> *)keys {
-    NSMutableArray<NSString *> *out = [NSMutableArray array];
-    for (NSString *k in [ADIFString(settings::spotsOrder.get()) componentsSeparatedByString:@","])
-        if ([keys containsObject:k] && ![out containsObject:k]) [out addObject:k];
-    for (NSString *k in keys)
-        if (![out containsObject:k]) [out addObject:k];
-    return out;
+    return spotOrder(keys);
 }
+
 
 // The cards, afresh, in their order; a card that was open stays open.
 - (void)rebuildSpotCards {
@@ -300,8 +364,8 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     NSMutableDictionary<NSString *, ADIFSourceCard *> *made = [NSMutableDictionary dictionary];
 
     _spotsPills[@"spothole"] = @[ sourcePill(spots, spotsSymbol, @"settings.spots.capability.spothole.spots") ];
-    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:@"SpotHole"
-        subtitle:T(@"POTA, WWFF, GMA and other programs, and DX clusters")
+    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.chevron.spothole")
+        subtitle:label(@"settings.spots", @"settings.spots.card.spothole")
         symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole pills:_spotsPills[@"spothole"]
         about:T(@"Spothole gathers spots from the DX clusters and from outdoor programs (POTA, WWFF, GMA, WWBOTA, IOTA and many more) in one "
                 @"place. ADIF Lint reads them every 2 minutes, as Spothole asks of programs, and never posts to it.")
@@ -310,14 +374,16 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
 
     _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
-    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:@"PSKReporter" subtitle:T(@"Who hears whom, on the digital modes")
+    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.chevron.psk")
+        subtitle:label(@"settings.spots", @"settings.spots.card.psk")
         symbol:@"waveform.path.ecg" toggle:_spotsPsk pills:_spotsPills[@"psk"]
         about:T(@"Reception reports, not spots: programs such as WSJT-X send what they decode, by themselves (in WSJT-X, Settings, Reporting, "
                 @"Enable PSK Reporter Spotting). They show who hears whom, your own signal included, and how well. ADIF Lint asks at most "
                 @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
         details:nil
-        body:@[ field(colon(T(@"Reports")), _spotsPskQuery), field(T(@"Callsign:"), _spotsPskCall), field(colon(T(@"State or section")), _spotsPskArea),
-                field(colon(T(@"Your email")), _spotsEmail), _spotsPskSave ]];
+        body:@[ field(label(@"settings.spots", @"settings.spots.pskQuery"), _spotsPskQuery), field(label(@"settings.spots", @"settings.spots.pskCall"), _spotsPskCall),
+                field(label(@"settings.spots", @"settings.spots.pskArea"), _spotsPskArea), field(label(@"settings.spots", @"settings.spots.email"), _spotsEmail),
+                _spotsPskSave ]];
 
     for (const spotfeeds::ClusterNode &n : c.clusters) {
         NSString *idStr = ADIFString(n.id), *key = [@"node." stringByAppendingString:idStr];
@@ -367,20 +433,21 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         NSMutableArray *pills = [NSMutableArray arrayWithObject:sourcePill(spots, spotsSymbol, @"settings.spots.capability.clubsota.spots")];
         if (account) [pills addObject:sourcePill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting")];
         _spotsPills[@"clubsota"] = pills;
-        NSMutableArray<NSView *> *body = [NSMutableArray arrayWithObject:field(colon(T(@"Spots")), _spotsClubsotaWhich)];
+        NSMutableArray<NSView *> *body = [NSMutableArray arrayWithObject:field(label(@"settings.spots", @"settings.spots.clubsotaWhich"), _spotsClubsotaWhich)];
         NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
         if (account) {
-            NSButton *b = [NSButton buttonWithTitle:T(@"Account...") target:self action:@selector(spotsAccount:)];
+            NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.account.clubsota") target:self action:@selector(spotsAccount:)];
             b.identifier = @"settings.spots.account.clubsota";
             [buttons addView:b inGravity:NSStackViewGravityLeading];
         }
         if (c.clubsotaAdded && !account) {
-            NSButton *b = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(spotsClubsotaRemove:)];
+            NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.clubsota.remove") target:self action:@selector(spotsClubsotaRemove:)];
             b.identifier = @"settings.spots.clubsota.remove";
             [buttons addView:b inGravity:NSStackViewGravityTrailing];
         }
         if (buttons.views.count) [body addObject:buttons];
-        made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:@"ClubsOTA" subtitle:T(@"Park activations, from an independent club programme")
+        made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.chevron.clubsota")
+            subtitle:label(@"settings.spots", @"settings.spots.card.clubsota")
             symbol:@"leaf" toggle:_spotsClubsota pills:pills
             about:account ? T(@"Spots of park activations from ClubsOTA, an independent club awards programme, every minute. With its account, "
                               @"New QSO can spot you on it while you activate a park (Myself, on ClubsOTA).")
@@ -392,9 +459,10 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 
     if (c.hrdlogShown) {
         _spotsPills[@"hrdlog"] = @[ sourcePill(N(@"On Air"), @"megaphone", @"settings.spots.capability.hrdlog.spotting") ];
-        NSButton *b = [NSButton buttonWithTitle:T(@"Account...") target:self action:@selector(spotsAccount:)];
+        NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.account.hrdlog") target:self action:@selector(spotsAccount:)];
         b.identifier = @"settings.spots.account.hrdlog";
-        made[@"hrdlog"] = [[ADIFSourceCard alloc] initWithKey:@"hrdlog" title:@"HRDLog.net On Air" subtitle:T(@"Your frequency, mode and rig, as you log")
+        made[@"hrdlog"] = [[ADIFSourceCard alloc] initWithKey:@"hrdlog" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.chevron.hrdlog")
+            subtitle:label(@"settings.spots", @"settings.spots.card.hrdlog")
             symbol:@"dot.radiowaves.up.forward" toggle:_spotsHrdlog pills:_spotsPills[@"hrdlog"]
             about:T(@"Not spots: HRDLog.net On Air shows your frequency, mode and rig on hrdlog.net while you operate. New QSO offers it in Spot "
                     @"when logging (My frequency, on HRDLog.net On Air). It has nothing to set here; its callsign and upload code are its account's.")
@@ -413,11 +481,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 
 // The cards' keys in their natural order: the two always there, the nodes, then ClubsOTA and HRDLog.net.
 - (NSArray<NSString *> *)naturalSpotKeys:(const spotfeeds::Config &)c {
-    NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithObjects:@"spothole", @"psk", nil];
-    for (const spotfeeds::ClusterNode &n : c.clusters) [keys addObject:[@"node." stringByAppendingString:ADIFString(n.id)]];
-    if (c.clubsotaShown) [keys addObject:@"clubsota"];
-    if (c.hrdlogShown) [keys addObject:@"hrdlog"];
-    return keys;
+    return naturalSpotKeys(c);
 }
 
 // The cards were dragged or moved: their order is kept, and the nodes take it (the first that takes spots is Used for
@@ -830,6 +894,30 @@ static std::string nodeIdOf(NSButton *b) {
                            : sources.count <= 2 ? [sources componentsJoinedByString:@", "]
                                                 : TP(@"{n} source on", @"{n} sources on", (long long)sources.count));
     [self markGroup:@"settings.spots" positive:sources.count > 0];
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The heading and Add, then each card in the order it shows (the cards' order as dragged): its name, the line under it and what it
+    // holds; a DX cluster node's by its name.
+    const settingssearch::Entries &table = entries();
+    std::map<std::string, settingssearch::Entries> cards;
+    std::string card;
+    for (size_t i = 2; i < table.size(); ++i) {
+        NSString *control = table[i].control;
+        if ([control hasPrefix:@"settings.spots.chevron."]) card = ADIFStd([control substringFromIndex:23]);
+        cards[card].push_back(table[i]);
+    }
+    spotfeeds::Config c = spotfeeds::config();
+    for (const spotfeeds::ClusterNode &n : c.clusters)
+        cards["node." + n.id] = {{@"settings.spots", [@"settings.spots.chevron.node." stringByAppendingString:ADIFString(n.id)], ADIFString(n.label()),
+                                  nil, nullptr, false}};
+    settingssearch::Entries out(table.begin(), table.begin() + 2);
+    for (NSString *key in spotOrder(naturalSpotKeys(c)))
+        for (const settingssearch::Entry &e : cards[ADIFStd(key)])
+            if (!([e.control isEqualToString:@"settings.spots.account.clubsota"] && !ADIFIntegrationAccount("clubsota")) &&
+                !([e.control isEqualToString:@"settings.spots.clubsota.remove"] && !(c.clubsotaAdded && !ADIFIntegrationAccount("clubsota"))))
+                out.push_back(e);
+    return out;
 }
 
 @end

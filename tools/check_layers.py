@@ -31,7 +31,16 @@ keys, JSON members); on a call that passes any literal to the registry's by-name
 retired adifhost::setting, setSetting and removeSettings, or to a codec's getter named setting; on a key
 (or a family's prefix and suffix) declared twice; on a declaration nothing reads (only written, or not used at all) unless it
 is kept only for its stored value or dropped (State::stored, State::dropped); on all() not listing every declaration once, in
-the order declared; and on a page or panel no Settings page or panel id names. It has no exceptions list either.
+the order declared; and on a page or panel no Settings page or panel id names. What follows from the declarations stays there: it
+fails on a hand list of settings, a braced list (or an @[...] array) whose items are two or more declarations and nothing else, so a
+Reset's keys, a workflow's, a style's or a Quick View's come from the declarations' groups (adif_settings.h, Groups) and a migration's
+from their owner and state (removeMoved); a table of rows, each a declaration with its label or control, is not a list, and a
+codec's getter names the declarations it may read and write (readerOf, writerOf), and an observer those it follows
+(settings::observe). And a setting's change is told by the registry
+alone (ADIFSettingChangedNotification, Foundation/SettingChanged.mm): it fails on a notification posted in src/plugin that isn't one
+NOTIFICATIONS names, each announcing data or a state rather than a setting, and on a retired settings notification's name anywhere
+(its constant, or its name as a string, which an observer could still name and never be called).
+It has no exceptions list either.
 """
 import pathlib
 import re
@@ -224,6 +233,67 @@ def registry():
     return decls, names('page'), names('panel')
 
 
+# The notifications the plugin may post: each announces data or a state, not a setting's change (that is the registry's,
+# ADIFSettingChangedNotification, posted only by Foundation/SettingChanged.mm). A new one is added here with what it announces.
+NOTIFICATIONS = {
+    'ADIFAccountsChangedNotification': 'the accounts (ADIFLint-integrations.json, not the ini)',
+    'ADIFApplicationsChangedNotification': "the applications and each one's status, one a turn",
+    'ADIFCurrentQsoChangedNotification': 'the QSO New QSO is making',
+    'ADIFDatabaseChangedNotification': 'the local database',
+    'ADIFDocumentChangedNotification': 'the active log, checked again',
+    'ADIFIotaGroupsChangedNotification': 'the IOTA groups downloaded',
+    'ADIFLanguageChangedNotification': "the language in use (its table loaded; Nextpad++'s own moves it too)",
+    'ADIFMapDetailChangedNotification': 'the map detail downloaded',
+    'ADIFMapLookShownNotification': "the Map showed its look again (its layers and home, which Map Display's page follows)",
+    'ADIFOpportunitiesChangedNotification': "Chasing's opportunities ranked afresh",
+    'ADIFPanelClosedInConsoleNotification': 'a panel closed in the console',
+    'ADIFPanelShownNotification': 'a panel shown or hidden',
+    'ADIFParkOutlinesChangedNotification': 'park outlines downloaded or removed',
+    'ADIFPotaParksChangedNotification': 'the POTA parks downloaded',
+    'ADIFQsoLoggedNotification': 'a QSO logged',
+    'ADIFRadioChangedNotification': "the radio's state and status",
+    'ADIFShortcutsRestoredNotification': 'the kept shortcuts put on the menus again',
+    'ADIFSolarChangedNotification': 'space weather',
+    'ADIFSpecUpdateChangedNotification': "the ADIF version check's state and its result",
+    'ADIFSpotsChangedNotification': 'the spots',
+    'ADIFSyncChangedNotification': "the pipelines and their activity",
+    'NSControlTextDidChangeNotification': "AppKit's, posted for a field filled in code",
+}
+# Retired: each told a setting's change, which the registry's notification now tells.
+RETIRED_NOTIFICATIONS = ['ADIFOfflineChangedNotification', 'ADIFSlowNetworkChangedNotification', 'ADIFNightModeChangedNotification',
+                         'ADIFMapDisplayChangedNotification', 'ADIFOperatingStyleChangedNotification', 'ADIFStationProfileChangedNotification',
+                         'ADIFShortcutsChangedNotification']
+REGISTRY_POST = PLUGIN / 'Foundation' / 'SettingChanged.mm'
+
+
+def braced_lists(code):
+    """Each braced list and @[...] array in code: (its offset, its top-level items as text)."""
+    out, pairs = [], {'{': '}', '[': ']', '(': ')'}
+    for i, c in enumerate(code):
+        if c != '{' and not (c == '[' and i and code[i - 1] == '@'):
+            continue
+        depth, j, items, start = 0, i, [], i + 1
+        while j < len(code):
+            ch = code[j]
+            if ch in pairs:
+                depth += 1
+            elif ch in pairs.values():
+                depth -= 1
+                if depth == 0:
+                    items.append(code[start:j])
+                    break
+            elif ch in ',;' and depth == 1:
+                if ch == ';':
+                    items = None  # a block of statements, not a list
+                    break
+                items.append(code[start:j])
+                start = j + 1
+            j += 1
+        if items:
+            out.append((i, [s.strip() for s in items if s.strip()]))
+    return out
+
+
 def settings_check():
     """Every key read or written outside its declaration, declared twice or read by nothing, as 'file:line: what' lines."""
     out = []
@@ -276,6 +346,36 @@ def settings_check():
         for m in use.finditer(code):
             if m.group(1) in reads and not WRITES_ONLY.match(code, m.end()):
                 reads[m.group(1)] += 1
+    # Hand lists of settings, and notifications.
+    names_re = '|'.join(sorted({d[0] for d in decls}, key=len, reverse=True))
+    declared = re.compile(r'^&?\s*(?:adif::)?settings::(?:' + names_re + r')\b(?:\s*\.\s*(?:of\s*\.\s*)?spec\b(?:\s*\(\s*\))?|\s*\.\s*key\s*\(\s*\))?$')
+    access = re.compile(r'\b(?:readerOf|writerOf|observe|observeOnMain|changed)\s*\(\s*$')  # a codec's keys; an observer's
+    post = re.compile(r'postNotificationName:\s*([^\s\]]+)')
+    for p in files:
+        if p in (REGISTRY_H, REGISTRY_CPP):
+            continue
+        rel = p.relative_to(ROOT).as_posix()
+        src = p.read_text(encoding='utf-8')
+        code = code_only(src)
+        line = lambda offset: src.count('\n', 0, offset) + 1
+        for offset, items in braced_lists(code):
+            if len(items) >= 2 and all(declared.match(s) for s in items) and not access.search(code[max(0, offset - 40):offset]):
+                out.append(f'{rel}:{line(offset)}: a hand list of {len(items)} settings: let the declarations say it (a group, adif_settings.h)')
+        for name in RETIRED_NOTIFICATIONS:
+            for m in re.finditer(r'\b' + name + r'\b', code):
+                out.append(f'{rel}:{line(m.start())}: {name} is retired: a setting\'s change is ADIFSettingChangedNotification\'s')
+            # its name as a string ("ADIFOfflineChanged"), which no compiler checks: an observer of it is never called
+            for m in re.finditer(r'@"(' + name[:-len('Notification')] + r'(?:Notification)?)"', src):
+                out.append(f'{rel}:{line(m.start())}: "{m.group(1)}" is {name}\'s name, retired: a setting\'s change is '
+                           'ADIFSettingChangedNotification\'s')
+        if p.suffix == '.mm' and p.is_relative_to(PLUGIN):
+            for m in post.finditer(code):
+                what = m.group(1)
+                if what == 'ADIFSettingChangedNotification' and p == REGISTRY_POST:
+                    continue
+                if what not in NOTIFICATIONS:
+                    out.append(f'{rel}:{line(m.start())}: {what} posted: a setting\'s change is told by the registry (ADIFSettingChangedNotification); '
+                               f'data or a state is named in tools/check_layers.py\'s NOTIFICATIONS')
     for name, kind, key, suffix, state, line in decls:
         if not reads[name] and state not in ('stored', 'dropped'):
             out.append(f'{rel_h}:{line}: {name} ({key}) is declared but nothing reads it: read it, remove it, or mark it State::stored')

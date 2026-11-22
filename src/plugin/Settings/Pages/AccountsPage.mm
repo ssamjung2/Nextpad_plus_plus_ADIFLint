@@ -17,6 +17,22 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.accounts", nil, N(@"Configured Accounts")},
+        {@"settings.accounts", @"settings.accounts.add", N(@"Add...")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFAccountsPage {
     ADIFCardColumn *_accountList;                                       // the account cards, in their order
     NSTextField *_accountEmpty, *_accountProblem;
@@ -162,14 +178,14 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     _accountEmpty.identifier = @"settings.accounts.none";
     _accountProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _accountProblem.identifier = @"settings.accounts.problem";
-    _addAccount = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddAccount:)];
+    _addAccount = [NSButton buttonWithTitle:label(@"settings.accounts", @"settings.accounts.add") target:self action:@selector(showAddAccount:)];
     _addAccount.identifier = @"settings.accounts.add";
     NSView *help = explained(@"Each account signs ADIF Lint in to an online service. Drag the accounts into the order you want: Look up uses the "
                              @"first callbook account that is on.",
                              @"Open an account to change its credentials. Switch an account off to keep its credentials without using it. "
                              @"Drag a card by its heading to move it, or Control-click its heading to move it a step at a time. The list is "
                              @"kept in ADIFLint-integrations.json beside ADIFLint.ini; the credentials are in your Keychain.");
-    return sectionGroup(N(@"Configured Accounts"), @"key", @[ help, _accountProblem, _accountEmpty, _accountList ], @"settings.accounts", NO,
+    return sectionGroup(groupTitle(@"settings.accounts"), @"key", @[ help, _accountProblem, _accountEmpty, _accountList ], @"settings.accounts", NO,
                         _addAccount);
 }
 
@@ -753,6 +769,21 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     [self markGroup:@"settings.accounts" positive:anyOn];
     for (ADIFAccountCard *card in _accountCards.allValues) [card refreshFromStore];
     [_pendingAccount refreshFromStore];
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The table, then each account set up, in its order, by the name its card shows (the service's, and a log's callsign): the list
+    // of accounts (integrations::listed), no Keychain read.
+    settingssearch::Entries out = entries();
+    for (const ai::Account &a : integrations::listed(Scope::Account)) {
+        const Integration *in = integrations::find(a.integration);
+        if (!in) continue;
+        NSString *label = ADIFString(a.label), *name = T(ADIFString(in->name));
+        for (const settingssearch::Entry &e : accountCardEntries(*in, accountIdentifier(a.integration, label),
+                                                                 label.length ? [NSString stringWithFormat:@"%@ · %@", name, label] : name))
+            out.push_back(e);
+    }
+    return out;
 }
 
 @end

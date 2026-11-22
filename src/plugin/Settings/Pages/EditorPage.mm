@@ -15,6 +15,40 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then its rows (Search.h); the page builds its labels from it.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.editor", nil, N(@"Editing")},
+        {@"settings.editor", @"settings.editor.validate", N(@"Check .adi files while typing (problem marks)"), nil, &settings::autoValidate.spec},
+        {@"settings.editor", @"settings.editor.colour", N(@"Colour ADIF syntax"), nil, &settings::colour.spec},
+        {@"settings.editor", @"settings.editor.autocomplete", N(@"Autocomplete field names and values, with lengths"), nil, &settings::autocomplete.spec},
+        {@"settings.editor", @"settings.editor.characters", N(@"Count lengths in characters, not bytes (for UTF-8 logs)"), nil,
+         &settings::countCharacters.spec},
+        {@"settings.editor", @"settings.checkonopen.switch", N(@"Check the log when a file opens"), nil, &settings::checkLogOnOpen.spec},
+        {@"settings.editor", @"settings.recordpanel.switch", N(@"Record Panel: the record at the caret as a table beside the editor"), nil,
+         &settings::recordPanel.spec},
+        {@"settings.adx", nil, N(@"ADX Files")},
+        {@"settings.adx", @"settings.adx.switch", N(@"Check ADX files"), nil, &settings::checkAdx.spec},
+        {@"settings.adifversion", nil, N(@"ADIF Version")},
+        {@"settings.adifversion", @"settings.adifversion.popup", N(@"Check against:"), nil, &settings::adifVersion.spec, true, nil,
+         ^NSString * {
+             for (const auto &[value, title] : adifhost::adifVersionChoices())
+                 if (value == settings::adifVersion.get()) return @(title.c_str());
+             return adifhost::adifVersionChoices().empty() ? @"" : @(adifhost::adifVersionChoices().front().second.c_str());
+         }},
+        {@"settings.adifversion", @"settings.adifversion.weekly", N(@"Look for new ADIF versions each week (adif.org.uk)"), nil,
+         &settings::adifCheckWeekly.spec},
+        {@"settings.adifversion", @"settings.adifversion.check", N(@"Check Now")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFEditorPage {
     NSSwitch *_checkOnOpen;
     NSArray<NSSwitch *> *_editorBoxes;
@@ -35,17 +69,15 @@ using namespace settingsinternal;
 }
 
 - (NSStackView *)editorSection {
-    NSArray<NSString *> *titles = @[
-        N(@"Check .adi files while typing (problem marks)"), N(@"Colour ADIF syntax"),
-        N(@"Autocomplete field names and values, with lengths"), N(@"Count lengths in characters, not bytes (for UTF-8 logs)")
-    ];
+    NSArray<NSString *> *idents = @[ @"settings.editor.validate", @"settings.editor.colour", @"settings.editor.autocomplete", @"settings.editor.characters" ];
     NSMutableArray<NSView *> *rows = [NSMutableArray array];
     NSMutableArray<NSSwitch *> *switches = [NSMutableArray array];
-    for (NSUInteger i = 0; i < titles.count; ++i) {
+    for (NSUInteger i = 0; i < idents.count; ++i) {
         NSSwitch *s = [self toggleWithAction:@selector(editorOption:)];
         s.tag = (NSInteger)i;
+        s.identifier = idents[i];
         [switches addObject:s];
-        [rows addObject:toggleRow(T(titles[i]), s)];
+        [rows addObject:toggleRow(label(@"settings.editor", idents[i]), s)];
     }
     _editorBoxes = switches;
     // The ADIF version the checks follow: the newest (which moves on as ADIF Lint learns newer ones), or a fixed older one.
@@ -65,11 +97,11 @@ using namespace settingsinternal;
     // Newer versions: adif.org.uk looked at each week (or now); one published is read into the checks (SpecUpdate.h).
     _adifUpdate = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _adifUpdate.identifier = @"settings.adifversion.update";
-    _adifWeekly = [NSButton checkboxWithTitle:T(@"Look for new ADIF versions each week (adif.org.uk)") target:self action:@selector(adifWeeklyChanged:)];
+    _adifWeekly = [NSButton checkboxWithTitle:label(@"settings.adifversion", @"settings.adifversion.weekly") target:self action:@selector(adifWeeklyChanged:)];
     _adifWeekly.identifier = @"settings.adifversion.weekly";
     _adifWeekly.toolTip = T(@"Reads adif.org.uk's latest release number once a week; a new version's files are downloaded, read into the checks "
                             @"and tried on its own test QSOs. Not offline or on a slow connection.");
-    _adifCheck = [NSButton buttonWithTitle:T(@"Check Now") target:self action:@selector(adifCheckNow:)];
+    _adifCheck = [NSButton buttonWithTitle:label(@"settings.adifversion", @"settings.adifversion.check") target:self action:@selector(adifCheckNow:)];
     _adifCheck.identifier = @"settings.adifversion.check";
     NSStackView *updateRow = [NSStackView stackViewWithViews:@[ _adifWeekly, _adifCheck ]];
     updateRow.spacing = 12;
@@ -77,26 +109,27 @@ using namespace settingsinternal;
         __weak ADIFEditorPage *weakSelf = self;
         _adifUpdateObserver = ui::observeOnMain(ADIFSpecUpdateChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAdifUpdate]; });
     }
-    _adifVersionGroup = sectionGroup(N(@"ADIF Version"), @"doc.text", @[ field(T(@"Check against:"), _adifVersion), help, updateRow, _adifUpdate ],
+    _adifVersionGroup = sectionGroup(groupTitle(@"settings.adifversion"), @"doc.text",
+                                     @[ field(label(@"settings.adifversion", @"settings.adifversion.popup"), _adifVersion), help, updateRow, _adifUpdate ],
                                      @"settings.adifversion", YES, nil);
     [self fillAdifUpdate];
     _adxSwitch = [self toggleWithAction:@selector(editorOption:)];
     _adxSwitch.tag = 4;
     _adxSwitch.identifier = @"settings.adx.switch";
-    _adxGroup = sectionGroup(N(@"ADX Files"), @"doc.richtext",
+    _adxGroup = sectionGroup(groupTitle(@"settings.adx"), @"doc.richtext",
                              @[ explained(@"ADX is ADIF's XML form. With this on, .adx and other XML files are checked against the ADX schemas.",
                                           @"ADX is defined by the ADIF specification (adif.org). Off, XML files are not checked and their problem marks are removed."),
-                                toggleRow(T(@"Check ADX files"), _adxSwitch) ],
+                                toggleRow(label(@"settings.adx", @"settings.adx.switch"), _adxSwitch) ],
                              @"settings.adx", YES, nil);
     _checkOnOpen = [self toggleWithAction:@selector(editorOption:)];
     _checkOnOpen.tag = 5;
     _checkOnOpen.identifier = @"settings.checkonopen.switch";
-    [rows addObject:toggleRow(T(@"Check the log when a file opens"), _checkOnOpen)];
+    [rows addObject:toggleRow(label(@"settings.editor", @"settings.checkonopen.switch"), _checkOnOpen)];
     _recordPanel = [self toggleWithAction:@selector(editorOption:)];
     _recordPanel.tag = 6;
     _recordPanel.identifier = @"settings.recordpanel.switch";
-    [rows addObject:toggleRow(T(@"Record Panel: the record at the caret as a table beside the editor"), _recordPanel)];
-    return sectionGroup(N(@"Editing"), @"pencil", rows, @"settings.editor", YES, nil);
+    [rows addObject:toggleRow(label(@"settings.editor", @"settings.recordpanel.switch"), _recordPanel)];
+    return sectionGroup(groupTitle(@"settings.editor"), @"pencil", rows, @"settings.editor", YES, nil);
 }
 
 - (void)adifVersionChosen:(id)sender {
@@ -181,6 +214,10 @@ using namespace settingsinternal;
                                 : TF(@"{on} of {all} on \u00B7 ADIF {version}", @{@"on" : @(on), @"all" : @(editing.count),
                                                                                @"version" : @(adif::specVersion())}));
     [self markGroup:@"settings.editor" positive:on > 0];
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

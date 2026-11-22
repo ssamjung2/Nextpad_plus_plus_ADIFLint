@@ -18,6 +18,22 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.profiles", nil, N(@"Station Profiles")},
+        {@"settings.profiles", @"settings.profiles.add", N(@"Add...")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFProfilesPage {
     // Profiles: a card for each station profile.
     NSStackView *_profileList;
@@ -49,7 +65,7 @@ using namespace settingsinternal;
     _profilesEmpty.identifier = @"settings.profiles.none";
     _profilesStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _profilesStatus.identifier = @"settings.profiles.status";
-    NSButton *add = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(addProfile:)];
+    NSButton *add = [NSButton buttonWithTitle:label(@"settings.profiles", @"settings.profiles.add") target:self action:@selector(addProfile:)];
     add.identifier = @"settings.profiles.add";
     std::string file = station::profilesFile();
     NSView *help = explained(@"Your station's fields for different places, rigs or callsigns: home, portable, a club station. New QSO's Station popup "
@@ -57,7 +73,7 @@ using namespace settingsinternal;
                              @"sign with (its passphrase asked for when it has one, and kept in your Keychain), and the QRZ.com Logbook and "
                              @"LoTW accounts its QSOs use.",
                              file.empty() ? @"" : TF(@"Kept in {path}", @{@"path" : ADIFString(file).stringByAbbreviatingWithTildeInPath}));
-    return sectionGroup(N(@"Station Profiles"), @"rectangle.stack.person.crop", @[ help, _profilesStatus, _profilesEmpty, _profileList ],
+    return sectionGroup(groupTitle(@"settings.profiles"), @"rectangle.stack.person.crop", @[ help, _profilesStatus, _profilesEmpty, _profileList ],
                         @"settings.profiles", NO, add);
 }
 
@@ -302,6 +318,14 @@ using namespace settingsinternal;
     NSUInteger profiles = _profileCards.count;
     say(@"settings.profiles", profiles ? TP(@"{n} profile", @"{n} profiles", (long long)profiles) : T(@"none set up"));
     [self markGroup:@"settings.profiles" positive:profiles > 0];
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The table, then each station profile's card by its name (the profiles' file), in the file's order.
+    settingssearch::Entries out = entries();
+    for (const adif::StationProfile &p : station::profiles())
+        out.push_back({@"settings.profiles", [@"settings.profile." stringByAppendingString:ADIFString(p.name)], ADIFString(p.name), nil, nullptr, false});
+    return out;
 }
 
 @end

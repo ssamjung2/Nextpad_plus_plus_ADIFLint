@@ -24,6 +24,7 @@
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
 #include "adif_contest.h"
@@ -465,11 +466,14 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         gNewQso.qso.onLog = ^{ logQso(); };
         ui::observe(NSWindowWillCloseNotification, gNewQso.qso.window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
-        ui::observe(ADIFOperatingStyleChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(true, false); });
+        // A style chosen or restored (one change, made by a style): the aids again, as at a pause.
+        ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
+            if ([note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kKeptByStyle) aidspanel::updateAids(true, false);
+        });
         ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {  // Chasing's aids follow the spots
             if (aidspanel::aidsStyle() == adif::styles::OperatingStyle::Chasing) aidspanel::updateAids(false, false);
         });
-        ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });  // Portable says so
+        settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });  // Portable says so
         gNewQso.qso.onStationChosen = ^(NSInteger index) {
             if (index >= 0) {
                 station::chooseProfile(index);

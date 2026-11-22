@@ -447,9 +447,8 @@ void showMoreFilters() {
         ADIFOnAction(mw.parksToo, ^{ placeFiltersChanged(); });
         NSButton *clear = [NSButton buttonWithTitle:T(@"Clear These Filters") target:nil action:nil];
         ADIFOnAction(clear, ^{
-            settings::clear({&settings::mapFilterContinents, &settings::mapFilterDxcc, &settings::mapFilterCq, &settings::mapFilterItu,
-                             &settings::mapFilterStates, &settings::mapFilterCounties, &settings::mapFilterRegions, &settings::mapFilterPota,
-                             &settings::mapFilterWithinKm, &settings::mapFilterRecords, &settings::mapSpotsStations, &settings::mapSpotsSpotters});
+            settings::Batch cleared;  // told once
+            settings::reset(settings::kResetByMoreFilters);  // the place filters and the stations and spotters named (adif_settings.h)
             settings::mapSpotsOnly.set(false);
             fillPlaceControls();
             refresh();

@@ -1,5 +1,5 @@
-// The Settings window: ADIFSettingsWindow (the sidebar, search, the page heading and the page table's pages), the window round it,
-// made and kept up to date, and opening it.
+// The Settings window: ADIFSettingsWindow (the sidebar, search and its results, the page heading and the page table's pages), the
+// window round it, made and kept up to date, and opening it.
 #import "Settings/SettingsWindowInternal.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPage.h"
@@ -96,6 +96,25 @@ using namespace settingsinternal;
 }
 @end
 
+// The search's results, in the sidebar's place while a search is typed: a list, each row a setting's title with its page and group
+// under it. Up from its first row, or Escape, goes back to the search field; Return, Space or a click chooses the row.
+@interface ADIFSettingsResultsTable : NSTableView
+@property(nonatomic, copy) void (^onChoose)(NSInteger row);
+@property(nonatomic, copy) void (^onLeave)(void);
+@end
+@implementation ADIFSettingsResultsTable
+- (void)keyDown:(NSEvent *)event {
+    unichar key = event.charactersIgnoringModifiers.length ? [event.charactersIgnoringModifiers characterAtIndex:0] : 0;
+    if ((key == NSCarriageReturnCharacter || key == NSEnterCharacter || key == ' ') && self.selectedRow >= 0 && self.onChoose)
+        return self.onChoose(self.selectedRow);
+    if (key == NSUpArrowFunctionKey && self.selectedRow <= 0 && self.onLeave) return self.onLeave();
+    [super keyDown:event];
+}
+- (void)cancelOperation:(id)sender {
+    if (self.onLeave) self.onLeave();
+}
+@end
+
 // The pages, in the order Settings has always built them (summarize asks them in it too), Map Display last, so that the others'
 // observers register as they always did. A list of its own until each page is built when it is first shown (G20).
 static NSArray<NSString *> *pagesInBuildOrder() {
@@ -119,6 +138,10 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     NSView *_settingsDocument;
     NSMutableDictionary<NSString *, ADIFSettingsPage *> *_pages;  // the page table's pages, by key
     NSWindow *_window;                                             // the window round it (window), once made
+    NSView *_sidebar;                                              // the categories, and the search's line under them
+    NSScrollView *_resultsScroll;                                  // the search's results, in the sidebar's place
+    ADIFSettingsResultsTable *_results;
+    std::vector<settingssearch::Result> _found;                    // what the list shows
 }
 
 - (instancetype)init {
@@ -164,6 +187,7 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     _searchField.delegate = self;
     _searchField.target = self;
     _searchField.action = @selector(searchSettings:);
+    _searchField.sendsWholeSearchString = YES;  // typing lists the results; Return (or the search button) takes the first
     NSLayoutConstraint *searchWidth = [_searchField.widthAnchor constraintEqualToConstant:220];
     searchWidth.priority = 750;  // the title bar's box gives the field its width; this is its preferred one
     searchWidth.active = YES;
@@ -284,6 +308,15 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     [root addSubview:sidebar];
     [root addSubview:divider];
     [root addSubview:main];
+    _sidebar = sidebar;
+    _resultsScroll = [self resultsList];
+    [root addSubview:_resultsScroll];
+    [NSLayoutConstraint activateConstraints:@[
+        [_resultsScroll.leadingAnchor constraintEqualToAnchor:sidebar.leadingAnchor],
+        [_resultsScroll.trailingAnchor constraintEqualToAnchor:sidebar.trailingAnchor],
+        [_resultsScroll.topAnchor constraintEqualToAnchor:sidebar.topAnchor constant:8],
+        [_resultsScroll.bottomAnchor constraintEqualToAnchor:sidebar.bottomAnchor],
+    ]];
     [NSLayoutConstraint activateConstraints:@[
         [sidebar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [sidebar.topAnchor constraintEqualToAnchor:root.topAnchor],
@@ -421,70 +454,194 @@ static NSArray<NSString *> *pagesInBuildOrder() {
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification {
-    if (notification.object == _searchField) [self searchSettings:_searchField];
+    if (notification.object == _searchField) [self listResults];
 }
 
-- (NSView *)matchingSettingInView:(NSView *)view query:(NSString *)query {
-    if (!view) return nil;
-    NSMutableString *text = [NSMutableString string];
-    if ([view isKindOfClass:NSTextField.class]) {
-        NSTextField *field = (NSTextField *)view;
-        // A setting's name, field, status and heading are on one line, and a toggle row's name however it wraps; an explanation wraps
-        // over several, and is not searched.
-        if (field.editable || field.lineBreakMode != NSLineBreakByWordWrapping || isToggleName(field))
-            [text appendFormat:@"%@ %@", field.stringValue ?: @"", field.placeholderString ?: @""];
-    } else if ([view isKindOfClass:NSButton.class]) {
-        [text appendString:((NSButton *)view).title ?: @""];
-    } else if ([view isKindOfClass:NSPopUpButton.class]) {
-        for (NSMenuItem *item in ((NSPopUpButton *)view).itemArray) [text appendFormat:@" %@", item.title];
-    } else if ([view isKindOfClass:NSComboBox.class]) {
-        NSComboBox *combo = (NSComboBox *)view;
-        [text appendFormat:@"%@ %@", combo.stringValue ?: @"", combo.placeholderString ?: @""];
-        for (id item in combo.objectValues) [text appendFormat:@" %@", item];
+#pragma mark - Search
+
+// The search field: Down goes into the results; Return takes the first (its action, searchSettings:).
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)command {
+    if (control != _searchField || command != @selector(moveDown:) || _resultsScroll.hidden || !_found.size()) return NO;
+    [_results selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [_results scrollRowToVisible:0];
+    [_view.window makeFirstResponder:_results];
+    return YES;
+}
+
+// The query's results in the sidebar's place; none, or no query, the sidebar again (with "No matching settings." for none).
+- (void)listResults {
+    NSString *query = [_searchField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    _found = settingssearch::find(query);
+    [_results reloadData];
+    bool listed = query.length && !_found.empty();
+    _resultsScroll.hidden = !listed;
+    _sidebar.hidden = listed;
+    _searchFeedback.stringValue = query.length && _found.empty() ? T(@"No matching settings.") : @"";
+    _searchFeedback.hidden = !query.length || !_found.empty();
+}
+
+// The list put away, the sidebar back.
+- (void)closeResults {
+    _resultsScroll.hidden = YES;
+    _sidebar.hidden = NO;
+}
+
+// A result chosen: its page shown (made if need be), the control in view and the keyboard on it; the sidebar back, the page chosen
+// in it.
+- (void)chooseResult:(const settingssearch::Result &)r {
+    [self closeResults];
+    [self selectCategory:r.page];
+    ADIFSettingsPage *page = _pages[r.page];
+    NSView *control = r.control ? [self viewIdentified:r.control in:page.view] : nil;
+    [page revealMatch:control];  // its page shows it (a source's setting opens its card)
+    _searchFeedback.stringValue = T(@"Showing matching setting.");
+    _searchFeedback.hidden = NO;
+    if (!control) return;
+    [_settingsScroll layoutSubtreeIfNeeded];
+    [control scrollRectToVisible:control.bounds];
+    if (control.acceptsFirstResponder && !control.hiddenOrHasHiddenAncestor) [_view.window makeFirstResponder:control];
+}
+
+- (NSView *)viewIdentified:(NSString *)ident in:(NSView *)view {
+    NSRange slash = [ident rangeOfString:@"/"];  // a card's own control: the card, then the control in it
+    if (slash.location != NSNotFound) {
+        NSView *card = [self viewIdentified:[ident substringToIndex:slash.location] in:view];
+        return card ? [self viewIdentified:[ident substringFromIndex:NSMaxRange(slash)] in:card] : nil;
     }
-    if ([text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound)
-        return view;
-    for (NSView *child in view.subviews)
-        if (NSView *match = [self matchingSettingInView:child query:query]) return match;
+    if ([view.identifier isEqualToString:ident]) return view;
+    for (NSView *sub in view.subviews)
+        if (NSView *found = [self viewIdentified:ident in:sub]) return found;
     return nil;
 }
 
+// The search field's action (Return, the search button, its clear button): the first result taken; none, "No matching settings.".
 - (void)searchSettings:(id)sender {
     NSString *query = [_searchField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    [self closeResults];
     if (!query.length) {
         _searchFeedback.stringValue = @"";
         _searchFeedback.hidden = YES;
         return;
     }
-    // A setting first (its heading, field, button or switch, in any category), then a category's name.
-    NSString *matchedCategory = nil;
-    NSView *match = nil;
-    for (NSString *key in _categoryKeys) {
-        match = [self matchingSettingInView:_categoryPages[key] query:query];
-        if (match) {
-            matchedCategory = key;
-            break;
-        }
-    }
-    for (NSUInteger i = 0; !matchedCategory && i < _categoryKeys.count; ++i) {
-        NSString *key = _categoryKeys[i];
-        NSString *categoryText = [NSString stringWithFormat:@"%@ %@", T(_categoryTitles[i]), _categoryDescriptions[key]];
-        if ([categoryText rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound)
-            matchedCategory = key;
-    }
-    if (!matchedCategory) {
+    _found = settingssearch::find(query);
+    if (_found.empty()) {
         _searchFeedback.stringValue = T(@"No matching settings.");
         _searchFeedback.hidden = NO;
         return;
     }
-    [self selectCategory:matchedCategory];
-    [_pages[matchedCategory] revealMatch:match];  // its page shows it (a source's setting opens its card)
-    _searchFeedback.stringValue = T(@"Showing matching setting.");
-    _searchFeedback.hidden = NO;
-    if (match) {
-        [_settingsScroll layoutSubtreeIfNeeded];
-        [match scrollRectToVisible:match.bounds];
+    [self chooseResult:_found.front()];
+}
+
+// What search finds for `query`, as the list shows it: each result's page and control (the harness's, for its checks).
+- (NSArray<NSArray<NSString *> *> *)settingsResultsFor:(NSString *)query {
+    NSMutableArray *out = [NSMutableArray array];
+    for (const settingssearch::Result &r : settingssearch::find(query)) [out addObject:@[ r.page, r.control ?: @"", r.title, r.place ]];
+    return out;
+}
+
+// Each page's search table as search reads it: its page, the control (or group) it reveals, its title, its placeholder and its
+// keywords, in the language shown (the harness's, to check each table against its page).
+- (NSArray<NSArray<NSString *> *> *)settingsSearchTables {
+    NSMutableArray *out = [NSMutableArray array];
+    for (const settingspage::Entry &p : settingspage::all()) {
+        settingssearch::Entries entries = [p.page searchEntries];
+        for (const settingssearch::Entry &e : entries) {
+            NSString *title = !e.translated ? e.title : e.colon ? TF(@"{label}:", @{@"label" : T(e.title)}) : T(e.title);
+            [out addObject:@[ p.key, e.control ?: e.group ?: @"", title ?: @"", e.hint ? T(e.hint) : @"", e.keywords ? T(e.keywords) : @"" ]];
+        }
     }
+    return out;
+}
+
+#pragma mark - The results list
+
+- (NSScrollView *)resultsList {
+    _results = [[ADIFSettingsResultsTable alloc] initWithFrame:NSZeroRect];
+    _results.identifier = @"settings.search.results";
+    _results.style = NSTableViewStyleSourceList;
+    _results.headerView = nil;
+    _results.rowHeight = 38;
+    _results.intercellSpacing = NSMakeSize(0, 2);
+    _results.backgroundColor = NSColor.clearColor;
+    _results.accessibilityLabel = T(@"Search results");
+    NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"result"];
+    column.resizingMask = NSTableColumnAutoresizingMask;
+    [_results addTableColumn:column];
+    _results.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
+    _results.dataSource = (id<NSTableViewDataSource>)self;
+    _results.delegate = (id<NSTableViewDelegate>)self;
+    _results.target = self;
+    _results.action = @selector(resultClicked:);
+    __weak ADIFSettingsWindow *weakSelf = self;
+    _results.onChoose = ^(NSInteger row) {
+        ADIFSettingsWindow *me = weakSelf;
+        if (me && row >= 0 && (size_t)row < me->_found.size()) [me chooseResult:me->_found[(size_t)row]];
+    };
+    _results.onLeave = ^{
+        ADIFSettingsWindow *me = weakSelf;
+        if (!me) return;
+        [me->_results deselectAll:nil];
+        [me->_view.window makeFirstResponder:me->_searchField];
+    };
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    scroll.identifier = @"settings.search.list";
+    scroll.documentView = _results;
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    scroll.borderType = NSNoBorder;
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.hidden = YES;
+    return scroll;
+}
+
+- (void)resultClicked:(id)sender {
+    NSInteger row = _results.clickedRow;
+    if (row >= 0 && (size_t)row < _found.size()) [self chooseResult:_found[(size_t)row]];
+}
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    return (NSInteger)_found.size();
+}
+
+// A row: the setting's title, and its page and group under it in the secondary colour; VoiceOver reads both.
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    NSTableCellView *cell = [tableView makeViewWithIdentifier:@"settings.search.result" owner:self];
+    NSTextField *title, *place;
+    if (!cell) {
+        cell = [[NSTableCellView alloc] initWithFrame:NSZeroRect];
+        cell.identifier = @"settings.search.result";
+        title = [NSTextField labelWithString:@""];
+        title.font = [NSFont systemFontOfSize:13];
+        title.lineBreakMode = NSLineBreakByTruncatingTail;
+        title.tag = 1;
+        place = [NSTextField labelWithString:@""];
+        place.font = [NSFont systemFontOfSize:11];
+        place.textColor = NSColor.secondaryLabelColor;
+        place.lineBreakMode = NSLineBreakByTruncatingTail;
+        place.tag = 2;
+        NSStackView *lines = [NSStackView stackViewWithViews:@[ title, place ]];
+        lines.orientation = NSUserInterfaceLayoutOrientationVertical;
+        lines.alignment = NSLayoutAttributeLeading;
+        lines.spacing = 1;
+        lines.translatesAutoresizingMaskIntoConstraints = NO;
+        for (NSTextField *f in @[ title, place ]) [f setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [cell addSubview:lines];
+        [NSLayoutConstraint activateConstraints:@[
+            [lines.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:6],
+            [lines.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor constant:-6],
+            [lines.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+        ]];
+        cell.textField = title;
+    }
+    title = (NSTextField *)[cell viewWithTag:1];
+    place = (NSTextField *)[cell viewWithTag:2];
+    const settingssearch::Result &r = _found[(size_t)row];
+    title.stringValue = r.title ?: @"";
+    place.stringValue = r.place ?: @"";
+    cell.toolTip = r.place;
+    cell.accessibilityLabel = TF(@"{setting}, {place}", @{@"setting" : r.title ?: @"", @"place" : r.place ?: @""});
+    return cell;
 }
 
 // The page a group is on: the one that registered it.

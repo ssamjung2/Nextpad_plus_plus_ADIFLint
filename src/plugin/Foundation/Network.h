@@ -8,8 +8,7 @@
 #import <Cocoa/Cocoa.h>
 
 BOOL ADIFOffline(void);
-void ADIFSetOffline(BOOL on);  // saved, then ADIFOfflineChangedNotification is posted
-extern NSString *const ADIFOfflineChangedNotification;
+void ADIFSetOffline(BOOL on);  // saved; a change posts ADIFSettingChangedNotification (offline)
 
 // Why a request was refused, for a status line.
 NSString *ADIFOfflineReason(void);
@@ -20,8 +19,7 @@ NSString *ADIFOfflineReason(void);
 // PSKReporter's reports, Map Detail and park-outline downloads, and space weather. Kept in the settings as
 // "slowNetwork".
 BOOL ADIFSlowNetwork(void);
-void ADIFSetSlowNetwork(BOOL on);  // saved, then ADIFSlowNetworkChangedNotification is posted
-extern NSString *const ADIFSlowNetworkChangedNotification;
+void ADIFSetSlowNetwork(BOOL on);  // saved; a change posts ADIFSettingChangedNotification (slowNetwork)
 NSString *ADIFSlowNetworkReason(void);  // why a heavy request waits, for a status line
 
 // Opens an http or https page in the browser; in offline mode, says why it can't (an alert) and

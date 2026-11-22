@@ -154,12 +154,6 @@ std::string grouped(size_t n) { return ADIFStd([NSNumberFormatter localizedStrin
 // and in Live which spots; kept in mapUserViews (JSON: name, wf, lens, values by setting, and the
 // toolbar's band, mode, dates and confirmation) ──
 
-// The settings a view keeps besides the workflow's own (workflowKeys): More Filters' and the dates'.
-const settings::Key *const kViewFilters[] = {&settings::mapFilterContinents, &settings::mapFilterDxcc,   &settings::mapFilterCq,
-                                             &settings::mapFilterItu,        &settings::mapFilterStates, &settings::mapFilterCounties,
-                                             &settings::mapFilterRegions,    &settings::mapFilterPota,   &settings::mapFilterWithinKm,
-                                             &settings::mapFilterRecords,    &settings::mapFilterParks,  &settings::mapDateFrom,
-                                             &settings::mapDateTo};
 
 NSArray<NSDictionary *> *userViews() {
     NSData *d = [ADIFString(settings::mapUserViews.get()) dataUsingEncoding:NSUTF8StringEncoding];
@@ -204,7 +198,8 @@ void saveViewAs(NSString *name) {
     NSMutableDictionary *values = [NSMutableDictionary dictionary];
     for (const std::string &k : workflowKeys())
         if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(settings::textNamed(k));
-    for (const settings::Key *k : kViewFilters) values[@(k->key())] = ADIFString(k->text());
+    // Then what a view keeps besides the workflow's own (adif_settings.h, kKeptByView): More Filters' and the dates'.
+    for (const settings::Spec *k : settings::inGroup(settings::kKeptByView)) values[@(k->key)] = ADIFString(settings::textOf(*k));
     NSDictionary *view = @{
         @"name" : name, @"wf" : @(workflow()), @"lens" : @(mw.spotLens), @"values" : values,
         @"band" : mw.band.indexOfSelectedItem > 0 ? mw.band.titleOfSelectedItem : @"",

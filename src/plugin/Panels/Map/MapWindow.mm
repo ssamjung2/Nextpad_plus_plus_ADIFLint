@@ -17,6 +17,7 @@
 #import "UI/WrapRow.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
+#import "Foundation/SettingChanged.h"
 #include "adif_layout.h"
 #include "adif_styles.h"
 
@@ -440,6 +441,7 @@ void cmdMap() {
                                                           @"regions, POTA locations; choose where unworked POTA parks show", ^{ showMoreFilters(); });
         mw.moreFilters.identifier = @"map.filter.more";
         mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)", ^{
+            settings::Batch cleared;  // told once
             for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
             if (live()) {  // every spot again: any program (POTA's own in POTA), source and country too
                 settings::mapSpotsProgram.set(workflow() == 3 ? "POTA" : "");
@@ -457,9 +459,7 @@ void cmdMap() {
                 mw.viewSetConfirmed = false;
                 settings::mapQuickView.set(0);
             }
-            settings::clear({&settings::mapFilterContinents, &settings::mapFilterDxcc, &settings::mapFilterCq, &settings::mapFilterItu,
-                             &settings::mapFilterStates, &settings::mapFilterCounties, &settings::mapFilterRegions, &settings::mapFilterPota,
-                             &settings::mapFilterWithinKm, &settings::mapFilterRecords});
+            settings::reset(settings::kResetByMapClear);  // the place filters (adif_settings.h), as at first
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
@@ -1664,25 +1664,30 @@ void cmdMap() {
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         [mw.window center];
         // New spots redraw the layer; closing the window stops the feeds.
-        ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, ^(NSNotification *) {
+        // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
+        void (^outlines)(NSNotification *) = ^(NSNotification *) {
             mw.view.needsDisplay = YES;
             fillStyle();  // outline only needs outlines
             queueViewList();
-        });
-        ui::observe(ADIFNightModeChangedNotification, nil, nil, ^(NSNotification *) {
+        };
+        ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, outlines);
+        settings::observe({&settings::parkOutlinesOn.spec}, nil, outlines);
+        settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) {
             applyStyle();
             fillStyle();
             fillPrograms();
         });
-        // Settings' Map Display page changed the look: drawn at once, as its control did beside the Map. Only the page's posts say what
-        // changed; the Map's own (fillStyle's) are for the page.
-        ui::observe(ADIFMapDisplayChangedNotification, nil, nil, ^(NSNotification *note) {
-            NSNumber *change = note.userInfo[ADIFMapDisplayChangeKey];
-            if (!change) return;
+        // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once, as its control did
+        // beside the Map, a popup's (a number) and Reset's with the programs' swatches. The Map's own changes are drawn where it makes
+        // them.
+        ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
+            if (!note.object || note.object == mw.view || !settings::changedOf(note, settings::Owner::mapDisplay)) return;
+            bool reset = [note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kResets, popup = false;
+            for (const settings::Spec *s : settings::changes(note)) popup |= s->type == settings::Type::number;
             applyStyle();
-            if (change.intValue == mapdisplay::kReset) fillPrograms();
+            if (reset) fillPrograms();
             fillStyle();
-            if (change.intValue == mapdisplay::kPopup) fillPrograms();  // program swatches follow the palette
+            if (popup && !reset) fillPrograms();  // program swatches follow the palette
         });
         mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
         void (^closed)(NSNotification *) = ^(NSNotification *) {

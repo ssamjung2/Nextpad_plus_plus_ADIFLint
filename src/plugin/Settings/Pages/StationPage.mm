@@ -22,8 +22,36 @@
 
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 
 using namespace settingsinternal;
+
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.station", nil, N(@"Your Station")},
+        {@"settings.station", @"settings.station.call", N(@"Callsign:"), nil, &settings::stationCall.spec, true, N(@"e.g. KW9D"),
+         ^NSString * { return @(settings::stationCall.get().c_str()); }},
+        {@"settings.station", @"settings.station.grid", N(@"Grid:"), nil, &settings::stationGrid.spec, true, N(@"e.g. EN52"),
+         ^NSString * { return @(settings::stationGrid.get().c_str()); }},
+        {@"settings.station", @"settings.station.folder", N(@"Logs folder:"), nil, &settings::logsFolder.spec, true, nil,
+         ^NSString * {
+             NSString *folder = @(settings::logsFolder.get().c_str());
+             return folder.length ? folder.stringByAbbreviatingWithTildeInPath : T(@"(none)");
+         }},
+        {@"settings.station", @"settings.station.folder.choose", N(@"Choose...")},
+        {@"settings.station", @"settings.station.profile", N(@"Profile in use:"), nil, &settings::qsoProfile.spec},
+        {@"settings.station", @"settings.station.save", N(@"Save")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
 
 static std::string upperAscii(std::string s) {
     for (char &c : s) c = (char)std::toupper((unsigned char)c);
@@ -55,25 +83,28 @@ static std::string trimmed(std::string_view s) {
 
 - (NSStackView *)stationSection {
     _stationCall = [NSTextField textFieldWithString:@""];
-    _stationCall.placeholderString = T(@"e.g. KW9D");
+    _stationCall.placeholderString = settingssearch::hint(entries(), @"settings.station", @"settings.station.call");
     _stationGrid = [NSTextField textFieldWithString:@""];
-    _stationGrid.placeholderString = T(@"e.g. EN52");
+    _stationGrid.placeholderString = settingssearch::hint(entries(), @"settings.station", @"settings.station.grid");
     _stationCall.identifier = @"settings.station.call";
     _stationGrid.identifier = @"settings.station.grid";
     _logsFolder = [NSTextField labelWithString:@""];
     _logsFolder.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [_logsFolder setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(chooseFolder:)];
+    _logsFolder.identifier = @"settings.station.folder";
+    NSButton *choose = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.folder.choose") target:self action:@selector(chooseFolder:)];
+    choose.identifier = @"settings.station.folder.choose";
     NSStackView *folder = [NSStackView stackViewWithViews:@[ _logsFolder, choose ]];
     folder.spacing = 8;
-    NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(saveStation:)];
+    NSButton *save = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.save") target:self action:@selector(saveStation:)];
+    save.identifier = @"settings.station.save";
     ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ save ]];
     // The profile in use, as the Map's workflows are chosen: a segment each (a popup when there are many).
     _stationProfileRow = [NSStackView stackViewWithViews:@[]];
     _stationProfileRow.identifier = @"settings.station.profilerow";
     if (!_stationProfileObserver) {
         __weak ADIFStationPage *weakSelf = self;
-        _stationProfileObserver = ui::observeOnMain(ADIFStationProfileChangedNotification, nil, self, ^(NSNotification *) {
+        _stationProfileObserver = settings::observeOnMain({&settings::qsoProfile.spec, &settings::profileDefault.spec}, self, ^(NSNotification *) {
             [weakSelf fillStationProfiles];
             [weakSelf.settings.profiles rebuildProfiles];
         });
@@ -84,8 +115,10 @@ static std::string trimmed(std::string_view s) {
     NSTextField *help = wrapping(@"Used when a log doesn't say: New QSO fills STATION_CALLSIGN and MY_GRIDSQUARE from them "
                                  @"in a new log, and the exports use the callsign. Worked Before searches the logs folder.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    return sectionStack(N(@"Your Station"), @"person.crop.circle", @[ help, field(T(@"Callsign:"), _stationCall), field(T(@"Grid:"), _stationGrid), field(T(@"Logs folder:"), folder),
-                                               field(T(@"Profile in use:"), _stationProfileRow), buttons, _stationStatus ],
+    auto row = [&](NSString *control, NSView *view) { return field(label(@"settings.station", control), view); };
+    return sectionStack(groupTitle(@"settings.station"), @"person.crop.circle",
+                        @[ help, row(@"settings.station.call", _stationCall), row(@"settings.station.grid", _stationGrid), row(@"settings.station.folder", folder),
+                           row(@"settings.station.profile", _stationProfileRow), buttons, _stationStatus ],
                         @"settings.station");
 }
 
@@ -188,6 +221,10 @@ static std::string trimmed(std::string_view s) {
     say(@"settings.station", stationText);
     [self markGroup:@"settings.station" positive:station.count > 0];
     [self.settings setSubtitle:stationText ofPage:@"station"];
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

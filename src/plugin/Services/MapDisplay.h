@@ -6,18 +6,15 @@
 #include <string>
 #include <vector>
 
-// Posted when the Map's look changed, both ways. By Settings' Map Display page (its object the page) after one of its controls
-// wrote its setting, with ADIFMapDisplayChangeKey: the Map draws it. By the Map (its object the Map's view) after it showed the
-// look's settings again (fillStyle), with no change: the page follows. The page never writes on a post, and the Map draws only
-// a post that says what changed, so nothing comes back.
-extern NSString *const ADIFMapDisplayChangedNotification;
-extern NSString *const ADIFMapDisplayChangeKey;  // the page's posts: an NSNumber of mapdisplay::Change
+// The two ways, each the other's: Settings' Map Display page writes a setting as its own (settings::From, Foundation/SettingChanged.h),
+// and the Map draws it, as the control did beside it, from ADIFSettingChangedNotification: a switch draws the Map again, a popup and
+// Reset to Defaults redraw the Other programs' swatches too, a popup after the look's settings and Reset before them. The Map, once
+// it has shown its look's settings again (fillStyle: after its data and its home, a layer, the look or Night Mode changed), posts
+// ADIFMapLookShownNotification, its object the Map's view: the page follows (what it enables depends on the Map's layers and home).
+// The page never writes on a post, and the Map draws only what another wrote, so nothing comes back.
+extern NSString *const ADIFMapLookShownNotification;
 
 namespace mapdisplay {
-
-// What the page changed, which says what the Map does, as the control did beside it: a switch draws the Map again; a popup and
-// Reset to Defaults redraw the Other programs' swatches too, a popup after the look's settings and Reset before them.
-enum Change { kSwitch, kPopup, kReset };
 
 extern NSArray<NSString *> *const kPaletteTitles;  // the palettes, in mapPalette's order (English, N())
 

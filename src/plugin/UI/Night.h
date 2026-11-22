@@ -11,8 +11,7 @@
 #import <Cocoa/Cocoa.h>
 
 BOOL ADIFNightMode(void);
-void ADIFSetNightMode(BOOL on);  // saved, every tracked window tinted or not, then the notification
-extern NSString *const ADIFNightModeChangedNotification;
+void ADIFSetNightMode(BOOL on);  // saved, every tracked window tinted or not; then a change posts ADIFSettingChangedNotification (nightMode)
 
 // An ADIF Lint window, or popover: red now if Night Mode is on, and whenever it changes. Held
 // weakly; a window or popover that goes away is forgotten.

@@ -182,11 +182,8 @@ std::vector<Instance> load(const Get &get, const std::string &wsjtxLog) {
         return out;
     }
     // Earlier versions: Monitor's sources and watched files, Radio's source. Only for someone who set Monitor up.
-    static const char *const kMonitorKeys[] = {settings::monitorTarget.key(),    settings::monitorWsjtx.key(),     settings::monitorAdif.key(),
-                                               settings::monitorN1mm.key(),      settings::monitorTcp.key(),       settings::monitorMaclogger.key(),
-                                               settings::monitorFiles.key(),     settings::monitorAutoStart.key(), settings::radioSource.key()};
     bool used = false;
-    for (const char *k : kMonitorKeys) used |= !get(k).empty();
+    for (const settings::Spec *s : settings::kMonitorSetUp) used |= !get(s->key).empty();
     if (!used) return out;
     std::string radio = get(settings::radioSource.key());
     auto add = [&](const char *app, const char *enableKey, const char *portKey, bool byDefault) {

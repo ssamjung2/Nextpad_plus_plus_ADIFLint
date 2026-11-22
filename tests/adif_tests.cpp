@@ -6362,7 +6362,7 @@ static void testOperatingStyles() {
           "Chasing: DX Chase, Needed on its band");
     CHECK(defaults(OperatingStyle::Contest).at("mapBeacons") == "0", "Contest: nothing on the map moves by itself (the beacons off)");
 
-    std::vector<std::string> owned = ownedKeys({"mapContacts", "mapPaths", "mapQuickView"});
+    std::vector<std::string> owned = ownedKeys();
     CHECK(std::is_sorted(owned.begin(), owned.end()) && std::count(owned.begin(), owned.end(), "mapQuickView") == 1 &&
               std::count(owned.begin(), owned.end(), "mapContacts") && std::count(owned.begin(), owned.end(), "mapRings"),
           "owned: the workflow's keys and every style's, once each");
@@ -6576,10 +6576,10 @@ static void testSettings() {
     for (styles::OperatingStyle s : kStyles)
         for (const auto &kv : styles::defaults(s)) {
             const st::Spec *d = st::declarationOf(kv.first);
-            styled &= d && (d->keeps & st::kKeptByStyle);
+            styled &= d && (d->groups & st::kKeptByStyle);
         }
     for (const st::Spec *s : st::all())
-        if (s->keeps & st::kKeptByStyle) {
+        if (s->groups & st::kKeptByStyle) {
             bool named = false;
             for (styles::OperatingStyle o : kStyles) named |= styles::defaults(o).count(s->key) != 0;
             styled &= named;
@@ -6587,6 +6587,169 @@ static void testSettings() {
     CHECK(styled, "settings: the keys the styles' defaults set, and only those, are kept by a style");
     st::forgetAll();
     st::setSaver(nullptr);
+}
+
+// What follows from the declarations: a change told once (none for a value written as it was), a Batch's changes once, each Reset
+// putting back exactly its declarations, the moved keys removed by their owner; and the groups' lists equal to the hand lists they
+// replaced (base40's, pinned here).
+static void testSettingsFollow() {
+    namespace st = adif::settings;
+    struct Told {
+        std::vector<std::vector<std::string>> posts;  // each tell's keys
+        std::vector<unsigned> madeBy;
+    } told;
+    st::setSaver([] {});
+    st::setTeller([&](const std::vector<st::Change> &changes, unsigned madeBy) {
+        std::vector<std::string> keys;
+        for (const st::Change &c : changes) keys.push_back(c.key + (c.setting ? "" : "?"));
+        told.posts.push_back(keys);
+        told.madeBy.push_back(madeBy);
+    });
+    auto keysOf = [](const std::vector<const st::Spec *> &specs) {
+        std::vector<std::string> out;
+        for (const st::Spec *s : specs) out.push_back(s->key);
+        return out;
+    };
+    auto sorted = [](std::vector<std::string> v) {
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    st::forgetAll();
+    // One change, one tell, naming its declaration; the same value again, none; a removal, one.
+    st::mapPalette.set(2);
+    st::mapPalette.set(2);
+    st::mapPalette.setText("2");
+    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>{"mapPalette"} && told.madeBy[0] == 0,
+          "settings: a change told once, naming its declaration; written as it was, nothing told (%zu)", told.posts.size());
+    told = {};
+    st::mapHomeView.clear();  // absent, kept empty: no change
+    st::clusterHost.setText("c7", "dx.example.net");
+    st::setTextNamed("mapWf1mapGrid", "1");
+    st::setTextNamed("zzzNewer", "5");  // a newer version's key: kept, no declaration to tell
+    CHECK(told.posts.size() == 2 && told.posts[0] == std::vector<std::string>{"spotsCluster.c7.host"} &&
+              told.posts[1] == std::vector<std::string>{"mapWf1mapGrid"},
+          "settings: a family's entry and a key named in stored data told by their keys; an unknown key not told (%zu)", told.posts.size());
+    told = {};
+    // A Batch: told once when the outermost ends, each change once, in the order first made.
+    {
+        st::Batch outer;
+        st::mapPalette.set(3);
+        {
+            st::Batch inner(st::kKeptByStyle);
+            st::mapGrid.set(false);
+            st::mapPalette.set(1);
+        }
+        CHECK(told.posts.empty(), "settings: nothing told while a Batch lives");
+    }
+    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>({"mapPalette", "mapGrid"}) && told.madeBy[0] == st::kKeptByStyle,
+          "settings: a Batch's changes told once, in the order made, with what made them (%zu)", told.posts.size());
+    told = {};
+    { st::Batch none; }
+    CHECK(told.posts.empty(), "settings: a Batch with no change tells nothing");
+    // Each Reset puts back exactly its declarations, told once as its own; the rest stays.
+    st::forgetAll();
+    for (const st::Spec *s : st::all())
+        if (!*s->varies && s->type != st::Type::record && s->state != st::State::dropped) st::setTextOf(*s, "7");
+    told = {};
+    st::reset(st::kResetByMapDisplay);
+    std::vector<std::string> emptied;
+    for (const auto &[key, value] : st::kept())
+        if (value.empty()) emptied.push_back(key);
+    // Map Display's Reset to Defaults, as base40 typed its list (MapDisplayPage.mm).
+    const std::vector<std::string> kMapDisplayWas = {
+        "mapPalette",       "mapMarkerSize",   "mapMarkerShape",   "mapContactMarker", "mapSquareFill",    "mapAreaShade",     "mapLineStyle",
+        "mapLineWidth",     "mapLineOpacity",  "mapArcs",          "mapLegend",        "mapLegendLayout",  "mapSpotRate",      "mapTextSize",
+        "mapHatch",         "mapRings",        "mapDayNight",      "mapGreyLine",      "mapSunTime",       "mapSpotters",      "mapSpotterStyle",
+        "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge", "mapSpotLabelTime", "mapSpotLabelSnr",  "mapSpotFade",
+        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags"};
+    std::vector<std::string> missing, extra, was = sorted(kMapDisplayWas), now = sorted(emptied);
+    std::set_difference(was.begin(), was.end(), now.begin(), now.end(), std::back_inserter(missing));
+    std::set_difference(now.begin(), now.end(), was.begin(), was.end(), std::back_inserter(extra));
+    auto joined = [](const std::vector<std::string> &v) {
+        std::string s;
+        for (const std::string &k : v) s += " " + k;
+        return s.empty() ? std::string(" none") : s;
+    };
+    CHECK(missing.empty() && extra.empty() && told.posts.size() == 1 && told.posts[0].size() == kMapDisplayWas.size() &&
+              told.madeBy[0] == st::kResetByMapDisplay,
+          "settings: Map Display's Reset puts back exactly base40's 32 keys, told once as its Reset, the rest left (not put back:%s; put "
+          "back too:%s)",
+          joined(missing).c_str(), joined(extra).c_str());
+    // The Map's Clear and More Filters' Clear These Filters (MapWindow.mm, PlaceFilters.mm in base40); Reset Columns (MapList.mm).
+    const std::vector<std::string> kPlaces = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
+                                              "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords"};
+    std::vector<std::string> more = kPlaces;
+    more.push_back("mapSpotsStations"), more.push_back("mapSpotsSpotters");
+    CHECK(keysOf(st::inGroup(st::kResetByMapClear)) == kPlaces && sorted(keysOf(st::inGroup(st::kResetByMoreFilters))) == sorted(more) &&
+              keysOf(st::inGroup(st::kResetByListColumns)) == std::vector<std::string>({"mapListColumns", "mapListSort"}),
+          "settings: the Map's Clear, More Filters' Clear These Filters and Reset Columns put back base40's keys");
+    st::mapListColumns.setText("3", "CALL"), st::mapListSort.setText("3", "-CALL"), st::mapListColumns.setText("4", "BAND");
+    told = {};
+    st::reset(st::kResetByListColumns, "3");
+    CHECK(st::mapListColumns.text("3").empty() && st::mapListSort.text("3").empty() && st::mapListColumns.text("4") == "BAND" &&
+              told.posts.size() == 1 && told.posts[0].size() == 2,
+          "settings: Reset Columns puts back its list kind's columns and sort, told once, and leaves the other kinds'");
+    // A migration's moved keys, by their owner.
+    st::forgetAll();
+    st::read("spotsCluster=1\nspotsClusterHost=h\nspotsClusterPort=7300\nspotsClusterLogin=l\nspotsClusterCommands=c\nspotsClustersMoved=0\n"
+             "spotsCluster.c1.host=h\naccounts=a,b\nlookupDefault=qrz\naccountOn1:x=0\nmapPalette=1\n");
+    st::removeMoved(st::Owner::spotSources);
+    st::removeMoved(st::Owner::accounts);
+    std::vector<std::string> left;
+    for (const auto &[key, value] : st::kept()) left.push_back(key);
+    CHECK(left == std::vector<std::string>({"mapPalette", "spotsCluster.c1.host", "spotsClustersMoved"}),
+          "settings: the single node's and the accounts' moved keys removed by their owners, the rest left:%s", joined(left).c_str());
+    // The workflows', styles' and Quick Views' keys: base40's lists (Workflows.mm's workflowKeys, adif_styles' ownedKeys of it,
+    // QuickViews.mm's kViewFilters).
+    const std::vector<std::string> kWorkflowWas = {
+        "mapContacts",      "mapPaths",        "mapMine",         "mapColorBy",    "mapListKind",     "mapQuickView",     "mapGreyLine",
+        "mapDayNight",      "mapSpotsProgram", "mapSpotsDxOnly",  "mapSquares",    "mapGrid",         "mapLabels",        "mapDxcc",
+        "mapCountries",     "mapCountryLabels", "mapShowStates",  "mapUsStates",   "mapStateLabels",  "mapShowCounties",  "mapCounties",
+        "mapCountyLabels",  "mapShowCq",       "mapCqZones",      "mapCqLabels",   "mapShowItu",      "mapItuZones",      "mapItuLabels",
+        "mapShowPota",      "mapPota",         "mapPotaLabels",   "mapShowIota",   "mapIota",         "mapIotaLabels",    "mapCities",
+        "mapCityLabels",    "mapShowSpots",    "mapSpotLines",    "mapSpotLabels"};
+    std::vector<std::string> workflow = keysOf(st::inGroup(st::kKeptByWorkflow));
+    CHECK(sorted(workflow) == sorted(kWorkflowWas), "settings: the declarations a workflow keeps are base40's workflowKeys (%zu)", workflow.size());
+    std::set<std::string> ownedWas(kWorkflowWas.begin(), kWorkflowWas.end());
+    for (styles::OperatingStyle s : {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
+                                     styles::OperatingStyle::Portable})
+        for (const auto &kv : styles::defaults(s)) ownedWas.insert(kv.first);
+    CHECK(styles::ownedKeys() == std::vector<std::string>(ownedWas.begin(), ownedWas.end()),
+          "settings: a style's keys (styleKeys) are base40's, in key order (%zu)", styles::ownedKeys().size());
+    const std::vector<std::string> kViewWas = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
+                                               "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords",
+                                               "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
+    CHECK(keysOf(st::inGroup(st::kKeptByView)) == kViewWas, "settings: what a Quick View keeps besides its workflow's is base40's kViewFilters, in order");
+    // The styles' defaults and the workflows' first values, as base40's tables said them.
+    auto preset = [](const st::Preset *p, size_t n) {
+        std::string s;
+        for (size_t i = 0; i < n; ++i) s += std::string(p[i].setting->key) + "=" + p[i].value + ";";
+        return s;
+    };
+    CHECK(preset(st::kSocialDefaults, std::size(st::kSocialDefaults)) == "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapPalette=0;" &&
+              preset(st::kChasingDefaults, std::size(st::kChasingDefaults)) == "mapWorkflow=2;mapQuickView=1;mapGreyLine=1;mapPalette=0;" &&
+              preset(st::kContestDefaults, std::size(st::kContestDefaults)) ==
+                  "mapWorkflow=1;mapQuickView=0;mapShowSpots=1;mapSpotLabels=1;mapShowCq=1;mapCqZones=1;mapDxcc=0;mapBeacons=0;mapPalette=2;" &&
+              preset(st::kPortableDefaults, std::size(st::kPortableDefaults)) ==
+                  "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapGreyLine=0;mapDayNight=0;mapSolar=0;mapAurora=0;mapGrid=0;mapPalette=2;"
+                  "mapTextSize=1;mapRings=1;" &&
+              preset(st::kDxChaseFirst, std::size(st::kDxChaseFirst)) == "mapQuickView=1;mapShowPota=0;mapSpotsProgram=-;mapSpotsDxOnly=1;" &&
+              preset(st::kPotaFirst, std::size(st::kPotaFirst)) ==
+                  "mapQuickView=6;mapShowPota=1;mapPota=1;mapPotaLabels=1;mapDxcc=0;mapGreyLine=0;mapSpotsProgram=POTA;",
+          "settings: the styles' defaults and DX Chase's and POTA's first values are base40's, in order");
+    CHECK(preset(st::kLiveFirst, std::size(st::kLiveFirst)) ==
+              "mapShowSpots=1;mapSpotLines=0;mapSpotLabels=1;mapSquares=0;mapGrid=0;mapLabels=0;mapDxcc=1;mapCountries=0;mapShowPota=1;mapPota=0;"
+              "mapShowStates=0;mapUsStates=0;mapShowCounties=0;mapCounties=0;mapShowCq=0;mapCqZones=0;mapShowItu=0;mapItuZones=0;mapShowIota=0;"
+              "mapIota=0;mapCities=0;mapContacts=0;mapPaths=0;mapMine=1;mapColorBy=0;mapListKind=3;mapQuickView=0;mapGreyLine=1;mapDayNight=0;",
+          "settings: Live's first values are base40's, in order");
+    std::vector<std::string> monitor;
+    for (const st::Spec *s : st::kMonitorSetUp) monitor.push_back(s->key);
+    CHECK(monitor == std::vector<std::string>({"monitorTarget", "monitorWsjtx", "monitorAdif", "monitorN1mm", "monitorTcp", "monitorMaclogger",
+                                               "monitorFiles", "monitorAutoStart", "radioSource"}),
+          "settings: the keys that say Monitor was set up are base40's");
+    st::setTeller(nullptr);
+    st::setSaver(nullptr);
+    st::forgetAll();
 }
 
 // A declaration's default and range or values, as the printed table and the pins say them.
@@ -6605,7 +6768,7 @@ static std::string settingsRange(const adif::settings::Spec &s) {
 }
 
 // The registry as a Markdown table, a row a declaration (adif_tests --settings-table): docs/SETTINGS_KEYS.md is made from it.
-static int printSettingsTable() {
+static std::string settingsTable() {
     namespace st = adif::settings;
     auto type = [](st::Type t) {
         switch (t) {
@@ -6627,18 +6790,57 @@ static int printSettingsTable() {
         for (char c : s) out += c == '|' ? std::string("\\|") : std::string(1, c);
         return out;
     };
-    std::printf("| Key or family | Kind | Type | Default | Range or values | Owner | Settings page | Panel or window | Kept by | State |\n");
-    std::printf("|---|---|---|---|---|---|---|---|---|---|\n");
+    std::string out = "| Key or family | Kind | Type | Default | Range or values | Owner | Settings page | Panel or window | Kept by | Reset by | State |\n"
+                      "|---|---|---|---|---|---|---|---|---|---|---|\n";
     for (const st::Spec *s : st::all()) {
         std::string key = std::string("`") + s->key + (*s->varies ? std::string("…") + s->suffix : std::string()) + "`";
         if (*s->varies) key += std::string(" (") + s->varies + ")";
         std::string def = settingsDefault(*s), range = settingsRange(*s);
-        std::string keeps = std::string(s->keeps & st::kKeptByWorkflow ? "workflow" : "") + (s->keeps == (st::kKeptByWorkflow | st::kKeptByStyle) ? ", " : "") +
-                            (s->keeps & st::kKeptByStyle ? "style" : "");
-        std::printf("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", cell(key).c_str(), kind(s->kind), type(s->type), cell(def).c_str(),
-                    cell(range).c_str(), st::ownerName(s->owner), *s->page ? s->page : "", *s->panel ? s->panel : "", keeps.c_str(), state(s->state));
+        // Its groups: what else keeps it (a workflow, a style, a Quick View) and the Reset that puts it back, each a list.
+        auto names = [&](std::initializer_list<std::pair<unsigned, const char *>> groups) {
+            std::string out;
+            for (const auto &[bit, name] : groups)
+                if (s->groups & bit) out += (out.empty() ? "" : ", ") + std::string(name);
+            return out;
+        };
+        std::string keeps = names({{st::kKeptByWorkflow, "workflow"}, {st::kKeptByStyle, "style"}, {st::kKeptByView, "Quick View"}});
+        std::string resets = names({{st::kResetByMapDisplay, st::resetName(st::kResetByMapDisplay)}, {st::kResetByMapClear, st::resetName(st::kResetByMapClear)},
+                                    {st::kResetByMoreFilters, st::resetName(st::kResetByMoreFilters)},
+                                    {st::kResetByListColumns, st::resetName(st::kResetByListColumns)}});
+        for (const std::string &c : {cell(key), std::string(kind(s->kind)), std::string(type(s->type)), cell(def), cell(range),
+                                      std::string(st::ownerName(s->owner)), std::string(s->page), std::string(s->panel), keeps, cell(resets),
+                                      std::string(state(s->state))})
+            out += "| " + c + " ";
+        out += "|\n";
     }
+    return out;
+}
+static int printSettingsTable() {
+    std::fputs(settingsTable().c_str(), stdout);
     return 0;
+}
+
+// docs/SETTINGS_KEYS.md is what the registry prints: its hand-written header, the marker line and a blank line, then the table
+// exactly. A declaration changed without the doc fails here.
+static void testSettingsDoc() {
+    std::string doc;
+    {
+        std::FILE *f = std::fopen(ADIFLINT_SOURCE_DIR "/docs/SETTINGS_KEYS.md", "rb");
+        char buf[65536];
+        size_t n;
+        while (f && (n = std::fread(buf, 1, sizeof buf, f)) > 0) doc.append(buf, n);
+        if (f) std::fclose(f);
+    }
+    const std::string marker = "<!-- Printed by adif_tests --settings-table below this line. -->\n\n";
+    size_t at = doc.find(marker);
+    std::string printed = at == std::string::npos ? std::string() : doc.substr(at + marker.size()), table = settingsTable();
+    size_t line = 1, i = 0;
+    while (i < printed.size() && i < table.size() && printed[i] == table[i]) line += printed[i++] == '\n';
+    std::string why = at == std::string::npos ? ": it has no marker line"
+                      : printed == table          ? ""
+                                                  : ": the table's line " + std::to_string(line) + " differs; print it again into the doc";
+    CHECK(at != std::string::npos && printed == table, "docs/SETTINGS_KEYS.md is the registry as adif_tests --settings-table prints it, below "
+          "its marker line%s", why.c_str());
 }
 
 // Every declaration's default and range as a user sees them today: a change to one fails here, naming its key, so it is made on
@@ -7046,6 +7248,8 @@ int main(int argc, char **argv) {
     testLayouts();
     testSettings();
     testSettingsPinned();
+    testSettingsFollow();
+    testSettingsDoc();
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]).size() > 4 && std::string(argv[i]).substr(std::string(argv[i]).size() - 4) == ".bin") testDetail(argv[i]);
     if (argc > 1) testOfficialFile(argv[1]);

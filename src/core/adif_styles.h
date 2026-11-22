@@ -31,9 +31,10 @@ using Setter = std::function<void(const std::string &key, const std::string &val
 
 // The settings a style sets the first time (and on Reset); only `map*` keys.
 const Settings &defaults(OperatingStyle s);
-// The keys a style keeps for itself: `workflowKeys` (the Map's, which change as layers are
-// added) and every key any style's defaults name.
-std::vector<std::string> ownedKeys(const std::vector<std::string> &workflowKeys);
+// The keys a style keeps for itself, in key order: those the settings registry says a workflow or
+// a style keeps (adif_settings.h, kKeptByWorkflow and kKeptByStyle: a workflow's own, and every key
+// any style's defaults name).
+std::vector<std::string> ownedKeys();
 
 // Where a style's saved state lives in the settings: "mapStyle" + Id + key (as the Map's
 // workflows keep theirs, "mapWf" + N + key), and "mapStyle" + Id + "Saved" once saved.

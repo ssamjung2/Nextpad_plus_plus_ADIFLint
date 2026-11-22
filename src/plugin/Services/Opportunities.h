@@ -12,10 +12,9 @@
 #include <vector>
 
 #ifdef __OBJC__
-// Posted by the Map (its names defined here, beside the table): its operating style changed (or a change was undone), and
-// New QSO's Operating Aids follow;
-extern NSString *const ADIFOperatingStyleChangedNotification;
-extern NSString *const ADIFOpportunitiesChangedNotification;  // Chasing's opportunities ranked afresh (the spots, or Next)
+// Posted by the Map (its name defined here, beside the table): Chasing's opportunities ranked afresh (the spots, or Next), and New
+// QSO's Operating Aids follow. (An operating style chosen is a setting's change: ADIFSettingChangedNotification, made by a style.)
+extern NSString *const ADIFOpportunitiesChangedNotification;
 #endif
 
 namespace opportunities {

@@ -3,6 +3,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "Settings/Search.h"
+
 #include <vector>
 
 @class ADIFSettingsWindow;
@@ -26,6 +28,9 @@
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident;
 - (void)summarizeGroups;            // what its groups' headings say, at a glance (Settings' summarize asks each page)
 - (void)revealMatch:(NSView *)match;  // a setting search found on this page, shown: nothing more by default
+/// What search finds on the page, in the order it shows it, without the page being made (Search.h): its table's entries, and the
+/// names of the items it shows from data. None by default.
++ (settingssearch::Entries)searchEntries;
 - (NSSwitch *)toggleWithAction:(SEL)action;
 // A section in a panel of its own (Spot Sources, Your Station: SectionPanels.mm): its controls move
 // out, in a view of their own (nil: no such section), and its place here says where they are,

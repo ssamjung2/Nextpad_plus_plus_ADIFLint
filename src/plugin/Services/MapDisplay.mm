@@ -4,8 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 
-NSString *const ADIFMapDisplayChangedNotification = @"ADIFMapDisplayChangedNotification";
-NSString *const ADIFMapDisplayChangeKey = @"change";
+NSString *const ADIFMapLookShownNotification = @"ADIFMapLookShown";
 
 namespace mapdisplay {
 

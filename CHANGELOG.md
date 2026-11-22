@@ -70,6 +70,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **Start when Nextpad++ starts** in Sync Activity and in Settings → Sync is one setting, and each now shows a change made in the other at once (before, each showed it only when next opened).
 - **Night Mode** now reaches every window of the application: Sync Activity, Uploads, Awards and the other tool windows, Nextpad++'s editor windows and panels, and any window opened while it is on (each one's own look comes back after). Before, only some of ADIF Lint's windows turned red.
 - **Keyboard shortcuts** you change or remove are put back each time Nextpad++ starts, even on a command that has a shortcut of its own (before, a change to such a command was lost), and again when Nextpad++'s language changes.
 - **US states and counties on the Map are land only**: Illinois no longer runs out into Lake Michigan, nor Ohio into Lake Erie (Natural Earth's `_lakes` files).
@@ -80,6 +81,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
+- **Settings' search lists what it finds** in the sidebar's place, each setting with its page and group under it (**Map Display › Sun**). Choose one, or press Return for the first, to go to it; Down moves from the search field into the list, and Escape goes back. The first search no longer waits for every page to be built.
 - **Settings: Data is QSO Data**, and comes after Map. Your Station's **Station Profiles…** button gives way to the **Profile in use** control, and a profile's **Use for New QSO** is now **Activate**, with **Default** beside it.
 - **Club Log uses its REST API.** Club Log calls its old interface (putlogs.php, with a program API key) the "Legacy API ... not available for new projects", and issues no new keys. The Club Log account now holds a token you make at Club Log (Settings → API), and **Test Sign-In** checks it. The separate **Club Log API key** account is gone. Upload to Club Log sends up to 100 QSOs a request, a second apart, and marks each QSO from Club Log's own answer for it: added, updated or already there counts as sent, and a rejected one shows why. A Test-mode token checks QSOs without storing them, so nothing is marked. When Club Log asks for a short wait (your account may make 60 requests a minute and 1,000 a day across all your programs), the upload waits and goes on; a refused token or callsign stops it. The token is kept under its own Keychain name, "ADIF Lint: Club Log token".
 - The accounts' order, switches and the lookup default are no longer kept in ADIFLint.ini (`accounts=`, `accountOn<n>=`, `lookupDefault=`): they are in ADIFLint-integrations.json, and the order decides which callbook Look up uses.

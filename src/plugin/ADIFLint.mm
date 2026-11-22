@@ -83,6 +83,7 @@
 #import "Tools/Uploads.h"
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #include "adif_spec.h"
 
 #include <array>
@@ -781,11 +782,10 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     });
                 static id offlineObserver;
                 if (!offlineObserver)
-                    offlineObserver = ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { offlineChanged(); });
+                    offlineObserver = settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { offlineChanged(); });
                 static id nightObserver;
                 if (!nightObserver)
-                    nightObserver = ui::observe(ADIFNightModeChangedNotification, nil, nil,
-                                                ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
+                    nightObserver = settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) {
                     adifhost::sci(h, SCI_SETMOUSEDWELLTIME, kDwellMs);
                     editor::styleIndicators(h);

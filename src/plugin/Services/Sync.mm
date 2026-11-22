@@ -16,6 +16,7 @@
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #include "adif_country.h"
 #include "adif_db.h"
 #include "adif_services.h"
@@ -765,7 +766,7 @@ void startIfWanted() {
     dispatch_resume(s.timer);
     static dispatch_once_t observed;
     dispatch_once(&observed, ^{
-        ui::observeOnMain(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) {
+        settings::observeOnMain({&settings::offline.spec}, nil, ^(NSNotification *) {
             changed();
             tick();
         });

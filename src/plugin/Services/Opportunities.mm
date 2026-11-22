@@ -1,7 +1,6 @@
 // The Map's spots as the other panels ask about them: see Opportunities.h.
 #import "Services/Opportunities.h"
 
-NSString *const ADIFOperatingStyleChangedNotification = @"ADIFOperatingStyleChangedNotification";
 NSString *const ADIFOpportunitiesChangedNotification = @"ADIFOpportunitiesChangedNotification";
 
 namespace {

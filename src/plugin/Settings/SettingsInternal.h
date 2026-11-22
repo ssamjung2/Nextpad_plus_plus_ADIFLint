@@ -34,7 +34,6 @@ NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *
 NSString *colon(NSString *label);
 NSStackView *field(NSString *label, NSView *control);
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle);
-bool isToggleName(NSView *view);  // a toggle row's name: a setting's name, which search reads however it wraps
 NSBox *settingsRule();  // a hairline between a page's sections
 using ui::wrapping;  // UI/Controls.h
 NSView *explainedLabel(NSTextField *t, NSString *details);

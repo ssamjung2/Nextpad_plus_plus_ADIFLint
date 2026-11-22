@@ -11,6 +11,26 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.country", nil, N(@"Country Data")},
+        {@"settings.country", @"settings.country.update", N(@"Update"), N(@"Download")},
+        {@"settings.lotwusers", nil, N(@"LoTW Users")},
+        {@"settings.lotwusers", @"settings.lotwusers.update", N(@"Download"), N(@"Update")},
+        {@"settings.iota", nil, N(@"IOTA Groups")},
+        {@"settings.iota", @"settings.iota.update", N(@"Download"), N(@"Update")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFQsoDataPage {
     NSTextField *_countryStatus;
     NSButton *_countryUpdate, *_lotwUpdate;
@@ -30,9 +50,10 @@ using namespace settingsinternal;
                              @"Credits: Jim Reisert, AD1C, Big CTY country files (country-files.com).\n"
                              @"Licence: MIT (data/cty-copyright.txt).\n"
                              @"Update downloads the newest release, updated every few weeks.");
-    _countryUpdate = [NSButton buttonWithTitle:T(@"Update") target:self action:@selector(countryUpdate:)];
+    _countryUpdate = [NSButton buttonWithTitle:label(@"settings.country", @"settings.country.update") target:self action:@selector(countryUpdate:)];
+    _countryUpdate.identifier = @"settings.country.update";
     _countryStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"Country Data"), @"flag", @[ help, _countryUpdate, _countryStatus ], @"settings.country", YES, nil);
+    return sectionGroup(groupTitle(@"settings.country"), @"flag", @[ help, _countryUpdate, _countryStatus ], @"settings.country", YES, nil);
 }
 
 - (NSStackView *)lotwSection {
@@ -40,10 +61,10 @@ using namespace settingsinternal;
                              @"Credits: ARRL's LoTW user activity list (lotw.arrl.org/lotw-user-activity.csv), about 6 MB; not included with ADIF Lint.\n"
                              @"Downloaded when you press Update, and again once a week, into the plugin's settings folder on this Mac.");
     // Update takes the switch's place in the heading: the list is in use whenever it is downloaded.
-    _lotwUpdate = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(lotwUpdate:)];
+    _lotwUpdate = [NSButton buttonWithTitle:label(@"settings.lotwusers", @"settings.lotwusers.update") target:self action:@selector(lotwUpdate:)];
     _lotwUpdate.identifier = @"settings.lotwusers.update";
     _lotwStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"LoTW Users"), @"checkmark.seal", @[ help, _lotwStatus ], @"settings.lotwusers", YES, _lotwUpdate);
+    return sectionGroup(groupTitle(@"settings.lotwusers"), @"checkmark.seal", @[ help, _lotwStatus ], @"settings.lotwusers", YES, _lotwUpdate);
 }
 
 - (void)lotwUpdate:(id)sender {
@@ -67,9 +88,10 @@ using namespace settingsinternal;
                              @"Credits: \u00A9 RSGB and IOTA Ltd. IOTA is a registered trade mark of the RSGB.\n"
                              @"Not included with ADIF Lint: downloaded from iota-world.org (about 290 KB) for your own personal, "
                              @"non-commercial use, into the plugin's settings folder on this Mac.");
-    _iotaUpdate = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(iotaUpdate:)];
+    _iotaUpdate = [NSButton buttonWithTitle:label(@"settings.iota", @"settings.iota.update") target:self action:@selector(iotaUpdate:)];
+    _iotaUpdate.identifier = @"settings.iota.update";
     _iotaStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"IOTA Groups"), @"drop", @[ help, _iotaUpdate, _iotaStatus ], @"settings.iota", YES, nil);
+    return sectionGroup(groupTitle(@"settings.iota"), @"drop", @[ help, _iotaUpdate, _iotaStatus ], @"settings.iota", YES, nil);
 }
 
 - (void)iotaUpdate:(id)sender {
@@ -126,6 +148,10 @@ using namespace settingsinternal;
     BOOL iotaDownloaded = !ADIFIotaGroups().empty();
     reference(@"settings.iota", _iotaBusy, iotaDownloaded);
     _iotaUpdate.title = T(iotaDownloaded ? @"Update" : @"Download");
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

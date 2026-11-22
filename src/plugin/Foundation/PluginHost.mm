@@ -2,6 +2,7 @@
 // what PluginHost.h offers that needs only the host (the shell defines the calls that reach the editor, Settings and the panels).
 #import "Foundation/PluginHost.h"
 #import "Foundation/PluginHostInternal.h"
+#import "Foundation/SettingChanged.h"
 
 #import <Cocoa/Cocoa.h>
 
@@ -104,6 +105,7 @@ void applySpecVersion() {
 
 void loadSettings() {
     settings::setSaver(saveSettings);  // a declaration's set saves the file
+    settings::postChanges();           // and posts ADIFSettingChangedNotification when it changed
     std::string path = configPath();
     if (path.empty()) return;
     std::ifstream in(path);

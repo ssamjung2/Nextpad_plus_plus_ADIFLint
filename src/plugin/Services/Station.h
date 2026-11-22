@@ -10,8 +10,6 @@
 #include <string>
 #include <vector>
 
-extern NSString *const ADIFStationProfileChangedNotification;  // the active or default profile changed (main queue)
-
 namespace station {
 
 std::vector<adif::StationProfile> profiles();  // from ADIFLint-profiles.adi in the config folder
@@ -37,7 +35,8 @@ struct Activation {
 Activation activation();
 
 // The active profile, the one in use for operating now: New QSO's Station popup, the Settings Station page's control,
-// and a profile's Activate. 0 the log's own fields, 1... the profiles. ADIFStationProfileChangedNotification follows.
+// and a profile's Activate. 0 the log's own fields, 1... the profiles. A change posts ADIFSettingChangedNotification (qsoProfile),
+// once the station follows it; the default's, the same (profileDefault).
 NSInteger chosenProfile();
 void chooseProfile(NSInteger index);
 // The default profile: the one made active each time the plugin starts ("profileDefault": its name; "" none).

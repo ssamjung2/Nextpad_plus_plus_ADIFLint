@@ -6,8 +6,6 @@
 #import "Foundation/Timers.h"
 #include "Foundation/PluginHost.h"
 
-NSString *const ADIFNightModeChangedNotification = @"ADIFNightModeChanged";
-
 namespace {
 
 NSHashTable<NSWindow *> *gWindows;
@@ -99,11 +97,11 @@ void tintPopover(NSPopover *p, BOOL on) {
 BOOL ADIFNightMode(void) { return settings::nightMode.get(); }
 
 void ADIFSetNightMode(BOOL on) {
+    settings::Batch tinted;  // the change told once every window is tinted, as its observers draw
     settings::nightMode.set(on);
     for (NSWindow *w in gWindows) tintWindow(w, on);
     for (NSPopover *p in gPopovers) tintPopover(p, on);
     watchWindows(on);
-    [[NSNotificationCenter defaultCenter] postNotificationName:ADIFNightModeChangedNotification object:nil];
 }
 
 void ADIFNightTrack(NSWindow *window) {

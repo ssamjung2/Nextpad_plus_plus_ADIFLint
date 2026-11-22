@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
-extern NSString *const ADIFShortcutsChangedNotification;  // a shortcut was set or removed (main queue)
+// The kept shortcuts were put on the menus again (restore: at start, and when Nextpad++'s language remade the menus). A shortcut
+// assigned or removed is a setting's change: ADIFSettingChangedNotification (shortcut.<command>), once its menu item has it.
+extern NSString *const ADIFShortcutsRestoredNotification;
 
 namespace shortcuts {
 

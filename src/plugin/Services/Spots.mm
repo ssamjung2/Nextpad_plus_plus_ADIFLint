@@ -6,6 +6,7 @@
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
+#import "Foundation/SettingChanged.h"
 
 #import <Network/Network.h>
 
@@ -811,9 +812,9 @@ void stopAll() {
 void restart() {
     stopAll();
     if (!f.offlineObserver)
-        f.offlineObserver = ui::observe(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) { restart(); });
+        f.offlineObserver = settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { restart(); });
     if (!f.slowObserver)
-        f.slowObserver = ui::observe(ADIFSlowNetworkChangedNotification, nil, nil, ^(NSNotification *) { restart(); });
+        f.slowObserver = settings::observe({&settings::slowNetwork.spec}, nil, ^(NSNotification *) { restart(); });
     Config c = config();
     // What Spothole, PSKReporter and ClubsOTA said last still holds (their lists are kept); the nodes start again.
     f.lastStatus.clear();
@@ -871,8 +872,7 @@ void moveOldNode() {
         settings::clusterCommands.setText("c1", settings::spotsClusterCommands.get());
         settings::clusterOn.set("c1", settings::spotsCluster.get());
     }
-    settings::remove({&settings::spotsCluster.spec, &settings::spotsClusterHost.spec, &settings::spotsClusterPort.spec,
-                      &settings::spotsClusterLogin.spec, &settings::spotsClusterCommands.spec});
+    settings::removeMoved(settings::Owner::spotSources);  // the single node's keys, moved
     settings::spotsClustersMoved.set(true);
 }
 

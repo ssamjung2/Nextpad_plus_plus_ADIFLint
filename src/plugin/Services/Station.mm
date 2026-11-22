@@ -6,7 +6,6 @@
 #include "adif_lint.h"
 #include "adif_spec.h"
 
-NSString *const ADIFStationProfileChangedNotification = @"ADIFStationProfileChanged";
 #include "adif_programs.h"
 
 #include <sys/stat.h>
@@ -119,18 +118,15 @@ NSInteger chosenProfile() {
 }
 
 void chooseProfile(NSInteger index) {
+    settings::Batch chosen;  // told once the station follows
     std::vector<adif::StationProfile> list = profiles();
     settings::qsoProfile.set(index >= 1 && (size_t)index <= list.size() ? list[(size_t)index - 1].name : std::string());
     stationChanged();
-    [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
 }
 
 std::string defaultProfile() { return settings::profileDefault.get(); }
 
-void setDefaultProfile(const std::string &name) {
-    settings::profileDefault.set(name);
-    [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
-}
+void setDefaultProfile(const std::string &name) { settings::profileDefault.set(name); }
 
 void applyDefaultProfile() {
     std::string name = defaultProfile();

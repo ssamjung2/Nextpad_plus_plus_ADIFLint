@@ -5,7 +5,7 @@
 
 #include <cstdlib>
 
-NSString *const ADIFShortcutsChangedNotification = @"ADIFShortcutsChanged";
+NSString *const ADIFShortcutsRestoredNotification = @"ADIFShortcutsRestored";
 
 namespace shortcuts {
 namespace {
@@ -60,7 +60,7 @@ std::string pathOf(NSMenuItem *item) {
     return p;
 }
 
-void changed() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFShortcutsChangedNotification object:nil]; }
+void restored() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFShortcutsRestoredNotification object:nil]; }
 
 }  // namespace
 
@@ -87,7 +87,7 @@ void restore() {
         c.item.keyEquivalent = key;
         c.item.keyEquivalentModifierMask = modifiers;
     }
-    changed();
+    restored();
 }
 
 const std::vector<Command> &commands() { return gCommands; }
@@ -153,8 +153,7 @@ bool assign(const std::string &id, NSString *key, NSEventModifierFlags modifiers
     }
     c->item.keyEquivalent = key.lowercaseString;
     c->item.keyEquivalentModifierMask = modifiers & kMask;
-    keep(id, std::to_string((unsigned long long)(modifiers & kMask)) + ":" + ADIFStd(key.lowercaseString));
-    changed();
+    keep(id, std::to_string((unsigned long long)(modifiers & kMask)) + ":" + ADIFStd(key.lowercaseString));  // told: the setting changed
     return true;
 }
 
@@ -163,8 +162,7 @@ void remove(const std::string &id) {
     if (!c) return;
     c->item.keyEquivalent = @"";
     c->item.keyEquivalentModifierMask = 0;
-    keep(id, "-");
-    changed();
+    keep(id, "-");  // told: the setting changed
 }
 
 }  // namespace shortcuts

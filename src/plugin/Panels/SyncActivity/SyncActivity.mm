@@ -15,6 +15,7 @@
 #import "Windowing/PanelHost.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "adif_capture.h"
 #include "adif_layout.h"
@@ -349,6 +350,10 @@ void cmdMonitor() {
         });
         m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", settings::monitorAutoStart.get());
         ADIFOnAction(m.autoStart, ^{ settings::monitorAutoStart.set(m.autoStart.state == NSControlStateValueOn); });
+        // Settings → Sync's switch is the same setting: shown here at once.
+        settings::observe({&settings::monitorAutoStart.spec}, nil, ^(NSNotification *) {
+            m.autoStart.state = settings::monitorAutoStart.get() ? NSControlStateValueOn : NSControlStateValueOff;
+        });
         [w addOptionRow:@[ m.autoStart ]];
 
         [w.table setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},

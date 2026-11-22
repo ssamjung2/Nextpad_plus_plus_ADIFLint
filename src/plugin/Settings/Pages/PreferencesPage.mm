@@ -16,9 +16,48 @@
 #include "Foundation/PluginHost.h"
 
 #import "Foundation/Strings.h"
+#import "Foundation/SettingChanged.h"
 #import "UI/Presenting.h"
 
 using namespace settingsinternal;
+
+namespace {
+
+// The language popup's first item: Nextpad++'s, named.
+NSString *sameAsHost() {
+    std::string host = ADIFHostLanguage(), hostName = "English";
+    for (const auto &[c, name] : ADIFLanguages())
+        if (c == host) hostName = name;
+    return TF(@"Same as Nextpad++ ({language})", @{@"language" : @(hostName.c_str())});
+}
+
+// The language chosen, as its popup shows it.
+NSString *languageShown() {
+    for (const auto &[code, name] : ADIFLanguages())
+        if (code == settings::uiLanguage.get()) return @(name.c_str());
+    return sameAsHost();
+}
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.night", nil, N(@"Night Mode"), nil, &settings::nightMode.spec},
+        {@"settings.offline", nil, N(@"Offline Mode"), nil, &settings::offline.spec},
+        {@"settings.slownet", nil, N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
+        {@"settings.language", nil, N(@"Language"), nil, nullptr, true, nil, ^NSString * { return languageShown(); }},  // its heading sums up the language chosen
+        {@"settings.language", @"settings.language.popup", N(@"Language:"), nil, &settings::uiLanguage.spec, true, nil, ^NSString * { return languageShown(); }},
+        {@"settings.keyboard", nil, N(@"Keyboard Shortcuts")},
+        {@"settings.keyboard", @"settings.keyboard.add", N(@"Add...")},
+        {@"settings.keyboard", @"settings.keyboard.change", N(@"Change...")},
+        {@"settings.keyboard", @"settings.keyboard.remove", N(@"Remove")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
 
 // ── Keyboard Shortcuts: the table's rows, and the field that takes the keys pressed ──
 
@@ -143,7 +182,8 @@ using namespace settingsinternal;
                                  @"English, and so does the User Guide. The menu and new messages change at once; windows ADIF "
                                  @"Lint has already shown change when Nextpad++ starts again.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"Language"), @"globe", @[ help, field(T(@"Language:"), _language) ], @"settings.language", YES, nil);
+    return sectionGroup(groupTitle(@"settings.language"), @"globe", @[ help, field(label(@"settings.language", @"settings.language.popup"), _language) ],
+                        @"settings.language", YES, nil);
 }
 
 - (void)languageChosen:(id)sender {
@@ -153,10 +193,7 @@ using namespace settingsinternal;
 }
 
 - (void)setLanguage:(NSString *)code {
-    std::string host = ADIFHostLanguage(), hostName = "English";
-    for (const auto &[c, name] : ADIFLanguages())
-        if (c == host) hostName = name;
-    [_language itemAtIndex:0].title = TF(@"Same as Nextpad++ ({language})", @{@"language" : @(hostName.c_str())});
+    [_language itemAtIndex:0].title = sameAsHost();
     NSInteger at = [_language indexOfItemWithRepresentedObject:code ?: @""];
     [_language selectItemAtIndex:at < 0 ? 0 : at];
     [self summarize];
@@ -171,7 +208,7 @@ using namespace settingsinternal;
                                  @"everything that works on this Mac's files goes on, and Sync Activity still hears the programs on "
                                  @"this Mac.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(N(@"Offline Mode"), @"wifi.slash", @[ help ], @"settings.offline", YES, _offline);
+    return sectionGroup(groupTitle(@"settings.offline"), @"wifi.slash", @[ help ], @"settings.offline", YES, _offline);
 }
 
 // Slow Network Connection: the small requests operating needs, none of the heavy ones (Network.h).
@@ -185,7 +222,7 @@ using namespace settingsinternal;
                              @"Left out while it is on: DX cluster connections and PSKReporter's reports, Map Detail and park-outline "
                              @"downloads, space weather, and the LoTW user list's weekly update. Turn it off when you're on a faster "
                              @"connection, and they pick up where they left off.");
-    return sectionGroup(N(@"Slow Network Connection"), @"tortoise", @[ help ], @"settings.slownet", YES, _slowNetwork);
+    return sectionGroup(groupTitle(@"settings.slownet"), @"tortoise", @[ help ], @"settings.slownet", YES, _slowNetwork);
 }
 
 - (void)slowNetworkToggled:(NSSwitch *)sender {
@@ -209,7 +246,7 @@ using namespace settingsinternal;
     _night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
     if (!_nightObserver) {
         __weak ADIFPreferencesPage *weakSelf = self;
-        _nightObserver = ui::observe(ADIFNightModeChangedNotification, nil, self, ^(NSNotification *) {
+        _nightObserver = settings::observe({&settings::nightMode.spec}, self, ^(NSNotification *) {
             ADIFPreferencesPage *me = weakSelf;
             if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
         });
@@ -218,7 +255,7 @@ using namespace settingsinternal;
                              @"Nextpad++'s editor and its other windows, and each one opened while it is on.",
                              @"Title bars and the menu bar are drawn by macOS, outside any app: for the whole screen, add macOS's Color Filters "
                              @"(System Settings, Accessibility, Display, Color Filters: Color Tint, red).");
-    return sectionGroup(N(@"Night Mode"), @"moon.stars", @[ help ], @"settings.night", YES, _night);
+    return sectionGroup(groupTitle(@"settings.night"), @"moon.stars", @[ help ], @"settings.night", YES, _night);
 }
 
 - (void)nightToggled:(NSSwitch *)sender {
@@ -260,11 +297,11 @@ using namespace settingsinternal;
     scroll.borderType = NSBezelBorder;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     [scroll.heightAnchor constraintEqualToConstant:170].active = YES;
-    NSButton *add = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(shortcutAdd:)];
+    NSButton *add = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.add") target:self action:@selector(shortcutAdd:)];
     add.identifier = @"settings.keyboard.add";
-    NSButton *change = [NSButton buttonWithTitle:T(@"Change...") target:self action:@selector(shortcutChange:)];
+    NSButton *change = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.change") target:self action:@selector(shortcutChange:)];
     change.identifier = @"settings.keyboard.change";
-    NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(shortcutRemove:)];
+    NSButton *remove = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.remove") target:self action:@selector(shortcutRemove:)];
     remove.identifier = @"settings.keyboard.remove";
     NSStackView *buttons = [NSStackView stackViewWithViews:@[ add, change, remove ]];
     buttons.spacing = 8;
@@ -272,9 +309,11 @@ using namespace settingsinternal;
     _shortcutsStatus.identifier = @"settings.keyboard.status";
     if (!_shortcutsObserver) {
         __weak ADIFPreferencesPage *weakSelf = self;
-        _shortcutsObserver = ui::observe(ADIFShortcutsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
+        // A shortcut kept, or removed (its setting), and the kept ones put on the menus again: the list again.
+        _shortcutsObserver = settings::observe({&settings::shortcut.spec()}, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
+        ui::observe(ADIFShortcutsRestoredNotification, nil, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
     }
-    NSStackView *group = sectionGroup(N(@"Keyboard Shortcuts"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ], @"settings.keyboard", YES, nil);
+    NSStackView *group = sectionGroup(groupTitle(@"settings.keyboard"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ], @"settings.keyboard", YES, nil);
     [scroll.widthAnchor constraintEqualToAnchor:help.widthAnchor].active = YES;
     return group;
 }
@@ -422,6 +461,10 @@ using namespace settingsinternal;
 - (void)summarizeGroups {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
     say(@"settings.language", _language.titleOfSelectedItem);
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

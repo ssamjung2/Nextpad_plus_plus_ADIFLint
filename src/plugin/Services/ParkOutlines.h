@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+// Outlines downloaded or removed (shown or not is a setting's change: ADIFSettingChangedNotification, parkOutlinesOn).
 extern NSString *const ADIFParkOutlinesChangedNotification;
 
 namespace parkoutlines {
@@ -43,7 +44,8 @@ const std::vector<adif::ParkOutline> &all();
 const adif::ParkOutline *find(const std::string &ref);
 size_t generation();  // counts the changes: a download or a removal
 
-// Whether the Map draws park outlines (Settings, POTA Parks, Park Outlines): on until turned off.
+// Whether the Map draws park outlines (Settings, POTA Parks, Park Outlines): on until turned off. A change posts
+// ADIFSettingChangedNotification (parkOutlinesOn).
 bool shown();
 void setShown(bool on);
 

@@ -10,6 +10,8 @@
 
 #import "Harness.h"
 #import "Parts.h"
+
+#include "adif_settings.h"
 using logtable::editChecks;
 
 namespace panelhosts {
@@ -1465,9 +1467,11 @@ void panelHosts() {
             pump(0.4);
         };
         auto kept = [&](NSTimer *b) { return feedsOn() && solarOn() && beacon == b && b.valid; };
-        auto lookChanged = [&]() {  // a change of look (as Settings' Map Display page posts): the Map applies it, asking whether it shows
-            [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFMapDisplayChangedNotification" object:nil
-                                                            userInfo:@{@"change" : @0}];
+        auto lookChanged = [&]() {  // a change of look (a Map Display switch, as Settings' page tells it: another's, with its
+                                     // declaration): the Map applies it, asking whether it shows; nothing written
+            [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSettingChanged" object:NSApp
+                                                            userInfo:@{@"changes" : @[ [NSValue valueWithPointer:&adif::settings::mapHatch.spec] ],
+                                                                       @"keys" : @[ @"mapHatch" ]}];
             pump(0.2);
         };
 

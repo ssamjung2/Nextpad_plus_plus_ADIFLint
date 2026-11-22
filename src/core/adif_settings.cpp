@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The settings registry's store and ADIFLint.ini's format: see adif_settings.h. Its parts: the owners' names, what a declaration
-// owns, the store and its reads and writes, the file read and written, the declarations' readers, and the list of every declaration.
+// The settings registry's store and ADIFLint.ini's format: see adif_settings.h. Its parts: the owners' and Resets' names, what a
+// declaration owns, the store and its reads and writes (each change told), the removals, Batch, the groups and the Resets, the file read
+// and written, the declarations' readers, and the list of every declaration.
 #include "adif_settings.h"
 
 #include <algorithm>
@@ -61,6 +62,16 @@ const char *ownerName(Owner o) {
     return "";
 }
 
+const char *resetName(unsigned reset) {
+    switch (reset) {
+        case kResetByMapDisplay: return "Map Display";
+        case kResetByMapClear: return "the Map's Clear";
+        case kResetByMoreFilters: return "More Filters' Clear";
+        case kResetByListColumns: return "Reset Columns";
+        default: return "";
+    }
+}
+
 // MARK: - What a declaration owns
 
 bool Spec::owns(std::string_view k) const {
@@ -86,19 +97,46 @@ std::function<void()> &saver() {
 void saved() {
     if (saver()) saver()();
 }
+
+// The changes told: at once, or kept while a Batch lives and told when the outermost ends.
+std::function<void(const std::vector<Change> &, unsigned)> &teller() {
+    static std::function<void(const std::vector<Change> &, unsigned)> tell;
+    return tell;
+}
+struct Pending {
+    int depth = 0;
+    unsigned madeBy = 0;
+    std::vector<Change> changes;
+};
+Pending &pending() {
+    static Pending p;
+    return p;
+}
+void changed(const Spec *s, const std::string &key) {
+    if (!s) return;  // a key no declaration owns (a newer version's): kept, nothing to tell
+    Pending &p = pending();
+    if (p.depth > 0) {
+        for (const Change &c : p.changes)
+            if (c.setting == s && c.key == key) return;  // told once a Batch
+        p.changes.push_back({s, key});
+        return;
+    }
+    if (teller()) teller()({{s, key}}, 0);
+}
 // Found by a std::string: libc++ compares two strings faster than a string with a string_view.
 const std::string &stored(const std::string &key) {
     auto it = values().find(key);
     return it == values().end() ? store::none : it->second;
 }
 const std::string &stored(const Spec &s) { return textOf(s); }
-// A value kept, and the file saved; nothing done when it is so already (an absent key and "" are the same, so an absent key set
-// empty isn't added).
-void keep(const std::string &key, const std::string &value) {
+// A value kept, the file saved, and the change told; nothing done when it is so already (an absent key and "" are the same, so an
+// absent key set empty isn't added). Named, the declaration is found only when the value changes (a style's or a view's values).
+void keep(const Spec *s, const std::string &key, const std::string &value, bool named = false) {
     if (stored(key) == value) return;
     auto [it, added] = values().insert_or_assign(key, value);
     if (added) ++store::changes;
     saved();
+    changed(named ? declarationOf(key) : s, key);
 }
 bool isHead(std::string_view key) {
     for (const Spec *s : writtenFirst())
@@ -131,8 +169,8 @@ const std::string &textOf(const Spec &s, std::string_view varying) {
     std::memcpy(key.data() + prefix + varying.size(), s.suffix, suffix);
     return stored(key);
 }
-void setTextOf(const Spec &s, const std::string &value) { keep(std::string(s.key), value); }
-void setTextOf(const Spec &s, std::string_view varying, const std::string &value) { keep(keyOf(s, varying), value); }
+void setTextOf(const Spec &s, const std::string &value) { keep(&s, std::string(s.key), value); }
+void setTextOf(const Spec &s, std::string_view varying, const std::string &value) { keep(&s, keyOf(s, varying), value); }
 std::string keyOf(const Spec &s, std::string_view varying) {
     std::string key(s.key);
     key.append(varying).append(s.suffix);
@@ -151,7 +189,7 @@ const Spec *declarationOf(std::string_view key) {
     return best;
 }
 const std::string &textNamed(std::string_view key) { return stored(std::string(key)); }
-void setTextNamed(std::string_view key, const std::string &value) { keep(std::string(key), value); }
+void setTextNamed(std::string_view key, const std::string &value) { keep(nullptr, std::string(key), value, true); }
 
 std::function<std::string(const std::string &key)> readerOf(std::initializer_list<const Spec *> owners) {
     std::vector<const Spec *> list(owners);
@@ -165,27 +203,92 @@ std::function<void(const std::string &key, const std::string &value)> writerOf(s
     std::vector<const Spec *> list(owners);
     return [list](const std::string &key, const std::string &value) {
         for (const Spec *s : list)
-            if (s->owns(key)) return keep(key, value);
+            if (s->owns(key)) return keep(s, key, value);
     };
 }
 
-void remove(std::initializer_list<const Spec *> declared) {
+namespace {
+// The keys these declarations own removed (not the head's), the file saved once, then each told (a key that was "" is no change).
+void removeOwned(const std::vector<const Spec *> &declared) {
     size_t before = values().size();
+    std::vector<Change> told;
     for (auto it = values().begin(); it != values().end();) {
-        bool gone = !isHead(it->first) && std::any_of(declared.begin(), declared.end(), [&](const Spec *s) { return s->owns(it->first); });
-        it = gone ? values().erase(it) : std::next(it);
+        const Spec *owner = nullptr;
+        if (!isHead(it->first))
+            for (const Spec *s : declared)
+                if (s->owns(it->first)) {
+                    owner = s;
+                    break;
+                }
+        if (!owner) {
+            ++it;
+            continue;
+        }
+        if (!it->second.empty()) told.push_back({owner, it->first});
+        it = values().erase(it);
     }
-    if (values().size() != before) ++store::changes, saved();
+    if (values().size() == before) return;
+    ++store::changes, saved();
+    for (const Change &c : told) changed(c.setting, c.key);
 }
+}  // namespace
+
+void remove(std::initializer_list<const Spec *> declared) { removeOwned(std::vector<const Spec *>(declared)); }
 void removeUnder(const Spec &family, std::string_view varying) {
     std::string prefix = std::string(family.key) + std::string(varying) + ".";
     size_t before = values().size();
-    for (auto it = values().begin(); it != values().end();) it = it->first.compare(0, prefix.size(), prefix) == 0 ? values().erase(it) : std::next(it);
-    if (values().size() != before) ++store::changes, saved();
+    std::vector<std::string> told;
+    for (auto it = values().begin(); it != values().end();) {
+        if (it->first.compare(0, prefix.size(), prefix) != 0) {
+            ++it;
+            continue;
+        }
+        if (!it->second.empty()) told.push_back(it->first);
+        it = values().erase(it);
+    }
+    if (values().size() == before) return;
+    ++store::changes, saved();
+    for (const std::string &key : told) changed(&family, key);
+}
+void removeMoved(Owner owner) {
+    std::vector<const Spec *> moved;
+    for (const Spec *s : all())
+        if (s->owner == owner && s->state == State::moved) moved.push_back(s);
+    removeOwned(moved);
 }
 
-void clear(std::initializer_list<const Key *> keys) {
-    for (const Key *k : keys) k->clear();
+void setTeller(std::function<void(const std::vector<Change> &, unsigned)> tell) { teller() = std::move(tell); }
+
+Batch::Batch(unsigned madeBy) {
+    ++pending().depth;
+    pending().madeBy |= madeBy;
+}
+Batch::~Batch() {
+    Pending &p = pending();
+    if (--p.depth > 0) return;
+    std::vector<Change> changes;
+    changes.swap(p.changes);
+    unsigned madeBy = p.madeBy;
+    p.madeBy = 0;
+    if (!changes.empty() && teller()) teller()(changes, madeBy);
+}
+
+std::vector<const Spec *> inGroup(unsigned groups) {
+    std::vector<const Spec *> out;
+    for (const Spec *s : all())
+        if (s->groups & groups) out.push_back(s);
+    return out;
+}
+
+void reset(unsigned resets) {
+    Batch batch(resets & kResets);
+    for (const Spec *s : inGroup(resets & kResets))
+        if (!*s->varies && s->type != Type::record) setTextOf(*s, std::string());
+}
+void reset(unsigned resets, std::string_view varying) {
+    Batch batch(resets & kResets);
+    for (const Spec *s : inGroup(resets & kResets))
+        if (*s->varies) setTextOf(*s, varying, std::string());
 }
 
 void setSaver(std::function<void()> save) { saver() = std::move(save); }
@@ -330,17 +433,18 @@ const std::vector<const Spec *> &all() {
         &stylesArrangePanels.spec, &layoutPreset.spec, &layoutItemsV3.spec, &mapSidebar.spec, &mapList.spec, &mapSelected.spec,
         // Interactive Map: its workflows, views and lists
         &mapWorkflow.spec, &mapQuickView.spec, &mapUserViews.spec, &mapWf.of.spec, &mapWfSaved.of.spec, &mapOperatingStyle.spec, &mapStyle.spec,
-        &mapColorBy.spec, &mapListKind.spec, &mapListFrom.spec, &mapListGrid.spec, &mapListUnits.spec, &mapListPageSize.spec, &mapListWithin.spec,
-        &mapListColumns.of.spec, &mapListSort.of.spec, &mapListHeight.spec, &mapSidebarWidth.spec, &mapSelectedWidth.spec, &mapSectionsClosed.spec,
-        &mapSectionsOpen.spec, &mapSidebarOrder.spec, &mapPanelOrder.spec, &mapLayerGroupsClosed.spec, &mapDetailsOpen.spec, &mapRecentClosed.spec,
-        &mapBandsClosed.spec, &mapAwardsClosed.spec, &mapLegendHidden.spec, &mapHomeView.spec, &mapWatch.spec, &mapProjection.spec,
-        &mapTerrain.spec, &mapTerrainStrength.spec, &mapHiddenPrograms.spec, &mapHiddenProgramsSet.spec, &mapHiddenProgramsBefore.spec,
+        &mapContacts.spec, &mapPaths.spec, &mapMine.spec, &mapColorBy.spec, &mapListKind.spec, &mapListFrom.spec, &mapListGrid.spec,
+        &mapListUnits.spec, &mapListPageSize.spec, &mapListWithin.spec, &mapListColumns.of.spec, &mapListSort.of.spec, &mapListHeight.spec,
+        &mapSidebarWidth.spec, &mapSelectedWidth.spec, &mapSectionsClosed.spec, &mapSectionsOpen.spec, &mapSidebarOrder.spec, &mapPanelOrder.spec,
+        &mapLayerGroupsClosed.spec, &mapDetailsOpen.spec, &mapRecentClosed.spec, &mapBandsClosed.spec, &mapAwardsClosed.spec, &mapLegendHidden.spec,
+        &mapHomeView.spec, &mapWatch.spec, &mapProjection.spec, &mapTerrain.spec, &mapTerrainStrength.spec, &mapHiddenPrograms.spec,
+        &mapHiddenProgramsSet.spec, &mapHiddenProgramsBefore.spec,
         // Interactive Map: its layers (Layers' Show, Overlay and Labels boxes)
         &mapSquares.spec, &mapGrid.spec, &mapLabels.spec, &mapDxcc.spec, &mapCountries.spec, &mapCountryLabels.spec, &mapShowStates.spec,
         &mapUsStates.spec, &mapStateLabels.spec, &mapShowCounties.spec, &mapCounties.spec, &mapCountyLabels.spec, &mapShowCq.spec, &mapCqZones.spec,
         &mapCqLabels.spec, &mapShowItu.spec, &mapItuZones.spec, &mapItuLabels.spec, &mapShowPota.spec, &mapPota.spec, &mapPotaLabels.spec,
         &mapParks.spec, &mapShowIota.spec, &mapIota.spec, &mapIotaLabels.spec, &mapCities.spec, &mapCityLabels.spec, &mapShowSpots.spec,
-        &mapSpotLines.spec, &mapSpotLabels.spec, &mapContacts.spec, &mapPaths.spec, &mapMine.spec, &mapGreyLine.spec, &mapDayNight.spec,
+        &mapSpotLines.spec, &mapSpotLabels.spec, &mapGreyLine.spec, &mapDayNight.spec,
         &mapSolar.spec, &mapAurora.spec, &mapBeacons.spec, &mapSpotHeat.spec,
         // Interactive Map: More Filters, the dates and the spots' filters
         &mapFilterContinents.spec, &mapFilterDxcc.spec, &mapFilterCq.spec, &mapFilterItu.spec, &mapFilterStates.spec, &mapFilterCounties.spec,

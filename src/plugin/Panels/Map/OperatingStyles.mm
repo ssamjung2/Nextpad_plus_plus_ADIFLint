@@ -27,10 +27,8 @@ namespace map {
 // chooses one; the style left keeps what it was as it was left, and its last change can be
 // undone and shown. A style never moves the map, changes the band and mode, or what is chosen ──
 
-void styleChangedElsewhere() { [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOperatingStyleChangedNotification object:nil]; }
-
 std::optional<styles::OperatingStyle> operatingStyle() { return styles::parse(settings::mapOperatingStyle.get()); }
-std::vector<std::string> styleKeys() { return styles::ownedKeys(workflowKeys()); }
+std::vector<std::string> styleKeys() { return styles::ownedKeys(); }
 // adif_styles' keys: those a style owns (styleKeys) and what it keeps of them (mapStyle).
 std::string styleGet(const std::string &key) { return settings::textNamed(key); }
 void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
@@ -133,14 +131,17 @@ void arrangeForStyle(styles::OperatingStyle s) {
 void chooseOperatingStyle(std::optional<styles::OperatingStyle> to) {
     std::optional<styles::OperatingStyle> from = operatingStyle();
     if (to == from) return;
-    std::vector<std::string> keys = styleKeys();
-    styles::Settings before = styles::snapshot(keys, styleGet);
-    if (from) styles::save(*from, keys, styleGet, styleSet);
-    settings::mapOperatingStyle.set(to ? std::string(styles::id(*to)) : "");
-    if (to) setStyleValues(styles::target(*to, keys, styleGet), !styles::hasSaved(*to, styleGet));
-    noteStyleChange(from, to, before);
-    if (from == styles::OperatingStyle::Portable || to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();  // its lighter spots
-    styleChangedElsewhere();
+    {
+        // One change, made by a style, told once its values, What Changed and the spots' policy are done.
+        settings::Batch chosen(settings::kKeptByStyle);
+        std::vector<std::string> keys = styleKeys();
+        styles::Settings before = styles::snapshot(keys, styleGet);
+        if (from) styles::save(*from, keys, styleGet, styleSet);
+        settings::mapOperatingStyle.set(to ? std::string(styles::id(*to)) : "");
+        if (to) setStyleValues(styles::target(*to, keys, styleGet), !styles::hasSaved(*to, styleGet));
+        noteStyleChange(from, to, before);
+        if (from == styles::OperatingStyle::Portable || to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();  // its lighter spots
+    }
     if (to) arrangeForStyle(*to);
 }
 
@@ -187,17 +188,19 @@ void recommendedOperatingStyle() {
 // both; the style left keeps what it was, as when another is chosen.
 void restorePreviousStyle() {
     if (!lastStyleChange) return;
-    styles::Transition back = styles::reversed(*lastStyleChange);
-    std::vector<std::string> keys = styleKeys();
-    if (std::optional<styles::OperatingStyle> now = operatingStyle(); now && now != back.to) styles::save(*now, keys, styleGet, styleSet);
-    styles::Settings values;
-    for (const styles::Change &c : back.changes) values[c.key] = c.after;
-    settings::mapOperatingStyle.set(back.to ? std::string(styles::id(*back.to)) : "");
-    setStyleValues(values, false);
-    lastStyleChange.reset();
-    fillOperatingStyleBar();
-    if (back.from == styles::OperatingStyle::Portable || back.to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();
-    styleChangedElsewhere();
+    {
+        settings::Batch restored(settings::kKeptByStyle);  // one change, made by a style, as choosing one is
+        styles::Transition back = styles::reversed(*lastStyleChange);
+        std::vector<std::string> keys = styleKeys();
+        if (std::optional<styles::OperatingStyle> now = operatingStyle(); now && now != back.to) styles::save(*now, keys, styleGet, styleSet);
+        styles::Settings values;
+        for (const styles::Change &c : back.changes) values[c.key] = c.after;
+        settings::mapOperatingStyle.set(back.to ? std::string(styles::id(*back.to)) : "");
+        setStyleValues(values, false);
+        lastStyleChange.reset();
+        fillOperatingStyleBar();
+        if (back.from == styles::OperatingStyle::Portable || back.to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();
+    }
     dispatch_async(dispatch_get_main_queue(), ^{ console::restoreBeforeStyle(); });  // the panels as they were too
 }
 

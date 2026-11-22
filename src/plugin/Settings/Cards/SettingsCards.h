@@ -6,6 +6,7 @@
 #import "UI/Cards.h"
 #import "UI/Pills.h"
 #import "Services/Integrations.h"
+#import "Settings/Search.h"
 
 #include "adif_profiles.h"
 
@@ -26,6 +27,12 @@ typedef NS_ENUM(NSInteger, ADIFAccountState) {
 // An account's card: a summary (its service, the account's name, its pills and switch) that opens to its credentials and
 // actions. Dragging its heading moves it in the list. An account being set up is a card of its own in Add Account, open,
 // until it is saved.
+namespace settingsinternal {
+/// What search finds in an account's card (`card`: its identifier; `title`: its name as it shows it), in its order: its name, then its
+/// rows and buttons (Search.h). No Keychain read: a saved username or secret isn't searched.
+settingssearch::Entries accountCardEntries(const integrations::Integration &in, NSString *card, NSString *title);
+}  // namespace settingsinternal
+
 @interface ADIFAccountCard : ADIFSettingsCard <NSTextFieldDelegate, ADIFDraggableCard>
 @property(nonatomic, readonly) const integrations::Integration *integration;
 @property(nonatomic, copy) NSString *label;  // a logbook's callsign for a per-logbook integration; empty for the first account

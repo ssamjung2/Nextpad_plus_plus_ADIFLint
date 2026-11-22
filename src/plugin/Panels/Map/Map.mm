@@ -309,7 +309,7 @@ void fillStyle() {
     mw.terrainBox.state = terrain ? NSControlStateValueOn : NSControlStateValueOff;
     if (terrain) [mw.terrainStrength selectItemAtIndex:terrain - 1];
     mw.terrainStrength.enabled = terrain > 0;
-    [NSNotificationCenter.defaultCenter postNotificationName:ADIFMapDisplayChangedNotification object:mw.view];  // no change: the page follows
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFMapLookShownNotification object:mw.view];  // the page follows
 }
 
 void refresh();

@@ -15,6 +15,26 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.mapdetail", nil, N(@"Map Detail")},
+        {@"settings.mapdetail", @"settings.mapdetail.region", N(@"Region"), nil, nullptr, true, nil, nil, true},
+        {@"settings.mapdetail", @"settings.mapdetail.level", N(@"Detail"), nil, nullptr, true, nil, nil, true},
+        {@"settings.mapdetail", @"settings.mapdetail.check", N(@"Check Size")},
+        {@"settings.mapdetail", @"settings.mapdetail.download", N(@"Download")},
+        {@"settings.mapdetail", @"settings.mapdetail.stop", N(@"Stop")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 // A region's outline, drawn to fit its box with its proportions kept.
 @interface ADIFOutlineView : NSView
 @property(nonatomic, strong) NSBezierPath *outline;
@@ -75,9 +95,12 @@ using namespace settingsinternal;
         c.target = self;
         c.action = @selector(detailChoiceChanged:);
     }
-    _detailCheck = [NSButton buttonWithTitle:T(@"Check Size") target:self action:@selector(detailCheck:)];
-    _detailDownload = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(detailDownload:)];
-    _detailStop = [NSButton buttonWithTitle:T(@"Stop") target:self action:@selector(detailStop:)];
+    _detailCheck = [NSButton buttonWithTitle:label(@"settings.mapdetail", @"settings.mapdetail.check") target:self action:@selector(detailCheck:)];
+    _detailDownload = [NSButton buttonWithTitle:label(@"settings.mapdetail", @"settings.mapdetail.download") target:self action:@selector(detailDownload:)];
+    _detailStop = [NSButton buttonWithTitle:label(@"settings.mapdetail", @"settings.mapdetail.stop") target:self action:@selector(detailStop:)];
+    _detailCheck.identifier = @"settings.mapdetail.check";
+    _detailDownload.identifier = @"settings.mapdetail.download";
+    _detailStop.identifier = @"settings.mapdetail.stop";
     _detailDownload.enabled = _detailStop.enabled = NO;
     ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ _detailCheck, _detailDownload, _detailStop ]];
     _detailStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
@@ -91,8 +114,9 @@ using namespace settingsinternal;
     _detailRegionCards.spacing = 12;
     _detailRegionCards.detachesHiddenViews = YES;
     _detailRegionCards.identifier = @"settings.mapdetail.regions";
-    return sectionGroup(N(@"Map Detail"), @"map",
-                        @[ help, field(colon(T(@"Region")), _detailRegion), field(colon(T(@"Detail")), _detailLevel), buttons, _detailStatus ],
+    return sectionGroup(groupTitle(@"settings.mapdetail"), @"map",
+                        @[ help, field(label(@"settings.mapdetail", @"settings.mapdetail.region"), _detailRegion),
+                           field(label(@"settings.mapdetail", @"settings.mapdetail.level"), _detailLevel), buttons, _detailStatus ],
                         @"settings.mapdetail", YES, nil);
 }
 
@@ -220,6 +244,10 @@ using namespace settingsinternal;
     NSInteger regions = (NSInteger)_detailRegionCards.arrangedSubviews.count - 1;  // less the line that says none
     say(@"settings.mapdetail", regions ? TP(@"{n} region", @"{n} regions", regions) : T(@"none downloaded"));
     [self markGroup:@"settings.mapdetail" positive:regions > 0];
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

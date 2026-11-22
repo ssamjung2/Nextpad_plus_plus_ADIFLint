@@ -16,6 +16,25 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.pota", nil, N(@"POTA Parks")},
+        {@"settings.pota", @"settings.pota.update", N(@"Download"), N(@"Update")},
+        {@"settings.outlines", nil, N(@"Park Outlines")},
+        {@"settings.outlines", @"settings.outlines.location", @"", nil, &settings::outlinesLocation.spec, true, N(@"POTA location, such as US-IL")},
+        {@"settings.outlines", @"settings.outlines.download", N(@"Download")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFPotaPage {
     NSTextField *_potaStatus;
     NSButton *_potaUpdate;
@@ -40,7 +59,8 @@ using namespace settingsinternal;
                              @"Credits: Parks on the Air (pota.app), the park list: about 9.5 MB, every park's name and place.\n"
                              @"Downloaded when you press Download, into the plugin's settings folder on this Mac. ADIF Lint isn't affiliated "
                              @"with Parks on the Air, a registered service mark.");
-    _potaUpdate = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(potaUpdate:)];
+    _potaUpdate = [NSButton buttonWithTitle:label(@"settings.pota", @"settings.pota.update") target:self action:@selector(potaUpdate:)];
+    _potaUpdate.identifier = @"settings.pota.update";
     _potaStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     // Park Outlines has a card of its own, below the POTA parks card.
     NSView *outlinesHelp = explained(
@@ -52,12 +72,12 @@ using namespace settingsinternal;
     _outlinesLocation = [[NSComboBox alloc] initWithFrame:NSZeroRect];
     _outlinesLocation.completes = YES;
     _outlinesLocation.numberOfVisibleItems = 15;
-    _outlinesLocation.placeholderString = T(@"POTA location, such as US-IL");
+    _outlinesLocation.placeholderString = settingssearch::hint(entries(), @"settings.outlines", @"settings.outlines.location");
     _outlinesLocation.identifier = @"settings.outlines.location";
     [_outlinesLocation.widthAnchor constraintEqualToConstant:150].active = YES;  // a location's reference is short
     _outlinesLocation.target = self;
     _outlinesLocation.action = @selector(outlinesLocationChosen:);
-    _outlinesDownload = [NSButton buttonWithTitle:T(@"Download") target:self action:@selector(outlinesDownload:)];
+    _outlinesDownload = [NSButton buttonWithTitle:label(@"settings.outlines", @"settings.outlines.download") target:self action:@selector(outlinesDownload:)];
     _outlinesDownload.identifier = @"settings.outlines.download";
     ADIFWrapRow *outlinesRow = [ADIFWrapRow rowWithViews:@[ _outlinesLocation, _outlinesDownload ]];
     _outlinesStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
@@ -78,10 +98,10 @@ using namespace settingsinternal;
     _outlinesOn.accessibilityLabel = T(@"Show park outlines on the Map");
     _outlinesOn.state = parkoutlines::shown() ? NSControlStateValueOn : NSControlStateValueOff;
     [self fillOutlines];
-    _outlinesGroup = sectionGroup(N(@"Park Outlines"), @"mappin.and.ellipse",
+    _outlinesGroup = sectionGroup(groupTitle(@"settings.outlines"), @"mappin.and.ellipse",
                                   @[ outlinesHelp, outlinesRow, _outlinesStatus, _outlinesCards, _outlinesSummary ],
                                   @"settings.outlines", YES, _outlinesOn);
-    return sectionGroup(N(@"POTA Parks"), @"leaf", @[ help, _potaUpdate, _potaStatus ], @"settings.pota", YES, nil);
+    return sectionGroup(groupTitle(@"settings.pota"), @"leaf", @[ help, _potaUpdate, _potaStatus ], @"settings.pota", YES, nil);
 }
 
 // The locations to choose from (the park list's), the one to offer (the last chosen, else your
@@ -250,6 +270,10 @@ using namespace settingsinternal;
     BOOL potaDownloaded = ADIFPotaParks().size() > 0;
     reference(@"settings.pota", _potaBusy, potaDownloaded);
     _potaUpdate.title = T(potaDownloaded ? @"Update" : @"Download");
+}
+
++ (settingssearch::Entries)searchEntries {
+    return entries();
 }
 
 @end

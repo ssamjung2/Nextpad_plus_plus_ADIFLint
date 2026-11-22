@@ -304,7 +304,7 @@ To be filled in by Phase 0 and updated after Phases 1 and 2.
 |---|---|---|
 | Phase 2's split of `SettingsPanel.mm` by page; the page table (part of R1) | Settings pages steps sp1 to sp3b | Done 2026-11-18 |
 | Phase 0's key inventory (section 3.1's kinds, where each key is edited, section 3's keys confirmed); the registry (4.1); `docs/SETTINGS_KEYS.md` | H11, first half (h11a) | Done 2026-11-21 (base40): 305 declarations in `src/core/adif_settings.h`; `docs/SETTINGS_KEYS.md` |
-| Search from the declarations, its results list, dynamic names (R14 to R17); a panel and Settings in step (3.1); each setting's page declared for R21 and R22; `SETTINGS_KEYS.md` kept equal to the code | H11, second half (h11b) | Running from base40 |
+| Search from the declarations, its results list, dynamic names (R14 to R17); a panel and Settings in step (3.1); each setting's page declared for R21 and R22; `SETTINGS_KEYS.md` kept equal to the code | H11, second half (h11b) | Done 2026-11-22 (base42): search from each page class's table with no page built, its results list in the sidebar's place; one `ADIFSettingChangedNotification`; each setting's page and Resets in its declaration; `SETTINGS_KEYS.md` checked by `adif_tests` |
 | Phase 0's timings; Phase 1 (R9 to R13); lazy pages (R4 to R8); deep links from the registry (R1, R18, R19's lookup) | H12 (with G20) | After H8m |
 | Phase 3 (the layout), Phase 4 (download cards), section 5's conventions, R20's gear buttons, Phase 6 step 1 | J | After H |
 | Phase 5, R21's buttons, R22, Phase 6 step 2 | After the spike | — |

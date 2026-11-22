@@ -15,6 +15,41 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// Keep them's choices, in days (0: for ever), and each one's title.
+const int kKeepDays[] = {1, 7, 30, 90, 365, 0};
+NSString *keepTitle(int d) { return d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : @(d)}); }
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.database", nil, N(@"Local Logbooks")},
+        {@"settings.database", @"settings.database.add", N(@"Add...")},
+        {@"settings.database.data", nil, N(@"Spots and Backups")},
+        {@"settings.database.data", @"settings.db.chevron.db.spots", N(@"Recorded Spots"), nil, &settings::dbRecordSpots.spec},
+        {@"settings.database.data", @"settings.db.spots.keep", N(@"Keep them"), nil, &settings::dbKeepSpotDays.spec, true, nil,
+         ^NSString * {
+             for (int d : kKeepDays)
+                 if (d == localdb::keepDays()) return keepTitle(d);
+             return keepTitle(30);
+         },
+         true},
+        {@"settings.database.data", @"settings.db.spots.clear", N(@"Clear Recorded Spots")},
+        {@"settings.database.data", @"settings.db.chevron.db.backup", N(@"Backup & Restore"), nil, &settings::dbAutoBackup.spec},
+        {@"settings.database.data", @"settings.db.backup.now", N(@"Back Up Now...")},
+        {@"settings.database.data", @"settings.db.backup.restore", N(@"Restore...")},
+        {@"settings.database.data", @"settings.db.backup.show", N(@"Show in Finder")},
+        {@"settings.database.data", @"settings.db.backup.check", N(@"Check and Compact")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFDatabasePage {
     NSStackView *_dbBooks, *_dbCards;                          // Database: the logbooks' cards; Recorded Spots and Backup & Restore
     NSMutableDictionary<NSString *, ADIFSourceCard *> *_dbBookCards;
@@ -46,47 +81,48 @@ using namespace settingsinternal;
     _dbBookCards = [NSMutableDictionary dictionary];
     _dbBookNames = [NSMutableDictionary dictionary];
     _dbBooks = cardList(@"settings.db.books");
-    _dbAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(dbAddLogbook:)];
+    _dbAdd = [NSButton buttonWithTitle:label(@"settings.database", @"settings.database.add") target:self action:@selector(dbAddLogbook:)];
     _dbAdd.identifier = @"settings.database.add";
     _dbProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _dbProblem.identifier = @"settings.database.problem";
-    NSStackView *books = sectionGroup(N(@"Local Logbooks"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
+    NSStackView *books = sectionGroup(groupTitle(@"settings.database"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
 
     // Recorded Spots: on or off, how long they are kept, how many there are.
     _dbSpotsSwitch = [self toggleWithAction:@selector(dbSpotsToggled:)];
     _dbSpotsSwitch.identifier = @"settings.db.spots.switch";
     _dbKeep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _dbKeep.identifier = @"settings.db.spots.keep";
-    for (NSNumber *days in @[ @1, @7, @30, @90, @365, @0 ]) {
-        int d = days.intValue;
-        [_dbKeep addItemWithTitle:d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : days})];
-        _dbKeep.lastItem.representedObject = days;
+    for (int d : kKeepDays) {
+        [_dbKeep addItemWithTitle:keepTitle(d)];
+        _dbKeep.lastItem.representedObject = @(d);
     }
     _dbKeep.target = self;
     _dbKeep.action = @selector(dbKeepChosen:);
-    NSButton *clear = [NSButton buttonWithTitle:T(@"Clear Recorded Spots") target:self action:@selector(dbClearSpots:)];
+    NSButton *clear = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.spots.clear") target:self action:@selector(dbClearSpots:)];
     clear.identifier = @"settings.db.spots.clear";
-    _dbSpotsCard = [[ADIFSourceCard alloc] initWithKey:@"db.spots" title:T(@"Recorded Spots") subtitle:@"" symbol:@"dot.radiowaves.left.and.right"
+    _dbSpotsCard = [[ADIFSourceCard alloc] initWithKey:@"db.spots" title:label(@"settings.database.data", @"settings.db.chevron.db.spots") subtitle:@""
+        symbol:@"dot.radiowaves.left.and.right"
         toggle:_dbSpotsSwitch pills:@[]
         about:T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's decodes), kept for your "
                 @"own analysis while this is on.")
         details:T(@"Recorded while the Map shows spots, at most every 10 seconds, each spot once; the ones older than the time chosen go each hour.")
-        body:@[ field(colon(T(@"Keep them")), _dbKeep), clear ]];
+        body:@[ field(label(@"settings.database.data", @"settings.db.spots.keep"), _dbKeep), clear ]];
 
     // Backup & Restore.
     _dbAutoBackup = [self toggleWithAction:@selector(dbAutoBackupToggled:)];
     _dbAutoBackup.identifier = @"settings.db.backup.switch";
-    NSButton *backup = [NSButton buttonWithTitle:T(@"Back Up Now...") target:self action:@selector(dbBackUp:)];
+    NSButton *backup = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.now") target:self action:@selector(dbBackUp:)];
     backup.identifier = @"settings.db.backup.now";
-    NSButton *restore = [NSButton buttonWithTitle:T(@"Restore...") target:self action:@selector(dbRestore:)];
+    NSButton *restore = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.restore") target:self action:@selector(dbRestore:)];
     restore.identifier = @"settings.db.backup.restore";
-    NSButton *show = [NSButton buttonWithTitle:T(@"Show in Finder") target:self action:@selector(dbShowInFinder:)];
+    NSButton *show = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.show") target:self action:@selector(dbShowInFinder:)];
     show.identifier = @"settings.db.backup.show";
-    NSButton *check = [NSButton buttonWithTitle:T(@"Check and Compact") target:self action:@selector(dbCheck:)];
+    NSButton *check = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.check") target:self action:@selector(dbCheck:)];
     check.identifier = @"settings.db.backup.check";
     NSStackView *buttons = [NSStackView stackViewWithViews:@[ backup, restore, show, check ]];
     buttons.spacing = 8;
-    _dbBackupCard = [[ADIFSourceCard alloc] initWithKey:@"db.backup" title:T(@"Backup & Restore") subtitle:@"" symbol:@"externaldrive"
+    _dbBackupCard = [[ADIFSourceCard alloc] initWithKey:@"db.backup" title:label(@"settings.database.data", @"settings.db.chevron.db.backup")
+        subtitle:@"" symbol:@"externaldrive"
         toggle:_dbAutoBackup pills:@[]
         about:T(@"A backup is a copy of the whole database. Its switch backs it up each day by itself, keeping the newest seven in the Backups "
                 @"folder beside it.")
@@ -100,7 +136,7 @@ using namespace settingsinternal;
         [_dbCards addArrangedSubview:c];
         [c.widthAnchor constraintEqualToAnchor:_dbCards.widthAnchor].active = YES;
     }
-    _dbDataGroup = sectionGroup(N(@"Spots and Backups"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
+    _dbDataGroup = sectionGroup(groupTitle(@"settings.database.data"), @"externaldrive", @[ _dbFile, _dbCards ], @"settings.database.data", NO, nil);
     if (!_dbObserver) {
         __weak ADIFDatabasePage *weakSelf = self;
         _dbObserver = ui::observe(ADIFDatabaseChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDatabase]; });
@@ -377,6 +413,20 @@ static long long dbBookOf(NSView *v) {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
     NSUInteger books = _dbBookCards.count;
     say(@"settings.database", books ? TP(@"{n} logbook", @"{n} logbooks", (long long)books) : T(@"none yet"));
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The table, with each local logbook's card (its name, from the database) after Local Logbooks' Add.
+    settingssearch::Entries out = entries();
+    std::vector<adif::db::Logbook> books;
+    localdb::with([&](adif::db::Database &d) {
+        if (d.isOpen()) books = d.logbooks();
+    });
+    size_t at = 2;
+    for (const adif::db::Logbook &b : books)
+        out.insert(out.begin() + (long)at++, {@"settings.database", [NSString stringWithFormat:@"settings.db.chevron.db.book.%lld", b.id],
+                                              ADIFString(b.name), nil, nullptr, false});
+    return out;
 }
 
 @end

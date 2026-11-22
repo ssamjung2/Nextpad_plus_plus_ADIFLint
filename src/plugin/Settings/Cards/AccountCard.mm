@@ -10,6 +10,43 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What an account's card shows in its body, in its order, beyond the service's own labels (its catalog's): search finds them, and
+// the card labels its rows and buttons from here.
+const settingssearch::Entries &cardTable() {
+    static const settingssearch::Entries table = {
+        {@"account", @"account.capability.none", N(@"Sign-in only in this version of ADIF Lint")},
+        {@"account", @"account.log", N(@"Log callsign"), nil, nullptr, true, nil, nil, true},
+        {@"account", @"account.user", N(@"Username"), nil, nullptr, true, nil, nil, true},
+        {@"account", @"account.save", N(@"Save")},
+        {@"account", @"account.test", N(@"Test Sign-In")},
+        {@"account", @"account.remove", N(@"Remove")},
+    };
+    return table;
+}
+NSString *cardLabel(NSString *control) { return settingssearch::label(cardTable(), @"account", control); }
+
+}  // namespace
+
+namespace settingsinternal {
+
+settingssearch::Entries accountCardEntries(const Integration &in, NSString *card, NSString *title) {
+    auto at = [&](NSString *control) { return [NSString stringWithFormat:@"%@/%@", card, control]; };
+    const settingssearch::Entries &table = cardTable();
+    settingssearch::Entries out = {{@"settings.accounts", card, title, nil, nullptr, false}};
+    if (!integrations::capabilities(in)) out.push_back({@"settings.accounts", at(@"account.capability.none"), table[0].title});
+    out.push_back({@"settings.accounts", at(@"account.log"), table[1].title, nil, nullptr, true, nil, nil, true});
+    NSString *user = in.userLabel.empty() ? table[2].title : ADIFString(in.userLabel), *secret = ADIFString(in.secretLabel);
+    out.push_back({@"settings.accounts", at(@"account.user"), user, nil, nullptr, true,
+                   in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : user, nil, true});
+    out.push_back({@"settings.accounts", at(@"account.secret"), secret, nil, nullptr, true, nil, nil, true});
+    for (size_t i = 3; i < table.size(); ++i) out.push_back({@"settings.accounts", at(table[i].control), table[i].title});
+    return out;
+}
+
+}  // namespace settingsinternal
+
 namespace settingsinternal {
 
 // A section's name inside a card: Station, Station Facts, LoTW Uploads...
@@ -121,7 +158,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
         if (caps & c) [_capabilities addObject:capabilityPill(in, c)];
     NSArray<NSView *> *rowViews = _capabilities;
     if (!_capabilities.count) {  // a service whose functions this version doesn't have yet: its sign-in, and that said
-        NSTextField *none = [NSTextField labelWithString:T(@"Sign-in only in this version of ADIF Lint")];
+        NSTextField *none = [NSTextField labelWithString:cardLabel(@"account.capability.none")];
         none.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         none.textColor = theme::faint();
         none.identifier = @"account.capability.none";
@@ -192,10 +229,10 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _logField = [NSTextField textFieldWithString:@""];
     _logField.delegate = self;
     _logField.identifier = @"account.log";
-    _logRow = field(colon(T(@"Log callsign")), _logField);
+    _logRow = field(cardLabel(@"account.log"), _logField);
     _logRow.identifier = @"account.logrow";
 
-    NSString *userLabel = in.userLabel.empty() ? T(@"Username") : T(ADIFString(in.userLabel));
+    NSString *userLabel = in.userLabel.empty() ? T(settingssearch::title(cardTable(), @"account", @"account.user")) : T(ADIFString(in.userLabel));
     NSString *secretLabel = T(ADIFString(in.secretLabel));
     _userField = [NSTextField textFieldWithString:@""];
     _userField.placeholderString = in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : userLabel;
@@ -214,11 +251,14 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _failure = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _failure.identifier = @"account.failure";
 
-    _save = [NSButton buttonWithTitle:self.isNew ? T(@"Add Account") : T(@"Save") target:self action:@selector(saveTapped:)];
+    _save = [NSButton buttonWithTitle:self.isNew ? T(@"Add Account") : cardLabel(@"account.save") target:self action:@selector(saveTapped:)];
+    _save.identifier = @"account.save";
     if (self.inSheet) _save.keyEquivalent = @"\r";
-    _test = [NSButton buttonWithTitle:T(@"Test Sign-In") target:self action:@selector(testTapped:)];
+    _test = [NSButton buttonWithTitle:cardLabel(@"account.test") target:self action:@selector(testTapped:)];
+    _test.identifier = @"account.test";
     _cancel = [NSButton buttonWithTitle:T(@"Back") target:self action:@selector(cancelTapped:)];
-    _remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(removeTapped:)];
+    _remove = [NSButton buttonWithTitle:cardLabel(@"account.remove") target:self action:@selector(removeTapped:)];
+    _remove.identifier = @"account.remove";
     // Save and Test Sign-In lead the card's lower edge, Remove is at its lower right; setting one up, Test Sign-In leads and
     // Back and Add Account are at the lower right, as a sheet's buttons are.
     NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];

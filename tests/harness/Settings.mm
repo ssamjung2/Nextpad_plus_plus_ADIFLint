@@ -109,12 +109,15 @@ void search() {
               [other componentsJoinedByString:@", "].UTF8String);
     }
     {  // The switch rows (toggleRow: a setting's name, then its switch), Editor's seven and Map Display's 14: each switch named by
-       // its row's name for VoiceOver, and the name read by search however it wraps (the search's own matcher, asked of the row);
-       // then two found by searching, each shown in view on its page; and an explanation (it wraps) still not found by its words.
-        id finder = search.target;  // Settings' search: its matcher, matchingSettingInView:query:
-        auto matcher = [&](NSView *in, NSString *query) -> NSView * {
-            SEL matching = NSSelectorFromString(@"matchingSettingInView:query:");
-            return ((NSView * (*)(id, SEL, NSView *, NSString *)) objc_msgSend)(finder, matching, in, query);
+       // its row's name for VoiceOver, and the name read by search however it wraps (the search's own results: one is the row's
+       // switch); then two found by searching, each shown in view on its page; and an explanation (it wraps) still not found by its
+       // words.
+        id finder = search.target;  // Settings' search: its results, settingsResultsFor: (each its page, control, title and place)
+        auto finds = [&](NSString *query, NSView *control) {
+            SEL results = NSSelectorFromString(@"settingsResultsFor:");
+            for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, query))
+                if (control.identifier.length && [r[1] isEqualToString:control.identifier]) return true;
+            return false;
         };
         struct Row {
             NSStackView *row;
@@ -140,7 +143,7 @@ void search() {
                 NSString *name = r.name.stringValue;
                 if (![r.toggle.accessibilityLabel isEqualToString:name])
                     unnamed += std::string(" ") + name.UTF8String + " (" + (r.toggle.accessibilityLabel.UTF8String ?: "none") + ");";
-                if (matcher(r.row, name) != r.name) unread += std::string(" ") + name.UTF8String + ";";
+                if (!finds(name, r.toggle)) unread += std::string(" ") + name.UTF8String + ";";
                 wraps += r.name.lineBreakMode == NSLineBreakByWordWrapping;
             }
         CHECK(editorRows.size() == 7 && displayRows.size() == 14 && unnamed.empty(),
@@ -835,6 +838,211 @@ void lotwUsers() {
     lotwItem = [headings indexOfItemWithTitle:@"LoTW (last upload)"];
     if (lotwItem >= 0) [headings performActionForItemAtIndex:lotwItem];  // off again
     [findButton(panelView(ltw), @"Close") performClick:nil];  // its frame closed
+}
+
+#pragma mark - What follows from the declarations
+
+// The settings registry's one notification as the plugin posts it (ADIFSettingChanged): each post's keys, and what made it.
+namespace {
+struct Posts {
+    std::vector<std::vector<std::string>> keys;
+    std::vector<unsigned> madeBy;
+    std::vector<bool> darkAtPost;  // Settings' window drawn dark (Night Mode's tint done) when it was posted
+    id token = nil;
+    void start() {
+        stop();
+        token = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFSettingChanged" object:nil queue:nil usingBlock:^(NSNotification *note) {
+            std::vector<std::string> k;
+            for (NSString *s in note.userInfo[@"keys"]) k.push_back(s.UTF8String);
+            keys.push_back(k);
+            madeBy.push_back([note.userInfo[@"madeBy"] unsignedIntValue]);
+            NSWindow *w = settingsWindow();
+            darkAtPost.push_back(w && [w.appearance.name isEqualToString:NSAppearanceNameDarkAqua]);
+        }];
+    }
+    void stop() {
+        if (token) [NSNotificationCenter.defaultCenter removeObserver:token];
+        token = nil;
+        keys.clear(), madeBy.clear(), darkAtPost.clear();
+    }
+    bool once(const char *key) const { return keys.size() == 1 && keys[0].size() == 1 && keys[0][0] == key; }
+};
+}  // namespace
+
+// A setting changed: one post naming it (none when it was written as it was), its observers each called (the menu's tick, Settings'
+// switch, Map Display's page); a Reset's changes in one post, its own; a panel and Settings in step, both open. Each put back.
+void changes() {
+    welcomeMade();
+    NSWindow *setW = settingsWindow();
+    Posts posts;
+    FuncItem *offItem = byName["Offline Mode"], *nightItem = byName["Night Mode"];
+    auto ticked = [&](FuncItem *f) { return H.checks[(uintptr_t)f->_cmdID] == 1; };
+    // Offline Mode from the menu: one post, the menu ticked, Settings' switch on; again from the switch, with its own value: none.
+    posts.start();
+    runItem("Offline Mode");
+    NSSwitch *offSwitch = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.offline.switch");
+    bool offOnce = posts.once("offline") && ticked(offItem) && offSwitch.state == NSControlStateValueOn;
+    posts.start();
+    [offSwitch sendAction:offSwitch.action to:offSwitch.target];  // on, as it is: written as it was
+    bool offSame = posts.keys.empty();
+    posts.start();
+    runItem("Offline Mode");
+    bool offBack = posts.once("offline") && !ticked(offItem) && offSwitch.state == NSControlStateValueOff;
+    CHECK(offOnce && offSame && offBack, "a setting changed: Offline Mode from the menu posts ADIFSettingChanged once, naming offline; the menu's "
+          "tick and Settings' switch follow (%d); the switch sent as it is posts nothing (%d); and back (%d)", offOnce, offSame, offBack);
+    // Night Mode from the menu: one post, once every window is tinted; Preferences' switch and the menu's tick follow.
+    posts.start();
+    runItem("Night Mode");
+    NSSwitch *nightSwitch = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.night.switch");
+    bool nightOnce = posts.once("nightMode") && posts.darkAtPost.size() == 1 && posts.darkAtPost[0] && ticked(nightItem) &&
+                     nightSwitch.state == NSControlStateValueOn;
+    posts.start();
+    runItem("Night Mode");
+    bool nightBack = posts.once("nightMode") && !ticked(nightItem) && nightSwitch.state == NSControlStateValueOff;
+    CHECK(nightOnce && nightBack, "a setting changed: Night Mode posts once, after the windows are tinted, and the menu's tick and Preferences' "
+          "switch follow (%d, back %d)", nightOnce, nightBack);
+    // Map Display's Reset: one post, made by its Reset, naming what it put back.
+    NSView *page = mapDisplayPage();
+    NSSwitch *hatch = (NSSwitch *)viewWithIdentifier(page, @"settings.mapdisplay.hatch");
+    std::string hatchWas = iniValue("mapHatch");
+    hatch.state = NSControlStateValueOn;
+    [hatch sendAction:hatch.action to:hatch.target];
+    posts.start();
+    [(NSButton *)viewWithIdentifier(page, @"settings.mapdisplay.reset") performClick:nil];
+    bool resetOnce = posts.keys.size() == 1 && posts.madeBy[0] == (1u << 8) && std::count(posts.keys[0].begin(), posts.keys[0].end(), "mapHatch") == 1;
+    bool hatchOff = hatch.state == NSControlStateValueOff && iniValue("mapHatch").empty();
+    CHECK(resetOnce && hatchOff, "Map Display's Reset: one post, made by its Reset, naming what it put back (%zu posts, %zu keys); Hatch off "
+          "and kept as at first ('%s', was '%s')", posts.keys.size(), posts.keys.empty() ? (size_t)0 : posts.keys[0].size(),
+          iniValue("mapHatch").c_str(), hatchWas.c_str());
+    closeMapDisplay();
+    // A panel and Settings in step: Sync Activity's Start when Nextpad++ starts and Settings → Sync's, both open, each showing the
+    // other's change at once.
+    run("Sync Activity...");
+    NSWindow *activity = windowTitled(@"Sync Activity");
+    NSButton *box = nil;
+    for (NSButton *b in [&] {
+             NSMutableArray *all = [NSMutableArray array];
+             collect(panelView(activity), NSButton.class, all);
+             return all;
+         }())
+        if ([b.title isEqualToString:@"Start when Nextpad++ starts"]) box = b;
+    showSettingsPage(@"sync");
+    NSButton *syncAuto = (NSButton *)viewWithIdentifier(setW.contentView, @"settings.sync.autostart");
+    bool autoWas = syncAuto.state == NSControlStateValueOn;
+    [box performClick:nil];
+    bool pageFollows = (syncAuto.state == NSControlStateValueOn) == !autoWas;
+    [syncAuto performClick:nil];
+    bool boxFollows = (box.state == NSControlStateValueOn) == autoWas;
+    CHECK(box && syncAuto && pageFollows && boxFollows, "a panel and Settings in step: Sync Activity's Start when Nextpad++ starts shows on "
+          "Settings → Sync at once (%d), and Settings' on Sync Activity (%d)", pageFollows, boxFollows);
+    posts.stop();
+    doneWithSettings();
+}
+
+// The search's results: typed, a list in the sidebar's place, each row a setting's title with its page and group under it (VoiceOver
+// reads both); Down from the field into the list; Return there chooses: the page shown, the control in view with the keyboard on it,
+// the sidebar back. An empty query brings the sidebar back; no match, "No matching settings.".
+void results() {
+    welcomeMade();
+    run("Settings...");
+    NSWindow *setW = settingsWindow();
+    NSSearchField *search = (NSSearchField *)viewWithIdentifier(setW.contentView.superview, @"settings.search");
+    id window = search.target;
+    NSView *list = viewWithIdentifier(setW.contentView, @"settings.search.list");
+    NSTableView *table = (NSTableView *)viewWithIdentifier(setW.contentView, @"settings.search.results");
+    NSView *sidebar = viewWithIdentifier(setW.contentView, @"settings.sidebar");
+    NSTextField *feedback = (NSTextField *)viewWithIdentifier(setW.contentView, @"settings.search.feedback");
+    auto type = [&](NSString *text) {
+        [setW makeFirstResponder:search];
+        search.stringValue = text;
+        [window controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:search]];
+        [setW.contentView layoutSubtreeIfNeeded];
+    };
+    type(@"grey line");
+    NSTableCellView *first = table.numberOfRows ? [table viewAtColumn:0 row:0 makeIfNecessary:YES] : nil;
+    NSMutableArray *labels = [NSMutableArray array];
+    collect(first, NSTextField.class, labels);
+    NSString *title = labels.count > 0 ? ((NSTextField *)labels[0]).stringValue : @"", *place = labels.count > 1 ? ((NSTextField *)labels[1]).stringValue : @"";
+    bool listed = !list.hidden && sidebar.hidden && table.numberOfRows >= 1 && [title isEqualToString:@"Grey line"] &&
+                  [place isEqualToString:@"Map Display › Sun"] && [first.accessibilityLabel isEqualToString:@"Grey line, Map Display › Sun"] &&
+                  [table.accessibilityLabel isEqualToString:@"Search results"] && NSHeight(list.frame) > 100;
+    // Down from the field: the list, its first row chosen.
+    NSTextView *editor = (NSTextView *)[setW fieldEditor:YES forObject:search];
+    BOOL down = [window control:search textView:editor doCommandBySelector:@selector(moveDown:)];
+    bool intoList = down && setW.firstResponder == table && table.selectedRow == 0;
+    // Return there: Map Display, its Grey line switch in view with the keyboard on it, the sidebar back.
+    NSEvent *ret = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:setW.windowNumber
+                                     context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+    [table keyDown:ret];
+    [setW.contentView layoutSubtreeIfNeeded];
+    NSView *grey = viewWithIdentifier(setW.contentView, @"settings.mapdisplay.greyLine");
+    NSClipView *clip = grey.enclosingScrollView.contentView;
+    bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden && !sidebar.hidden && clip &&
+                  NSContainsRect([clip convertRect:clip.bounds toView:nil], [grey convertRect:grey.bounds toView:nil]);
+    // Up from the first row goes back to the field; nothing, the sidebar; no match, the sidebar and "No matching settings.".
+    type(@"grey");
+    [window control:search textView:editor doCommandBySelector:@selector(moveDown:)];
+    NSEvent *up = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:setW.windowNumber
+                                    context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:126];
+    [table keyDown:up];
+    bool backUp = setW.firstResponder == editor || setW.firstResponder == search;
+    type(@"");
+    bool emptyBack = list.hidden && !sidebar.hidden && feedback.hidden;
+    type(@"zzqqxx");
+    bool none = list.hidden && !sidebar.hidden && !feedback.hidden && [feedback.stringValue isEqualToString:@"No matching settings."];
+    type(@"");
+    // Each page's search table and the page agree: every entry names a view the page has, and shows its title (or its placeholder)
+    // there, as a label, a heading, a button's title or a field's placeholder.
+    std::string strays;
+    size_t entries = 0;
+    NSArray<NSArray<NSString *> *> *tables = ((NSArray * (*)(id, SEL)) objc_msgSend)(window, NSSelectorFromString(@"settingsSearchTables"));
+    for (NSArray<NSString *> *e : tables) {
+        ++entries;
+        NSView *page = viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:e[0]]);
+        NSArray<NSString *> *parts = [e[1] componentsSeparatedByString:@"/"];
+        // POTA Parks: the one card POTA and Data share, on whichever of the two was shown last (selectCategory:).
+        if (([parts[0] isEqualToString:@"settings.pota"] || [parts[0] hasPrefix:@"settings.pota."]) && !viewWithIdentifier(page, @"settings.pota"))
+            page = viewWithIdentifier(setW.contentView, @"settings.page.data");
+        NSView *v = viewWithIdentifier(page, parts[0]);
+        if (v && parts.count > 1) v = viewWithIdentifier(v, parts[1]);
+        NSMutableSet<NSString *> *shown = [NSMutableSet set];
+        NSMutableArray *views = [NSMutableArray array];
+        collect(page, NSView.class, views);
+        for (NSView *x in views) {
+            if ([x isKindOfClass:NSTextField.class]) {
+                if (((NSTextField *)x).stringValue.length) [shown addObject:((NSTextField *)x).stringValue];
+                if (((NSTextField *)x).placeholderString.length) [shown addObject:((NSTextField *)x).placeholderString];
+            } else if ([x isKindOfClass:NSButton.class] && ((NSButton *)x).title.length) {
+                [shown addObject:((NSButton *)x).title];
+            }
+        }
+        // its title, its placeholder, or a title it has in another state (Download, or Update once downloaded: its keywords)
+        bool titled = [shown containsObject:e[2]] || (e[3].length && [shown containsObject:e[3]]) || (e[4].length && [shown containsObject:e[4]]) ||
+                      !e[2].length;
+        if (!v || !titled) strays += std::string(" ") + e[0].UTF8String + ":" + e[1].UTF8String + " '" + e[2].UTF8String + "'" + (v ? "" : " (no view)") + ";";
+    }
+    CHECK(entries > 100 && strays.empty(), "Search's tables and the pages agree: each of %zu entries names a view its page has and shows its "
+          "title there (not:%s)", entries, strays.empty() ? " none" : strays.c_str());
+    // Each entry found by what it shows, in the language shown: its title, its placeholder, its keywords each list it.
+    std::string unfound;
+    const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
+    const char *what[] = {"title", "placeholder", "keywords"};
+    for (NSArray<NSString *> *e : tables)
+        for (NSUInteger i = 2; i <= 4; ++i) {
+            if (!e[i].length) continue;
+            bool found = false;
+            for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), e[i]))
+                found = found || ([r[0] isEqualToString:e[0]] && [r[1] isEqualToString:e[1]]);
+            if (!found) unfound += std::string(" ") + e[0].UTF8String + ":" + e[1].UTF8String + " '" + e[i].UTF8String + "' (" + what[i - 2] + ");";
+        }
+    CHECK(unfound.empty(), "Search finds each entry by its title, its placeholder and its keywords, in the language shown (%s) (not:%s)", language,
+          unfound.empty() ? " none" : unfound.c_str());
+    CHECK(listed && intoList && chosen && backUp && emptyBack && none,
+          "Search's results: typed, a list in the sidebar's place, its rows a title with its page and group (%d: '%s', '%s'); Down into it "
+          "(%d); Return chooses: Map Display, Grey line in view with the keyboard on it, the sidebar back (%d); Up back to the field (%d); "
+          "empty, the sidebar (%d); no match, the sidebar and No matching settings. (%d)",
+          listed, title.UTF8String, place.UTF8String, intoList, chosen, backUp, emptyBack, none);
+    doneWithSettings();
 }
 
 }  // namespace settings

@@ -22,6 +22,24 @@
 
 using namespace settingsinternal;
 
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.applications", nil, N(@"Configured Applications")},
+        {@"settings.applications", @"settings.applications.add", N(@"Add...")},
+        {@"settings.applications", @"settings.applications.remote", N(@"Accept from other computers"), nil, &settings::monitorRemote.spec},
+        {@"settings.applications", @"settings.applications.follow", N(@"New QSO follows the radio"), nil, &settings::radioFollow.spec},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 @implementation ADIFApplicationsPage {
     NSStackView *_appsView;                                                   // Applications: its group
     ADIFCardColumn *_appsCards;                                               // its cards
@@ -56,14 +74,16 @@ using namespace settingsinternal;
     _appsCards = reorderableList(@"settings.applications.cards");
     __weak ADIFApplicationsPage *panel = self;
     _appsCards.onDropped = ^(ADIFCard *) { [panel appCardsReordered]; };  // the order is kept when dropped, not while dragging
-    _appsAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(showAddApplication:)];
+    _appsAdd = [NSButton buttonWithTitle:label(@"settings.applications", @"settings.applications.add") target:self action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
     // Plain checkboxes, side by side: a wrapping one needs a width a row doesn't give it (its height follows its width).
-    _appsRemote = [NSButton checkboxWithTitle:T(@"Accept from other computers") target:self action:@selector(appsOptionChanged:)];
+    _appsRemote = [NSButton checkboxWithTitle:label(@"settings.applications", @"settings.applications.remote") target:self
+                                       action:@selector(appsOptionChanged:)];
     _appsRemote.identifier = @"settings.applications.remote";
     _appsRemote.toolTip = T(@"Listen on every network address, not only this Mac's: for a program on another computer. Anyone on the network "
                             @"could then send QSOs to the log.");
-    _appsFollow = [NSButton checkboxWithTitle:T(@"New QSO follows the radio") target:self action:@selector(appsOptionChanged:)];
+    _appsFollow = [NSButton checkboxWithTitle:label(@"settings.applications", @"settings.applications.follow") target:self
+                                       action:@selector(appsOptionChanged:)];
     _appsFollow.identifier = @"settings.applications.follow";
     _appsFollow.toolTip = T(@"When the radio's frequency or mode changes, New QSO's FREQ, BAND, MODE and SUBMODE take the new ones. The radio is "
                             @"rigctld's when it is on, else N1MM Logger+'s or MacLoggerDX's with New QSO follows its radio ticked.");
@@ -74,7 +94,7 @@ using namespace settingsinternal;
         _appsObserver = ui::observe(ADIFApplicationsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
         _appsRadioObserver = ui::observe(ADIFRadioChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
     }
-    _appsView = sectionGroup(N(@"Configured Applications"), @"macwindow.on.rectangle", @[ help, options, _appsCards ], @"settings.applications", NO,
+    _appsView = sectionGroup(groupTitle(@"settings.applications"), @"macwindow.on.rectangle", @[ help, options, _appsCards ], @"settings.applications", NO,
                              _appsAdd);
     [self fillApps];
     return _appsView;
@@ -506,6 +526,20 @@ static std::string chooseWatchedFile() {
     size_t appsOn = (size_t)std::count_if(apps.begin(), apps.end(), [](const adif::apps::Instance &i) { return i.on; });
     say(@"settings.applications", apps.empty() ? T(@"none added") : TP(@"{n} application", @"{n} applications", (long long)apps.size()));
     [self markGroup:@"settings.applications" positive:appsOn > 0];
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The table, then each application set up, in its order, by its card's name (the program's, numbered when there are two).
+    settingssearch::Entries out = entries();
+    std::map<std::string, int> seen;
+    for (const adif::apps::Instance &i : applications::instances()) {
+        const adif::apps::App *a = adif::apps::find(i.app);
+        if (!a) continue;
+        int nth = ++seen[i.app];
+        out.push_back({@"settings.applications", [@"settings.apps.chevron.app." stringByAppendingString:ADIFString(i.id)],
+                       nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name), nil, nullptr, false});
+    }
+    return out;
 }
 
 @end

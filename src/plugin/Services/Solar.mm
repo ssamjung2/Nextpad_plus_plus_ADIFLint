@@ -5,6 +5,7 @@
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
 #import "Foundation/Timers.h"
+#import "Foundation/SettingChanged.h"
 
 #include <ctime>
 #include <vector>
@@ -64,7 +65,7 @@ void fetch() {
 
 void start() {
     if (!s.offlineObserver)
-        s.offlineObserver = ui::observeOnMain(ADIFOfflineChangedNotification, nil, nil, ^(NSNotification *) {
+        s.offlineObserver = settings::observeOnMain({&settings::offline.spec}, nil, ^(NSNotification *) {
             if (!ADIFOffline() && (s.indices || s.aurora)) fetch();
             changed();
         });

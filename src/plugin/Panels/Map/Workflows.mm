@@ -21,19 +21,18 @@ int quickView() {
     return settings::mapQuickView.get();
 }
 
-// What each workflow keeps for itself: its layers, contacts and lines, colours, list, Quick
-// View, and the sun's shading.
+// What each workflow keeps for itself: the declarations a workflow keeps (adif_settings.h, kKeptByWorkflow): its contacts and
+// lines, colours, list, Quick View, the sun's shading and the spots' program, then its layers' boxes, each in the order declared (the
+// layer table's). A saved view writes its values in this order, and mapUserViews' JSON shows it.
 std::vector<std::string> workflowKeys() {
-    std::vector<std::string> keys;
-    for (const settings::Key *k : std::initializer_list<const settings::Key *>{
-             &settings::mapContacts, &settings::mapPaths, &settings::mapMine, &settings::mapColorBy, &settings::mapListKind, &settings::mapQuickView,
-             &settings::mapGreyLine, &settings::mapDayNight, &settings::mapSpotsProgram, &settings::mapSpotsDxOnly})
-        keys.push_back(k->key());
-    for (const LayerUi &l : kLayerUi) {
-        if (l.showSetting) keys.push_back(l.showSetting->key());
-        keys.push_back(l.overlaySetting->key());
-        keys.push_back(l.labelsSetting->key());
-    }
+    auto box = [](const settings::Spec *s) {
+        for (const LayerUi &l : kLayerUi)
+            if ((l.showSetting && &l.showSetting->spec == s) || &l.overlaySetting->spec == s || &l.labelsSetting->spec == s) return true;
+        return false;
+    };
+    std::vector<std::string> keys, boxes;
+    for (const settings::Spec *s : settings::inGroup(settings::kKeptByWorkflow)) (box(s) ? boxes : keys).push_back(s->key);
+    keys.insert(keys.end(), boxes.begin(), boxes.end());
     return keys;
 }
 

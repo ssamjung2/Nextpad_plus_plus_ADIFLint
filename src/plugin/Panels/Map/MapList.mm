@@ -313,8 +313,7 @@ void fillColumnsMenu(NSMenu *menu, bool pullDown) {
     [menu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *reset = [menu addItemWithTitle:T(@"Reset Columns") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(reset, ^{
-        settings::mapListColumns.clear(std::to_string(kind));
-        settings::mapListSort.clear(std::to_string(kind));
+        settings::reset(settings::kResetByListColumns, std::to_string(kind));  // its columns and its sort (adif_settings.h)
         setListColumns(kind, true);
         fillViewList();
     });

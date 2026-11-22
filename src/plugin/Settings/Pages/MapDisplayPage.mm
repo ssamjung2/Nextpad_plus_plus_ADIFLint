@@ -5,6 +5,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/SettingChanged.h"
 #import "Foundation/Strings.h"
 #import "Services/MapDisplay.h"
 #import "Services/Opportunities.h"
@@ -42,147 +43,25 @@ struct DisplayChoice {
         : number(nullptr), flag(&f), ident(ident), titles(nil), title(title), tip(tip), whenEmpty(0) {}
 };
 
-}  // namespace
+// A row of the page: a group (its name, settings.mapdisplay.<name>, its title and symbol), a note over the switches after it, or a
+// choice.
+struct DisplayRow {
+    NSString *group, *title, *symbol;  // a group's; a note's text in title
+    bool note;
+    std::vector<DisplayChoice> choice;  // a choice's, one
+};
 
-@implementation ADIFMapDisplayPage {
-    // The page's controls, each with its choice, to show what is saved (after Reset, or a choice made in the Map's sidebar that is
-    // also here).
-    std::vector<std::pair<DisplayChoice, NSControl *>> _controls;
-    // Each group's identifier, with the popups whose choices its heading sums up.
-    std::vector<std::pair<NSString *, NSArray<NSPopUpButton *> *>> _groupPopups;
-    NSTextField *_nightNote;  // under the palette while Night Mode is on: why it can't be chosen
-    NSUInteger _filled;       // how many times the controls were filled again (choiceChanged: below)
-}
-
-- (NSArray<NSView *> *)sections {
-    // The Map's own changes (fillStyle's post: its sidebar, an operating style, the legend dragged), Night Mode and park outlines
-    // downloaded, shown at once, the Map open or not. Only shown: nothing here is written on a post.
-    __weak ADIFMapDisplayPage *weakSelf = self;
-    ui::observe(ADIFMapDisplayChangedNotification, nil, self, ^(NSNotification *note) {
-        ADIFMapDisplayPage *me = weakSelf;
-        if (me && note.object != me) [me fillDisplay];
-    });
-    ui::observe(ADIFNightModeChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
-    ui::observe(ADIFParkOutlinesChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
-    return [self displaySections];
-}
-
-// A control wrote its setting: the Map draws it, as the control did beside the Map, and fills the page again through its post
-// (fillStyle's). The Map not made yet, the page fills itself again (Sun at follows Day and night), once either way.
-- (void)choiceChanged:(Change)change {
-    NSUInteger before = _filled;
-    [NSNotificationCenter.defaultCenter postNotificationName:ADIFMapDisplayChangedNotification object:self userInfo:@{ADIFMapDisplayChangeKey : @(change)}];
-    if (_filled == before) [self fillDisplay];
-}
-
-// The control named settings.mapdisplay.<name>, or nil.
-- (NSControl *)controlNamed:(NSString *)name {
-    NSString *ident = [@"settings.mapdisplay." stringByAppendingString:name];
-    for (const auto &[c, control] : _controls)
-        if ([c.ident isEqualToString:ident]) return control;
-    return nil;
-}
-
-// The controls as saved, and which of them can be used now (the Map's fillStyle did it while the controls were beside the Map).
-- (void)fillDisplay {
-    ++_filled;
-    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedStyle).
-    struct {
-        bool paths, spots, dayNight, greyLine;
-    } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
-    [self fillChoices];
-    if (NSPopUpButton *p = (NSPopUpButton *)[self controlNamed:@"palette"]) [p selectItemAtIndex:settings::mapPalette.get()];
-    for (NSString *name in @[ @"line", @"width", @"strength" ])
-        if (NSControl *c = [self controlNamed:name]) c.enabled = s.paths;
-    if (NSControl *c = [self controlNamed:@"arcs"]) c.enabled = s.paths || s.spots;  // the spots' lines arch too
-    if (NSControl *c = [self controlNamed:@"rings"]) c.enabled = !opportunities::stationHome().empty();  // the Map's home
-    if (NSControl *c = [self controlNamed:@"sunTime"]) c.enabled = s.dayNight || s.greyLine;
-    if (NSControl *c = [self controlNamed:@"palette"]) c.enabled = !ADIFNightMode();  // Night Mode sets it
-    _nightNote.hidden = !ADIFNightMode();                                             // and says so
-    if (NSControl *c = [self controlNamed:@"parkOutlines"]) c.enabled = !parkoutlines::all().empty();
-    for (NSString *name in @[ @"spotters", @"spotLines", @"spotMode", @"spotFreq", @"spotAge", @"spotTime", @"spotSnr", @"spotFade", @"spotRate" ])
-        if (NSControl *c = [self controlNamed:name]) c.enabled = s.spots;
-    // A row's name is dimmed with its control, as a checkbox's title was.
-    for (const auto &[c, control] : _controls) {
-        NSStackView *row = [control.superview isKindOfClass:NSStackView.class] ? (NSStackView *)control.superview : nil;
-        if (NSTextField *name = [row.arrangedSubviews.firstObject isKindOfClass:NSTextField.class] ? row.arrangedSubviews.firstObject : nil)
-            name.textColor = control.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
-    }
-}
-
-// Each control as its setting is saved, and each group's heading its popups' choices.
-- (void)fillChoices {
-    for (const auto &[c, control] : _controls) {
-        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)];
-        else ((NSSwitch *)control).state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
-    }
-    for (const auto &[group, popups] : _groupPopups) {
-        NSMutableArray *chosen = [NSMutableArray array];
-        for (NSPopUpButton *p in popups) [chosen addObject:p.titleOfSelectedItem ?: @""];
-        [self say:[chosen componentsJoinedByString:@" · "] ofGroup:group];
-    }
-}
-
-// The page's sections: how the Map looks, in Settings' groups (each always open, its heading summing up its popups' choices), then
-// Reset to Defaults; each choice applies at once and is kept.
-- (NSArray<NSView *> *)displaySections {
-    _controls.clear();
-    _groupPopups.clear();
-    __weak ADIFMapDisplayPage *weakSelf = self;
-    struct Group {
-        NSString *ident, *title, *symbol;
-        NSMutableArray<NSView *> *views;
-        NSMutableArray<NSPopUpButton *> *popups;
-    };
-    std::vector<Group> groups;
-    auto group = [&](NSString *ident, NSString *title, NSString *symbol) {
-        groups.push_back({ident, title, symbol, [NSMutableArray array], [NSMutableArray array]});
-    };
-    auto note = [&](NSString *text) {  // a label over the switches after it
-        NSTextField *t = ADIFLabel(text);
-        t.font = theme::small();
-        t.textColor = theme::faint();
-        [groups.back().views addObject:t];
-    };
-    auto add = [&](const DisplayChoice &c) {
-        NSControl *control;
-        __weak ADIFMapDisplayPage *page = weakSelf;  // the blocks' own (the lambda has only a reference to weakSelf)
-        if (c.titles) {
-            NSPopUpButton *pop = ADIFPopup(c.titles);
-            const settings::Number *number = c.number;
-            ADIFOnAction(pop, ^{
-                number->set(pop.indexOfSelectedItem);
-                [page choiceChanged:kPopup];  // the Map: applyStyle(); fillStyle(); fillPrograms(); (program swatches follow the palette)
-            });
-            control = pop;
-            [groups.back().views addObject:field(T(c.title), pop)];  // its name beside it, as Settings sets a row
-            [groups.back().popups addObject:pop];
-        } else {
-            NSSwitch *toggle = [self toggleWithAction:nil];  // Settings' mini switch; its action is the block's
-            toggle.state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
-            const settings::Flag *flag = c.flag;
-            ADIFOnAction(toggle, ^{
-                flag->set(toggle.state == NSControlStateValueOn);
-                [page choiceChanged:kSwitch];  // the Map: applyStyle(); fillStyle();
-            });
-            control = toggle;
-            NSStackView *row = toggleRow(T(c.title), toggle);  // VoiceOver's name for the switch, as the checkbox's title was
-            // Pointed at, its name explains itself as the checkbox's title did.
-            ((NSTextField *)row.arrangedSubviews.firstObject).toolTip = T(c.tip);
-            [groups.back().views addObject:row];
-        }
-        control.identifier = c.ident;
-        control.toolTip = T(c.tip);
-        _controls.emplace_back(c, control);
-    };
+// The page's rows, in its order: what it builds and what search finds on it (searchEntries), each label written here once.
+// Made when asked: Spotters' choice when never made follows mapSpotters as it is then (the Map asks each time it draws).
+std::vector<DisplayRow> displayRows() {
+    std::vector<DisplayRow> rows;
+    auto group = [&](NSString *name, NSString *title, NSString *symbol) { rows.push_back({name, title, symbol, false, {}}); };
+    auto note = [&](NSString *text) { rows.push_back({nil, text, nil, true, {}}); };
+    auto add = [&](const DisplayChoice &c) { rows.push_back({nil, nil, nil, false, {c}}); };
     group(@"colours", N(@"Colours"), @"paintpalette");
     add({settings::mapPalette, @"settings.mapdisplay.palette", kPaletteTitles, N(@"Palette:"),
          N(@"Colour-blind safe: colours that stay apart for red-green and blue-yellow colour blindness. Light: for printing. Night (red): red on "
          @"black, to keep your night vision")});
-    // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
-    _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (Preferences).", NSFont.smallSystemFontSize, theme::faint());
-    _nightNote.identifier = @"settings.mapdisplay.nightNote";
-    [groups.back().views addObject:_nightNote];
     group(@"markers", N(@"Markers"), @"mappin.and.ellipse");
     add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
     add({settings::mapMarkerShape, @"settings.mapdisplay.shape", @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"),
@@ -256,19 +135,164 @@ struct DisplayChoice {
     add({settings::mapSpotlight, @"settings.mapdisplay.spotlight", N(@"Spotlight what's chosen"),
          N(@"With something clicked on the map, dim the rest of it: the chosen marker, square, area, outline or box stays clear")});
     add({settings::mapRings, @"settings.mapdisplay.rings", N(@"Distance rings from my grid"), nil});
-    NSButton *reset = [NSButton buttonWithTitle:T(@"Reset to Defaults") target:nil action:nil];
+    return rows;
+}
+
+// Map Display's Reset to Defaults, at the page's foot.
+NSString *const kResetTitle = N(@"Reset to Defaults");
+
+}  // namespace
+
+@implementation ADIFMapDisplayPage {
+    // The page's controls, each with its choice, to show what is saved (after Reset, or a choice made in the Map's sidebar that is
+    // also here).
+    std::vector<std::pair<DisplayChoice, NSControl *>> _controls;
+    // Each group's identifier, with the popups whose choices its heading sums up.
+    std::vector<std::pair<NSString *, NSArray<NSPopUpButton *> *>> _groupPopups;
+    NSTextField *_nightNote;  // under the palette while Night Mode is on: why it can't be chosen
+    NSUInteger _filled;       // how many times the controls were filled again (choiceChanged: below)
+}
+
+- (NSArray<NSView *> *)sections {
+    // The Map's own changes (fillStyle's post: its sidebar, an operating style, the legend dragged), Night Mode and park outlines
+    // downloaded, shown at once, the Map open or not. Only shown: nothing here is written on a post.
+    __weak ADIFMapDisplayPage *weakSelf = self;
+    ui::observe(ADIFMapLookShownNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
+    settings::observe({&settings::nightMode.spec}, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
+    ui::observe(ADIFParkOutlinesChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
+    settings::observe({&settings::parkOutlinesOn.spec}, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
+    return [self displaySections];
+}
+
+// A control writes its setting, as the page's (settings::From): the Map draws it, as the control did beside the Map, and fills the
+// page again when it shows its look (ADIFMapLookShownNotification). The Map not made yet, or nothing changed, the page fills itself
+// again (Sun at follows Day and night), once either way.
+- (void)write:(void (^)(void))write {
+    NSUInteger before = _filled;
+    {
+        settings::From page(self);
+        write();
+    }
+    if (_filled == before) [self fillDisplay];
+}
+
+// The control named settings.mapdisplay.<name>, or nil.
+- (NSControl *)controlNamed:(NSString *)name {
+    NSString *ident = [@"settings.mapdisplay." stringByAppendingString:name];
+    for (const auto &[c, control] : _controls)
+        if ([c.ident isEqualToString:ident]) return control;
+    return nil;
+}
+
+// The controls as saved, and which of them can be used now (the Map's fillStyle did it while the controls were beside the Map).
+- (void)fillDisplay {
+    ++_filled;
+    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedStyle).
+    struct {
+        bool paths, spots, dayNight, greyLine;
+    } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
+    [self fillChoices];
+    if (NSPopUpButton *p = (NSPopUpButton *)[self controlNamed:@"palette"]) [p selectItemAtIndex:settings::mapPalette.get()];
+    for (NSString *name in @[ @"line", @"width", @"strength" ])
+        if (NSControl *c = [self controlNamed:name]) c.enabled = s.paths;
+    if (NSControl *c = [self controlNamed:@"arcs"]) c.enabled = s.paths || s.spots;  // the spots' lines arch too
+    if (NSControl *c = [self controlNamed:@"rings"]) c.enabled = !opportunities::stationHome().empty();  // the Map's home
+    if (NSControl *c = [self controlNamed:@"sunTime"]) c.enabled = s.dayNight || s.greyLine;
+    if (NSControl *c = [self controlNamed:@"palette"]) c.enabled = !ADIFNightMode();  // Night Mode sets it
+    _nightNote.hidden = !ADIFNightMode();                                             // and says so
+    if (NSControl *c = [self controlNamed:@"parkOutlines"]) c.enabled = !parkoutlines::all().empty();
+    for (NSString *name in @[ @"spotters", @"spotLines", @"spotMode", @"spotFreq", @"spotAge", @"spotTime", @"spotSnr", @"spotFade", @"spotRate" ])
+        if (NSControl *c = [self controlNamed:name]) c.enabled = s.spots;
+    // A row's name is dimmed with its control, as a checkbox's title was.
+    for (const auto &[c, control] : _controls) {
+        NSStackView *row = [control.superview isKindOfClass:NSStackView.class] ? (NSStackView *)control.superview : nil;
+        if (NSTextField *name = [row.arrangedSubviews.firstObject isKindOfClass:NSTextField.class] ? row.arrangedSubviews.firstObject : nil)
+            name.textColor = control.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
+    }
+}
+
+// Each control as its setting is saved, and each group's heading its popups' choices.
+- (void)fillChoices {
+    for (const auto &[c, control] : _controls) {
+        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)];
+        else ((NSSwitch *)control).state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    for (const auto &[group, popups] : _groupPopups) {
+        NSMutableArray *chosen = [NSMutableArray array];
+        for (NSPopUpButton *p in popups) [chosen addObject:p.titleOfSelectedItem ?: @""];
+        [self say:[chosen componentsJoinedByString:@" · "] ofGroup:group];
+    }
+}
+
+// The page's sections: how the Map looks, in Settings' groups (each always open, its heading summing up its popups' choices), then
+// Reset to Defaults; each choice applies at once and is kept.
+- (NSArray<NSView *> *)displaySections {
+    _controls.clear();
+    _groupPopups.clear();
+    __weak ADIFMapDisplayPage *weakSelf = self;
+    struct Group {
+        NSString *ident, *title, *symbol;
+        NSMutableArray<NSView *> *views;
+        NSMutableArray<NSPopUpButton *> *popups;
+    };
+    std::vector<Group> groups;
+    auto group = [&](NSString *ident, NSString *title, NSString *symbol) {
+        groups.push_back({ident, title, symbol, [NSMutableArray array], [NSMutableArray array]});
+    };
+    auto note = [&](NSString *text) {  // a label over the switches after it
+        NSTextField *t = ADIFLabel(text);
+        t.identifier = [[@"settings.mapdisplay." stringByAppendingString:groups.back().ident] stringByAppendingString:@".note"];
+        t.font = theme::small();
+        t.textColor = theme::faint();
+        [groups.back().views addObject:t];
+    };
+    auto add = [&](const DisplayChoice &c) {
+        NSControl *control;
+        __weak ADIFMapDisplayPage *page = weakSelf;  // the blocks' own (the lambda has only a reference to weakSelf)
+        if (c.titles) {
+            NSPopUpButton *pop = ADIFPopup(c.titles);
+            const settings::Number *number = c.number;
+            ADIFOnAction(pop, ^{
+                [page write:^{ number->set(pop.indexOfSelectedItem); }];  // the Map: applyStyle(); fillStyle(); fillPrograms(); (the swatches)
+            });
+            control = pop;
+            [groups.back().views addObject:field(T(c.title), pop)];  // its name beside it, as Settings sets a row
+            [groups.back().popups addObject:pop];
+        } else {
+            NSSwitch *toggle = [self toggleWithAction:nil];  // Settings' mini switch; its action is the block's
+            toggle.state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
+            const settings::Flag *flag = c.flag;
+            ADIFOnAction(toggle, ^{
+                [page write:^{ flag->set(toggle.state == NSControlStateValueOn); }];  // the Map: applyStyle(); fillStyle();
+            });
+            control = toggle;
+            NSStackView *row = toggleRow(T(c.title), toggle);  // VoiceOver's name for the switch, as the checkbox's title was
+            // Pointed at, its name explains itself as the checkbox's title did.
+            ((NSTextField *)row.arrangedSubviews.firstObject).toolTip = T(c.tip);
+            [groups.back().views addObject:row];
+        }
+        control.identifier = c.ident;
+        control.toolTip = T(c.tip);
+        _controls.emplace_back(c, control);
+    };
+    for (const DisplayRow &r : displayRows()) {
+        if (r.group) group(r.group, r.title, r.symbol);
+        else if (r.note) note(r.title);
+        else add(r.choice.front());
+        if (!r.choice.empty() && [r.choice.front().ident isEqualToString:@"settings.mapdisplay.palette"]) {
+            // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
+            _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (Preferences).", NSFont.smallSystemFontSize, theme::faint());
+            _nightNote.identifier = @"settings.mapdisplay.nightNote";
+            [groups.back().views addObject:_nightNote];
+        }
+    }
+    NSButton *reset = [NSButton buttonWithTitle:T(kResetTitle) target:nil action:nil];
     reset.identifier = @"settings.mapdisplay.reset";
     reset.toolTip = T(@"Every Map Display setting back as it was at first (the Map's layers stay as they are)");
     ADIFOnAction(reset, ^{
-        settings::clear({&settings::mapPalette,       &settings::mapMarkerSize,    &settings::mapMarkerShape,   &settings::mapContactMarker,
-                         &settings::mapSquareFill,    &settings::mapAreaShade,     &settings::mapLineStyle,     &settings::mapLineWidth,
-                         &settings::mapLineOpacity,   &settings::mapArcs,          &settings::mapLegend,        &settings::mapLegendLayout,
-                         &settings::mapSpotRate,      &settings::mapTextSize,      &settings::mapHatch,         &settings::mapRings,
-                         &settings::mapDayNight,      &settings::mapGreyLine,      &settings::mapSunTime,       &settings::mapSpotters,
-                         &settings::mapSpotterStyle,  &settings::mapSpotLineStyle, &settings::mapSpotLabelMode, &settings::mapSpotLabelFreq,
-                         &settings::mapSpotLabelAge,  &settings::mapSpotLabelTime, &settings::mapSpotLabelSnr,  &settings::mapSpotFade,
-                         &settings::mapParkOutlines,  &settings::mapReference,     &settings::mapSpotlight,     &settings::mapFlags});
-        [weakSelf choiceChanged:kReset];  // the Map: applyStyle(); fillPrograms(); fillStyle();
+        // Every declaration in Map Display's Reset (adif_settings.h, kResetByMapDisplay), as at first. The Map: applyStyle();
+        // fillPrograms(); fillStyle();
+        [weakSelf write:^{ settings::reset(settings::kResetByMapDisplay); }];
     });
     // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, which
     // remembered the cards opened here before the groups were Settings', is reserved: never to be read or written again (an ini that
@@ -290,6 +314,41 @@ struct DisplayChoice {
     [parts addObject:foot];
     [self fillDisplay];
     return parts;
+}
+
+// What search finds here (Search.h), from the page's rows: each group's heading (found by what its heading sums up too, its popups'
+// choices), its notes and its choices (a popup found by what it shows too), then Reset to Defaults.
++ (settingssearch::Entries)searchEntries {
+    settingssearch::Entries out;
+    NSString *group = nil;
+    std::vector<DisplayRow> rows = displayRows();
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const DisplayRow &r = rows[i];
+        if (r.group) {
+            group = [@"settings.mapdisplay." stringByAppendingString:r.group];
+            std::vector<DisplayChoice> popups;
+            for (size_t k = i + 1; k < rows.size() && !rows[k].group; ++k)
+                if (!rows[k].choice.empty() && rows[k].choice.front().titles) popups.push_back(rows[k].choice.front());
+            settingssearch::Entry heading{group, nil, r.title};
+            if (!popups.empty())
+                heading.shown = ^NSString * {
+                    NSMutableArray *chosen = [NSMutableArray array];
+                    for (const DisplayChoice &c : popups)
+                        [chosen addObject:T(c.titles[(NSUInteger)std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)])];
+                    return [chosen componentsJoinedByString:@" · "];
+                };
+            out.push_back(heading);
+        } else if (r.note) {
+            out.push_back({group, [group stringByAppendingString:@".note"], r.title});
+        } else {
+            const DisplayChoice c = r.choice.front();
+            settingssearch::Entry e{group, c.ident, c.title, nil, c.number ? &c.number->spec : &c.flag->spec};
+            if (c.titles) e.shown = ^NSString * { return T(c.titles[(NSUInteger)std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)]); };
+            out.push_back(e);
+        }
+    }
+    out.push_back({nil, @"settings.mapdisplay.reset", kResetTitle});
+    return out;
 }
 
 - (NSView *)firstControl {

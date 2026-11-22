@@ -19,8 +19,32 @@
 #include <algorithm>
 #include <map>
 #import "Foundation/Strings.h"
+#import "Foundation/SettingChanged.h"
+
+// Start Sync's title while Sync runs.
+static NSString *const kStopSync = N(@"Stop Sync");
 
 using namespace settingsinternal;
+
+namespace {
+
+// What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
+// from it, so each label is written once.
+const settingssearch::Entries &entries() {
+    static const settingssearch::Entries table = {
+        {@"settings.sync", nil, N(@"Pipelines")},
+        {@"settings.sync", @"settings.sync.add", N(@"Add...")},
+        {@"settings.sync", @"settings.sync.startstop", N(@"Start Sync")},
+        {@"settings.sync", @"settings.sync.autostart", N(@"Start when Nextpad++ starts"), nil, &settings::monitorAutoStart.spec},
+        {@"settings.sync", @"settings.sync.activity", N(@"Sync Activity...")},
+    };
+    return table;
+}
+NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
+NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
+
+}  // namespace
+
 
 @implementation ADIFSyncPage {
     NSStackView *_syncView, *_syncCards;                       // Sync: the pipelines' cards
@@ -51,11 +75,11 @@ using namespace settingsinternal;
         @"Confirmations marks them (when the log is open in another tab, when you next switch to it). QRZ.com is only ever sent "
         @"a new QSO, never a replacement. QSOs no pipeline takes go into Sync Activity's own log.");
     help.identifier = @"settings.sync.help";
-    _syncStart = [NSButton buttonWithTitle:T(@"Start Sync") target:self action:@selector(syncStartStop:)];
+    _syncStart = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.startstop") target:self action:@selector(syncStartStop:)];
     _syncStart.identifier = @"settings.sync.startstop";
-    _syncAuto = [NSButton checkboxWithTitle:T(@"Start when Nextpad++ starts") target:self action:@selector(syncAutoChanged:)];
+    _syncAuto = [NSButton checkboxWithTitle:label(@"settings.sync", @"settings.sync.autostart") target:self action:@selector(syncAutoChanged:)];
     _syncAuto.identifier = @"settings.sync.autostart";
-    NSButton *activity = [NSButton buttonWithTitle:T(@"Sync Activity...") target:self action:@selector(syncShowActivity:)];
+    NSButton *activity = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.activity") target:self action:@selector(syncShowActivity:)];
     activity.identifier = @"settings.sync.activity";
     NSStackView *controls = [NSStackView stackViewWithViews:@[ _syncStart, _syncAuto, activity ]];
     controls.spacing = 14;
@@ -64,7 +88,7 @@ using namespace settingsinternal;
     _syncCards = cardList(@"settings.sync.cards");
     _syncCardsByKey = [NSMutableDictionary dictionary];
     _syncLogs = [NSMutableDictionary dictionary];
-    _syncAdd = [NSButton buttonWithTitle:T(@"Add...") target:self action:@selector(syncAdd:)];
+    _syncAdd = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.add") target:self action:@selector(syncAdd:)];
     _syncAdd.identifier = @"settings.sync.add";
     _syncAdd.toolTip = T(@"A new Logs pipeline: QSOs from your applications into a log, with their station fields and country data");
     if (!_syncObserver) {
@@ -74,9 +98,14 @@ using namespace settingsinternal;
             ui::observeOnMain(ADIFSyncChangedNotification, nil, self, update),
             ui::observeOnMain(ADIFApplicationsChangedNotification, nil, self, update),
             ui::observeOnMain(ADIFAccountsChangedNotification, nil, self, update),
+            // Sync Activity's Start when Nextpad++ starts is the same setting: shown here at once.
+            settings::observe({&settings::monitorAutoStart.spec}, self, ^(NSNotification *) {
+                ADIFSyncPage *me = weakSelf;
+                if (me) me->_syncAuto.state = settings::monitorAutoStart.get() ? NSControlStateValueOn : NSControlStateValueOff;
+            }),
         ];
     }
-    _syncView = sectionGroup(N(@"Pipelines"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);
+    _syncView = sectionGroup(groupTitle(@"settings.sync"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);
     [self rebuildSyncCards];
     [self fillSyncStatus];
     return _syncView;
@@ -414,7 +443,7 @@ std::string idPart(NSView *v, NSUInteger n) {
 - (void)fillSyncStatus {
     if (!_syncView) return;
     bool running = capture::running();
-    _syncStart.title = running ? T(@"Stop Sync") : T(@"Start Sync");
+    _syncStart.title = running ? T(kStopSync) : label(@"settings.sync", @"settings.sync.startstop");
     _syncAuto.state = settings::monitorAutoStart.get() ? NSControlStateValueOn : NSControlStateValueOff;
     _syncState.stringValue = running ? T(@"Running: listening to your applications. Stop ends the session: what waits for \"At the end of a session\" is sent.")
                                      : T(@"Stopped: not listening. QSOs already taken in are still sent as their timing says.");
@@ -747,6 +776,15 @@ std::string idPart(NSView *v, NSUInteger n) {
     size_t pipesOn = (size_t)std::count_if(pipes.begin(), pipes.end(), [](const adif::sync::Pipeline &p) { return p.on; });
     say(@"settings.sync", pipes.empty() ? T(@"none yet") : TP(@"{n} pipeline", @"{n} pipelines", (long long)pipes.size()));
     [self markGroup:@"settings.sync" positive:pipesOn > 0 && capture::running()];
+}
+
++ (settingssearch::Entries)searchEntries {
+    // The table, then each pipeline's card by its name, in their order.
+    settingssearch::Entries out = entries();
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        out.push_back({@"settings.sync", [@"settings.sync.chevron.sync." stringByAppendingString:ADIFString(p.id)], ADIFString(syncengine::pipelineName(p)),
+                       nil, nullptr, false});
+    return out;
 }
 
 @end

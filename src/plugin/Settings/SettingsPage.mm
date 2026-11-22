@@ -113,16 +113,11 @@ NSStackView *field(NSString *label, NSView *control) {
     return row;
 }
 
-// The names toggleRow made (held weakly).
-static NSHashTable<NSTextField *> *gToggleNames;
-
 // A setting's name at the leading edge and its switch at the trailing edge, as System Settings sets a toggle row. The switch is
 // named by it for VoiceOver.
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
     NSTextField *name = [NSTextField wrappingLabelWithString:label];
     toggle.accessibilityLabel = label;
-    if (!gToggleNames) gToggleNames = [NSHashTable weakObjectsHashTable];
-    [gToggleNames addObject:name];
     NSView *spacer = [NSView new];
     [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, toggle ]];
@@ -132,8 +127,6 @@ NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
     [name setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
     return row;
 }
-
-bool isToggleName(NSView *view) { return [gToggleNames containsObject:(NSTextField *)view]; }
 
 // A hairline between a page's sections.
 NSBox *settingsRule() {
@@ -326,6 +319,10 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 }
 
 - (void)revealMatch:(NSView *)match {
+}
+
++ (settingssearch::Entries)searchEntries {
+    return {};
 }
 
 // Every switch in Settings: the mini size, in proportion to the cards' headings, so that a row's switch (Editor,

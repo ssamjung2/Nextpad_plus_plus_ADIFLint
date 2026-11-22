@@ -204,6 +204,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Foundation/Network.mm
         src/plugin/Foundation/Observe.mm
         src/plugin/Foundation/PluginHost.mm
+        src/plugin/Foundation/SettingChanged.mm
         src/plugin/Foundation/Strings.mm
         src/plugin/Foundation/Timers.mm
         src/plugin/Panels/Clocks/Clocks.mm
@@ -290,6 +291,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/StationPage.mm
         src/plugin/Settings/Pages/SyncPage.mm
         src/plugin/Settings/PageTable.mm
+        src/plugin/Settings/Search.mm
         src/plugin/Settings/SectionPanels.mm
         src/plugin/Settings/SettingsPage.mm
         src/plugin/Settings/SettingsWindow.mm

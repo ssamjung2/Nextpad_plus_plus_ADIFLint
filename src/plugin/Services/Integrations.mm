@@ -135,7 +135,7 @@ void load() {
             ai::builtinCatalog(), settings::readerOf({&settings::accounts.spec, &settings::lookupDefault.spec, &settings::accountOn.spec()}),
             [](const Integration &in, const std::string &label) { return hasSecret(in, label); });
         adoptSaved();  // and the integrations ADIFLint.ini never numbered, whose credentials are saved
-        if (!path.empty() && write()) settings::remove({&settings::accounts.spec, &settings::lookupDefault.spec, &settings::accountOn.spec()});
+        if (!path.empty() && write()) settings::removeMoved(settings::Owner::accounts);
         return;
     }
     store.mtime = st.st_mtime, store.size = st.st_size;

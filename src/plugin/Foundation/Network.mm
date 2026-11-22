@@ -5,28 +5,22 @@
 
 #include <algorithm>
 
-NSString *const ADIFOfflineChangedNotification = @"ADIFOfflineChanged";
-
 BOOL ADIFOffline(void) { return settings::offline.get(); }
 
 void ADIFSetOffline(BOOL on) {
     if (ADIFOffline() == on) return;
     on ? settings::offline.set(true) : settings::offline.clear();  // off is kept empty
-    [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOfflineChangedNotification object:nil];
 }
 
 NSString *ADIFOfflineReason(void) {
     return T(@"Offline mode is on, so ADIF Lint makes no network requests (ADIF Lint menu: Offline Mode).");
 }
 
-NSString *const ADIFSlowNetworkChangedNotification = @"ADIFSlowNetworkChanged";
-
 BOOL ADIFSlowNetwork(void) { return settings::slowNetwork.get(); }
 
 void ADIFSetSlowNetwork(BOOL on) {
     if (ADIFSlowNetwork() == on) return;
     on ? settings::slowNetwork.set(true) : settings::slowNetwork.clear();
-    [[NSNotificationCenter defaultCenter] postNotificationName:ADIFSlowNetworkChangedNotification object:nil];
 }
 
 NSString *ADIFSlowNetworkReason(void) {
