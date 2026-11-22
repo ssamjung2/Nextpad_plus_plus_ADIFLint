@@ -54,4 +54,8 @@ NSString *label(const Entries &table, NSString *group, NSString *control);
 /// A field's placeholder from its entry, in the language shown.
 NSString *hint(const Entries &table, NSString *group, NSString *control);
 
+/// The page (its key in the page table) whose search table has the group or control with that identifier, so that a deep link
+/// finds its page with no page made; nil: none has it.
+NSString *pageOf(NSString *ident);
+
 }  // namespace settingssearch

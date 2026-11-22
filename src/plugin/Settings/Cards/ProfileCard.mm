@@ -1,5 +1,7 @@
-// A station profile's card: see SettingsCards.h.
+// A station profile's card: see SettingsCards.h. TQSL's certificates and Station Locations come from the status snapshot
+// (StatusSnapshot.h), read once for every card, never on the main thread.
 #import "Settings/SettingsInternal.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/ProfilesPage.h"
 
 #import "UI/Theme.h"
@@ -13,6 +15,7 @@
 #include "adif_profiles.h"
 
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
 
 using namespace settingsinternal;
 
@@ -42,6 +45,7 @@ static std::string trimmedStd(NSString *s) {
     NSTextField *_title, *_subtitle, *_certificateNote, *_status;
     NSPopUpButton *_certificate;                       // TQSL's certificates; the profile's chosen
     NSButton *_passphrase;                             // Enter Passphrase... or Forget Passphrase, for the one chosen
+    BOOL _passphraseSaved;                             // one saved for the chosen one's callsign (Forget Passphrase)
     std::vector<adif::TqslCertificate> _certificates;  // in the popup's order, after The Station Location's own
     ADIFStatusPill *_newQsoPill, *_lotwPill, *_defaultPill;
     NSStackView *_body;
@@ -161,12 +165,8 @@ static std::string trimmedStd(NSString *s) {
     }
     // LoTW uploads: the TQSL Station Location and certificate they sign with.
     [parts addObject:cardHeading(N(@"LoTW Uploads"))];
-    std::vector<std::string> locations = tqsl::locationNames();
-    NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (const std::string &l : locations) [names addObject:ADIFString(l)];
     _tqslLocation = [[NSComboBox alloc] initWithFrame:NSZeroRect];
-    [_tqslLocation addItemsWithObjectValues:names];
-    _tqslLocation.placeholderString = names.count ? T(@"As named in TQSL") : T(@"TQSL has no Station Locations yet");
+    [self refreshLocations];
     _tqslLocation.delegate = self;
     _tqslLocation.identifier = @"profile.tqslLocation";
     _tqslLocation.target = self;
@@ -261,6 +261,19 @@ static std::string trimmedStd(NSString *s) {
     ]];
 }
 
+// TQSL's Station Locations, to choose from: the status snapshot's (none while it is checked).
+- (void)refreshLocations {
+    const settingsstatus::Certificates *tqsl = settingsstatus::certificates();
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    if (tqsl)
+        for (const std::string &l : tqsl->locations) [names addObject:ADIFString(l)];
+    if (![_tqslLocation.objectValues isEqualToArray:names]) {
+        [_tqslLocation removeAllItems];
+        [_tqslLocation addItemsWithObjectValues:names];
+    }
+    _tqslLocation.placeholderString = names.count || !tqsl ? T(@"As named in TQSL") : T(@"TQSL has no Station Locations yet");
+}
+
 // The fields from the saved profile.
 - (void)fillFields {
     _name.stringValue = ADIFString(_saved.name);
@@ -308,8 +321,21 @@ static std::string trimmedStd(NSString *s) {
 // Refresh List and Open TQSL; under it, what the chosen one's key needs, and the button for its passphrase. The
 // certificate is chosen in a window of its own (the passphrase's), so it is kept at once and always shows as saved.
 - (void)refreshCertificates {
-    _certificates = tqslcert::certificates();
+    SIGNPOST_INTERVAL(signposts::settings(), "refreshCertificates");
+    const settingsstatus::Certificates *tqsl = settingsstatus::certificates();
     [_certificate removeAllItems];
+    if (!tqsl) {  // not read yet: being checked
+        _certificates.clear();
+        [_certificate addItemWithTitle:T(@"Checking...")];
+        _certificate.lastItem.tag = -5;
+        _certificate.lastItem.enabled = NO;
+        _certificate.autoenablesItems = NO;
+        _passphrase.hidden = YES;
+        _certificateNote.stringValue = @"";
+        _certificateNote.hidden = YES;
+        return;
+    }
+    _certificates = tqsl->list;
     [_certificate addItemWithTitle:T(@"The Station Location's own")];
     _certificate.lastItem.tag = -1;
     NSInteger chosen = 0;
@@ -329,7 +355,7 @@ static std::string trimmedStd(NSString *s) {
     [_certificate.menu addItem:NSMenuItem.separatorItem];
     [_certificate addItemWithTitle:T(@"Refresh List")];
     _certificate.lastItem.tag = -3;
-    if (tqslcert::tqslInstalled()) {
+    if (tqsl->installed) {
         [_certificate addItemWithTitle:T(@"Open TQSL...")];
         _certificate.lastItem.tag = -4;
     }
@@ -340,9 +366,10 @@ static std::string trimmedStd(NSString *s) {
     NSString *note = nil;
     _passphrase.hidden = YES;
     if (c) {
-        tqslcert::State state = tqslcert::state(*c);
+        size_t at = (size_t)_certificate.selectedItem.tag;
+        tqslcert::State state = tqsl->states[at];
         note = ADIFString(tqslcert::details(*c) + ". " + tqslcert::describe(state, *c));
-        BOOL saved = ADIFTqslPassphrase(ADIFString(c->call)) != nil;
+        BOOL saved = _passphraseSaved = tqsl->passphrases[at];
         _passphrase.hidden = state == tqslcert::State::NoPassphrase || state == tqslcert::State::NoKey;
         _passphrase.title = saved ? T(@"Forget Passphrase") : T(@"Enter Passphrase...");
     } else if (_saved.tqslCall.empty()) {
@@ -364,17 +391,19 @@ static std::string trimmedStd(NSString *s) {
 
 - (void)certificateChosen:(id)sender {
     NSInteger tag = _certificate.selectedItem.tag;
-    if (tag == -3) {  // Refresh List
+    if (tag == -3) {  // Refresh List: TQSL's files read again (the status snapshot), shown when they are
         [self refreshCertificates];
+        settingsstatus::request();
         return;
     }
     if (tag == -4) {  // Open TQSL
         tqslcert::openTqsl();
         [self refreshCertificates];
+        settingsstatus::request();
         [self setStatus:T(@"In TQSL, load a certificate file (.p12 or .tq6) or request a certificate, then choose Refresh List here.") failed:NO];
         return;
     }
-    if (tag == -2) return;
+    if (tag == -2 || tag == -5) return;
     const adif::TqslCertificate *c = [self chosenCertificate];
     if (c ? c->call == _saved.tqslCall && c->serial == _saved.tqslSerial : _saved.tqslCall.empty()) return;  // as it was
     [self.owner profileCard:self choseCertificate:c ask:NO];
@@ -383,7 +412,7 @@ static std::string trimmedStd(NSString *s) {
 - (void)passphraseTapped:(id)sender {
     const adif::TqslCertificate *c = [self chosenCertificate];
     if (!c) return;
-    if (ADIFTqslPassphrase(ADIFString(c->call))) [self.owner profileCardForgetPassphrase:self call:ADIFString(c->call)];
+    if (_passphraseSaved) [self.owner profileCardForgetPassphrase:self call:ADIFString(c->call)];
     else [self.owner profileCard:self choseCertificate:c ask:YES];
 }
 

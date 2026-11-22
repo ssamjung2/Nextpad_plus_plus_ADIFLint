@@ -81,6 +81,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
+- **Settings opens at once.** Each page is made the first time you show it, and the accounts' and certificates' statuses are read in the background, so the first open takes about a tenth of a second where it took about one and a half. An account's pill and a profile's TQSL certificate say **Checking...** for a moment the first time, then what they said before.
 - **The Interactive Map draws faster on large logs.** It no longer works out again what hasn't changed (the park labels' places, the lines to contacts, the worked areas and outlines), so hovering, opening it and letting go after a drag or zoom are quicker: on a log of 100,000 QSOs at the whole world, about 1.4 s to 0.17 s. It looks the same.
 - **Settings' search lists what it finds** in the sidebar's place, each setting with its page and group under it (**Map Display › Sun**). Choose one, or press Return for the first, to go to it; Down moves from the search field into the list, and Escape goes back. The first search no longer waits for every page to be built.
 - **Settings: Data is QSO Data**, and comes after Map. Your Station's **Station Profiles…** button gives way to the **Profile in use** control, and a profile's **Use for New QSO** is now **Activate**, with **Default** beside it.

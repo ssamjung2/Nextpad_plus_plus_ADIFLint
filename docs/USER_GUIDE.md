@@ -2760,7 +2760,8 @@ its settings alone. Settings that can be turned on or off are cards with a switc
 (**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
 for data that is there and ready to use, **Downloading** only while a download runs, **Not
 installed** when it is missing; for an account, **Saved**, **Signed in** after a successful Test
-Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover. The search field, at the top right of the window, lists the
+Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking...** for a moment the first time
+Settings opens, while the Keychain is asked in the background). The search field, at the top right of the window, lists the
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
 Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into
 the list, and Escape goes back. It finds account credentials and provider options too, and

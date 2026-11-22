@@ -214,13 +214,17 @@ static std::string trimmed(std::string_view s) {
 // What its group's heading says (Settings' summarize), and the sidebar under Station's name.
 - (void)summarizeGroups {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
-    NSMutableArray *station = [NSMutableArray array];
-    for (NSTextField *f in @[ _stationCall, _stationGrid ])
-        if (f.stringValue.length) [station addObject:f.stringValue.uppercaseString];
-    NSString *stationText = station.count ? [station componentsJoinedByString:@" \u00B7 "] : T(@"not set");
+    NSString *stationText = [ADIFStationPage summaryOfCall:_stationCall.stringValue grid:_stationGrid.stringValue];
     say(@"settings.station", stationText);
-    [self markGroup:@"settings.station" positive:station.count > 0];
+    [self markGroup:@"settings.station" positive:_stationCall.stringValue.length || _stationGrid.stringValue.length];
     [self.settings setSubtitle:stationText ofPage:@"station"];
+}
+
++ (NSString *)summaryOfCall:(NSString *)call grid:(NSString *)grid {
+    NSMutableArray *station = [NSMutableArray array];
+    for (NSString *f in @[ call ?: @"", grid ?: @"" ])
+        if (f.length) [station addObject:f.uppercaseString];
+    return station.count ? [station componentsJoinedByString:@" \u00B7 "] : T(@"not set");
 }
 
 + (settingssearch::Entries)searchEntries {

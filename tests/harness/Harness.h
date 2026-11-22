@@ -314,6 +314,10 @@ struct SettingsRow {
 NSWindow *settingsWindow();
 /// Settings done with: its window closed.
 void doneWithSettings();
+/// Settings' window object (its search field's target, ADIFSettingsWindow), nil before it is made.
+id settingsObject();
+/// A page made as Settings makes one the first time it is needed (none is made before), the page shown left as it was: its view.
+NSView *madeSettingsPage(NSString *key);
 /// The same as doneWithSettings.
 void closeSettings();
 /// The page Settings shows ("station", "map-display"…), nil before it is made.

@@ -96,7 +96,7 @@ about 6):
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | Done 2026-11-21 | h10 (base39): `adifhost::Version` (the view, the buffer, the edit count, the length: the lint cache's key and the view); `apply` and `applyEdits` take it and return a refusal the caller can't ignore (`[[nodiscard]]`); every writer through `editor::applyEdits`, whose `writeEdits` is the only code that sends a Scintilla write, kept so by `layer_check`'s write check; each writer in one of three classes (the Log); the two bugs fixed, each with checks that failed on base38; 25 new harness checks (23 fail on base38), `host_harness` 1,710 of 1,710; three strings, in the five tables |
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | h11a done 2026-11-21 (base40): the registry, `src/core/adif_settings.h`, 305 declarations, every read and write through them, the ini byte for byte the same but for `radioFollow`, now kept (the lead's fix). h11b done 2026-11-22 (base42): one "setting changed" notification for every setting (seven per-feature ones retired), Reset, search and the operating styles' lists from the declarations, search needing no page built, and its results list (the owner's exception). In two halves (the lead, 2026-11-21): h11a, the registry and every read and write through it (`Options` folded in, the ini byte for byte the same, a check keeping it so, the harness's one ini reader); h11b, what follows from the declarations (one "setting changed" notification, Reset, search, the styles' key lists) | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. **Its main measured goal (the owner's, 2026-11-21): dragging and zooming the Map smooth on a large log.** First a benchmark, before any change: a large log with paths, worked areas (counties among them), squares and parks shown, timed a frame and a layer at a time (`os_signpost`) panning at three zooms, pinching, turning the globe and on the Night palette, against a frame's budget (16.7 ms at 60 Hz, 8.3 ms at 120 Hz). Then, in two halves: (a) nothing recomputed that a pan or zoom leaves the same: each data layer projected once a projection on the plane (as the base map's `projectedLayer` already is) and drawn through the view's transform, items outside the view skipped before they are built, the per-frame indexes (`drawLines`' three maps) made when the data changes, the 1:10m detail cached by area; (b) the layers' cached pictures, with a margin round the view, moved by Core Animation during a drag and redrawn where new map shows, drawn off the main thread where measuring shows it pays (`CATiledLayer`, `drawsAsynchronously`: Apple, "measure the actual performance benefits"); the Night palette as a filter on the GPU (G5) taken in. During a pinch or a drag the Map may show its cached picture scaled or moved, soft where it has to be, and draws it sharp once the user lets go (the owner's exception, 2026-11-21). Nothing else changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19; the order left to the lead, the owner's, 2026-11-21, provided the Map gets faster). Its benchmark first, measuring only: done 2026-11-22 (h8mb, base41: no scenario within a frame's budget; the causes ranked; three probes measured, each with the same settled picture). Then in steps (the lead, 2026-11-22): **h8m1**, the settled frame made cheaper with the same picture: done 2026-11-22 (base43: the park labels' index and every recomputation a pan or zoom leaves the same kept, each cache's staleness written and tested; 149 of 149 pictures the same; a 100k log's whole world 1,366 to 173 ms); **h8m2** in two halves (the lead, 2026-11-22): **h8m2a**, the picture moved during a gesture (the owner's exception) and drawn sharp when it ends, the list refilled then, from base43; **h8m2b**, the drawing as layers, each cached, hover and selection on their own, the terrain once a zoom, the badges as images, the Night palette on the GPU, the commit's format, after h8m2a; **h8m3**, `cmdMap()`'s parts, the helpers' linkage and the split view's decision, after h11b | |
-| H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2); with the owner's Settings plan (2026-11-21, its 4.2 and 4.3): a section built on demand for a deep link, a section panel or a status set before its page shows (R6, R7), and no Keychain or TQSL certificate read on the main thread while Settings opens (R9 to R13: today each account card reads the Keychain, `AccountCard.mm:320` and `:326`, and each profile card parses the certificates, `ProfileCard.mm:311`), timed with signposts before and after (its Phase 0) | G13, G17, G20 | In two halves (the lead, 2026-11-22): **h12a**, Settings (G20, the plan's Phase 0 timings, R1's deep links, R4 to R13), running from 2026-11-22 (from base42, beside h8m1: no file shared with the Map); **h12b**, the main-thread rule (G17) and the layout schema's version 2 (G13), after H8m | |
+| H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2); with the owner's Settings plan (2026-11-21, its 4.2 and 4.3): a section built on demand for a deep link, a section panel or a status set before its page shows (R6, R7), and no Keychain or TQSL certificate read on the main thread while Settings opens (R9 to R13: today each account card reads the Keychain, `AccountCard.mm:320` and `:326`, and each profile card parses the certificates, `ProfileCard.mm:311`), timed with signposts before and after (its Phase 0) | G13, G17, G20 | In two halves (the lead, 2026-11-22): **h12a**, Settings (G20, the plan's Phase 0 timings, R1's deep links, R4 to R13): done 2026-11-22 (base44: no page made at the open, each when first needed; no Keychain query or TQSL read by Settings on the main thread while it opens; the first open 1,436 to 128 ms); **h12b**, the main-thread rule (G17) and the layout schema's version 2 (G13), after H8m | |
 | H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | After H12 | |
 | “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
 | J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
@@ -139,6 +139,7 @@ integration, not only for faults.
 | The Interactive Map's speed, measured (h8mb) | Opus 5.5 | Opus 5.5 |
 | The settings from their declarations (h11b) | Opus 5.5 | Opus 5.5 |
 | The Interactive Map's settled frame, cheaper (h8m1) | Opus 5.5 | Opus 5.5 |
+| Settings opened at once (h12a) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1459,6 +1460,53 @@ integration, not only for faults.
   tree's suite: 14 of 14 (`host_harness` 1,751 of 1,751, containment 567, unopened Map 95, `lang_layout` clean, `adif_tests` 2,376). The lead: H8m's row (h8m2 in two halves); G5 and 10.5's "Measure"; CONTRIBUTING's Test;
   the CHANGELOG. Nothing for the owner to check by hand (the same picture); to feel it, hover parks and areas on a large
   POTA log at the whole world. Snapshot base43.
+- **2026-11-22. Settings opened at once (h12a, H12's first half; G20, the Settings plan's Phase 0, Phase 1 and lazy
+  pages).** The same Settings, open at once: the census of every way into a page (15 deep links, the observers, the
+  Keychain and TQSL reads) and the plan's Phase 0 timings first, then the change.
+  - **Pages made when first needed** (R4 to R8): the window is made with no page; `-page:` makes one the first time
+    anything needs it (shown, a deep link, a section panel, a search result chosen) and keeps it. `pagesInBuildOrder()`
+    is gone: each observer fills only its own page from what is current, so the order doesn't matter. A value told to a
+    page not made yet (a status, Offline Mode) is kept and given when it is made (`forPage:set:by:`); `-refresh` reaches
+    only the pages made. `categoryForGroup:` is a lookup in the pages' `+searchEntries` tables (`settingssearch::pageOf`),
+    and `settingswindow::showSetting(ident)` opens any setting (R18). Database's search names the logbooks the page last
+    read, so a search never opens the database.
+  - **No Keychain or TQSL on the main thread while Settings opens** (R9 to R13): a status snapshot
+    (`Settings/StatusSnapshot.{h,mm}`) made on a serial queue of its own: one attributes-only query an account
+    (`kSecReturnAttributes`, never the secret: R13), TQSL's certificates read once however many profiles (R12), their
+    passphrases and Station Locations. Account pills and each profile's certificate popup say **"Checking..."** until it
+    arrives (R10; the string already in the five tables, fitting in six languages), then what they said before; a later
+    open shows the last snapshot at once. The cards and pages read it, and `refreshFromStore` runs once a pass (R11):
+    about 15 times an open before, now 2 and 1 when the statuses come. Threading from Apple's `SecItemCopyMatching`
+    ("Performance considerations", "Working with concurrency"; read 2026-11-22).
+  - **Speed** (the harness, 22 accounts, 3 profiles, 3 TQSL certificates; five cold opens each in a fresh process,
+    medians): from the Settings command 1,436 to 128 ms; the Map's Map Display button 1,367 to 206; an account's deep link
+    1,440 to 355; the Map Detail group 1,363 to 130. Warm: 107 to 1.5 ms. Keychain queries on the main thread at an open:
+    2,955 to none from Settings' own code (a query for an item not there costs 0.10 ms on a real Keychain, so at least
+    0.3 s). The snapshot: 2 to 5 ms on its queue. The plan's section 9 has the table.
+  - **The same pages:** 41 of 52 pictures byte for byte base42's; Database's four differ only by the run's temporary
+    folder; seven by the window's least width (below). Every check's message the same in containment and the unopened
+    Map, and in the full run but for two, from that width. The ini byte for byte in every mode (a late
+    `applicationsMoved=1` found and fixed on the way). Search's 442 texts and 1,291 first results the same in six
+    languages. The 15 deep links land where base42 put them, the keyboard too.
+  - **One difference besides "Checking...":** the window's least width. In base42 it was the widest page's (758 points
+    in English, Database's), every page made at the open; now it is the declared 640 until a wider page is made, then it
+    widens to fit (Profiles 728, Spot Sources 744, Database 758). For the owner, at J: give the window its least width,
+    or accept it.
+  - **Kept so:** 21 harness checks more (1,723 to 1,744 on base42), most in two new parts of
+    `tests/harness/Settings.mm`, `lazy` and `statuses`: no page at the open,
+    each made when first shown and kept, R7's values given late, a search making no page, each deep link as the first
+    thing, the section panels before Settings, "Checking..." then the status, no Keychain or certificate read on the
+    main thread (counted by thread from the signposts), the errors (a Keychain refusing, TQSL missing, an unreadable
+    accounts file) never left checking. Four mutations fail as they should. Settings' intervals: `SIGNPOST_INTERVAL`
+    (`Foundation/Signposts.h`, category `settings`).
+
+  **Merged** onto base43 (from base42: applied clean but for the harness's lists; nothing shared with h8m1's files).
+  The integrated tree's suite: 14 of 14 (`host_harness` 1,772 of 1,772 on its second run: the first failed only the general pasteboard's change count, something on the Mac copying meanwhile; containment 567, unopened Map 95, `lang_layout` clean, `adif_tests` 2,376). The lead: H12's row; G20; the plan's sections 9 and 12; CONTRIBUTING's Settings
+  guideline; the CHANGELOG and the guide's pills. The owner's by-hand checks: the first open after starting Nextpad++
+  ("Checking..." for a moment on Online Accounts and Profiles' certificate popup, then the same pills; at once the
+  second time); each deep link from a panel as the first thing after starting; Spot Configuration and Your Station
+  opened as panels before Settings; in Deutsch, "Wird geprüft..." fitting its pill; no Keychain prompt at the open, and
+  Test Sign-In and Save as before; the window's least width (decide). Snapshot base44.
 
 ## Follow-ups found on the way
 
@@ -1898,6 +1946,22 @@ under the ground rules.
   area's address, right while the overlays are never freed (written beside it); `bandColor:` compares the band counts
   with a static copy at each call. Map Detail's Check Size stayed at "Checking..." for 80 seconds late in a whole
   harness run (alone it passes): the harness's Settings and network stand-in, for h12a (taken there).
+- **From H12's first half (h12a; `h12a-report.md`, sections 7 and 8).** Keychain on the main thread outside Settings'
+  open: the accounts file's first read in a session adopts saved credentials with 17 to 19 attribute queries
+  (`Integrations.mm` `load()`: adopt on a queue, or read it at the plugin's start); the spot feeds ask of ClubsOTA's and
+  HRDLog.net's accounts at most every 2 s (`Services/Spots.mm` `spotfeeds::config()`: a snapshot of their own); the
+  actions (Save, Test Sign-In, Remove, a certificate chosen) as before, and two of them, with the snapshot's queue, can
+  ask at once, where Apple's "Working with concurrency" says to serialize (one queue for all, with G17 at h12b). Secrets
+  read only to learn they are saved: the TQSL passphrases (the snapshot, and Profiles after a certificate is chosen): an
+  attributes-only passphrase query would do (R13's rule). Behaviour at the edges: a server account saved with no key
+  shows "Saved (type to replace)" (attributes can't tell an empty secret); an account the file lists whose credential
+  was deleted elsewhere opens its card, which leaves when the statuses come (base opened Add Account); search names
+  the local logbooks once Database has been shown in the session. Main-thread file reads remain when a page is first
+  made (LoTW users, IOTA, POTA parks, profiles, the local database). The window's least width (for J, the owner's). The
+  tests' interface in the product (`forgetForTests:`, `openForTests:`, `madePagesForTests`,
+  `ADIFLINT_TEST_KEYCHAIN_REFUSES`), as h11b's search methods: the Review. Map Detail's Check Size held 150 s once in
+  four whole runs (its first job never finished, the button left disabled; the tile covering is quick, so somewhere in
+  the fetch): not Settings', cause not found; the probe now samples the process when it holds.
 - **From H11's second half (h11b; `h11b-report.md`, section 7).** The editor's options (`autoValidate`, `checkAdx`,
   `checkLogOnOpen`, `recordPanel`, `adifVersion`) keep the menu and Settings → Editor in step through direct calls
   (`refreshSettingsOptions`, `recordPanelChanged`, `adifVersionChosen`), not the notification: move them onto it, each

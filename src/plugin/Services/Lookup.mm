@@ -3,6 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
 #import "Foundation/Network.h"
+#import "Foundation/Signposts.h"
 #include "Foundation/PluginHost.h"
 
 #import <Security/Security.h>
@@ -914,9 +915,14 @@ static NSMutableDictionary<NSString *, NSString *> *fakePassphrases() {
 }
 
 NSString *ADIFTqslPassphrase(NSString *call) {
+    SIGNPOST_INTERVAL(signposts::settings(), "tqslPassphrase");
     call = call.uppercaseString;
     if (!call.length) return nil;
-    if (ADIFLookupFakeMode()) return fakePassphrases()[call];
+    if (ADIFLookupFakeMode()) {
+        @synchronized(fakePassphrases()) {  // Settings reads it on a queue of its own too
+            return fakePassphrases()[call];
+        }
+    }
     NSDictionary *query = @{
         (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
         (__bridge id)kSecAttrService : kTqslPassphraseService,
@@ -934,7 +940,9 @@ NSString *ADIFTqslPassphrase(NSString *call) {
 BOOL ADIFForgetTqslPassphrase(NSString *call) {
     call = call.uppercaseString;
     if (ADIFLookupFakeMode()) {
-        [fakePassphrases() removeObjectForKey:call];
+        @synchronized(fakePassphrases()) {
+            [fakePassphrases() removeObjectForKey:call];
+        }
         return YES;
     }
     NSDictionary *match = @{
@@ -953,7 +961,9 @@ BOOL ADIFSaveTqslPassphrase(NSString *call, NSString *passphrase, NSString **err
         return NO;
     }
     if (ADIFLookupFakeMode()) {
-        fakePassphrases()[call] = passphrase;
+        @synchronized(fakePassphrases()) {
+            fakePassphrases()[call] = passphrase;
+        }
         return YES;
     }
     ADIFForgetTqslPassphrase(call);  // one passphrase per callsign

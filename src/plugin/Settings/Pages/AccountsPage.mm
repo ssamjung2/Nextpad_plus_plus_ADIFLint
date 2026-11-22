@@ -1,6 +1,8 @@
 // Settings' Online Accounts page: its list (filling it, keeping the order its cards are dragged into, an account card's actions),
-// and Add Account.
+// and Add Account. What is saved comes from the status snapshot (StatusSnapshot.h); an action that saves or removes a credential
+// tells it at once.
 #import "Settings/Pages/AccountsPage.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
@@ -14,6 +16,7 @@
 #include "Foundation/PluginHost.h"
 
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
 
 using namespace settingsinternal;
 
@@ -48,6 +51,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSMutableArray<ADIFChoiceCard *> *_addCards;
     NSMutableArray<NSView *> *_addHeadings;  // a heading per group of services, hidden when the search leaves it empty
     BOOL _addDirect;                         // opened at one service's form (Settings opened for it): Back closes it
+    NSInteger _passes;                       // passes under way (beginPass)
+    NSMutableArray<ADIFAccountCard *> *_due; // the cards to refresh when the outermost ends
 }
 
 - (NSArray<NSView *> *)sections {
@@ -131,17 +136,17 @@ BOOL canTest(const Integration &in) {
     return in.canTest && p && p->test;
 }
 
-// The accounts set up for one integration, in order.
+// The accounts set up for one integration, in order (as the status snapshot saw them).
 std::vector<ai::Account> accountsOf(const Integration &in) {
     std::vector<ai::Account> out;
-    for (const ai::Account &a : integrations::listed(in.scope))
+    for (const ai::Account &a : settingsstatus::listed(in.scope))
         if (a.integration == in.id) out.push_back(a);
     return out;
 }
 
 // The account Look up uses ("qrz-xml:"), or "": to tell when a change moved it.
 std::string lookupKey() {
-    const ai::Account *a = integrations::lookupAccount();
+    const ai::Account *a = settingsstatus::lookupAccount();
     return a ? a->integration + ":" + a->label : std::string();
 }
 
@@ -515,6 +520,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 
 // The accounts' cards, in order; a card is made for an account the first time it is listed.
 - (void)rebuildAccounts {
+    SIGNPOST_INTERVAL(signposts::settings(), "rebuildAccounts");
     if (!_accountList || ADIFCardColumn.liftedCard) return;
     [self fillList:_accountList scope:Scope::Account];
     BOOL none = _accountList.arrangedSubviews.count == 0;
@@ -534,7 +540,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 - (void)fillList:(NSStackView *)list scope:(Scope)scope {
     if (!list) return;
     NSMutableArray<ADIFAccountCard *> *wanted = [NSMutableArray array];
-    for (const ai::Account &a : integrations::listed(scope)) {
+    [self beginPass];
+    for (const ai::Account &a : settingsstatus::listed(scope)) {
         const Integration *in = integrations::find(a.integration);
         if (!in) continue;
         NSString *label = ADIFString(a.label), *key = accountKey(a.integration, label);
@@ -544,7 +551,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
             card.identifier = accountIdentifier(a.integration, label);
             _accountCards[key] = card;
         }
-        [card refreshFromStore];
+        [self refreshCard:card];
         [wanted addObject:card];
     }
     for (NSString *key in [_accountCards.allKeys copy]) {
@@ -561,6 +568,31 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         }
         [list addArrangedSubview:card];
     }
+    [self endPass];
+}
+
+- (void)beginPass {
+    if (_passes++ == 0) _due = [NSMutableArray array];
+}
+
+- (void)endPass {
+    if (_passes == 0 || --_passes > 0) return;
+    NSArray<ADIFAccountCard *> *due = _due;
+    _due = nil;
+    for (ADIFAccountCard *card in due) [card refreshFromStore];
+}
+
+- (void)refreshCard:(ADIFAccountCard *)card {
+    if (!card) return;
+    if (!_passes) return [card refreshFromStore];
+    if (![_due containsObject:card]) [_due addObject:card];
+}
+
+- (void)statusArrived {
+    [self beginPass];
+    for (ADIFAccountCard *card in _accountCards.allValues) [card userArrived];
+    [self rebuildAccounts];
+    [self endPass];
 }
 
 // "Used for lookup" on the first card, in the list's order on screen, of a callbook account that is on: the one Look up
@@ -572,11 +604,11 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         ADIFAccountCard *card = (ADIFAccountCard *)v;
         const Integration &in = *card.integration;
         ai::Account account{in.id, ADIFStd(card.label), integrations::enabled(in.id, card.storeLabel)};
-        BOOL uses = !found && (integrations::capabilities(in) & ai::kCallbookLookup) && integrations::usable(account);
+        BOOL uses = !found && (integrations::capabilities(in) & ai::kCallbookLookup) && settingsstatus::usable(account);
         found |= uses;
         if (card.lookup != uses) {
             card.lookup = uses;
-            [card refreshFromStore];
+            [self refreshCard:card];
         }
     }
 }
@@ -607,7 +639,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     NSString *storeLabel = label.length ? label : nil;
     NSString *user = card.typedUser, *secret = card.typedSecret;
     NSString *error = nil;
-    if (card.isNew && in.manyAccounts() && !label.length && integrations::savedSecret(in, nil).length && !integrations::testing(in, nil))
+    if (card.isNew && in.manyAccounts() && !label.length && integrations::saved(in, nil) && !integrations::testing(in, nil))
         error = T(@"Enter the callsign of the log this key is for.");
     else if (label.length && !ai::validLabel(ADIFStd(label)))
         error = T(@"A log is named by its callsign, such as KW9D.");
@@ -638,6 +670,9 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         [card refreshFromStore];
         return;
     }
+    // What was saved, as the Keychain now has it (saveCredential names an API key's user so).
+    NSString *keptUser = apiKey ? @"API key" : user;
+    settingsstatus::remember(in, storeLabel, server ? keptUser.length > 0 : YES, keptUser);
     if (card.isNew) {
         integrations::added(in.id, storeLabel);
         [self closeAddSheet:nil];
@@ -701,6 +736,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     const Integration &in = *card.integration;
     std::string before = lookupKey();
     integrations::remove(in.id, card.storeLabel);
+    settingsstatus::remember(in, card.storeLabel, false, nil);
     [self rebuildAccounts];
     [self summarize];
     adifhost::enrichAccountChanged(in.legacySource);
@@ -755,27 +791,30 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 
 // Each card's saved username again, and a blank password (Settings' refresh).
 - (void)reloadAccountFields {
-    for (ADIFAccountCard *card in _accountCards.allValues) [card reloadFields];
+    for (ADIFAccountCard *card in _accountCards.allValues) {
+        [card reloadUser];
+        [self refreshCard:card];
+    }
 }
 
 // What its group's heading says (Settings' summarize).
 - (void)summarizeGroups {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
     // The accounts: how many are set up; each card's pills follow its store and the order.
-    std::vector<ai::Account> accounts = integrations::listed(Scope::Account);
+    std::vector<ai::Account> accounts = settingsstatus::listed(Scope::Account);
     BOOL anyOn = NO;
     for (const ai::Account &a : accounts) anyOn |= a.enabled;
     say(@"settings.accounts", accounts.empty() ? T(@"none set up") : TP(@"{n} account", @"{n} accounts", (long long)accounts.size()));
     [self markGroup:@"settings.accounts" positive:anyOn];
-    for (ADIFAccountCard *card in _accountCards.allValues) [card refreshFromStore];
-    [_pendingAccount refreshFromStore];
+    for (ADIFAccountCard *card in _accountCards.allValues) [self refreshCard:card];
+    [self refreshCard:_pendingAccount];
 }
 
 + (settingssearch::Entries)searchEntries {
     // The table, then each account set up, in its order, by the name its card shows (the service's, and a log's callsign): the list
-    // of accounts (integrations::listed), no Keychain read.
+    // of accounts as the status snapshot saw them, no Keychain read.
     settingssearch::Entries out = entries();
-    for (const ai::Account &a : integrations::listed(Scope::Account)) {
+    for (const ai::Account &a : settingsstatus::listed(Scope::Account)) {
         const Integration *in = integrations::find(a.integration);
         if (!in) continue;
         NSString *label = ADIFString(a.label), *name = T(ADIFString(in->name));

@@ -41,6 +41,12 @@ void lotwUsers();
 void changes();
 /// The search's results list: typed, chosen by the keyboard, the sidebar back.
 void results();
+/// Settings made with no page, each page made when first shown and kept; what is set for a page not made yet set when it is made; search
+/// making no page; each deep link as the first thing, landing as base42's; Spot Configuration and Your Station before Settings.
+void lazy();
+/// No Keychain query or certificate read on the main thread while Settings opens; Checking... until the status snapshot, then base42's
+/// pills; the certificates read once an open; a Keychain refusing, TQSL missing, an unreadable accounts file.
+void statuses();
 }  // namespace settings
 
 #pragma mark - Editor

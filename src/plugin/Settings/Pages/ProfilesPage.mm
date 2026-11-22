@@ -1,5 +1,6 @@
 // Settings' Profiles page: a card for each station profile.
 #import "Settings/Pages/ProfilesPage.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
 
@@ -15,6 +16,7 @@
 #include "adif_profiles.h"
 
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
 
 using namespace settingsinternal;
 
@@ -79,6 +81,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 
 // A card for each profile, in the file's order; a card with unsaved changes keeps them.
 - (void)rebuildProfiles {
+    SIGNPOST_INTERVAL(signposts::settings(), "rebuildProfiles");
     if (!_profileList) return;
     std::vector<adif::StationProfile> list = station::profiles();
     NSInteger chosen = station::chosenProfile();
@@ -106,6 +109,14 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [_profileCards setArray:wanted];
     _profilesEmpty.stringValue = wanted.count ? @"" : T(@"No profiles yet. Choose Add to make one from Your Station's callsign and grid.");
     _profilesEmpty.hidden = wanted.count > 0;
+}
+
+- (void)statusArrived {
+    for (ADIFProfileCard *card in _profileCards) {
+        [card refreshCertificates];
+        [card refreshLocations];
+        [card refreshAccounts];
+    }
 }
 
 - (void)setProfilesStatus:(NSString *)text failed:(BOOL)failed {
@@ -269,6 +280,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
             return;
         }
         [weakSelf rebuildProfiles];
+        settingsstatus::request();  // its certificate's key, as it is now
         bool kept = !call.empty() && ADIFTqslPassphrase(ADIFString(call));
         [weakCard setStatus:ADIFString(call.empty() ? trf("Saved {name}: its uploads sign with the Station Location's own certificate.", {{"name", name}})
                                        : kept       ? trf("Saved {name}: its uploads sign with the {call} certificate, its passphrase in your Keychain.",
@@ -290,6 +302,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 - (void)profileCardForgetPassphrase:(ADIFProfileCard *)card call:(NSString *)call {
     ADIFForgetTqslPassphrase(call);
     [self rebuildProfiles];
+    settingsstatus::request();
     [card setStatus:TF(@"The {call} certificate's passphrase was removed from your Keychain.", @{@"call" : call}) failed:NO];
 }
 

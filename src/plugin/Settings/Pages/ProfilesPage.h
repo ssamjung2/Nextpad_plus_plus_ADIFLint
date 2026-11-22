@@ -10,6 +10,8 @@ struct TqslCertificate;
 
 @interface ADIFProfilesPage : ADIFSettingsPage
 - (void)rebuildProfiles;
+/// A status snapshot arrived: each card's certificates, Station Locations and logbook accounts from it.
+- (void)statusArrived;
 // The Profiles page, the profile named opened (nil: the list), at its Station Facts.
 - (void)showProfile:(NSString *)name facts:(BOOL)facts;
 // A card's actions.

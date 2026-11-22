@@ -52,8 +52,12 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
                               owner:(ADIFAccountsPage *)owner;
 - (std::string)integrationId;
 - (NSString *)storeLabel;   // the label, or nil for the first account
-- (void)refreshFromStore;   // the pills, toggle, buttons and placeholders, from what is saved
+- (void)refreshFromStore;   // the pills, toggle, buttons and placeholders, from what is saved (the status snapshot: no Keychain)
 - (void)reloadFields;       // the saved username, and a blank password: the saved password is never shown
+/// The saved username in its field and a blank password, as reloadFields, without the pills (the page refreshes the card).
+- (void)reloadUser;
+/// The saved username from a status snapshot just in, unless something was typed over the one shown.
+- (void)userArrived;
 - (void)setExpanded:(BOOL)expanded;
 - (void)focusFirstField;
 - (NSString *)typedUser;
@@ -96,6 +100,9 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 - (BOOL)apply:(adif::StationProfile *)profile problem:(NSString **)problem field:(NSView **)field;
 - (BOOL)edited;  // a field differs from what is saved
 - (void)refreshAccounts;  // the logbook accounts to choose from
+/// TQSL's certificates and Station Locations, as the status snapshot has them ("Checking..." until it does).
+- (void)refreshCertificates;
+- (void)refreshLocations;
 - (void)setExpanded:(BOOL)expanded;
 - (void)showFacts;        // opened at its Station Facts
 - (void)focusName;

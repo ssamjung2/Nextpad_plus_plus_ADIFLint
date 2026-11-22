@@ -8,6 +8,11 @@
 
 #import "Harness.h"
 #import "Parts.h"
+#include "../tqsl_fixture.h"
+#include "adif_profiles.h"
+
+#include <mach/mach_time.h>
+#include <mutex>
 
 namespace settings {
 
@@ -36,13 +41,14 @@ void search() {
     {  // Map Display's settings are found where they are, in its groups (always open): Grey line shows its page, its switch in
        // view in the Sun group, and the keyboard can reach it (in the window's Tab order, and it takes the keyboard). The cards'
        // old memory, mapStyleGroupsOpen, is never written (reserved): none in this run's ini. The search put back as it was.
-        NSView *displayPage = viewWithIdentifier(setW.contentView, @"settings.page.map-display");
-        NSView *sunGroup = viewWithIdentifier(displayPage, @"settings.mapdisplay.sun");
-        NSSwitch *greySwitch = (NSSwitch *)viewWithIdentifier(displayPage, @"settings.mapdisplay.greyLine");
         std::string openWas = mapDisplayGroupsOpen(tmp);
         search.stringValue = @"Grey line";
         [search sendAction:search.action to:search.target];
         [setW.contentView layoutSubtreeIfNeeded];
+        // The page as the search made it (a page is made when it is first shown).
+        NSView *displayPage = viewWithIdentifier(setW.contentView, @"settings.page.map-display");
+        NSView *sunGroup = viewWithIdentifier(displayPage, @"settings.mapdisplay.sun");
+        NSSwitch *greySwitch = (NSSwitch *)viewWithIdentifier(displayPage, @"settings.mapdisplay.greyLine");
         NSClipView *clip = greySwitch.enclosingScrollView.contentView;
         NSRect seen = [clip convertRect:clip.bounds toView:nil], at = [greySwitch convertRect:greySwitch.bounds toView:nil];
         bool shown = displayPage && !displayPage.hidden && [greySwitch isKindOfClass:NSSwitch.class] && !greySwitch.hiddenOrHasHiddenAncestor &&
@@ -82,6 +88,7 @@ void search() {
     bool sidebarSized = true;
     for (NSString *category in categories) {
         NSButton *button = (NSButton *)viewWithIdentifier(setW.contentView, [@"settings.nav." stringByAppendingString:category]);
+        madeSettingsPage(category);  // each page is made when first needed: made here as Settings makes it, the page shown left
         sidebarComplete &= button != nil && viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:category]) != nil;
         sidebarSized &= button && NSWidth(button.frame) > 0;
     }
@@ -996,6 +1003,7 @@ void results() {
     std::string strays;
     size_t entries = 0;
     NSArray<NSArray<NSString *> *> *tables = ((NSArray * (*)(id, SEL)) objc_msgSend)(window, NSSelectorFromString(@"settingsSearchTables"));
+    for (NSArray<NSString *> *e : tables) madeSettingsPage(e[0]);  // each page made, as Settings makes it when first needed
     for (NSArray<NSString *> *e : tables) {
         ++entries;
         NSView *page = viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:e[0]]);
@@ -1042,6 +1050,368 @@ void results() {
           "(%d); Return chooses: Map Display, Grey line in view with the keyboard on it, the sidebar back (%d); Up back to the field (%d); "
           "empty, the sidebar (%d); no match, the sidebar and No matching settings. (%d)",
           listed, title.UTF8String, place.UTF8String, intoList, chosen, backUp, emptyBack, none);
+    doneWithSettings();
+}
+
+#pragma mark - Pages made when first needed, and the statuses off the main thread
+
+namespace {
+
+// The plugin's signposts as they end (Foundation/Signposts.h's timing hook): Settings' intervals, the Keychain's queries and TQSL's
+// reads among them, each with its thread.
+struct Signpost {
+    std::string name, detail;
+    uint64_t start, end;
+    bool main;
+};
+std::mutex gSignpostLock;
+std::vector<Signpost> gSignposts;
+void signpostHook(const char *name, const char *detail, uint64_t start, uint64_t end, bool main) {
+    std::lock_guard<std::mutex> hold(gSignpostLock);
+    gSignposts.push_back({name, detail ?: "", start, end, main});
+}
+using SignpostHook = void (*)(const char *, const char *, uint64_t, uint64_t, bool);
+void listenToSignposts(bool on) {
+    ((void (*)(id, SEL, SignpostHook))objc_msgSend)(NSClassFromString(@"ADIFSignposts"), NSSelectorFromString(@"setTimingHook:"),
+                                                    on ? signpostHook : nullptr);
+    std::lock_guard<std::mutex> hold(gSignpostLock);
+    gSignposts.clear();
+}
+std::vector<Signpost> signpostsSoFar() {
+    std::lock_guard<std::mutex> hold(gSignpostLock);
+    return gSignposts;
+}
+// A read of the Keychain or of TQSL's certificates.
+bool isStoreRead(const Signpost &s) {
+    return s.name == "savedSecret" || s.name == "savedUser" || s.name == "savedCredential" || s.name == "tqslPassphrase" || s.name == "certificates";
+}
+// The Keychain queries and certificate reads made on the main thread from `t0` to `t1`, each named with what it was for and the
+// innermost Settings interval it ran in ("savedCredential(qrz-xml) in refreshFromStore"): "" when none.
+std::string mainThreadReads(uint64_t t0, uint64_t t1) {
+    std::vector<Signpost> all = signpostsSoFar();
+    std::map<std::string, int> found;
+    for (const Signpost &r : all) {
+        if (!r.main || !isStoreRead(r) || r.start < t0 || r.end > t1) continue;
+        const Signpost *in = nullptr;
+        for (const Signpost &o : all)  // (saved is the Keychain's own wrapper)
+            if (o.main && !isStoreRead(o) && o.name != "saved" && &o != &r && o.start <= r.start && r.end <= o.end && (!in || o.start >= in->start)) in = &o;
+        ++found[r.name + "(" + r.detail + ")" + (in ? " in " + in->name + (in->detail.empty() ? "" : "(" + in->detail + ")") : "")];
+    }
+    std::string out;
+    for (const auto &[what, n] : found) out += (out.empty() ? "" : "; ") + what + (n > 1 ? " x" + std::to_string(n) : "");
+    return out;
+}
+int count(const std::string &name, bool main, uint64_t t0, uint64_t t1) {
+    int n = 0;
+    for (const Signpost &s : signpostsSoFar()) n += s.name == name && s.main == main && s.start >= t0 && s.end <= t1;
+    return n;
+}
+// Settings dropped, as before its first open (its panels closed first); with `statuses`, the session's status snapshot too.
+void forgetSettings(bool statuses) {
+    ((void (*)(id, SEL, NSString *))objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"openForTests:"), @"closePanels");
+    pump(0.2);
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"forgetForTests:"), statuses);
+}
+// A deep link as its caller makes it (ADIFSettingsWindow's openForTests:: "settings:-3", "account:qrz-xml", "facts:Home"...).
+void openLink(NSString *link) {
+    ((void (*)(id, SEL, NSString *))objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"openForTests:"), link);
+}
+std::string madePages() {
+    NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"madePagesForTests"));
+    return [made componentsJoinedByString:@","].UTF8String;
+}
+// Each account card's pill, and each profile card's certificate, still being checked.
+int stillChecking() {
+    NSMutableArray *views = [NSMutableArray array];
+    collect(settingsWindow().contentView, NSView.class, views);
+    int n = 0;
+    for (NSView *v in views) {
+        n += [v.identifier isEqualToString:@"account.pill"] && [((NSTextField *)v).stringValue isEqualToString:@"Checking..."];
+        n += [v.identifier isEqualToString:@"profile.certificate"] && [((NSPopUpButton *)v).titleOfSelectedItem isEqualToString:@"Checking..."];
+    }
+    return n;
+}
+NSString *pillOf(NSString *card) {
+    NSView *c = viewWithIdentifier(settingsWindow().contentView, card);
+    return ((NSTextField *)viewWithIdentifier(c, @"account.pill")).stringValue ?: @"(none)";
+}
+// The keyboard's view as a path of identifiers, innermost first ("account.user<settings.account.qrz-xml<…"), and its class.
+std::string keyboardIn(NSWindow *w) {
+    NSResponder *fr = w.firstResponder;
+    if ([fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).isFieldEditor) fr = (NSResponder *)((NSTextView *)fr).delegate;
+    std::string path = NSStringFromClass(fr.class).UTF8String;
+    for (NSView *a = [fr isKindOfClass:NSView.class] ? (NSView *)fr : nil; a; a = a.superview)
+        if (a.identifier.length && ![a.identifier hasPrefix:@"_NS"]) {
+            path += std::string(" ") + a.identifier.UTF8String;
+            break;
+        }
+    return path;
+}
+
+}  // namespace
+
+// Settings is made with no page; a page is made when first shown, then kept; what is set for a page not made yet is set when it is
+// made (R7); a deep link works as the first thing, each landing where base42's did; search makes no page.
+void lazy() {
+    forgetSettings(false);
+    {  // The window made: its sidebar, heading, scroll view and search field, and no page.
+        id fresh = [[NSClassFromString(@"ADIFSettingsWindow") alloc] init];
+        NSWindow *fw = ((NSWindow * (*)(id, SEL)) objc_msgSend)(fresh, NSSelectorFromString(@"window"));
+        NSStackView *pages = (NSStackView *)viewWithIdentifier(fw.contentView, @"settings.pages");
+        NSMutableArray *navs = [NSMutableArray array];
+        collect(fw.contentView, NSButton.class, navs);
+        NSUInteger nav = 0;
+        for (NSButton *b in navs) nav += [b.identifier hasPrefix:@"settings.nav."];
+        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 13 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
+                  ((NSButton *)viewWithIdentifier(fw.contentView, @"settings.nav.station")).state == NSControlStateValueOn,
+              "Settings made: its sidebar (%lu pages), heading, scroll view and search field, and no page (%lu made)", (unsigned long)nav,
+              (unsigned long)pages.arrangedSubviews.count);
+        [fw orderOut:nil];
+        fw.identifier = nil;
+    }
+    // From the Settings command: Station alone made and shown; each page made when first shown, and kept.
+    runItem("Settings...");
+    NSWindow *w = settingsWindow();
+    CHECK(madePages() == "station" && [settingsPageShown() isEqualToString:@"station"], "Settings opened: Station alone made, and shown (%s)",
+          madePages().c_str());
+    std::string unmade, unkept;
+    NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
+    NSArray<NSString *> *keys = @[ @"station", @"profiles", @"editor", @"application", @"accounts", @"applications", @"sync", @"database", @"map",
+                                   @"map-display", @"data", @"pota", @"spot-sources" ];
+    for (NSString *key in keys) {
+        bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
+        showSettingsPage(key);
+        NSView *page = viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]);
+        if (!page || page.hidden) unmade += std::string(" ") + key.UTF8String;
+        (void)before;
+        views[key] = page;
+    }
+    for (NSString *key in keys) {
+        showSettingsPage(key);
+        if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
+    }
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,profiles,editor,application,accounts,applications,sync,database,map,map-display,data,pota,spot-sources",
+          "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
+          unkept.empty() ? " none" : unkept.c_str());
+
+    // What is set for a page not made yet, set when it is made (R7): Data's statuses and its buttons in their headings, set at the
+    // open; Offline Mode switched with Preferences not made, shown when it is.
+    forgetSettings(false);
+    runItem("Settings...");
+    w = settingsWindow();
+    runItem("Offline Mode");
+    bool dataUnmade = madePages().find("data") == std::string::npos, prefsUnmade = madePages().find("application") == std::string::npos;
+    showSettingsPage(@"data");
+    NSView *country = viewWithIdentifier(w.contentView, @"settings.country");
+    NSString *countryStatus = @"";
+    NSMutableArray *labels = [NSMutableArray array];
+    collect(country, NSTextField.class, labels);
+    for (NSTextField *f in labels)
+        if (!f.editable && f.stringValue.length > 20 && f.hidden == NO && ![f.stringValue hasPrefix:@"Works out"]) countryStatus = f.stringValue;
+    NSView *update = viewWithIdentifier(country, @"settings.country.update");
+    bool inHeading = update && [update.superview isKindOfClass:NSStackView.class] && update.superview == ((NSStackView *)country).arrangedSubviews.firstObject;
+    showSettingsPage(@"application");
+    NSSwitch *offline = (NSSwitch *)viewWithIdentifier(w.contentView, @"settings.offline.switch") ?: toggleBeside(w.contentView, @"Offline Mode");
+    bool offlineShown = offline.state == NSControlStateValueOn;
+    runItem("Offline Mode");
+    CHECK(dataUnmade && prefsUnmade && countryStatus.length && inHeading && offlineShown,
+          "A page made after its statuses were set shows them: Data's country status '%s' and Update in its heading (%d); Offline Mode, "
+          "switched before Preferences was made, on there (%d)",
+          countryStatus.UTF8String, inHeading, offlineShown);
+
+    // Search makes no page: a query listed with Station alone made; the result chosen makes its page.
+    NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
+    forgetSettings(false);
+    runItem("Settings...");
+    w = settingsWindow();
+    search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
+    search.stringValue = @"Grey line";
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:search];
+    std::string listed = madePages();
+    [search sendAction:search.action to:search.target];
+    CHECK(listed == "station" && madePages() == "station,map-display" && [settingsPageShown() isEqualToString:@"map-display"],
+          "Search lists its results with no page made (%s); the one chosen makes its page (%s)", listed.c_str(), madePages().c_str());
+    search.stringValue = @"";
+    [search sendAction:search.action to:search.target];
+
+    // Each deep link as the first thing Settings does: its page made, the keyboard where base42 put it.
+    struct Link {
+        NSString *link;
+        const char *page, *keyboard;
+    };
+    const Link links[] = {
+        {@"settings:-1", "station", "NSTextField settings.station.call"},
+        {@"welcome", "station", "NSTextField settings.station.call"},
+        {@"settings:-3", "data", "NSButton settings.country.update"},
+        {@"settings:-4", "spot-sources", "NSStackView settings.spots"},
+        {@"settings:-5", "applications", "NSStackView settings.applications"},
+        {@"settings:-6", "sync", "NSStackView settings.sync"},
+        {@"settings:-7", "map-display", "NSPopUpButton settings.mapdisplay.palette"},
+        {@"settings:3", "accounts", "NSSecureTextField account.secret"},
+        {@"account:qrz-xml", "accounts", "NSTextField account.user"},
+        {@"profiles:", "profiles", "NSWindow"},
+        {@"facts:Portable", "profiles", "NSTextField profile.fact.NAME"},
+        {@"setting:settings.mapdetail", "map", "NSWindow"},
+    };
+    std::string wrong;
+    for (const Link &l : links) {
+        forgetSettings(false);
+        openLink(l.link);
+        w = settingsWindow();
+        std::string made = madePages(), shown = settingsPageShown().UTF8String ?: "", keyboard = keyboardIn(w);
+        if (shown != l.page || made.find(l.page) == std::string::npos || keyboard.rfind(l.keyboard, 0) != 0 || !w.visible)
+            wrong += std::string(" ") + l.link.UTF8String + " (shown " + shown + ", made " + made + ", keyboard " + keyboard + ")";
+    }
+    CHECK(wrong.empty(), "Each deep link as the first thing Settings does: its page made and shown, the keyboard where base42 put it (wrong:%s)",
+          wrong.empty() ? " none" : wrong.c_str());
+
+    // Spot Configuration and Your Station as panels before Settings has opened: their sections made, Settings not shown.
+    // (Its own window here; in the console, a frame of it, where only what it holds is compared.)
+    auto shownIn = [](NSString *controls) -> NSWindow * {
+        for (NSWindow *x in NSApp.windows)
+            if (x.visible && viewWithIdentifier(x.contentView, controls)) return x;
+        return nil;
+    };
+    forgetSettings(false);
+    openLink(@"spotSources");
+    NSWindow *spots = shownIn(@"settings.spots.panel");
+    bool spotsOk = spots && madePages() == "spot-sources" && !settingsWindow().visible &&
+                   (![spots.identifier isEqualToString:@"settings.panel.spotsources"] || keyboardIn(spots).rfind("ADIFHostWindow", 0) == 0);
+    std::string spotsMade = madePages();
+    forgetSettings(false);
+    openLink(@"station");
+    NSWindow *station = shownIn(@"settings.station.panel");
+    bool stationOk = station && madePages() == "station" && !settingsWindow().visible &&
+                     (![station.identifier isEqualToString:@"settings.panel.station"] || keyboardIn(station) == "NSTextField settings.station.call");
+    CHECK(spotsOk && stationOk, "Spot Configuration and Your Station open as panels before Settings has: their sections there, the keyboard where "
+          "base42 put it, their pages alone made (%s; %s), Settings not shown", spotsMade.c_str(), madePages().c_str());
+    forgetSettings(false);
+}
+
+// The accounts' and TQSL's statuses off the main thread: no Keychain query and no read of TQSL's certificates on the main thread while
+// Settings opens or refreshes; the pills say Checking... until the status snapshot comes, then what base42's said; the certificates
+// read once an open, however many profiles; a Keychain refusing, TQSL missing and an unreadable accounts file end as they did.
+void statuses() {
+    // Three profiles at least, and TQSL's certificates, for the profile cards.
+    {
+        NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"];
+        std::vector<adif::StationProfile> list = adif::parseProfiles(fileText(file.UTF8String));
+        for (const char *name : {"H12 One", "H12 Two", "H12 Three"}) {
+            adif::StationProfile p;
+            p.name = name;
+            p.set("STATION_CALLSIGN", "KW9D");
+            p.tqslCall = "W9CLB", p.tqslSerial = "4242";
+            if (list.size() < 3) list.push_back(p);
+        }
+        std::string text = adif::profilesText(list, "harness", "20261122 120000");
+        [@(text.c_str()) writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        using namespace tqslfixture;
+        if (![NSFileManager.defaultManager fileExistsAtPath:[tqslDir stringByAppendingPathComponent:@"certs/user"]]) {
+            Key club = makeKey();
+            [NSFileManager.defaultManager createDirectoryAtPath:[tqslDir stringByAppendingPathComponent:@"certs"] withIntermediateDirectories:YES attributes:nil error:nil];
+            std::string user = pem("CERTIFICATE", certificate(club, "W9CLB", 4242, "2015-01-01", "", 291));
+            [[NSData dataWithBytes:user.data() length:user.size()] writeToFile:[tqslDir stringByAppendingPathComponent:@"certs/user"] atomically:YES];
+        }
+    }
+    listenToSignposts(true);
+    // A first open in the session: the cards drawn at once, their pills Checking...; nothing read on the main thread.
+    forgetSettings(true);
+    uint64_t t0 = mach_absolute_time();
+    openLink(@"account:qrz-xml");
+    uint64_t t1 = mach_absolute_time();
+    NSWindow *w = settingsWindow();
+    NSString *first = pillOf(@"settings.account.qrz-xml");
+    std::string reads = mainThreadReads(t0, t1);
+    bool in = waitUntil([] { return stillChecking() == 0; });
+    uint64_t t2 = mach_absolute_time();
+    CHECK([first isEqualToString:@"Checking..."] && in && [pillOf(@"settings.account.qrz-xml") isEqualToString:@"Saved"] && reads.empty(),
+          "A first open: QRZ.com's card at once, its pill '%s' until the statuses come, then '%s'; no Keychain query or certificate read on "
+          "the main thread (%s)",
+          first.UTF8String, pillOf(@"settings.account.qrz-xml").UTF8String, reads.empty() ? "none" : reads.c_str());
+    // Profiles: the certificates read once for the open, off the main thread, whatever the number of profiles.
+    showSettingsPage(@"profiles");
+    waitUntil([] { return stillChecking() == 0; });
+    pump(0.2);
+    uint64_t t3 = mach_absolute_time();
+    NSUInteger cards = 0;
+    NSMutableArray *all = [NSMutableArray array];
+    collect(w.contentView, NSView.class, all);
+    for (NSView *v in all) cards += [v.identifier hasPrefix:@"settings.profile."];
+    int onQueue = count("certificates", false, t0, t3), onMain = count("certificates", true, t0, t3);
+    reads = mainThreadReads(t0, t3);
+    CHECK(cards >= 3 && onQueue >= 1 && onMain == 0 && reads.empty(), "TQSL's certificates read off the main thread (%d), never on it (%d), for %lu "
+          "profiles; nothing read on the main thread while Profiles was made and filled (%s)", onQueue, onMain, (unsigned long)cards,
+          reads.empty() ? "none" : reads.c_str());
+    // A later open (the snapshot kept): the pills at once as they were, then the new snapshot, once for the open.
+    doneWithSettings();
+    listenToSignposts(true);
+    t0 = mach_absolute_time();
+    runItem("Settings...");
+    showSettingsPage(@"accounts");
+    NSString *again = pillOf(@"settings.account.qrz-xml");
+    reads = mainThreadReads(t0, mach_absolute_time());
+    waitUntil([] { return stillChecking() == 0; });
+    pump(0.3);
+    int certs = count("certificates", false, t0, mach_absolute_time());
+    CHECK([again isEqualToString:@"Saved"] && reads.empty() && certs == 1,
+          "Opened again: the last statuses at once ('%s'), nothing read on the main thread (%s), the certificates read once for the open (%d)",
+          again.UTF8String, reads.empty() ? "none" : reads.c_str(), certs);
+    // Off: its pill says so once the statuses are in, as base42's.
+    NSView *hamqth = viewWithIdentifier(w.contentView, @"settings.account.hamqth");
+    NSSwitch *toggle = (NSSwitch *)viewWithIdentifier(hamqth, @"account.switch");
+    [toggle performClick:nil];
+    pump(0.1);
+    forgetSettings(true);
+    openLink(@"account:hamqth");
+    waitUntil([] { return stillChecking() == 0; });
+    NSString *off = pillOf(@"settings.account.hamqth");
+    toggle = (NSSwitch *)viewWithIdentifier(viewWithIdentifier(settingsWindow().contentView, @"settings.account.hamqth"), @"account.switch");
+    [toggle performClick:nil];
+    pump(0.1);
+    CHECK([off isEqualToString:@"Off"], "An account switched off: its pill 'Off' once the statuses are in (%s)", off.UTF8String);
+    (void)t2;
+
+    // A Keychain that refuses (locked, its unlock cancelled): no account found, as base42 showed it, and nothing left checking.
+    setenv("ADIFLINT_TEST_KEYCHAIN_REFUSES", "1", 1);
+    forgetSettings(true);
+    runItem("Settings...");
+    showSettingsPage(@"accounts");
+    w = settingsWindow();
+    bool settled = waitUntil([] { return stillChecking() == 0; });
+    NSTextField *none = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.accounts.none");
+    NSView *list = viewWithIdentifier(w.contentView, @"settings.accounts.list");
+    bool refusedOk = settled && !none.hidden && [none.stringValue isEqualToString:@"No accounts are set up. Choose Add to set one up."] &&
+                     ((NSStackView *)list).arrangedSubviews.count == 0;
+    unsetenv("ADIFLINT_TEST_KEYCHAIN_REFUSES");
+    // TQSL not installed (no certificates): each profile's popup as base42's, nothing left checking.
+    NSString *certs1 = [tqslDir stringByAppendingPathComponent:@"certs"], *away = [tqslDir stringByAppendingPathComponent:@"certs-h12"];
+    [NSFileManager.defaultManager moveItemAtPath:certs1 toPath:away error:nil];
+    forgetSettings(true);
+    runItem("Settings...");
+    showSettingsPage(@"profiles");
+    w = settingsWindow();
+    bool noTqsl = waitUntil([] { return stillChecking() == 0; });
+    NSPopUpButton *popup = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"profile.certificate");
+    noTqsl &= [popup.itemTitles containsObject:@"Refresh List"] && ![popup.itemTitles containsObject:@"W9CLB (serial 4242)"];
+    [NSFileManager.defaultManager moveItemAtPath:away toPath:certs1 error:nil];
+    // An accounts file that can't be read: its problem said, the accounts from the Keychain, nothing left checking.
+    NSString *accounts = [tmp stringByAppendingPathComponent:@"ADIFLint-integrations.json"];
+    NSData *kept = [NSData dataWithContentsOfFile:accounts];
+    [@"{ not json" writeToFile:accounts atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    forgetSettings(true);
+    runItem("Settings...");
+    showSettingsPage(@"accounts");
+    w = settingsWindow();
+    bool unreadable = waitUntil([] { return stillChecking() == 0; });
+    NSTextField *problem = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.accounts.problem");
+    unreadable &= !problem.hidden && [problem.stringValue hasPrefix:@"ADIFLint-integrations.json could not be read"] &&
+                  [pillOf(@"settings.account.qrz-xml") isEqualToString:@"Saved"];
+    [kept writeToFile:accounts atomically:YES];
+    CHECK(refusedOk && noTqsl && unreadable, "The statuses' errors end as base42's, never checking: a Keychain that refuses, no account (%d); TQSL "
+          "missing, its certificates' popup without them (%d); an unreadable accounts file, its problem said and the accounts shown (%d)",
+          refusedOk, noTqsl, unreadable);
+    listenToSignposts(false);
+    forgetSettings(false);
     doneWithSettings();
 }
 

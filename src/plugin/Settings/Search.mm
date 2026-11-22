@@ -35,6 +35,26 @@ bool has(NSString *text, NSString *query) {
 
 }  // namespace
 
+NSString *pageOf(NSString *ident) {
+    if (!ident.length) return nil;
+    // The groups and controls of the pages' tables, read a page at a time in the sidebar's order until one has it, and kept: a group
+    // stays on its page. An identifier none has (an account set up since, say) has the tables read again.
+    static NSMutableDictionary<NSString *, NSString *> *pages = [NSMutableDictionary dictionary];
+    static size_t read = 0;  // the pages whose tables are in `pages`
+    const std::vector<settingspage::Entry> &all = settingspage::all();
+    for (int pass = 0; pass < 2; ++pass) {
+        if (NSString *key = pages[ident]) return key;
+        if (pass) [pages removeAllObjects], read = 0;
+        for (; read < all.size(); ++read) {
+            for (const Entry &e : [all[read].page searchEntries])
+                for (NSString *name in @[ e.group ?: @"", e.control ?: @"" ])
+                    if (name.length && !pages[name]) pages[name] = all[read].key;
+            if (NSString *key = pages[ident]) return ++read, key;
+        }
+    }
+    return nil;
+}
+
 std::vector<Result> find(NSString *query) {
     std::vector<Result> out;
     if (!query.length) return out;

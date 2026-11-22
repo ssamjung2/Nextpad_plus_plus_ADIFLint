@@ -19,6 +19,13 @@ namespace {
 
 // Keep them's choices, in days (0: for ever), and each one's title.
 const int kKeepDays[] = {1, 7, 30, 90, 365, 0};
+// The local logbooks as the page last read them (when it was made, and when the database changed): what search names, so that
+// searching never opens the database (only the page does).
+std::vector<adif::db::Logbook> &keptLogbooks() {
+    static std::vector<adif::db::Logbook> books;
+    return books;
+}
+
 NSString *keepTitle(int d) { return d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : @(d)}); }
 
 // What the page shows, in its order: each group's heading, then what is in it (Search.h, searchEntries); the page labels its rows
@@ -158,6 +165,7 @@ static NSString *byteText(long long bytes) {
         open = d.isOpen();
         if (!open) return;
         books = d.logbooks();
+        keptLogbooks() = books;
         spots = d.spotCount();
         oldest = d.oldestSpot();
         bytes = d.fileBytes();
@@ -416,14 +424,10 @@ static long long dbBookOf(NSView *v) {
 }
 
 + (settingssearch::Entries)searchEntries {
-    // The table, with each local logbook's card (its name, from the database) after Local Logbooks' Add.
+    // The table, with each local logbook's card (its name, as the page last read it) after Local Logbooks' Add.
     settingssearch::Entries out = entries();
-    std::vector<adif::db::Logbook> books;
-    localdb::with([&](adif::db::Database &d) {
-        if (d.isOpen()) books = d.logbooks();
-    });
     size_t at = 2;
-    for (const adif::db::Logbook &b : books)
+    for (const adif::db::Logbook &b : keptLogbooks())
         out.insert(out.begin() + (long)at++, {@"settings.database", [NSString stringWithFormat:@"settings.db.chevron.db.book.%lld", b.id],
                                               ADIFString(b.name), nil, nullptr, false});
     return out;

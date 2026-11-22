@@ -13,14 +13,20 @@
 // keychainService ("ADIF Lint: QRZ.com Logbook", a logbook's account adding " W1AW"), never in a
 // file. Test mode (ADIFLINT_FAKE_LOOKUP_DIR set) keeps them in memory, every integration starting
 // with a "TEST" account.
+//
+// Threading: the main thread, but for savedCredential and readCredentials, which any thread may call (Settings asks them on a
+// queue of its own while it opens: SecItemCopyMatching blocks its caller, Apple's SecItemCopyMatching, "Performance
+// considerations", read 2026-11-22). Whether a credential is saved is asked of its attributes, never its secret.
 #pragma once
 
 #import <Foundation/Foundation.h>
 
 #include "adif_integrations.h"
 
+#include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 extern NSString *const ADIFAccountsChangedNotification;  // the accounts' list, order or switches changed
@@ -72,7 +78,35 @@ BOOL deleteCredential(const Integration &in, NSString *label);
 // Test a typed credential before it is saved; it stands in for the saved one during the test only.
 void testCredential(const Integration &in, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message));
 bool testing(const Integration &in, NSString *label);  // a test's typed credential stands in now
-bool saved(const Integration &in, NSString *label);    // its credential is saved (a server's: its address)
+bool saved(const Integration &in, NSString *label);    // its credential is saved (a server's: its address), asked of its attributes
+
+/// What the Keychain says of an account's credential, asked of its attributes alone (never its secret): whether one is saved (a
+/// server's: its address), and its username (nil none; an API key's is "API key").
+struct Saved {
+    bool saved = false;
+    NSString *user = nil;
+};
+/// One Keychain query of an account's credential, its attributes only (a typed credential under test doesn't stand in). Any thread.
+Saved savedCredential(const Integration &in, NSString *label);
+
+/// The accounts' credentials as one moment saw them (Settings' status snapshot), by account: what Settings shows while it opens, so
+/// that nothing on the main thread waits for the Keychain. An account it doesn't hold is unknown.
+class Credentials {
+public:
+    /// What was saved for the account, or nullptr when it wasn't asked.
+    const Saved *find(const Integration &in, const std::string &label) const;
+    /// Kept for the account: asked, or known from what was just saved or removed.
+    void keep(const Integration &in, const std::string &label, Saved saved);
+    bool empty() const { return byService_.empty(); }
+
+private:
+    std::map<std::string, Saved> byService_;  // by Keychain service name
+};
+/// The accounts whose credentials Settings shows (each listed account, and each supported integration's first), to be asked on
+/// another thread by readCredentials. Main thread.
+std::vector<std::pair<const Integration *, std::string>> credentialsToRead();
+/// Each of them asked of the Keychain (savedCredential). Any thread.
+Credentials readCredentials(const std::vector<std::pair<const Integration *, std::string>> &accounts);
 
 // ── Accounts ──
 
@@ -98,6 +132,13 @@ void setOrder(const std::vector<std::pair<std::string, std::string>> &shown);
 
 // The account Look up uses: the first usable one, in order, that looks up callsigns. nullptr: none.
 const Account *lookupAccount();
+
+/// listed, usable, lookupAccount and unmet as `known` saw the credentials, with no Keychain query: an account it doesn't hold counts
+/// as saved (Settings shows it as being checked until it knows). Main thread.
+std::vector<Account> listed(Scope scope, const Credentials &known);
+bool usable(const Account &a, const Credentials &known);
+const Account *lookupAccount(const Credentials &known);
+NSString *unmet(const Account &account, Capability capability, const Credentials &known);
 
 // Why an account's capability can't be used now, or nil when it can: the account not set up or off (unless the provider
 // does it without the account), a companion account (catalog companionOf) missing or off for a capability both list, or

@@ -205,6 +205,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Foundation/Observe.mm
         src/plugin/Foundation/PluginHost.mm
         src/plugin/Foundation/SettingChanged.mm
+        src/plugin/Foundation/Signposts.mm
         src/plugin/Foundation/Strings.mm
         src/plugin/Foundation/Timers.mm
         src/plugin/Panels/Clocks/Clocks.mm
@@ -295,6 +296,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/SectionPanels.mm
         src/plugin/Settings/SettingsPage.mm
         src/plugin/Settings/SettingsWindow.mm
+        src/plugin/Settings/StatusSnapshot.mm
         src/plugin/Tools/ActivationTracker.mm
         src/plugin/Tools/Awards.mm
         src/plugin/Tools/BulkEdit.mm

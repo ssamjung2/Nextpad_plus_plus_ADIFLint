@@ -268,14 +268,14 @@ Tasks: R20 gear links; R21 reset per page; R22 export and import; regenerate scr
 
 ## 9. Measurements
 
-To be filled in by Phase 0 and updated after Phases 1 and 2.
+Filled in by h12a (2026-11-22, base42 against its change, in the harness: 22 accounts, 3 profiles, 3 TQSL certificates; five cold opens each in a fresh process and five warm, medians). The first number is the Settings command's; in brackets, the Map's Map Display button, an account's deep link (`openAccount`) and the Map Detail group. "After Phase 1" is a variant measured for this only: the change with every page made with the window. (md2's earlier 1,103 ms, 2026-11-19, was the Map Display button with fewer accounts.)
 
 | Scenario | Baseline | After Phase 1 | After Phase 2 |
 |---|---|---|---|
-| First open, cold | 1,103 ms (md2, 2026-11-19, in the harness: the Map's Map Display button, the 13 pages made; not yet the 5-account, 3-profile configuration) | | |
-| First open, warm | 15 ms median (md2, the same) | | |
-| Main-thread Keychain calls during open | | 0 | 0 |
-| `certs/user` reads during open | | 1 (background) | 1 (background) |
+| First open, cold | 1,436 ms (1,367; 1,440; 1,363) | 1,311 ms (1,279; 1,327; 1,265) | **128 ms** (206; 355; 130) |
+| First open, warm | 107 ms (10.6; 92; 10.1) | 103 ms (12.4; 90; 3.1) | **1.5 ms** (5.7; 18; 4.8) |
+| Main-thread Keychain calls during open | 2,955 (the command; 2,175 Map Display's) | 0 from Settings' code | 0 from Settings' code (outside it: the accounts file's first read in a session, the spot feeds' account check) |
+| `certs/user` reads during open | 9, on the main thread (6 Map Display's) | 1 (background) | 1 (background) |
 
 ## 10. Risks
 
@@ -305,6 +305,6 @@ To be filled in by Phase 0 and updated after Phases 1 and 2.
 | Phase 2's split of `SettingsPanel.mm` by page; the page table (part of R1) | Settings pages steps sp1 to sp3b | Done 2026-11-18 |
 | Phase 0's key inventory (section 3.1's kinds, where each key is edited, section 3's keys confirmed); the registry (4.1); `docs/SETTINGS_KEYS.md` | H11, first half (h11a) | Done 2026-11-21 (base40): 305 declarations in `src/core/adif_settings.h`; `docs/SETTINGS_KEYS.md` |
 | Search from the declarations, its results list, dynamic names (R14 to R17); a panel and Settings in step (3.1); each setting's page declared for R21 and R22; `SETTINGS_KEYS.md` kept equal to the code | H11, second half (h11b) | Done 2026-11-22 (base42): search from each page class's table with no page built, its results list in the sidebar's place; one `ADIFSettingChangedNotification`; each setting's page and Resets in its declaration; `SETTINGS_KEYS.md` checked by `adif_tests` |
-| Phase 0's timings; Phase 1 (R9 to R13); lazy pages (R4 to R8); deep links from the registry (R1, R18, R19's lookup) | H12's first half (h12a, with G20) | Running from base42 (2026-11-22) |
+| Phase 0's timings; Phase 1 (R9 to R13); lazy pages (R4 to R8); deep links from the registry (R1, R18, R19's lookup) | H12's first half (h12a, with G20) | Done 2026-11-22 (base44): pages made when first needed, none at the open; a status snapshot on its own queue, attributes only; "Checking..." until it arrives; `showSetting(ident)`; section 9 filled in; the window's least width left for J |
 | Phase 3 (the layout), Phase 4 (download cards), section 5's conventions, R20's gear buttons, Phase 6 step 1 | J | After H |
 | Phase 5, R21's buttons, R22, Phase 6 step 2 | After the spike | — |

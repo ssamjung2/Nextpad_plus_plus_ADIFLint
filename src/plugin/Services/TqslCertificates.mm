@@ -9,6 +9,7 @@
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "Services/Tqsl.h"
+#import "Foundation/Signposts.h"
 
 #include "adif_spec.h"
 
@@ -35,6 +36,7 @@ adif::TqslKeyCheck check(const adif::TqslCertificate &c, NSString *passphrase) {
 }
 
 std::vector<adif::TqslCertificate> certificates() {
+    SIGNPOST_INTERVAL(signposts::settings(), "certificates");
     std::vector<adif::TqslCertificate> certs;
     std::string folder = tqsl::folder();
     if (!folder.empty())

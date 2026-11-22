@@ -1,8 +1,14 @@
-// The Settings window: ADIFSettingsWindow (the sidebar, search and its results, the page heading and the page table's pages), the
-// window round it, made and kept up to date, and opening it.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Settings window: ADIFSettingsWindow (the sidebar, search and its results, the page heading and the page table's pages, each
+// made the first time it is needed), the window round it, made and kept up to date, and opening it.
+//
+// Threading: the main thread. The accounts' and TQSL's statuses come from the status snapshot (StatusSnapshot.h), made off it.
+// See:       docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
 #import "Settings/SettingsWindowInternal.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPage.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/EditorPage.h"
@@ -32,8 +38,13 @@
 #import "UI/Controls.h"
 #import "UI/Pills.h"
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
+#import "Foundation/Observe.h"
+#import "Services/Spots.h"
+#import "Services/Applications.h"
 
 #include <array>
+#include <cstdlib>
 #include <string>
 
 using namespace settingsinternal;
@@ -115,13 +126,6 @@ using namespace settingsinternal;
 }
 @end
 
-// The pages, in the order Settings has always built them (summarize asks them in it too), Map Display last, so that the others'
-// observers register as they always did. A list of its own until each page is built when it is first shown (G20).
-static NSArray<NSString *> *pagesInBuildOrder() {
-    return @[ @"station", @"editor", @"application", @"data", @"pota", @"map", @"spot-sources", @"applications", @"sync", @"database", @"accounts",
-              @"profiles", @"map-display" ];
-}
-
 @implementation ADIFSettingsWindow {
     NSView *_view;  // the view property's: the pages use it too
     NSMutableDictionary<NSString *, NSStackView *> *_categoryPages;
@@ -136,7 +140,11 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     NSArray<NSImage *> *_categoryIcons;
     NSScrollView *_settingsScroll;
     NSView *_settingsDocument;
-    NSMutableDictionary<NSString *, ADIFSettingsPage *> *_pages;  // the page table's pages, by key
+    NSMutableDictionary<NSString *, ADIFSettingsPage *> *_pages;  // the page table's pages made so far, by key
+    NSStackView *_pagesStack;                                      // their views, in the sidebar's order, the one chosen shown
+    // What was set for a page not made yet (a status, a value, a button for its heading): the latest of each, set when it is made.
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *_pendingOrder;
+    NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, void (^)(id)> *> *_pending;
     NSWindow *_window;                                             // the window round it (window), once made
     NSView *_sidebar;                                              // the categories, and the search's line under them
     NSScrollView *_resultsScroll;                                  // the search's results, in the sidebar's place
@@ -145,15 +153,14 @@ static NSArray<NSString *> *pagesInBuildOrder() {
 }
 
 - (instancetype)init {
+    SIGNPOST_INTERVAL(signposts::settings(), "makeSettings");
     if (!(self = [super init])) return nil;
     _categoryPages = [NSMutableDictionary dictionary];
     _categoryButtons = [NSMutableDictionary dictionary];
     _categoryDescriptions = [NSMutableDictionary dictionary];
     _pages = [NSMutableDictionary dictionary];
-
-    // The pages are built in the order Settings has always built them, so that their observers register in that order: each page
-    // table entry's view controller, made with its view (its sections built, its groups registered).
-    for (NSString *key in pagesInBuildOrder()) [self makePage:key];
+    _pending = [NSMutableDictionary dictionary];
+    _pendingOrder = [NSMutableDictionary dictionary];
 
     NSMutableArray<NSString *> *pageKeys = [NSMutableArray array], *pageTitles = [NSMutableArray array], *descriptions = [NSMutableArray array],
                                *symbols = [NSMutableArray array];
@@ -165,7 +172,6 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     }
     _categoryKeys = pageKeys;
     _categoryTitles = pageTitles;
-    NSMutableArray<NSView *> *pagesInOrder = [NSMutableArray array];
 
     NSView *root = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
     root.identifier = @"settings";
@@ -219,10 +225,6 @@ static NSArray<NSString *> *pagesInBuildOrder() {
         [button.widthAnchor constraintEqualToAnchor:sidebar.widthAnchor constant:-26].active = YES;
         [button.heightAnchor constraintEqualToConstant:[key isEqualToString:@"station"] ? 46 : 34].active = YES;
         _categoryButtons[key] = button;
-
-        NSStackView *page = (NSStackView *)_pages[key].view;  // a page view controller's: its sections, stacked by its loadView
-        _categoryPages[key] = page;
-        [pagesInOrder addObject:page];
     }
 
     [sidebar addArrangedSubview:_searchFeedback];
@@ -267,10 +269,6 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     _settingsScroll.drawsBackground = NO;
     _settingsScroll.borderType = NSNoBorder;
     _settingsScroll.translatesAutoresizingMaskIntoConstraints = NO;
-    // A card dragged in Accounts, Spot Sources or Applications and held past the edge scrolls the pages (from a section panel too).
-    self.accounts.accountList.scrollView = _settingsScroll;
-    self.spotSources.spotsCards.scrollView = _settingsScroll;
-    self.applications.appsCards.scrollView = _settingsScroll;
     ADIFSettingsDocument *document = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
     document.translatesAutoresizingMaskIntoConstraints = NO;
     _settingsDocument = document;
@@ -281,10 +279,8 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     pages.detachesHiddenViews = YES;
     pages.identifier = @"settings.pages";
     pages.translatesAutoresizingMaskIntoConstraints = NO;
-    for (NSView *page in pagesInOrder) [pages addArrangedSubview:page];
     [document addSubview:pages];
-    for (NSView *page in pages.arrangedSubviews)
-        [page.widthAnchor constraintEqualToAnchor:pages.widthAnchor].active = YES;
+    _pagesStack = pages;  // each page's view joins it when the page is made
     _settingsScroll.documentView = document;
     NSClipView *clip = _settingsScroll.contentView;
     [NSLayoutConstraint activateConstraints:@[
@@ -333,39 +329,84 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     ]];
 
     _view = root;
-    for (NSUInteger i = 0; i < _categoryKeys.count; ++i) {
-        NSStackView *page = _categoryPages[_categoryKeys[i]];
-        page.identifier = [@"settings.page." stringByAppendingString:_categoryKeys[i]];
-        page.accessibilityLabel = T(_categoryTitles[i]);
-        _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
-    }
-    [self refresh];
-    // The main button of each reference-data group sits in its heading, beside the status pill.
-    [self.qsoData putInHeader:self.qsoData.countryUpdate ofGroup:@"settings.country"];
-    [self.pota putInHeader:self.pota.potaUpdate ofGroup:@"settings.pota"];
-    [self.qsoData putInHeader:self.qsoData.iotaUpdate ofGroup:@"settings.iota"];
-    [self selectCategory:@"station"];
+    for (NSUInteger i = 0; i < _categoryKeys.count; ++i) _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
+    // The main button of each reference-data group sits in its heading, beside the status pill (when its page is made).
+    [self forPage:@"data" set:@"countryButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
+    [self forPage:@"pota" set:@"potaButton" by:^(ADIFPotaPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
+    [self forPage:@"data" set:@"iotaButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
+    // Station is chosen at first; its page is made when the window is about to be shown (showChosenPage).
+    [self chooseCategory:@"station"];
+    [self summarize];
+    // The statuses: asked for again when the accounts change; when they arrive, the pages made show them.
+    __weak ADIFSettingsWindow *weakSelf = self;
+    ui::observe(ADIFAccountsChangedNotification, nil, self, ^(NSNotification *) {
+        if (weakSelf) settingsstatus::request();
+    });
+    settingsstatus::setArrived(^{ [weakSelf statusArrived]; });
     return self;
 }
 
-// A page of the page table made, and its view with it: its sections built, its groups registered.
-- (void)makePage:(NSString *)key {
-    for (const settingspage::Entry &e : settingspage::all())
-        if ([e.key isEqualToString:key] && e.page) {
-            ADIFSettingsPage *page = [[e.page alloc] initWithSettings:self];
-            _pages[key] = page;
-            (void)page.view;
-        }
+// A page of the page table, made the first time it is asked for: its view, with its sections and their groups, put in the pages'
+// stack at its place, hidden until chosen; then filled as Settings' refresh would fill it now (R8), and what was set for it before it
+// was made set (R7). nil: no such page.
+- (ADIFSettingsPage *)page:(NSString *)key {
+    if (ADIFSettingsPage *made = _pages[key]) return made;
+    NSUInteger index = [_categoryKeys indexOfObject:key];
+    if (index == NSNotFound) return nil;
+    const settingspage::Entry &e = settingspage::all()[index];
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "makePage", key.UTF8String);
+    ADIFSettingsPage *page = [[e.page alloc] initWithSettings:self];
+    _pages[key] = page;
+    NSStackView *view = (NSStackView *)page.view;  // a page view controller's: its sections, stacked by its loadView
+    view.identifier = [@"settings.page." stringByAppendingString:key];
+    view.accessibilityLabel = T(_categoryTitles[index]);
+    _categoryPages[key] = view;
+    NSUInteger at = 0;  // after the made pages before it in the sidebar's order
+    for (NSUInteger i = 0; i < index; ++i) at += _pages[_categoryKeys[i]] != nil;
+    [_pagesStack insertArrangedSubview:view atIndex:at];
+    [view.widthAnchor constraintEqualToAnchor:_pagesStack.widthAnchor].active = YES;
+    // A card dragged in Accounts, Spot Sources or Applications and held past the edge scrolls the pages (from a section panel too).
+    if ([key isEqualToString:@"accounts"]) self.accounts.accountList.scrollView = _settingsScroll;
+    if ([key isEqualToString:@"spot-sources"]) self.spotSources.spotsCards.scrollView = _settingsScroll;
+    if ([key isEqualToString:@"applications"]) self.applications.appsCards.scrollView = _settingsScroll;
+    [self.accounts beginPass];
+    if (page == self.spotSources) [self.spotSources fillSpots];
+    if (page == self.accounts) {
+        [self.accounts reloadAccountFields];
+        [self.accounts rebuildAccounts];
+    }
+    if (page == self.profiles) [self.profiles rebuildProfiles];
+    [page summarizeGroups];
+    for (NSString *what in _pendingOrder[key]) _pending[key][what](page);
+    [_pending removeObjectForKey:key];
+    [_pendingOrder removeObjectForKey:key];
+    [self.accounts endPass];
+    // Its statuses: the session's last snapshot shown at once, a new one asked for.
+    if (page == self.accounts || page == self.profiles || page == self.spotSources) settingsstatus::request();
+    return page;
 }
 
-// A group by its identifier: the one a page registered.
+- (void)forPage:(NSString *)key set:(NSString *)what by:(void (^)(id page))apply {
+    if (ADIFSettingsPage *made = _pages[key]) return apply(made);
+    if (!_pending[key]) _pending[key] = [NSMutableDictionary dictionary], _pendingOrder[key] = [NSMutableArray array];
+    [_pendingOrder[key] removeObject:what];  // the latest last
+    [_pendingOrder[key] addObject:what];
+    _pending[key][what] = apply;
+}
+
+// A group by its identifier: the one a page registered, its page made.
 - (NSStackView *)groupNamed:(NSString *)ident {
     return [[self pageWithGroup:ident] groupNamed:ident];
 }
 
 - (ADIFSettingsPage *)pageWithGroup:(NSString *)ident {
     NSString *key = [self categoryForGroup:ident];
-    return key ? _pages[key] : nil;
+    return key ? [self page:key] : nil;
+}
+
+// The page chosen made, before the window is shown.
+- (void)showChosenPage {
+    if (!_pages[_selectedCategory]) [self selectCategory:_selectedCategory];
 }
 
 - (ADIFStationPage *)station {
@@ -423,6 +464,7 @@ static NSArray<NSString *> *pagesInBuildOrder() {
 - (void)selectCategory:(NSString *)key {
     NSUInteger index = [_categoryKeys indexOfObject:key];
     if (index == NSNotFound) return;
+    [self page:key];
     // POTA Parks belongs to both Data and POTA: its one card goes to the page shown (Data's last, POTA's first).
     if ([key isEqualToString:@"data"] || [key isEqualToString:@"pota"]) {
         NSView *parks = [self groupNamed:@"settings.pota"];
@@ -435,6 +477,15 @@ static NSArray<NSString *> *pagesInBuildOrder() {
             [parks.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
         }
     }
+    [self chooseCategory:key];
+    [_settingsScroll layoutSubtreeIfNeeded];
+    [_settingsScroll.contentView scrollToPoint:NSZeroPoint];
+    [_settingsScroll reflectScrolledClipView:_settingsScroll.contentView];
+}
+
+// The page chosen: its name in the sidebar and in the heading, its view the one shown (once made).
+- (void)chooseCategory:(NSString *)key {
+    NSUInteger index = [_categoryKeys indexOfObject:key];
     _selectedCategory = key;
     for (NSString *candidate in _categoryKeys) {
         _categoryPages[candidate].hidden = ![candidate isEqualToString:key];
@@ -443,9 +494,6 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     _categoryTitle.stringValue = T(_categoryTitles[index]);
     _categoryIcon.image = _categoryIcons[index];
     _categoryDescription.stringValue = _categoryDescriptions[key] ?: @"";
-    [_settingsScroll layoutSubtreeIfNeeded];
-    [_settingsScroll.contentView scrollToPoint:NSZeroPoint];
-    [_settingsScroll reflectScrolledClipView:_settingsScroll.contentView];
 }
 
 - (void)categorySelected:(NSButton *)sender {
@@ -644,15 +692,13 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     return cell;
 }
 
-// The page a group is on: the one that registered it.
+// The page a group is on, from the pages' search tables: no page made to find it.
 - (NSString *)categoryForGroup:(NSString *)ident {
-    for (NSString *key in _pages)
-        if ([_pages[key] groupNamed:ident]) return key;
-    return nil;
+    return settingssearch::pageOf(ident);
 }
 
 - (void)showWelcome {
-    NSTextField *welcome = self.station.welcome;
+    NSTextField *welcome = ((ADIFStationPage *)[self page:@"station"]).welcome;
     welcome.hidden = NO;
     [self selectCategory:@"station"];
     [_view.window makeFirstResponder:self.station.stationCall];
@@ -670,11 +716,15 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     }
 }
 
-// What each group's heading says is set in it, at a glance: each page says its own groups', in the order the pages are built (the
-// ones built so far).
+// What each group's heading says is set in it, at a glance: each page made says its own groups', in the sidebar's order; Station's
+// line in the sidebar from the settings while its page isn't made.
 - (void)summarize {
+    SIGNPOST_INTERVAL(signposts::settings(), "summarize");
     if (!_pages) return;
-    for (NSString *key in pagesInBuildOrder()) [_pages[key] summarizeGroups];
+    for (NSString *key in _categoryKeys) [_pages[key] summarizeGroups];
+    if (!_pages[@"station"])
+        [self setSubtitle:[ADIFStationPage summaryOfCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())]
+                   ofPage:@"station"];
 }
 
 // A second line under a page's name in the sidebar: Station's callsign and grid (its summarizeGroups).
@@ -684,12 +734,30 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     [nav setNeedsDisplay:YES];
 }
 
+// What is saved, read again into the pages made (R8; one made later is filled when it is), each account card once; the statuses
+// asked for again.
 - (void)refresh {
+    SIGNPOST_INTERVAL(signposts::settings(), "refresh");
+    settingsstatus::request();
+    [self.accounts beginPass];
     [self.spotSources fillSpots];
     [self.accounts reloadAccountFields];
     [self.accounts rebuildAccounts];
+    if (!self.accounts) spotfeeds::accountsChanged();  // as the Accounts page's rebuild tells the spot feeds, at each open
     [self.profiles rebuildProfiles];
     [self summarize];
+    [self.accounts endPass];
+}
+
+// A status snapshot in: the pages made that show it read it again (an account's username only where nothing was typed over it).
+- (void)statusArrived {
+    SIGNPOST_INTERVAL(signposts::settings(), "statusArrived");
+    [self.accounts beginPass];
+    [self.accounts statusArrived];
+    [self.profiles statusArrived];
+    if (!self.accounts) [self.spotSources accountsChanged];  // the Accounts page's rebuild tells it otherwise
+    [self summarize];
+    [self.accounts endPass];
 }
 
 - (void)showSource:(NSInteger)source {
@@ -723,7 +791,26 @@ static NSArray<NSString *> *pagesInBuildOrder() {
         return;
     }
     const Integration *in = source >= 0 ? integrations::forLegacySource((int)source) : nullptr;
-    if (in) [self.accounts showIntegration:ADIFString(in->id)];
+    if (in) [(ADIFAccountsPage *)[self page:@"accounts"] showIntegration:ADIFString(in->id)];
+}
+
+// A setting by its identifier (a group's, or a control's: R18), shown as a search result is: its page, the control in view with the
+// keyboard on it, or the group. NO: no page's table has it.
+- (BOOL)showSetting:(NSString *)ident {
+    NSString *key = settingssearch::pageOf(ident);
+    if (!key) return NO;
+    [self selectCategory:key];
+    ADIFSettingsPage *page = _pages[key];
+    NSView *control = [self viewIdentified:ident in:page.view];
+    if ([page groupNamed:ident] || !control) {
+        [self openGroup:ident];
+        return YES;
+    }
+    [page revealMatch:control];
+    [_settingsScroll layoutSubtreeIfNeeded];
+    [control scrollRectToVisible:control.bounds];
+    if (control.acceptsFirstResponder && !control.hiddenOrHasHiddenAncestor) [_view.window makeFirstResponder:control];
+    return YES;
 }
 
 - (void)focusSetting:(NSView *)view {
@@ -733,10 +820,56 @@ static NSArray<NSString *> *pagesInBuildOrder() {
     [view scrollRectToVisible:view.bounds];
 }
 
+- (NSWindow *)madeWindow {
+    return _window;
+}
+
+#pragma mark - The tests' interface
+
+// The harness reaches these through the runtime (as it reaches search: settingsResultsFor:); no header names them.
+
+// Settings as it was before its first open: its window closed and dropped with its pages (a section in a panel of its own is the
+// caller's to close first); with `statuses`, the session's status snapshot dropped too.
++ (void)forgetForTests:(BOOL)statuses {
+    settingswindow::forget();
+    if (statuses) settingsstatus::forget();
+}
+
+// A deep link, by name, as its caller makes it: "settings:<source>" (openSettings), "account:<id>", "profiles:<name>",
+// "facts:<name>", "welcome" (the first run's: openSettings(-1), then showWelcome), "setting:<ident>" (showSetting), "spotSources",
+// "station" (the section panels), and "closePanels" (both closed).
++ (void)openForTests:(NSString *)link {
+    NSRange colon = [link rangeOfString:@":"];
+    NSString *kind = colon.location == NSNotFound ? link : [link substringToIndex:colon.location];
+    std::string arg = colon.location == NSNotFound ? std::string() : ADIFStd([link substringFromIndex:NSMaxRange(colon)]);
+    if ([kind isEqualToString:@"settings"]) settingswindow::openSettings(std::atol(arg.c_str()));
+    else if ([kind isEqualToString:@"account"]) settingswindow::openAccount(arg);
+    else if ([kind isEqualToString:@"profiles"]) settingswindow::openProfiles(arg, false);
+    else if ([kind isEqualToString:@"facts"]) settingswindow::openProfiles(arg, true);
+    else if ([kind isEqualToString:@"setting"]) settingswindow::showSetting(arg);
+    else if ([kind isEqualToString:@"spotSources"]) settingswindow::openSpotSources();
+    else if ([kind isEqualToString:@"station"]) settingswindow::openStation();
+    else if ([kind isEqualToString:@"closePanels"]) settingswindow::closeSpotSources(), settingswindow::closeStation();
+    else if ([kind isEqualToString:@"welcome"]) {
+        settingswindow::openSettings(-1);
+        settingswindow::showWelcome();
+    }
+}
+
+// The pages made, in the sidebar's order (their keys); none before Settings is made.
++ (NSArray<NSString *> *)madePagesForTests {
+    ADIFSettingsWindow *made = settingswindow::settings();
+    NSMutableArray *keys = [NSMutableArray array];
+    for (NSString *key in made ? made->_categoryKeys : @[])
+        if (made->_pages[key]) [keys addObject:key];
+    return keys;
+}
+
 // The window round Settings, made the first time it is asked for (settingswindow::settingsWindow()).
 - (NSWindow *)window {
     NSWindow *w = _window;
     if (w) return w;
+    SIGNPOST_INTERVAL(signposts::settings(), "makeWindow");
     w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 720, 700)
                                     styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                       backing:NSBackingStoreBuffered
@@ -801,91 +934,145 @@ static ADIFSettingsWindow *gSettings;  // made once, by ensureSettings
 
 ADIFSettingsWindow *settings() { return gSettings; }
 
-// ADIF Lint Settings: made once, for the Map's Settings card, with what they say now.
+void forget() {
+    NSWindow *w = gSettings.madeWindow;
+    [w orderOut:nil];
+    w.identifier = nil;  // not Settings' any more, while AppKit still lists it
+    gSettings = nil;
+}
+
+// ADIF Lint Settings: made once (no page yet), with what they say now: set in each page made, kept for each page not made yet.
 void ensureSettings() {
     if (!gSettings) {
         gSettings = [[ADIFSettingsWindow alloc] init];
-        [gSettings.spotSources offerPanel:@"settings.spots"
-                                      tip:T(@"Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console")];
-        [gSettings.station offerPanel:@"settings.station"
-                                  tip:T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console")];
+        NSString *spotsTip = T(@"Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console");
+        [gSettings forPage:@"spot-sources" set:@"offerPanel" by:^(ADIFSpotSourcesPage *p) { [p offerPanel:@"settings.spots" tip:spotsTip]; }];
+        NSString *stationTip = T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console");
+        [gSettings forPage:@"station" set:@"offerPanel" by:^(ADIFStationPage *p) { [p offerPanel:@"settings.station" tip:stationTip]; }];
+        // The applications' list read at Settings' first open, as when every page was made with the window: its one-time move of
+        // Monitor's older settings is kept then (applicationsMoved), whether or not Applications is shown.
+        (void)applications::instances();
     }
-    [gSettings.qsoData setCountryStatus:ADIFCountryDataStatus() ok:YES];
-    [gSettings.qsoData setLotwUsersStatus:ADIFLotwUsersStatus() ok:YES];
-    [gSettings.qsoData setIotaStatus:ADIFIotaGroupsStatus() ok:YES];
-    [gSettings.pota setPotaStatus:ADIFPotaParksStatus() ok:YES];
-    [gSettings.station setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
-                           logsFolder:ADIFString(settings::logsFolder.get())];
+    NSString *country = ADIFCountryDataStatus(), *lotw = ADIFLotwUsersStatus(), *iota = ADIFIotaGroupsStatus(), *pota = ADIFPotaParksStatus();
+    [gSettings forPage:@"data" set:@"country" by:^(ADIFQsoDataPage *p) { [p setCountryStatus:country ok:YES]; }];
+    [gSettings forPage:@"data" set:@"lotw" by:^(ADIFQsoDataPage *p) { [p setLotwUsersStatus:lotw ok:YES]; }];
+    [gSettings forPage:@"data" set:@"iota" by:^(ADIFQsoDataPage *p) { [p setIotaStatus:iota ok:YES]; }];
+    [gSettings forPage:@"pota" set:@"pota" by:^(ADIFPotaPage *p) { [p setPotaStatus:pota ok:YES]; }];
+    NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get()), *folder = ADIFString(settings::logsFolder.get());
+    [gSettings forPage:@"station" set:@"station" by:^(ADIFStationPage *p) { [p setStationCall:call grid:grid logsFolder:folder]; }];
+    if (!gSettings.station) [gSettings summarize];  // as the station's being set would: Station's line in the sidebar
     refreshSettingsOptions();
-    [gSettings.preferences setOffline:ADIFOffline()];
-    [gSettings.preferences setLanguage:ADIFString(settings::uiLanguage.get())];
-    [gSettings.editor setAdifVersion:ADIFString(settings::adifVersion.get())];
+    BOOL offline = ADIFOffline();
+    [gSettings forPage:@"application" set:@"offline" by:^(ADIFPreferencesPage *p) { [p setOffline:offline]; }];
+    NSString *language = ADIFString(settings::uiLanguage.get());
+    [gSettings forPage:@"application" set:@"language" by:^(ADIFPreferencesPage *p) { [p setLanguage:language]; }];
+    NSString *version = ADIFString(settings::adifVersion.get());
+    [gSettings forPage:@"editor" set:@"version chosen" by:^(ADIFEditorPage *p) { [p setAdifVersion:version]; }];
     refreshMapDetail();
 }
 
 NSWindow *settingsWindow() {
-    static NSWindow *w;
-    if (w) return w;
+    if (gSettings.madeWindow) return gSettings.madeWindow;
+    SIGNPOST_INTERVAL(signposts::settings(), "settingsWindow");
     ensureSettings();
-    w = [gSettings window];
+    return [gSettings window];
+}
+
+// The window, about to be shown: its page chosen made first (Station at first), so that the window shows a page as it comes up and,
+// shown the first time, puts the keyboard in that page's first field as AppKit does; a deep link then chooses its own.
+static NSWindow *shownWindow() {
+    NSWindow *w = settingsWindow();
+    [gSettings showChosenPage];
     return w;
 }
 
 void openSettings(NSInteger source) {
+    const std::string sourceName = std::to_string((long)source);
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "openSettings", sourceName.c_str());
     if (source == -4 && spotSourcesShown()) return openSpotSources();  // the Spots section is in its own panel
-    NSWindow *w = settingsWindow();
+    NSWindow *w = shownWindow();
     [w makeKeyAndOrderFront:nil];
     [gSettings showSource:source];
 }
 
+bool showSetting(const std::string &ident) {
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "showSetting", ident.c_str());
+    NSString *name = ADIFString(ident);
+    if (!settingssearch::pageOf(name)) return false;
+    NSWindow *w = shownWindow();
+    [w makeKeyAndOrderFront:nil];
+    [gSettings refresh];
+    [gSettings showSetting:name];
+    return true;
+}
+
 void refreshSettingsOptions() {
-    [gSettings.editor setEditorValidate:settings::autoValidate.get()
-                                 colour:settings::colour.get()
-                           autocomplete:settings::autocomplete.get()
-                             characters:settings::countCharacters.get()];
-    [gSettings.editor setAdxCheck:settings::checkAdx.get()];
-    [gSettings.editor setCheckLogOnOpen:settings::checkLogOnOpen.get()];
-    [gSettings.editor setRecordPanel:adifhost::recordPanelShown()];
-}
-
-// Settings → Map Detail: the regions to choose from, and the ones downloaded.
-void refreshMapDetail() {
     if (!gSettings) return;
-    std::array<double, 4> box{};
-    NSMutableArray *choices = [NSMutableArray array], *levels = [NSMutableArray array], *have = [NSMutableArray array];
-    for (const mapdetail::Choice &c : mapdetail::choices(mapdetail::shownArea(&box))) [choices addObject:@[ @(c.id.c_str()), @(c.name.c_str()) ]];
-    for (const mapdetail::Level &l : mapdetail::levels())
-        [levels addObject:@[ @(l.zoom), @(tr(l.title).c_str()), @(tr(l.word).c_str()), @(tr(l.what).c_str()) ]];
-    for (const mapdetail::Region &r : mapdetail::regions()) {
-        const mapdetail::Level *level = mapdetail::levelAt(r.maxZoom);
-        NSString *summary = level ? TF(@"{level}: {name}", @{@"level" : @(tr(level->word).c_str()), @"name" : @(tr(level->name).c_str())}) : @"";
-        NSString *size = [NSByteCountFormatter stringFromByteCount:(long long)r.bytes countStyle:NSByteCountFormatterCountStyleFile];
-        NSBezierPath *outline = mapdetail::outlinePath(r);
-        [have addObject:@[ @(r.path.c_str()), @(r.name.c_str()), summary, size, outline ?: [NSNull null] ]];
-    }
-    [gSettings.map setMapDetailChoices:choices levels:levels installed:have];
+    BOOL validate = settings::autoValidate.get(), colour = settings::colour.get(), autocomplete = settings::autocomplete.get(),
+         characters = settings::countCharacters.get();
+    [gSettings forPage:@"editor" set:@"editing" by:^(ADIFEditorPage *p) {
+        [p setEditorValidate:validate colour:colour autocomplete:autocomplete characters:characters];
+    }];
+    BOOL adx = settings::checkAdx.get(), onOpen = settings::checkLogOnOpen.get(), panel = adifhost::recordPanelShown();
+    [gSettings forPage:@"editor" set:@"adx" by:^(ADIFEditorPage *p) { [p setAdxCheck:adx]; }];
+    [gSettings forPage:@"editor" set:@"check on open" by:^(ADIFEditorPage *p) { [p setCheckLogOnOpen:onOpen]; }];
+    [gSettings forPage:@"editor" set:@"record panel" by:^(ADIFEditorPage *p) { [p setRecordPanel:panel]; }];
 }
 
-void offlineChanged() { [gSettings.preferences setOffline:ADIFOffline()]; }
+// Settings → Map Detail: the regions to choose from, and the ones downloaded; worked out when its page is made, if it isn't.
+void refreshMapDetail() {
+    [gSettings forPage:@"map" set:@"mapDetail" by:^(ADIFMapPage *page) {
+        std::array<double, 4> box{};
+        NSMutableArray *choices = [NSMutableArray array], *levels = [NSMutableArray array], *have = [NSMutableArray array];
+        for (const mapdetail::Choice &c : mapdetail::choices(mapdetail::shownArea(&box))) [choices addObject:@[ @(c.id.c_str()), @(c.name.c_str()) ]];
+        for (const mapdetail::Level &l : mapdetail::levels())
+            [levels addObject:@[ @(l.zoom), @(tr(l.title).c_str()), @(tr(l.word).c_str()), @(tr(l.what).c_str()) ]];
+        for (const mapdetail::Region &r : mapdetail::regions()) {
+            const mapdetail::Level *level = mapdetail::levelAt(r.maxZoom);
+            NSString *summary = level ? TF(@"{level}: {name}", @{@"level" : @(tr(level->word).c_str()), @"name" : @(tr(level->name).c_str())}) : @"";
+            NSString *size = [NSByteCountFormatter stringFromByteCount:(long long)r.bytes countStyle:NSByteCountFormatterCountStyleFile];
+            NSBezierPath *outline = mapdetail::outlinePath(r);
+            [have addObject:@[ @(r.path.c_str()), @(r.name.c_str()), summary, size, outline ?: [NSNull null] ]];
+        }
+        [page setMapDetailChoices:choices levels:levels installed:have];
+    }];
+}
 
-void recordPanelChanged(bool shown) { [gSettings.editor setRecordPanel:shown]; }
+void offlineChanged() {
+    BOOL offline = ADIFOffline();
+    [gSettings forPage:@"application" set:@"offline" by:^(ADIFPreferencesPage *p) { [p setOffline:offline]; }];
+}
 
-void adifVersionChosen(const std::string &choice) { [gSettings.editor setAdifVersion:ADIFString(choice)]; }
+void recordPanelChanged(bool shown) {
+    [gSettings forPage:@"editor" set:@"record panel" by:^(ADIFEditorPage *p) { [p setRecordPanel:shown]; }];
+}
 
-void adifVersionsChanged() { [gSettings.editor refreshAdifVersions]; }
+void adifVersionChosen(const std::string &choice) {
+    NSString *version = ADIFString(choice);
+    [gSettings forPage:@"editor" set:@"version chosen" by:^(ADIFEditorPage *p) { [p setAdifVersion:version]; }];
+}
 
-void languageChanged() { [gSettings.preferences setLanguage:ADIFString(settings::uiLanguage.get())]; }
+void adifVersionsChanged() {
+    [gSettings forPage:@"editor" set:@"versions known" by:^(ADIFEditorPage *p) { [p refreshAdifVersions]; }];
+}
+
+void languageChanged() {
+    NSString *language = ADIFString(settings::uiLanguage.get());
+    [gSettings forPage:@"application" set:@"language" by:^(ADIFPreferencesPage *p) { [p setLanguage:language]; }];
+}
 
 void showWelcome() { [gSettings showWelcome]; }
 
 void openAccount(const std::string &integration) {
-    [settingsWindow() makeKeyAndOrderFront:nil];
-    [gSettings.accounts showIntegration:ADIFString(integration)];
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "openAccount", integration.c_str());
+    [shownWindow() makeKeyAndOrderFront:nil];
+    [(ADIFAccountsPage *)[gSettings page:@"accounts"] showIntegration:ADIFString(integration)];
 }
 
 void openProfiles(const std::string &profile, bool facts) {
-    [settingsWindow() makeKeyAndOrderFront:nil];
-    [gSettings.profiles showProfile:ADIFString(profile) facts:facts];
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "openProfiles", profile.c_str());
+    [shownWindow() makeKeyAndOrderFront:nil];
+    [(ADIFProfilesPage *)[gSettings page:@"profiles"] showProfile:ADIFString(profile) facts:facts];
 }
 
 }  // namespace settingswindow

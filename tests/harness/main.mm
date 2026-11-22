@@ -129,6 +129,8 @@ const std::vector<Mode> &modes() {
         {"Shell", "exports", shell::exports, {}},
         {"Settings", "changes", settings::changes, {"SyncActivity.capture", "InteractiveMap.opening"}},
         {"Settings", "results", settings::results, {}},
+        {"Settings", "lazy", settings::lazy, {"Activations.profiles"}},
+        {"Settings", "statuses", settings::statuses, {"Activations.profiles"}},
         }, false},
     };
     return all;

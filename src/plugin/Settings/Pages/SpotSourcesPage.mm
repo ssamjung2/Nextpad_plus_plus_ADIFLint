@@ -2,6 +2,7 @@
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/SettingsInternal.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
@@ -429,7 +430,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     }
 
     if (c.clubsotaShown) {
-        bool account = ADIFIntegrationAccount("clubsota") != nil;
+        bool account = settingsstatus::accountUser("clubsota") != nil;
         NSMutableArray *pills = [NSMutableArray arrayWithObject:sourcePill(spots, spotsSymbol, @"settings.spots.capability.clubsota.spots")];
         if (account) [pills addObject:sourcePill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting")];
         _spotsPills[@"clubsota"] = pills;
@@ -914,8 +915,8 @@ static std::string nodeIdOf(NSButton *b) {
     settingssearch::Entries out(table.begin(), table.begin() + 2);
     for (NSString *key in spotOrder(naturalSpotKeys(c)))
         for (const settingssearch::Entry &e : cards[ADIFStd(key)])
-            if (!([e.control isEqualToString:@"settings.spots.account.clubsota"] && !ADIFIntegrationAccount("clubsota")) &&
-                !([e.control isEqualToString:@"settings.spots.clubsota.remove"] && !(c.clubsotaAdded && !ADIFIntegrationAccount("clubsota"))))
+            if (!([e.control isEqualToString:@"settings.spots.account.clubsota"] && !settingsstatus::accountUser("clubsota")) &&
+                !([e.control isEqualToString:@"settings.spots.clubsota.remove"] && !(c.clubsotaAdded && !settingsstatus::accountUser("clubsota"))))
                 out.push_back(e);
     return out;
 }

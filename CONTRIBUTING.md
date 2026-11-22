@@ -176,7 +176,12 @@ Also run, before a pull request that touches the plugin or the core:
   owner, block)` takes only its own; changes made together go in a `settings::Batch`, told once.
   The Resets that put a setting back, and an operating style that keeps it, are flags in its
   declaration; Settings' search finds it from its page's `+searchEntries` table, which the page
-  builds its labels from. A stored key, and its value's format, never change.
+  builds its labels from. A stored key, and its value's format, never change. A Settings page is
+  made when first needed (`-page:`), so code outside it reaches it through the window's deep links
+  (`settingswindow::showSetting`, `openAccount`, `openProfiles`), never a page made ahead; a value
+  for a page not made yet goes through `forPage:set:by:`. Settings reads the Keychain and TQSL only
+  through its status snapshot (`Settings/StatusSnapshot.h`, made off the main thread), and asks
+  whether a secret is saved by its attributes, never by reading it.
 - **Host limits:** Nextpad++ ignores plugin default shortcuts, `NPPM_SETSTATUSBAR` does
   nothing on macOS, plugins can't supply a lexer, and `NPPN_FILEOPENED` never fires. The
   comments at the top of `src/plugin/ADIFLint.mm` list what the plugin relies on.

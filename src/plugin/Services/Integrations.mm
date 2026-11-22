@@ -3,12 +3,15 @@
 #import "Foundation/L10n.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
 #include "Foundation/PluginHost.h"
 
 #import <Security/Security.h>
 
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
+#include <mutex>
 #include <sys/stat.h>
 
 NSString *const ADIFAccountsChangedNotification = @"ADIFAccountsChangedNotification";
@@ -38,6 +41,20 @@ void ensureProviders() {
 bool fakeMode() {
     const char *d = getenv("ADIFLINT_FAKE_LOOKUP_DIR");
     return d && *d;
+}
+
+// Test mode's stand-in for a Keychain that refuses (locked, and its unlock cancelled): every query finds nothing, as a refused
+// SecItemCopyMatching does. Set by the harness while it checks what Settings shows then.
+bool fakeRefusing() {
+    const char *r = getenv("ADIFLINT_TEST_KEYCHAIN_REFUSES");
+    return r && *r;
+}
+
+// The in-memory stores below (a typed credential under test; test mode's credentials) are read on Settings' queue as well as the
+// main thread: each use holds this.
+std::mutex &storeLock() {
+    static std::mutex m;
+    return m;
 }
 
 // An account's Keychain item: the integration's keychainService, and the logbook's callsign for an account that has one.
@@ -88,11 +105,22 @@ struct Store {
 
 NSString *labelOrNil(const std::string &label) { return label.empty() ? nil : ADIFString(label); }
 
-// A credential is saved: its secret; for a server the user runs, its address (its key may be empty).
-bool hasSecret(const Integration &in, const std::string &label) {
-    if (in.credential == ai::CredentialKind::Server) return savedUser(in, labelOrNil(label)).length > 0;
-    return savedSecret(in, labelOrNil(label)).length > 0;
+// A typed credential under test, standing in for the saved one (nil: none).
+NSArray<NSString *> *candidate(const Integration &in, NSString *label) {
+    std::lock_guard<std::mutex> hold(storeLock());
+    return candidates()[service(in, label)];
 }
+
+// A credential is saved: a secret; for a server the user runs, its address (its key may be empty). Asked of its attributes, never
+// its secret.
+bool hasSecret(const Integration &in, const std::string &label) {
+    if (NSArray<NSString *> *typed = candidate(in, labelOrNil(label)))
+        return (in.credential == ai::CredentialKind::Server ? typed.firstObject : typed.lastObject).length > 0;
+    return savedCredential(in, labelOrNil(label)).saved;
+}
+
+// Whether a credential is saved for an account: from the Keychain, or as a snapshot saw it.
+using Has = std::function<bool(const Integration &in, const std::string &label)>;
 
 bool write() {
     if (!store.readable) return false;
@@ -203,8 +231,13 @@ std::vector<const Integration *> supportedIntegrations(Scope scope) {
 // ── Credentials ──
 
 NSString *savedUser(const Integration &in, NSString *label) {
-    if (NSArray<NSString *> *typed = candidates()[service(in, label)]) return typed.firstObject;
-    if (fakeMode()) return fakeStore()[service(in, label)].firstObject;
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedUser", in.id.c_str());
+    if (NSArray<NSString *> *typed = candidate(in, label)) return typed.firstObject;
+    if (fakeMode()) {
+        if (fakeRefusing()) return nil;
+        std::lock_guard<std::mutex> hold(storeLock());
+        return fakeStore()[service(in, label)].firstObject;
+    }
     CFTypeRef result = NULL;
     if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess || !result)
         return nil;
@@ -213,8 +246,13 @@ NSString *savedUser(const Integration &in, NSString *label) {
 }
 
 NSString *savedSecret(const Integration &in, NSString *label) {
-    if (NSArray<NSString *> *typed = candidates()[service(in, label)]) return typed.lastObject;
-    if (fakeMode()) return fakeStore()[service(in, label)].lastObject;
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedSecret", in.id.c_str());
+    if (NSArray<NSString *> *typed = candidate(in, label)) return typed.lastObject;
+    if (fakeMode()) {
+        if (fakeRefusing()) return nil;
+        std::lock_guard<std::mutex> hold(storeLock());
+        return fakeStore()[service(in, label)].lastObject;
+    }
     CFTypeRef result = NULL;
     if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnData), &result) != errSecSuccess || !result)
         return nil;
@@ -224,6 +262,7 @@ NSString *savedSecret(const Integration &in, NSString *label) {
 
 BOOL deleteCredential(const Integration &in, NSString *label) {
     if (fakeMode()) {
+        std::lock_guard<std::mutex> hold(storeLock());
         [fakeStore() removeObjectForKey:service(in, label)];
         return YES;
     }
@@ -243,6 +282,7 @@ BOOL saveCredential(const Integration &in, NSString *user, NSString *secret, NSS
         return NO;
     }
     if (fakeMode()) {
+        std::lock_guard<std::mutex> hold(storeLock());
         fakeStore()[service(in, label)] = @[ user, secret ];
         return YES;
     }
@@ -262,9 +302,64 @@ BOOL saveCredential(const Integration &in, NSString *user, NSString *secret, NSS
     return st == errSecSuccess;
 }
 
-bool testing(const Integration &in, NSString *label) { return candidates()[service(in, label)] != nil; }
+bool testing(const Integration &in, NSString *label) { return candidate(in, label) != nil; }
 
-bool saved(const Integration &in, NSString *label) { return hasSecret(in, ADIFStd(label ?: @"")); }
+Saved savedCredential(const Integration &in, NSString *label) {
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedCredential", in.id.c_str());
+    Saved out;
+    bool server = in.credential == ai::CredentialKind::Server;
+    if (fakeMode()) {
+        if (fakeRefusing()) return out;
+        NSArray<NSString *> *kept;
+        {
+            std::lock_guard<std::mutex> hold(storeLock());
+            kept = fakeStore()[service(in, label)];
+        }
+        out.user = kept.firstObject;
+        out.saved = (server ? kept.firstObject : kept.lastObject).length > 0;
+        return out;
+    }
+    CFTypeRef result = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess || !result)
+        return out;
+    NSDictionary *attrs = CFBridgingRelease(result);
+    out.user = attrs[(__bridge id)kSecAttrAccount];
+    out.saved = server ? out.user.length > 0 : true;  // its secret is saved with it: Save never keeps an empty one (but a server's key)
+    return out;
+}
+
+const Saved *Credentials::find(const Integration &in, const std::string &label) const {
+    auto it = byService_.find(ADIFStd(service(in, labelOrNil(label))));
+    return it == byService_.end() ? nullptr : &it->second;
+}
+
+void Credentials::keep(const Integration &in, const std::string &label, Saved saved) {
+    byService_[ADIFStd(service(in, labelOrNil(label)))] = saved;
+}
+
+std::vector<std::pair<const Integration *, std::string>> credentialsToRead() {
+    std::vector<std::pair<const Integration *, std::string>> out;
+    auto add = [&](const Integration *in, const std::string &label) {
+        if (!in || !supported(*in)) return;
+        for (const auto &o : out)
+            if (o.first == in && o.second == label) return;
+        out.emplace_back(in, label);
+    };
+    for (const Account &a : config().accounts) add(find(a.integration), a.label);
+    for (const Integration &in : catalog().integrations) add(&in, "");
+    return out;
+}
+
+Credentials readCredentials(const std::vector<std::pair<const Integration *, std::string>> &accounts) {
+    Credentials out;
+    for (const auto &[in, label] : accounts) out.keep(*in, label, savedCredential(*in, labelOrNil(label)));
+    return out;
+}
+
+bool saved(const Integration &in, NSString *label) {
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "saved", in.id.c_str());
+    return hasSecret(in, ADIFStd(label ?: @""));
+}
 
 void testCredential(const Integration &in, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message)) {
     if (in.credential == ai::CredentialKind::ApiKey) user = @"API key";
@@ -284,9 +379,15 @@ void testCredential(const Integration &in, NSString *label, NSString *user, NSSt
     }
     NSString *key = service(in, label);
     NSArray<NSString *> *typed = @[ user, secret ];
-    candidates()[key] = typed;
+    {
+        std::lock_guard<std::mutex> hold(storeLock());
+        candidates()[key] = typed;
+    }
     p->test(in, label, ^(BOOL ok, NSString *message) {
-        if (candidates()[key] == typed) [candidates() removeObjectForKey:key];  // a later test's stays
+        {
+            std::lock_guard<std::mutex> hold(storeLock());
+            if (candidates()[key] == typed) [candidates() removeObjectForKey:key];  // a later test's stays
+        }
         done(ok, message);
     });
 }
@@ -308,19 +409,63 @@ NSString *problem() {
     return store.readable ? nil : store.problem;
 }
 
-std::vector<Account> listed(Scope scope) {
+namespace {
+
+std::vector<Account> listedWith(Scope scope, const Has &has) {
     std::vector<Account> out;
     for (const Account &a : config().accounts) {
         const Integration *in = find(a.integration);
-        if (in && in->scope == scope && supported(*in) && hasSecret(*in, a.label)) out.push_back(a);
+        if (in && in->scope == scope && supported(*in) && has(*in, a.label)) out.push_back(a);
     }
     return out;
 }
 
-bool usable(const Account &a) {
+bool usableWith(const Account &a, const Has &has) {
     const Integration *in = find(a.integration);
-    return in && a.enabled && supported(*in) && hasSecret(*in, a.label);
+    return in && a.enabled && supported(*in) && has(*in, a.label);
 }
+
+const Account *lookupWith(const Has &has) {
+    return ai::lookupAccount(config(), catalog(), [&](const Account &a) {
+        const Integration *in = find(a.integration);
+        return in && (capabilities(*in) & ai::kCallbookLookup) && usableWith(a, has);
+    });
+}
+
+NSString *unmetWith(const Account &a, Capability c, const Has &has) {
+    const Integration *in = find(a.integration);
+    const Provider *p = in ? provider(in->provider) : nullptr;
+    if (!in || !p || !(capabilities(*in) & c)) return T(@"This version of ADIF Lint can't do that with it.");
+    if (usesAccount(*in, c)) {
+        if (!has(*in, a.label)) return T(@"Its credentials aren't saved.");
+        if (!a.enabled) return T(@"The account is off: switch it on to use it.");
+        // A companion (DxQSO's station token and its vendor token): what both do needs both.
+        for (const Integration &other : catalog().integrations) {
+            bool partner = other.companionOf == in->id || in->companionOf == other.id;
+            if (!partner || !other.has(c) || !supported(other)) continue;
+            bool have = std::any_of(config().accounts.begin(), config().accounts.end(),
+                                    [&](const Account &b) { return b.integration == other.id && usableWith(b, has); });
+            if (!have) return TF(@"It needs your {name} account too: add it with Add..., or switch it on.", @{@"name" : T(ADIFString(other.name))});
+        }
+    }
+    return p->unmet ? p->unmet(*in, c) : nil;
+}
+
+// As `known` saw it: an account it didn't ask counts as saved.
+Has knownHas(const Credentials &known) {
+    return [&known](const Integration &in, const std::string &label) {
+        const Saved *s = known.find(in, label);
+        return s ? s->saved : true;
+    };
+}
+
+}  // namespace
+
+std::vector<Account> listed(Scope scope) { return listedWith(scope, hasSecret); }
+std::vector<Account> listed(Scope scope, const Credentials &known) { return listedWith(scope, knownHas(known)); }
+
+bool usable(const Account &a) { return usableWith(a, hasSecret); }
+bool usable(const Account &a, const Credentials &known) { return usableWith(a, knownHas(known)); }
 
 bool enabled(std::string_view integration, NSString *label) {
     const Account *a = config().find(integration, ADIFStd(label ?: @""));
@@ -369,36 +514,16 @@ void setOrder(const std::vector<std::pair<std::string, std::string>> &shown) {
     changed();
 }
 
-const Account *lookupAccount() {
-    return ai::lookupAccount(config(), catalog(), [](const Account &a) {
-        const Integration *in = find(a.integration);
-        return in && (capabilities(*in) & ai::kCallbookLookup) && usable(a);
-    });
-}
+const Account *lookupAccount() { return lookupWith(hasSecret); }
+const Account *lookupAccount(const Credentials &known) { return lookupWith(knownHas(known)); }
 
 bool usesAccount(const Integration &in, Capability c) {
     const Provider *p = provider(in.provider);
     return !(p && (p->withoutAccount & c));
 }
 
-NSString *unmet(const Account &a, Capability c) {
-    const Integration *in = find(a.integration);
-    const Provider *p = in ? provider(in->provider) : nullptr;
-    if (!in || !p || !(capabilities(*in) & c)) return T(@"This version of ADIF Lint can't do that with it.");
-    if (usesAccount(*in, c)) {
-        if (!hasSecret(*in, a.label)) return T(@"Its credentials aren't saved.");
-        if (!a.enabled) return T(@"The account is off: switch it on to use it.");
-        // A companion (DxQSO's station token and its vendor token): what both do needs both.
-        for (const Integration &other : catalog().integrations) {
-            bool partner = other.companionOf == in->id || in->companionOf == other.id;
-            if (!partner || !other.has(c) || !supported(other)) continue;
-            bool have = std::any_of(config().accounts.begin(), config().accounts.end(),
-                                    [&](const Account &b) { return b.integration == other.id && usable(b); });
-            if (!have) return TF(@"It needs your {name} account too: add it with Add..., or switch it on.", @{@"name" : T(ADIFString(other.name))});
-        }
-    }
-    return p->unmet ? p->unmet(*in, c) : nil;
-}
+NSString *unmet(const Account &a, Capability c) { return unmetWith(a, c, hasSecret); }
+NSString *unmet(const Account &a, Capability c, const Credentials &known) { return unmetWith(a, c, knownHas(known)); }
 
 NSString *logbookLabel(const Integration &in, NSString *call) {
     std::string c = ADIFStd(call ?: @""), link;

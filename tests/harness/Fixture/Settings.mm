@@ -14,6 +14,17 @@ NSWindow *settingsWindow() {
     return nil;
 }
 void doneWithSettings() { [settingsWindow() orderOut:nil]; }
+// Settings' window object (ADIFSettingsWindow, its search field's target), nil before it is made.
+id settingsObject() {
+    NSSearchField *search = (NSSearchField *)viewWithIdentifier(settingsWindow().contentView.superview, @"settings.search");
+    return search.target;
+}
+// A page made as Settings makes one the first time it is needed (its window's page:), the page shown left as it was.
+NSView *madeSettingsPage(NSString *key) {
+    id window = settingsObject();
+    if (window) ((id (*)(id, SEL, NSString *))objc_msgSend)(window, NSSelectorFromString(@"page:"), key);
+    return viewWithIdentifier(settingsWindow().contentView, [@"settings.page." stringByAppendingString:key]);
+}
 void closeSettings() { doneWithSettings(); }
 // The page Settings shows ("station", "map-display"...), nil before it is made; and a page shown, as a click on its name does.
 NSString *settingsPageShown() {

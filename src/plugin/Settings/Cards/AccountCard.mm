@@ -1,5 +1,7 @@
-// An account's card: see SettingsCards.h.
+// An account's card: see SettingsCards.h. What is saved for it comes from the status snapshot (StatusSnapshot.h), never the
+// Keychain: until the snapshot knows the account, its pill says it is being checked.
 #import "Settings/SettingsInternal.h"
+#import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/AccountsPage.h"
 
 #import "UI/Theme.h"
@@ -7,6 +9,7 @@
 #import "Foundation/L10n.h"
 
 #import "Foundation/Strings.h"
+#import "Foundation/Signposts.h"
 
 using namespace settingsinternal;
 
@@ -90,6 +93,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     NSSecureTextField *_secretField;
     NSButton *_save, *_test, *_cancel, *_remove;
     BOOL _expanded;
+    NSString *_filledUser;  // the username last put in its field: one typed over it is left when a snapshot arrives
 }
 
 - (instancetype)initWithIntegration:(const integrations::Integration *)integration
@@ -106,7 +110,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     self.owner = owner;
     self.translatesAutoresizingMaskIntoConstraints = NO;
     [self buildCard];
-    [self reloadFields];
+    [self reloadUser];  // its pills: as its page refreshes it
     [self setExpanded:isNew];
     return self;
 }
@@ -352,26 +356,33 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     return self.label.length ? self.label : nil;
 }
 
-// The pills, the toggle, the buttons and the fields' placeholders, from what is saved and what the last action left.
+// The pills, the toggle, the buttons and the fields' placeholders, from what is saved (the status snapshot) and what the last action
+// left.
 - (void)refreshFromStore {
     const integrations::Integration &in = *_integration;
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "refreshFromStore", in.id.c_str());
     BOOL testable = canTest(in);
     NSString *store = self.storeLabel;
-    BOOL saved = !self.isNew && integrations::saved(in, store);
+    const integrations::Saved *known = self.isNew ? nullptr : settingsstatus::credential(in, store);
+    BOOL checking = !self.isNew && !known;  // not in a snapshot yet: counted as saved until it is
+    BOOL saved = !self.isNew && (known ? known->saved : YES);
     BOOL on = !self.isNew && integrations::enabled(in.id, store);
 
     NSString *shown = self.isNew ? self.typedLabel : self.label;
     NSString *name = T(ADIFString(in.name));
     _title.stringValue = shown.length ? [NSString stringWithFormat:@"%@ · %@", name, shown] : name;
-    NSString *user = self.isNew ? nil : integrations::savedUser(in, store);
-    _subtitle.stringValue = in.credential == adif::integrations::CredentialKind::ApiKey ? (saved ? T(ADIFString(in.secretLabel)) : @"") : user ?: @"";
+    NSString *user = known ? known->user : nil;
+    _subtitle.stringValue = checking ? @""
+                            : in.credential == adif::integrations::CredentialKind::ApiKey ? (saved ? T(ADIFString(in.secretLabel)) : @"")
+                                                                                          : user ?: @"";
     _subtitle.hidden = _subtitle.stringValue.length == 0;
     _toggle.state = on ? NSControlStateValueOn : NSControlStateValueOff;
     _toggle.accessibilityLabel = _title.stringValue;
 
     NSString *text;
     BOOL failed = NO, positive = NO;
-    if (!self.isNew && !saved) text = T(@"Not set");
+    if (checking) text = T(@"Checking...");
+    else if (!self.isNew && !saved) text = T(@"Not set");
     else if (!self.isNew && !on) text = T(@"Off");
     else if (self.state == ADIFAccountTesting) text = T(@"Signing in...");
     else if (self.state == ADIFAccountSignInFailed) {
@@ -403,11 +414,13 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _test.enabled = self.state != ADIFAccountTesting;
     _cancel.title = self.isNew && [self.owner addSheetIsDirect] ? T(@"Cancel") : T(@"Back");
 
-    // A new account of a service with one for each logbook names its log: needed when the first account (unnamed) exists.
-    BOOL firstExists = in.manyAccounts() && integrations::savedSecret(in, nil).length && !integrations::testing(in, nil);
+    // A new account of a service with one for each logbook names its log: needed when the first account (unnamed) exists (whether
+    // one is saved, never its secret).
+    const integrations::Saved *first = in.manyAccounts() ? settingsstatus::credential(in, nil) : nullptr;
+    BOOL firstExists = first && first->saved && !integrations::testing(in, nil);
     _logRow.hidden = !(self.isNew && in.manyAccounts());
     _logField.placeholderString = firstExists ? T(@"Callsign") : T(@"Callsign (optional for your first logbook)");
-    _secretField.placeholderString = saved && integrations::savedSecret(in, store).length ? T(@"Saved (type to replace)")
+    _secretField.placeholderString = saved ? T(@"Saved (type to replace)")
                                      : in.credential == adif::integrations::CredentialKind::Server ? T(@"Optional: only if it has one")
                                                                                                    : T(ADIFString(in.secretLabel));
     [self refreshCapabilities:saved on:on];
@@ -417,7 +430,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
 - (void)refreshCapabilities:(BOOL)saved on:(BOOL)on {
     const integrations::Integration &in = *_integration;
     ai::Account account{in.id, ADIFStd(self.label), on == YES};
-    const ai::Account *lookup = self.isNew ? nullptr : integrations::lookupAccount();
+    const ai::Account *lookup = self.isNew ? nullptr : settingsstatus::lookupAccount();
     const integrations::Integration *lookupIn = lookup ? integrations::find(lookup->integration) : nullptr;
     for (ADIFCapabilityPill *pill in _capabilities) {
         ai::Capability c = (ai::Capability)pill.capability;
@@ -429,7 +442,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
             continue;
         }
         BOOL off = integrations::usesAccount(in, c) && (!saved || !on);
-        NSString *why = integrations::unmet(account, c);
+        NSString *why = settingsstatus::unmet(account, c);
         if (c == ai::kCallbookLookup && self.lookup && !off && !why) {
             pill.title = T(@"Used for lookup");
             pill.state = ADIFCapabilityActive;
@@ -454,10 +467,22 @@ void setChevron(NSButton *chevron, BOOL expanded) {
 
 // The saved username; the password box is left blank, as the saved password is never shown.
 - (void)reloadFields {
-    NSString *user = self.isNew ? nil : integrations::savedUser(*_integration, self.storeLabel);
-    _userField.stringValue = user ?: @"";
-    _secretField.stringValue = @"";
+    [self reloadUser];
     [self refreshFromStore];
+}
+
+- (void)reloadUser {
+    const integrations::Saved *known = self.isNew ? nullptr : settingsstatus::credential(*_integration, self.storeLabel);
+    _filledUser = (known ? known->user : nil) ?: @"";
+    _userField.stringValue = _filledUser;
+    _secretField.stringValue = @"";
+}
+
+- (void)userArrived {
+    if (self.isNew || ![_userField.stringValue isEqualToString:_filledUser ?: @""]) return;
+    const integrations::Saved *known = settingsstatus::credential(*_integration, self.storeLabel);
+    _filledUser = known ? known->user ?: @"" : @"";
+    _userField.stringValue = _filledUser;
 }
 
 - (void)setExpanded:(BOOL)expanded {
