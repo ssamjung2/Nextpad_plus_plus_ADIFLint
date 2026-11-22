@@ -211,7 +211,7 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
         NppHandle h = adifhost::scintilla();
         std::vector<std::string> names;
         for (const auto &f : shown) names.push_back(f.first);
-        if (adifhost::options().qsoCarryHidden)
+        if (settings::qsoCarryHidden.get())
             for (auto &f : adif::hiddenStationFields(adifhost::text(h), adifhost::lint(h).model, names)) fields.push_back(std::move(f));
     } catch (...) {
     }
@@ -287,7 +287,7 @@ static void logQso() {
         std::vector<std::string> shown;
         for (const auto &f : c.fields) shown.push_back(f.first);
         adif::FieldList hidden;
-        if (adifhost::options().qsoCarryHidden) hidden = adif::hiddenStationFields(text, r.model, shown);
+        if (settings::qsoCarryHidden.get()) hidden = adif::hiddenStationFields(text, r.model, shown);
         // The station profile and activation win over the last record, for the fields not shown.
         for (const auto &f : station::stationFields())
             if (std::find(shown.begin(), shown.end(), f.first) == shown.end()) hidden = adif::overlay(hidden, {f});
@@ -372,24 +372,24 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
     if (keepValues && gNewQso.qso)
         for (const auto &v : [gNewQso.qso values])
             if (!v.second.empty() && (keepStation || !adif::isStationField(v.first))) typed[v.first] = v.second;
-    gNewQso.qsoFields = adifhost::options().qsoFieldList.empty()
+    gNewQso.qsoFields = settings::qsoFields.empty()
                       ? adif::newQsoTemplate(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"))
                       : adif::newQsoTemplateFor(text, r.model, adifhost::utcNow("%Y%m%d"), adifhost::utcNow("%H%M%S"),
-                                                adifhost::options().qsoFieldList);
+                                                settings::qsoFields.items());
     for (adif::QsoField &q : gNewQso.qsoFields) {
         auto it = typed.find(q.name);
         if (it != typed.end() && q.name != "QSO_DATE" && q.name != "TIME_ON") q.value = it->second;
     }
     // A log that doesn't name your station yet: the callsign and grid from Settings (Your Station).
     std::vector<std::pair<std::string, std::string>> carried = adif::hiddenStationFields(text, r.model, {});
-    for (const auto &mine : {std::pair<std::string, std::string>{"STATION_CALLSIGN", adifhost::setting("stationCall")},
-                             std::pair<std::string, std::string>{"MY_GRIDSQUARE", adifhost::setting("stationGrid")}}) {
+    for (const auto &mine : {std::pair<std::string, std::string>{"STATION_CALLSIGN", settings::stationCall.get()},
+                             std::pair<std::string, std::string>{"MY_GRIDSQUARE", settings::stationGrid.get()}}) {
         const std::string &name = mine.first, &value = mine.second;
         if (value.empty() || std::any_of(carried.begin(), carried.end(), [&](const auto &c) { return c.first == name; })) continue;
         auto row = std::find_if(gNewQso.qsoFields.begin(), gNewQso.qsoFields.end(), [&](const adif::QsoField &q) { return q.name == name; });
         if (row != gNewQso.qsoFields.end()) {
             if (row->value.empty()) row->value = value;
-        } else if (adifhost::options().qsoFieldList.empty()) {
+        } else if (settings::qsoFields.empty()) {
             gNewQso.qsoFields.push_back(adif::QsoField{name, value, true});
         }
     }
@@ -401,8 +401,8 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
     // A running contest fills its rows; a contest just stopped leaves them empty, not carried.
     adif::ContestSetup cs = runningcontest::setup();
     adif::FieldList contestValues = adif::contestFields(cs, {}, 0);
-    bool stopped = adifhost::setting("contestStopped") == "1";
-    if (stopped) adifhost::setSetting("contestStopped", "");
+    bool stopped = settings::contestStopped.get();
+    if (stopped) settings::contestStopped.clear();
     for (adif::QsoField &q : gNewQso.qsoFields) {
         for (const auto &f : contestValues)
             if (q.name == f.first) q.value = f.second;
@@ -450,7 +450,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         };
         gNewQso.qso.onLookupChanged = ^(NSInteger source) {
             static const char *const kNames[] = {"off", "country", "qrz", "hamqth"};
-            adifhost::setSetting("qsoLookup", kNames[std::clamp<NSInteger>(source, 0, 3)]);
+            settings::qsoLookup.set(kNames[std::clamp<NSInteger>(source, 0, 3)]);
             gNewQso.lookup.call.clear();  // look the current call up again
             runLookup();
         };
@@ -458,7 +458,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             adifhost::openSettings(source == 2 ? ADIFSourceQRZ : source == 3 ? ADIFSourceHamQTH : source == 1 ? -3 : -1);
         };
         {
-            std::string s = adifhost::setting("qsoLookup");
+            std::string s = settings::qsoLookup.get();
             gNewQso.qso.lookupSource = s == "off" ? 0 : s == "qrz" ? 2 : s == "hamqth" ? 3 : 1;  // country data by default
             refreshLookupAccounts(true);
         }
@@ -509,7 +509,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     for (const auto &f : mine)
         if (std::find(shown.begin(), shown.end(), f.first) == shown.end())
             fromStation += (fromStation.empty() ? "" : ", ") + f.first + " " + f.second;
-    if (adifhost::options().qsoCarryHidden)
+    if (settings::qsoCarryHidden.get())
         for (const auto &f : adif::hiddenStationFields(text, r.model, shown))
             if (std::none_of(mine.begin(), mine.end(), [&](const auto &m) { return m.first == f.first; }))
                 note += (note.empty() ? "" : ", ") + f.first + " " + f.second;
@@ -527,7 +527,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
                 if (q.name == name && !q.value.empty()) return q.value;
             for (const auto &f : mine)
                 if (f.first == name && !f.second.empty()) return f.second;
-            if (adifhost::options().qsoCarryHidden)
+            if (settings::qsoCarryHidden.get())
                 for (const auto &f : carried)
                     if (f.first == name && !f.second.empty()) return f.second;
             return "";
@@ -559,8 +559,8 @@ static void openQsoFields() {
         if (!gNewQso.qsoFieldsPanel) {
             gNewQso.qsoFieldsPanel = [[ADIFQsoFieldsWindow alloc] init];
             gNewQso.qsoFieldsPanel.onSave = ^(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden) {
-                adifhost::options().qsoFieldList = automatic ? std::vector<std::string>() : fields;
-                adifhost::options().qsoCarryHidden = carryHidden;
+                settings::qsoFields.setItems(automatic ? std::vector<std::string>() : fields);
+                settings::qsoCarryHidden.set(carryHidden);
                 adifhost::saveSettings();
                 try {
                     NppHandle hh = adifhost::scintilla();
@@ -581,7 +581,7 @@ static void openQsoFields() {
         };
         for (const std::string &n : adif::fieldNameChoices(r.model, false)) addChoice(n);
         for (const std::string &n : current) addChoice(n);  // e.g. a field already in the list
-        [gNewQso.qsoFieldsPanel showFields:current carryHidden:adifhost::options().qsoCarryHidden choices:choices];
+        [gNewQso.qsoFieldsPanel showFields:current carryHidden:settings::qsoCarryHidden.get() choices:choices];
     } catch (...) {
     }
 }

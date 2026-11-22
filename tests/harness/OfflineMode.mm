@@ -14,7 +14,7 @@ void offline() {
     FuncItem *off = byName["Offline Mode"];
     auto ticked = [&]() { return H.checks[(uintptr_t)off->_cmdID] == 1; };
     auto ini = [&]() {
-        NSString *t = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+        NSString *t = @(::ini().c_str());
         return [t containsString:@"\noffline=1\n"];
     };
     runItem("Offline Mode");

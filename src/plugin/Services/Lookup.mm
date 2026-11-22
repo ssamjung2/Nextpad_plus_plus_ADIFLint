@@ -157,7 +157,7 @@ int ADIFLookupDefault(void) {
 }
 
 // The callsign of the Your Station setting: the log a log-retrieval account is chosen for when nothing else names one.
-static NSString *yourCall(void) { return @(adifhost::setting("stationCall").c_str()); }
+static NSString *yourCall(void) { return @(settings::stationCall.get().c_str()); }
 
 // The STATION_CALLSIGN of an ADI text's first record (the log the upload or import belongs to), else Your Station's.
 static NSString *callOfAdi(NSString *adi) {
@@ -270,7 +270,7 @@ static bool qrzRefusal(NSString *error) {
 }
 
 static long long qrzRefusedUntil() {  // 0: no wait
-    long long until = std::atoll(adifhost::setting("qrzRefusedUntil").c_str());
+    long long until = settings::qrzRefusedUntil.get64();
     return until > (long long)time(nullptr) ? until : 0;
 }
 
@@ -285,7 +285,7 @@ static NSString *qrzRefusedMessage(long long until) {
 
 static NSString *noteQrzRefused() {
     long long until = (long long)time(nullptr) + kQrzRefusedWait;
-    adifhost::setSetting("qrzRefusedUntil", std::to_string(until));
+    settings::qrzRefusedUntil.set(until);
     return qrzRefusedMessage(until);
 }
 
@@ -318,7 +318,7 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
             else if (sub.length) notice = TF(@"QRZ.com XML subscription until {date}", @{@"date" : sub});
         }
         if (key.length) {
-            if (source == ADIFSourceQRZ && !adifhost::setting("qrzRefusedUntil").empty()) adifhost::setSetting("qrzRefusedUntil", "");
+            if (source == ADIFSourceQRZ && !settings::qrzRefusedUntil.empty()) settings::qrzRefusedUntil.clear();
             done(key, notice, nil);
         } else if (source == ADIFSourceQRZ && qrzRefusal(err)) {
             done(nil, nil, noteQrzRefused());

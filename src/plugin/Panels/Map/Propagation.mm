@@ -35,7 +35,7 @@ void fillBandConditions();
 // offer to turn it on.
 void fillSolarTile() {
     if (!mw.solarTile) return;
-    bool on = flag("mapSolar", false);
+    bool on = settings::mapSolar.get();
     std::string sum = solarSummary();
     const adif::SpaceWeather &w = solar::weather();
     mw.solarTile.title = on && !sum.empty() ? ADIFString(sum) : T(@"Space weather");
@@ -61,7 +61,7 @@ void showSolarPopover();
 // The popover's content, again as the data changes.
 NSView *solarPopoverView() {
     const adif::SpaceWeather &w = solar::weather();
-    bool on = flag("mapSolar", false);
+    bool on = settings::mapSolar.get();
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
     NSTextField *title = [NSTextField labelWithString:T(@"Space weather")];
     title.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
@@ -72,7 +72,7 @@ NSView *solarPopoverView() {
     [box setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     __weak NSButton *weakBox = box;
     ADIFOnAction(box, ^{
-        saveFlag("mapSolar", weakBox.state == NSControlStateValueOn);
+        settings::mapSolar.set(weakBox.state == NSControlStateValueOn);
         updatePropagation();
         fillSolarTile();
         showSolarPopover();
@@ -155,8 +155,8 @@ void showSolarPopover() {
 // and the beacons' timer, which redraws them as they take turns.
 void updatePropagation() {
     bool open = mapShown();
-    solar::setWanted(open && flag("mapSolar", false), open && flag("mapAurora", false));
-    if (open && flag("mapBeacons", false)) {
+    solar::setWanted(open && settings::mapSolar.get(), open && settings::mapAurora.get());
+    if (open && settings::mapBeacons.get()) {
         if (!mw.beaconTimer)
             mw.beaconTimer = ui::every(1, nil, ^(NSTimer *) {
                 static long long slot = -1;

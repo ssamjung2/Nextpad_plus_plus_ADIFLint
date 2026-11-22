@@ -415,7 +415,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     if (!_syncView) return;
     bool running = capture::running();
     _syncStart.title = running ? T(@"Stop Sync") : T(@"Start Sync");
-    _syncAuto.state = adifhost::setting("monitorAutoStart") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
+    _syncAuto.state = settings::monitorAutoStart.get() ? NSControlStateValueOn : NSControlStateValueOff;
     _syncState.stringValue = running ? T(@"Running: listening to your applications. Stop ends the session: what waits for \"At the end of a session\" is sent.")
                                      : T(@"Stopped: not listening. QSOs already taken in are still sent as their timing says.");
     std::vector<syncengine::Status> status = syncengine::status();
@@ -475,7 +475,7 @@ std::string idPart(NSView *v, NSUInteger n) {
 }
 
 - (void)syncAutoChanged:(NSButton *)sender {
-    adifhost::setSetting("monitorAutoStart", sender.state == NSControlStateValueOn ? "1" : "0");
+    settings::monitorAutoStart.set(sender.state == NSControlStateValueOn);
 }
 
 - (void)syncShowActivity:(id)sender {
@@ -492,7 +492,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     for (const adif::apps::Instance &i : applications::instances())
         if (const adif::apps::App *a = adif::apps::find(i.app); a && (a->gives & adif::apps::kQsos)) p.sources.push_back(i.id);
     p.steps = {"station", "country"};
-    std::string log = adifhost::setting("monitorTarget");
+    std::string log = settings::monitorTarget.get();
     if (!log.empty()) {
         adif::sync::Destination d;
         d.kind = "log", d.target = log;

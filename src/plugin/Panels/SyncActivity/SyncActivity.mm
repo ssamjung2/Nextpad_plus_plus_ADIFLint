@@ -81,7 +81,7 @@ void setTarget(const std::string &p) {
         capture::refresh();
         return;
     }
-    setSetting("monitorTarget", p);
+    settings::monitorTarget.set(p);
     capture::setNote(trf("Captured QSOs go into {file}.", {{"file", baseName(p)}}), -1);
     capture::flush();
     capture::refresh();
@@ -347,8 +347,8 @@ void cmdMonitor() {
         ui::observeOnMain(ADIFSyncChangedNotification, nil, nil, ^(NSNotification *) {
             if (shown()) capture::refresh();
         });
-        m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", setting("monitorAutoStart") == "1");
-        ADIFOnAction(m.autoStart, ^{ setSetting("monitorAutoStart", m.autoStart.state == NSControlStateValueOn ? "1" : "0"); });
+        m.autoStart = ADIFCheckbox(@"Start when Nextpad++ starts", settings::monitorAutoStart.get());
+        ADIFOnAction(m.autoStart, ^{ settings::monitorAutoStart.set(m.autoStart.state == NSControlStateValueOn); });
         [w addOptionRow:@[ m.autoStart ]];
 
         [w.table setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},

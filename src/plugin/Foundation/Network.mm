@@ -7,11 +7,11 @@
 
 NSString *const ADIFOfflineChangedNotification = @"ADIFOfflineChanged";
 
-BOOL ADIFOffline(void) { return adifhost::setting("offline") == "1"; }
+BOOL ADIFOffline(void) { return settings::offline.get(); }
 
 void ADIFSetOffline(BOOL on) {
     if (ADIFOffline() == on) return;
-    adifhost::setSetting("offline", on ? "1" : "");
+    on ? settings::offline.set(true) : settings::offline.clear();  // off is kept empty
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOfflineChangedNotification object:nil];
 }
 
@@ -21,11 +21,11 @@ NSString *ADIFOfflineReason(void) {
 
 NSString *const ADIFSlowNetworkChangedNotification = @"ADIFSlowNetworkChanged";
 
-BOOL ADIFSlowNetwork(void) { return adifhost::setting("slowNetwork") == "1"; }
+BOOL ADIFSlowNetwork(void) { return settings::slowNetwork.get(); }
 
 void ADIFSetSlowNetwork(BOOL on) {
     if (ADIFSlowNetwork() == on) return;
-    adifhost::setSetting("slowNetwork", on ? "1" : "");
+    on ? settings::slowNetwork.set(true) : settings::slowNetwork.clear();
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFSlowNetworkChangedNotification object:nil];
 }
 

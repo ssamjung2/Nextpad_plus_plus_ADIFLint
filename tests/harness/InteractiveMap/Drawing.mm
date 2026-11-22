@@ -125,7 +125,7 @@ void drawing() {
             std::string kept;
             for (NSString *t in @[ @"All circles", @"All squares", @"By layer" ])
                 kept += std::string(kept.empty() ? "" : ", ") + t.UTF8String + (mapDisplayPick(@"shape", t) ? " " : " (not chosen) ") +
-                        iniSetting(tmp, @"mapMarkerShape");
+                        iniValue("mapMarkerShape");
             bool firstByLayer = [items isEqualToArray:@[ @"By layer", @"All circles", @"All squares" ]];
             CHECK(firstByLayer && [shape.toolTip isEqualToString:tip] && [heading isEqualToString:@"Medium · By layer · Pins"] &&
                       kept == "All circles 1, All squares 2, By layer 0",

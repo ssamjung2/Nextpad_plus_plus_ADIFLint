@@ -117,9 +117,9 @@ void unopened() {
             return n;
         };
         CHECK(look && ticked == "List, System, Plain" && ((NSStackView *)aidsView).edgeInsets.top == 0 && cards(aidsView) == 0 &&
-                  viewWithIdentifier(pw.contentView, @"aids.row.0") && iniSetting(tmp, @"aidsLayout") == "minimal",
+                  viewWithIdentifier(pw.contentView, @"aids.row.0") && iniValue("aidsLayout") == "minimal",
               "Unopened Map: Operating Aids' layout saved as minimal opens as the list (Prompt Style's ticks: %s), the line kept as it was (%s)",
-              ticked.c_str(), iniSetting(tmp, @"aidsLayout").c_str());
+              ticked.c_str(), iniValue("aidsLayout").c_str());
     }
 
     // The Static Map, Spot Info on: the contact placed by its country (no spot places it), no spot card.
@@ -153,8 +153,7 @@ void unopened() {
     NSSwitch *rings = (NSSwitch *)viewWithIdentifier(display, @"settings.mapdisplay.rings");
     [palette selectItemWithTitle:@"High contrast"];
     [palette sendAction:palette.action to:palette.target];
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                 error:nil] ?: @"";
+    NSString *ini = @(::ini().c_str());
     CHECK(display && !display.hidden && palette.enabled && [ini containsString:@"mapPalette=2\n"] && rings && !rings.enabled && !mapMade(),
           "Unopened Map: Settings' Map Display shows, a palette chosen is kept, the rings unavailable (no home yet), the Map never made");
     [palette selectItemWithTitle:@"Standard"];

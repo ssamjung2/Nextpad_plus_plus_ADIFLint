@@ -47,9 +47,7 @@ void panelHosts() {
     notify(NPPN_BUFFERACTIVATED);
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
-    const bool oldLayoutNamed = [[NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]  // as seeded (below)
-                                                           encoding:NSUTF8StringEncoding
-                                                              error:nil] containsString:@"\"mapstyle\""];
+    const bool oldLayoutNamed = ini().find("\"mapstyle\"") != std::string::npos;  // as seeded (below)
     auto panelItem = [&](NSString *ident) {  // a panel's item in the Panels menu
         NSMenuItem *found = nil;
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -819,15 +817,6 @@ void panelHosts() {
         NSView *c = viewWithIdentifier(panel, s.control) ?: viewWithIdentifier(setW.contentView, s.control);
         NSString *where = !c ? @"nowhere" : [c isDescendantOf:panel] ? @"in the panel" : @"in Settings";
         return std::string(where.UTF8String) + (settingsHas([s.group stringByAppendingString:@".away"]) ? ", Settings' note" : ", no note");
-    };
-    auto iniValue = [&](const std::string &key) {
-        NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                   error:nil];
-        std::string all = "\n" + std::string((f ?: @"").UTF8String), at = "\n" + key + "=";
-        size_t i = all.find(at);
-        if (i == std::string::npos) return std::string();
-        i += at.size();
-        return all.substr(i, all.find('\n', i) - i);
     };
     // Its controls work where they are: a field takes the keyboard of the window the panel is in and is typed in (a key, then
     // text); Your Station's Save saves what was typed. Each put back after (the field, its card closed again, the setting).
@@ -1917,8 +1906,7 @@ void panelHosts() {
         }
         CHECK(notOwn.empty(), "Containment: each of the 11 panels on its own: in its own window, through its host (not:%s)",
               notOwn.empty() ? " none" : notOwn.c_str());
-        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                     error:nil] ?: @"";
+        NSString *ini = @(::ini().c_str());
         NSUInteger lines = 0;
         std::string kept;
         for (NSString *line in [ini componentsSeparatedByString:@"\n"])
@@ -1931,8 +1919,7 @@ void panelHosts() {
     {  // A layout of yours saved before Map Appearance became Settings' Map Display page, naming it as New QSO's tab beside Clocks
        // (the ini, seeded before the start): chosen, New QSO and Clocks in two frames, nothing of Map Appearance. Your layouts were
        // written again since (No QSO, saved and deleted above), without it: the ini named it only until then.
-        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                     error:nil] ?: @"";
+        NSString *ini = @(::ini().c_str());
         run("Start Logging");
         pump(0.5);
         console = windowTitled(@"Operating Console");

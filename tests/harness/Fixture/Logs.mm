@@ -98,13 +98,6 @@ std::string status(NSWindow *w) { return std::string(labelWithLines(w.contentVie
 
 bool has(const std::string &s) { return H.doc.find(s) != std::string::npos; }
 
-std::string ini() {
-    NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                            encoding:NSUTF8StringEncoding
-                                               error:nil];
-    return std::string((f ?: @"").UTF8String);
-}
-
 void applyAll(NSWindow *ew, size_t n) {
     NSButton *b = findButton(ew.contentView, [NSString stringWithFormat:@"Apply %zu Change%@", n, n == 1 ? @"" : @"s"]);
     CHECK(b != nil, "Apply %zu", n);
@@ -112,12 +105,4 @@ void applyAll(NSWindow *ew, size_t n) {
     pump(0.1);
 }
 
-std::string iniValue(const std::string &key) {
-    NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
-    std::string s = "\n" + std::string((f ?: @"").UTF8String), at = "\n" + key + "=";
-    size_t i = s.find(at);
-    if (i == std::string::npos) return std::string();
-    i += at.size();
-    return s.substr(i, s.find('\n', i) - i);
-}
 

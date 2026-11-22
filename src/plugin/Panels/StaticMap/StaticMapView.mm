@@ -70,7 +70,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     info.alternateImage = [NSImage imageWithSystemSymbolName:@"info.circle.fill" accessibilityDescription:nil];
     [info setButtonType:NSButtonTypePushOnPushOff];
     info.bordered = NO;
-    info.state = adifhost::setting("contactMapSpotInfo") == "0" ? NSControlStateValueOff : NSControlStateValueOn;
+    info.state = !settings::contactMapSpotInfo.get() ? NSControlStateValueOff : NSControlStateValueOn;
     info.contentTintColor = theme::faint();
     info.identifier = @"contactmap.spotinfo";
     info.toolTip = T(@"Spot Info: when the station in New QSO is spotted, its spot in short (what to tune, why it's worth having, its park, "
@@ -87,7 +87,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     return self;
 }
 - (void)spotInfoToggled:(NSButton *)sender {
-    adifhost::setSetting("contactMapSpotInfo", sender.state == NSControlStateValueOn ? "1" : "0");
+    settings::contactMapSpotInfo.set(sender.state == NSControlStateValueOn);
     self.needsDisplay = YES;
 }
 - (BOOL)isFlipped { return YES; }
@@ -120,7 +120,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     // Station's, else the log's (the Map's home: its most used MY_GRIDSQUARE).
     double hlat = 0, hlon = 0;
     bool home = (adif::locationToDegrees(fieldValue("MY_LAT"), true, &hlat) && adif::locationToDegrees(fieldValue("MY_LON"), false, &hlon)) ||
-                adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), &hlat, &hlon) || adif::gridToLatLon(adifhost::setting("stationGrid"), &hlat, &hlon) ||
+                adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), &hlat, &hlon) || adif::gridToLatLon(settings::stationGrid.get(), &hlat, &hlon) ||
                 adif::gridToLatLon(opportunities::stationHome(), &hlat, &hlon);
 
     NSRect map = NSInsetRect(bounds, 12, 12);
@@ -242,7 +242,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
         double km = adif::greatCircleKm(hlat, hlon, lat, lon);
         long bearing = std::lround(adif::initialBearing(hlat, hlon, lat, lon)) % 360;
         caption = [caption stringByAppendingFormat:@"  ·  %@",
-                                                   ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, adifhost::setting("mapListUnits") == "mi")},
+                                                   ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
                                                                                                {"bearing", std::to_string(bearing)}}))];
     }
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
@@ -257,7 +257,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 // Spot Info: the contact's spot in short, on a card in the first corner (top left, top right, bottom
 // left, bottom right) that covers neither station.
 - (void)drawSpotCardIn:(NSRect)map clearOf:(const std::vector<NSPoint> &)marked {
-    if (adifhost::setting("contactMapSpotInfo") == "0") return;
+    if (!settings::contactMapSpotInfo.get()) return;
     std::string call = fieldValue("CALL");
     std::vector<std::pair<std::string, std::string>> rows = opportunities::spotInfoFor(call, 6);
     if (rows.empty()) return;

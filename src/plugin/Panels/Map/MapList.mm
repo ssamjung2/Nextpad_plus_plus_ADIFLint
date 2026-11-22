@@ -178,13 +178,12 @@ const ListColumn *listColumn(int kind, const std::string &id) {
     return nullptr;
 }
 
-std::string listKey(const char *what, int kind) { return std::string(what) + std::to_string(kind); }
 
 // The columns shown, in order, with their widths: as last left (mapListColumns<kind>:
 // "call:76,date:76"), else the kind's own.
 std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
     std::vector<std::pair<std::string, CGFloat>> out;
-    for (const std::string &item : splitSetting(listKey("mapListColumns", kind).c_str(), ',')) {
+    for (const std::string &item : settings::mapListColumns.items(std::to_string(kind))) {
         std::string id = item.substr(0, item.find(':'));
         const ListColumn *c = listColumn(kind, id);
         if (!c) continue;
@@ -200,7 +199,7 @@ std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
 // The sort chosen (mapListSort<kind>: "distance", "-date"), else the kind's: log order for the
 // QSOs chosen, nearest first for the rest.
 std::pair<std::string, bool> listSort(int kind) {
-    std::string v = setting(listKey("mapListSort", kind).c_str());
+    std::string v = settings::mapListSort.text(std::to_string(kind));
     bool ascending = v.empty() || v[0] != '-';
     std::string id = ascending ? v : v.substr(1);
     if (!listColumn(kind, id)) {  // the QSOs chosen in the log's order, the newest first, the best spots first, else the nearest
@@ -281,7 +280,7 @@ void saveListColumns() {
     std::vector<std::string> items;
     for (NSTableColumn *col in mw.listTable.tableColumns)
         if (![col.identifier isEqualToString:@"mark"]) items.push_back(ADIFStd(col.identifier) + ":" + std::to_string((int)std::lround(col.width)));
-    saveSetting(listKey("mapListColumns", mw.listColumnsFor).c_str(), items, ',');
+    settings::mapListColumns.setItems(std::to_string(mw.listColumnsFor), items);
 }
 
 // The columns menu (the header's, and the Columns button's): a column each, ticked when shown;
@@ -306,7 +305,7 @@ void fillColumnsMenu(NSMenu *menu, bool pullDown) {
             }
             std::vector<std::string> items;
             for (const auto &[cid, w] : cols) items.push_back(cid + ":" + std::to_string((int)std::lround(w)));
-            saveSetting(listKey("mapListColumns", kind).c_str(), items, ',');
+            settings::mapListColumns.setItems(std::to_string(kind), items);
             setListColumns(kind, true);
             fillViewList();
         });
@@ -314,8 +313,8 @@ void fillColumnsMenu(NSMenu *menu, bool pullDown) {
     [menu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *reset = [menu addItemWithTitle:T(@"Reset Columns") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(reset, ^{
-        setSetting(listKey("mapListColumns", kind).c_str(), "");
-        setSetting(listKey("mapListSort", kind).c_str(), "");
+        settings::mapListColumns.clear(std::to_string(kind));
+        settings::mapListSort.clear(std::to_string(kind));
         setListColumns(kind, true);
         fillViewList();
     });
@@ -864,7 +863,7 @@ void queueViewList() {
 void showListKind(int kind) {
     if (!mw.listKind) return;
     mw.listKind.selectedSegment = kind;
-    setSetting("mapListKind", std::to_string(kind));
+    settings::mapListKind.set(kind);
     fillViewList();
 }
 
@@ -880,7 +879,7 @@ void revealBands() {
     if (!mw.bandSection || mw.bandSection.hidden) return;
     if (mw.bandBody.hidden) {
         mw.bandBody.hidden = NO;
-        saveFlag("mapBandsClosed", false);
+        settings::mapBandsClosed.set(false);
         for (NSView *v in mw.bandSection.subviews)
             for (NSView *b in v.subviews)
                 if ([b.identifier isEqualToString:@"map.bands.toggle"]) ((NSButton *)b).state = NSControlStateValueOn;

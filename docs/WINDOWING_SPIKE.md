@@ -94,12 +94,12 @@ about 6):
 | Map Display, step 2 | Settings' own look for the page (groups, label-and-popup rows, mini switches); its identifiers `settings.mapdisplay.*` and its internals named for Map Display and Settings (the owner's direction); the Map's button `map.display.open` | — | Done 2026-11-19 | Eight Settings groups, always open, each heading summing up its popups' choices; 17 popups in Settings' field rows at 260 points and 14 mini switches (they were checkboxes) in its toggle rows, each switch named for VoiceOver; a row's name dimmed with its control; the Night line under the palette; Reset to Defaults at the page's foot. `map.style.*` and `map.stylegroup.*` are `settings.mapdisplay.*`, the button `map.display.open`, and the page's and `Services/MapDisplay`'s internals named for Map Display (every use searched: none read by prefix or stored); `mapStyleGroupsOpen` reserved, never read or written; no settings key changed, no word key added, three drafts shortened to fit. Proof against two runs of base27: the ini, each action's Map calls in order, the other 12 pages, visits, observers and layouts identical; six mutants, each failing its checks |
 | H9 | A green suite, split by surface: the baseline green (`lang_check`'s 39 stale keys pruned; the clipboard check made independent of the owner's clipboard; Prompt Style fixed or its reason recorded; the timing-dependent checks, HRDLog On Air and the window order, made deterministic); `host_harness.mm` (13,294 lines, nearly all one `main()` with 1,165 checks) split into a file per surface over a shared fixture, with a way to run one surface's checks alone; the per-command invariant over the panel table (G16) | G16, G35 | Done 2026-11-21 | After the clean-up (the owner's, 2026-11-19): h9a done 2026-11-20 (base31: 13 of 14, `host_harness` failing only the two Operating Aids checks, now for their real reason, the owner's call); md4 done 2026-11-20 (base32: the Shape popup's "By layer" and Reset to Defaults trailing, the owner's exceptions; 13 of 14, `host_harness` 1,390 of 1,392, the same two failures); "All squares" translated as a shape, the owner's, 2026-11-20 (tr1, base33); the licence made GPL v3 or later, the owner's, 2026-11-20 (lic1, base34); aids1 done 2026-11-20 (base35: Operating Aids as the guide describes them, a Copy link on each script and the layouts List, Cards and Status Display, the owner's exception; 14 of 14, `host_harness` 1,399 of 1,399, no failure); keys1 done 2026-11-20 (base36: the tables' retired strings and the same keys in every table, the strings tool only; 14 of 14); h9b done 2026-11-21 (base37: `tests/host_harness.mm` split into `tests/harness/`, a file per surface over a shared fixture, each surface runnable alone; the same checks, messages and order in every mode; 14 of 14); h9c done 2026-11-21 (base38: G16's invariant, `PanelTable.commands`, 256 commands each followed by one check that every panel says the same in every place that shows it; no known exception; G18 measured, nothing left; 14 of 14, `host_harness` 1,671 of 1,671) |
 | H10 | One checked way to write to the log: `adifhost::apply` takes the version of the log its edits were made against and refuses a stale write, saying so as the Log Table's "Not written" does; every writer goes through it; on it, the two data-at-risk bugs fixed (Remove FIELD from Every Record across a column rebuild; Bulk Edit and the row actions just after a change). A refusal is the one thing on screen it may add (the owner's exception, as ltfix) | G32 | Done 2026-11-21 | h10 (base39): `adifhost::Version` (the view, the buffer, the edit count, the length: the lint cache's key and the view); `apply` and `applyEdits` take it and return a refusal the caller can't ignore (`[[nodiscard]]`); every writer through `editor::applyEdits`, whose `writeEdits` is the only code that sends a Scintilla write, kept so by `layer_check`'s write check; each writer in one of three classes (the Log); the two bugs fixed, each with checks that failed on base38; 25 new harness checks (23 fail on base38), `host_harness` 1,710 of 1,710; three strings, in the five tables |
-| H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | After H10, in two halves (the lead, 2026-11-21): h11a, the registry and every read and write through it (`Options` folded in, the ini byte for byte the same, a check keeping it so, the harness's one ini reader); h11b, what follows from the declarations (one "setting changed" notification, Reset, search, the styles' key lists) | |
+| H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | h11a done 2026-11-21 (base40): the registry, `src/core/adif_settings.h`, 305 declarations, every read and write through them, the ini byte for byte the same but for `radioFollow`, now kept (the lead's fix). h11b running from 2026-11-21 (from base40). In two halves (the lead, 2026-11-21): h11a, the registry and every read and write through it (`Options` folded in, the ini byte for byte the same, a check keeping it so, the harness's one ini reader); h11b, what follows from the declarations (one "setting changed" notification, Reset, search, the styles' key lists) | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. **Its main measured goal (the owner's, 2026-11-21): dragging and zooming the Map smooth on a large log.** First a benchmark, before any change: a large log with paths, worked areas (counties among them), squares and parks shown, timed a frame and a layer at a time (`os_signpost`) panning at three zooms, pinching, turning the globe and on the Night palette, against a frame's budget (16.7 ms at 60 Hz, 8.3 ms at 120 Hz). Then, in two halves: (a) nothing recomputed that a pan or zoom leaves the same: each data layer projected once a projection on the plane (as the base map's `projectedLayer` already is) and drawn through the view's transform, items outside the view skipped before they are built, the per-frame indexes (`drawLines`' three maps) made when the data changes, the 1:10m detail cached by area; (b) the layers' cached pictures, with a margin round the view, moved by Core Animation during a drag and redrawn where new map shows, drawn off the main thread where measuring shows it pays (`CATiledLayer`, `drawsAsynchronously`: Apple, "measure the actual performance benefits"); the Night palette as a filter on the GPU (G5) taken in. During a pinch or a drag the Map may show its cached picture scaled or moved, soft where it has to be, and draws it sharp once the user lets go (the owner's exception, 2026-11-21). Nothing else changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19; the order left to the lead, the owner's, 2026-11-21, provided the Map gets faster). Its benchmark first, measuring only: h8mb, running from 2026-11-21 (from base38, beside H10 and H11) | |
-| H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2) | G13, G17, G20 | After H8m | |
+| H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2); with the owner's Settings plan (2026-11-21, its 4.2 and 4.3): a section built on demand for a deep link, a section panel or a status set before its page shows (R6, R7), and no Keychain or TQSL certificate read on the main thread while Settings opens (R9 to R13: today each account card reads the Keychain, `AccountCard.mm:320` and `:326`, and each profile card parses the certificates, `ProfileCard.mm:311`), timed with signposts before and after (its Phase 0) | G13, G17, G20 | After H8m | |
 | H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | After H12 | |
 | “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
-| J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
+| J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
 | Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
 | Review | The end-of-spike review (the owner's, 2026-11-17): what each step built, checked for improvement and integration (much of it built by agents). Its last part (the owner's, 2026-11-20) is **comments and documentation**, to CONTRIBUTING.md's "Comments and documentation": the screen files first (`Panels/`, `Settings/`, `Tools/`, and the `UI/` and `Windowing/` they are built from), then the rest of `src/` and the tests. Each file gets its licence line (`SPDX-License-Identifier: GPL-3.0-or-later`, the owner's, 2026-11-20) and a short block of key facts at its top, a `///` comment on each declaration in its header, and sections marked for Xcode's jump bar (`#pragma mark` in the plugin, `// MARK:` in the portable core). Comments say why and carry no history. Only comments change: each file's tokens are the same before and after (comments aside), and the suite is as before. Clang's `-Wdocumentation` is turned on and clean, and a `comment_check` test keeps the standard: the licence line and a block on every file, none of the old `// ──` banners, no spike history in comments | — | After the proof, before Exit | |
@@ -135,6 +135,7 @@ integration, not only for faults.
 | The harness split by surface (h9b) | Opus 5.5 | Opus 5.5 |
 | The per-command invariant over the panel table (h9c) | Opus 5.5 | Opus 5.5 |
 | One checked way to write to the log (h10) | Opus 5.5 | Opus 5.5 |
+| The settings registry (h11a) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 
 ## Log
@@ -1282,6 +1283,57 @@ integration, not only for faults.
   clean). The lead: CONTRIBUTING's `layer_check` row; WINDOWING_ARCHITECTURE's G32 and 10.5's "Write to the log";
   the two bugs' follow-ups closed, Enrich's kept, h10's findings below. The owner's by-hand list, a step at a time for
   each class: `h10-report.md`, section 10. **H10 done.** Snapshot base39.
+- **2026-11-21. The owner's Settings plan placed in the spike.** `docs/ADIF-Lint-Settings-Redesign-Plan.md` (the owner's,
+  "approved direction"), written against the code before the spike (2026-11-07): its `SettingsPanel.mm` is now
+  `Settings/SettingsWindow.mm`, 13 page view controllers and the page table (sp1 to sp3b, 2026-11-18), which already give
+  the sidebar, the headings and search's order from one table (part of its R1 and its Phase 2's split). Its findings that
+  still hold were checked in the code: every page built at open, search walking the built views, a Keychain read per
+  account card and a certificate parse per profile card. Placed: **H11** takes its key inventory (each key's kind:
+  setting, view state or internal, from its 3.1; where it is edited today; its section 3 keys confirmed: h11a, sent to the
+  agent running; `docs/SETTINGS_KEYS.md` made from the registry, kept equal by a check: h11b), search from the
+  declarations with keywords and the dynamic names (R14, R16), a setting edited in a panel and in Settings kept in step
+  (3.1), and each setting's page declared so the per-page Reset and Export and Import need no list (R21, R22; their
+  buttons later); **H12** its lazy sections and no blocking reads while Settings opens (4.2, 4.3); **J** its page layout,
+  rows, download cards and the gear buttons. Its Linting page waits for the layer 2 engine; surfacing the panels'
+  settings (its Phase 5) is after the spike unless the owner moves it. The owner, the same day: the search's results list
+  (R15) in h11b, their exception on screen; the plan updated to the code as it is now (the lead). Found while checking it:
+  `radioFollow` is among the keys `loadSettings` drops (`kGone`) yet live (`Radio.mm:219`, Settings → Applications' Follow
+  switch), so Follow turned off comes back on at each launch; h11a fixes it (the lead's call).
+- **2026-11-21. The settings registry (h11a, H11's first half; G33).** Every key `ADIFLint.ini` keeps is declared
+  once in `src/core/adif_settings.h` (namespace `adif::settings`, `settings::` in the plugin through one alias in
+  `Foundation/PluginHost.h`): 305 declarations, 280 keys, 21 families of keys built at run time and 4 records the
+  core's codecs build. Each says its key, type, default, range or values, kind (setting, view state or internal: the
+  Settings plan's 3.1), owner, Settings page, panel or window, whether a workflow or an operating style keeps it, and
+  its state (live; moved, read once to move it; dropped as the file is read; stored, kept as it is and read by
+  nothing). Every read and write goes through a declaration (`settings::mapPaths.get()`, `.set(v)`; a family's by
+  what varies, `settings::clusterHost.get(id)`). `adifhost::setting`, `setSetting`, `removeSettings`, `Options` and
+  the Map's own wrappers (`flag`, `number`, `saveFlag`, `splitSetting`) are gone; the store (one map for the file, each
+  declaration caching where its text is) and the file's format moved into the core with the registry. The census at
+  base39: 403 call lines named a literal key (158 keys), about 100 more keys went through the Map's wrappers and key
+  tables, about 30 were read only by the core's codecs. Kept as each reader has it, for the owner: `mapSpotterStyle`'s
+  default is worked out two ways (by the Map at each draw, by Map Display's page when it is made: after Reset they
+  disagree), and `layoutPreset` is clamped to two ranges. Fixed (the lead's call): `radioFollow` is no longer dropped
+  as the file is read; the other dropped and removed keys were checked, each read before it goes. `layer_check` now
+  fails on a key's text in `src/plugin` or `src/core` outside the registry, a key declared twice, a declaration
+  nothing reads, and an unknown page or panel; the harness has one ini reader (`ini()`, `iniValue()`); `adif_tests
+  --settings-table` prints the registry, from which `docs/SETTINGS_KEYS.md` is made.
+  - **Proof.** The ini byte for byte, base39 run twice against the final build, a dump after each part and at
+    shutdown: full 79 of 79, containment 3 of 3, unopened 3 of 3; three seeded files (no file; every key at a value not
+    its default; unknown, dropped, out-of-range and wrong-type values) identical but for `radioFollow=0`, now kept.
+    Every check's message, verbose: none differs where base39's two runs agree, in all three modes. 328 new checks in
+    `adif_tests` (2,360), every declaration's default and range pinned. Mutations: a key's text back at `Map.mm:161`
+    (`layer_check` names the line), a key declared twice, a default changed (named), the file's order changed
+    (`adif_tests` and the seeded proof). Speed: the hot reads faster (the Map's look, 47 reads, 2.39 µs to 0.37 µs; a
+    text setting 18.5 ns to 1.5 ns), `lengthUnit` 1 ns slower and a family's entry about 3 ns. Its suite: 14 of 14,
+    three times.
+
+  **Merged** onto base39: `integrate.py` clean (111 files; the core library's CMake line by hand), the tree equal to
+  the worktree's but for the lead's docs; every key literal base39 reads or writes found declared (the lead's own scan).
+  The integrated tree's suite: 14 of 14 (`host_harness` 1,710 of 1,710, containment 567, unopened Map 95, `lang_layout` clean, `adif_tests` 2,360). The lead: `docs/SETTINGS_KEYS.md` printed from the registry;
+  CONTRIBUTING's `layer_check` row, its core row and its Settings guideline; WINDOWING_ARCHITECTURE's G33 and 10.5's
+  "Read or write a setting"; the plan's section 12; the harness's ini readers' follow-up closed, h11a's below. The
+  owner's by-hand check: turn Follow off in Settings → Applications, quit and start again: it stays off. Snapshot
+  base40.
 
 ## Follow-ups found on the way
 
@@ -1506,7 +1558,8 @@ under the ground rules.
   against the full run's ~415 s), but a loop of each surface alone before a release: about 15 minutes of the GUI lock,
   and 6 for the containment mode.
 - **The harness's ini readers (H11).** `iniSetting`, `iniValue`, `ini()` and local copies read the ini five ways; the
-  settings registry can give the harness one.
+  settings registry can give the harness one. **Done** (h11a, 2026-11-21): one reader, `ini()` and `iniValue()` in
+  `tests/harness/Fixture/Settings.mm`, the latter through the core's `parse`.
 - **The selected panel's dead "style" card (H8m).** `MapPanes.mm:138` (closed until opened) and `:175` still name the
   Style Options card, gone since Map Appearance. "style" may be stored in `mapSectionsOpen` by owners who opened it, so
   removing it treats that as stored data.
@@ -1626,7 +1679,8 @@ under the ground rules.
   (`adif_world.cpp:191`) has already formatted ("08:55" becomes "08" + ":" + ":5"). Fix: show the formatted time as
   it is, and check the line in the harness.
 - **`windowContainment`, a retired key (H11).** Since the clean-up it is never read or written, and an ini that has it
-  keeps the line (checked, seeded with `=0`), as with `mapStyleGroupsOpen`: the registry lists it as retired.
+  keeps the line (checked, seeded with `=0`), as with `mapStyleGroupsOpen`: the registry lists it as retired. **Done** (h11a): both declared with the state
+  "stored" (written back as they are, read by nothing).
   Settings' search knows toggle rows' names from a table `toggleRow()` keeps (`isToggleName`); the declarations can
   give search the names directly, and that table go.
 - **A test for the docked spreadsheet (I or J).** The Log Table's editing is checked undocked; a harness
@@ -1704,6 +1758,13 @@ under the ground rules.
   leaves the empty stack and its constraints: one stack and about 18 constraints more per open, for as long as
   Nextpad++ runs. Nothing shows wrong. Smallest fix: `[out removeFromSuperview]` at the end of `returnSection:`, or
   one stack reused. Found by h9c (measured: 1,217, 1,289 and 1,559 constraints after the 1st, 5th and 20th open).
+- **From H11's census (h11a; `h11a-report.md`, sections 1.3 and 11).** For the owner: `mapSpotterStyle`'s default
+  is worked out by the Map at each draw and by Map Display's page once, when it is made, so after Reset the two
+  disagree; `layoutPreset` (read until the console's arrangement is first kept, written by nothing) is clamped to two
+  ranges by its two readers. `dbPath` is read but nothing in Settings sets it (only an ini edited by hand chooses the
+  database's file). `firstRunDone` is written and never read. For h11b: `workflowKeys()` and the Reset and Clear
+  lists, from the declarations' flags. For the documentation pass: 163 declarations share their group's `///`
+  comment, which Quick Help shows on the group's first row only.
 - **From H10's census (after the spike; `h10-report.md`, section 9).** The row menu's actions take `activeColumn`, an
   index a column rebuild keeps (the active cell is drawn, so it isn't hidden; keep it by field). Uploads marks Y on a
   record found by key whose other fields changed while it was sent (M would be truer: compare with `sentFrom`). Sync

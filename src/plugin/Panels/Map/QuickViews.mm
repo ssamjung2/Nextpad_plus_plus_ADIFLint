@@ -155,13 +155,14 @@ std::string grouped(size_t n) { return ADIFStd([NSNumberFormatter localizedStrin
 // toolbar's band, mode, dates and confirmation) ──
 
 // The settings a view keeps besides the workflow's own (workflowKeys): More Filters' and the dates'.
-const char *const kViewFilterKeys[] = {"mapFilterContinents", "mapFilterDxcc",     "mapFilterCq",       "mapFilterItu",
-                                       "mapFilterStates",     "mapFilterCounties", "mapFilterRegions",  "mapFilterPota",
-                                       "mapFilterWithinKm",   "mapFilterRecords",  "mapFilterParks",    "mapDateFrom",
-                                       "mapDateTo"};
+const settings::Key *const kViewFilters[] = {&settings::mapFilterContinents, &settings::mapFilterDxcc,   &settings::mapFilterCq,
+                                             &settings::mapFilterItu,        &settings::mapFilterStates, &settings::mapFilterCounties,
+                                             &settings::mapFilterRegions,    &settings::mapFilterPota,   &settings::mapFilterWithinKm,
+                                             &settings::mapFilterRecords,    &settings::mapFilterParks,  &settings::mapDateFrom,
+                                             &settings::mapDateTo};
 
 NSArray<NSDictionary *> *userViews() {
-    NSData *d = [ADIFString(setting("mapUserViews")) dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *d = [ADIFString(settings::mapUserViews.get()) dataUsingEncoding:NSUTF8StringEncoding];
     id v = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray *out = [NSMutableArray array];
     for (id item in [v isKindOfClass:NSArray.class] ? (NSArray *)v : @[])
@@ -172,7 +173,7 @@ NSArray<NSDictionary *> *userViews() {
 
 void saveUserViews(NSArray *views) {
     NSData *d = [NSJSONSerialization dataWithJSONObject:views options:0 error:nil];
-    setSetting("mapUserViews", d ? ADIFStd([[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]) : "");
+    settings::mapUserViews.set(d ? ADIFStd([[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]) : "");
 }
 
 size_t builtinViews() { return live() ? kLiveViewCount : std::size(kHistoryViews); }
@@ -202,8 +203,8 @@ int lensOfView(int view) {
 void saveViewAs(NSString *name) {
     NSMutableDictionary *values = [NSMutableDictionary dictionary];
     for (const std::string &k : workflowKeys())
-        if (k != "mapQuickView") values[ADIFString(k)] = ADIFString(setting(k.c_str()));
-    for (const char *k : kViewFilterKeys) values[@(k)] = ADIFString(setting(k));
+        if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(settings::textNamed(k));
+    for (const settings::Key *k : kViewFilters) values[@(k->key())] = ADIFString(k->text());
     NSDictionary *view = @{
         @"name" : name, @"wf" : @(workflow()), @"lens" : @(mw.spotLens), @"values" : values,
         @"band" : mw.band.indexOfSelectedItem > 0 ? mw.band.titleOfSelectedItem : @"",
@@ -215,7 +216,7 @@ void saveViewAs(NSString *name) {
     NSMutableArray *all = [userViews() mutableCopy];
     [all addObject:view];
     saveUserViews(all);
-    setSetting("mapQuickView", std::to_string(builtinViews() + viewsHere().size() - 1));
+    settings::mapQuickView.set(builtinViews() + viewsHere().size() - 1);
     mw.viewSetConfirmed = false;
     fillQuickViews();
 }
@@ -224,7 +225,7 @@ void saveViewAs(NSString *name) {
 void applyUserView(NSDictionary *v) {
     NSDictionary *values = v[@"values"];
     for (id k in values)
-        if ([k isKindOfClass:NSString.class] && [values[k] isKindOfClass:NSString.class]) setSetting(ADIFStd(k), ADIFStd(values[k]));
+        if ([k isKindOfClass:NSString.class] && [values[k] isKindOfClass:NSString.class]) settings::setTextNamed(ADIFStd(k), ADIFStd(values[k]));
     auto pick = [](NSPopUpButton *p, id title) {
         NSString *t = [title isKindOfClass:NSString.class] ? title : @"";
         if (t.length && ![p itemWithTitle:t]) [p addItemWithTitle:t];
@@ -294,8 +295,8 @@ void fillViewsMenu(NSMenu *menu) {
         if (at < all.count) [all removeObjectAtIndex:at];
         saveUserViews(all);
         int chosen = quickView();
-        if (chosen == removed) setSetting("mapQuickView", live() ? "0" : "-1");
-        else if (chosen > removed) setSetting("mapQuickView", std::to_string(chosen - 1));
+        if (chosen == removed) settings::mapQuickView.set(live() ? 0 : -1);
+        else if (chosen > removed) settings::mapQuickView.set(chosen - 1);
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         fillQuickViews();
         if (live()) refreshSpots();
@@ -365,7 +366,7 @@ void fillQuickViews() {
 // A Quick View chosen. Live: only those spots. History: the layer's worked areas among all of it,
 // named, the other layers' worked shading off; All QSOs: squares, countries and parks as at first.
 void chooseQuickView(NSInteger row) {
-    setSetting("mapQuickView", std::to_string(row));
+    settings::mapQuickView.set(row);
     if (row >= (NSInteger)builtinViews()) {  // one of yours
         std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
         if ((size_t)(row - (NSInteger)builtinViews()) < mine.size()) applyUserView(mine[(size_t)(row - (NSInteger)builtinViews())].second);
@@ -381,12 +382,12 @@ void chooseQuickView(NSInteger row) {
     for (const LayerUi &l : kLayerUi) {
         if (l.id == kLayerSpots || l.id == kLayerCities) continue;
         bool focus = v.layer == -1 || v.layer == -3 ? l.id == kLayerSquares || l.id == kLayerCountries || l.id == kLayerPota : l.id == v.layer;
-        if (l.showKey) saveFlag(l.showKey, focus);
-        saveFlag(l.overlayKey, focus && v.layer >= 0 ? true : l.overlayOn);
-        if (focus) saveFlag(l.labelsKey, true);
+        if (l.showSetting) l.showSetting->set(focus);
+        l.overlaySetting->set(focus && v.layer >= 0 ? true : l.overlaySetting->byDefault());
+        if (focus) l.labelsSetting->set(true);
     }
-    saveFlag("mapContacts", v.layer == -2);
-    saveFlag("mapPaths", v.layer == -2);
+    settings::mapContacts.set(v.layer == -2);
+    settings::mapPaths.set(v.layer == -2);
     mw.applyingView = true;
     syncControls();
     mw.applyingView = false;

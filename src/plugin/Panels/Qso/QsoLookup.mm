@@ -60,7 +60,7 @@ static std::string myGrid() {
             if (f.first == "MY_GRIDSQUARE") return f.second;
     } catch (...) {
     }
-    return adifhost::setting("stationGrid");  // Settings: Your Station
+    return settings::stationGrid.get();  // Settings: Your Station
 }
 
 // The line under Look up: what was found, the distance, and what the logs say about the park.
@@ -84,7 +84,7 @@ void showLookupInfo() {
     if (lookingUp && !call.empty() && !ADIFCountries().empty() && ADIFCountries().lookup(call, &entity)) s.entity = &entity;
     if (s.entity) s.country = adif::countryFields(ADIFCountries(), call)["COUNTRY"];  // ADIF's name for it
     s.myGrid = myGrid();
-    s.miles = adifhost::setting("mapListUnits") == "mi";
+    s.miles = settings::mapListUnits.get() == "mi";
     s.now = (long long)time(nullptr);
     std::vector<adif::LookupFact> facts = adif::lookupFacts(s);
     if (std::string lotw = ADIFLotwNote(call); !lotw.empty()) facts.push_back({tr("QSL"), lotw, ""});  // "LoTW user (last upload ...)"
@@ -177,8 +177,8 @@ void updateQsoDetails() {
         start = comma == std::string::npos ? refs.size() : comma + 1;
     }
     if (c.program.empty() && !c.refs.empty() && adif::isPotaRef(c.refs[0])) c.program = "POTA";
-    c.activating = adifhost::setting("activationActive") == "1";
-    for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(adifhost::setting("mapWatch"))))
+    c.activating = settings::activationActive.get();
+    for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(settings::mapWatch.get())))
         d.why.push_back({(int)i.kind, i.text});
 
     // This QSO, as it will be logged.
@@ -289,7 +289,7 @@ void refreshLookupAccounts(bool startWithDefault) {
     [gNewQso.qso setLookupOrder:order default:tag];
     if (startWithDefault && tag > 0 && gNewQso.qso.lookupSource != tag) {
         gNewQso.qso.lookupSource = tag;
-        adifhost::setSetting("qsoLookup", tag == 2 ? "qrz" : "hamqth");
+        settings::qsoLookup.set(tag == 2 ? "qrz" : "hamqth");
         gNewQso.lookup.call.clear();
         runLookup();
     }

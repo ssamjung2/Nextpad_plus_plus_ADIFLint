@@ -105,7 +105,7 @@ void cmdExportCabrillo() {
         if (!cab.contest.stringValue.length && !contests.empty()) cab.contest.stringValue = ADIFString(*contests.begin());
         if (!cab.callsign.stringValue.length) {
             std::string usual = usualStation(adifhost::text(h), r.model);
-            cab.callsign.stringValue = ADIFString(usual.empty() ? setting("stationCall") : usual);
+            cab.callsign.stringValue = ADIFString(usual.empty() ? settings::stationCall.get() : usual);
         }
         if (!cab.grid.stringValue.length) cab.grid.stringValue = ADIFString(grid.substr(0, std::min<size_t>(grid.size(), 6)));
         cabPlan();

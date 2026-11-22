@@ -284,7 +284,7 @@ void layouts() {
             return nil;
         };
         auto ini = [&]() {
-            return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            return @(::ini().c_str());
         };
         NSView *qf = frameShowing(qwL), *lf = frameShowing(tw);
         size_t before = framesOf().size();
@@ -631,7 +631,7 @@ void layouts() {
                 return nil;
             };
             auto ini = [&]() {
-                return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+                return @(::ini().c_str());
             };
             chooseLayout(8);  // Map over the log, QSO on the right
             pump(0.3);

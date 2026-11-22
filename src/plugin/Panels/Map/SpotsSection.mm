@@ -33,7 +33,8 @@ const char *const kSpotAgeBarTitles[] = {N_("Last 1 minute"),  N_("Last 5 minute
 constexpr int kSpotAgeCount = (int)(sizeof kSpotAges / sizeof kSpotAges[0]);
 constexpr int kSpotAgeDefault = 4;  // 30 minutes
 // The saved choice (its own key: the old one counted three choices).
-int spotAgeChoice() { return number("mapSpotsAgeAt", kSpotAgeDefault, kSpotAgeCount - 1); }
+static_assert(kSpotAgeDefault == 4 && kSpotAgeCount == 10, "mapSpotsAgeAt's default and range (adif_settings.h)");
+int spotAgeChoice() { return settings::mapSpotsAgeAt.get(); }
 const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter,
                                          adif::SpotSource::ClubsOTA};
 constexpr size_t kSpotSourceCount = sizeof kSpotSources / sizeof kSpotSources[0];
@@ -48,20 +49,20 @@ adif::SpotFilter spotFilter() {
     f.map.band = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
     f.map.mode = mw.mode.indexOfSelectedItem > 0 ? ADIFStd(mw.mode.titleOfSelectedItem) : "";
     f.maxAge = kSpotAges[spotAgeChoice()];
-    std::string hidden = setting("mapSpotsHidden");  // the sources unticked: "Cluster,PSKReporter"
+    std::string hidden = settings::mapSpotsHidden.get();  // the sources unticked: "Cluster,PSKReporter"
     for (adif::SpotSource src : kSpotSources)
         if (hidden.find(adif::spotSourceName(src)) == std::string::npos) f.sources.insert(src);
     if (!f.sources.empty()) f.sources.insert(adif::SpotSource::Wsjtx);  // what WSJT-X decodes here: there only while the Monitor listens
-    std::string program = setting("mapSpotsProgram");
+    std::string program = settings::mapSpotsProgram.get();
     if (program == "-") f.programs = {""};
     else if (!program.empty()) f.programs = {program};
     if (workflow() == 3) f.programs = {"POTA"};  // POTA is Live for the parks: their activators only, whatever else was chosen
-    if (flag("mapSpotsOnly", false)) {  // one station's spots: who heard it
-        std::string call = setting("mapSpotsOnlyCall");
-        f.onlyCall = call.empty() ? setting("stationCall") : call;
+    if (settings::mapSpotsOnly.get()) {  // one station's spots: who heard it
+        std::string call = settings::mapSpotsOnlyCall.get();
+        f.onlyCall = call.empty() ? settings::stationCall.get() : call;
     }
-    f.stations = splitSetting("mapSpotsStations", ',');  // More Filters' Spots
-    f.spotters = splitSetting("mapSpotsSpotters", ',');
+    f.stations = settings::mapSpotsStations.items();  // More Filters' Spots
+    f.spotters = settings::mapSpotsSpotters.items();
     if (int home = dxOnlyEntity()) f.notDxcc = {home};
     return f;
 }
@@ -70,7 +71,7 @@ void fillSpotsPopover() {
     if (!mw.spotsPopover) return;
     spotfeeds::Config c = spotfeeds::config();
     bool on[] = {c.spothole, c.cluster(), c.psk, c.clubsota};
-    std::string hidden = setting("mapSpotsHidden");
+    std::string hidden = settings::mapSpotsHidden.get();
     for (size_t i = 0; i < kSpotSourceCount; ++i) {
         mw.spotSource[i].enabled = on[i];
         mw.spotSource[i].state = on[i] && hidden.find(adif::spotSourceName(kSpotSources[i])) == std::string::npos ? NSControlStateValueOn
@@ -81,7 +82,7 @@ void fillSpotsPopover() {
     std::set<std::string> programs;
     for (const adif::Spot &sp : spotfeeds::spots().spots())
         if (!sp.program.empty()) programs.insert(sp.program);
-    std::string chosen = setting("mapSpotsProgram");
+    std::string chosen = settings::mapSpotsProgram.get();
     if (!chosen.empty() && chosen != "-") programs.insert(chosen);
     if (workflow() == 3) programs.insert("POTA");
     [mw.spotProgram removeAllItems];
@@ -310,7 +311,7 @@ void refreshSpots() {
         [mw.spotAgeBar selectItemAtIndex:spotAgeChoice()];
         fillDxccPotaBars();
         {  // the source: all, one, or "2 sources"
-            std::string hidden = setting("mapSpotsHidden");
+            std::string hidden = settings::mapSpotsHidden.get();
             std::vector<NSInteger> shown;
             for (size_t k = 0; k < kSpotSourceCount; ++k)
                 if (hidden.find(adif::spotSourceName(kSpotSources[k])) == std::string::npos) shown.push_back((NSInteger)k + 1);
@@ -395,7 +396,7 @@ void fillBandConditions() {
     else if (home) line += "; " + tr("none heard within 1,500 km of you yet");
     if (in->newest > 0) line += "; " + trf("newest {age}", {{"age", adif::spotAge(in->newest, (long long)time(nullptr))}});
     line += ".";
-    if (std::string sun = flag("mapSolar", false) ? solarSummary() : ""; !sun.empty()) line += " " + sun + " (NOAA SWPC).";
+    if (std::string sun = settings::mapSolar.get() ? solarSummary() : ""; !sun.empty()) line += " " + sun + " (NOAA SWPC).";
     mw.bandLine.stringValue = ADIFString(line);
     // A row a band.
     NSGridView *g = [NSGridView gridViewWithNumberOfColumns:4 rows:0];
@@ -466,7 +467,7 @@ void showSpotsPopover() {
         mw.spotAge = ADIFPopup(ageTitles);
         mw.spotAge.identifier = @"map.spots.age";
         ADIFOnAction(mw.spotAge, ^{
-            setSetting("mapSpotsAgeAt", std::to_string(mw.spotAge.indexOfSelectedItem));
+            settings::mapSpotsAgeAt.set(mw.spotAge.indexOfSelectedItem);
             refreshSpots();
         });
         NSMutableArray *sources = [NSMutableArray array];
@@ -478,7 +479,7 @@ void showSpotsPopover() {
                 for (size_t k = 0; k < kSpotSourceCount; ++k)
                     if (mw.spotSource[k].enabled && mw.spotSource[k].state != NSControlStateValueOn)
                         hidden += (hidden.empty() ? "" : ",") + std::string(adif::spotSourceName(kSpotSources[k]));
-                setSetting("mapSpotsHidden", hidden);
+                settings::mapSpotsHidden.set(hidden);
                 refreshSpots();
             });
             [sources addObject:mw.spotSource[i]];
@@ -489,13 +490,13 @@ void showSpotsPopover() {
         mw.spotProgram.identifier = @"map.spots.program";
         ADIFOnAction(mw.spotProgram, ^{
             NSInteger i = mw.spotProgram.indexOfSelectedItem;
-            setSetting("mapSpotsProgram", i <= 0 ? "" : i == 1 ? "-" : ADIFStd(mw.spotProgram.titleOfSelectedItem));
+            settings::mapSpotsProgram.set(i <= 0 ? "" : i == 1 ? "-" : ADIFStd(mw.spotProgram.titleOfSelectedItem));
             refreshSpots();
         });
         mw.spotDxOnly = ADIFCheckbox(@"Only DX", dxOnly());
         mw.spotDxOnly.identifier = @"map.spots.dxOnly";
         ADIFOnAction(mw.spotDxOnly, ^{
-            setSetting("mapSpotsDxOnly", mw.spotDxOnly.state == NSControlStateValueOn ? "1" : "0");
+            settings::mapSpotsDxOnly.set(mw.spotDxOnly.state == NSControlStateValueOn);
             refreshSpots();
         });
         mw.spotStatus = [NSTextField wrappingLabelWithString:@""];
@@ -557,9 +558,9 @@ void layerChanged(MapLayerId id, int which) {
         mw.labels[id].state = NSControlStateValueOn;
     }
     for (const LayerUi &l : kLayerUi) {
-        if (l.showKey) saveFlag(l.showKey, mw.show[l.id].state == NSControlStateValueOn);
-        saveFlag(l.overlayKey, mw.overlay[l.id].state == NSControlStateValueOn);
-        saveFlag(l.labelsKey, mw.labels[l.id].state == NSControlStateValueOn);
+        if (l.showSetting) l.showSetting->set(mw.show[l.id].state == NSControlStateValueOn);
+        l.overlaySetting->set(mw.overlay[l.id].state == NSControlStateValueOn);
+        l.labelsSetting->set(mw.labels[l.id].state == NSControlStateValueOn);
     }
     labelsFollow();
     applyStyle();
@@ -570,7 +571,7 @@ void layerChanged(MapLayerId id, int which) {
     if (on && id == kLayerPota && !ADIFPotaParks().size())
         setStatus("POTA: download POTA's park list first, in Settings (POTA Parks). Until then, the parks you hunted show at the QSO's grid.");
     if (!mw.applyingView && !live() && quickView() != -1) {  // History's layers as you set them: no Quick View
-        setSetting("mapQuickView", "-1");
+        settings::mapQuickView.set(-1);
         fillQuickViews();
     }
 }

@@ -40,13 +40,7 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
               [utcSpoken rangeOfString:@"^UTC .*\\d\\d:\\d\\d:\\d\\d$" options:NSRegularExpressionSearch].location != NSNotFound &&
               !viewWithIdentifier(cw.contentView, @"clocks.add") && !viewWithIdentifier(panelView(qwL), @"clock.utc"),
           "Clocks: UTC and local time, ticking (%s); no Add Clock button; none in New QSO", utcSpoken.UTF8String);
-    auto saved = [&](NSString *key) {
-        NSString *f = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
-        NSRange at = [f rangeOfString:[NSString stringWithFormat:@"\n%@=", key]];
-        if (at.location == NSNotFound) return std::string();
-        NSString *rest = [f substringFromIndex:NSMaxRange(at)];
-        return std::string([rest componentsSeparatedByString:@"\n"].firstObject.UTF8String);
-    };
+    auto saved = [&](NSString *key) { return iniValue(key.UTF8String); };
     // A menu's item by its titles (a submenu's, then its item's), chosen.
     auto choose = [&](NSMenu *m, NSArray<NSString *> *path) {
         for (NSUInteger i = 0; m && i + 1 < path.count; ++i) m = [m itemWithTitle:path[i]].submenu;

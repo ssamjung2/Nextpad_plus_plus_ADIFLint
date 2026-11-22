@@ -147,7 +147,7 @@ void profiles() {
           "Activate: its Active pill, and Your Station's control on Portable (%ld)", (long)inUse.selectedSegment);
     [(NSButton *)viewWithIdentifier(card, @"profile.makedefault") performClick:nil];
     pump(0.1);
-    NSString *profileIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSString *profileIni = @(::ini().c_str());
     CHECK(!viewWithIdentifier(card, @"profile.default").hidden && viewWithIdentifier(card, @"profile.makedefault").hidden &&
               [profileIni containsString:@"profileDefault=Portable\n"] && [profileIni containsString:@"qsoProfile=Portable\n"],
           "Default: its Default pill, kept as the default");
@@ -383,9 +383,7 @@ void profiles() {
     [findButton(aw.contentView, @"Finish...") performClick:nil];
     pump(0.3);
     CHECK(windowTitled(@"Check Log").visible && windowTitled(@"Export Activation Logs").visible, "Finish opens Check Log and Export");
-    NSString *settingsText = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                       encoding:NSUTF8StringEncoding
-                                                          error:nil];
+    NSString *settingsText = @(::ini().c_str());
     CHECK([settingsText containsString:@"activationActive=0\n"], "the activation is over");
     // LoTW signs with the profile's own Station Location, not the one last used without it (Home QTH).
     run("Upload to LoTW (TQSL)...");

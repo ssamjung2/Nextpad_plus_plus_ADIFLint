@@ -1,6 +1,7 @@
 #include "adif_styles.h"
 
 #include "adif_i18n.h"
+#include "adif_settings.h"
 
 #include <algorithm>
 #include <array>
@@ -22,26 +23,17 @@ const std::array<Style, kStyleCount> kStyles = {{
 
 const Style &find(OperatingStyle s) { return kStyles[(size_t)s]; }
 
-// The Map's workflows (mapWorkflow): 0 History, 1 Live, 2 DX Chase, 3 POTA. Quick Views
-// (mapQuickView): History's 10 is Contacts; Live's 0 is All spots, 1 Needed on its band.
-// Palettes (mapPalette): 0 Standard, 2 High contrast. See docs/OPERATING_STYLES_PLAN.md,
-// "Stage 0 definition".
-const Settings kSocial = {
-    {"mapWorkflow", "0"}, {"mapQuickView", "10"}, {"mapShowSpots", "0"}, {"mapPalette", "0"},
-};
-const Settings kChasing = {
-    {"mapWorkflow", "2"}, {"mapQuickView", "1"}, {"mapGreyLine", "1"}, {"mapPalette", "0"},
-};
-// Nothing moves by itself: the beacons, which take turns every 10 seconds, off.
-const Settings kContest = {
-    {"mapWorkflow", "1"}, {"mapQuickView", "0"}, {"mapShowSpots", "1"}, {"mapSpotLabels", "1"}, {"mapShowCq", "1"},
-    {"mapCqZones", "1"},  {"mapDxcc", "0"},      {"mapBeacons", "0"},   {"mapPalette", "2"},
-};
-// No feed starts by itself: no spots, solar data or aurora; and no grid over the contacts.
-const Settings kPortable = {
-    {"mapWorkflow", "0"}, {"mapQuickView", "10"}, {"mapShowSpots", "0"}, {"mapGreyLine", "0"}, {"mapDayNight", "0"}, {"mapSolar", "0"},
-    {"mapAurora", "0"},   {"mapGrid", "0"},       {"mapPalette", "2"},   {"mapTextSize", "1"}, {"mapRings", "1"},
-};
+// Each style's defaults, as the settings registry declares them (adif_settings.h, kSocialDefaults ...).
+template <size_t N>
+Settings from(const settings::Preset (&presets)[N]) {
+    Settings out;
+    for (const settings::Preset &p : presets) out[p.setting->key] = p.value;
+    return out;
+}
+const Settings kSocial = from(settings::kSocialDefaults);
+const Settings kChasing = from(settings::kChasingDefaults);
+const Settings kContest = from(settings::kContestDefaults);
+const Settings kPortable = from(settings::kPortableDefaults);
 
 }  // namespace
 
@@ -72,7 +64,7 @@ std::vector<std::string> ownedKeys(const std::vector<std::string> &workflowKeys)
     return {keys.begin(), keys.end()};
 }
 
-std::string savedKey(OperatingStyle s, std::string_view key) { return std::string("mapStyle") + find(s).savedId + std::string(key); }
+std::string savedKey(OperatingStyle s, std::string_view key) { return settings::mapStyle.key() + std::string(find(s).savedId) + std::string(key); }
 
 bool hasSaved(OperatingStyle s, const Getter &get) { return get(savedKey(s, "Saved")) == "1"; }
 

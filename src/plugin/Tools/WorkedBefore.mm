@@ -75,7 +75,7 @@ void cmdWorkedBefore() {
         ADIFOnAction(choose, ^{
             std::string dir = chooseOpen(@"Choose the folder that holds your ADIF logs", true);
             if (dir.empty()) return;
-            setSetting("logsFolder", dir);
+            settings::logsFolder.set(dir);
             indexRebuild();
             workedRefresh();
         });

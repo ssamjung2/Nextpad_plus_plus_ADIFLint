@@ -207,7 +207,7 @@ static long long dbBookOf(NSView *v) {
     // A new logbook, named so it is unique; its card opens with its name to change.
     long long id_ = -1;
     std::string error;
-    std::string call = adifhost::setting("stationCall"), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
+    std::string call = settings::stationCall.get(), now = adifhost::utcNow("%Y-%m-%dT%H:%M:%SZ");
     localdb::with([&](adif::db::Database &d) {
         for (int n = 1; n < 100 && id_ < 0; ++n)
             id_ = d.createLogbook(n == 1 ? tr("New Logbook") : trf("New Logbook {n}", {{"n", std::to_string(n)}}), call, now, &error);

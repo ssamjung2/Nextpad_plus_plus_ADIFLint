@@ -394,7 +394,7 @@ static void openEnrich(ADIFSource source) {
                 [gEnrich.panel setStatus:@"Stop or finish the current lookup before switching source." severity:1];
             return;
         }
-        adifhost::setSetting("enrichLast", std::to_string((long)source));
+        settings::enrichLast.set((long)source);
         if (gEnrich.panel.source != source || !gEnrich.panel.window.visible) {
             NSString *title = source == ADIFSourceQRZ          ? T(@"Enrich from QRZ.com")
                               : source == ADIFSourceHamQTH     ? T(@"Enrich from HamQTH")
@@ -413,8 +413,8 @@ static void openEnrich(ADIFSource source) {
 
 // Enrich Log...: the source used last (QRZ.com at first); the window's popup switches.
 void cmdEnrich() {
-    std::string last = adifhost::setting("enrichLast");
-    long source = last.empty() ? ADIFSourceQRZ : std::atol(last.c_str());
+    static_assert(ADIFSourceQRZ == 0, "enrichLast's default (adif_settings.h)");
+    long source = settings::enrichLast.get64();
     if (source == 8 || source == 9) source = ADIFSourceCountryData;  // its numbers before the upload accounts took them (1.7)
     if (source != ADIFSourceQRZ && source != ADIFSourceHamQTH && source != ADIFSourceCountryData) source = ADIFSourceQRZ;
     openEnrich((ADIFSource)source);

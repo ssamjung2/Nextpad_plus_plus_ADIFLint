@@ -21,7 +21,7 @@ namespace map {
 
 // ── The watch list: the calls, references and DXCC entities you want to know are on the air ──
 
-std::vector<std::string> watchList() { return adif::watchList(setting("mapWatch")); }
+std::vector<std::string> watchList() { return adif::watchList(settings::mapWatch.get()); }
 
 bool onWatchList(const std::string &token) {
     std::vector<std::string> list = watchList();
@@ -81,7 +81,7 @@ void fillWatchList() {
 
 // The list changed: saved; the spots, the panel and the editor follow it.
 void saveWatchList(const std::vector<std::string> &list) {
-    setSetting("mapWatch", adif::watchListText(list));
+    settings::mapWatch.set(adif::watchListText(list));
     refreshSpots();
     ADIFMapHit h = mw.view.selectedHit;
     if (h.kind != ADIFMapHit::None) showChosenFacts(h);

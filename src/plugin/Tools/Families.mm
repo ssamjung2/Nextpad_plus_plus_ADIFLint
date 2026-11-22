@@ -60,7 +60,9 @@ const Member *members(Family f, size_t *n) {
     return nullptr;
 }
 
-const char *settingKey(Family f) { return f == kImport ? "importLast" : f == kExport ? "exportLast" : "uploadLast"; }
+const settings::Number &lastChosen(Family f) {
+    return f == kImport ? settings::importLast : f == kExport ? settings::exportLast : settings::uploadLast;
+}
 
 NSWindow *windowTitled(NSString *title) {
     for (NSWindow *w in NSApp.windows)
@@ -73,7 +75,7 @@ void open(Family f, NSInteger index, NSWindow *from) {
     size_t n = 0;
     const Member *m = members(f, &n);
     if (index < 0 || (size_t)index >= n) index = 0;
-    if (m[index].remember) adifhost::setSetting(settingKey(f), std::to_string(index));
+    if (m[index].remember) lastChosen(f).set(index);
     m[index].open();
     NSWindow *to = windowTitled(T(m[index].title));  // as the window shows it
     if (!from || !to || to == from) return;
@@ -86,8 +88,7 @@ void open(Family f, NSInteger index, NSWindow *from) {
 }
 
 void openLast(Family f) {
-    std::string s = adifhost::setting(settingKey(f));
-    open(f, s.empty() ? 0 : (NSInteger)std::atoi(s.c_str()), nil);
+    open(f, (NSInteger)lastChosen(f).get(), nil);
 }
 
 }  // namespace

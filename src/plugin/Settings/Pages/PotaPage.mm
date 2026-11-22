@@ -92,9 +92,9 @@ using namespace settingsinternal;
     [_outlinesLocation removeAllItems];
     for (const std::string &l : locations) [_outlinesLocation addItemWithObjectValue:@(l.c_str())];
     if (!_outlinesLocation.stringValue.length) {
-        std::string chosen = adifhost::setting("outlinesLocation");
+        std::string chosen = settings::outlinesLocation.get();
         double lat, lon;
-        if (chosen.empty() && adif::gridToLatLon(adifhost::setting("stationGrid"), &lat, &lon)) {
+        if (chosen.empty() && adif::gridToLatLon(settings::stationGrid.get(), &lat, &lon)) {
             double best = 1e9;
             for (const adif::PotaPark &p : ADIFPotaParks().parks()) {
                 if (!p.active || !p.placed) continue;
@@ -146,7 +146,7 @@ using namespace settingsinternal;
 
 - (void)outlinesDownload:(id)sender {
     std::string location = ADIFStd([[_outlinesLocation.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString]);
-    adifhost::setSetting("outlinesLocation", location);
+    settings::outlinesLocation.set(location);
     _outlinesLocation.stringValue = @(location.c_str());  // as POTA writes it
     _outlinesDownload.enabled = NO, _outlinesLocation.enabled = NO;
     _outlinesBusy = location.empty() ? nil : @(location.c_str());

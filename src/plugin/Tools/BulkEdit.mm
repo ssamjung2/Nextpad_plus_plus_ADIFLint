@@ -182,7 +182,7 @@ static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *p
             *error = tr("Unknown time zone. Type a name such as America/Chicago or Europe/London.");
             return false;
         }
-        setSetting("timeShiftZone", ADIFStd(tz.name));
+        settings::timeShiftZone.set(ADIFStd(tz.name));
         std::string zname = ADIFStd(tz.name);
         auto offsetAt = [tz](long long utc) -> long long {
             return [tz secondsFromGMTForDate:[NSDate dateWithTimeIntervalSince1970:(double)utc]];
@@ -464,7 +464,7 @@ void openBulkEdit(bool shift, bool fromTable) {
             [c addItemsWithObjectValues:names];
         }
         if (!bulk.zone.stringValue.length) {
-            std::string saved = setting("timeShiftZone");
+            std::string saved = settings::timeShiftZone.get();
             bulk.zone.stringValue = saved.empty() ? NSTimeZone.localTimeZone.name : ADIFString(saved);
         }
         if (shift) [bulk.action selectItemAtIndex:kActShift];

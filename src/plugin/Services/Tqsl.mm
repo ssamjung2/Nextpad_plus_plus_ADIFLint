@@ -18,7 +18,7 @@ namespace tqsl {
 
 // TQSL installs to /Applications/TrustedQSL/tqsl.app (older versions to /Applications/tqsl.app).
 std::string tqslPath() {
-    std::string p = setting("tqslPath");
+    std::string p = settings::tqslPath.get();
     if (!p.empty()) return p;
     for (const char *c : {"/Applications/TrustedQSL/tqsl.app/Contents/MacOS/tqsl", "/Applications/tqsl.app/Contents/MacOS/tqsl"})
         if (access(c, X_OK) == 0) return c;

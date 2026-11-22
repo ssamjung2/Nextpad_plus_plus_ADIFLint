@@ -300,9 +300,9 @@ void panes() {
             NSData *plain = [mapImage() TIFFRepresentation];
             bool hatched = mapDisplaySet(@"hatch", true);
             NSData *withHatch = [mapImage() TIFFRepresentation];
-            std::string hatchOn = iniSetting(tmp, @"mapHatch");
+            std::string hatchOn = iniValue("mapHatch");
             bool unhatched = mapDisplaySet(@"hatch", false);
-            std::string hatchOff = iniSetting(tmp, @"mapHatch");
+            std::string hatchOff = iniValue("mapHatch");
             NSData *again = [mapImage() TIFFRepresentation];
             // A switch writes its setting as its checkbox did, "1" or "0", and the Map draws it at once.
             CHECK(hatched && unhatched && hatchOn == "1" && hatchOff == "0" && ![plain isEqualToData:withHatch] && [plain isEqualToData:again],

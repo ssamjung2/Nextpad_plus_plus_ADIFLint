@@ -173,7 +173,7 @@ const adif::LintResult &lintNow(NppHandle h) {
     opt.today = adifhost::utcNow("%Y%m%d");
     opt.fileVersion = adifhost::fileVersion();
     if (!isAdxBuffer(adifhost::buffer())) gEditor.last = adif::lint(adifhost::text(h), opt);
-    else if (adifhost::options().checkAdx) gEditor.last = adif::lintAdx(adifhost::text(h), opt);
+    else if (settings::checkAdx.get()) gEditor.last = adif::lintAdx(adifhost::text(h), opt);
     else gEditor.last = adif::LintResult();
     gEditor.lastBuffer = adifhost::buffer();
     gEditor.lastEdit = adifhost::editCount();
@@ -188,7 +188,7 @@ void invalidate() { gEditor.lastLength = -1; }
 // ── Colouring (visible lines only) ──────────────────────────────────────────
 
 void paintColours(NppHandle h) {
-    if (!adifhost::options().colour || !lastIsFresh(h)) return;
+    if (!settings::colour.get() || !lastIsFresh(h)) return;
     const adif::DocModel &m = gEditor.last.model;
     intptr_t len = adifhost::sci(h, SCI_GETLENGTH);
     intptr_t firstVisible = adifhost::sci(h, SCI_GETFIRSTVISIBLELINE);
@@ -314,7 +314,7 @@ static void markHandEdits(NppHandle h) {
     std::vector<adif::TextEdit> edits = adif::markModified(text, r.model, groups, adifhost::lengthUnit(), adifhost::utf8(h));
     if (edits.empty() || adifhost::sci(h, SCI_GETREADONLY)) return;
     if (!editor::applyEdits(h, v, edits)) return;  // worked out in this turn: never stale
-    validateNow(h, adifhost::options().autoValidate);
+    validateNow(h, settings::autoValidate.get());
 }
 
 void runScheduled() {
@@ -323,7 +323,7 @@ void runScheduled() {
         NppHandle h = adifhost::scintilla();
         if (isAdxBuffer(adifhost::buffer())) {
             if (adifhost::sci(h, SCI_GETLENGTH) <= kAutoValidateMaxBytes || gEditor.manualBuffers.count(adifhost::buffer()))
-                validateAdx(h, adifhost::options().autoValidate);
+                validateAdx(h, settings::autoValidate.get());
             return;
         }
         if (!isAdifBuffer(adifhost::buffer())) {
@@ -332,7 +332,7 @@ void runScheduled() {
             return;
         }
         if (adifhost::sci(h, SCI_GETLENGTH) > kAutoValidateMaxBytes && !gEditor.manualBuffers.count(adifhost::buffer())) return;
-        validateNow(h, adifhost::options().autoValidate);
+        validateNow(h, settings::autoValidate.get());
         markHandEdits(h);
     } catch (...) {
         // Never let a C++ exception unwind into the host.

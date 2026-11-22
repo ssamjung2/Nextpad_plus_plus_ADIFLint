@@ -13,8 +13,8 @@ namespace {
 std::vector<Command> gCommands;
 const NSEventModifierFlags kMask = NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift;
 
-std::string saved(const std::string &id) { return adifhost::setting("shortcut." + id); }
-void keep(const std::string &id, const std::string &value) { adifhost::setSetting("shortcut." + id, value); }
+std::string saved(const std::string &id) { return settings::shortcut.text(id); }
+void keep(const std::string &id, const std::string &value) { settings::shortcut.setText(id, value); }
 
 // "1310720:n": the modifier flags, then the key.
 bool parse(const std::string &v, NSString **key, NSEventModifierFlags *modifiers) {

@@ -47,12 +47,12 @@ bool save(const std::vector<adif::StationProfile> &list) {
 
 Activation activation() {
     Activation a;
-    a.active = setting("activationActive") == "1";
-    std::string p = setting("activationProgram");
+    a.active = settings::activationActive.get();
+    std::string p = settings::activationProgram.get();
     a.program = p == "WWFF" ? adif::Program::WWFF : p == "SOTA" ? adif::Program::SOTA : adif::Program::POTA;
     std::vector<std::string> bad;
     std::string why;
-    a.refs = adif::parseReferences(a.program, setting("activationRefs"), &bad, &why);
+    a.refs = adif::parseReferences(a.program, settings::activationRefs.get(), &bad, &why);
     if (a.refs.empty()) a.active = false;
     return a;
 }
@@ -110,7 +110,7 @@ bool profileForCall(const std::string &call, adif::StationProfile *out) {
 // ── New QSO's station ──
 
 NSInteger chosenProfile() {
-    std::string name = setting("qsoProfile");
+    std::string name = settings::qsoProfile.get();
     if (name.empty()) return 0;
     std::vector<adif::StationProfile> list = profiles();
     for (size_t i = 0; i < list.size(); ++i)
@@ -120,15 +120,15 @@ NSInteger chosenProfile() {
 
 void chooseProfile(NSInteger index) {
     std::vector<adif::StationProfile> list = profiles();
-    setSetting("qsoProfile", index >= 1 && (size_t)index <= list.size() ? list[(size_t)index - 1].name : std::string());
+    settings::qsoProfile.set(index >= 1 && (size_t)index <= list.size() ? list[(size_t)index - 1].name : std::string());
     stationChanged();
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
 }
 
-std::string defaultProfile() { return setting("profileDefault"); }
+std::string defaultProfile() { return settings::profileDefault.get(); }
 
 void setDefaultProfile(const std::string &name) {
-    setSetting("profileDefault", name);
+    settings::profileDefault.set(name);
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFStationProfileChangedNotification object:nil];
 }
 
@@ -164,7 +164,7 @@ std::string activationProgress(std::string_view text, const adif::DocModel &m) {
     Activation a = activation();
     if (!a.active) return "";
     std::string today = utcNow("%Y%m%d"), out;
-    for (const adif::Activation &act : adif::programActivations(text, m, a.program, setting("stationCall"))) {
+    for (const adif::Activation &act : adif::programActivations(text, m, a.program, settings::stationCall.get())) {
         if (std::find(a.refs.begin(), a.refs.end(), act.park) == a.refs.end()) continue;
         if (a.program != adif::Program::WWFF && act.date != today) continue;
         bool sota = a.program == adif::Program::SOTA, pota = a.program == adif::Program::POTA;

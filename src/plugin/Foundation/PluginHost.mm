@@ -1,5 +1,5 @@
-// The host and Scintilla helpers, ADIFLint.ini, and the rest of what PluginHost.h offers that needs only the host (the
-// shell defines the calls that reach the editor, Settings and the panels).
+// The host and Scintilla helpers, ADIFLint.ini read and written through the settings registry (adif_settings.h), and the rest of
+// what PluginHost.h offers that needs only the host (the shell defines the calls that reach the editor, Settings and the panels).
 #import "Foundation/PluginHost.h"
 #import "Foundation/PluginHostInternal.h"
 
@@ -15,12 +15,9 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <ctime>
 #include <fstream>
-#include <functional>
-#include <map>
-#include <set>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,8 +31,7 @@ NSString *const ADIFDocumentIsAdiKey = @"adi";
 
 namespace adifhost {
 
-static Options gOptions;
-static std::map<std::string, std::string> gExtra;  // other key=value settings (setting())
+static bool gFirstRun = false;  // no ADIFLint.ini when it was last read (firstRun())
 static bool gFileVersion = false;  // check each log against the ADIF version it declares (Settings, Check Log)
 static bool gReady = false;
 static uint64_t gEditCount = 0;  // SCN_MODIFIED insert/delete seen
@@ -80,7 +76,7 @@ std::string_view text(NppHandle h) {
 bool utf8(NppHandle h) { return sci(h, SCI_GETCODEPAGE) == SC_CP_UTF8; }
 
 adif::LengthUnit lengthUnit() {
-    return gOptions.countCharacters ? adif::LengthUnit::Characters : adif::LengthUnit::Bytes;
+    return settings::countCharacters.get() ? adif::LengthUnit::Characters : adif::LengthUnit::Bytes;
 }
 
 std::string eol(NppHandle h) {
@@ -101,54 +97,19 @@ static std::string configPath() {
 // The ADIF version the checks follow and new logs declare (Settings, Check Log): the newest,
 // unless one is chosen; "file", each log's own ADIF_VER (new logs then declare the newest).
 void applySpecVersion() {
-    auto it = gExtra.find("adifVersion");
-    std::string v = it == gExtra.end() ? std::string() : it->second;
+    std::string v = settings::adifVersion.text();
     gFileVersion = v == "file";
     adif::useSpecVersion(v.empty() || gFileVersion ? SIZE_MAX : adif::findSpecVersion(v));
 }
 
 void loadSettings() {
+    settings::setSaver(saveSettings);  // a declaration's set saves the file
     std::string path = configPath();
     if (path.empty()) return;
     std::ifstream in(path);
-    gOptions.firstRun = !in;  // no settings file yet
-    std::string line;
-    auto flag = [&](const char *key, bool &v) {
-        size_t n = std::strlen(key);
-        if (line.compare(0, n, key) == 0 && line.size() > n && line[n] == '=') v = line.substr(n + 1) == "1";
-    };
-    while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        size_t eq = line.find('=');
-        if (eq != std::string::npos && eq > 0) {
-            std::string key = line.substr(0, eq);
-            static const std::set<std::string> kOwn = {"autoValidate", "colour", "autocomplete", "countCharacters",
-                                                       "recordPanel", "qsoCarryHidden", "qsoFields", "checkAdx", "checkLogOnOpen"};
-            // Radio settings from earlier versions (the radio connection was removed): dropped on the next save.
-            static const std::set<std::string> kGone = {"radioKind", "radioHost", "radioPort", "radioFollow"};
-            if (!kOwn.count(key) && !kGone.count(key)) gExtra[key] = line.substr(eq + 1);
-        }
-        flag("autoValidate", gOptions.autoValidate);
-        flag("colour", gOptions.colour);
-        flag("autocomplete", gOptions.autocomplete);
-        flag("countCharacters", gOptions.countCharacters);
-        flag("checkAdx", gOptions.checkAdx);
-        flag("checkLogOnOpen", gOptions.checkLogOnOpen);
-        flag("recordPanel", gOptions.panelWanted);
-        flag("qsoCarryHidden", gOptions.qsoCarryHidden);
-        if (line.rfind("qsoFields=", 0) == 0) {
-            gOptions.qsoFieldList.clear();
-            std::string list = line.substr(10), item;
-            for (size_t i = 0; i <= list.size(); ++i) {
-                if (i == list.size() || list[i] == ',') {
-                    if (!item.empty()) gOptions.qsoFieldList.push_back(item);
-                    item.clear();
-                } else if (list[i] != ' ' && list[i] != '\r') {
-                    item.push_back(list[i]);
-                }
-            }
-        }
-    }
+    gFirstRun = !in;  // no settings file yet
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    settings::read(text);
     applySpecVersion();
 }
 
@@ -156,19 +117,7 @@ void saveSettings() {
     std::string path = configPath();
     if (path.empty()) return;
     std::ofstream out(path, std::ios::trunc);
-    out << "autoValidate=" << gOptions.autoValidate << "\n"
-        << "colour=" << gOptions.colour << "\n"
-        << "autocomplete=" << gOptions.autocomplete << "\n"
-        << "countCharacters=" << gOptions.countCharacters << "\n"
-        << "checkAdx=" << gOptions.checkAdx << "\n"
-        << "checkLogOnOpen=" << gOptions.checkLogOnOpen << "\n"
-        << "recordPanel=" << gOptions.panelWanted << "\n"
-        << "qsoCarryHidden=" << gOptions.qsoCarryHidden << "\n"
-        << "qsoFields=";
-    for (size_t i = 0; i < gOptions.qsoFieldList.size(); ++i) out << (i ? "," : "") << gOptions.qsoFieldList[i];
-    out << "\n";
-    for (const auto &kv : gExtra)
-        if (kv.second.find('\n') == std::string::npos) out << kv.first << "=" << kv.second << "\n";
+    out << settings::written();
 }
 
 // Call tips do not wrap, so wrap long messages for readability.
@@ -246,7 +195,7 @@ std::vector<std::pair<std::string, std::string>> adifVersionChoices() {
                                                          : trf("ADIF {version}", {{"version", versions[i].name}})});
     return out;
 }
-std::string adifVersionChoice() { return setting("adifVersion"); }
+std::string adifVersionChoice() { return settings::adifVersion.get(); }
 bool readOnly(NppHandle h) { return sci(h, SCI_GETREADONLY) != 0; }
 void showTip(NppHandle h, const std::string &text) { showTip(h, sci(h, SCI_GETCURRENTPOS), wrap(text)); }
 void goTo(NppHandle h, size_t pos, bool focus) {
@@ -262,20 +211,6 @@ void goTo(NppHandle h, size_t pos, bool focus) {
 std::string configDir() {
     std::string p = configPath();
     return p.empty() ? std::string() : p.substr(0, p.find_last_of('/'));
-}
-std::string setting(const std::string &key) {
-    auto it = gExtra.find(key);
-    return it == gExtra.end() ? std::string() : it->second;
-}
-void setSetting(const std::string &key, const std::string &value) {
-    if (setting(key) == value) return;
-    gExtra[key] = value;
-    saveSettings();
-}
-void removeSettings(const std::function<bool(std::string_view key)> &matching) {
-    size_t before = gExtra.size();
-    for (auto it = gExtra.begin(); it != gExtra.end();) it = matching(it->first) ? gExtra.erase(it) : std::next(it);
-    if (gExtra.size() != before) saveSettings();
 }
 std::vector<std::string> openFiles(bool *known) {
     std::vector<std::string> out;
@@ -326,5 +261,6 @@ bool current(NppHandle h, const Version &v) {
     return v.view && h == v.view && h == scintilla() && buffer() == v.buffer && gEditCount == v.edits && sci(h, SCI_GETLENGTH) == v.length;
 }
 bool fileVersion() { return gFileVersion; }
-Options &options() { return gOptions; }
+bool firstRun() { return gFirstRun; }
+void welcomed() { gFirstRun = false; }
 }  // namespace adifhost

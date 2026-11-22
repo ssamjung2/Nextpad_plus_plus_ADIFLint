@@ -228,7 +228,7 @@ void spots() {
                   [cell(spt, club, @"9") isEqualToString:@"QRV for the club · club: Badger Parks Club"] &&
                   [cell(spt, pota, @"2") isEqualToString:@"14074"] && [cell(spt, pota, @"0") isEqualToString:@"16:48"] &&
                   [labelWithLines(spw.contentView, 4) containsString:@"from ClubsOTA's board"] &&
-                  [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] && [[NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] containsString:@"spotsProgram=CLUBSOTA"],
+                  [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] && [@(::ini().c_str()) containsString:@"spotsProgram=CLUBSOTA"],
               "ClubsOTA spots: %ld rows; %s", (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
         if (club >= 0) {
             [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)club] byExtendingSelection:NO];

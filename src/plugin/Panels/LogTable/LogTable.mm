@@ -30,12 +30,12 @@ namespace logtable::internal {
 Table table;
 
 // The LoTW column: asked for in the headings' menu, and only while Settings → LoTW Users is on.
-static bool tableLotwWanted() { return ADIFLotwUsersOn() && setting("tableLotw") == "1"; }
+static bool tableLotwWanted() { return ADIFLotwUsersOn() && settings::tableLotw.get(); }
 
 // Hidden columns and the sort, kept in ADIFLint.ini.
 std::set<std::string> tableHidden() {
     std::set<std::string> out;
-    std::string list = setting("tableHidden"), item;
+    std::string list = settings::tableHidden.get(), item;
     for (size_t i = 0; i <= list.size(); ++i) {
         if (i == list.size() || list[i] == ',') {
             if (!item.empty()) out.insert(item);
@@ -101,7 +101,7 @@ void tableRefresh() {
             for (size_t i = 1; i <= cols.size(); ++i) editable.push_back(i);
             [table.w.table setEditableColumns:editable];
             // The remembered sort: "FIELD:a" or "FIELD:d".
-            std::string sort = setting("tableSort");
+            std::string sort = settings::tableSort.get();
             size_t colon = sort.find(':');
             if (colon != std::string::npos) {
                 std::string field = sort.substr(0, colon);
@@ -121,7 +121,7 @@ void tableRefresh() {
                 else if (hid.size() + 1 < table.all.size()) hid.insert(c);  // keep at least one column
                 std::string list;
                 for (const std::string &x : hid) list += (list.empty() ? "" : ",") + x;
-                setSetting("tableHidden", list);
+                settings::tableHidden.set(list);
                 tableRefresh();
             });
         }
@@ -129,7 +129,7 @@ void tableRefresh() {
             NSMenuItem *item = [table.menu addItemWithTitle:T(@"LoTW (last upload)") action:nil keyEquivalent:@""];
             item.state = table.lotwShown ? NSControlStateValueOn : NSControlStateValueOff;
             ADIFBlockMenuItem(item, ^{
-                setSetting("tableLotw", tableLotwWanted() ? "0" : "1");
+                settings::tableLotw.set(!tableLotwWanted());
                 tableRefresh();
             });
         }
@@ -174,7 +174,7 @@ void tableRefresh() {
 // From the Log Table: its sort and its columns as shown (hidden ones after).
 static void openOrganizeFromTable() {
     std::vector<adif::SortKey> keys;
-    std::string sort = setting("tableSort");
+    std::string sort = settings::tableSort.get();
     size_t colon = sort.find(':');
     if (colon != std::string::npos && sort.substr(0, colon) != "#")
         keys.push_back({sort.substr(0, colon), sort.substr(colon + 1) == "d"});
@@ -281,7 +281,7 @@ void open() {
         [w.table setRowMenu:rowMenu];
         w.table.onSortChanged = ^(NSInteger column, BOOL ascending) {
             std::string field = column == 0 ? "#" : column > 0 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : "";
-            setSetting("tableSort", field.empty() ? "" : field + (ascending ? ":a" : ":d"));
+            settings::tableSort.set(field.empty() ? "" : field + (ascending ? ":a" : ":d"));
         };
         // Bands by frequency, dates and times in time order, numbers by value: the order Sort and Organize writes.
         w.table.compareCells = ^int(size_t column, const std::string &a, const std::string &b) {

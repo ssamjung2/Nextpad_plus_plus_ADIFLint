@@ -159,12 +159,7 @@ void programs() {
     CHECK(!menuState(programsMenu, @"IOTA (islands): 1") && menuAction(programsMenu, @"IOTA (islands)") &&
               menuState(programsMenu, @"IOTA (islands): 1") && menuState(programsMenu, @"SOTA (summits): none"),
           "Other programs: IOTA starts hidden and can be shown; the common programs are listed");
-    auto setting = [&](NSString *key) -> NSString * {  // as ADIFLint.ini has it
-        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
-        for (NSString *l in [ini componentsSeparatedByString:@"\n"])
-            if ([l hasPrefix:[key stringByAppendingString:@"="]]) return [l substringFromIndex:key.length + 1];
-        return @"";
-    };
+    auto setting = [&](NSString *key) -> NSString * { return @(iniValue(key.UTF8String).c_str()); };  // as ADIFLint.ini has it
     {  // Other programs' own box: off hides them all, on brings back those shown before (IOTA too, now).
         NSButton *others = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.others");
         bool wasOn = others.state == NSControlStateValueOn;

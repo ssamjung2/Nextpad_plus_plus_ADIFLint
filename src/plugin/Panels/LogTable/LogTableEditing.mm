@@ -431,7 +431,7 @@ void tableAddField() {
     if (hid.erase(f)) {
         std::string list;
         for (const std::string &x : hid) list += (list.empty() ? "" : ",") + x;
-        setSetting("tableHidden", list);
+        settings::tableHidden.set(list);
     }
     table.addRow.hidden = YES;
     tableRefresh();

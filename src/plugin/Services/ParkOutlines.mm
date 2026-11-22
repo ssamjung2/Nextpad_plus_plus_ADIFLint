@@ -20,9 +20,9 @@ using adif::i18n::trf;
 
 NSString *const ADIFParkOutlinesChangedNotification = @"ADIFParkOutlinesChanged";
 
-bool parkoutlines::shown() { return adifhost::setting("parkOutlinesOn") != "0"; }
+bool parkoutlines::shown() { return settings::parkOutlinesOn.get(); }
 void parkoutlines::setShown(bool on) {
-    adifhost::setSetting("parkOutlinesOn", on ? "1" : "0");
+    settings::parkOutlinesOn.set(on);
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFParkOutlinesChangedNotification object:nil];
 }
 

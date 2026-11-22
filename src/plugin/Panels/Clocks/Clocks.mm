@@ -913,12 +913,10 @@ struct {
     ADIFPanelHost *host;  // the panel's content a view controller, shown through its host
 } gClocks;
 
-const char *const kZonesKey = "clockZones", *const kLooksKey = "clockLooks";
 
 std::vector<std::string> savedZones() {
     std::vector<std::string> out;
-    std::string v = adifhost::setting(kZonesKey);
-    if (v.empty()) v = "UTC,local";  // as New QSO had them
+    std::string v = settings::clockZones.get();  // empty: UTC and local, as New QSO had them
     size_t start = 0;
     while (start <= v.size()) {
         size_t comma = v.find(',', start);
@@ -941,7 +939,7 @@ int indexOf(const char *const *keys, int n, const std::string &key, int otherwis
 // doesn't know leaves that part as it was at first.
 std::map<std::string, Look> savedLooks() {
     std::map<std::string, Look> out;
-    std::string v = adifhost::setting(kLooksKey);
+    std::string v = settings::clockLooks.get();
     std::istringstream clocks(v);
     std::string one;
     while (std::getline(clocks, one, ';')) {
@@ -996,7 +994,7 @@ void saveLooks(const std::map<std::string, Look> &looks) {
         if (!l.seconds) word("seconds", "no");
         if (!words.empty()) v += (v.empty() ? "" : ";") + zone + words;
     }
-    adifhost::setSetting(kLooksKey, v);
+    settings::clockLooks.set(v);
 }
 
 void fill();
@@ -1004,7 +1002,7 @@ void fill();
 void saveZones(const std::vector<std::string> &zones) {
     std::string v;
     for (const std::string &z : zones) v += (v.empty() ? "" : ",") + z;
-    adifhost::setSetting(kZonesKey, v);
+    settings::clockZones.set(v);
     saveLooks(savedLooks());  // a clock removed: its look goes with it
     fill();
 }

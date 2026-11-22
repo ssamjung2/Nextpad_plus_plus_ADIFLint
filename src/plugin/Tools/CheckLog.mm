@@ -247,9 +247,9 @@ void cmdCheckLog() {
         filter.sendsSearchStringImmediately = YES;
         [filter.widthAnchor constraintEqualToConstant:240].active = YES;
         ADIFOnAction(filter, ^{ [chk.w.pane.table setFilter:filter.stringValue]; });
-        chk.group = ADIFCheckbox(@"One row for a problem repeated in many records", setting("checkLogGroup") != "0");
+        chk.group = ADIFCheckbox(@"One row for a problem repeated in many records", settings::checkLogGroup.get());
         ADIFOnAction(chk.group, ^{
-            setSetting("checkLogGroup", grouping() ? "1" : "0");
+            settings::checkLogGroup.set(grouping());
             plan(false);
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Show:"), chk.show, filter, chk.group ]];

@@ -148,7 +148,7 @@ using namespace settingsinternal;
 
 - (void)languageChosen:(id)sender {
     NSString *code = _language.selectedItem.representedObject ?: @"";
-    adifhost::setSetting("uiLanguage", ADIFStd(code));
+    settings::uiLanguage.set(ADIFStd(code));
     ADIFLoadLanguage();
 }
 

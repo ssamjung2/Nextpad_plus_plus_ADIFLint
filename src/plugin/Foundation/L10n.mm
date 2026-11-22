@@ -76,7 +76,7 @@ std::string ADIFHostLanguage(void) {
 std::string ADIFLanguage(void) { return gLanguage; }
 
 bool ADIFLoadLanguage(void) {
-    std::string chosen = codeFor(adifhost::setting("uiLanguage"));
+    std::string chosen = codeFor(settings::uiLanguage.get());
     std::string code = !chosen.empty() ? chosen : ADIFHostLanguage();
     if (code.empty()) code = "en";
     std::shared_ptr<adif::i18n::Table> table;

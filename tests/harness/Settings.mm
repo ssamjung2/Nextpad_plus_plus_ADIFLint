@@ -239,12 +239,11 @@ void search() {
         NSSwitch *slow = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.slownet.switch");
         slow.state = NSControlStateValueOn;
         [slow sendAction:slow.action to:slow.target];
-        NSString *slowIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+        NSString *slowIni = @(::ini().c_str());
         bool slowKept = [slowIni containsString:@"slowNetwork=1\n"];
         slow.state = NSControlStateValueOff;
         [slow sendAction:slow.action to:slow.target];
-        CHECK(slow && slowKept && ![[NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                                 error:nil] containsString:@"slowNetwork=1"],
+        CHECK(slow && slowKept && ![@(::ini().c_str()) containsString:@"slowNetwork=1"],
               "Slow Network Connection: a switch in Preferences, kept while on");
         [setW.contentView layoutSubtreeIfNeeded];
         snapshot(setW, "settings-preferences");
@@ -284,7 +283,7 @@ void search() {
         seek(pluginMenu);
         NSTableView *kbTable = (NSTableView *)viewWithIdentifier(setW.contentView, @"settings.keyboard.table");
         NSInteger kbRows = [kbTable.dataSource numberOfRowsInTableView:kbTable];
-        NSString *kbIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+        NSString *kbIni = @(::ini().c_str());
         CHECK(!setW.attachedSheet && [tableItem.keyEquivalent isEqualToString:@"t"] && (tableItem.keyEquivalentModifierMask & ctrlOpt) == ctrlOpt &&
                   kbRows >= 1 && [kbIni containsString:@"shortcut.Log Table...="],
               "Keyboard Shortcuts: Log Table gets Control-Option-T, listed (%ld rows) and kept", (long)kbRows);
@@ -340,7 +339,7 @@ void search() {
         [keep selectItemWithTitle:@"7 days"];
         [keep sendAction:keep.action to:keep.target];
         pump(0.1);
-        NSString *dbIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+        NSString *dbIni = @(::ini().c_str());
         CHECK([dbIni containsString:@"dbRecordSpots=1\n"] && [dbIni containsString:@"dbKeepSpotDays=7\n"], "spots recorded, kept a week");
         recordSw.state = NSControlStateValueOff;
         [recordSw sendAction:recordSw.action to:recordSw.target];
@@ -407,9 +406,7 @@ void welcome() {   // The welcome: Settings, with Your Station at the top.
           "a bad grid is refused (status=%s hidden=%d)", stationStatus.stringValue.UTF8String, stationStatus.hidden);
     gridField.stringValue = @"en52";
     [save performClick:nil];
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                              encoding:NSUTF8StringEncoding
-                                                 error:nil];
+    NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@"stationCall=KW9D\n"] && [ini containsString:@"stationGrid=EN52\n"] &&
               [ini containsString:@"firstRunDone=1\n"],
           "Your Station saved: %s", ini.UTF8String);
@@ -430,7 +427,7 @@ void accounts() {
     if (sw) {
         openSettingsGroup(sw, @"settings.accounts");
         NSString *(^iniText)(void) = ^{
-            return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            return @(::ini().c_str());
         };
         NSString *accountsPath = [tmp stringByAppendingPathComponent:@"ADIFLint-integrations.json"];
         // The accounts file, as "id[:LABEL][(off)]" in its order.

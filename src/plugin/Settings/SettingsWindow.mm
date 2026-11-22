@@ -657,12 +657,12 @@ void ensureSettings() {
     [gSettings.qsoData setLotwUsersStatus:ADIFLotwUsersStatus() ok:YES];
     [gSettings.qsoData setIotaStatus:ADIFIotaGroupsStatus() ok:YES];
     [gSettings.pota setPotaStatus:ADIFPotaParksStatus() ok:YES];
-    [gSettings.station setStationCall:ADIFString(adifhost::setting("stationCall")) grid:ADIFString(adifhost::setting("stationGrid"))
-                           logsFolder:ADIFString(adifhost::setting("logsFolder"))];
+    [gSettings.station setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
+                           logsFolder:ADIFString(settings::logsFolder.get())];
     refreshSettingsOptions();
     [gSettings.preferences setOffline:ADIFOffline()];
-    [gSettings.preferences setLanguage:ADIFString(adifhost::setting("uiLanguage"))];
-    [gSettings.editor setAdifVersion:ADIFString(adifhost::setting("adifVersion"))];
+    [gSettings.preferences setLanguage:ADIFString(settings::uiLanguage.get())];
+    [gSettings.editor setAdifVersion:ADIFString(settings::adifVersion.get())];
     refreshMapDetail();
 }
 
@@ -682,12 +682,12 @@ void openSettings(NSInteger source) {
 }
 
 void refreshSettingsOptions() {
-    [gSettings.editor setEditorValidate:adifhost::options().autoValidate
-                                 colour:adifhost::options().colour
-                           autocomplete:adifhost::options().autocomplete
-                             characters:adifhost::options().countCharacters];
-    [gSettings.editor setAdxCheck:adifhost::options().checkAdx];
-    [gSettings.editor setCheckLogOnOpen:adifhost::options().checkLogOnOpen];
+    [gSettings.editor setEditorValidate:settings::autoValidate.get()
+                                 colour:settings::colour.get()
+                           autocomplete:settings::autocomplete.get()
+                             characters:settings::countCharacters.get()];
+    [gSettings.editor setAdxCheck:settings::checkAdx.get()];
+    [gSettings.editor setCheckLogOnOpen:settings::checkLogOnOpen.get()];
     [gSettings.editor setRecordPanel:adifhost::recordPanelShown()];
 }
 
@@ -717,7 +717,7 @@ void adifVersionChosen(const std::string &choice) { [gSettings.editor setAdifVer
 
 void adifVersionsChanged() { [gSettings.editor refreshAdifVersions]; }
 
-void languageChanged() { [gSettings.preferences setLanguage:ADIFString(adifhost::setting("uiLanguage"))]; }
+void languageChanged() { [gSettings.preferences setLanguage:ADIFString(settings::uiLanguage.get())]; }
 
 void showWelcome() { [gSettings showWelcome]; }
 

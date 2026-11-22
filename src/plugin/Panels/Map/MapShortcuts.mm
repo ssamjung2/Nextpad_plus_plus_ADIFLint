@@ -99,16 +99,16 @@ void fillLayerMenu(NSMenu *menu) {
         }
         layerChanged(id, 1);
     });
-    if (layer->showKey && id != kLayerPota && id != kLayerIota) {
+    if (layer->showSetting && id != kLayerPota && id != kLayerIota) {
         NSMenuItem *shade = [menu addItemWithTitle:T(@"Worked Areas' Shading") action:nil keyEquivalent:@""];
         NSMenu *sub = [[NSMenu alloc] init];
-        int now = number("mapAreaShade", 1, 2);
+        int now = settings::mapAreaShade.get();
         NSArray<NSString *> *names = @[ N(@"Light##shade"), N(@"Medium##shade"), N(@"Strong##shade") ];
         for (int i = 0; i < 3; ++i) {
             NSMenuItem *it = [sub addItemWithTitle:T(names[i]) action:nil keyEquivalent:@""];
             it.state = i == now ? NSControlStateValueOn : NSControlStateValueOff;
             ADIFBlockMenuItem(it, ^{
-                setSetting("mapAreaShade", std::to_string(i));
+                settings::mapAreaShade.set(i);
                 applyStyle();
                 fillStyle();
             });

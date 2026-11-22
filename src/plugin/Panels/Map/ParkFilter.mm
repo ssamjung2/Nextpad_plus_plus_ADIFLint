@@ -31,13 +31,13 @@ std::string homeParkLocation() {
 // locations) and their US counties (mapParkCounties).
 adif::ParkPlaces parkPlaces() {
     adif::ParkPlaces places;
-    std::string chosen = setting("mapParkPlaces");
+    std::string chosen = settings::mapParkPlaces.get();
     if (chosen.empty()) {
         if (std::string home = homeParkLocation(); !home.empty()) places.locations.insert(home);
     } else if (chosen != "*") {
-        for (const std::string &l : splitSetting("mapParkPlaces", ',')) places.locations.insert(l);
+        for (const std::string &l : settings::mapParkPlaces.items()) places.locations.insert(l);
     }
-    for (const std::string &c : splitSetting("mapParkCounties", ';'))
+    for (const std::string &c : settings::mapParkCounties.items())
         if (std::string key = adif::countyKey(c); !key.empty()) places.counties.insert(key);
     return places;
 }
@@ -73,7 +73,7 @@ void fillParkPlaces() {
     adif::ParkPlaces places = parkPlaces();
     NSMutableArray *locs = [NSMutableArray array], *counties = [NSMutableArray array];
     for (const std::string &l : places.locations) [locs addObject:ADIFString(l)];
-    for (const std::string &c : splitSetting("mapParkCounties", ';')) [counties addObject:ADIFString(c)];
+    for (const std::string &c : settings::mapParkCounties.items()) [counties addObject:ADIFString(c)];
     mw.parkLocations.objectValue = locs;
     mw.parkCounties.objectValue = counties;
     std::set<std::string> states;
@@ -98,9 +98,9 @@ void parkPlacesChanged() {
         for (char &c : l) c = (char)toupper((unsigned char)c);
         locs.push_back(l);
     }
-    if (locs.empty()) setSetting("mapParkPlaces", "*");
-    else saveSetting("mapParkPlaces", locs, ',');
-    saveSetting("mapParkCounties", tokens(mw.parkCounties), ';');
+    if (locs.empty()) settings::mapParkPlaces.set("*");
+    else settings::mapParkPlaces.setItems(locs);
+    settings::mapParkCounties.setItems(tokens(mw.parkCounties));
     fillParkPlaces();
     applyParkPlaces();
 }
@@ -130,16 +130,16 @@ void showParkPlaces() {
         mw.parkHome.identifier = @"map.parkplaces.home";
         mw.parkHome.toolTip = T(@"Your station's location (Settings, Your Station's grid), and no counties; it follows your grid if it changes");
         ADIFOnAction(mw.parkHome, ^{
-            setSetting("mapParkPlaces", "");
-            setSetting("mapParkCounties", "");
+            settings::mapParkPlaces.clear();
+            settings::mapParkCounties.clear();
             fillParkPlaces();
             applyParkPlaces();
         });
         NSButton *all = [NSButton buttonWithTitle:T(@"Everywhere") target:nil action:nil];
         all.identifier = @"map.parkplaces.all";
         ADIFOnAction(all, ^{
-            setSetting("mapParkPlaces", "*");
-            setSetting("mapParkCounties", "");
+            settings::mapParkPlaces.set("*");
+            settings::mapParkCounties.clear();
             fillParkPlaces();
             applyParkPlaces();
         });

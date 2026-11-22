@@ -146,8 +146,8 @@ static std::string trimmed(std::string_view s) {
     if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) dir = test;
     else if ([panel runModal] == NSModalResponseOK) dir = panel.URL.path.UTF8String ?: "";
     if (dir.empty()) return;
-    adifhost::setSetting("logsFolder", dir);
-    [self setStationCall:ADIFString(adifhost::setting("stationCall")) grid:ADIFString(adifhost::setting("stationGrid"))
+    settings::logsFolder.set(dir);
+    [self setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
               logsFolder:ADIFString(dir)];
 }
 
@@ -159,9 +159,9 @@ static std::string trimmed(std::string_view s) {
         return;
     }
     if (grid.size() >= 2) grid = upperAscii(grid.substr(0, 4)) + grid.substr(4);
-    adifhost::setSetting("stationCall", call);
-    adifhost::setSetting("stationGrid", grid);
-    [self setStationCall:ADIFString(call) grid:ADIFString(grid) logsFolder:ADIFString(adifhost::setting("logsFolder"))];
+    settings::stationCall.set(call);
+    settings::stationGrid.set(grid);
+    [self setStationCall:ADIFString(call) grid:ADIFString(grid) logsFolder:ADIFString(settings::logsFolder.get())];
     [self setStationStatus:@"Saved." ok:YES];
 }
 

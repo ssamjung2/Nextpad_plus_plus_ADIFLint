@@ -26,7 +26,7 @@ namespace map {
 // ── Home: your station in the middle, or the view you set as Home (mapHomeView: lon, lat, zoom) ──
 
 void goHomeView() {
-    std::vector<std::string> v = splitSetting("mapHomeView", ',');
+    std::vector<std::string> v = settings::mapHomeView.items();
     if (v.size() == 3) [mw.view showLon:std::atof(v[0].c_str()) lat:std::atof(v[1].c_str()) zoom:std::atof(v[2].c_str())];
     else [mw.view goHome];
 }
@@ -40,11 +40,11 @@ void fillHomeMenu(NSMenu *menu) {
         if (![mw.view viewLon:&lon lat:&lat zoom:&zoom]) return;
         char v[64];
         snprintf(v, sizeof v, "%.5f,%.5f,%.4f", lon, lat, zoom);
-        setSetting("mapHomeView", v);
+        settings::mapHomeView.set(v);
     });
     NSMenuItem *reset = [menu addItemWithTitle:T(@"Forget Home View (Your Station)") action:nil keyEquivalent:@""];
-    reset.enabled = !setting("mapHomeView").empty();
-    ADIFBlockMenuItem(reset, ^{ setSetting("mapHomeView", ""); });
+    reset.enabled = !settings::mapHomeView.get().empty();
+    ADIFBlockMenuItem(reset, ^{ settings::mapHomeView.clear(); });
 }
 
 // ── Search: a call (your QSOs, a spot), a grid square, a DXCC entity, a POTA park ──
@@ -107,7 +107,7 @@ void placeCall(const std::string &call, double lat, double lon, const std::strin
 // HamQTH, signed in, not Offline) gives its address or grid; failing that, what is known locally.
 static void locateCall(const std::string &call) {
     uint64_t token = ++findToken;
-    std::string lookup = setting("qsoLookup");
+    std::string lookup = settings::qsoLookup.get();
     NSInteger source = lookup == "qrz" ? ADIFSourceQRZ : lookup == "hamqth" ? ADIFSourceHamQTH : -1;
     std::string service = source < 0 ? "" : ADIFSourceName((ADIFSource)source).UTF8String;
     std::string key = adif::lookupCall(call);
@@ -289,9 +289,9 @@ void findTyped() {
 void fillSynced() {
     if (!mw.synced) return;
     std::string latest, tip;
-    for (const auto &[key, name] : std::vector<std::pair<const char *, const char *>>{
-             {"lastDownloadLoTW", "LoTW"}, {"lastDownloadQRZ", "QRZ.com"}, {"lastDownloadEQSL", "eQSL"}}) {
-        std::string at = setting(key);  // "YYYY-MM-DD HH:MM UTC"
+    for (const auto &[kept, name] : std::vector<std::pair<const settings::Text *, const char *>>{
+             {&settings::lastDownloadLoTW, "LoTW"}, {&settings::lastDownloadQRZ, "QRZ.com"}, {&settings::lastDownloadEQSL, "eQSL"}}) {
+        std::string at = kept->get();  // "YYYY-MM-DD HH:MM UTC"
         latest = std::max(latest, at);
         tip += std::string(tip.empty() ? "" : "\n") + name + ": " + (at.empty() ? tr("never") : at);
     }
@@ -307,7 +307,7 @@ void fillDxccPotaBars() {
     for (NSInteger i = 0; i < (NSInteger)std::size(kDxccLens); ++i)
         if (kDxccLens[i] == mw.spotLens) at = i;
     [mw.dxccBar selectItemAtIndex:at];
-    std::string program = setting("mapSpotsProgram");
+    std::string program = settings::mapSpotsProgram.get();
     bool pota = workflow() == 3;  // POTA: its activators, all of them or the parks not worked; never the others' spots
     if (pota) program = "POTA";
     [mw.potaBar selectItemAtIndex:program == "-" ? 3 : program == "POTA" ? (mw.spotLens == 5 ? 2 : 1) : 0];

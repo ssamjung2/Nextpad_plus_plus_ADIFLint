@@ -155,7 +155,7 @@ void cmdMap() {
                                                {@"places", N(@"Places"), @"mappin.and.ellipse", [NSMutableArray array]}};
         size_t group = 0;
         for (const LayerUi &l : kLayerUi) {
-            mw.show[l.id] = l.showKey ? box(saved[l.id].show, @"show", l, l.showTip, l.id == kLayerSpots ? N(@"Show %@") : N(@"Show worked %@")) : nil;
+            mw.show[l.id] = l.showSetting ? box(saved[l.id].show, @"show", l, l.showTip, l.id == kLayerSpots ? N(@"Show %@") : N(@"Show worked %@")) : nil;
             mw.overlay[l.id] = box(saved[l.id].overlay, @"overlay", l, l.overlayTip, N(@"Overlay %@"));
             mw.labels[l.id] = box(saved[l.id].labels, @"labels", l, l.labelsTip, N(@"Labels for %@"));
             if (l.id == kLayerPota || l.id == kLayerCities) {
@@ -210,19 +210,19 @@ void cmdMap() {
             ADIFOnAction(mw.labels[id], ^{ layerChanged(id, 2); });
         }
         // Markers, and how to colour them.
-        mw.contacts = ADIFCheckbox(@"QSO markers", flag("mapContacts", false));
+        mw.contacts = ADIFCheckbox(@"QSO markers", settings::mapContacts.get());
         mw.contacts.identifier = @"map.contacts";
         mw.contacts.toolTip = T(@"A marker at each contact's own place: its LAT and LON, else a GRIDSQUARE of 6 or 8 characters (a 4-character "
                               @"square is 100 km or more across: Show grid squares shows those). Map Display (Settings) chooses pins, dots or crosshairs");
-        mw.lines = ADIFCheckbox(@"Contact paths", flag("mapPaths", false));
+        mw.lines = ADIFCheckbox(@"Contact paths", settings::mapPaths.get());
         mw.lines.identifier = @"map.lines";
         mw.lines.toolTip = T(@"A great-circle line from your station to each contact, in its marker's colour; Map Display (Settings) chooses their look");
-        mw.mine = ADIFCheckbox(@"Home station", flag("mapMine", true));
+        mw.mine = ADIFCheckbox(@"Home station", settings::mapMine.get());
         mw.mine.identifier = @"map.mine";
         mw.mine.toolTip = T(@"A star at each MY_GRIDSQUARE in the log");
         mw.colorBy = ADIFPopup(@[ @"Colour by confirmation", @"Colour by band", @"Colour by mode", @"Colour by QSO count",
                                   @"Colour by year first worked" ]);
-        [mw.colorBy selectItemAtIndex:number("mapColorBy", 0, 4)];
+        [mw.colorBy selectItemAtIndex:settings::mapColorBy.get()];
         mw.colorBy.toolTip = T(@"How the map colours what you worked (squares, countries, areas, parks), the contacts and the spots");
         // Filters: which QSOs.
         mw.band = ADIFPopup(@[ @"All bands" ]);
@@ -242,7 +242,7 @@ void cmdMap() {
         mw.spotAgeBar.identifier = @"map.filter.age";
         mw.spotAgeBar.toolTip = T(@"How new the spots are (as in Sources and Filters)");
         ADIFOnAction(mw.spotAgeBar, ^{
-            setSetting("mapSpotsAgeAt", std::to_string(mw.spotAgeBar.indexOfSelectedItem));
+            settings::mapSpotsAgeAt.set(mw.spotAgeBar.indexOfSelectedItem);
             if (mw.spotAge) [mw.spotAge selectItemAtIndex:mw.spotAgeBar.indexOfSelectedItem];
             refreshSpots();
         });
@@ -269,7 +269,7 @@ void cmdMap() {
                                @"no program); as Sources and Filters' program");
         ADIFOnAction(mw.potaBar, ^{
             NSInteger i = mw.potaBar.indexOfSelectedItem;
-            setSetting("mapSpotsProgram", i == 1 || i == 2 ? "POTA" : i == 3 ? "-" : "");
+            settings::mapSpotsProgram.set(i == 1 || i == 2 ? "POTA" : i == 3 ? "-" : "");
             fillSpotsPopover();
             if (i == 2) chooseQuickView(5);  // New POTA parks
             else if (mw.spotLens == 5 || mw.spotLens == 6) chooseQuickView(0);
@@ -285,7 +285,7 @@ void cmdMap() {
             std::string hidden;
             for (size_t k = 0; k < kSpotSourceCount && i > 0; ++k)
                 if ((NSInteger)k != i - 1) hidden += std::string(hidden.empty() ? "" : ",") + adif::spotSourceName(kSpotSources[k]);
-            setSetting("mapSpotsHidden", hidden);
+            settings::mapSpotsHidden.set(hidden);
             fillSpotsPopover();
             refreshSpots();
         });
@@ -310,7 +310,7 @@ void cmdMap() {
         NSMenuItem *worldPreset = [mw.mapPreset.menu addItemWithTitle:T(@"World overview") action:nil keyEquivalent:@""];
         worldPreset.toolTip = T(@"Show the whole world in the Equal Earth projection.");
         ADIFBlockMenuItem(worldPreset, ^{
-            setSetting("mapProjection", "2");
+            settings::mapProjection.set(2);
             [mw.projection selectItemAtIndex:2];
             applyProjection();
             [mw.view showWorld];
@@ -321,7 +321,7 @@ void cmdMap() {
         NSMenuItem *globePreset = [mw.mapPreset.menu addItemWithTitle:T(@"Globe from Home") action:nil keyEquivalent:@""];
         globePreset.toolTip = T(@"Show the Earth as a globe, centered on your station when available.");
         ADIFBlockMenuItem(globePreset, ^{
-            setSetting("mapProjection", "3");
+            settings::mapProjection.set(3);
             [mw.projection selectItemAtIndex:3];
             applyProjection();
             goHomeView();
@@ -332,7 +332,7 @@ void cmdMap() {
             item.toolTip = [NSString stringWithFormat:T(@"Show %@ in the Equal Earth projection."), T(preset.name)];
             MapRegion chosen = preset;
             ADIFBlockMenuItem(item, ^{
-                setSetting("mapProjection", "2");
+                settings::mapProjection.set(2);
                 [mw.projection selectItemAtIndex:2];
                 applyProjection();
                 [mw.view showWest:chosen.west south:chosen.south east:chosen.east north:chosen.north];
@@ -346,26 +346,26 @@ void cmdMap() {
             ADIFBlockMenuItem(item, ^{ [mw.view showWest:chosen.west south:chosen.south east:chosen.east north:chosen.north]; });
         }
         for (NSControl *c in @[ mw.contacts, mw.band, mw.mode, mw.dates, mw.confirmed ]) ADIFOnAction(c, ^{
-            saveFlag("mapContacts", mw.contacts.state == NSControlStateValueOn);
+            settings::mapContacts.set(mw.contacts.state == NSControlStateValueOn);
             if (c == mw.dates && mw.dates.indexOfSelectedItem == 4) showDateRange();
             if (c == mw.confirmed && mw.viewSetConfirmed) {  // your own choice now, not Needs confirmation's
                 mw.viewSetConfirmed = false;
-                setSetting("mapQuickView", "-1");
+                settings::mapQuickView.set(-1);
             }
             refresh();
         });
         for (NSButton *b in @[ mw.lines, mw.mine ]) ADIFOnAction(b, ^{
-            saveFlag("mapPaths", mw.lines.state == NSControlStateValueOn);
-            saveFlag("mapMine", mw.mine.state == NSControlStateValueOn);
+            settings::mapPaths.set(mw.lines.state == NSControlStateValueOn);
+            settings::mapMine.set(mw.mine.state == NSControlStateValueOn);
             applyStyle();
             fillStyle();
         });
         ADIFOnAction(mw.colorBy, ^{
-            setSetting("mapColorBy", std::to_string(mw.colorBy.indexOfSelectedItem));
+            settings::mapColorBy.set(mw.colorBy.indexOfSelectedItem);
             applyStyle();
         });
         ADIFOnAction(mw.projection, ^{
-            setSetting("mapProjection", std::to_string(mw.projection.indexOfSelectedItem));
+            settings::mapProjection.set(mw.projection.indexOfSelectedItem);
             applyProjection();
         });
         mw.zoomLabel = ADIFLabel(@"1.0×");
@@ -407,27 +407,27 @@ void cmdMap() {
         mw.watchEdit.imagePosition = NSImageLeading;
         mw.watchEdit.identifier = @"map.watch.edit";
         // Who hears a station (More Filters' Spots): its spots turned around, as on PSKReporter's map.
-        mw.spotsOnly = ADIFCheckbox(@"Show who hears", flag("mapSpotsOnly", false));
+        mw.spotsOnly = ADIFCheckbox(@"Show who hears", settings::mapSpotsOnly.get());
         mw.spotsOnly.toolTip = T(@"Turn the spots around: the stations that heard this one (you, when the callsign is empty), each where it is with "
                                  @"a line to it, as on PSKReporter's map. PSKReporter is asked about this callsign while it is on");
         mw.spotsOnly.identifier = @"map.spots.only";
-        mw.spotsOnlyCall = [NSTextField textFieldWithString:ADIFString(setting("mapSpotsOnlyCall"))];
-        mw.spotsOnlyCall.placeholderString = setting("stationCall").empty() ? T(@"callsign") : ADIFString(setting("stationCall"));
+        mw.spotsOnlyCall = [NSTextField textFieldWithString:ADIFString(settings::mapSpotsOnlyCall.get())];
+        mw.spotsOnlyCall.placeholderString = settings::stationCall.get().empty() ? T(@"callsign") : ADIFString(settings::stationCall.get());
         mw.spotsOnlyCall.toolTip = T(@"The station whose listeners to show; empty: your callsign (Your Station)");
         mw.spotsOnlyCall.identifier = @"map.spots.onlyCall";
         ((NSTextFieldCell *)mw.spotsOnlyCall.cell).sendsActionOnEndEditing = YES;
         [mw.spotsOnlyCall.widthAnchor constraintEqualToConstant:110].active = YES;
         ADIFOnAction(mw.spotsOnly, ^{
-            saveFlag("mapSpotsOnly", mw.spotsOnly.state == NSControlStateValueOn);
+            settings::mapSpotsOnly.set(mw.spotsOnly.state == NSControlStateValueOn);
             refreshSpots();
         });
         ADIFOnAction(mw.spotsOnlyCall, ^{
             NSString *call = [[mw.spotsOnlyCall.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString];
             mw.spotsOnlyCall.stringValue = call;
-            setSetting("mapSpotsOnlyCall", ADIFStd(call));
+            settings::mapSpotsOnlyCall.set(ADIFStd(call));
             if (call.length && mw.spotsOnly.state != NSControlStateValueOn) {  // a callsign typed: ticked too
                 mw.spotsOnly.state = NSControlStateValueOn;
-                saveFlag("mapSpotsOnly", true);
+                settings::mapSpotsOnly.set(true);
             }
             refreshSpots();
         });
@@ -442,12 +442,12 @@ void cmdMap() {
         mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)", ^{
             for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
             if (live()) {  // every spot again: any program (POTA's own in POTA), source and country too
-                setSetting("mapSpotsProgram", workflow() == 3 ? "POTA" : "");
-                setSetting("mapSpotsHidden", "");
-                setSetting("mapSpotsDxOnly", "0");
-                setSetting("mapSpotsStations", "");
-                setSetting("mapSpotsSpotters", "");
-                saveFlag("mapSpotsOnly", false);
+                settings::mapSpotsProgram.set(workflow() == 3 ? "POTA" : "");
+                settings::mapSpotsHidden.clear();
+                settings::mapSpotsDxOnly.set(false);
+                settings::mapSpotsStations.clear();
+                settings::mapSpotsSpotters.clear();
+                settings::mapSpotsOnly.set(false);
                 if (mw.filterPopover) fillPlaceControls();
                 fillSpotsPopover();
                 if (mw.spotLens > 0) chooseQuickView(0);
@@ -455,11 +455,11 @@ void cmdMap() {
             }
             if (mw.viewSetConfirmed) {  // Needs confirmation's filter gone: All QSOs
                 mw.viewSetConfirmed = false;
-                setSetting("mapQuickView", "0");
+                settings::mapQuickView.set(0);
             }
-            for (const char *key : {"mapFilterContinents", "mapFilterDxcc", "mapFilterCq", "mapFilterItu", "mapFilterStates", "mapFilterCounties",
-                                    "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords"})
-                setSetting(key, "");
+            settings::clear({&settings::mapFilterContinents, &settings::mapFilterDxcc, &settings::mapFilterCq, &settings::mapFilterItu,
+                             &settings::mapFilterStates, &settings::mapFilterCounties, &settings::mapFilterRegions, &settings::mapFilterPota,
+                             &settings::mapFilterWithinKm, &settings::mapFilterRecords});
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
@@ -471,7 +471,7 @@ void cmdMap() {
                                                          trackingMode:NSSegmentSwitchTrackingSelectOne
                                                                target:nil
                                                                action:nil];
-        mw.listKind.selectedSegment = number("mapListKind", 0, kListKinds - 1);
+        mw.listKind.selectedSegment = settings::mapListKind.get();
         mw.listKind.toolTip = T(@"What the list shows: the QSOs of what you clicked on the map; the contacts (QSOs with a grid or a place), the POTA "
                                 @"parks or the spots in view; the log's QSOs, the newest first; Check Log's problems in them; or the DXCC "
                                 @"entities worked, by band and mode");
@@ -479,7 +479,7 @@ void cmdMap() {
         ADIFOnAction(mw.listKind, ^{
             mw.markedDxcc = 0;
             mw.listBackKind = -1;
-            setSetting("mapListKind", std::to_string(mw.listKind.selectedSegment));
+            settings::mapListKind.set(mw.listKind.selectedSegment);
             fillViewList();
         });
         mw.listTitle = ADIFLabel(@"Parks in View");
@@ -491,11 +491,11 @@ void cmdMap() {
         mw.listUnits = [NSSegmentedControl segmentedControlWithLabels:@[ @"mi", @"km" ] trackingMode:NSSegmentSwitchTrackingSelectOne target:nil
                                                                action:nil];
         mw.listUnits.controlSize = NSControlSizeSmall;
-        mw.listUnits.selectedSegment = setting("mapListUnits") == "mi" ? 0 : 1;
+        mw.listUnits.selectedSegment = settings::mapListUnits.get() == "mi" ? 0 : 1;
         mw.listUnits.toolTip = T(@"Distances in miles or kilometres");
         mw.listUnits.identifier = @"map.list.units";
         ADIFOnAction(mw.listUnits, ^{
-            setSetting("mapListUnits", mw.listUnits.selectedSegment == 0 ? "mi" : "km");
+            settings::mapListUnits.set(mw.listUnits.selectedSegment == 0 ? "mi" : "km");
             mw.view.scaleInMiles = mw.listUnits.selectedSegment == 0;  // the map's distance scale too
             mw.view.needsDisplay = YES;
             fillViewList();
@@ -504,24 +504,24 @@ void cmdMap() {
         mw.listFrom.controlSize = NSControlSizeSmall;
         mw.listFrom.font = theme::small();
         mw.listFrom.autoenablesItems = NO;
-        [mw.listFrom selectItemAtIndex:number("mapListFrom", 0, 2)];
+        [mw.listFrom selectItemAtIndex:settings::mapListFrom.get()];
         mw.listFrom.toolTip = T(@"Where the distances and bearings are from, and so what comes first: your station's grid (Settings, Your "
                                 @"Station), the middle of the map, or a grid square you type");
         mw.listFrom.identifier = @"map.list.from";
-        mw.listGrid = [NSTextField textFieldWithString:ADIFString(setting("mapListGrid"))];
+        mw.listGrid = [NSTextField textFieldWithString:ADIFString(settings::mapListGrid.get())];
         mw.listGrid.placeholderString = @"EN50";
         mw.listGrid.toolTip = T(@"A grid square of 4, 6 or 8 characters");
         mw.listGrid.identifier = @"map.list.grid";
         ((NSTextFieldCell *)mw.listGrid.cell).sendsActionOnEndEditing = YES;
         [mw.listGrid.widthAnchor constraintEqualToConstant:76].active = YES;
         ADIFOnAction(mw.listFrom, ^{
-            setSetting("mapListFrom", std::to_string(mw.listFrom.indexOfSelectedItem));
+            settings::mapListFrom.set(mw.listFrom.indexOfSelectedItem);
             fillViewList();
             if (mw.listFrom.indexOfSelectedItem == 2 && !mw.listGrid.stringValue.length) makeFirstResponder(mw.listGrid);
         });
         ADIFOnAction(mw.listGrid, ^{
             mw.listGrid.stringValue = [mw.listGrid.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-            setSetting("mapListGrid", ADIFStd(mw.listGrid.stringValue));
+            settings::mapListGrid.set(ADIFStd(mw.listGrid.stringValue));
             fillViewList();
         });
         mw.listRows = [[ADIFViewList alloc] init];
@@ -541,7 +541,7 @@ void cmdMap() {
             NSSortDescriptor *d = mw.listTable.sortDescriptors.firstObject;
             if (!d) return;
             int kind = (int)mw.listKind.selectedSegment;
-            setSetting(listKey("mapListSort", kind).c_str(), std::string(d.ascending ? "" : "-") + ADIFStd(d.key));
+            settings::mapListSort.setText(std::to_string(kind), std::string(d.ascending ? "" : "-") + ADIFStd(d.key));
             mw.listPage[kind] = 0;
             fillViewList();
         };
@@ -604,18 +604,18 @@ void cmdMap() {
                 fillPrograms();
                 return;
             }
-            std::vector<std::string> off = splitSetting("mapLegendHidden", ',');
+            std::vector<std::string> off = settings::mapLegendHidden.items();
             auto at = std::find(off.begin(), off.end(), id);
             if (at != off.end()) off.erase(at);
             else off.push_back(id);
             std::string v;
             for (const std::string &o : off) v += (v.empty() ? "" : ",") + o;
-            setSetting("mapLegendHidden", v);
+            settings::mapLegendHidden.set(v);
             applyStyle();
             refreshSpots();
         };
         mw.view.onLegendPlaced = ^(int position) {
-            setSetting("mapLegend", std::to_string(position));
+            settings::mapLegend.set(position);
             applyStyle();
             fillStyle();
         };
@@ -657,12 +657,12 @@ void cmdMap() {
         mw.listPageLabel.identifier = @"map.list.page";
         mw.listPageSize = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
         for (int n : {25, 50, 100, 250, 500}) [mw.listPageSize.menu addItemWithTitle:TF(@"{n} a page", @{@"n" : @(n)}) action:nil keyEquivalent:@""].tag = n;
-        if (![mw.listPageSize selectItemWithTag:std::atoi(setting("mapListPageSize").c_str())]) [mw.listPageSize selectItemWithTag:50];
+        if (![mw.listPageSize selectItemWithTag:settings::mapListPageSize.get()]) [mw.listPageSize selectItemWithTag:50];
         mw.listPageSize.controlSize = NSControlSizeSmall;
         mw.listPageSize.toolTip = T(@"How many rows a page shows");
         mw.listPageSize.identifier = @"map.list.pagesize";
         ADIFOnAction(mw.listPageSize, ^{
-            setSetting("mapListPageSize", std::to_string(mw.listPageSize.selectedTag));
+            settings::mapListPageSize.set(mw.listPageSize.selectedTag);
             for (size_t &page : mw.listPage) page = 0;
             fillViewList();
         });
@@ -705,15 +705,15 @@ void cmdMap() {
         mw.listWithin = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
         [mw.listWithin addItemWithTitle:T(@"Any distance")];
         for (int n : {10, 25, 50, 100, 250, 500, 1000}) [mw.listWithin.menu addItemWithTitle:@"" action:nil keyEquivalent:@""].tag = n;
-        if (![mw.listWithin selectItemWithTag:std::atoi(setting("mapListWithin").c_str())]) [mw.listWithin selectItemAtIndex:0];
+        if (![mw.listWithin selectItemWithTag:settings::mapListWithin.get()]) [mw.listWithin selectItemAtIndex:0];
         mw.listWithin.controlSize = NSControlSizeSmall;
         mw.listWithin.font = theme::small();
         mw.listWithin.toolTip = T(@"Keep the rows within this distance of where the list measures from (Nearest to)");
         mw.listWithin.identifier = @"map.list.within";
         for (NSMenuItem *item in mw.listWithin.itemArray)  // titled now; again by the list, as the units change
-            if (item.tag > 0) item.title = TF(setting("mapListUnits") == "mi" ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(item.tag)});
+            if (item.tag > 0) item.title = TF(settings::mapListUnits.get() == "mi" ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(item.tag)});
         ADIFOnAction(mw.listWithin, ^{
-            setSetting("mapListWithin", std::to_string(mw.listWithin.selectedTag));
+            settings::mapListWithin.set(mw.listWithin.selectedTag);
             for (size_t &page : mw.listPage) page = 0;
             fillViewList();
         });
@@ -733,7 +733,7 @@ void cmdMap() {
             NSInteger i = mw.listSortMenu.indexOfSelectedItem;
             const std::vector<SortChoice> &choices = sortChoices(kind);
             if (i < 0 || (size_t)i >= choices.size()) return;
-            setSetting(listKey("mapListSort", kind).c_str(), std::string(choices[(size_t)i].ascending ? "" : "-") + choices[(size_t)i].id);
+            settings::mapListSort.setText(std::to_string(kind), std::string(choices[(size_t)i].ascending ? "" : "-") + choices[(size_t)i].id);
             mw.listRows.building = YES;  // the column titles show it too; not a click on one
             mw.listTable.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:ADIFString(choices[(size_t)i].id) ascending:choices[(size_t)i].ascending] ];
             mw.listRows.building = NO;
@@ -1018,8 +1018,8 @@ void cmdMap() {
         mw.continentPopup.identifier = @"map.filter.continent";
         ADIFOnAction(mw.continentPopup, ^{
             NSString *code = mw.continentPopup.selectedItem.representedObject;
-            if (mw.continentPopup.indexOfSelectedItem == 0) setSetting("mapFilterContinents", "");
-            else if (code) setSetting("mapFilterContinents", ADIFStd(code));
+            if (mw.continentPopup.indexOfSelectedItem == 0) settings::mapFilterContinents.clear();
+            else if (code) settings::mapFilterContinents.set(ADIFStd(code));
             else return;  // "2 continents": as More Filters left them
             if (mw.filterPopover) fillPlaceControls();
             refresh();
@@ -1080,8 +1080,8 @@ void cmdMap() {
         mw.sections = [NSMutableDictionary dictionary];
         mw.sectionCards = [NSMutableDictionary dictionary];
         std::set<std::string> closedSections, openedSections;
-        for (const std::string &n : splitSetting("mapSectionsClosed", ',')) closedSections.insert(n);
-        for (const std::string &n : splitSetting("mapSectionsOpen", ',')) openedSections.insert(n);
+        for (const std::string &n : settings::mapSectionsClosed.items()) closedSections.insert(n);
+        for (const std::string &n : settings::mapSectionsOpen.items()) openedSections.insert(n);
         auto section = [&](NSString *name, NSString *title, NSString *symbol, NSView *body) -> NSView * {
             ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.group." stringByAppendingString:name] title:title symbol:symbol body:body level:0];
             card.header.identifier = [@"map.section." stringByAppendingString:name];
@@ -1190,10 +1190,10 @@ void cmdMap() {
         mw.paletteBar.segmentDistribution = NSSegmentDistributionFillEqually;
         mw.paletteBar.identifier = @"map.palette";
         mw.paletteBar.accessibilityLabel = T(@"Palette");
-        mw.paletteBar.selectedSegment = number("mapPalette", 0, 4);
+        mw.paletteBar.selectedSegment = settings::mapPalette.get();
         mw.paletteBar.enabled = !ADIFNightMode();  // Night Mode sets it
         ADIFOnAction(mw.paletteBar, ^{
-            setSetting("mapPalette", std::to_string(mw.paletteBar.selectedSegment));
+            settings::mapPalette.set(mw.paletteBar.selectedSegment);
             applyStyle();
             fillStyle();
         });
@@ -1201,47 +1201,45 @@ void cmdMap() {
         NSStackView *mapRows = rows(@[ mw.mapPreset, paletteRow, mw.colorBy, mw.projection, mw.region ], 6);
         fullWidth(mapRows, @[ mw.mapPreset, paletteRow, mw.colorBy, mw.projection, mw.region ]);
         // The sun: the grey line and day and night (Style Options says how, and when).
-        auto sunBox = [](NSString *title, const char *setting, NSString *tip) {
-            NSButton *b = ADIFCheckbox(title, flag(setting, false));
+        auto sunBox = [](NSString *title, const settings::Flag *setting, NSString *tip) {
+            NSButton *b = ADIFCheckbox(title, setting->get());
             b.toolTip = T(tip);
-            std::string which = setting;
             __weak NSButton *weak = b;
             ADIFOnAction(b, ^{
-                saveFlag(which.c_str(), weak.state == NSControlStateValueOn);
+                setting->set(weak.state == NSControlStateValueOn);
                 applyStyle();
                 fillStyle();
             });
             return b;
         };
-        mw.greyLineBox = sunBox(@"Grey line", "mapGreyLine", N(@"The band of dawn and dusk round the Earth, where low-band paths open (Settings, Map Display: when)"));
+        mw.greyLineBox = sunBox(@"Grey line", &settings::mapGreyLine, N(@"The band of dawn and dusk round the Earth, where low-band paths open (Settings, Map Display: when)"));
         mw.greyLineBox.identifier = @"map.greyline";
-        mw.dayNightBox = sunBox(@"Day and night", "mapDayNight", N(@"Night shaded on the map (Settings, Map Display: now or at the QSO chosen)"));
+        mw.dayNightBox = sunBox(@"Day and night", &settings::mapDayNight, N(@"Night shaded on the map (Settings, Map Display: now or at the QSO chosen)"));
         mw.dayNightBox.identifier = @"map.daynight";
-        auto layerBox = [](NSString *title, const char *setting, NSString *tip, NSString *ident) {
-            NSButton *b = ADIFCheckbox(title, flag(setting, false));
+        auto layerBox = [](NSString *title, const settings::Flag *setting, NSString *tip, NSString *ident) {
+            NSButton *b = ADIFCheckbox(title, setting->get());
             b.toolTip = T(tip);
             b.identifier = ident;
-            std::string which = setting;
             __weak NSButton *weak = b;
             ADIFOnAction(b, ^{
-                saveFlag(which.c_str(), weak.state == NSControlStateValueOn);
+                setting->set(weak.state == NSControlStateValueOn);
                 applyStyle();
             });
             return b;
         };
-        mw.auroraBox = layerBox(N(@"Aurora"), "mapAurora",
+        mw.auroraBox = layerBox(N(@"Aurora"), &settings::mapAurora,
                                 N(@"The aurora now, from NOAA SWPC's OVATION forecast (30 to 90 minutes ahead; fetched every 15 minutes while it shows): "
                                   @"green where there is a chance of seeing it overhead, red where it is likely"),
                                 @"map.aurora");
-        mw.beaconsBox = layerBox(N(@"NCDXF beacons"), "mapBeacons",
+        mw.beaconsBox = layerBox(N(@"NCDXF beacons"), &settings::mapBeacons,
                                  N(@"The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are "
                                    @"ringed in their band's colour (only the band filter's band, when it is one of them)"),
                                  @"map.beacons");
-        mw.heatBox = layerBox(N(@"Heat map"), "mapSpotHeat",
+        mw.heatBox = layerBox(N(@"Heat map"), &settings::mapSpotHeat,
                               N(@"The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)"),
                               @"map.spotheat");
         // Base map: the land's terrain (shaded relief), subtle or strong.
-        int terrain = number("mapTerrain", 0, 2);
+        int terrain = settings::mapTerrain.get();
         mw.terrainBox = ADIFCheckbox(@"Terrain", terrain > 0);
         mw.terrainBox.identifier = @"map.terrain";
         mw.terrainBox.toolTip = T(@"Mountains and valleys shaded on the land (Natural Earth's shaded relief), fading out as you zoom in past its detail");
@@ -1251,12 +1249,13 @@ void cmdMap() {
         mw.terrainStrength.font = theme::small();
         mw.terrainStrength.toolTip = T(@"How strongly the terrain is shaded");
         mw.terrainStrength.accessibilityLabel = T(@"Terrain strength");
-        [mw.terrainStrength selectItemAtIndex:std::clamp(number("mapTerrainStrength", terrain ? terrain - 1 : 0, 1), 0, 1)];
+        // Never chosen: the terrain's own.
+        [mw.terrainStrength selectItemAtIndex:std::clamp(settings::mapTerrainStrength.get(terrain ? terrain - 1 : 0), 0, 1)];
         mw.terrainStrength.enabled = terrain > 0;
         auto terrainChanged = ^{
             bool on = mw.terrainBox.state == NSControlStateValueOn;
-            setSetting("mapTerrainStrength", std::to_string(mw.terrainStrength.indexOfSelectedItem));
-            setSetting("mapTerrain", std::to_string(on ? mw.terrainStrength.indexOfSelectedItem + 1 : 0));
+            settings::mapTerrainStrength.set(mw.terrainStrength.indexOfSelectedItem);
+            settings::mapTerrain.set(on ? mw.terrainStrength.indexOfSelectedItem + 1 : 0);
             mw.terrainStrength.enabled = on;
             applyStyle();
         };
@@ -1274,7 +1273,7 @@ void cmdMap() {
         [layerCards addObject:subCard(@"base", N(@"Base map"), @"map", stackBody(@[ terrainLine ]))];
         NSStackView *layerSection = rows(layerCards, 8);
         for (NSView *v in layerCards) [v.widthAnchor constraintEqualToAnchor:layerSection.widthAnchor].active = YES;
-        for (const std::string &n : splitSetting("mapLayerGroupsClosed", ','))
+        for (const std::string &n : settings::mapLayerGroupsClosed.items())
             if (mw.layerGroupCards[ADIFString(n)]) setLayerGroupOpen(ADIFString(n), false);
         NSArray<NSView *> *sectionViews = @[
             section(@"views", N(@"Quick Views"), @"bookmark", viewsBody),
@@ -1286,24 +1285,24 @@ void cmdMap() {
         // A column of cards that can be rearranged: in the order saved under the key (the cards'
         // names, comma-separated; nothing saved while it is the order they came in). The cards
         // keep the width of the column less its margins.
-        auto cardColumn = [](NSArray<NSView *> *cards, const char *key) {
+        auto cardColumn = [](NSArray<NSView *> *cards, const settings::Text *kept) {
             ADIFCardColumn *column = [ADIFCardColumn columnWithCards:(NSArray<ADIFCard *> *)cards spacing:8];
             column.edgeInsets = NSEdgeInsetsMake(10, 8, 16, 8);
             for (NSView *v in cards) [v.widthAnchor constraintEqualToAnchor:column.widthAnchor constant:-16].active = YES;
             NSString *prefix = @"map.group.";
             NSMutableArray<NSString *> *saved = [NSMutableArray array];
-            for (const std::string &n : splitSetting(key, ',')) [saved addObject:[prefix stringByAppendingString:ADIFString(n)]];
+            for (const std::string &n : kept->items()) [saved addObject:[prefix stringByAppendingString:ADIFString(n)]];
             [column arrangeInOrder:saved];
             NSArray<NSString *> *original = column.defaultOrder;
             column.onReorder = ^(NSArray<NSString *> *order) {
                 std::string names;
                 if (![order isEqualToArray:original])
                     for (NSString *ident in order) names += (names.empty() ? "" : ",") + ADIFStd([ident substringFromIndex:prefix.length]);
-                setSetting(key, names);
+                kept->set(names);
             };
             return column;
         };
-        NSStackView *sideColumn = cardColumn(sectionViews, "mapSidebarOrder");
+        NSStackView *sideColumn = cardColumn(sectionViews, &settings::mapSidebarOrder);
         // A view that scrolls, in the window's sidebar material; its content from the top.
         auto scrolling = [](NSView *content, NSString *ident, BOOL sidebar) {
             ADIFMapColumnView *doc = [[ADIFMapColumnView alloc] initWithFrame:NSZeroRect];
@@ -1451,8 +1450,8 @@ void cmdMap() {
         ADIFCard *detailsSection = [[ADIFCard alloc] initWithIdentifier:@"map.details.section" title:N(@"Details") symbol:nil body:mw.detailsText level:1];
         detailsSection.header.identifier = @"map.details.toggle";
         detailsSection.hidden = YES;
-        detailsSection.open = flag("mapDetailsOpen", false);
-        detailsSection.onToggle = ^(BOOL open) { saveFlag("mapDetailsOpen", open); };
+        detailsSection.open = settings::mapDetailsOpen.get();
+        detailsSection.onToggle = ^(BOOL open) { settings::mapDetailsOpen.set(open); };
         mw.detailsSection = detailsSection;
         mw.status.textColor = theme::faint();  // the description, under the facts
         NSButton *closeChosen = smallButton(@"Hide", @"Hide this panel (the button at the right of the header shows it again)", ^{ showPane(2, false); });
@@ -1463,7 +1462,7 @@ void cmdMap() {
         // Live's newest spots, and View all spots.
         NSButton *allSpots = smallButton(@"View all spots →", @"The list's Spots: every station spotted in view", ^{
             mw.listKind.selectedSegment = kListSpots;
-            setSetting("mapListKind", std::to_string(kListSpots));
+            settings::mapListKind.set(kListSpots);
             if (mw.listPanel.hidden) showPane(1, true);
             fillViewList();
         });
@@ -1476,8 +1475,8 @@ void cmdMap() {
         recentSection.header.identifier = @"map.recent.toggle";
         [recentSection.header addAccessory:allSpots];
         recentSection.hidden = YES;
-        recentSection.open = !flag("mapRecentClosed", false);
-        recentSection.onToggle = ^(BOOL open) { saveFlag("mapRecentClosed", !open); };
+        recentSection.open = !settings::mapRecentClosed.get();
+        recentSection.onToggle = ^(BOOL open) { settings::mapRecentClosed.set(!open); };
         mw.recentSection = recentSection;
         // Live's Band conditions, a group in Situation (remembered).
         mw.bandLine = [NSTextField wrappingLabelWithString:@""];
@@ -1496,8 +1495,8 @@ void cmdMap() {
         bandSection.hidden = YES;
         bandSection.toolTip = T(@"How the bands are doing, from the spots: the stations spotted on each, those heard by spotters within 1,500 km of "
                                 @"your station, and the best report they gave");
-        bandSection.open = !flag("mapBandsClosed", false);
-        bandSection.onToggle = ^(BOOL open) { saveFlag("mapBandsClosed", !open); };
+        bandSection.open = !settings::mapBandsClosed.get();
+        bandSection.onToggle = ^(BOOL open) { settings::mapBandsClosed.set(!open); };
         mw.bandSection = bandSection;
         // History's award-by-award progress, in its own card.
         mw.awardsHost = [[NSView alloc] initWithFrame:NSZeroRect];
@@ -1525,11 +1524,11 @@ void cmdMap() {
         ADIFCard *awardsCard = (ADIFCard *)section(@"awards", N(@"Awards"), @"rosette", mw.awardsHost);
         awardsCard.header.identifier = @"map.awards.toggle";
         awardsCard.hidden = YES;
-        awardsCard.open = !flag("mapAwardsClosed", false);
-        awardsCard.onToggle = ^(BOOL open) { saveFlag("mapAwardsClosed", !open); };
+        awardsCard.open = !settings::mapAwardsClosed.get();
+        awardsCard.onToggle = ^(BOOL open) { settings::mapAwardsClosed.set(!open); };
         mw.awardsSection = awardsCard;
         NSMutableArray<NSView *> *cards = [NSMutableArray arrayWithArray:@[ chosenCard, situationCard, awardsCard ]];
-        NSStackView *selectedColumn = cardColumn(cards, "mapPanelOrder");
+        NSStackView *selectedColumn = cardColumn(cards, &settings::mapPanelOrder);
         mw.selectedPanel = scrolling(selectedColumn, @"map.selected", NO);
 
         // The zoom buttons on the map, as on other maps: in, the zoom, out; then the log and the world.
@@ -1621,9 +1620,9 @@ void cmdMap() {
         mw.splitKeeper.onMoved = ^(NSSplitView *sv) {
             fitListBars();
             if (!mw.splitsRestored) return;
-            if (sv == mw.bodySplit && !mw.sidebar.hidden) setSetting("mapSidebarWidth", std::to_string(std::lround(mw.sidebar.frame.size.width)));
-            if (sv == mw.bodySplit && !mw.selectedPanel.hidden) setSetting("mapSelectedWidth", std::to_string(std::lround(mw.selectedPanel.frame.size.width)));
-            if (sv == mw.middleSplit && !mw.listPanel.hidden) setSetting("mapListHeight", std::to_string(std::lround(mw.listPanel.frame.size.height)));
+            if (sv == mw.bodySplit && !mw.sidebar.hidden) settings::mapSidebarWidth.setRounded(mw.sidebar.frame.size.width);
+            if (sv == mw.bodySplit && !mw.selectedPanel.hidden) settings::mapSelectedWidth.setRounded(mw.selectedPanel.frame.size.width);
+            if (sv == mw.middleSplit && !mw.listPanel.hidden) settings::mapListHeight.setRounded(mw.listPanel.frame.size.height);
         };
         NSBox *underHeader = [[NSBox alloc] initWithFrame:NSZeroRect], *overFooter = [[NSBox alloc] initWithFrame:NSZeroRect];
         NSBox *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];

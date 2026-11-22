@@ -1,5 +1,7 @@
 #include "adif_applications.h"
 
+#include "adif_settings.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -161,10 +163,10 @@ const char *groupTitle(std::string_view group) {
 
 std::vector<Instance> load(const Get &get, const std::string &wsjtxLog) {
     std::vector<Instance> out;
-    std::string list = get("applications");
-    if (!list.empty() || get("applicationsMoved") == "1") {
+    std::string list = get(settings::applications.key());
+    if (!list.empty() || get(settings::applicationsMoved.key()) == "1") {
         for (const std::string &id : split(list, ',')) {
-            std::string key = "application." + id + ".";
+            std::string key = settings::application.key() + id + ".";
             Instance i;
             i.id = id;
             i.app = get(key + "kind");
@@ -180,34 +182,35 @@ std::vector<Instance> load(const Get &get, const std::string &wsjtxLog) {
         return out;
     }
     // Earlier versions: Monitor's sources and watched files, Radio's source. Only for someone who set Monitor up.
-    static const char *const kMonitorKeys[] = {"monitorTarget", "monitorWsjtx", "monitorAdif", "monitorN1mm", "monitorTcp", "monitorMaclogger",
-                                               "monitorFiles", "monitorAutoStart", "radioSource"};
+    static const char *const kMonitorKeys[] = {settings::monitorTarget.key(),    settings::monitorWsjtx.key(),     settings::monitorAdif.key(),
+                                               settings::monitorN1mm.key(),      settings::monitorTcp.key(),       settings::monitorMaclogger.key(),
+                                               settings::monitorFiles.key(),     settings::monitorAutoStart.key(), settings::radioSource.key()};
     bool used = false;
     for (const char *k : kMonitorKeys) used |= !get(k).empty();
     if (!used) return out;
-    std::string radio = get("radioSource");
+    std::string radio = get(settings::radioSource.key());
     auto add = [&](const char *app, const char *enableKey, const char *portKey, bool byDefault) {
         std::string v = get(enableKey);
         if (!(v.empty() ? byDefault : v == "1")) return;
         Instance i = make(*find(app), out);
         i.port = number(get(portKey));
-        if (std::string(app) == "wsjtx") i.multicast = trim(get("monitorMulticast"));
+        if (std::string(app) == "wsjtx") i.multicast = trim(get(settings::monitorMulticast.key()));
         if ((std::string(app) == "maclogger" && radio == "maclogger") || (std::string(app) == "n1mm" && radio == "n1mm")) i.radio = true;
         out.push_back(std::move(i));
     };
-    add("wsjtx", "monitorWsjtx", "monitorWsjtxPort", true);
-    add("adif-udp", "monitorAdif", "monitorAdifPort", true);
-    add("n1mm", "monitorN1mm", "monitorN1mmPort", false);
-    add("logger-tcp", "monitorTcp", "monitorTcpPort", false);
-    add("maclogger", "monitorMaclogger", "monitorMacloggerPort", false);
-    for (const std::string &f : split(get("monitorFiles"), '|')) {
+    add("wsjtx", settings::monitorWsjtx.key(), settings::monitorWsjtxPort.key(), true);
+    add("adif-udp", settings::monitorAdif.key(), settings::monitorAdifPort.key(), true);
+    add("n1mm", settings::monitorN1mm.key(), settings::monitorN1mmPort.key(), false);
+    add("logger-tcp", settings::monitorTcp.key(), settings::monitorTcpPort.key(), false);
+    add("maclogger", settings::monitorMaclogger.key(), settings::monitorMacloggerPort.key(), false);
+    for (const std::string &f : split(get(settings::monitorFiles.key()), '|')) {
         Instance i = make(*find(f == wsjtxLog ? "wsjtx-log" : "adif-file"), out);
         i.path = f;
         out.push_back(std::move(i));
     }
     if (radio == "rigctld") {
         Instance i = make(*find("rigctld"), out);
-        i.address = trim(get("radioRigctld"));
+        i.address = trim(get(settings::radioRigctld.key()));
         out.push_back(std::move(i));
     }
     return out;
@@ -217,7 +220,7 @@ void save(const std::vector<Instance> &instances, const Set &set) {
     std::string list;
     for (const Instance &i : instances) {
         list += (list.empty() ? "" : ",") + i.id;
-        std::string key = "application." + i.id + ".";
+        std::string key = settings::application.key() + i.id + ".";
         set(key + "kind", i.app);
         set(key + "on", i.on ? "1" : "0");
         set(key + "port", i.port > 0 ? std::to_string(i.port) : "");
@@ -226,8 +229,8 @@ void save(const std::vector<Instance> &instances, const Set &set) {
         set(key + "address", i.address);
         set(key + "radio", i.radio ? "1" : "");
     }
-    set("applications", list);
-    set("applicationsMoved", "1");  // an empty list stays empty: Monitor's old settings aren't read again
+    set(settings::applications.key(), list);
+    set(settings::applicationsMoved.key(), "1");  // an empty list stays empty: Monitor's old settings aren't read again
 }
 
 std::string newId(const std::vector<Instance> &instances) {

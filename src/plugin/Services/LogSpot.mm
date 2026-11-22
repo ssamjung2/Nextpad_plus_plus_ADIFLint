@@ -18,7 +18,6 @@
 #include <memory>
 #include <vector>
 
-using adifhost::setting;
 using adif::i18n::tr;
 using adif::i18n::trf;
 
@@ -58,20 +57,20 @@ bool recent(const std::map<std::string, long long> &spotted, const std::string &
 
 Wanted wanted() {
     Wanted w;
-    w.cluster = setting("spotClusterOnLog") == "1";
-    w.pota = setting("spotPotaOnLog") == "1";
-    w.clubsota = setting("spotClubsotaOnLog") == "1";
-    w.hrdlog = setting("spotHrdlogOnLog") == "1";
-    w.openhamclock = setting("spotOpenHamClockOnLog") == "1";
+    w.cluster = settings::spotClusterOnLog.get();
+    w.pota = settings::spotPotaOnLog.get();
+    w.clubsota = settings::spotClubsotaOnLog.get();
+    w.hrdlog = settings::spotHrdlogOnLog.get();
+    w.openhamclock = settings::spotOpenHamClockOnLog.get();
     return w;
 }
 
 void setWanted(const Wanted &w) {
-    adifhost::setSetting("spotClusterOnLog", w.cluster ? "1" : "0");
-    adifhost::setSetting("spotPotaOnLog", w.pota ? "1" : "0");
-    adifhost::setSetting("spotClubsotaOnLog", w.clubsota ? "1" : "0");
-    adifhost::setSetting("spotHrdlogOnLog", w.hrdlog ? "1" : "0");
-    adifhost::setSetting("spotOpenHamClockOnLog", w.openhamclock ? "1" : "0");
+    settings::spotClusterOnLog.set(w.cluster);
+    settings::spotPotaOnLog.set(w.pota);
+    settings::spotClubsotaOnLog.set(w.clubsota);
+    settings::spotHrdlogOnLog.set(w.hrdlog);
+    settings::spotOpenHamClockOnLog.set(w.openhamclock);
 }
 
 namespace {
@@ -150,7 +149,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
     double khz = std::atof(field(fields, "FREQ").c_str()) * 1000;
     std::string station = upperText(field(fields, "STATION_CALLSIGN"));
     std::string node = spotfeeds::clusterNode();
-    std::string myCall = !node.empty() ? spotfeeds::clusterCall() : !station.empty() ? station : upperText(setting("stationCall"));
+    std::string myCall = !node.empty() ? spotfeeds::clusterCall() : !station.empty() ? station : upperText(settings::stationCall.get());
     long long now = (long long)time(nullptr);
     NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
     // The line under the boxes: each target's part in this order, said again as each answers.

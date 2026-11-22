@@ -57,11 +57,11 @@ struct AidsState {
 };
 extern AidsState gAids;
 
-std::string aidsKey(const char *what, adif::styles::OperatingStyle s);
+std::string aidsStyleKey(adif::styles::OperatingStyle s);  // what a style's own aids settings are kept under: "Social"
 std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s);
 void saveTopicsOff(adif::styles::OperatingStyle s, const std::set<std::string> &off);
 std::set<std::string> aidsDismissed();
-int aidsChoice(const std::string &key, const std::vector<const char *> &ids, int otherwise);
+int aidsChoice(const std::string &v, const std::vector<const char *> &ids, int otherwise);
 extern const std::vector<const char *> kAidsSizes, kAidsLayouts, kAidsFonts, kAidsColours;
 extern const std::vector<const char *> kAidsHistory;
 size_t aidsHistoryCount(adif::styles::OperatingStyle s);

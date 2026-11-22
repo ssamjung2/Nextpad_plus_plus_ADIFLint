@@ -272,7 +272,7 @@ void changed() {
 
 // The callsign a node is logged in with: its own login, else Your Station's.
 std::string myCall(const std::string &login) {
-    std::string call = upperText(login.empty() ? setting("stationCall") : login);
+    std::string call = upperText(login.empty() ? settings::stationCall.get() : login);
     call.erase(std::remove_if(call.begin(), call.end(), [](char ch) { return ch == ' '; }), call.end());
     return call;
 }
@@ -572,14 +572,14 @@ void clubsotaFetch() {
 // The callsign PSKReporter is asked about: the Map's Only spots of, else Settings', else Your
 // Station's; never the cluster's login.
 std::string pskCall(const Config &c) {
-    std::string call = upperText(!f.focusCall.empty() ? f.focusCall : c.pskCall.empty() ? setting("stationCall") : c.pskCall);
+    std::string call = upperText(!f.focusCall.empty() ? f.focusCall : c.pskCall.empty() ? settings::stationCall.get() : c.pskCall);
     call.erase(std::remove_if(call.begin(), call.end(), [](char ch) { return ch == ' '; }), call.end());
     return call;
 }
 
 void mqttStart();
 
-std::string homeGrid() { return upperText(setting("stationGrid").empty() ? f.homeGrid : setting("stationGrid")); }
+std::string homeGrid() { return upperText(settings::stationGrid.get().empty() ? f.homeGrid : settings::stationGrid.get()); }
 
 // Reports: 2 an ARRL section's region, 3 a state; what Settings names, else where Your Station's grid is.
 bool pskByArea(const Config &c) { return c.pskQuery >= 2; }
@@ -624,13 +624,13 @@ void pskFetch() {
         f.pskTrouble = true;
         return changed();
     }
-    long long now = feedsTime(), last = std::atoll(setting("spotsPskLast").c_str());
+    long long now = feedsTime(), last = settings::spotsPskLast.get64();
     if (last > 0 && last <= now && now - last < kPskEvery) {  // asked less than five minutes ago (the timer tries again)
         if (f.pskStatus.empty())
             f.pskStatus = trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.", {{"time", adif::spotTime(last + kPskEvery)}}), changed();
         return;
     }
-    setSetting("spotsPskLast", std::to_string(now));
+    settings::spotsPskLast.set(now);
     f.pskBusy = true;
     NSString *url = ADIFString(adif::pskQueryUrl(around ? square : call, around ? adif::PskQuery::Grid : adif::PskQuery::Callsign,
                                                  around ? kPskGridWindow : kPskWindow, c.email));
@@ -858,36 +858,29 @@ void restart() {
     changed();
 }
 
-// "1" or "0" for a switch; `fallback` while it was never set.
-bool flagSetting(const std::string &key, bool fallback) {
-    std::string v = setting(key);
-    return v.empty() ? fallback : v == "1";
-}
-
 // Settings before 1.11 had one node (spotsClusterHost, -Port, -Login, -Commands and the spotsCluster switch): it becomes
 // the first of the list, once.
 void moveOldNode() {
-    if (setting("spotsClustersMoved") == "1") return;
-    std::string host = setting("spotsClusterHost");
+    if (settings::spotsClustersMoved.get()) return;
+    std::string host = settings::spotsClusterHost.get();
     if (!host.empty()) {
-        setSetting("spotsClusterIds", "c1");
-        setSetting("spotsCluster.c1.host", host);
-        setSetting("spotsCluster.c1.port", setting("spotsClusterPort"));
-        setSetting("spotsCluster.c1.login", setting("spotsClusterLogin"));
-        setSetting("spotsCluster.c1.commands", setting("spotsClusterCommands"));
-        setSetting("spotsCluster.c1.on", setting("spotsCluster") == "1" ? "1" : "0");
+        settings::spotsClusterIds.set("c1");
+        settings::clusterHost.setText("c1", host);
+        settings::clusterPort.setText("c1", settings::spotsClusterPort.get());
+        settings::clusterLogin.setText("c1", settings::spotsClusterLogin.get());
+        settings::clusterCommands.setText("c1", settings::spotsClusterCommands.get());
+        settings::clusterOn.set("c1", settings::spotsCluster.get());
     }
-    removeSettings([](std::string_view k) {
-        return k == "spotsCluster" || k == "spotsClusterHost" || k == "spotsClusterPort" || k == "spotsClusterLogin" || k == "spotsClusterCommands";
-    });
-    setSetting("spotsClustersMoved", "1");
+    settings::remove({&settings::spotsCluster.spec, &settings::spotsClusterHost.spec, &settings::spotsClusterPort.spec,
+                      &settings::spotsClusterLogin.spec, &settings::spotsClusterCommands.spec});
+    settings::spotsClustersMoved.set(true);
 }
 
 }  // namespace
 
 // Portable (to save power and data) or a slow connection (Settings → Preferences): no connection kept open, Spothole and
 // ClubsOTA asked every five minutes, PSKReporter's reports left out.
-bool lowPower() { return setting("mapOperatingStyle") == "portable" || ADIFSlowNetwork(); }
+bool lowPower() { return settings::mapOperatingStyle.get() == "portable" || ADIFSlowNetwork(); }
 
 void policyChanged() {
     if (f.wanted) restart();
@@ -991,7 +984,7 @@ std::string refreshNow() {
         else if (!L->status.empty()) said.push_back(L->status);
     }
     if (c.psk) {
-        long long now = feedsTime(), last = std::atoll(setting("spotsPskLast").c_str());
+        long long now = feedsTime(), last = settings::spotsPskLast.get64();
         if (f.pskBusy) said.push_back(tr("PSKReporter: asking now."));
         else if (last > 0 && last <= now && now - last < kPskEvery)
             said.push_back(trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.", {{"time", adif::spotTime(last + kPskEvery)}}));
@@ -1090,10 +1083,10 @@ void accountsChanged() { accountsAsked = 0; }
 Config config() {
     moveOldNode();
     Config c;
-    c.spothole = flagSetting("spotsSpothole", true);
-    c.spotholePrograms = flagSetting("spotsSpotholePrograms", true);
-    c.spotholeDx = flagSetting("spotsSpotholeDx", true);
-    std::string ids = setting("spotsClusterIds");
+    c.spothole = settings::spotsSpothole.get();
+    c.spotholePrograms = settings::spotsSpotholePrograms.get();
+    c.spotholeDx = settings::spotsSpotholeDx.get();
+    std::string ids = settings::spotsClusterIds.get();
     for (size_t b = 0; b < ids.size();) {
         size_t e = ids.find(',', b);
         if (e == std::string::npos) e = ids.size();
@@ -1102,22 +1095,21 @@ Config config() {
         if (id.empty()) continue;
         ClusterNode n;
         n.id = id;
-        std::string k = "spotsCluster." + id + ".";
-        n.name = setting(k + "name");
-        n.host = setting(k + "host");
-        n.port = std::atoi(setting(k + "port").c_str());
-        n.login = setting(k + "login");
-        n.commands = setting(k + "commands");
-        n.on = flagSetting(k + "on", true);
-        n.noSkimmer = flagSetting(k + "noSkimmer", false);
-        n.post = flagSetting(k + "post", true);
+        n.name = settings::clusterName.get(id);
+        n.host = settings::clusterHost.get(id);
+        n.port = settings::clusterPort.get(id);
+        n.login = settings::clusterLogin.get(id);
+        n.commands = settings::clusterCommands.get(id);
+        n.on = settings::clusterOn.get(id);
+        n.noSkimmer = settings::clusterNoSkimmer.get(id);
+        n.post = settings::clusterPost.get(id);
         c.clusters.push_back(std::move(n));
     }
-    c.psk = flagSetting("spotsPsk", true);
-    c.pskQuery = std::clamp(std::atoi(setting("spotsPskQuery").c_str()), 0, 3);
-    c.pskCall = setting("spotsPskCall");
-    c.pskArea = setting("spotsPskArea");
-    c.email = setting("spotsPskEmail");
+    c.psk = settings::spotsPsk.get();
+    c.pskQuery = settings::spotsPskQuery.get();
+    c.pskCall = settings::spotsPskCall.get();
+    c.pskArea = settings::spotsPskArea.get();
+    c.email = settings::spotsPskEmail.get();
     // Whether ClubsOTA's and HRDLog.net's accounts are set up: asked of the Keychain at most every 2 seconds, since New QSO
     // asks for the configuration as you type.
     double now = CFAbsoluteTimeGetCurrent();
@@ -1126,12 +1118,12 @@ Config config() {
         clubsotaAccount = ADIFIntegrationAccount("clubsota") != nil;
         hrdlogAccount = ADIFHasSecret(ADIFSourceHRDLog);
     }
-    c.clubsotaAdded = setting("spotsClubsotaAdded") == "1";
+    c.clubsotaAdded = settings::spotsClubsotaAdded.get();
     c.clubsotaShown = c.clubsotaAdded || clubsotaAccount;
-    c.clubsota = c.clubsotaShown && flagSetting("spotsClubsota", true);
-    c.clubsotaBoard = setting("spotsClubsotaBoard") == "1";
+    c.clubsota = c.clubsotaShown && settings::spotsClubsota.get();
+    c.clubsotaBoard = settings::spotsClubsotaBoard.get();
     c.hrdlogShown = hrdlogAccount;
-    c.hrdlog = c.hrdlogShown && flagSetting("spotsHrdlog", true);
+    c.hrdlog = c.hrdlogShown && settings::spotsHrdlog.get();
     return c;
 }
 
@@ -1144,38 +1136,36 @@ std::string newClusterId(const Config &c) {
 
 void setConfig(const Config &c) {
     Config was = config();
-    setSetting("spotsSpothole", c.spothole ? "1" : "0");
-    setSetting("spotsSpotholePrograms", c.spotholePrograms ? "1" : "0");
-    setSetting("spotsSpotholeDx", c.spotholeDx ? "1" : "0");
+    settings::spotsSpothole.set(c.spothole);
+    settings::spotsSpotholePrograms.set(c.spotholePrograms);
+    settings::spotsSpotholeDx.set(c.spotholeDx);
     std::string ids;
     for (const ClusterNode &n : c.clusters) {
         ids += (ids.empty() ? "" : ",") + n.id;
-        std::string k = "spotsCluster." + n.id + ".";
-        setSetting(k + "name", n.name);
-        setSetting(k + "host", n.host);
-        setSetting(k + "port", n.port > 0 ? std::to_string(n.port) : "");
-        setSetting(k + "login", n.login);
-        setSetting(k + "commands", n.commands);
-        setSetting(k + "on", n.on ? "1" : "0");
-        setSetting(k + "noSkimmer", n.noSkimmer ? "1" : "0");
-        setSetting(k + "post", n.post ? "1" : "0");
+        settings::clusterName.setText(n.id, n.name);
+        settings::clusterHost.setText(n.id, n.host);
+        n.port > 0 ? settings::clusterPort.set(n.id, n.port) : settings::clusterPort.clear(n.id);
+        settings::clusterLogin.setText(n.id, n.login);
+        settings::clusterCommands.setText(n.id, n.commands);
+        settings::clusterOn.set(n.id, n.on);
+        settings::clusterNoSkimmer.set(n.id, n.noSkimmer);
+        settings::clusterPost.set(n.id, n.post);
     }
-    setSetting("spotsClusterIds", ids);
+    settings::spotsClusterIds.set(ids);
     for (const ClusterNode &n : was.clusters)  // a node removed: its settings go too
         if (std::none_of(c.clusters.begin(), c.clusters.end(), [&](const ClusterNode &m) { return m.id == n.id; })) {
-            std::string prefix = "spotsCluster." + n.id + ".";
-            removeSettings([&](std::string_view k) { return k.substr(0, prefix.size()) == prefix; });
+            settings::removeUnder(settings::clusterNode.spec, n.id);
             f.lastStatus.erase(n.id);
         }
-    setSetting("spotsPsk", c.psk ? "1" : "0");
-    setSetting("spotsPskQuery", std::to_string(c.pskQuery));
-    setSetting("spotsPskCall", c.pskCall);
-    setSetting("spotsPskArea", c.pskArea);
-    setSetting("spotsPskEmail", c.email);
-    setSetting("spotsClubsotaAdded", c.clubsotaAdded ? "1" : "0");
-    setSetting("spotsClubsota", c.clubsota ? "1" : "0");
-    setSetting("spotsClubsotaBoard", c.clubsotaBoard ? "1" : "0");
-    setSetting("spotsHrdlog", c.hrdlog ? "1" : "0");
+    settings::spotsPsk.set(c.psk);
+    settings::spotsPskQuery.set(c.pskQuery);
+    settings::spotsPskCall.set(c.pskCall);
+    settings::spotsPskArea.set(c.pskArea);
+    settings::spotsPskEmail.set(c.email);
+    settings::spotsClubsotaAdded.set(c.clubsotaAdded);
+    settings::spotsClubsota.set(c.clubsota);
+    settings::spotsClubsotaBoard.set(c.clubsotaBoard);
+    settings::spotsHrdlog.set(c.hrdlog);
     if (c.spothole && !was.spothole) f.spotholeAsked = 0;  // turned on: ask at once
     if (c.spotholePrograms != was.spotholePrograms || c.spotholeDx != was.spotholeDx)  // other spots asked for: from the start
         f.list.clear(adif::SpotSource::Spothole), f.receivedSince = 0, f.spotholeAsked = 0;

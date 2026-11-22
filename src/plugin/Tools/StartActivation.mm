@@ -37,8 +37,8 @@ adif::Program chosenProgram() {
 }
 
 std::string activationFolder() {
-    std::string f = setting("activationFolder");
-    if (f.empty()) f = setting("logsFolder");
+    std::string f = settings::activationFolder.get();
+    if (f.empty()) f = settings::logsFolder.get();
     if (f.empty()) f = ADIFStd(NSHomeDirectory()) + "/Documents";
     return f;
 }
@@ -49,7 +49,7 @@ std::string callFor(NSInteger profileIndex) {
         std::string c = list[(size_t)profileIndex - 1].get("STATION_CALLSIGN");
         if (!c.empty()) return c;
     }
-    return setting("stationCall");
+    return settings::stationCall.get();
 }
 
 // Refresh the window: what was typed, the file it would start, and the references' history.
@@ -101,11 +101,11 @@ void startActivation() {
         return;
     }
     NSInteger profile = st.profile.indexOfSelectedItem;
-    setSetting("activationProgram", adif::programName(p));
-    setSetting("activationRefs", ADIFJoined(refs, ","));
-    setSetting("activationActive", "1");
+    settings::activationProgram.set(adif::programName(p));
+    settings::activationRefs.set(ADIFJoined(refs, ","));
+    settings::activationActive.set(true);
     std::vector<adif::StationProfile> list = profiles();
-    setSetting("qsoProfile", profile >= 1 && (size_t)profile <= list.size() ? list[(size_t)profile - 1].name : std::string());
+    settings::qsoProfile.set(profile >= 1 && (size_t)profile <= list.size() ? list[(size_t)profile - 1].name : std::string());
     if (st.target.indexOfSelectedItem == 0) {
         std::string dir = activationFolder();
         std::string path = dir + "/" + adif::activationFileName(p, callFor(profile), refs, utcNow("%Y%m%d"));
@@ -121,7 +121,7 @@ void startActivation() {
                 return;
             }
         }
-        setSetting("activationLog", path);
+        settings::activationLog.set(path);
         if (!openFile(path, true)) {
             [st.w.pane setStatus:@"Nextpad++ did not open the new log. Open it from the folder, then New QSO." severity:2];
             return;
@@ -130,7 +130,7 @@ void startActivation() {
                                             {{"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
                 severity:3];
     } else {
-        setSetting("activationLog", path());
+        settings::activationLog.set(path());
         openNewQso();
     }
     stationChanged();
@@ -141,13 +141,13 @@ void startActivation() {
 void finishActivation() {
     Activation a = activation();
     if (!a.active) return;
-    std::string log = setting("activationLog");
+    std::string log = settings::activationLog.get();
     if (!log.empty() && log != path()) {
         [st.w.pane setStatus:ADIFString(trf("Switch to the activation's log ({file}) first, then Finish.", {{"file", ADIFStd(ADIFString(log).lastPathComponent)}}))
                 severity:2];
         return;
     }
-    setSetting("activationActive", "0");
+    settings::activationActive.set(false);
     stationChanged();
     checklog::cmdCheckLog();
     logtools::openActivationExport(a.program);
@@ -170,7 +170,7 @@ void cmdStartActivation() {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" size:NSMakeSize(760, 460) headline:NO];
         st.w = w;
         st.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
-        std::string last = setting("activationProgram");
+        std::string last = settings::activationProgram.get();
         [st.program selectItemAtIndex:last == "WWFF" ? 1 : last == "SOTA" ? 2 : 0];
         NSComboBox *refs = [[NSComboBox alloc] initWithFrame:NSZeroRect];  // POTA: a park found by name as you type
         refs.placeholderString = T(@"e.g. US-7929, US-1234 for a two-fer, or a park's name");
@@ -199,7 +199,7 @@ void cmdStartActivation() {
             if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) dir = test;
             else if ([panel runModal] == NSModalResponseOK) dir = ADIFStd(panel.URL.path);
             if (dir.empty()) return;
-            setSetting("activationFolder", dir);
+            settings::activationFolder.set(dir);
             starterShow();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Log to:"), st.target, ADIFLabel(@"in"), st.folder, choose ]];

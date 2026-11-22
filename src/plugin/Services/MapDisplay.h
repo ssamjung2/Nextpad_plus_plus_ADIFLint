@@ -21,12 +21,7 @@ enum Change { kSwitch, kPopup, kReset };
 
 extern NSArray<NSString *> *const kPaletteTitles;  // the palettes, in mapPalette's order (English, N())
 
-// Saved choices, in ADIFLint.ini: an on-or-off one ("1" or "0", empty the fallback), a number clamped to 0...max, an on-or-off one
-// saved, a list.
-bool flag(const char *key, bool fallback);
-int number(const char *key, int fallback, int max);
-void saveFlag(const char *key, bool on);
-std::vector<std::string> splitSetting(const char *key, char sep);
-int spottersFallback();  // the Spotters choice (mapSpotterStyle) when it was never made
+/// The Spotters choice (mapSpotterStyle) when it was never made: as mapSpotters, before "Faint grey" was a choice, said.
+int spottersFallback();
 
 }  // namespace mapdisplay

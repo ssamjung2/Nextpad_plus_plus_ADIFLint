@@ -281,7 +281,7 @@ void capture() {
         };
         auto baseName = [](const std::string &p) { return p.substr(p.find_last_of('/') + 1); };
         auto syncIni = [&]() {
-            return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            return @(::ini().c_str());
         };
         [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.nav.sync") performClick:nil];
         pump(0.1);
@@ -407,9 +407,7 @@ void capture() {
           "a port in use is explained: %s", status.UTF8String);
     [findButton(mw.contentView, @"Stop") performClick:nil];
     close(blocker);
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                              encoding:NSUTF8StringEncoding
-                                                 error:nil];
+    NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@(("monitorTarget=" + logPath + "\n").c_str())] && [ini containsString:@"application.a3.kind=n1mm\n"] &&
               [ini containsString:@"applications=a1,a2,a3,a4,a5,a6\n"],
           "the Monitor's log and the applications are kept");

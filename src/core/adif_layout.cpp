@@ -2,6 +2,7 @@
 
 #include "adif_i18n.h"
 #include "adif_json.h"
+#include "adif_settings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -816,11 +817,11 @@ const Preset *preset(std::string_view id) {
 
 Arrangement migrate(const Getter &get) {
     const std::vector<LegacyPreset> &legacy = legacyPresets();
-    std::string index = get("layoutPreset");
+    std::string index = get(settings::layoutPreset.key());
     size_t which = index.empty() ? 0 : (size_t)std::clamp(std::atoi(index.c_str()), 0, (int)legacy.size() - 1);
     std::array<int, 5> items = legacy[which].items;
     // What each place showed, when it was saved whole and sound (each a known item, none twice).
-    std::string saved = get("layoutItemsV3");
+    std::string saved = get(settings::layoutItemsV3.key());
     std::vector<int> got;
     for (size_t at = 0; !saved.empty() && at <= saved.size();) {
         size_t comma = saved.find(',', at);
@@ -835,7 +836,8 @@ Arrangement migrate(const Getter &get) {
     }
     if (ok) std::copy(got.begin(), got.end(), items.begin());
     Arrangement a = fill(legacy[which].tree, items);
-    static const std::pair<const char *, const char *> kPanes[] = {{"mapSidebar", "sidebar"}, {"mapList", "list"}, {"mapSelected", "selected"}};
+    static const std::pair<const char *, const char *> kPanes[] = {
+        {settings::mapSidebar.key(), "sidebar"}, {settings::mapList.key(), "list"}, {settings::mapSelected.key(), "selected"}};
     for (const auto &[key, pane] : kPanes) {
         std::string v = get(key);
         if (v == "0" || v == "1") a.panes[kMap][pane] = v == "1";

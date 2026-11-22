@@ -62,7 +62,7 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
         if (!waiting.empty()) out += "  ·  " + trf("to upload: {services}", {{"services", waiting}});
         // Today's activation.
         std::string today = adifhost::utcNow("%Y%m%d");
-        for (const adif::Activation &a : adif::activations(text, r.model, adifhost::setting("stationCall"))) {
+        for (const adif::Activation &a : adif::activations(text, r.model, settings::stationCall.get())) {
             if (a.date != today) continue;
             out += "  ·  " + (a.activated() ? trf("{park} today: {n} QSOs, activated", {{"park", a.park}, {"n", std::to_string(a.qsos)}})
                                             : trf("{park} today: {n} of {needed}", {{"park", a.park}, {"n", std::to_string(a.qsos)}, {"needed", std::to_string(a.needed)}}));
@@ -222,7 +222,7 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
                 refreshPanel();
                 return;
             }
-            validateNow(h, adifhost::options().autoValidate);
+            validateNow(h, settings::autoValidate.get());
         } catch (...) {
         }
     });
@@ -307,10 +307,10 @@ static void createPanel() {
         return out;
     };
     gEditor.panel.onSortChanged = ^(NSString *column, BOOL ascending) {
-        adifhost::setSetting("panelSort", std::string(column.UTF8String ?: "pos") + (ascending ? ":a" : ":d"));
+        settings::panelSort.set(std::string(column.UTF8String ?: "pos") + (ascending ? ":a" : ":d"));
     };
     {
-        std::string sort = adifhost::setting("panelSort");  // "field:a"; empty: the record's own order
+        std::string sort = settings::panelSort.get();  // "field:a"; empty: the record's own order
         size_t colon = sort.find(':');
         if (colon != std::string::npos)
             [gEditor.panel setSortColumn:@(sort.substr(0, colon).c_str()) ascending:sort.substr(colon + 1) != "d"];

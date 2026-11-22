@@ -30,7 +30,7 @@ void potaPlan() {
         pota.buffer = buffer();
         pota.confirmReplace.clear();
         [pota.w.pane setTarget:logLine()];
-        std::string dir = setting("potaFolder");
+        std::string dir = settings::potaFolder.get();
         pota.folder.stringValue = dir.empty() ? T(@"(choose a folder)") : tilde(dir);
         NSInteger pi = pota.program.indexOfSelectedItem;
         adif::Program prog = pi == 1 ? adif::Program::WWFF : pi == 2 ? adif::Program::SOTA : adif::Program::POTA;
@@ -83,15 +83,15 @@ static void potaSave() {
             [pota.w.pane setStatus:@"The log changed; check the list, then Save again." severity:1];
             return;
         }
-        std::string dir = setting("potaFolder");
+        std::string dir = settings::potaFolder.get();
         if (dir.empty()) {
             dir = chooseOpen(@"Choose the folder for the activation logs", true);
             if (dir.empty()) return;
-            setSetting("potaFolder", dir);
+            settings::potaFolder.set(dir);
             pota.folder.stringValue = tilde(dir);
         }
         std::string station = ADIFStd(pota.station.stringValue);
-        setSetting("potaStation", station);
+        settings::potaStation.set(station);
         std::vector<bool> ticked = [pota.w.pane.table ticked];
         std::vector<const adif::PotaFile *> chosen;
         for (size_t i = 0; i < pota.files.size(); ++i)
@@ -181,7 +181,7 @@ void openPotaExport(adif::Program program) {
             ADIFOnAction(choose, ^{
                 std::string dir = chooseOpen(@"Choose the folder for the activation logs", true);
                 if (dir.empty()) return;
-                setSetting("potaFolder", dir);
+                settings::potaFolder.set(dir);
                 potaPlan();
             });
             [w.pane addOptionRow:@[ ADIFLabel(@"Save to:"), pota.folder, choose ]];
@@ -194,8 +194,8 @@ void openPotaExport(adif::Program program) {
             ui::observe(NSControlTextDidChangeNotification, pota.station, nil, ^(NSNotification *n) { potaPlan(); });
         }
         [pota.program selectItemAtIndex:program == adif::Program::WWFF ? 1 : program == adif::Program::SOTA ? 2 : 0];
-        std::string station = setting("potaStation");
-        if (station.empty()) station = setting("stationCall");  // Settings: Your Station
+        std::string station = settings::potaStation.get();
+        if (station.empty()) station = settings::stationCall.get();  // Settings: Your Station
         std::string usual = usualStation(adifhost::text(h), r.model);
         pota.station.stringValue = ADIFString(usual.empty() ? station : usual);
         potaPlan();

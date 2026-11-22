@@ -29,10 +29,11 @@ namespace map {
 
 void styleChangedElsewhere() { [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOperatingStyleChangedNotification object:nil]; }
 
-std::optional<styles::OperatingStyle> operatingStyle() { return styles::parse(setting("mapOperatingStyle")); }
+std::optional<styles::OperatingStyle> operatingStyle() { return styles::parse(settings::mapOperatingStyle.get()); }
 std::vector<std::string> styleKeys() { return styles::ownedKeys(workflowKeys()); }
-std::string styleGet(const std::string &key) { return setting(key.c_str()); }
-void styleSet(const std::string &key, const std::string &value) { setSetting(key.c_str(), value); }
+// adif_styles' keys: those a style owns (styleKeys) and what it keeps of them (mapStyle).
+std::string styleGet(const std::string &key) { return settings::textNamed(key); }
+void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
 
 // This session's last change of style: What Changed shows it, Restore Previous Layout undoes it.
 std::optional<styles::Transition> lastStyleChange;
@@ -92,13 +93,14 @@ void chooseAgain(const ChosenThing &c) {
 // still there.
 void setStyleValues(const styles::Settings &values, bool first) {
     ChosenThing chosen = chosenThing();
-    if (auto it = values.find("mapWorkflow"); it != values.end() && !it->second.empty()) {
+    if (auto it = values.find(settings::mapWorkflow.key()); it != values.end() && !it->second.empty()) {
         int to = std::clamp(std::atoi(it->second.c_str()), 0, 3);
         if (to != workflow()) switchWorkflow(to);
     }
-    if (auto it = values.find("mapQuickView"); first && !live() && it != values.end() && !it->second.empty()) chooseQuickView(std::atoi(it->second.c_str()));
+    if (auto it = values.find(settings::mapQuickView.key()); first && !live() && it != values.end() && !it->second.empty())
+        chooseQuickView(std::atoi(it->second.c_str()));
     for (const auto &[key, value] : values)
-        if (key != "mapWorkflow") setSetting(key.c_str(), value);
+        if (key != settings::mapWorkflow.key()) settings::setTextNamed(key, value);
     syncControls();
     fillDxccPotaBars();
     applyStyle();
@@ -134,7 +136,7 @@ void chooseOperatingStyle(std::optional<styles::OperatingStyle> to) {
     std::vector<std::string> keys = styleKeys();
     styles::Settings before = styles::snapshot(keys, styleGet);
     if (from) styles::save(*from, keys, styleGet, styleSet);
-    setSetting("mapOperatingStyle", to ? std::string(styles::id(*to)) : "");
+    settings::mapOperatingStyle.set(to ? std::string(styles::id(*to)) : "");
     if (to) setStyleValues(styles::target(*to, keys, styleGet), !styles::hasSaved(*to, styleGet));
     noteStyleChange(from, to, before);
     if (from == styles::OperatingStyle::Portable || to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();  // its lighter spots
@@ -190,7 +192,7 @@ void restorePreviousStyle() {
     if (std::optional<styles::OperatingStyle> now = operatingStyle(); now && now != back.to) styles::save(*now, keys, styleGet, styleSet);
     styles::Settings values;
     for (const styles::Change &c : back.changes) values[c.key] = c.after;
-    setSetting("mapOperatingStyle", back.to ? std::string(styles::id(*back.to)) : "");
+    settings::mapOperatingStyle.set(back.to ? std::string(styles::id(*back.to)) : "");
     setStyleValues(values, false);
     lastStyleChange.reset();
     fillOperatingStyleBar();
@@ -208,8 +210,8 @@ std::pair<std::string, std::string> describeStyleSetting(const std::string &key,
         int i = value.empty() ? fallback : std::atoi(value.c_str());
         return i >= 0 && i < (int)titles.count ? ADIFStd(T(titles[(NSUInteger)i])) : value;
     };
-    if (key == "mapWorkflow") return {tr("Workflow"), pick(@[ N(@"History"), N(@"Live"), N(@"DX Chase"), N(@"POTA") ], 0)};
-    if (key == "mapQuickView") {
+    if (key == settings::mapWorkflow.key()) return {tr("Workflow"), pick(@[ N(@"History"), N(@"Live"), N(@"DX Chase"), N(@"POTA") ], 0)};
+    if (key == settings::mapQuickView.key()) {
         int i = value.empty() ? 0 : std::atoi(value.c_str());
         std::string v = i < 0                                                ? tr("None (the layers changed since)")
                         : wf == 0 && (size_t)i < std::size(kHistoryViews) ? tr(kHistoryViews[i].title)
@@ -217,25 +219,30 @@ std::pair<std::string, std::string> describeStyleSetting(const std::string &key,
                                                                            : tr("One of yours");
         return {tr("Quick View"), v};
     }
-    if (key == "mapPalette") return {tr("Palette"), pick(kPaletteTitles, 0)};
-    if (key == "mapTextSize") return {tr("Map text"), pick(@[ N(@"Standard##text"), N(@"Large##text") ], 0)};
-    if (key == "mapColorBy")
+    if (key == settings::mapPalette.key()) return {tr("Palette"), pick(kPaletteTitles, 0)};
+    if (key == settings::mapTextSize.key()) return {tr("Map text"), pick(@[ N(@"Standard##text"), N(@"Large##text") ], 0)};
+    if (key == settings::mapColorBy.key())
         return {tr("Colour by"), pick(@[ N(@"Colour by confirmation"), N(@"Colour by band"), N(@"Colour by mode"), N(@"Colour by QSO count"), N(@"Colour by year first worked") ], 0)};
-    if (key == "mapListKind") return {tr("List"), pick(@[ N(@"Selected"), N(@"Contacts"), N(@"Parks"), N(@"Spots"), N(@"Recent"), N(@"Issues"), N(@"DXCC") ], 0)};
-    if (key == "mapSpotsProgram") return {tr("Program"), tr(value == "-" ? "Plain DX only" : value == "POTA" ? "POTA only" : "Any program")};
-    if (key == "mapSpotsDxOnly") return {tr("Only DX"), onOff(wf == 2)};  // DX Chase's at first
-    static const std::map<std::string, std::pair<const char *, bool>> kBoxes = {
-        {"mapRings", {N_("Distance rings from my grid"), false}}, {"mapGreyLine", {N_("Grey line"), false}},  {"mapDayNight", {N_("Day and night"), false}},
-        {"mapSolar", {N_("Space weather"), false}},               {"mapAurora", {N_("Aurora"), false}},      {"mapContacts", {N_("QSO markers"), false}},
-        {"mapPaths", {N_("Contact paths"), false}},               {"mapMine", {N_("Home station"), true}},   {"mapBeacons", {N_("NCDXF beacons"), false}},
+    if (key == settings::mapListKind.key())
+        return {tr("List"), pick(@[ N(@"Selected"), N(@"Contacts"), N(@"Parks"), N(@"Spots"), N(@"Recent"), N(@"Issues"), N(@"DXCC") ], 0)};
+    if (key == settings::mapSpotsProgram.key())
+        return {tr("Program"), tr(value == "-" ? "Plain DX only" : value == "POTA" ? "POTA only" : "Any program")};
+    if (key == settings::mapSpotsDxOnly.key()) return {tr("Only DX"), onOff(wf == 2)};  // DX Chase's at first
+    static const std::pair<const settings::Flag *, const char *> kBoxes[] = {
+        {&settings::mapRings, N_("Distance rings from my grid")}, {&settings::mapGreyLine, N_("Grey line")},  {&settings::mapDayNight, N_("Day and night")},
+        {&settings::mapSolar, N_("Space weather")},               {&settings::mapAurora, N_("Aurora")},      {&settings::mapContacts, N_("QSO markers")},
+        {&settings::mapPaths, N_("Contact paths")},               {&settings::mapMine, N_("Home station")},  {&settings::mapBeacons, N_("NCDXF beacons")},
     };
-    if (auto it = kBoxes.find(key); it != kBoxes.end()) return {tr(it->second.first), onOff(it->second.second)};
+    for (const auto &[box, name] : kBoxes)
+        if (key == box->key()) return {tr(name), onOff(box->byDefault())};
     for (const LayerUi &l : kLayerUi) {
         std::string layer = ADIFStd(T(l.title));
         bool spots = l.id == kLayerSpots;
-        if (l.showKey && key == l.showKey) return {spots ? layer : trf("{layer}: worked", {{"layer", layer}}), onOff(l.showOn)};
-        if (key == l.overlayKey) return {spots ? tr("Lines from the spotters") : trf("{layer}: all", {{"layer", layer}}), onOff(l.overlayOn)};
-        if (key == l.labelsKey) return {trf("{layer}: labels", {{"layer", layer}}), onOff(true)};
+        if (l.showSetting && key == l.showSetting->key())
+            return {spots ? layer : trf("{layer}: worked", {{"layer", layer}}), onOff(l.showSetting->byDefault())};
+        if (key == l.overlaySetting->key())
+            return {spots ? tr("Lines from the spotters") : trf("{layer}: all", {{"layer", layer}}), onOff(l.overlaySetting->byDefault())};
+        if (key == l.labelsSetting->key()) return {trf("{layer}: labels", {{"layer", layer}}), onOff(l.labelsSetting->byDefault())};
     }
     return {key, value.empty() ? tr("as at first") : value};
 }
@@ -293,12 +300,14 @@ void showStyleInfo() {
         return scroll;
     };
     auto keysFirst = [](std::vector<styles::Change> changes) {  // the workflow and its Quick View first: they set the rest
-        std::stable_partition(changes.begin(), changes.end(), [](const styles::Change &c) { return c.key == "mapWorkflow" || c.key == "mapQuickView"; });
-        std::stable_partition(changes.begin(), changes.end(), [](const styles::Change &c) { return c.key == "mapWorkflow"; });
+        std::stable_partition(changes.begin(), changes.end(), [](const styles::Change &c) {
+            return c.key == settings::mapWorkflow.key() || c.key == settings::mapQuickView.key();
+        });
+        std::stable_partition(changes.begin(), changes.end(), [](const styles::Change &c) { return c.key == settings::mapWorkflow.key(); });
         return changes;
     };
     auto workflowOf = [](const styles::Settings &v) {
-        auto it = v.find("mapWorkflow");
+        auto it = v.find(settings::mapWorkflow.key());
         return it == v.end() || it->second.empty() ? 0 : std::clamp(std::atoi(it->second.c_str()), 0, 3);
     };
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
@@ -342,7 +351,8 @@ void showStyleInfo() {
         const styles::Transition &t = *lastStyleChange;
         int wfBefore = workflow(), wfAfter = workflow();
         for (const styles::Change &c : t.changes)
-            if (c.key == "mapWorkflow") wfBefore = std::clamp(std::atoi(c.before.c_str()), 0, 3), wfAfter = std::clamp(std::atoi(c.after.c_str()), 0, 3);
+            if (c.key == settings::mapWorkflow.key())
+                wfBefore = std::clamp(std::atoi(c.before.c_str()), 0, 3), wfAfter = std::clamp(std::atoi(c.after.c_str()), 0, 3);
         NSMutableArray *rows = [NSMutableArray arrayWithObject:@[ cell(tr("Setting"), true), cell(tr("Before"), true), cell(tr("After"), true) ]];
         for (const styles::Change &c : keysFirst(t.changes)) {
             auto [name, before] = describeStyleSetting(c.key, c.before, wfBefore);

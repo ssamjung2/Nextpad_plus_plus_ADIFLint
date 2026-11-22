@@ -44,7 +44,7 @@ bool loadFile(const std::string &path) {
 const adif::CountryTable &ADIFCountries(void) {
     if (!gLoaded) {
         gLoaded = true;
-        std::string release = adifhost::setting("countryRelease");
+        std::string release = settings::countryRelease.get();
         if (loadFile(downloadedPath())) gSource = release.empty() ? tr("downloaded") : trf("{release}, downloaded", {{"release", release}});
         else if (loadFile(pluginDir() + "/cty.csv")) gSource = tr("installed with ADIF Lint");
     }
@@ -77,7 +77,7 @@ void ADIFUpdateCountryData(void (^done)(BOOL ok, NSString *message)) {
             done(NO, T(@"Could not save the country file in the plugin config folder."));
             return;
         }
-        adifhost::setSetting("countryRelease", release.UTF8String ?: "");
+        settings::countryRelease.set(release.UTF8String ?: "");
         gTable = std::move(t);
         gLoaded = true;
         gSource = trf("{release}, downloaded", {{"release", release.UTF8String ?: ""}});

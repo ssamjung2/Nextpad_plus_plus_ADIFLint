@@ -43,7 +43,7 @@ constexpr off_t kMaxFileRead = 8 << 20;
 
 using adif::apps::Protocol;
 
-bool remoteAllowed() { return setting("monitorRemote") == "1"; }
+bool remoteAllowed() { return settings::monitorRemote.get(); }
 std::string baseName(const std::string &p) {
     size_t slash = p.find_last_of('/');
     return slash == std::string::npos ? p : p.substr(slash + 1);
@@ -788,7 +788,7 @@ void startTcp(const ListenerRef &lp) {
 void saveOffsets() {
     std::vector<std::string> parts;
     for (const auto &w : m.watches) parts.push_back(std::to_string((unsigned long long)w->inode) + ":" + std::to_string((long long)w->offset));
-    setSetting("monitorFileOffsets", join(parts, "|"));
+    settings::monitorFileOffsets.set(join(parts, "|"));
 }
 
 void readWatch(const std::shared_ptr<Watch> &w);
@@ -869,7 +869,7 @@ void readWatch(const std::shared_ptr<Watch> &w) {
 
 void startWatches() {
     std::vector<std::pair<std::string, std::string>> files = watchedFileApps();
-    std::vector<std::string> saved = split(setting("monitorFileOffsets"), '|');
+    std::vector<std::string> saved = split(settings::monitorFileOffsets.get(), '|');
     for (size_t i = 0; i < files.size(); ++i) {
         auto w = std::make_shared<Watch>();
         w->path = files[i].first;
@@ -1022,7 +1022,7 @@ std::string wsjtxLogPath() {
 }
 
 void startIfWanted() {
-    if (setting("monitorAutoStart") == "1" && !m.running) start();
+    if (settings::monitorAutoStart.get() && !m.running) start();
 }
 
 bool running() { return m.running; }
@@ -1083,7 +1083,7 @@ std::vector<std::string> watchStatus() {
     return out;
 }
 
-std::string target() { return setting("monitorTarget"); }
+std::string target() { return settings::monitorTarget.get(); }
 std::vector<std::string> watchedFiles() {
     std::vector<std::string> out;
     for (const auto &f : watchedFileApps()) out.push_back(f.first);

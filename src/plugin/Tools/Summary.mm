@@ -60,9 +60,9 @@ void cmdSummary() {
                                                                target:nil
                                                                action:nil];
         summary.view.identifier = @"summary.view";
-        summary.view.selectedSegment = setting("summaryView") == "charts" ? 1 : 0;
+        summary.view.selectedSegment = settings::summaryView.get() == "charts" ? 1 : 0;
         ADIFOnAction(summary.view, ^{
-            setSetting("summaryView", summaryCharts() ? "charts" : "text");
+            settings::summaryView.set(summaryCharts() ? "charts" : "text");
             summaryRefresh();
         });
         [w.pane addOptionRow:@[ summary.view ]];

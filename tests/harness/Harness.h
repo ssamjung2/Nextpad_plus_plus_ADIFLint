@@ -323,8 +323,11 @@ void showSettingsPage(NSString *key);
 /// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map
 /// Display alone, chosen in the sidebar and named in the heading, the keyboard on its palette popup. What it shows, in `said`.
 bool settingsAtMapDisplay(std::string *said);
-/// A setting as ADIFLint.ini in the folder `dir` has it now, "" none.
-std::string iniSetting(NSString *dir, NSString *key);
+/// ADIFLint.ini's text now, in the folder `dir` (nil: the run's own), "" when there is none: the harness's one reader of it.
+std::string ini(NSString *dir = nil);
+/// A setting as ADIFLint.ini in `dir` (nil: the run's own) has it now, read as the plugin reads the file (adif_settings.h's parse),
+/// "" none.
+std::string iniValue(const std::string &key, NSString *dir = nil);
 /// The ini's mapStyleGroupsOpen (a stored key): the cards Map Appearance remembered open, reserved since Map Display's groups are always
 /// open.
 std::string mapDisplayGroupsOpen(NSString *dir);
@@ -390,10 +393,6 @@ std::string utcDate();
 std::string demoLog();
 /// Whether the document has `s`.
 bool has(const std::string &s);
-/// ADIFLint.ini's text now.
-std::string ini();
-/// A setting as ADIFLint.ini has it now, "" none.
-std::string iniValue(const std::string &key);
 /// A table's rows, -1 with no table.
 long tableRows(NSTableView *t);
 /// A window's status line (the label wrapping to four lines).

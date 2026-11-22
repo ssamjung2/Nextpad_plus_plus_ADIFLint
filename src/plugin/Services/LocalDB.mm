@@ -71,7 +71,7 @@ std::vector<std::string> autoBackups() {
 void tick() {
     pruneNow();
     if (!autoBackup()) return;
-    long long last = std::atoll(adifhost::setting("dbLastBackupEpoch").c_str());
+    long long last = settings::dbLastBackupEpoch.get64();
     if (time(nullptr) - last < 24 * 3600) return;
     [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(backupFolder()) withIntermediateDirectories:YES attributes:nil error:nil];
     std::string file = backupFolder() + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite", error;
@@ -87,7 +87,7 @@ void with(const std::function<void(adif::db::Database &)> &f) {
 }
 
 std::string path() {
-    std::string p = adifhost::setting("dbPath");
+    std::string p = settings::dbPath.get();
     if (!p.empty()) return p;
     std::string dir = adifhost::configDir();
     return dir.empty() ? std::string() : dir + "/ADIFLint.sqlite";
@@ -100,19 +100,18 @@ std::string problem() {
 
 void changed() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFDatabaseChangedNotification object:nil]; }
 
-bool recordSpots() { return adifhost::setting("dbRecordSpots") == "1"; }
+bool recordSpots() { return settings::dbRecordSpots.get(); }
 void setRecordSpots(bool on) {
-    adifhost::setSetting("dbRecordSpots", on ? "1" : "0");
+    settings::dbRecordSpots.set(on);
     if (on) recordNew();
     changed();
 }
 
 int keepDays() {
-    std::string v = adifhost::setting("dbKeepSpotDays");
-    return v.empty() ? 30 : std::max(0, std::atoi(v.c_str()));
+    return settings::dbKeepSpotDays.get();
 }
 void setKeepDays(int days) {
-    adifhost::setSetting("dbKeepSpotDays", std::to_string(std::max(0, days)));
+    settings::dbKeepSpotDays.set(std::max(0, days));
     pruneNow();
 }
 
@@ -130,22 +129,22 @@ std::string backupFolder() {
     return dir.empty() ? std::string() : dir + "/Backups";
 }
 
-bool autoBackup() { return adifhost::setting("dbAutoBackup") == "1"; }
+bool autoBackup() { return settings::dbAutoBackup.get(); }
 void setAutoBackup(bool on) {
-    adifhost::setSetting("dbAutoBackup", on ? "1" : "0");
+    settings::dbAutoBackup.set(on);
     if (on) tick();
     changed();
 }
 
-std::string lastBackup() { return adifhost::setting("dbLastBackup"); }
+std::string lastBackup() { return settings::dbLastBackup.get(); }
 
 bool backupTo(const std::string &file, std::string *error) {
     bool ok = false;
     std::string now = isoNow();
     with([&](adif::db::Database &d) { ok = d.isOpen() && d.backupTo(file, now, nullptr, error); });
     if (!ok) return false;
-    adifhost::setSetting("dbLastBackup", adifhost::utcNow("%Y-%m-%d %H:%M UTC"));
-    adifhost::setSetting("dbLastBackupEpoch", std::to_string((long long)time(nullptr)));
+    settings::dbLastBackup.set(adifhost::utcNow("%Y-%m-%d %H:%M UTC"));
+    settings::dbLastBackupEpoch.set((long long)time(nullptr));
     changed();
     return true;
 }

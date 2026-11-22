@@ -54,6 +54,7 @@
 #include "adif_layout.h"
 #include "adif_chase.h"
 #include "adif_styles.h"
+#include "adif_settings.h"
 
 #include <algorithm>
 #include <chrono>
@@ -6486,7 +6487,487 @@ static void testSpecUpdate() {
     CHECK(!su::install(y, &why), "installed once a run");
 }
 
+// The settings registry (adif_settings.h): each declaration's default and range, a family's entries, the editor's options (the
+// head) read and written as the menu always kept them, unknown keys written back, dropped keys dropped, and every declaration once.
+static void testSettings() {
+    namespace st = adif::settings;
+    int saves = 0;
+    st::setSaver([&] { ++saves; });
+    st::forgetAll();
+    // Absent: each declaration's default.
+    CHECK(st::colour.get() && !st::countCharacters.get() && st::radioFollow.get() && st::adifCheckWeekly.get(),
+          "settings: flags absent read their defaults");
+    CHECK(st::mapMarkerSize.get() == 1 && st::dbKeepSpotDays.get() == 30 && st::mapQuickView.get() == 0 && st::mapSpotsAgeAt.get() == 4,
+          "settings: numbers absent read their defaults (%d %d %d %d)", st::mapMarkerSize.get(), st::dbKeepSpotDays.get(), st::mapQuickView.get(),
+          st::mapSpotsAgeAt.get());
+    CHECK(st::radioRigctld.get() == "127.0.0.1:4532" && st::clockZones.get() == "UTC,local" && st::mapListUnits.get() == "km" &&
+              st::radioRigctld.text().empty(),
+          "settings: text absent reads its default, its stored text empty");
+    // Each flag's reading of a value the plugin never writes.
+    st::mapArcs.setText("yes"), st::radioFollow.setText("yes"), st::mapPaths.setText("yes");
+    CHECK(!st::mapArcs.get() && st::radioFollow.get() && !st::mapPaths.get(), "settings: \"yes\" is off for On and Off, on for OnUnless0");
+    st::radioFollow.set(false);
+    CHECK(!st::radioFollow.get() && st::radioFollow.text() == "0", "settings: a flag set off reads off, kept as 0");
+    // Ranges applied when read; a reader's own default when empty.
+    st::mapPalette.setText("9"), st::mapQuickView.setText("-5"), st::dbKeepSpotDays.setText("-2"), st::mapListHeight.setText("900.4");
+    CHECK(st::mapPalette.get() == 4 && st::mapQuickView.get() == -1 && st::dbKeepSpotDays.get() == 0 && st::mapListHeight.get() == 600,
+          "settings: ranges applied (%d %d %d %.1f)", st::mapPalette.get(), st::mapQuickView.get(), st::dbKeepSpotDays.get(), st::mapListHeight.get());
+    st::mapPalette.setText("abc");
+    CHECK(st::mapPalette.get() == 0 && st::mapSpotterStyle.get(3) == 3 && st::mapSpotsDxOnly.get(true), "settings: not a number reads 0; a reader's own default");
+    st::mapSelectedWidth.setRounded(300.6);
+    CHECK(st::mapSelectedWidth.text() == "301", "settings: a size kept rounded (%s)", st::mapSelectedWidth.text().c_str());
+    // A family's entries.
+    CHECK(st::shortcut.key("org.nextpad.adiflint.map") == "shortcut.org.nextpad.adiflint.map" && st::clusterHost.key("c2") == "spotsCluster.c2.host" &&
+              st::mapWfSaved.key("2") == "mapWf2Saved" && st::aidsLevel.key("Social") == "aidsLevelSocial",
+          "settings: a family's keys are its prefix, what varies and its suffix");
+    CHECK(st::clusterOn.get("c9") && !st::clusterNoSkimmer.get("c9") && st::clusterPort.get("c9") == 0, "settings: a family's entry absent reads its default");
+    st::clusterPort.set("c9", 7300), st::clusterOn.set("c9", false), st::mapListColumns.setItems("3", {"CALL", "BAND"});
+    CHECK(st::clusterPort.text("c9") == "7300" && !st::clusterOn.get("c9") && st::mapListColumns.text("3") == "CALL,BAND" &&
+              st::mapListColumns.items("3").size() == 2,
+          "settings: a family's entries kept");
+    CHECK(st::declarationOf("spotsCluster.c9.port") == &st::clusterPort.spec() && st::declarationOf("spotsClusterIds") == &st::spotsClusterIds.spec &&
+              st::declarationOf("application.a1.kind") == &st::application.spec && st::declarationOf("mapWf1Saved") == &st::mapWfSaved.spec() &&
+              st::declarationOf("mapWf1mapGrid") == &st::mapWf.spec() && !st::declarationOf("noSuchKey"),
+          "settings: a key named in stored data finds its declaration");
+    st::removeUnder(st::clusterNode.spec, "c9");
+    CHECK(st::clusterPort.text("c9").empty() && st::clusterOn.text("c9").empty(), "settings: a node's keys removed");
+    // A declaration's place in the store, found once, follows a key added, set, removed and read again.
+    bool before = st::mapGrid.get();
+    st::mapGrid.set(false);
+    bool set = st::mapGrid.get();
+    st::remove({&st::mapGrid.spec});
+    bool removed = st::mapGrid.get();
+    st::read("mapGrid=0\n");
+    CHECK(before && !set && removed && !st::mapGrid.get(), "settings: a read follows its key added, set, removed and read again");
+    // A write that changes nothing saves nothing; an absent key set empty isn't kept.
+    saves = 0;
+    st::mapPalette.setText("abc"), st::mapHomeView.clear();
+    CHECK(saves == 0, "settings: nothing saved when nothing changed (%d)", saves);
+    st::mapPalette.set(2);
+    CHECK(saves == 1, "settings: a change saves once (%d)", saves);
+    // The head: written first, in order, whatever it holds; "1" on, anything else off; qsoFields' items without spaces.
+    st::forgetAll();
+    st::read("zzzNewer=5\nautoValidate=0\ncolour=yes\r\nqsoFields=CALL, ,QSO_DATE\nradioKind=icom\nradioFollow=0\n=x\nnoEquals\nmapPalette=1\nmapPalette=3\n");
+    CHECK(!st::autoValidate.get() && !st::colour.get() && st::autocomplete.get() && st::qsoFields.items() == std::vector<std::string>({"CALL", "QSO_DATE"}),
+          "settings: the editor's options read as the menu read them");
+    std::string w = st::written();
+    CHECK(w == "autoValidate=0\ncolour=0\nautocomplete=1\ncountCharacters=0\ncheckAdx=1\ncheckLogOnOpen=0\nrecordPanel=0\nqsoCarryHidden=1\n"
+               "qsoFields=CALL,QSO_DATE\nmapPalette=3\nradioFollow=0\nzzzNewer=5\n",
+          "settings: written as ADIFLint.ini always was: the head, then the rest in byte order, an unknown key kept, a dropped one "
+          "dropped, the last of a key's lines:\n%s",
+          w.c_str());
+    // radioFollow kept off across a reload (it was dropped as the removed radio connection's).
+    st::forgetAll();
+    st::read(w);
+    CHECK(!st::radioFollow.get() && st::written() == w, "settings: a saved radioFollow=0 is read back after a reload");
+    // A value holding a line break isn't written; the parse the harness reads with is read()'s.
+    st::mapWatch.setText("a\nb");
+    CHECK(st::written() == w && st::parse(w).at("radioFollow") == "0" && st::parse("radioKind=1\n").empty(),
+          "settings: a value holding a line break left out; parse as read keeps");
+    // Every declaration once; the head's declarations in all().
+    std::set<std::pair<std::string, std::string>> keys;
+    bool once = true;
+    for (const st::Spec *s : st::all()) once &= keys.insert({s->key, s->suffix}).second;
+    CHECK(once && st::all().size() > 250 && st::writtenFirst().size() == 9, "settings: %zu declarations, each key once", st::all().size());
+    // What a style's defaults set is kept by a style.
+    bool styled = true;
+    const styles::OperatingStyle kStyles[] = {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
+                                              styles::OperatingStyle::Portable};
+    for (styles::OperatingStyle s : kStyles)
+        for (const auto &kv : styles::defaults(s)) {
+            const st::Spec *d = st::declarationOf(kv.first);
+            styled &= d && (d->keeps & st::kKeptByStyle);
+        }
+    for (const st::Spec *s : st::all())
+        if (s->keeps & st::kKeptByStyle) {
+            bool named = false;
+            for (styles::OperatingStyle o : kStyles) named |= styles::defaults(o).count(s->key) != 0;
+            styled &= named;
+        }
+    CHECK(styled, "settings: the keys the styles' defaults set, and only those, are kept by a style");
+    st::forgetAll();
+    st::setSaver(nullptr);
+}
+
+// A declaration's default and range or values, as the printed table and the pins say them.
+static std::string settingsDefault(const adif::settings::Spec &s) {
+    namespace st = adif::settings;
+    if (s.type == st::Type::flag) return s.flag == st::FlagDefault::off ? "off" : s.flag == st::FlagDefault::on ? "on" : "on unless 0";
+    if (s.type == st::Type::number) return std::to_string(s.byNumber);
+    return s.type == st::Type::record ? "" : s.byDefault;
+}
+static std::string settingsRange(const adif::settings::Spec &s) {
+    namespace st = adif::settings;
+    if (s.type == st::Type::number || s.type == st::Type::decimal) return s.low <= s.high ? std::to_string(s.low) + "..." + std::to_string(s.high) : "";
+    if (s.type == st::Type::choice) return s.values;
+    if (s.type == st::Type::list) return std::string("separator ") + (s.values[0] == ',' ? "\",\"" : s.values[0] == ';' ? "\";\"" : "\"|\"");
+    return s.state == st::State::stored || s.state == st::State::dropped ? s.values : "";
+}
+
+// The registry as a Markdown table, a row a declaration (adif_tests --settings-table): docs/SETTINGS_KEYS.md is made from it.
+static int printSettingsTable() {
+    namespace st = adif::settings;
+    auto type = [](st::Type t) {
+        switch (t) {
+            case st::Type::flag: return "flag";
+            case st::Type::number: return "number";
+            case st::Type::decimal: return "decimal";
+            case st::Type::choice: return "choice";
+            case st::Type::list: return "list";
+            case st::Type::json: return "JSON";
+            case st::Type::text: return "text";
+            case st::Type::record: return "record";
+        }
+        return "";
+    };
+    auto kind = [](st::Kind k) { return k == st::Kind::setting ? "setting" : k == st::Kind::view ? "view state" : "internal"; };
+    auto state = [](st::State s) { return s == st::State::live ? "" : s == st::State::moved ? "moved" : s == st::State::dropped ? "dropped" : "stored"; };
+    auto cell = [](std::string s) {
+        std::string out;
+        for (char c : s) out += c == '|' ? std::string("\\|") : std::string(1, c);
+        return out;
+    };
+    std::printf("| Key or family | Kind | Type | Default | Range or values | Owner | Settings page | Panel or window | Kept by | State |\n");
+    std::printf("|---|---|---|---|---|---|---|---|---|---|\n");
+    for (const st::Spec *s : st::all()) {
+        std::string key = std::string("`") + s->key + (*s->varies ? std::string("…") + s->suffix : std::string()) + "`";
+        if (*s->varies) key += std::string(" (") + s->varies + ")";
+        std::string def = settingsDefault(*s), range = settingsRange(*s);
+        std::string keeps = std::string(s->keeps & st::kKeptByWorkflow ? "workflow" : "") + (s->keeps == (st::kKeptByWorkflow | st::kKeptByStyle) ? ", " : "") +
+                            (s->keeps & st::kKeptByStyle ? "style" : "");
+        std::printf("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", cell(key).c_str(), kind(s->kind), type(s->type), cell(def).c_str(),
+                    cell(range).c_str(), st::ownerName(s->owner), *s->page ? s->page : "", *s->panel ? s->panel : "", keeps.c_str(), state(s->state));
+    }
+    return 0;
+}
+
+// Every declaration's default and range as a user sees them today: a change to one fails here, naming its key, so it is made on
+// purpose (and this list with it).
+static void testSettingsPinned() {
+    struct Pin {
+        const char *key, *suffix, *byDefault, *range;
+    };
+    static const Pin kPins[] = {
+        {"autoValidate", "", "on", ""},
+        {"colour", "", "on", ""},
+        {"autocomplete", "", "on", ""},
+        {"countCharacters", "", "off", ""},
+        {"checkAdx", "", "on", ""},
+        {"checkLogOnOpen", "", "off", ""},
+        {"recordPanel", "", "off", ""},
+        {"qsoCarryHidden", "", "on", ""},
+        {"qsoFields", "", "", "separator \",\""},
+        {"adifVersion", "", "", "|file|3.1.x"},
+        {"adifCheckWeekly", "", "on unless 0", ""},
+        {"adifCheckedAt", "", "0", ""},
+        {"adifUpdateNote", "", "", ""},
+        {"panelSort", "", "", ""},
+        {"qsoLookup", "", "", "off|country|qrz|hamqth"},
+        {"qsoProfile", "", "", ""},
+        {"spotClusterOnLog", "", "off", ""},
+        {"spotPotaOnLog", "", "off", ""},
+        {"spotClubsotaOnLog", "", "off", ""},
+        {"spotHrdlogOnLog", "", "off", ""},
+        {"spotOpenHamClockOnLog", "", "off", ""},
+        {"aidsOpportunities", "", "on unless 0", ""},
+        {"aidsScriptsMode", "", "", "|phone|cw|rtty|psk|js8"},
+        {"aidsDismissed", "", "", "separator \",\""},
+        {"aidsTextSize", "", "small", "small|medium|large"},
+        {"aidsLayout", "", "list", "list|cards|display"},
+        {"aidsFont", "", "system", "system|rounded|monospaced|serif"},
+        {"aidsColour", "", "plain", "plain|style|accent|green|amber|blue"},
+        {"aidsLevel", "", "", "off|minimal|standard|more"},
+        {"aidsTiming", "", "", "pauses|after|manual"},
+        {"aidsTopicsOff", "", "", "separator \",\""},
+        {"aidsHistory", "", "", "0|1|3|10"},
+        {"contactMapSpotInfo", "", "on unless 0", ""},
+        {"tableHidden", "", "", "separator \",\""},
+        {"tableLotw", "", "off", ""},
+        {"tableSort", "", "", ""},
+        {"spotsProgram", "", "", "POTA|WWFF|SPOTHOLE|CLUBSOTA"},
+        {"spotsSpotholeProgram", "", "", ""},
+        {"clockZones", "", "UTC,local", "separator \",\""},
+        {"clockLooks", "", "", ""},
+        {"consoleLayout", "", "", ""},
+        {"consoleLayoutPreset", "", "", ""},
+        {"consoleLayouts", "", "", ""},
+        {"consoleLayoutsAdjusted", "", "", ""},
+        {"consoleStyleLayout", "", "", ""},
+        {"stylesArrangePanels", "", "on unless 0", ""},
+        {"layoutPreset", "", "0", ""},
+        {"layoutItemsV3", "", "", "separator \",\""},
+        {"mapSidebar", "", "off", ""},
+        {"mapList", "", "off", ""},
+        {"mapSelected", "", "off", ""},
+        {"mapWorkflow", "", "0", "0...3"},
+        {"mapQuickView", "", "0", "-1...99"},
+        {"mapUserViews", "", "", ""},
+        {"mapWf", "", "", ""},
+        {"mapWf", "Saved", "off", ""},
+        {"mapOperatingStyle", "", "", "|social|chasing|contest|portable"},
+        {"mapStyle", "", "", ""},
+        {"mapColorBy", "", "0", "0...4"},
+        {"mapListKind", "", "0", "0...6"},
+        {"mapListFrom", "", "0", "0...2"},
+        {"mapListGrid", "", "", ""},
+        {"mapListUnits", "", "km", "mi|km"},
+        {"mapListPageSize", "", "0", ""},
+        {"mapListWithin", "", "0", ""},
+        {"mapListColumns", "", "", "separator \",\""},
+        {"mapListSort", "", "", ""},
+        {"mapListHeight", "", "", "0...600"},
+        {"mapSidebarWidth", "", "", "0...380"},
+        {"mapSelectedWidth", "", "", "0...480"},
+        {"mapSectionsClosed", "", "", "separator \",\""},
+        {"mapSectionsOpen", "", "", "separator \",\""},
+        {"mapSidebarOrder", "", "", "separator \",\""},
+        {"mapPanelOrder", "", "", "separator \",\""},
+        {"mapLayerGroupsClosed", "", "", "separator \",\""},
+        {"mapDetailsOpen", "", "off", ""},
+        {"mapRecentClosed", "", "off", ""},
+        {"mapBandsClosed", "", "off", ""},
+        {"mapAwardsClosed", "", "off", ""},
+        {"mapLegendHidden", "", "", "separator \",\""},
+        {"mapHomeView", "", "", "separator \",\""},
+        {"mapWatch", "", "", ""},
+        {"mapProjection", "", "0", "0...3"},
+        {"mapTerrain", "", "0", "0...2"},
+        {"mapTerrainStrength", "", "0", "0...1"},
+        {"mapHiddenPrograms", "", "", "separator \",\""},
+        {"mapHiddenProgramsSet", "", "", ""},
+        {"mapHiddenProgramsBefore", "", "", "separator \",\""},
+        {"mapSquares", "", "on", ""},
+        {"mapGrid", "", "on", ""},
+        {"mapLabels", "", "on", ""},
+        {"mapDxcc", "", "on", ""},
+        {"mapCountries", "", "off", ""},
+        {"mapCountryLabels", "", "on", ""},
+        {"mapShowStates", "", "off", ""},
+        {"mapUsStates", "", "off", ""},
+        {"mapStateLabels", "", "on", ""},
+        {"mapShowCounties", "", "off", ""},
+        {"mapCounties", "", "off", ""},
+        {"mapCountyLabels", "", "on", ""},
+        {"mapShowCq", "", "off", ""},
+        {"mapCqZones", "", "off", ""},
+        {"mapCqLabels", "", "on", ""},
+        {"mapShowItu", "", "off", ""},
+        {"mapItuZones", "", "off", ""},
+        {"mapItuLabels", "", "on", ""},
+        {"mapShowPota", "", "on", ""},
+        {"mapPota", "", "off", ""},
+        {"mapPotaLabels", "", "on", ""},
+        {"mapParks", "", "on", ""},
+        {"mapShowIota", "", "off", ""},
+        {"mapIota", "", "off", ""},
+        {"mapIotaLabels", "", "on", ""},
+        {"mapCities", "", "off", ""},
+        {"mapCityLabels", "", "on", ""},
+        {"mapShowSpots", "", "off", ""},
+        {"mapSpotLines", "", "off", ""},
+        {"mapSpotLabels", "", "on", ""},
+        {"mapContacts", "", "off", ""},
+        {"mapPaths", "", "off", ""},
+        {"mapMine", "", "on", ""},
+        {"mapGreyLine", "", "off", ""},
+        {"mapDayNight", "", "off", ""},
+        {"mapSolar", "", "off", ""},
+        {"mapAurora", "", "off", ""},
+        {"mapBeacons", "", "off", ""},
+        {"mapSpotHeat", "", "off", ""},
+        {"mapFilterContinents", "", "", "separator \",\""},
+        {"mapFilterDxcc", "", "", "separator \";\""},
+        {"mapFilterCq", "", "", "separator \",\""},
+        {"mapFilterItu", "", "", "separator \",\""},
+        {"mapFilterStates", "", "", "separator \",\""},
+        {"mapFilterCounties", "", "", "separator \";\""},
+        {"mapFilterRegions", "", "", "separator \",\""},
+        {"mapFilterPota", "", "", "separator \",\""},
+        {"mapFilterWithinKm", "", "", ""},
+        {"mapFilterRecords", "", "0", "0...3"},
+        {"mapFilterParks", "", "off", ""},
+        {"mapDateFrom", "", "", ""},
+        {"mapDateTo", "", "", ""},
+        {"mapSpotsAgeAt", "", "4", "0...9"},
+        {"mapSpotsHidden", "", "", "separator \",\""},
+        {"mapSpotsOnly", "", "off", ""},
+        {"mapSpotsOnlyCall", "", "", ""},
+        {"mapSpotsProgram", "", "", "|-|POTA|a program"},
+        {"mapSpotsDxOnly", "", "off", ""},
+        {"mapSpotsStations", "", "", "separator \",\""},
+        {"mapSpotsSpotters", "", "", "separator \",\""},
+        {"mapParkPlaces", "", "", "separator \",\""},
+        {"mapParkCounties", "", "", "separator \";\""},
+        {"mapPalette", "", "0", "0...4"},
+        {"mapMarkerSize", "", "1", "0...3"},
+        {"mapMarkerShape", "", "0", "0...2"},
+        {"mapContactMarker", "", "0", "0...2"},
+        {"mapSquareFill", "", "0", "0...2"},
+        {"mapAreaShade", "", "1", "0...2"},
+        {"mapHatch", "", "off", ""},
+        {"mapLineStyle", "", "0", "0...2"},
+        {"mapLineWidth", "", "1", "0...2"},
+        {"mapLineOpacity", "", "1", "0...2"},
+        {"mapArcs", "", "on", ""},
+        {"mapSpotterStyle", "", "2", "0...3"},
+        {"mapSpotLineStyle", "", "0", "0...2"},
+        {"mapSpotLabelMode", "", "on", ""},
+        {"mapSpotLabelFreq", "", "off", ""},
+        {"mapSpotLabelAge", "", "on", ""},
+        {"mapSpotLabelTime", "", "off", ""},
+        {"mapSpotLabelSnr", "", "on", ""},
+        {"mapSpotFade", "", "on", ""},
+        {"mapSpotRate", "", "off", ""},
+        {"mapSpotters", "", "0", "0...2"},
+        {"mapParkOutlines", "", "0", "0...1"},
+        {"mapSunTime", "", "0", "0...1"},
+        {"mapReference", "", "1", "0...2"},
+        {"mapLegend", "", "1", "0...4"},
+        {"mapLegendLayout", "", "0", "0...1"},
+        {"mapTextSize", "", "0", "0...1"},
+        {"mapFlags", "", "on", ""},
+        {"mapSpotlight", "", "off", ""},
+        {"mapRings", "", "off", ""},
+        {"mapStyleGroupsOpen", "", "", "Map Appearance's cards open"},
+        {"monitorAutoStart", "", "off", ""},
+        {"monitorRemote", "", "off", ""},
+        {"monitorTarget", "", "", ""},
+        {"monitorFileOffsets", "", "", "separator \"|\""},
+        {"monitorWsjtx", "", "on", ""},
+        {"monitorWsjtxPort", "", "0", ""},
+        {"monitorAdif", "", "on", ""},
+        {"monitorAdifPort", "", "0", ""},
+        {"monitorN1mm", "", "off", ""},
+        {"monitorN1mmPort", "", "0", ""},
+        {"monitorTcp", "", "off", ""},
+        {"monitorTcpPort", "", "0", ""},
+        {"monitorMaclogger", "", "off", ""},
+        {"monitorMacloggerPort", "", "0", ""},
+        {"monitorFiles", "", "", "separator \"|\""},
+        {"monitorMulticast", "", "", ""},
+        {"applications", "", "", "separator \",\""},
+        {"application.", "", "", ""},
+        {"applicationsMoved", "", "off", ""},
+        {"syncPipelines", "", "", "separator \",\""},
+        {"sync.", "", "", ""},
+        {"radioSource", "", "", "|rigctld|maclogger|n1mm"},
+        {"radioRigctld", "", "127.0.0.1:4532", ""},
+        {"radioFollow", "", "on unless 0", ""},
+        {"radioKind", "", "", "the removed radio connection"},
+        {"radioHost", "", "", "the removed radio connection"},
+        {"radioPort", "", "", "the removed radio connection"},
+        {"stationCall", "", "", ""},
+        {"stationGrid", "", "", ""},
+        {"logsFolder", "", "", ""},
+        {"profileDefault", "", "", ""},
+        {"activationActive", "", "off", ""},
+        {"activationProgram", "", "", ""},
+        {"activationRefs", "", "", "separator \",\""},
+        {"activationLog", "", "", ""},
+        {"activationFolder", "", "", ""},
+        {"trackerProgram", "", "", ""},
+        {"potaFolder", "", "", ""},
+        {"potaStation", "", "", ""},
+        {"contestActive", "", "off", ""},
+        {"contestStopped", "", "off", ""},
+        {"contestPreset", "", "", "FD|WFD|SERIAL|DEF"},
+        {"contestDef", "", "", ""},
+        {"contestId", "", "", ""},
+        {"contestParty", "", "", ""},
+        {"contestSent", "", "", ""},
+        {"tqslPath", "", "", ""},
+        {"eqslNickname", "", "", ""},
+        {"clublogCall", "", "", ""},
+        {"wavelogStation", "", "", ""},
+        {"tqslLocation", "", "", ""},
+        {"tqslCall", "", "", ""},
+        {"tqslLocation.", "", "", ""},
+        {"tqslCall.", "", "", ""},
+        {"lastDownloadQRZ", "", "", ""},
+        {"lastDownloadLoTW", "", "", ""},
+        {"lastDownloadEQSL", "", "", ""},
+        {"lastDownloadEqslInfo", "", "", ""},
+        {"lastDownloadDxqso", "", "", ""},
+        {"qrzcqLastUpload", "", "0", ""},
+        {"qrzRefusedUntil", "", "0", ""},
+        {"accounts", "", "", "separator \",\""},
+        {"lookupDefault", "", "", ""},
+        {"accountOn", "", "on unless 0", ""},
+        {"spotsSpothole", "", "on", ""},
+        {"spotsSpotholePrograms", "", "on", ""},
+        {"spotsSpotholeDx", "", "on", ""},
+        {"spotsClusterIds", "", "", "separator \",\""},
+        {"spotsCluster.", ".name", "", ""},
+        {"spotsCluster.", ".host", "", ""},
+        {"spotsCluster.", ".port", "0", ""},
+        {"spotsCluster.", ".login", "", ""},
+        {"spotsCluster.", ".commands", "", ""},
+        {"spotsCluster.", ".on", "on", ""},
+        {"spotsCluster.", ".noSkimmer", "off", ""},
+        {"spotsCluster.", ".post", "on", ""},
+        {"spotsCluster.", "", "", ""},
+        {"spotsCluster", "", "off", ""},
+        {"spotsClusterHost", "", "", ""},
+        {"spotsClusterPort", "", "", ""},
+        {"spotsClusterLogin", "", "", ""},
+        {"spotsClusterCommands", "", "", ""},
+        {"spotsClustersMoved", "", "off", ""},
+        {"spotsPsk", "", "on", ""},
+        {"spotsPskQuery", "", "0", "0...3"},
+        {"spotsPskCall", "", "", ""},
+        {"spotsPskArea", "", "", ""},
+        {"spotsPskEmail", "", "", ""},
+        {"spotsPskLast", "", "0", ""},
+        {"spotsClubsotaAdded", "", "off", ""},
+        {"spotsClubsota", "", "on", ""},
+        {"spotsClubsotaBoard", "", "off", ""},
+        {"spotsHrdlog", "", "on", ""},
+        {"spotsOrder", "", "", "separator \",\""},
+        {"dbRecordSpots", "", "off", ""},
+        {"dbKeepSpotDays", "", "30", "0...2147483647"},
+        {"dbAutoBackup", "", "off", ""},
+        {"dbLastBackup", "", "", ""},
+        {"dbLastBackupEpoch", "", "0", ""},
+        {"dbPath", "", "", ""},
+        {"countryRelease", "", "", ""},
+        {"outlinesLocation", "", "", ""},
+        {"parkOutlinesOn", "", "on unless 0", ""},
+        {"uiLanguage", "", "", ""},
+        {"nightMode", "", "off", ""},
+        {"offline", "", "off", ""},
+        {"slowNetwork", "", "off", ""},
+        {"shortcut.", "", "", ""},
+        {"firstRunDone", "", "off", ""},
+        {"windowContainment", "", "", "panels' content in their hosts, now always"},
+        {"checkLogGroup", "", "on unless 0", ""},
+        {"awardsSite", "", "", ""},
+        {"awardsShow", "", "0", "0...2"},
+        {"labelSheet", "", "0", ""},
+        {"labelClosing", "", "", ""},
+        {"organizeDo", "", "", ""},
+        {"organizeSort", "", "", ""},
+        {"organizeFields", "", "", "separator \",\""},
+        {"summaryView", "", "text", "text|charts"},
+        {"enrichLast", "", "0", ""},
+        {"importLast", "", "0", ""},
+        {"exportLast", "", "0", ""},
+        {"uploadLast", "", "0", ""},
+        {"timeShiftZone", "", "", ""},
+    };
+    size_t pinned = 0;
+    for (const adif::settings::Spec *s : adif::settings::all()) {
+        const Pin *pin = nullptr;
+        for (const Pin &p : kPins)
+            if (std::string(p.key) == s->key && std::string(p.suffix) == s->suffix) pin = &p;
+        pinned += pin != nullptr;
+        CHECK(pin && settingsDefault(*s) == pin->byDefault && settingsRange(*s) == pin->range, "settings: %s%s's default is \"%s\" (%s), pinned \"%s\" (%s)",
+              s->key, s->suffix, settingsDefault(*s).c_str(), settingsRange(*s).c_str(), pin ? pin->byDefault : "nothing", pin ? pin->range : "");
+    }
+    CHECK(pinned == std::size(kPins), "settings: %zu pins, %zu declarations", std::size(kPins), pinned);
+}
+
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--settings-table") return printSettingsTable();
     testStructure();
     testHeader();
     testTypes();
@@ -6563,6 +7044,8 @@ int main(int argc, char **argv) {
     testOperatingAids();
     testScripts();
     testLayouts();
+    testSettings();
+    testSettingsPinned();
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]).size() > 4 && std::string(argv[i]).substr(std::string(argv[i]).size() - 4) == ".bin") testDetail(argv[i]);
     if (argc > 1) testOfficialFile(argv[1]);

@@ -13,39 +13,43 @@ namespace map {
 // ── The workflows: History (the log, what it reached on each layer) and Live (the spots, and
 // which of them to work), with Live's two presets, DX Chase and POTA ──
 
-int workflow() { return number("mapWorkflow", 0, 3); }
+int workflow() { return settings::mapWorkflow.get(); }
 bool live() { return workflow() >= 1; }  // Live, DX Chase or POTA: the spots
 
 // The Quick View chosen; -1 when the layers were changed since (History).
 int quickView() {
-    std::string v = setting("mapQuickView");
-    return v.empty() ? 0 : std::clamp(std::atoi(v.c_str()), -1, 99);
+    return settings::mapQuickView.get();
 }
 
 // What each workflow keeps for itself: its layers, contacts and lines, colours, list, Quick
 // View, and the sun's shading.
 std::vector<std::string> workflowKeys() {
-    std::vector<std::string> keys = {"mapContacts", "mapPaths", "mapMine", "mapColorBy", "mapListKind", "mapQuickView", "mapGreyLine", "mapDayNight",
-                                     "mapSpotsProgram", "mapSpotsDxOnly"};
+    std::vector<std::string> keys;
+    for (const settings::Key *k : std::initializer_list<const settings::Key *>{
+             &settings::mapContacts, &settings::mapPaths, &settings::mapMine, &settings::mapColorBy, &settings::mapListKind, &settings::mapQuickView,
+             &settings::mapGreyLine, &settings::mapDayNight, &settings::mapSpotsProgram, &settings::mapSpotsDxOnly})
+        keys.push_back(k->key());
     for (const LayerUi &l : kLayerUi) {
-        if (l.showKey) keys.push_back(l.showKey);
-        keys.push_back(l.overlayKey);
-        keys.push_back(l.labelsKey);
+        if (l.showSetting) keys.push_back(l.showSetting->key());
+        keys.push_back(l.overlaySetting->key());
+        keys.push_back(l.labelsSetting->key());
     }
     return keys;
+}
+
+// What a workflow starts from the first time (the registry's kLiveFirst, kDxChaseFirst, kPotaFirst): a key's value, nullptr none.
+template <size_t N>
+const char *presetOf(const settings::Preset (&presets)[N], const std::string &key) {
+    for (const settings::Preset &p : presets)
+        if (key == p.setting->key) return p.value;
+    return nullptr;
 }
 
 // Live, the first time: the spots, with their calls; the countries and parks you worked shaded;
 // the grey line; the list of spots.
 std::string liveDefault(const std::string &key) {
-    static const std::map<std::string, std::string> kLive = {
-        {"mapShowSpots", "1"},    {"mapSpotLines", "0"},  {"mapSpotLabels", "1"}, {"mapSquares", "0"},  {"mapGrid", "0"},       {"mapLabels", "0"},
-        {"mapDxcc", "1"},         {"mapCountries", "0"},  {"mapShowPota", "1"},   {"mapPota", "0"},     {"mapShowStates", "0"}, {"mapUsStates", "0"},
-        {"mapShowCounties", "0"}, {"mapCounties", "0"},   {"mapShowCq", "0"},     {"mapCqZones", "0"},  {"mapShowItu", "0"},    {"mapItuZones", "0"},
-        {"mapShowIota", "0"},     {"mapIota", "0"},       {"mapCities", "0"},     {"mapContacts", "0"}, {"mapPaths", "0"},      {"mapMine", "1"},
-        {"mapColorBy", "0"},      {"mapListKind", "3"},   {"mapQuickView", "0"},  {"mapGreyLine", "1"}, {"mapDayNight", "0"}};
-    auto it = kLive.find(key);
-    return it == kLive.end() ? "" : it->second;
+    const char *v = presetOf(settings::kLiveFirst, key);
+    return v ? v : "";
 }
 
 // A workflow's first time: History as the settings were; Live as above; DX Chase, Live for the
@@ -53,12 +57,9 @@ std::string liveDefault(const std::string &key) {
 // country's stations, no parks, the grey line);
 // POTA, Live for the parks (POTA activators, every park, no DXCC shading).
 std::string workflowDefault(const std::string &key, int wf) {
-    static const std::map<std::string, std::string> kDxChase = {{"mapQuickView", "1"}, {"mapShowPota", "0"}, {"mapSpotsProgram", "-"}, {"mapSpotsDxOnly", "1"}};
-    static const std::map<std::string, std::string> kPota = {{"mapQuickView", "6"}, {"mapShowPota", "1"}, {"mapPota", "1"}, {"mapPotaLabels", "1"},
-                                                             {"mapDxcc", "0"},       {"mapGreyLine", "0"}, {"mapSpotsProgram", "POTA"}};
     if (wf <= 0) return "";
     if (wf >= 2)
-        if (auto it = (wf == 2 ? kDxChase : kPota).find(key); it != (wf == 2 ? kDxChase : kPota).end()) return it->second;
+        if (const char *v = wf == 2 ? presetOf(settings::kDxChaseFirst, key) : presetOf(settings::kPotaFirst, key)) return v;
     return liveDefault(key);
 }
 
@@ -68,13 +69,13 @@ void syncControls();
 void switchWorkflow(int to) {
     int from = workflow();
     if (to == from) return;
-    std::string fromKey = "mapWf" + std::to_string(from), toKey = "mapWf" + std::to_string(to);
-    for (const std::string &k : workflowKeys()) setSetting((fromKey + k).c_str(), setting(k.c_str()));
-    setSetting((fromKey + "Saved").c_str(), "1");
-    bool saved = setting((toKey + "Saved").c_str()) == "1";
-    for (const std::string &k : workflowKeys()) setSetting(k.c_str(), saved ? setting((toKey + k).c_str()) : workflowDefault(k, to));
-    if (to == 3) setSetting("mapSpotsProgram", "POTA");  // POTA's own, whatever Clear or a program menu left in its keeping
-    setSetting("mapWorkflow", std::to_string(to));
+    std::string fromWf = std::to_string(from), toWf = std::to_string(to);
+    for (const std::string &k : workflowKeys()) settings::mapWf.setText(fromWf + k, settings::textNamed(k));
+    settings::mapWfSaved.set(fromWf, true);
+    bool saved = settings::mapWfSaved.get(toWf);
+    for (const std::string &k : workflowKeys()) settings::setTextNamed(k, saved ? settings::mapWf.text(toWf + k) : workflowDefault(k, to));
+    if (to == 3) settings::mapSpotsProgram.set("POTA");  // POTA's own, whatever Clear or a program menu left in its keeping
+    settings::mapWorkflow.set(to);
     syncControls();
 }
 
@@ -95,11 +96,11 @@ void syncControls() {
         mw.labels[l.id].state = state(saved[l.id].labels);
     }
     labelsFollow();
-    mw.contacts.state = state(flag("mapContacts", false));
-    mw.lines.state = state(flag("mapPaths", false));
-    mw.mine.state = state(flag("mapMine", true));
-    [mw.colorBy selectItemAtIndex:number("mapColorBy", 0, 4)];
-    mw.listKind.selectedSegment = number("mapListKind", 0, kListKinds - 1);
+    mw.contacts.state = state(settings::mapContacts.get());
+    mw.lines.state = state(settings::mapPaths.get());
+    mw.mine.state = state(settings::mapMine.get());
+    [mw.colorBy selectItemAtIndex:settings::mapColorBy.get()];
+    mw.listKind.selectedSegment = settings::mapListKind.get();
     int wf = workflow();
     mw.workflow.selectedSegment = wf;
     mw.spotsSection.hidden = wf < 1;

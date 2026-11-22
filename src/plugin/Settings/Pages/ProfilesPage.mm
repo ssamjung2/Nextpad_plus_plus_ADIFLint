@@ -108,8 +108,8 @@ using namespace settingsinternal;
     std::vector<adif::StationProfile> list = station::profiles();
     adif::StationProfile p;
     p.name = adif::newProfileName(list);
-    p.set("STATION_CALLSIGN", adifhost::setting("stationCall"));
-    p.set("MY_GRIDSQUARE", adifhost::setting("stationGrid"));
+    p.set("STATION_CALLSIGN", settings::stationCall.get());
+    p.set("MY_GRIDSQUARE", settings::stationGrid.get());
     list.push_back(p);
     if (!station::saveProfiles(list)) {
         [self setProfilesStatus:T(@"The profiles file could not be written.") failed:YES];

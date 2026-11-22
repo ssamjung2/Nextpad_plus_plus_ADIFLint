@@ -25,14 +25,21 @@ using namespace settingsinternal;
 
 namespace {
 
-// A choice of how the Map looks: the setting it is kept in, its control's identifier, its value at first, a popup's items (nil:
-// a switch), its name and its tooltip.
+// A choice of how the Map looks: the setting it is kept in (a popup's number, a switch's flag), its control's identifier, a popup's
+// items (nil: a switch), its name and its tooltip; a popup's value when its setting is empty, its declaration's unless said.
 struct DisplayChoice {
-    const char *key;
+    const settings::Number *number;
+    const settings::Flag *flag;
     NSString *ident;
-    int fallback;
-    NSArray<NSString *> *titles;  // a popup; nil: a switch
+    NSArray<NSString *> *titles;
     NSString *title, *tip;
+    int whenEmpty;
+    DisplayChoice(const settings::Number &n, NSString *ident, NSArray<NSString *> *titles, NSString *title, NSString *tip)
+        : DisplayChoice(n, ident, titles, title, tip, (int)n.byDefault()) {}
+    DisplayChoice(const settings::Number &n, NSString *ident, NSArray<NSString *> *titles, NSString *title, NSString *tip, int whenEmpty)
+        : number(&n), flag(nullptr), ident(ident), titles(titles), title(title), tip(tip), whenEmpty(whenEmpty) {}
+    DisplayChoice(const settings::Flag &f, NSString *ident, NSString *title, NSString *tip)
+        : number(nullptr), flag(&f), ident(ident), titles(nil), title(title), tip(tip), whenEmpty(0) {}
 };
 
 }  // namespace
@@ -82,9 +89,9 @@ struct DisplayChoice {
     // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedStyle).
     struct {
         bool paths, spots, dayNight, greyLine;
-    } s = {flag("mapPaths", false), flag("mapShowSpots", false), flag("mapDayNight", false), flag("mapGreyLine", false)};
+    } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
     [self fillChoices];
-    if (NSPopUpButton *p = (NSPopUpButton *)[self controlNamed:@"palette"]) [p selectItemAtIndex:number("mapPalette", 0, 4)];
+    if (NSPopUpButton *p = (NSPopUpButton *)[self controlNamed:@"palette"]) [p selectItemAtIndex:settings::mapPalette.get()];
     for (NSString *name in @[ @"line", @"width", @"strength" ])
         if (NSControl *c = [self controlNamed:name]) c.enabled = s.paths;
     if (NSControl *c = [self controlNamed:@"arcs"]) c.enabled = s.paths || s.spots;  // the spots' lines arch too
@@ -106,8 +113,8 @@ struct DisplayChoice {
 // Each control as its setting is saved, and each group's heading its popups' choices.
 - (void)fillChoices {
     for (const auto &[c, control] : _controls) {
-        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(number(c.key, c.fallback, (int)c.titles.count - 1), 0, (int)c.titles.count - 1)];
-        else ((NSSwitch *)control).state = flag(c.key, c.fallback) ? NSControlStateValueOn : NSControlStateValueOff;
+        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)];
+        else ((NSSwitch *)control).state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
     }
     for (const auto &[group, popups] : _groupPopups) {
         NSMutableArray *chosen = [NSMutableArray array];
@@ -142,9 +149,9 @@ struct DisplayChoice {
         __weak ADIFMapDisplayPage *page = weakSelf;  // the blocks' own (the lambda has only a reference to weakSelf)
         if (c.titles) {
             NSPopUpButton *pop = ADIFPopup(c.titles);
-            std::string key = c.key;
+            const settings::Number *number = c.number;
             ADIFOnAction(pop, ^{
-                setSetting(key.c_str(), std::to_string(pop.indexOfSelectedItem));
+                number->set(pop.indexOfSelectedItem);
                 [page choiceChanged:kPopup];  // the Map: applyStyle(); fillStyle(); fillPrograms(); (program swatches follow the palette)
             });
             control = pop;
@@ -152,10 +159,10 @@ struct DisplayChoice {
             [groups.back().popups addObject:pop];
         } else {
             NSSwitch *toggle = [self toggleWithAction:nil];  // Settings' mini switch; its action is the block's
-            toggle.state = flag(c.key, c.fallback) ? NSControlStateValueOn : NSControlStateValueOff;
-            std::string key = c.key;
+            toggle.state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
+            const settings::Flag *flag = c.flag;
             ADIFOnAction(toggle, ^{
-                saveFlag(key.c_str(), toggle.state == NSControlStateValueOn);
+                flag->set(toggle.state == NSControlStateValueOn);
                 [page choiceChanged:kSwitch];  // the Map: applyStyle(); fillStyle();
             });
             control = toggle;
@@ -169,7 +176,7 @@ struct DisplayChoice {
         _controls.emplace_back(c, control);
     };
     group(@"colours", N(@"Colours"), @"paintpalette");
-    add({"mapPalette", @"settings.mapdisplay.palette", 0, kPaletteTitles, N(@"Palette:"),
+    add({settings::mapPalette, @"settings.mapdisplay.palette", kPaletteTitles, N(@"Palette:"),
          N(@"Colour-blind safe: colours that stay apart for red-green and blue-yellow colour blindness. Light: for printing. Night (red): red on "
          @"black, to keep your night vision")});
     // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
@@ -177,85 +184,90 @@ struct DisplayChoice {
     _nightNote.identifier = @"settings.mapdisplay.nightNote";
     [groups.back().views addObject:_nightNote];
     group(@"markers", N(@"Markers"), @"mappin.and.ellipse");
-    add({"mapMarkerSize", @"settings.mapdisplay.size", 1, @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
-    add({"mapMarkerShape", @"settings.mapdisplay.shape", 0, @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"),
+    add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
+    add({settings::mapMarkerShape, @"settings.mapdisplay.shape", @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"),
          N(@"By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the other programs (WWFF, SOTA, IOTA and the rest) "
          @"as diamonds. With All squares, contacts shown as dots are squares too")});
-    add({"mapContactMarker", @"settings.mapdisplay.contact", 0, @[ N(@"Pins"), N(@"Dots"), N(@"Crosshairs") ], N(@"Contacts:"), nil});
+    add({settings::mapContactMarker, @"settings.mapdisplay.contact", @[ N(@"Pins"), N(@"Dots"), N(@"Crosshairs") ], N(@"Contacts:"), nil});
     group(@"areas", N(@"Worked areas"), @"square.grid.3x3.fill");
-    add({"mapSquareFill", @"settings.mapdisplay.fill", 0, @[ N(@"Solid##fill"), N(@"See-through"), N(@"Outlines") ], N(@"Grid squares:"), nil});
-    add({"mapAreaShade", @"settings.mapdisplay.shade", 1, @[ N(@"Light##shade"), N(@"Medium##shade"), N(@"Strong##shade") ], N(@"Other areas:"),
+    add({settings::mapSquareFill, @"settings.mapdisplay.fill", @[ N(@"Solid##fill"), N(@"See-through"), N(@"Outlines") ], N(@"Grid squares:"), nil});
+    add({settings::mapAreaShade, @"settings.mapdisplay.shade", @[ N(@"Light##shade"), N(@"Medium##shade"), N(@"Strong##shade") ], N(@"Other areas:"),
          N(@"How strongly worked countries, states, counties and zones are shaded")});
-    add({"mapHatch", @"settings.mapdisplay.hatch", 0, nil, N(@"Hatch what isn't confirmed"),
+    add({settings::mapHatch, @"settings.mapdisplay.hatch", N(@"Hatch what isn't confirmed"),
          N(@"Worked squares, countries and areas not yet confirmed get diagonal lines, so confirmation shows without relying on colour")});
     group(@"lines", N(@"Lines to contacts"), @"line.diagonal");
-    add({"mapLineStyle", @"settings.mapdisplay.line", 0, @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line:"), nil});
-    add({"mapLineWidth", @"settings.mapdisplay.width", 1, @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width:"), nil});
-    add({"mapLineOpacity", @"settings.mapdisplay.strength", 1, @[ N(@"Faint"), N(@"Medium##strength"), N(@"Solid##strength") ], N(@"Strength:"),
+    add({settings::mapLineStyle, @"settings.mapdisplay.line", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line:"), nil});
+    add({settings::mapLineWidth, @"settings.mapdisplay.width", @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width:"), nil});
+    add({settings::mapLineOpacity, @"settings.mapdisplay.strength", @[ N(@"Faint"), N(@"Medium##strength"), N(@"Solid##strength") ], N(@"Strength:"),
          N(@"Each line is its contact's marker colour; this is how strongly it shows")});
-    add({"mapArcs", @"settings.mapdisplay.arcs", 1, nil, N(@"Arch over the globe"),
+    add({settings::mapArcs, @"settings.mapdisplay.arcs", N(@"Arch over the globe"),
          N(@"On the globe, draw each line as an arch rising over it (for looks: the true path, and the beam heading, is the straight line "
          @"you get with this off)")});
     group(@"spots", N(@"Spots"), @"antenna.radiowaves.left.and.right");
-    add({"mapSpotterStyle", @"settings.mapdisplay.spotters", spottersFallback(),
+    // Spotters: when never chosen, as mapSpotters said when the page was made (the Map asks each time it draws).
+    add({settings::mapSpotterStyle, @"settings.mapdisplay.spotters",
          @[ N(@"Hidden##spotters"), N(@"Faint grey"), N(@"Markers"), N(@"Markers and calls") ], N(@"Spotters:"),
          N(@"The stations that heard the spots (a cluster's spotters, RBN skimmers; for PSKReporter, you), each a triangle. Point at a "
-         @"spot or a spotter for its lines")});
-    add({"mapSpotLineStyle", @"settings.mapdisplay.spotLines", 0, @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
+         @"spot or a spotter for its lines"),
+         spottersFallback()});
+    add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotLines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
          N(@"Lines:"),
          N(@"The lines from the spotters (the Spots layer's Overlay). The spot under the pointer always shows its lines in its own colour")});
     note(N(@"Labels show:"));
-    add({"mapSpotLabelMode", @"settings.mapdisplay.spotMode", 1, nil, N(@"Mode"), N(@"Under each spot's call (the Spots layer's Labels): its mode")});
-    add({"mapSpotLabelFreq", @"settings.mapdisplay.spotFreq", 0, nil, N(@"Frequency"), N(@"Under each spot's call: its frequency in kHz")});
-    add({"mapSpotLabelAge", @"settings.mapdisplay.spotAge", 1, nil, N(@"Time since spotted"),
+    add({settings::mapSpotLabelMode, @"settings.mapdisplay.spotMode", N(@"Mode"), N(@"Under each spot's call (the Spots layer's Labels): its mode")});
+    add({settings::mapSpotLabelFreq, @"settings.mapdisplay.spotFreq", N(@"Frequency"), N(@"Under each spot's call: its frequency in kHz")});
+    add({settings::mapSpotLabelAge, @"settings.mapdisplay.spotAge", N(@"Time since spotted"),
          N(@"Under each spot's call: how long ago it was spotted")});
-    add({"mapSpotLabelTime", @"settings.mapdisplay.spotTime", 0, nil, N(@"Last heard"),
+    add({settings::mapSpotLabelTime, @"settings.mapdisplay.spotTime", N(@"Last heard"),
          N(@"Under each spot's call: the time (UTC) it was last heard")});
-    add({"mapSpotLabelSnr", @"settings.mapdisplay.spotSnr", 1, nil, N(@"Signal report"),
+    add({settings::mapSpotLabelSnr, @"settings.mapdisplay.spotSnr", N(@"Signal report"),
          N(@"Under each spot's call: the signal report in dB, from an RBN skimmer or PSKReporter")});
-    add({"mapSpotFade", @"settings.mapdisplay.spotFade", 1, nil, N(@"Fade older spots"),
+    add({settings::mapSpotFade, @"settings.mapdisplay.spotFade", N(@"Fade older spots"),
          N(@"Spots older than 10 minutes fainter, down to half at the Spots filter's age")});
-    add({"mapSpotRate", @"settings.mapdisplay.spotRate", 0, nil, N(@"Show the spot rate"),
+    add({settings::mapSpotRate, @"settings.mapdisplay.spotRate", N(@"Show the spot rate"),
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
     group(@"parks", N(@"POTA parks"), @"leaf");
-    add({"mapParkOutlines", @"settings.mapdisplay.parkOutlines", 0, @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
+    add({settings::mapParkOutlines, @"settings.mapdisplay.parkOutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
          N(@"For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline "
          @"and the park's label alone once it is big enough to see (zoomed further out, the badge again)")});
     group(@"sun", N(@"Sun"), @"sun.max");
-    add({"mapDayNight", @"settings.mapdisplay.dayNight", 0, nil, N(@"Day and night"),
+    add({settings::mapDayNight, @"settings.mapdisplay.dayNight", N(@"Day and night"),
          N(@"The night side shaded, deeper as the sun goes further down, and the line between day and night; the sun where it is overhead")});
-    add({"mapGreyLine", @"settings.mapdisplay.greyLine", 0, nil, N(@"Grey line"),
+    add({settings::mapGreyLine, @"settings.mapdisplay.greyLine", N(@"Grey line"),
          N(@"The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for "
          @"long-distance openings")});
-    add({"mapSunTime", @"settings.mapdisplay.sunTime", 0, @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at:"),
+    add({settings::mapSunTime, @"settings.mapdisplay.sunTime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at:"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});
     group(@"map", N(@"On the map"), @"map");
-    add({"mapReference", @"settings.mapdisplay.reference", 1, @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
+    add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
          N(@"Reference layers:"),
          N(@"How strongly the grid, the overlays' lines and names, and the distance rings show: subtle or faint, your QSOs, parks and "
          @"spots stand out from them")});
-    add({"mapLegend", @"settings.mapdisplay.legend", 1,
+    add({settings::mapLegend, @"settings.mapdisplay.legend",
          @[ N(@"Off##legend"), N(@"Top right"), N(@"Bottom left"), N(@"Top left"), N(@"Bottom right") ],
          N(@"Legend:"),
          N(@"The key to the map's colours and markers; click a spot's kind or band, or another program, in it to hide or show those. Drag it to another corner")});
-    add({"mapLegendLayout", @"settings.mapdisplay.legendLayout", 0, @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout:"),
+    add({settings::mapLegendLayout, @"settings.mapdisplay.legendLayout", @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout:"),
          N(@"A column in its corner, or a band across the map's top or bottom edge")});
-    add({"mapTextSize", @"settings.mapdisplay.textSize", 0, @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text:"),
+    add({settings::mapTextSize, @"settings.mapdisplay.textSize", @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text:"),
          N(@"How big the map's labels, legend, tags and information box are")});
-    add({"mapFlags", @"settings.mapdisplay.flags", 1, nil, N(@"Country flags"),
+    add({settings::mapFlags, @"settings.mapdisplay.flags", N(@"Country flags"),
          N(@"A flag before each DXCC entity and station: in the list's Country and DXCC entity columns and the selected panel's title")});
-    add({"mapSpotlight", @"settings.mapdisplay.spotlight", 0, nil, N(@"Spotlight what's chosen"),
+    add({settings::mapSpotlight, @"settings.mapdisplay.spotlight", N(@"Spotlight what's chosen"),
          N(@"With something clicked on the map, dim the rest of it: the chosen marker, square, area, outline or box stays clear")});
-    add({"mapRings", @"settings.mapdisplay.rings", 0, nil, N(@"Distance rings from my grid"), nil});
+    add({settings::mapRings, @"settings.mapdisplay.rings", N(@"Distance rings from my grid"), nil});
     NSButton *reset = [NSButton buttonWithTitle:T(@"Reset to Defaults") target:nil action:nil];
     reset.identifier = @"settings.mapdisplay.reset";
     reset.toolTip = T(@"Every Map Display setting back as it was at first (the Map's layers stay as they are)");
     ADIFOnAction(reset, ^{
-        for (const char *key : {"mapPalette", "mapMarkerSize", "mapMarkerShape", "mapContactMarker", "mapSquareFill", "mapAreaShade", "mapLineStyle",
-                                "mapLineWidth", "mapLineOpacity", "mapArcs", "mapLegend", "mapLegendLayout", "mapSpotRate", "mapTextSize", "mapHatch", "mapRings", "mapDayNight", "mapGreyLine", "mapSunTime",
-                                "mapSpotters", "mapSpotterStyle", "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge",
-                                "mapSpotLabelTime", "mapSpotLabelSnr", "mapSpotFade", "mapParkOutlines", "mapReference", "mapSpotlight", "mapFlags"})
-            setSetting(key, "");
+        settings::clear({&settings::mapPalette,       &settings::mapMarkerSize,    &settings::mapMarkerShape,   &settings::mapContactMarker,
+                         &settings::mapSquareFill,    &settings::mapAreaShade,     &settings::mapLineStyle,     &settings::mapLineWidth,
+                         &settings::mapLineOpacity,   &settings::mapArcs,          &settings::mapLegend,        &settings::mapLegendLayout,
+                         &settings::mapSpotRate,      &settings::mapTextSize,      &settings::mapHatch,         &settings::mapRings,
+                         &settings::mapDayNight,      &settings::mapGreyLine,      &settings::mapSunTime,       &settings::mapSpotters,
+                         &settings::mapSpotterStyle,  &settings::mapSpotLineStyle, &settings::mapSpotLabelMode, &settings::mapSpotLabelFreq,
+                         &settings::mapSpotLabelAge,  &settings::mapSpotLabelTime, &settings::mapSpotLabelSnr,  &settings::mapSpotFade,
+                         &settings::mapParkOutlines,  &settings::mapReference,     &settings::mapSpotlight,     &settings::mapFlags});
         [weakSelf choiceChanged:kReset];  // the Map: applyStyle(); fillPrograms(); fillStyle();
     });
     // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, which

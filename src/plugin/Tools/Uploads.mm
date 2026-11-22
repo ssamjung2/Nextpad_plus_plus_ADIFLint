@@ -90,30 +90,32 @@ const adif::StationProfile *chosenProfile(std::vector<adif::StationProfile> &pro
 }
 
 // What was last used for LoTW with the chosen New QSO profile, or with none: a setting per
-// profile (its name in hex, as names may hold any character). `what`: tqslLocation or tqslCall.
-std::string lastKey(const char *what) {
+// profile (its name in hex, as names may hold any character). `none`: tqslLocation or tqslCall;
+// `perProfile`: tqslLocationFor or tqslCallFor. The key, which also says whose they are.
+std::string lastKey(const settings::Text &none, const settings::Family<settings::Text> &perProfile) {
     std::vector<adif::StationProfile> profiles;
     const adif::StationProfile *p = chosenProfile(profiles);
-    if (!p) return what;
-    std::string key = std::string(what) + ".";
+    if (!p) return none.key();
+    std::string hex;
     for (unsigned char c : p->name) {
         static const char kHex[] = "0123456789abcdef";
-        key += kHex[c >> 4], key += kHex[c & 15];
+        hex += kHex[c >> 4], hex += kHex[c & 15];
     }
-    return key;
+    return perProfile.key(hex);
 }
-std::string lastLocationKey() { return lastKey("tqslLocation"); }
+std::string lastLocationKey() { return lastKey(settings::tqslLocation, settings::tqslLocationFor); }
+std::string lastCallKey() { return lastKey(settings::tqslCall, settings::tqslCallFor); }
 
 // The Station Location and certificate callsign to offer: the chosen profile's own, else the ones last used with it.
 std::string offeredLocation() {
     std::vector<adif::StationProfile> profiles;
     const adif::StationProfile *p = chosenProfile(profiles);
-    return p && !p->tqslLocation.empty() ? p->tqslLocation : setting(lastLocationKey());
+    return p && !p->tqslLocation.empty() ? p->tqslLocation : settings::textNamed(lastLocationKey());
 }
 std::string offeredCertificate() {
     std::vector<adif::StationProfile> profiles;
     const adif::StationProfile *p = chosenProfile(profiles);
-    return p && !p->tqslCall.empty() ? p->tqslCall : setting(lastKey("tqslCall"));
+    return p && !p->tqslCall.empty() ? p->tqslCall : settings::textNamed(lastCallKey());
 }
 
 std::string certificateCall(Upload &u) {
@@ -478,7 +480,7 @@ void loadWavelogStations(Upload &u) {
             if (error) [pu->w.pane setStatus:error severity:2];
             return;
         }
-        std::string saved = setting("wavelogStation");
+        std::string saved = settings::wavelogStation.get();
         NSMenuItem *chosen = nil, *active = nil;
         for (NSDictionary *s in stations) {
             NSString *sid = [NSString stringWithFormat:@"%@", s[@"station_id"]];
@@ -822,7 +824,7 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
 void qrzcqSend(Upload &u, const std::string &file) {
     Upload *pu = &u;
     unsigned run = u.run;
-    long long now = (long long)time(nullptr), last = std::atoll(setting("qrzcqLastUpload").c_str());
+    long long now = (long long)time(nullptr), last = settings::qrzcqLastUpload.get64();
     if (last > 0 && last <= now && now - last < adif::services::kQrzcqUploadEvery) {
         setRunning(u, false);
         [u.w.pane setStatus:ADIFString(trf("QRZCQ asks for no more than one upload a minute: upload again in {n} seconds.",
@@ -830,7 +832,7 @@ void qrzcqSend(Upload &u, const std::string &file) {
                  severity:1];
         return;
     }
-    setSetting("qrzcqLastUpload", std::to_string(now));
+    settings::qrzcqLastUpload.set(now);
     [u.w.pane setStatus:ADIFString(trf("Sending {qsos} to QRZCQ...", {{"qsos", plural(u.sent.size(), "QSO")}})) severity:-1];
     ADIFQrzcqLogUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
@@ -1061,7 +1063,7 @@ void startUpload(Upload &u) {
         u.imported = u.duplicates = u.invalid = u.unmarked = 0;
         u.lockedUntil.clear();
         std::string nick = u.nickname ? ADIFStd(u.nickname.stringValue) : std::string();
-        if (u.nickname) setSetting("eqslNickname", nick);
+        if (u.nickname) settings::eqslNickname.set(nick);
         std::string header = adif::uploadFile(text, r.model, {}, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
         for (size_t row = 0; row < u.items.size() && row < ticks.size(); ++row) {
             const adif::UploadItem &i = u.items[row];
@@ -1111,7 +1113,7 @@ void startUpload(Upload &u) {
                     [u.w.pane setStatus:@"Choose the Wavelog station location to add the QSOs to (Refresh asks Wavelog for them)." severity:2];
                     return;
                 }
-                setSetting("wavelogStation", ADIFStd(station));
+                settings::wavelogStation.set(ADIFStd(station));
                 sendNext(u);
                 break;
             }
@@ -1138,7 +1140,7 @@ void startUpload(Upload &u) {
                     [u.w.pane setStatus:@"Enter the Club Log callsign to upload into." severity:2];
                     return;
                 }
-                setSetting("clublogCall", call);
+                settings::clublogCall.set(call);
                 clublogBatch(u, call, 0, 0);
                 break;
             }
@@ -1191,9 +1193,9 @@ void startUpload(Upload &u) {
                     [u.w.pane setStatus:@"Enter the TQSL Station Location to sign with (as named in TQSL)." severity:2];
                     return;
                 }
-                setSetting(lastLocationKey(), loc);
+                settings::setTextNamed(lastLocationKey(), loc);
                 std::string call = certificateCall(u);
-                setSetting(lastKey("tqslCall"), call);
+                settings::setTextNamed(lastCallKey(), call);
                 std::string file = adif::uploadFile(text, r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
                 NSString *tmp = [NSTemporaryDirectory()
                     stringByAppendingPathComponent:[NSString stringWithFormat:@"adiflint-lotw-%@.adi", [NSUUID UUID].UUIDString]];
@@ -1267,7 +1269,7 @@ void openUpload(adif::UploadService s) {
             u.station = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
             u.station.identifier = @"wavelog.station";
             u.station.toolTip = T(@"The station location in your Wavelog the QSOs are added to");
-            ADIFOnAction(u.station, ^{ setSetting("wavelogStation", ADIFStd(pu->station.selectedItem.representedObject ?: @"")); });
+            ADIFOnAction(u.station, ^{ settings::wavelogStation.set(ADIFStd(pu->station.selectedItem.representedObject ?: @"")); });
             [w.pane addOptionRow:@[ ADIFLabel(@"Station location:"), u.station ]];
         }
         if (s == adif::UploadService::QRZCQ) {
@@ -1292,7 +1294,7 @@ void openUpload(adif::UploadService s) {
         }
         if (s == adif::UploadService::EQSL) {
             u.nickname = ADIFTextField(@"optional", 160);
-            u.nickname.stringValue = ADIFString(setting("eqslNickname"));
+            u.nickname.stringValue = ADIFString(settings::eqslNickname.get());
             u.nickname.toolTip = T(@"Only when you have several eQSL accounts with the same callsign: the QTH Nickname of the "
                                  @"one to upload into (sent as APP_EQSL_QTH_NICKNAME).");
             [w.pane addOptionRow:@[ ADIFLabel(@"QTH Nickname:"), u.nickname ]];
@@ -1314,7 +1316,7 @@ void openUpload(adif::UploadService s) {
                     p = ADIFStd(op.URL.path);
                 }
                 if (p.size() > 4 && p.substr(p.size() - 4) == ".app") p += "/Contents/MacOS/tqsl";
-                setSetting("tqslPath", p);
+                settings::tqslPath.set(p);
                 plan(*pu);
             });
             [w.pane addOptionRow:@[ ADIFLabel(@"TQSL:"), u.tqsl, choose ]];
@@ -1380,7 +1382,7 @@ void openUpload(adif::UploadService s) {
         setRunning(u, false);
     }
     if (u.callsign && !u.callsign.stringValue.length) {
-        std::string call = setting("clublogCall");
+        std::string call = settings::clublogCall.get();
         if (call.empty()) {
             try {
                 NppHandle h = scintilla();
@@ -1433,14 +1435,15 @@ bool noConfirmations(adif::UploadService s) {
 bool hasDownload(adif::UploadService s) {
     return !noConfirmations(s) || s == adif::UploadService::EqslInfo || s == adif::UploadService::DxQSO;
 }
-const char *downloadKey(adif::UploadService s) {
+// When a service's confirmations were last downloaded; nullptr for one ADIF Lint doesn't download from.
+const settings::Text *lastDownload(adif::UploadService s) {
     switch (s) {
-        case adif::UploadService::QRZ: return "lastDownloadQRZ";
-        case adif::UploadService::LoTW: return "lastDownloadLoTW";
-        case adif::UploadService::EQSL: return "lastDownloadEQSL";
-        case adif::UploadService::EqslInfo: return "lastDownloadEqslInfo";
-        case adif::UploadService::DxQSO: return "lastDownloadDxqso";
-        default: return "";
+        case adif::UploadService::QRZ: return &settings::lastDownloadQRZ;
+        case adif::UploadService::LoTW: return &settings::lastDownloadLoTW;
+        case adif::UploadService::EQSL: return &settings::lastDownloadEQSL;
+        case adif::UploadService::EqslInfo: return &settings::lastDownloadEqslInfo;
+        case adif::UploadService::DxQSO: return &settings::lastDownloadDxqso;
+        default: return nullptr;
     }
 }
 
@@ -1472,7 +1475,7 @@ void syncRefresh() {
             adif::ServiceSummary sum = adif::serviceSummary(text, r.model, s);
             NSString *acct = accountLine(s);
             bool hasAccount = ![acct hasPrefix:@"No "];
-            std::string last = setting(downloadKey(s));
+            std::string last = lastDownload(s) ? lastDownload(s)->get() : "";
             rows.push_back({syncLabel(s), hasAccount ? tr("saved") : tr("none"), std::to_string(sum.toUpload),
                             sum.modified ? std::to_string(sum.modified) : "", std::to_string(sum.uploaded),
                             sum.problems ? std::to_string(sum.problems) : "",
@@ -1551,12 +1554,12 @@ void cmdQslSync() {
 }
 
 void downloaded(int site) {
-    const char *key = site == 0   ? "lastDownloadLoTW"
-                      : site == 1 ? "lastDownloadQRZ"
-                      : site == 3 ? "lastDownloadEqslInfo"
-                      : site == 4 ? "lastDownloadDxqso"
-                                  : "lastDownloadEQSL";
-    setSetting(key, utcNow("%Y-%m-%d %H:%M UTC"));
+    const settings::Text &kept = site == 0   ? settings::lastDownloadLoTW
+                               : site == 1 ? settings::lastDownloadQRZ
+                               : site == 3 ? settings::lastDownloadEqslInfo
+                               : site == 4 ? settings::lastDownloadDxqso
+                                           : settings::lastDownloadEQSL;
+    kept.set(utcNow("%Y-%m-%d %H:%M UTC"));
     if (qsl.w && qsl.w.window.visible) syncRefresh();
 }
 

@@ -1,6 +1,7 @@
 #include "adif_integrations.h"
 
 #include "adif_json.h"
+#include "adif_settings.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -388,10 +389,10 @@ Config migrate(const Catalog &catalog, const std::function<std::string(const std
     auto add = [&](const Integration *in, const std::string &label) {
         if (!in || c.find(in->id, label) || (!label.empty() && !validLabel(label)) || !saved(*in, label)) return;
         Account a{in->id, label, true};
-        a.enabled = setting("accountOn" + std::to_string(in->legacySource) + (label.empty() ? "" : ":" + label)) != "0";
+        a.enabled = setting(settings::accountOn.key(std::to_string(in->legacySource) + (label.empty() ? "" : ":" + label))) != "0";
         c.accounts.push_back(a);
     };
-    std::string order = setting("accounts");
+    std::string order = setting(settings::accounts.key());
     for (size_t i = 0; i < order.size();) {
         size_t end = order.find(',', i);
         if (end == std::string::npos) end = order.size();
@@ -409,7 +410,7 @@ Config migrate(const Catalog &catalog, const std::function<std::string(const std
     std::sort(numbered.begin(), numbered.end(), [](const Integration *a, const Integration *b) { return a->legacySource < b->legacySource; });
     for (const Integration *in : numbered) add(in, "");
     // The callbook Look up started with goes ahead of the others.
-    std::string def = setting("lookupDefault");
+    std::string def = setting(settings::lookupDefault.key());
     if (!def.empty() && def.find_first_not_of("0123456789") == std::string::npos)
         if (const Integration *in = catalog.findLegacy(std::atoi(def.c_str())); in && in->has(kCallbookLookup)) {
             auto isCallbook = [&](const Account &a) {
@@ -423,7 +424,9 @@ Config migrate(const Catalog &catalog, const std::function<std::string(const std
     return c;
 }
 
-bool isLegacyKey(std::string_view key) { return key == "accounts" || key == "lookupDefault" || key.rfind("accountOn", 0) == 0; }
+bool isLegacyKey(std::string_view key) {
+    return settings::accounts.spec.owns(key) || settings::lookupDefault.spec.owns(key) || settings::accountOn.spec().owns(key);
+}
 
 const Account *lookupAccount(const Config &config, const Catalog &catalog, const Usable &usable) {
     for (const Account &a : config.accounts) {

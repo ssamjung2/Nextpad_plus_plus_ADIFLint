@@ -1,6 +1,7 @@
 #include "adif_sync.h"
 
 #include "adif_enrich.h"
+#include "adif_settings.h"
 #include "adif_spec.h"
 
 #include <algorithm>
@@ -206,8 +207,8 @@ Plan plan(const Schedule &s, const Limits &l, const DestinationState &d, double 
 
 std::vector<Pipeline> load(const Get &get) {
     std::vector<Pipeline> out;
-    for (const std::string &id : split(get("syncPipelines"), ',')) {
-        std::string k = "sync." + id + ".";
+    for (const std::string &id : split(get(settings::syncPipelines.key()), ',')) {
+        std::string k = settings::syncPipeline.key() + id + ".";
         Pipeline p;
         p.id = id;
         p.name = get(k + "name");
@@ -251,7 +252,7 @@ void save(const std::vector<Pipeline> &pipelines, const Set &set) {
     std::string ids;
     for (const Pipeline &p : pipelines) {
         ids += (ids.empty() ? "" : ",") + p.id;
-        std::string k = "sync." + p.id + ".";
+        std::string k = settings::syncPipeline.key() + p.id + ".";
         set(k + "name", p.name);
         set(k + "on", p.on ? "1" : "0");
         set(k + "sources", "");
@@ -274,7 +275,7 @@ void save(const std::vector<Pipeline> &pipelines, const Set &set) {
             set(dk + "hold", std::to_string(d.schedule.holdMinutes));
         }
     }
-    set("syncPipelines", ids);
+    set(settings::syncPipelines.key(), ids);
 }
 
 bool isFileSource(std::string_view source) { return source.rfind("file:", 0) == 0; }

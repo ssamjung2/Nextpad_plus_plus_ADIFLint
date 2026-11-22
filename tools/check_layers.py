@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Checks that the plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3), and that
-the log's text is written in one place only (section 10.5, "Write to the log").
+"""Checks that the plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3), that
+the log's text is written in one place only (section 10.5, "Write to the log"), and that every setting is read and written
+through its declaration in the settings registry (section 10.5, "Read or write a setting").
 
-    python3 -I tools/check_layers.py            # fails on an import that goes up a layer or across content, or a write
+    python3 -I tools/check_layers.py            # fails on an import that goes up a layer or across content, a write, or a key
     python3 -I tools/check_layers.py --list     # prints every such import, as exception lines
 
 The layers of src/plugin, lowest first: Foundation, Services, UI, Windowing, then the content (each folder of Panels/,
@@ -21,6 +22,16 @@ applyEdits calls it. The check fails, naming the file and line, on such a messag
 outside applyEdits, on a Nextpad++ message that changes a buffer's text (NPP_WRITES), and on a message sent past
 adifhost::app and sci (nppData._sendMessage outside Foundation/PluginHost.mm, or the SendMessage macro). It has no
 exceptions list.
+
+Settings: every key of ADIFLint.ini is declared once in the settings registry (src/core/adif_settings.h), and read and written
+only through its declaration. The check fails, naming the file and line, on a string literal anywhere in src/plugin or src/core
+(outside the registry) that is a declared key or a family's or record's prefix, when it has a capital letter (all but the eight
+one-word keys, such as colour, accounts and sync., which are ordinary words that name other things too: view identifiers, page
+keys, JSON members); on a call that passes any literal to the registry's by-name access (textNamed, setTextNamed), to the
+retired adifhost::setting, setSetting and removeSettings, or to a codec's getter named setting; on a key
+(or a family's prefix and suffix) declared twice; on a declaration nothing reads (only written, or not used at all) unless it
+is kept only for its stored value or dropped (State::stored, State::dropped); on all() not listing every declaration once, in
+the order declared; and on a page or panel no Settings page or panel id names. It has no exceptions list either.
 """
 import pathlib
 import re
@@ -160,6 +171,117 @@ def writes():
     return out
 
 
+REGISTRY_H = ROOT / 'src' / 'core' / 'adif_settings.h'
+REGISTRY_CPP = ROOT / 'src' / 'core' / 'adif_settings.cpp'
+PAGES = PLUGIN / 'Settings' / 'PageTable.mm'
+LAYOUT_H = ROOT / 'src' / 'core' / 'adif_layout.h'
+DECLARATION = re.compile(r'^inline constexpr (Flag|Number|Decimal|Text|Record|Retired|Family<\w+>) (\w+)\{', re.M)
+WRITES_ONLY = re.compile(r'\.\s*(set|setText|clear|setItems|setRounded)\s*\(')
+
+
+def literals(src):
+    """Each string literal outside comments (C and Objective-C): (its offset, its text)."""
+    out, i, n = [], 0, len(src)
+    while i < n:
+        two = src[i:i + 2]
+        if two == '//':
+            i = src.find('\n', i)
+            i = n if i < 0 else i
+        elif two == '/*':
+            end = src.find('*/', i + 2)
+            i = n if end < 0 else end + 2
+        elif src[i] == "'":
+            k = i + 1
+            while k < n and src[k] != "'" and src[k] != '\n':
+                k += 2 if src[k] == '\\' else 1
+            i = k + 1
+        elif src[i] == '"':
+            k, text = i + 1, []
+            while k < n and src[k] != '"' and src[k] != '\n':
+                text.append(src[k:k + 2] if src[k] == '\\' else src[k])
+                k += 2 if src[k] == '\\' else 1
+            out.append((i, ''.join(text)))
+            i = k + 1
+        else:
+            i += 1
+    return out
+
+
+def registry():
+    """The registry's declarations, in order: (name, kind, key, suffix, state, line); its page and panel constants."""
+    text = REGISTRY_H.read_text(encoding='utf-8')
+    decls = []
+    for m in DECLARATION.finditer(text):
+        end = text.find('};', m.end())
+        body = text[m.end():end]
+        strings = [s for _, s in literals(body)]
+        kind = 'Family' if m.group(1).startswith('Family') else m.group(1)
+        key = strings[0] if strings else ''
+        suffix = strings[-2] if kind == 'Family' and len(strings) >= 2 else ''
+        state = re.search(r'State::(\w+)', body)
+        decls.append((m.group(2), kind, key, suffix, state.group(1) if state else 'live', text.count('\n', 0, m.start()) + 1))
+    names = lambda ns: dict(re.findall(r'\*?(\w+) = "([^"]*)"', re.search(r'namespace ' + ns + r' \{(.*?)\}  // namespace', text, re.S).group(1)))
+    return decls, names('page'), names('panel')
+
+
+def settings_check():
+    """Every key read or written outside its declaration, declared twice or read by nothing, as 'file:line: what' lines."""
+    out = []
+    decls, pages, panels = registry()
+    rel_h = REGISTRY_H.relative_to(ROOT).as_posix()
+    # Declared once: a key, or a family's prefix with its suffix.
+    seen = {}
+    for name, kind, key, suffix, state, line in decls:
+        if (key, suffix) in seen:
+            out.append(f'{rel_h}:{line}: {key}{"…" + suffix if suffix else ""} is declared twice (first as {seen[(key, suffix)]})')
+        seen.setdefault((key, suffix), name)
+    keys = {key for _, kind, key, _, _, _ in decls if any(c.isupper() for c in key)}  # one-word keys are ordinary words too
+    # all(): every declaration once, in order.
+    cpp = REGISTRY_CPP.read_text(encoding='utf-8')
+    listing = cpp[cpp.find('const std::vector<const Spec *> &all()'):cpp.find('const std::vector<const Spec *> &writtenFirst()')]
+    listed = re.findall(r'&(\w+)\.(?:of\.)?spec\b', listing)
+    if listed != [d[0] for d in decls]:
+        missing = [d[0] for d in decls if d[0] not in listed]
+        extra = [n for n in listed if n not in [d[0] for d in decls]]
+        out.append(f'{REGISTRY_CPP.relative_to(ROOT).as_posix()}: all() is to list every declaration once, in the order declared'
+                   + (f' (missing: {", ".join(missing)})' if missing else '') + (f' (not declared: {", ".join(extra)})' if extra else '')
+                   + ('' if missing or extra else ' (out of order)'))
+    # Pages and panels named.
+    page_keys = set(re.findall(r'^\s*\{@"([^"]+)", N\(', PAGES.read_text(encoding='utf-8'), re.M))
+    panel_ids = set(re.findall(r'inline constexpr const char \*\w+ = "([^"]+)"', LAYOUT_H.read_text(encoding='utf-8')))
+    for p in pages.values():
+        if p and p not in page_keys:
+            out.append(f'{rel_h}: page "{p}" is no Settings page (Settings/PageTable.mm)')
+    for p in panels.values():
+        if p and not p[0].isupper() and p not in panel_ids:  # a window's name, or the menu, is capitalised
+            out.append(f'{rel_h}: panel "{p}" is no panel id (adif_layout.h)')
+    # Reads and writes outside the registry.
+    files = sorted(list(PLUGIN.rglob('*.h')) + list(PLUGIN.rglob('*.mm')) + list((ROOT / 'src' / 'core').glob('*.h')) +
+                   list((ROOT / 'src' / 'core').glob('*.cpp')))
+    reads = {name: 0 for name, *_ in decls}
+    use = re.compile(r'\bsettings::(\w+)\b')
+    by_name = re.compile(r'\b(textNamed|setTextNamed|setting|setSetting|removeSettings)\s*\(\s*@?"')
+    for p in files:
+        if p in (REGISTRY_H, REGISTRY_CPP):
+            continue
+        rel = p.relative_to(ROOT).as_posix()
+        src = p.read_text(encoding='utf-8')
+        line = lambda offset: src.count('\n', 0, offset) + 1
+        for offset, s in literals(src):
+            if s in keys:
+                out.append(f'{rel}:{line(offset)}: "{s}" is a settings key: read and write it through its declaration (adif_settings.h)')
+        code = code_only(src)
+        for m in by_name.finditer(code):
+            out.append(f'{rel}:{line(m.start())}: {m.group(1)} with a key string: read and write it through its declaration (adif_settings.h)')
+        for m in use.finditer(code):
+            if m.group(1) in reads and not WRITES_ONLY.match(code, m.end()):
+                reads[m.group(1)] += 1
+    for name, kind, key, suffix, state, line in decls:
+        if not reads[name] and state not in ('stored', 'dropped'):
+            out.append(f'{rel_h}:{line}: {name} ({key}) is declared but nothing reads it: read it, remove it, or mark it State::stored')
+    return out
+
+
 def main():
     found = violations()
     if '--list' in sys.argv:
@@ -168,6 +290,9 @@ def main():
     wrong = writes()
     for w in wrong:
         print(f'write check: {w}')
+    keys = settings_check()
+    for k in keys:
+        print(f'settings check: {k}')
     allowed = set()
     if EXCEPTIONS.exists():
         for line in EXCEPTIONS.read_text(encoding='utf-8').splitlines():
@@ -179,10 +304,11 @@ def main():
         print(f'layer check: {v} goes up a layer or across content (section 10.3)')
     for v in gone:
         print(f'layer check: {v} is listed in tools/layer_exceptions.txt but no longer exists: remove the line')
-    if new or gone or wrong:
+    if new or gone or wrong or keys:
         sys.exit(1)
     print(f'layer check: no new import against the layers ({len(allowed)} listed exceptions to remove)')
     print('write check: a document\'s text is written only by editor::applyEdits (Editor/Lint.mm), after its version check')
+    print(f'settings check: {len(registry()[0])} declarations, each key read and written only through its declaration (adif_settings.h)')
 
 
 if __name__ == '__main__':

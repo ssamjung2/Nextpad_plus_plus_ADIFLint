@@ -96,10 +96,10 @@ void tintPopover(NSPopover *p, BOOL on) {
 
 }  // namespace
 
-BOOL ADIFNightMode(void) { return adifhost::setting("nightMode") == "1"; }
+BOOL ADIFNightMode(void) { return settings::nightMode.get(); }
 
 void ADIFSetNightMode(BOOL on) {
-    adifhost::setSetting("nightMode", on ? "1" : "0");
+    settings::nightMode.set(on);
     for (NSWindow *w in gWindows) tintWindow(w, on);
     for (NSPopover *p in gPopovers) tintPopover(p, on);
     watchWindows(on);

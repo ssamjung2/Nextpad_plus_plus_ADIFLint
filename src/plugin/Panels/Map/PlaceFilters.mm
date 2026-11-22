@@ -25,18 +25,12 @@ namespace map {
 
 const char *const kContinents[7] = {"AF", "AN", "AS", "EU", "NA", "OC", "SA"};
 
-void saveSetting(const char *key, const std::vector<std::string> &items, char sep) {
-    std::string v;
-    for (const std::string &i : items) v += (v.empty() ? "" : std::string(1, sep)) + i;
-    setSetting(key, v);
-}
-
 // The places the Filters keep, as saved: continents, DXCC (names or numbers), zones, states,
 // counties, regions and POTA locations.
 adif::MapFilter savedPlaceFilter() {
     adif::MapFilter f;
-    for (const std::string &c : splitSetting("mapFilterContinents", ',')) f.continents.insert(c);
-    for (const std::string &d : splitSetting("mapFilterDxcc", ';')) {
+    for (const std::string &c : settings::mapFilterContinents.items()) f.continents.insert(c);
+    for (const std::string &d : settings::mapFilterDxcc.items()) {
         if (std::all_of(d.begin(), d.end(), [](char c) { return c >= '0' && c <= '9'; })) {
             f.dxcc.insert(std::atoi(d.c_str()));
             continue;
@@ -45,19 +39,19 @@ adif::MapFilter savedPlaceFilter() {
             if (strcasecmp(c.name.c_str(), d.c_str()) == 0) f.dxcc.insert(c.dxcc);
         if (f.dxcc.empty()) f.dxcc.insert(-1);  // a name the country data doesn't know matches nothing
     }
-    for (const std::string &z : splitSetting("mapFilterCq", ',')) f.cq.insert(std::atoi(z.c_str()));
-    for (const std::string &z : splitSetting("mapFilterItu", ',')) f.itu.insert(std::atoi(z.c_str()));
-    for (const std::string &st : splitSetting("mapFilterStates", ',')) f.states.insert(st);
-    for (const std::string &c : splitSetting("mapFilterCounties", ';')) {
+    for (const std::string &z : settings::mapFilterCq.items()) f.cq.insert(std::atoi(z.c_str()));
+    for (const std::string &z : settings::mapFilterItu.items()) f.itu.insert(std::atoi(z.c_str()));
+    for (const std::string &st : settings::mapFilterStates.items()) f.states.insert(st);
+    for (const std::string &c : settings::mapFilterCounties.items()) {
         const adif::AreaIndex &counties = adif::areaIndex(adif::Overlay::UsCounties);
         size_t i = counties.byCounty(c);
         f.counties.insert(i == adif::AreaIndex::npos ? c : counties.area(i).name);
     }
-    for (const std::string &r : splitSetting("mapFilterRegions", ',')) f.regions.insert(r);
-    for (const std::string &l : splitSetting("mapFilterPota", ',')) f.potaLocations.insert(l);
-    double km = std::atof(setting("mapFilterWithinKm").c_str()), lat, lon;  // only with a home to measure from
+    for (const std::string &r : settings::mapFilterRegions.items()) f.regions.insert(r);
+    for (const std::string &l : settings::mapFilterPota.items()) f.potaLocations.insert(l);
+    double km = settings::mapFilterWithinKm.get(), lat, lon;  // only with a home to measure from
     if (km > 0 && !mw.home.empty() && adif::gridToLatLon(mw.home, &lat, &lon)) f.withinKm = km, f.homeLat = lat, f.homeLon = lon;
-    f.records = number("mapFilterRecords", 0, 3);
+    f.records = settings::mapFilterRecords.get();
     return f;
 }
 
@@ -71,7 +65,7 @@ const char *const kRecordKinds[4] = {N_("All records"), N_("Without a grid squar
 
 // "Within 1,500 km" (or miles, as the list measures).
 std::string withinText(double km) {
-    bool miles = setting("mapListUnits") == "mi";
+    bool miles = settings::mapListUnits.get() == "mi";
     return ADIFStd(TF(miles ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(std::lround(miles ? km / 1.609344 : km))}));
 }
 
@@ -81,7 +75,7 @@ const char *const kContinentNames[7] = {N_("Africa"), N_("Antarctica"), N_("Asia
 void fillContinentPopup() {
     NSPopUpButton *p = mw.continentPopup;
     if (!p) return;
-    std::vector<std::string> chosen = splitSetting("mapFilterContinents", ',');
+    std::vector<std::string> chosen = settings::mapFilterContinents.items();
     [p removeAllItems];
     [p addItemWithTitle:T(@"All continents")];
     for (int i = 0; i < 7; ++i) {
@@ -132,35 +126,34 @@ void fillFilterChips() {
         return out;
     };
     struct Place {
-        const char *setting;
-        char sep;
+        const settings::Text *setting;
         const char *label;  // "" for none
     };
-    static const Place kPlaces[] = {{"mapFilterDxcc", ';', N_("DXCC")},  {"mapFilterCq", ',', N_("CQ")},       {"mapFilterItu", ',', N_("ITU")},
-                                    {"mapFilterStates", ',', ""},       {"mapFilterCounties", ';', ""},       {"mapFilterRegions", ',', ""},
-                                    {"mapFilterPota", ',', N_("POTA")}};
+    static const Place kPlaces[] = {{&settings::mapFilterDxcc, N_("DXCC")},  {&settings::mapFilterCq, N_("CQ")},  {&settings::mapFilterItu, N_("ITU")},
+                                    {&settings::mapFilterStates, ""},        {&settings::mapFilterCounties, ""}, {&settings::mapFilterRegions, ""},
+                                    {&settings::mapFilterPota, N_("POTA")}};
     for (const Place &pl : kPlaces) {
-        std::vector<std::string> items = splitSetting(pl.setting, pl.sep);
+        std::vector<std::string> items = pl.setting->items();
         if (items.empty()) continue;
-        if (std::string(pl.setting) == "mapFilterDxcc")
+        if (pl.setting == &settings::mapFilterDxcc)
             for (std::string &d : items)
                 if (std::all_of(d.begin(), d.end(), [](char c) { return c >= '0' && c <= '9'; })) d = entityName(std::atoi(d.c_str()), "");
-        std::string which = pl.setting;
+        const settings::Text *which = pl.setting;
         chip((*pl.label ? tr(pl.label) + " " : "") + list(items), ^{
-            setSetting(which.c_str(), "");
+            which->clear();
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
     }
-    if (double km = std::atof(setting("mapFilterWithinKm").c_str()); km > 0 && !mw.home.empty())
+    if (double km = settings::mapFilterWithinKm.get(); km > 0 && !mw.home.empty())
         chip(withinText(km), ^{
-            setSetting("mapFilterWithinKm", "");
+            settings::mapFilterWithinKm.clear();
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
-    if (int kind = number("mapFilterRecords", 0, 3); kind > 0)
+    if (int kind = settings::mapFilterRecords.get(); kind > 0)
         chip(tr(kRecordKinds[kind]), ^{
-            setSetting("mapFilterRecords", "0");
+            settings::mapFilterRecords.set(0);
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
@@ -175,24 +168,25 @@ void fillFilterChips() {
             }
         if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size())
             chip(mw.quickRows.rows[(size_t)mw.spotLens].title, ^{ chooseQuickView(0); });
-        for (auto [key, label] : {std::pair{"mapSpotsStations", N_("Spotted: {calls}")}, std::pair{"mapSpotsSpotters", N_("Heard by: {calls}")}})
-            if (std::vector<std::string> calls = splitSetting(key, ','); !calls.empty()) {
-                std::string k = key;
+        for (auto [kept, label] :
+             {std::pair{&settings::mapSpotsStations, N_("Spotted: {calls}")}, std::pair{&settings::mapSpotsSpotters, N_("Heard by: {calls}")}})
+            if (std::vector<std::string> calls = kept->items(); !calls.empty()) {
+                const settings::Text *k = kept;
                 chip(trf(label, {{"calls", list(calls)}}), ^{
-                    setSetting(k.c_str(), "");
+                    k->clear();
                     if (mw.filterPopover) fillPlaceControls();
                     refreshSpots();
                 });
             }
-        if (flag("mapSpotsOnly", false))
-            chip(trf("Who hears {call}", {{"call", setting("mapSpotsOnlyCall").empty() ? setting("stationCall") : setting("mapSpotsOnlyCall")}}), ^{
-                saveFlag("mapSpotsOnly", false);
+        if (settings::mapSpotsOnly.get())
+            chip(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get() : settings::mapSpotsOnlyCall.get()}}), ^{
+                settings::mapSpotsOnly.set(false);
                 if (mw.filterPopover) fillPlaceControls();
                 refreshSpots();
             });
         if (dxOnlyEntity())  // short: the toolbar wraps less (Sources and Filters names the country)
             chip(tr("Only DX"), ^{
-                setSetting("mapSpotsDxOnly", "0");
+                settings::mapSpotsDxOnly.set(false);
                 fillSpotsPopover();
                 refreshSpots();
             });
@@ -212,19 +206,20 @@ void updateFilterButton() {
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
     } else {
         if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size()) active.push_back(mw.quickRows.rows[(size_t)mw.spotLens].title);
-        std::string program = setting("mapSpotsProgram");
+        std::string program = settings::mapSpotsProgram.get();
         if (!program.empty() && workflow() != 3) active.push_back(program == "-" ? tr("Plain DX only") : program);
-        if (!setting("mapSpotsHidden").empty() && mw.spotSourceBar.indexOfSelectedItem > 0) active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
+        if (!settings::mapSpotsHidden.get().empty() && mw.spotSourceBar.indexOfSelectedItem > 0) active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
         if (int home = dxOnlyEntity()) active.push_back(trf("Only DX: not {country}", {{"country", entityName(home, "")}}));
-        for (auto [key, label] : {std::pair{"mapSpotsStations", N_("Spotted: {calls}")}, std::pair{"mapSpotsSpotters", N_("Heard by: {calls}")}})
-            if (std::vector<std::string> calls = splitSetting(key, ','); !calls.empty()) {
+        for (auto [kept, label] :
+             {std::pair{&settings::mapSpotsStations, N_("Spotted: {calls}")}, std::pair{&settings::mapSpotsSpotters, N_("Heard by: {calls}")}})
+            if (std::vector<std::string> calls = kept->items(); !calls.empty()) {
                 std::string all;
                 for (const std::string &c : calls) all += (all.empty() ? "" : ", ") + c;
                 active.push_back(trf(label, {{"calls", all}}));
                 ++spotKinds;
             }
-        if (flag("mapSpotsOnly", false)) {
-            active.push_back(trf("Who hears {call}", {{"call", setting("mapSpotsOnlyCall").empty() ? setting("stationCall") : setting("mapSpotsOnlyCall")}}));
+        if (settings::mapSpotsOnly.get()) {
+            active.push_back(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get() : settings::mapSpotsOnlyCall.get()}}));
             ++spotKinds;
         }
         if (spotKinds) mw.moreFilters.title = [NSString stringWithFormat:T(@"More Filters (%zu)..."), n + spotKinds];  // its Spots too
@@ -254,8 +249,8 @@ void placeFiltersChanged() {
     std::vector<std::string> conts;
     for (int i = 0; i < 7; ++i)
         if (mw.continent[i].state == NSControlStateValueOn) conts.push_back(kContinents[i]);
-    saveSetting("mapFilterContinents", conts, ',');
-    saveSetting("mapFilterDxcc", tokens(mw.dxccTokens), ';');
+    settings::mapFilterContinents.setItems(conts);
+    settings::mapFilterDxcc.setItems(tokens(mw.dxccTokens));
     auto numbers = [](NSTextField *f, int max) {
         std::vector<std::string> out;
         for (NSString *part in [f.stringValue componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@", "]]) {
@@ -264,26 +259,26 @@ void placeFiltersChanged() {
         }
         return out;
     };
-    saveSetting("mapFilterCq", numbers(mw.cqField, 40), ',');
-    saveSetting("mapFilterItu", numbers(mw.ituField, 90), ',');
+    settings::mapFilterCq.setItems(numbers(mw.cqField, 40));
+    settings::mapFilterItu.setItems(numbers(mw.ituField, 90));
     std::vector<std::string> states;
     for (std::string st : tokens(mw.stateTokens)) {
         for (char &c : st) c = (char)toupper((unsigned char)c);
         states.push_back(st);
     }
-    saveSetting("mapFilterStates", states, ',');
-    saveSetting("mapFilterCounties", tokens(mw.countyTokens), ';');
+    settings::mapFilterStates.setItems(states);
+    settings::mapFilterCounties.setItems(tokens(mw.countyTokens));
     std::vector<std::string> pota;
     for (std::string l : tokens(mw.potaTokens)) {
         for (char &c : l) c = (char)toupper((unsigned char)c);
         pota.push_back(l);
     }
-    saveSetting("mapFilterPota", pota, ',');
-    saveFlag("mapFilterParks", mw.parksToo.state == NSControlStateValueOn);
+    settings::mapFilterPota.setItems(pota);
+    settings::mapFilterParks.set(mw.parksToo.state == NSControlStateValueOn);
     double within = mw.withinField.doubleValue;
-    if (setting("mapListUnits") == "mi") within *= 1.609344;
-    setSetting("mapFilterWithinKm", within > 0 ? std::to_string(std::lround(within)) : "");
-    setSetting("mapFilterRecords", std::to_string(std::max<NSInteger>(0, mw.recordsPopup.indexOfSelectedItem)));
+    if (settings::mapListUnits.get() == "mi") within *= 1.609344;
+    within > 0 ? settings::mapFilterWithinKm.setRounded(within) : settings::mapFilterWithinKm.clear();
+    settings::mapFilterRecords.set(std::max<NSInteger>(0, mw.recordsPopup.indexOfSelectedItem));
     refresh();
 }
 
@@ -295,29 +290,29 @@ void fillPlaceControls() {
         for (const std::string &i : items) [a addObject:ADIFString(i)];
         t.objectValue = a;
     };
-    set(mw.dxccTokens, splitSetting("mapFilterDxcc", ';'));
-    set(mw.stateTokens, splitSetting("mapFilterStates", ','));
-    set(mw.countyTokens, splitSetting("mapFilterCounties", ';'));
-    set(mw.potaTokens, splitSetting("mapFilterPota", ','));
-    set(mw.spottedTokens, splitSetting("mapSpotsStations", ','));
-    set(mw.heardByTokens, splitSetting("mapSpotsSpotters", ','));
-    mw.spotsOnly.state = flag("mapSpotsOnly", false) ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.spotsOnlyCall.stringValue = ADIFString(setting("mapSpotsOnlyCall"));
+    set(mw.dxccTokens, settings::mapFilterDxcc.items());
+    set(mw.stateTokens, settings::mapFilterStates.items());
+    set(mw.countyTokens, settings::mapFilterCounties.items());
+    set(mw.potaTokens, settings::mapFilterPota.items());
+    set(mw.spottedTokens, settings::mapSpotsStations.items());
+    set(mw.heardByTokens, settings::mapSpotsSpotters.items());
+    mw.spotsOnly.state = settings::mapSpotsOnly.get() ? NSControlStateValueOn : NSControlStateValueOff;
+    mw.spotsOnlyCall.stringValue = ADIFString(settings::mapSpotsOnlyCall.get());
     auto join = [](const std::vector<std::string> &v) {
         std::string out;
         for (const std::string &s : v) out += (out.empty() ? "" : ", ") + s;
         return ADIFString(out);
     };
-    mw.cqField.stringValue = join(splitSetting("mapFilterCq", ','));
-    mw.ituField.stringValue = join(splitSetting("mapFilterItu", ','));
-    mw.parksToo.state = flag("mapFilterParks", false) ? NSControlStateValueOn : NSControlStateValueOff;
-    bool miles = setting("mapListUnits") == "mi";
-    double km = std::atof(setting("mapFilterWithinKm").c_str());
+    mw.cqField.stringValue = join(settings::mapFilterCq.items());
+    mw.ituField.stringValue = join(settings::mapFilterItu.items());
+    mw.parksToo.state = settings::mapFilterParks.get() ? NSControlStateValueOn : NSControlStateValueOff;
+    bool miles = settings::mapListUnits.get() == "mi";
+    double km = settings::mapFilterWithinKm.get();
     mw.withinField.stringValue = km > 0 ? [NSString stringWithFormat:@"%ld", std::lround(miles ? km / 1.609344 : km)] : @"";
     mw.withinField.enabled = !mw.home.empty();
     mw.withinField.placeholderString = mw.home.empty() ? T(@"your grid first (Settings)") : T(@"anywhere");
     mw.withinUnits.stringValue = miles ? T(@"mi of your station") : T(@"km of your station");
-    [mw.recordsPopup selectItemAtIndex:number("mapFilterRecords", 0, 3)];
+    [mw.recordsPopup selectItemAtIndex:settings::mapFilterRecords.get()];
     // Regions: a menu of checkable items, by kind.
     NSMenu *menu = mw.regions.menu;
     [menu removeAllItems];
@@ -338,11 +333,11 @@ void fillPlaceControls() {
         item.indentationLevel = 1;
         std::string id = r.id;
         ADIFBlockMenuItem(item, ^{
-            std::vector<std::string> ids = splitSetting("mapFilterRegions", ',');
+            std::vector<std::string> ids = settings::mapFilterRegions.items();
             auto it = std::find(ids.begin(), ids.end(), id);
             if (it == ids.end()) ids.push_back(id);
             else ids.erase(it);
-            saveSetting("mapFilterRegions", ids, ',');
+            settings::mapFilterRegions.setItems(ids);
             fillPlaceControls();
             refresh();
         });
@@ -393,20 +388,20 @@ void showMoreFilters() {
             if (!sp.activator.empty()) [onAir addObject:ADIFString(sp.activator)];
             if (!sp.spotter.empty()) [listening addObject:ADIFString(adif::spotterCall(sp.spotter))];
         }
-        auto callsChanged = [](NSTokenField *t, const char *key) {
+        auto callsChanged = [](NSTokenField *t, const settings::Text &kept) {
             std::string v;
             for (const std::string &c : tokens(t)) v += (v.empty() ? "" : ",") + ADIFStd([ADIFString(c) uppercaseString]);
-            setSetting(key, v);
+            kept.set(v);
             refreshSpots();
             updateFilterButton();
         };
         mw.spottedTokens = tokenField(@"map.filter.spotted", N(@"calls, e.g. 1A0KM, K9ABC"), onAir.array, @", ");
         mw.spottedTokens.toolTip = T(@"Only the spots of these stations: the stations on the air (a portable call is the same station)");
-        ADIFOnAction(mw.spottedTokens, ^{ callsChanged(mw.spottedTokens, "mapSpotsStations"); });
+        ADIFOnAction(mw.spottedTokens, ^{ callsChanged(mw.spottedTokens, settings::mapSpotsStations); });
         mw.heardByTokens = tokenField(@"map.filter.heardBy", N(@"spotters' calls, e.g. W3LPL, KM4IYW"), listening.array, @", ");
         mw.heardByTokens.toolTip = T(@"Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a "
                                      @"PSKReporter receiver). With Stations spotted too: those stations, as these heard them");
-        ADIFOnAction(mw.heardByTokens, ^{ callsChanged(mw.heardByTokens, "mapSpotsSpotters"); });
+        ADIFOnAction(mw.heardByTokens, ^{ callsChanged(mw.heardByTokens, settings::mapSpotsSpotters); });
         NSStackView *whoHears = [NSStackView stackViewWithViews:@[ mw.spotsOnly, mw.spotsOnlyCall ]];
         whoHears.spacing = 6;
         NSMutableArray *conts = [NSMutableArray array];
@@ -452,10 +447,10 @@ void showMoreFilters() {
         ADIFOnAction(mw.parksToo, ^{ placeFiltersChanged(); });
         NSButton *clear = [NSButton buttonWithTitle:T(@"Clear These Filters") target:nil action:nil];
         ADIFOnAction(clear, ^{
-            for (const char *key : {"mapFilterContinents", "mapFilterDxcc", "mapFilterCq", "mapFilterItu", "mapFilterStates", "mapFilterCounties",
-                                    "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords", "mapSpotsStations", "mapSpotsSpotters"})
-                setSetting(key, "");
-            saveFlag("mapSpotsOnly", false);
+            settings::clear({&settings::mapFilterContinents, &settings::mapFilterDxcc, &settings::mapFilterCq, &settings::mapFilterItu,
+                             &settings::mapFilterStates, &settings::mapFilterCounties, &settings::mapFilterRegions, &settings::mapFilterPota,
+                             &settings::mapFilterWithinKm, &settings::mapFilterRecords, &settings::mapSpotsStations, &settings::mapSpotsSpotters});
+            settings::mapSpotsOnly.set(false);
             fillPlaceControls();
             refresh();
             refreshSpots();
@@ -534,8 +529,8 @@ NSDateFormatter *dayStamp() {
 
 void dateRangeChanged() {
     if ([mw.dateTo.dateValue compare:mw.dateFrom.dateValue] == NSOrderedAscending) mw.dateTo.dateValue = mw.dateFrom.dateValue;
-    setSetting("mapDateFrom", ADIFStd([dayStamp() stringFromDate:mw.dateFrom.dateValue]));
-    setSetting("mapDateTo", ADIFStd([dayStamp() stringFromDate:mw.dateTo.dateValue]));
+    settings::mapDateFrom.set(ADIFStd([dayStamp() stringFromDate:mw.dateFrom.dateValue]));
+    settings::mapDateTo.set(ADIFStd([dayStamp() stringFromDate:mw.dateTo.dateValue]));
     if (mw.dates.indexOfSelectedItem != 4) [mw.dates selectItemAtIndex:4];
     refresh();
 }
@@ -569,12 +564,12 @@ void showDateRange() {
         mw.datesPopover = ui::popover(NSPopoverBehaviorTransient, stack);
     }
     // As last chosen; the first time, this year so far.
-    NSDate *from = [dayStamp() dateFromString:ADIFString(setting("mapDateFrom"))], *to = [dayStamp() dateFromString:ADIFString(setting("mapDateTo"))];
+    NSDate *from = [dayStamp() dateFromString:ADIFString(settings::mapDateFrom.get())], *to = [dayStamp() dateFromString:ADIFString(settings::mapDateTo.get())];
     mw.dateFrom.dateValue = from ?: [dayStamp() dateFromString:ADIFString(utcNow("%Y") + "0101")];
     mw.dateTo.dateValue = to ?: [dayStamp() dateFromString:ADIFString(utcNow("%Y%m%d"))];
     if (!from || !to) {
-        setSetting("mapDateFrom", ADIFStd([dayStamp() stringFromDate:mw.dateFrom.dateValue]));
-        setSetting("mapDateTo", ADIFStd([dayStamp() stringFromDate:mw.dateTo.dateValue]));
+        settings::mapDateFrom.set(ADIFStd([dayStamp() stringFromDate:mw.dateFrom.dateValue]));
+        settings::mapDateTo.set(ADIFStd([dayStamp() stringFromDate:mw.dateTo.dateValue]));
     }
     [mw.datesPopover showRelativeToRect:mw.dates.bounds ofView:mw.dates preferredEdge:NSRectEdgeMaxY];
 }

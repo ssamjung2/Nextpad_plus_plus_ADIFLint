@@ -110,10 +110,10 @@ void cmdActivationTracker() {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker" size:NSMakeSize(940, 480) headline:YES];
         tracker.w = w;
         tracker.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
-        std::string saved = setting("trackerProgram");
+        std::string saved = settings::trackerProgram.get();
         [tracker.program selectItemAtIndex:saved == "WWFF" ? 1 : saved == "SOTA" ? 2 : 0];
         ADIFOnAction(tracker.program, ^{
-            setSetting("trackerProgram", adif::programName(trackerProgram()));
+            settings::trackerProgram.set(adif::programName(trackerProgram()));
             trackerRefresh();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), tracker.program ]];

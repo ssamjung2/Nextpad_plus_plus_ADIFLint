@@ -183,9 +183,7 @@ void fields() {
             CHECK([labelWithLines(qw.contentView, 3) containsString:@"STATION_CALLSIGN KW9D"] &&
                       [labelWithLines(qw.contentView, 3) containsString:@"MY_SIG_INFO US-7929"],
                   "hidden station fields are listed: %s", labelWithLines(qw.contentView, 3).UTF8String);
-            NSString *ini2 = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                       encoding:NSUTF8StringEncoding
-                                                          error:nil];
+            NSString *ini2 = @(::ini().c_str());
             CHECK([ini2 containsString:@"SIG_INFO"] && [ini2 containsString:@"qsoFields=CALL,"] && ![ini2 containsString:@"RST_RCVD"],
                   "the list is saved: %s", ini2.UTF8String);
             snapshot(qw, "new-qso-custom");
@@ -206,9 +204,7 @@ void fields() {
             names = qsoRowNames(qw);
             CHECK(contains(names, "MY_SIG_INFO") && contains(names, "SIG_INFO") && contains(names, "RST_RCVD"),
                   "automatic again: the last record's fields");
-            ini2 = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                             encoding:NSUTF8StringEncoding
-                                                error:nil];
+            ini2 = @(::ini().c_str());
             CHECK([ini2 containsString:@"qsoFields=\n"], "automatic is saved as an empty list");
         }
         [qw orderOut:nil];

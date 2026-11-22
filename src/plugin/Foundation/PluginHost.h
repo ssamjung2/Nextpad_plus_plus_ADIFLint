@@ -1,7 +1,7 @@
-// What the plugin's files reach through Foundation: the host, the active document and its version, and the saved settings
-// (PluginHost.mm), and the calls the shell defines (ADIFLint.mm) that reach the editor, Settings and the panels: the document's
-// lint result, the one way to write to the log (apply: edits as one undo step, refused when the log is no longer the version
-// they were worked out from), the windows.
+// What the plugin's files reach through Foundation: the host, the active document and its version, and ADIFLint.ini read and
+// written through the settings registry (PluginHost.mm), and the calls the shell defines (ADIFLint.mm) that reach the editor,
+// Settings and the panels: the document's lint result, the one way to write to the log (apply: edits as one undo step, refused
+// when the log is no longer the version they were worked out from), the windows.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -10,6 +10,7 @@
 #include "adif_edit.h"
 #include "adif_lint.h"
 #include "adif_scripts.h"
+#include "adif_settings.h"
 #include "adif_tools.h"
 #include "adif_tqsl.h"
 
@@ -20,6 +21,9 @@
 #include <vector>
 
 @class NSWindow;
+
+/// The settings registry, as the plugin's files name it: settings::stationCall.get().
+namespace settings = adif::settings;
 
 extern NppData nppData;  // the host's handles, from setInfo (the shell)
 
@@ -119,30 +123,15 @@ void goTo(NppHandle h, size_t pos, bool focus);  // caret to pos, scrolled into 
 // The plugin config folder (where ADIFLint.ini is); "" when the host has none.
 std::string configDir();
 
-// The plugin's own settings, each under its key in ADIFLint.ini (firstRun isn't kept): their owners read and set them here,
-// and save the file when one changes.
-struct Options {
-    bool autoValidate = true;
-    bool colour = true;
-    bool autocomplete = true;
-    bool countCharacters = false;
-    bool checkAdx = true;  // ADX (XML) files are checked against the ADX schemas (Settings, Editor)
-    bool checkLogOnOpen = false;  // an ADI file's Check Log opens when the file does (Settings, Editor)
-    bool panelWanted = false;
-    bool firstRun = false;  // no ADIFLint.ini yet: show the welcome
-    std::vector<std::string> qsoFieldList;  // New QSO fields; empty: the log's own fields
-    bool qsoCarryHidden = true;             // copy station fields that are not listed
-};
-Options &options();
+/// Whether ADIFLint.ini wasn't there when it was last read (the welcome shows then), until the welcome has shown.
+bool firstRun();
+void welcomed();
 bool fileVersion();  // check each log against the ADIF version it declares (Settings, Check Log)
-void loadSettings();  // ADIFLint.ini read (the shell: at setInfo, and again at NPPN_READY)
-void saveSettings();  // ADIFLint.ini written: the plugin's own settings, then the others
-
-// Settings kept in ADIFLint.ini next to the plugin's own.
-std::string setting(const std::string &key);
-void setSetting(const std::string &key, const std::string &value);
-// Removes the settings whose keys match (moved elsewhere: the accounts, to ADIFLint-integrations.json).
-void removeSettings(const std::function<bool(std::string_view key)> &matching);
+/// ADIFLint.ini read into the settings registry (adif_settings.h): the shell's, at setInfo, and again at NPPN_READY.
+void loadSettings();
+/// ADIFLint.ini written from the registry; a declaration's set saves it already, so only a writer that keeps the file as it always
+/// did calls it (the editor's options).
+void saveSettings();
 
 void openSettings(long source);  // the Settings window, at a source's section (-1: top; -7: Map Display, the Map's look)
 // The Settings window at its Profiles: the profile named opened (none: the list), at its Station Facts.

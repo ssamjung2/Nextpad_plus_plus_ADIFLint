@@ -112,9 +112,9 @@ static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMen
                      std::optional<adif::styles::OperatingStyle> style = std::nullopt) {
     if (!gAidsPanel.view) return;
     ADIFAidsView *v = gAidsPanel.view;
-    v.textSize = aidsChoice("aidsTextSize", kAidsSizes, 0);
-    v.layoutStyle = aidsChoice("aidsLayout", kAidsLayouts, 0);
-    v.fontFamily = aidsChoice("aidsFont", kAidsFonts, 0);
+    v.textSize = aidsChoice(settings::aidsTextSize.text(), kAidsSizes, 0);
+    v.layoutStyle = aidsChoice(settings::aidsLayout.text(), kAidsLayouts, 0);
+    v.fontFamily = aidsChoice(settings::aidsFont.text(), kAidsFonts, 0);
     v.tint = style ? aidsTint(*style) : nil;
     if (style) v.displayColours = aidsDisplayColours(*style);
     [v setTitle:title rows:rows menu:menu hidden:hidden];
@@ -150,7 +150,7 @@ sc::Values scriptValues() {
         if (gNewQso.qso) {
             NppHandle h = adifhost::scintilla();
             text = adifhost::text(h);
-            if (adifhost::options().qsoCarryHidden) carried = adif::hiddenStationFields(text, adifhost::lint(h).model, {});
+            if (settings::qsoCarryHidden.get()) carried = adif::hiddenStationFields(text, adifhost::lint(h).model, {});
         }
     } catch (...) {
     }
@@ -175,10 +175,10 @@ sc::Values scriptValues() {
     }
     std::string me = station("STATION_CALLSIGN");
     if (me.empty()) me = station("OPERATOR");
-    if (me.empty()) me = adifhost::setting("stationCall");
+    if (me.empty()) me = settings::stationCall.get();
     v["MYCALL"] = upper(me);
     std::string grid = station("MY_GRIDSQUARE");
-    if (grid.empty()) grid = adifhost::setting("stationGrid");
+    if (grid.empty()) grid = settings::stationGrid.get();
     v["MYGRID"] = grid, v["MYGRID4"] = grid.substr(0, std::min<size_t>(4, grid.size()));
     v["MYSTATE"] = station("MY_STATE"), v["MYRIG"] = station("MY_RIG"), v["MYANT"] = station("MY_ANTENNA"), v["MYPWR"] = station("TX_PWR");
     std::string park = station("MY_POTA_REF");
@@ -240,8 +240,8 @@ void updateAids(bool pause, bool logged) {
     if (!style) return showAids(nil, {}, nil, NO);
     NSString *styleName = T(ADIFString(adif::styles::title(*style)));
     if (gAids.hidden) return showAids(TF(@"Operating Aids ({style}): hidden", @{@"style" : styleName}), {}, aidsMenu(*style), YES, style);
-    aids::Level level = aids::parseLevel(adifhost::setting(aidsKey("Level", *style)));
-    aids::Timing timing = aids::parseTiming(adifhost::setting(aidsKey("Timing", *style)));
+    aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(*style)));
+    aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(*style)));
     std::vector<ADIFAidRow> rows;
     std::vector<std::string> scriptIds, scriptTexts;
     try {
@@ -251,7 +251,7 @@ void updateAids(bool pause, bool logged) {
         aidsEarlier(h, call);
         if (level != aids::Level::Off) {
             if (*style == adif::styles::OperatingStyle::Chasing) {  // the opportunities (adif_chase.h, ranked on the Map)
-                if (adifhost::setting("aidsOpportunities") != "0")
+                if (settings::aidsOpportunities.get())
                     for (const opportunities::ChaseLine &l : opportunities::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
                         ADIFAidRow r;
                         r.text = l.text, r.severity = l.severity, r.symbol = ADIFString(l.symbol), r.next = l.next;
@@ -465,7 +465,7 @@ void aidPressed(NSString *action, NSInteger row) {
         d.insert(p.id);
         std::string v;
         for (const std::string &t : d) v += (v.empty() ? "" : ",") + t;
-        adifhost::setSetting("aidsDismissed", v);
+        settings::aidsDismissed.set(v);
     } else if ([action isEqualToString:@"note"]) {
         // A few words in NOTES (or COMMENT), the caret after them: yours to finish, or to delete.
         std::string field = aidsNoteField();
@@ -497,21 +497,24 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
         ADIFBlockMenuItem(i, choose);
         return i;
     };
-    auto setting = [](std::string key, std::string value) {  // by value: the block keeps its own copies
+    // A choice kept under a declaration's key (or a style's own, in its family); by value: the block keeps its own copies.
+    auto keep = [](std::string key, std::string value) {
         return ^{
-            adifhost::setSetting(key, value);
+            settings::setTextNamed(key, value);
             aidsAfresh();
         };
     };
-    aids::Level level = aids::parseLevel(adifhost::setting(aidsKey("Level", style)));
+    aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
     NSMenu *at = submenu(menu, T(@"Suggestions at once"));
     static NSString *const kLevels[] = {N(@"Off##aids"), N(@"Minimal (one)"), N(@"Standard (two)"), N(@"More (three)")};
-    for (int i = 0; i < 4; ++i) choice(at, T(kLevels[i]), level == (aids::Level)i, setting(aidsKey("Level", style), std::string(aids::levelId((aids::Level)i))));
-    aids::Timing timing = aids::parseTiming(adifhost::setting(aidsKey("Timing", style)));
+    for (int i = 0; i < 4; ++i)
+        choice(at, T(kLevels[i]), level == (aids::Level)i, keep(settings::aidsLevel.key(aidsStyleKey(style)), std::string(aids::levelId((aids::Level)i))));
+    aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style)));
     NSMenu *when = submenu(menu, T(@"New suggestions"));
     static NSString *const kTimings[] = {N(@"At natural pauses (a new call, a QSO logged)"), N(@"After each QSO"), N(@"Only when I press Skip")};
     for (int i = 0; i < 3; ++i)
-        choice(when, T(kTimings[i]), timing == (aids::Timing)i, setting(aidsKey("Timing", style), std::string(aids::timingId((aids::Timing)i))));
+        choice(when, T(kTimings[i]), timing == (aids::Timing)i,
+               keep(settings::aidsTiming.key(aidsStyleKey(style)), std::string(aids::timingId((aids::Timing)i))));
     NSMenu *topics = submenu(menu, T(@"Topics"));
     std::set<std::string> off = aidsTopicsOff(style);
     for (int i = 0; i < aids::kCategoryCount; ++i) {
@@ -532,15 +535,15 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
             t.toolTip = T(@"Listening first, identifying, the DX Code of Conduct, contest and POTA practice: each says where it comes from");
     }
     if (style == adif::styles::OperatingStyle::Chasing) {
-        bool shown = adifhost::setting("aidsOpportunities") != "0";
-        choice(menu, T(@"Show the Opportunities"), shown, setting("aidsOpportunities", shown ? "0" : "1"));
+        bool shown = settings::aidsOpportunities.get();
+        choice(menu, T(@"Show the Opportunities"), shown, keep(settings::aidsOpportunities.key(), shown ? "0" : "1"));
     }
     [menu addItem:NSMenuItem.separatorItem];
 
     // Scripts: the ones for this style and mode, ticked when shown; the mode; Edit Scripts.
     NSMenu *scripts = submenu(menu, T(@"Scripts"));
     std::optional<sc::ModeGroup> group = aidsModeGroup();
-    std::string chosenMode = adifhost::setting("aidsScriptsMode");
+    std::string chosenMode = settings::aidsScriptsMode.get();
     if (group) {
         heading(scripts, TF(@"For {style}, {mode}", @{@"style" : T(ADIFString(adif::styles::title(style))), @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
         std::vector<sc::Script> all = aidscripts::all();
@@ -560,11 +563,12 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     NSMenu *mode = submenu(scripts, T(@"Mode"));
     std::optional<sc::ModeGroup> fromQso = sc::modeGroupOf(qsoValue("MODE"), qsoValue("SUBMODE"));
     choice(mode, fromQso ? TF(@"From New QSO's Mode ({mode})", @{@"mode" : T(ADIFString(sc::modeGroupTitle(*fromQso)))}) : T(@"From New QSO's Mode"),
-           !sc::parseModeGroup(chosenMode), setting("aidsScriptsMode", ""));
+           !sc::parseModeGroup(chosenMode), keep(settings::aidsScriptsMode.key(), ""));
     [mode addItem:NSMenuItem.separatorItem];
     for (int i = 0; i < sc::kModeGroupCount; ++i) {
         sc::ModeGroup m = (sc::ModeGroup)i;
-        choice(mode, T(ADIFString(sc::modeGroupTitle(m))), chosenMode == sc::modeGroupId(m), setting("aidsScriptsMode", std::string(sc::modeGroupId(m))));
+        choice(mode, T(ADIFString(sc::modeGroupTitle(m))), chosenMode == sc::modeGroupId(m),
+               keep(settings::aidsScriptsMode.key(), std::string(sc::modeGroupId(m))));
     }
     NSMenuItem *edit = [scripts addItemWithTitle:T(@"Edit Scripts...") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(edit, ^{ adifhost::openEditScripts(); });
@@ -577,35 +581,36 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     static NSString *const kHistory[] = {N(@"None##history"), N(@"The Last One"), N(@"The Last Three"), N(@"The Last Ten")};
     size_t history = aidsHistoryCount(style);
     for (size_t i = 0; i < kAidsHistory.size(); ++i)
-        choice(before, T(kHistory[i]), history == (size_t)std::atoi(kAidsHistory[i]), setting(aidsKey("History", style), kAidsHistory[i]));
+        choice(before, T(kHistory[i]), history == (size_t)std::atoi(kAidsHistory[i]),
+               keep(settings::aidsHistory.key(aidsStyleKey(style)), kAidsHistory[i]));
     [menu addItem:NSMenuItem.separatorItem];
 
     // How the aids look.
     NSMenu *size = submenu(menu, T(@"Text Size"));
     static NSString *const kSizes[] = {N(@"Small"), N(@"Medium##size"), N(@"Large")};
-    int sizeNow = aidsChoice("aidsTextSize", kAidsSizes, 0);
-    for (int i = 0; i < 3; ++i) choice(size, T(kSizes[i]), sizeNow == i, setting("aidsTextSize", kAidsSizes[(size_t)i]));
+    int sizeNow = aidsChoice(settings::aidsTextSize.text(), kAidsSizes, 0);
+    for (int i = 0; i < 3; ++i) choice(size, T(kSizes[i]), sizeNow == i, keep(settings::aidsTextSize.key(), kAidsSizes[(size_t)i]));
     NSMenu *look = submenu(menu, T(@"Prompt Style"));
     heading(look, T(@"Layout"));
     static NSString *const kLayouts[] = {N(@"List"), N(@"Cards"), N(@"Status Display")};
-    int layoutNow = aidsChoice("aidsLayout", kAidsLayouts, 0);
+    int layoutNow = aidsChoice(settings::aidsLayout.text(), kAidsLayouts, 0);
     static NSString *const kLayoutTips[] = {N(@"Each line with its symbol, the groups under their headings"),
                                             N(@"Each line on a card of its own, tinted in the colour, the groups under their headings"),
                                             N(@"A dark block lit in the colour, as the Clocks are, the same in light and dark")};
     for (int i = 0; i < 3; ++i) {
-        NSMenuItem *l = choice(look, T(kLayouts[i]), layoutNow == i, setting("aidsLayout", kAidsLayouts[(size_t)i]));
+        NSMenuItem *l = choice(look, T(kLayouts[i]), layoutNow == i, keep(settings::aidsLayout.key(), kAidsLayouts[(size_t)i]));
         l.indentationLevel = 1;
         l.toolTip = T(kLayoutTips[i]);
     }
     heading(look, T(@"Font"));
     static NSString *const kFonts[] = {N(@"System"), N(@"Rounded"), N(@"Monospaced"), N(@"Serif")};
-    int fontNow = aidsChoice("aidsFont", kAidsFonts, 0);
-    for (int i = 0; i < 4; ++i) choice(look, T(kFonts[i]), fontNow == i, setting("aidsFont", kAidsFonts[(size_t)i])).indentationLevel = 1;
+    int fontNow = aidsChoice(settings::aidsFont.text(), kAidsFonts, 0);
+    for (int i = 0; i < 4; ++i) choice(look, T(kFonts[i]), fontNow == i, keep(settings::aidsFont.key(), kAidsFonts[(size_t)i])).indentationLevel = 1;
     heading(look, T(@"Colour"));
     static NSString *const kColours[] = {N(@"Plain"), N(@"The Operating Style's"), N(@"Accent Colour"), N(@"Green"), N(@"Amber"), N(@"Blue")};
-    int colourNow = aidsChoice("aidsColour", kAidsColours, 0);
+    int colourNow = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     for (int i = 0; i < 6; ++i) {
-        NSMenuItem *c = choice(look, T(kColours[i]), colourNow == i, setting("aidsColour", kAidsColours[(size_t)i]));
+        NSMenuItem *c = choice(look, T(kColours[i]), colourNow == i, keep(settings::aidsColour.key(), kAidsColours[(size_t)i]));
         c.indentationLevel = 1;
         if (i == 1) c.toolTip = T(@"Social purple, Chasing orange, Contest red, Portable green, as in the Map's toolbar");
     }
@@ -629,7 +634,7 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
                                 keyEquivalent:@""];
     back.enabled = dismissed > 0;
     ADIFBlockMenuItem(back, ^{
-        adifhost::setSetting("aidsDismissed", "");
+        settings::aidsDismissed.clear();
         aidsAfresh();
     });
     return menu;

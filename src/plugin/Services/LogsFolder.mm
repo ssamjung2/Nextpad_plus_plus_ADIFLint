@@ -20,7 +20,7 @@ namespace logsfolder {
 
 Idx idx;
 
-std::string logsFolder() { return setting("logsFolder"); }
+std::string logsFolder() { return settings::logsFolder.get(); }
 
 const size_t kMaxLogBytes = 64u << 20;
 const size_t kMaxLogFiles = 5000;

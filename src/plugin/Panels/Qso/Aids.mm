@@ -40,17 +40,18 @@ static std::vector<std::string> aidsList(const std::string &v) {
 }
 
 std::optional<adif::styles::OperatingStyle> aidsStyle() {
-    return adif::styles::parse(adifhost::setting("mapOperatingStyle"));  // every style has its aids
+    return adif::styles::parse(settings::mapOperatingStyle.get());  // every style has its aids
 }
-// Each style's own choices: "aidsLevelSocial", "aidsTimingPortable", "aidsTopicsOffSocial", "aidsHistoryContest".
-std::string aidsKey(const char *what, adif::styles::OperatingStyle s) {
+// Each style's own choices are kept under its id capitalised: "aidsLevelSocial", "aidsTimingPortable", "aidsTopicsOffSocial",
+// "aidsHistoryContest" (the families aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory).
+std::string aidsStyleKey(adif::styles::OperatingStyle s) {
     std::string id(adif::styles::id(s));
     id[0] = (char)std::toupper((unsigned char)id[0]);
-    return std::string("aids") + what + id;
+    return id;
 }
 std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s) {
     std::set<std::string> off;
-    std::string v = adifhost::setting(aidsKey("TopicsOff", s));
+    std::string v = settings::aidsTopicsOff.text(aidsStyleKey(s));
     if (v.empty()) {  // as at first: age and career off
         for (int i = 0; i < aids::kCategoryCount; ++i)
             if (!aids::onAtFirst((aids::Category)i)) off.insert(std::string(aids::categoryId((aids::Category)i)));
@@ -62,17 +63,16 @@ std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s) {
 void saveTopicsOff(adif::styles::OperatingStyle s, const std::set<std::string> &off) {
     std::string v;
     for (const std::string &t : off) v += (v.empty() ? "" : ",") + t;
-    adifhost::setSetting(aidsKey("TopicsOff", s), v.empty() ? "-" : v);
+    settings::aidsTopicsOff.setText(aidsStyleKey(s), v.empty() ? "-" : v);
 }
 std::set<std::string> aidsDismissed() {
     std::set<std::string> out;
-    for (const std::string &t : aidsList(adifhost::setting("aidsDismissed"))) out.insert(t);
+    for (const std::string &t : aidsList(settings::aidsDismissed.get())) out.insert(t);
     return out;
 }
 
-// A choice kept as one of its ids: its index, or `otherwise` when unset or not one.
-int aidsChoice(const std::string &key, const std::vector<const char *> &ids, int otherwise) {
-    std::string v = adifhost::setting(key);
+// A choice kept as one of its ids (`v`, as stored): its index, or `otherwise` when unset or not one.
+int aidsChoice(const std::string &v, const std::vector<const char *> &ids, int otherwise) {
     for (size_t i = 0; i < ids.size(); ++i)
         if (v == ids[i]) return (int)i;
     return otherwise;
@@ -87,13 +87,13 @@ const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAids
 const std::vector<const char *> kAidsHistory = {"0", "1", "3", "10"};
 size_t aidsHistoryCount(adif::styles::OperatingStyle s) {
     int otherwise = s == adif::styles::OperatingStyle::Social || s == adif::styles::OperatingStyle::Chasing ? 2 : 1;
-    return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(aidsKey("History", s), kAidsHistory, otherwise)]);
+    return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(settings::aidsHistory.text(aidsStyleKey(s)), kAidsHistory, otherwise)]);
 }
 
 // The aids' tint: none (plain grey), the style's own colour, the system accent, or the Clocks' green, amber or blue (a status
 // display's lit colour, Theme.h).
 NSColor *aidsTint(adif::styles::OperatingStyle s) {
-    int colour = aidsChoice("aidsColour", kAidsColours, 0);
+    int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     switch (colour) {
         case 1: return theme::styleAccent((int)s);
         case 2: return NSColor.controlAccentColor;
@@ -105,7 +105,7 @@ NSColor *aidsTint(adif::styles::OperatingStyle s) {
 }
 // The Status Display's colours: the Clocks' green, amber or blue; plain, their white; else lit in the style's colour or the accent.
 theme::StatusDisplayColours aidsDisplayColours(adif::styles::OperatingStyle s) {
-    int colour = aidsChoice("aidsColour", kAidsColours, 0);
+    int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     if (colour == 1 || colour == 2) return theme::statusDisplayLitIn(aidsTint(s));
     return *theme::statusDisplayColours(colour >= 3 ? kAidsColours[(size_t)colour] : "white");
 }
@@ -165,7 +165,7 @@ std::string aidsNoteField() { return [gNewQso.qso hasField:"NOTES"] ? "NOTES" : 
 
 // The mode group the scripts are for: the menu's choice, else New QSO's MODE and SUBMODE.
 std::optional<sc::ModeGroup> aidsModeGroup() {
-    std::string chosen = adifhost::setting("aidsScriptsMode");
+    std::string chosen = settings::aidsScriptsMode.get();
     if (std::optional<sc::ModeGroup> g0 = sc::parseModeGroup(chosen)) return g0;
     return gNewQso.qso ? sc::modeGroupOf(qsoValue("MODE"), qsoValue("SUBMODE")) : std::nullopt;
 }

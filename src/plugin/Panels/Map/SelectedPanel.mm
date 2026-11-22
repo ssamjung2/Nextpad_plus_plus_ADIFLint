@@ -120,7 +120,7 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
 std::string homeDistance(double lat, double lon) {
     double hlat, hlon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &hlat, &hlon)) return "";
-    return adif::distanceText(adif::greatCircleKm(hlat, hlon, lat, lon), setting("mapListUnits") == "mi");
+    return adif::distanceText(adif::greatCircleKm(hlat, hlon, lat, lon), settings::mapListUnits.get() == "mi");
 }
 
 // When a beacon sends next on a band: "now", or the time ("12:03:20 UTC").
@@ -148,7 +148,7 @@ std::string operatorName(const std::string &call) {
     for (const adif::MapQso &q : mw.data.qsos)
         if (!q.name.empty() && adif::lookupCall(q.call) == key && (!latest || q.date8 + q.time > latest->date8 + latest->time)) latest = &q;
     if (latest) return latest->name;
-    std::string lookup = setting("qsoLookup");
+    std::string lookup = settings::qsoLookup.get();
     NSInteger source = lookup == "qrz" ? ADIFSourceQRZ : lookup == "hamqth" ? ADIFSourceHamQTH : -1;
     std::string service = source < 0 ? "" : ADIFSourceName((ADIFSource)source).UTF8String;
     if (auto it = mw.callbookNames.find(key); it != mw.callbookNames.end()) {
@@ -319,7 +319,7 @@ void showChosenFacts(const ADIFMapHit &h) {
                     std::string line = by.call;
                     if (by.epoch > 0) line += "  \u00B7  " + adif::spotAge(by.epoch, now);
                     if (by.hasSnr) line += "  \u00B7  " + std::string(by.snr > 0 ? "+" : "") + std::to_string(by.snr) + " dB";
-                    if (home) line += "  \u00B7  " + trf("{distance} from you", {{"distance", adif::distanceText(adif::greatCircleKm(hl, ho, by.lat, by.lon), setting("mapListUnits") == "mi")}});
+                    if (home) line += "  \u00B7  " + trf("{distance} from you", {{"distance", adif::distanceText(adif::greatCircleKm(hl, ho, by.lat, by.lon), settings::mapListUnits.get() == "mi")}});
                     details += line + "\n";
                 }
                 if (ms.heard.empty() && !sp.spotter.empty())  // where the spotter is isn't known: the spot's own

@@ -176,8 +176,7 @@ void spots() {
     snapshot(addSheet, "settings-spots-add");
     [(NSButton *)viewWithIdentifier(addContent, @"settings.spots.add.save") performClick:nil];
     pump(0.3);
-    NSString *iniNow = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                    error:nil];
+    NSString *iniNow = @(::ini().c_str());
     CHECK(!setw.attachedSheet && viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c1") &&
               ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.switch.c1")).state == NSControlStateValueOn &&
               [iniNow containsString:@"spotsCluster.c1.host=127.0.0.1"] && [iniNow containsString:@"spotsCluster.c1.login=k9tst"] &&
@@ -222,8 +221,7 @@ void spots() {
             if ([NSStringFromClass(v.class) isEqualToString:@"ADIFCardGrip"]) grip2 = v;
         if (grip2) [grip2 performSelector:@selector(moveToTop:) withObject:nil];
         pump(0.3);
-        NSString *ini2 = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
-                                                      error:nil];
+        NSString *ini2 = @(::ini().c_str());
         NSString *p1 = [viewWithIdentifier(setw.contentView, @"settings.spots.capability.cluster.spotting") valueForKey:@"title"],
                  *p2 = [viewWithIdentifier(setw.contentView, @"node.c2.spotting") valueForKey:@"title"];
         NSStackView *cards = (NSStackView *)viewWithIdentifier(setw.contentView, @"settings.spots.cards");
@@ -590,9 +588,7 @@ void spots() {
         snapshotView(viewWithIdentifier(mapDisplayWindow().contentView, @"settings.page.map-display"), "settings-map-display-spots");
     }
     {
-        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                  encoding:NSUTF8StringEncoding
-                                                     error:nil];
+        NSString *ini = @(::ini().c_str());
         CHECK([ini containsString:@"mapSpotLabelFreq=1"] && [ini containsString:@"mapSpotFade=0"] &&
                   [ini containsString:@"mapSpotterStyle=3"] && [ini containsString:@"mapSpotLineStyle=1"],
               "the spot style is kept");
@@ -624,9 +620,7 @@ void spots() {
     [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.save") performClick:nil];
     pump(0.3);
     {
-        NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                  encoding:NSUTF8StringEncoding
-                                                     error:nil];
+        NSString *ini = @(::ini().c_str());
         CHECK([ini containsString:@"spotsPskCall=K1ABC"] && count(requests(), "PSKREPORTER ") == 1,
               "PSKReporter's callsign kept (upper case); no new question within five minutes");
     }

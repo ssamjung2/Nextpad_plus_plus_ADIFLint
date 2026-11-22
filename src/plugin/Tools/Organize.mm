@@ -171,9 +171,9 @@ static void orgApply() {
         std::string sortSetting, fieldSetting;
         for (const adif::SortKey &k : keys) sortSetting += (sortSetting.empty() ? "" : ",") + k.field + (k.descending ? ":d" : ":a");
         for (const std::string &f : org.fields) fieldSetting += (fieldSetting.empty() ? "" : ",") + f;
-        setSetting("organizeSort", sortSetting);
-        if (fields) setSetting("organizeFields", fieldSetting);  // only an order you chose to apply
-        setSetting("organizeDo", std::string(sort ? "sort" : "") + (fields ? "fields" : ""));
+        settings::organizeSort.set(sortSetting);
+        if (fields) settings::organizeFields.set(fieldSetting);  // only an order you chose to apply
+        settings::organizeDo.set(std::string(sort ? "sort" : "") + (fields ? "fields" : ""));
         if (merged == text) {
             [org.w.pane setStatus:@"Already in this order: nothing changed." severity:-1];
             return;
@@ -251,15 +251,15 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
     std::vector<adif::SortKey> keys = seedKeys;
     if (!seeded) {
         keys.clear();
-        std::string saved = setting("organizeSort");
+        std::string saved = settings::organizeSort.get();
         for (const std::string &k : splitList(saved.empty() ? "QSO_DATE:a,TIME_ON:a" : saved)) {
             size_t colon = k.find(':');
             keys.push_back({k.substr(0, colon), colon != std::string::npos && k.substr(colon + 1) == "d"});
         }
-        std::string what = setting("organizeDo");
+        std::string what = settings::organizeDo.get();
         org.doSort.state = what.empty() || what.find("sort") != std::string::npos ? NSControlStateValueOn : NSControlStateValueOff;
         org.doFields.state = what.find("fields") != std::string::npos ? NSControlStateValueOn : NSControlStateValueOff;
-        org.fields = splitList(setting("organizeFields"));
+        org.fields = splitList(settings::organizeFields.get());
     } else {
         org.doSort.state = keys.empty() ? NSControlStateValueOff : NSControlStateValueOn;
         org.doFields.state = NSControlStateValueOn;

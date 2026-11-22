@@ -205,7 +205,7 @@ static void maybeOpenValueList(intptr_t gtPos) {
 }
 
 void onCharAdded(int ch) {
-    if (!adifhost::options().autocomplete || !isAdifBuffer(adifhost::buffer())) return;
+    if (!settings::autocomplete.get() || !isAdifBuffer(adifhost::buffer())) return;
     NppHandle h = adifhost::scintilla();
     intptr_t caret = adifhost::sci(h, SCI_GETCURRENTPOS);
     if (ch == '<') {

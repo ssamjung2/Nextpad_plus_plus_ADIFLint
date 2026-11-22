@@ -53,6 +53,7 @@ add_library(adif_core STATIC
     src/core/adif_apps.cpp
     ${CMAKE_BINARY_DIR}/generated/adif_integrations_catalog.cpp
     src/core/adif_layout.cpp
+    src/core/adif_settings.cpp
     src/core/adif_chase.cpp
     src/core/adif_outlines.cpp
     src/core/adif_spec_tables.cpp

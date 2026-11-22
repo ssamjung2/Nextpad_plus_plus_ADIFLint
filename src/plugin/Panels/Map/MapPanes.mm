@@ -74,11 +74,11 @@ void restorePane(int pane) {
     bool restored = mw.splitsRestored;
     mw.splitsRestored = false;
     if (pane == 1) {
-        CGFloat h = std::clamp((CGFloat)std::atof(setting("mapListHeight").c_str()), (CGFloat)0, (CGFloat)600);
+        CGFloat h = settings::mapListHeight.get();
         [mw.middleSplit setPosition:mw.middleSplit.bounds.size.height - (h >= 110 ? h : 230) - mw.middleSplit.dividerThickness ofDividerAtIndex:0];
     } else {
-        CGFloat side = std::clamp((CGFloat)std::atof(setting("mapSidebarWidth").c_str()), (CGFloat)0, (CGFloat)380);
-        CGFloat chosen = std::clamp((CGFloat)std::atof(setting("mapSelectedWidth").c_str()), (CGFloat)0, (CGFloat)480);
+        CGFloat side = settings::mapSidebarWidth.get();
+        CGFloat chosen = settings::mapSelectedWidth.get();
         CGFloat whole = mw.bodySplit.bounds.size.width, divider = mw.bodySplit.dividerThickness;
         for (int pass = 0; pass < 2; ++pass) {  // each divider set, then the right one again once the left one moved
             if (!mw.selectedPanel.hidden) [mw.bodySplit setPosition:whole - (chosen >= 240 ? chosen : 300) - divider ofDividerAtIndex:1];
@@ -144,26 +144,26 @@ void setSectionOpen(NSString *name, bool open) {
     if (!card) return;
     card.open = open;
     bool listOpen = closedAtFirst(name);
-    const char *key = listOpen ? "mapSectionsOpen" : "mapSectionsClosed";
+    const settings::Text &kept = listOpen ? settings::mapSectionsOpen : settings::mapSectionsClosed;
     std::set<std::string> listed;
-    for (const std::string &n : splitSetting(key, ',')) listed.insert(n);
+    for (const std::string &n : kept.items()) listed.insert(n);
     if (open == listOpen) listed.insert(ADIFStd(name));
     else listed.erase(ADIFStd(name));
     std::string v;
     for (const std::string &n : listed) v += (v.empty() ? "" : ",") + n;
-    setSetting(key, v);
+    kept.set(v);
 }
 
 // A sub-card of the Layers section open or closed (its header's chevron); remembered.
 void setLayerGroupOpen(NSString *name, bool open) {
     mw.layerGroupCards[name].open = open;
     std::set<std::string> closed;
-    for (const std::string &n : splitSetting("mapLayerGroupsClosed", ',')) closed.insert(n);
+    for (const std::string &n : settings::mapLayerGroupsClosed.items()) closed.insert(n);
     if (open) closed.erase(ADIFStd(name));
     else closed.insert(ADIFStd(name));
     std::string v;
     for (const std::string &n : closed) v += (v.empty() ? "" : ",") + n;
-    setSetting("mapLayerGroupsClosed", v);
+    settings::mapLayerGroupsClosed.set(v);
 }
 
 void switchWorkflow(int to);

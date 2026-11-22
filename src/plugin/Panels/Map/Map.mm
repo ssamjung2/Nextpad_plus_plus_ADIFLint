@@ -76,8 +76,8 @@ bool moreContrast() { return NSWorkspace.sharedWorkspace.accessibilityDisplaySho
 NSColor *faintInk() { return moreContrast() ? theme::faint() : theme::fainter(); }
 
 std::set<std::string> hiddenPrograms() {
-    std::string v = setting("mapHiddenPrograms");
-    if (v.empty() && setting("mapHiddenProgramsSet").empty()) return {"IOTA"};  // callbooks fill IOTA in for every island station
+    std::string v = settings::mapHiddenPrograms.get();
+    if (v.empty() && settings::mapHiddenProgramsSet.get().empty()) return {"IOTA"};  // callbooks fill IOTA in for every island station
     std::set<std::string> out;
     for (size_t b = 0; b < v.size();) {
         size_t e = v.find(',', b);
@@ -91,44 +91,44 @@ std::set<std::string> hiddenPrograms() {
 void saveHidden(const std::set<std::string> &hidden) {
     std::string v;
     for (const std::string &p : hidden) v += (v.empty() ? "" : ",") + p;
-    setSetting("mapHiddenPrograms", v);
-    setSetting("mapHiddenProgramsSet", "1");
+    settings::mapHiddenPrograms.set(v);
+    settings::mapHiddenProgramsSet.set("1");
 }
 
-// The layers' boxes: each layer's identifier, column title, settings keys and defaults. The keys
-// are the ones the earlier Show, Overlays and Labels rows saved, so choices carry over.
+// The layers' boxes: each layer's identifier, column title and settings (their defaults the boxes' at first). The keys are the
+// ones the earlier Show, Overlays and Labels rows saved, so choices carry over.
 const LayerUi kLayerUi[] = {
-    {kLayerSquares, @"grid", N(@"Grid squares"), "mapSquares", "mapGrid", "mapLabels", true, true, N(@"Each grid square worked, in the map's colours"),
+    {kLayerSquares, @"grid", N(@"Grid squares"), &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, N(@"Each grid square worked, in the map's colours"),
      N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
      N(@"Field names (FN, EM...), and square names (FN31) when zoomed in")},
-    {kLayerCountries, @"countries", N(@"Countries"), "mapDxcc", "mapCountries", "mapCountryLabels", true, false,
+    {kLayerCountries, @"countries", N(@"Countries"), &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
      N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
      @"a dot for one too small to shade"),
      N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen")},
-    {kLayerStates, @"states", N(@"US states"), "mapShowStates", "mapUsStates", "mapStateLabels", false, false,
+    {kLayerStates, @"states", N(@"US states"), &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels,
      N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
      N(@"Each state's postal code, where it fits")},
-    {kLayerCounties, @"counties", N(@"US counties"), "mapShowCounties", "mapCounties", "mapCountyLabels", false, false,
+    {kLayerCounties, @"counties", N(@"US counties"), &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
      N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
      N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits")},
-    {kLayerCq, @"cq", N(@"CQ zones"), "mapShowCq", "mapCqZones", "mapCqLabels", false, false,
+    {kLayerCq, @"cq", N(@"CQ zones"), &settings::mapShowCq, &settings::mapCqZones, &settings::mapCqLabels,
      N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
      N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers")},
-    {kLayerItu, @"itu", N(@"ITU zones"), "mapShowItu", "mapItuZones", "mapItuLabels", false, false,
+    {kLayerItu, @"itu", N(@"ITU zones"), &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels,
      N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
      N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers")},
-    {kLayerPota, @"pota", N(@"POTA"), "mapShowPota", "mapPota", "mapPotaLabels", true, false,
+    {kLayerPota, @"pota", N(@"POTA"), &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels,
      N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
      @"POTA's park list (Settings, POTA Parks), else at the QSO's grid"),
      N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
      N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
      @"names once zoomed in to fewer")},
-    {kLayerIota, @"iota", N(@"IOTA"), "mapShowIota", "mapIota", "mapIotaLabels", false, false,
+    {kLayerIota, @"iota", N(@"IOTA"), &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels,
      N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
      N(@"Each group's reference (EU-005), and its name where there is room")},
-    {kLayerCities, @"cities", N(@"Cities"), nullptr, "mapCities", "mapCityLabels", false, false, nil,
+    {kLayerCities, @"cities", N(@"Cities"), nullptr, &settings::mapCities, &settings::mapCityLabels, nil,
      N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other")},
-    {kLayerSpots, @"spots", N(@"Spots"), "mapShowSpots", "mapSpotLines", "mapSpotLabels", false, false,
+    {kLayerSpots, @"spots", N(@"Spots"), &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels,
      N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
      @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
      N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room")},
@@ -137,53 +137,53 @@ const LayerUi kLayerUi[] = {
 ADIFMapStyle savedStyle() {
     ADIFMapStyle s;
     static const double kSizes[] = {0.75, 1.0, 1.4, 1.9};
-    s.colorBy = number("mapColorBy", 0, 4);
-    s.palette = ADIFNightMode() ? 4 : number("mapPalette", 0, 4);  // Night Mode: the Night (red) palette
-    s.shape = number("mapMarkerShape", 0, 2);
-    s.fill = number("mapSquareFill", 0, 2);
-    s.marker = kSizes[number("mapMarkerSize", 1, 3)];
-    s.contact = number("mapContactMarker", 0, 2);
+    s.colorBy = settings::mapColorBy.get();
+    s.palette = ADIFNightMode() ? 4 : settings::mapPalette.get();  // Night Mode: the Night (red) palette
+    s.shape = settings::mapMarkerShape.get();
+    s.fill = settings::mapSquareFill.get();
+    s.marker = kSizes[settings::mapMarkerSize.get()];
+    s.contact = settings::mapContactMarker.get();
     for (const LayerUi &l : kLayerUi) {
         LayerState &st = s.layer[l.id];
-        // POTA's Show was the Parks box (mapParks).
-        bool showOn = l.id == kLayerPota ? flag("mapParks", l.showOn) : l.showOn;
-        st.show = l.showKey && flag(l.showKey, showOn);
-        st.overlay = flag(l.overlayKey, l.overlayOn);
-        st.labels = flag(l.labelsKey, true);
+        // POTA's Show was the Parks box (mapParks): its default when Show was never set.
+        bool showOn = l.id == kLayerPota ? settings::mapParks.get() : l.showSetting && l.showSetting->byDefault();
+        st.show = l.showSetting && l.showSetting->get(showOn);
+        st.overlay = l.overlaySetting->get();
+        st.labels = l.labelsSetting->get();
     }
-    s.legend = number("mapLegend", 1, 4);
-    s.legendWide = number("mapLegendLayout", 0, 1) == 1;
-    s.spotRate = flag("mapSpotRate", false);
-    s.textScale = number("mapTextSize", 0, 1) == 1 ? 1.25 : 1;
-    s.hatch = flag("mapHatch", false);
-    for (const std::string &id : splitSetting("mapLegendHidden", ',')) s.legendHidden.insert(id);
-    s.rings = flag("mapRings", false);
-    s.paths = flag("mapPaths", false);
-    s.lineStyle = number("mapLineStyle", 0, 2);
-    s.lineWidth = number("mapLineWidth", 1, 2);
-    s.arcs = flag("mapArcs", true);
-    s.lineOpacity = number("mapLineOpacity", 1, 2);
-    s.areaShade = number("mapAreaShade", 1, 2);
-    s.dayNight = flag("mapDayNight", false);
-    s.greyLine = flag("mapGreyLine", false);
-    s.sunTime = number("mapSunTime", 0, 1);
-    s.mine = flag("mapMine", true);
-    s.spotters = number("mapSpotterStyle", spottersFallback(), 3);
-    s.spotLines = number("mapSpotLineStyle", 0, 2);
-    s.spotLabel.mode = flag("mapSpotLabelMode", true);
-    s.spotLabel.khz = flag("mapSpotLabelFreq", false);
-    s.spotLabel.age = flag("mapSpotLabelAge", true);
-    s.spotLabel.snr = flag("mapSpotLabelSnr", true);
-    s.spotLabel.time = flag("mapSpotLabelTime", false);
-    s.spotFade = flag("mapSpotFade", true);
-    s.parkOutlineOnly = number("mapParkOutlines", 0, 1) == 1;
-    s.reference = number("mapReference", 1, 2);
-    s.spotlight = flag("mapSpotlight", false);
-    s.terrain = number("mapTerrain", 0, 2);
-    s.flags = flag("mapFlags", true);
-    s.aurora = flag("mapAurora", false);
-    s.beacons = flag("mapBeacons", false);
-    s.spotHeat = flag("mapSpotHeat", false);
+    s.legend = settings::mapLegend.get();
+    s.legendWide = settings::mapLegendLayout.get() == 1;
+    s.spotRate = settings::mapSpotRate.get();
+    s.textScale = settings::mapTextSize.get() == 1 ? 1.25 : 1;
+    s.hatch = settings::mapHatch.get();
+    for (const std::string &id : settings::mapLegendHidden.items()) s.legendHidden.insert(id);
+    s.rings = settings::mapRings.get();
+    s.paths = settings::mapPaths.get();
+    s.lineStyle = settings::mapLineStyle.get();
+    s.lineWidth = settings::mapLineWidth.get();
+    s.arcs = settings::mapArcs.get();
+    s.lineOpacity = settings::mapLineOpacity.get();
+    s.areaShade = settings::mapAreaShade.get();
+    s.dayNight = settings::mapDayNight.get();
+    s.greyLine = settings::mapGreyLine.get();
+    s.sunTime = settings::mapSunTime.get();
+    s.mine = settings::mapMine.get();
+    s.spotters = settings::mapSpotterStyle.get(spottersFallback());  // as mapSpotters said, when never chosen
+    s.spotLines = settings::mapSpotLineStyle.get();
+    s.spotLabel.mode = settings::mapSpotLabelMode.get();
+    s.spotLabel.khz = settings::mapSpotLabelFreq.get();
+    s.spotLabel.age = settings::mapSpotLabelAge.get();
+    s.spotLabel.snr = settings::mapSpotLabelSnr.get();
+    s.spotLabel.time = settings::mapSpotLabelTime.get();
+    s.spotFade = settings::mapSpotFade.get();
+    s.parkOutlineOnly = settings::mapParkOutlines.get() == 1;
+    s.reference = settings::mapReference.get();
+    s.spotlight = settings::mapSpotlight.get();
+    s.terrain = settings::mapTerrain.get();
+    s.flags = settings::mapFlags.get();
+    s.aurora = settings::mapAurora.get();
+    s.beacons = settings::mapBeacons.get();
+    s.spotHeat = settings::mapSpotHeat.get();
     return s;
 }
 
@@ -252,7 +252,7 @@ void updateZoomLabel() {
 void applyProjection() {
     double lat = 0, lon = 0;
     bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &lat, &lon);
-    int p = number("mapProjection", 0, 3);
+    int p = settings::mapProjection.get();
     static const adif::Projection kinds[] = {adif::Projection::Equirectangular, adif::Projection::Mercator, adif::Projection::EqualEarth,
                                              adif::Projection::Globe};
     double clat = lat, clon = lon;
@@ -287,7 +287,7 @@ void updatePropagation();
 
 void applyStyle() {
     mw.view.style = savedStyle();
-    mw.view.scaleInMiles = setting("mapListUnits") == "mi";
+    mw.view.scaleInMiles = settings::mapListUnits.get() == "mi";
     updatePanelLook();
     mw.view.hiddenPrograms = hiddenPrograms();
     queueViewList();
@@ -303,9 +303,9 @@ void fillStyle() {
     mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
     mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
     mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.paletteBar.selectedSegment = number("mapPalette", 0, 4);  // the sidebar's and Style Options' the same
+    mw.paletteBar.selectedSegment = settings::mapPalette.get();  // the sidebar's and Style Options' the same
     mw.paletteBar.enabled = !ADIFNightMode();
-    int terrain = number("mapTerrain", 0, 2);  // Layers → Base map
+    int terrain = settings::mapTerrain.get();  // Layers → Base map
     mw.terrainBox.state = terrain ? NSControlStateValueOn : NSControlStateValueOff;
     if (terrain) [mw.terrainStrength selectItemAtIndex:terrain - 1];
     mw.terrainStrength.enabled = terrain > 0;
@@ -379,14 +379,14 @@ void otherProgramsChanged() {
     std::set<std::string> all = allPrograms();
     if (mw.otherBox.state == NSControlStateValueOn) {
         std::set<std::string> before;
-        for (const std::string &k : splitSetting("mapHiddenProgramsBefore", ',')) before.insert(k);
+        for (const std::string &k : settings::mapHiddenProgramsBefore.items()) before.insert(k);
         bool none = true;
         for (const std::string &k : all) none &= before.count(k) > 0;
         saveHidden(none ? std::set<std::string>() : before);
     } else {
         std::string v;
         for (const std::string &k : hiddenPrograms()) v += (v.empty() ? "" : ",") + k;
-        setSetting("mapHiddenProgramsBefore", v);
+        settings::mapHiddenProgramsBefore.set(v);
         saveHidden(all);
     }
     applyStyle();
@@ -404,7 +404,7 @@ NSView *findView(NSView *v, NSString *ident) {
 // Home: Settings → Your Station's grid, else the log's most used MY_GRIDSQUARE (`myGrids`: the
 // whole log's, so that the filters, the distance from home among them, can't move it).
 std::string homeGrid(const std::map<std::string, size_t> &myGrids) {
-    std::string g = setting("stationGrid");
+    std::string g = settings::stationGrid.get();
     double lat, lon;
     if (!g.empty() && adif::gridToLatLon(g, &lat, &lon)) return g;
     const std::map<std::string, size_t> &n = myGrids;
@@ -435,7 +435,7 @@ int homeEntity() {
     static size_t forCountries = 0;
     static int entity = 0;
     const adif::CountryTable &countries = ADIFCountries();
-    std::string call = setting("stationCall");
+    std::string call = settings::stationCall.get();
     if (mw.home == forHome && call == forCall && countries.entities() == forCountries) return entity;
     forHome = mw.home, forCall = call, forCountries = countries.entities();
     double lat, lon;
@@ -446,13 +446,12 @@ int homeEntity() {
 
 // Only DX: your own country's stations left out of the spots. DX Chase's at first ("" there).
 bool dxOnly() {
-    std::string v = setting("mapSpotsDxOnly");
-    return v.empty() ? workflow() == 2 : v == "1";
+    return settings::mapSpotsDxOnly.get(workflow() == 2);
 }
 
 // The entity Only DX leaves out now: yours, while it is on and you haven't named the stations
 // (Who hears, or Stations spotted: those are shown whatever their country); 0 none.
-int dxOnlyEntity() { return dxOnly() && !flag("mapSpotsOnly", false) && setting("mapSpotsStations").empty() ? homeEntity() : 0; }
+int dxOnlyEntity() { return dxOnly() && !settings::mapSpotsOnly.get() && settings::mapSpotsStations.get().empty() ? homeEntity() : 0; }
 
 // The Mode filter's choices: the common modes, then the log's and the spots' (as they are heard),
 // each once. Kept by title when it is still there.
@@ -529,7 +528,7 @@ void refresh() {
         if (customDates) {
             [mw.dates selectItemAtIndex:4];
             auto shown = [](const std::string &d) { return d.size() == 8 ? d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2) : d; };
-            [mw.dates itemAtIndex:4].title = ADIFString(trf("{from} to {to}", {{"from", shown(setting("mapDateFrom"))}, {"to", shown(setting("mapDateTo"))}}));
+            [mw.dates itemAtIndex:4].title = ADIFString(trf("{from} to {to}", {{"from", shown(settings::mapDateFrom.get())}, {"to", shown(settings::mapDateTo.get())}}));
         }
         adif::MapFilter f;
         f.band = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
@@ -550,7 +549,7 @@ void refresh() {
             case 1: f.from = daysAgo(30); break;
             case 2: f.from = daysAgo(365); break;
             case 3: f.from = today.substr(0, 4) + "0101"; break;
-            case 4: f.from = setting("mapDateFrom"), f.to = setting("mapDateTo"); break;
+            case 4: f.from = settings::mapDateFrom.get(), f.to = settings::mapDateTo.get(); break;
             default:
                 if (mw.dates.indexOfSelectedItem > 4) {
                     std::string y = ADIFStd(mw.dates.titleOfSelectedItem);
@@ -583,7 +582,7 @@ void refresh() {
                 mw.issues.push_back(issue);
             }
         }
-        [mw.view setParkFilter:places on:flag("mapFilterParks", false)];
+        [mw.view setParkFilter:places on:settings::mapFilterParks.get()];
         for (NSPopUpButton *p in @[ mw.band, mw.mode ]) [p invalidateIntrinsicContentSize];  // "Band: 20m" is wider than "20m"
         for (NSView *v = mw.band.superview; v; v = v.superview)
             if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
@@ -645,7 +644,7 @@ void refresh() {
         mw.viewQso.hidden = YES;
         showWatchButton(ADIFMapHit());
         mw.actions.needsLayout = YES;
-        std::string call = setting("stationCall");
+        std::string call = settings::stationCall.get();
         {  // the title line: what this is, then the station, the log and its QSOs
             NSMutableAttributedString *line = [[NSMutableAttributedString alloc]
                 initWithString:T(@"Operating Map")
@@ -741,17 +740,17 @@ void cmdLiveMap() {
 void showForLogging() {
     if (!mw.window) return;
     if (workflow() != 1) switchWorkflow(1);
-    setSetting("mapQuickView", "0");
-    setSetting("mapSpotsProgram", "-");
-    saveFlag("mapShowPota", false);
-    setSetting("mapSpotsAgeAt", "1");  // kSpotAges[1]: 5 minutes
+    settings::mapQuickView.set(0);
+    settings::mapSpotsProgram.set("-");
+    settings::mapShowPota.set(false);
+    settings::mapSpotsAgeAt.set(1);  // kSpotAges[1]: 5 minutes
     [mw.spotAgeBar selectItemAtIndex:1];
     if (mw.spotAge) [mw.spotAge selectItemAtIndex:1];
     syncControls();
     fillDxccPotaBars();
     dispatch_async(dispatch_get_main_queue(), ^{  // the frames laid out: the map's middle is known
         double lon = 0, lat = 0, zoom = 0;
-        std::vector<std::string> home = splitSetting("mapHomeView", ',');
+        std::vector<std::string> home = settings::mapHomeView.items();
         if (home.size() == 3) lon = std::atof(home[0].c_str()), lat = std::atof(home[1].c_str());
         else if (![mw.view viewLon:&lon lat:&lat zoom:&zoom]) {
             [mw.view.window.contentView layoutSubtreeIfNeeded];  // docked, its frame just resized: laid out with the console first

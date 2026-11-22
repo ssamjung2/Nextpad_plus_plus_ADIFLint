@@ -56,12 +56,24 @@ int testBase() {
 
 std::string wsjtxLogPath() { return capture::wsjtxLogPath(); }
 
+// Where adif_applications keeps the instances: each one's keys, their list, and that they were moved.
+std::function<void(const std::string &, const std::string &)> keepInstances() {
+    return settings::writerOf({&settings::applications.spec, &settings::applicationsMoved.spec, &settings::application.spec});
+}
+
 const std::vector<adif::apps::Instance> &instances() {
     if (!gList) {
-        gList = adif::apps::load([](const std::string &k) { return adifhost::setting(k); }, wsjtxLogPath());
+        // Monitor's settings before Applications, read once: the sources, ports, watched files and the radio's source.
+        gList = adif::apps::load(settings::readerOf({&settings::applications.spec, &settings::applicationsMoved.spec, &settings::application.spec,
+                                                     &settings::monitorTarget.spec, &settings::monitorWsjtx.spec, &settings::monitorWsjtxPort.spec,
+                                                     &settings::monitorAdif.spec, &settings::monitorAdifPort.spec, &settings::monitorN1mm.spec,
+                                                     &settings::monitorN1mmPort.spec, &settings::monitorTcp.spec, &settings::monitorTcpPort.spec,
+                                                     &settings::monitorMaclogger.spec, &settings::monitorMacloggerPort.spec,
+                                                     &settings::monitorFiles.spec, &settings::monitorMulticast.spec, &settings::monitorAutoStart.spec,
+                                                     &settings::radioSource.spec, &settings::radioRigctld.spec}),
+                                 wsjtxLogPath());
         // Moved from Monitor's settings once: kept, so they aren't moved again.
-        if (adifhost::setting("applicationsMoved") != "1")
-            adif::apps::save(*gList, [](const std::string &k, const std::string &v) { adifhost::setSetting(k, v); });
+        if (!settings::applicationsMoved.get()) adif::apps::save(*gList, keepInstances());
     }
     return *gList;
 }
@@ -76,12 +88,11 @@ void setInstances(const std::vector<adif::apps::Instance> &list) {
     // An instance removed: its settings go too.
     for (const adif::apps::Instance &old : instances())
         if (std::none_of(list.begin(), list.end(), [&](const adif::apps::Instance &i) { return i.id == old.id; })) {
-            std::string prefix = "application." + old.id + ".";
-            adifhost::removeSettings([&](std::string_view key) { return key.substr(0, prefix.size()) == prefix; });
+            settings::removeUnder(settings::application.spec, old.id);
             gStatus.erase(old.id);
         }
     gList = list;
-    adif::apps::save(list, [](const std::string &k, const std::string &v) { adifhost::setSetting(k, v); });
+    adif::apps::save(list, keepInstances());
     chooseRadio(list);
     capture::applicationsChanged();
     changed();

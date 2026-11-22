@@ -158,12 +158,7 @@ void opening() {
             }
             return [names componentsJoinedByString:@","];
         };
-        auto saved = [&](NSString *key) -> NSString * {  // as ADIFLint.ini has it
-            NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
-            for (NSString *l in [ini componentsSeparatedByString:@"\n"])
-                if ([l hasPrefix:[key stringByAppendingString:@"="]]) return [l substringFromIndex:key.length + 1];
-            return @"";
-        };
+        auto saved = [&](NSString *key) -> NSString * { return @(iniValue(key.UTF8String).c_str()); };  // as ADIFLint.ini has it
         auto working = [&](NSString *name) -> NSString * {  // which of a card's menu items work (up, down, top, bottom, reset), as 1s and 0s
             NSMenu *menu = header(name).menu;
             [menu update];

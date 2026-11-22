@@ -21,11 +21,11 @@ bool isParty(const adif::ContestSetup &s) { return s.preset == adif::ContestPres
 
 adif::ContestSetup setup() {
     adif::ContestSetup s;
-    if (setting("contestActive") != "1") return s;
-    s.preset = presetFrom(setting("contestPreset"));
-    s.sent = setting("contestSent");
-    s.contestId = setting(s.preset == adif::ContestPreset::Defined ? "contestDef" : "contestId");
-    if (s.preset == adif::ContestPreset::Defined) s.partyId = setting("contestParty");
+    if (!settings::contestActive.get()) return s;
+    s.preset = presetFrom(settings::contestPreset.get());
+    s.sent = settings::contestSent.get();
+    s.contestId = (s.preset == adif::ContestPreset::Defined ? settings::contestDef : settings::contestId).get();
+    if (s.preset == adif::ContestPreset::Defined) s.partyId = settings::contestParty.get();
     return s;
 }
 

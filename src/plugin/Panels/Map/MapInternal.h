@@ -2,6 +2,7 @@
 #pragma once
 
 #import "Panels/Map/Map.h"
+#import "Foundation/PluginHost.h"
 #import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/MapView.h"
@@ -83,6 +84,7 @@ namespace map {
 // What the list under the map lists.
 enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
 const int kListKinds = 7;
+static_assert(kListKinds - 1 == settings::mapListKind.spec.high, "mapListKind's range (adif_settings.h)");
 
 // A problem Check Log finds in one of the QSOs the map shows (the list's Issues).
 struct ADIFIssue {
@@ -278,7 +280,6 @@ int quickView();
 void fillQuickViews();
 void showHover(const std::string &text);
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
-using mapdisplay::splitSetting;
 void applyViewFilters();
 int historyViewOf(int layer);
 std::vector<std::string> watchList();
@@ -314,16 +315,12 @@ void goHomeView();
 // Map.mm
 bool moreContrast();
 NSColor *faintInk();
-using mapdisplay::flag;  // Services/MapDisplay.h: Settings' Map Display page reads and saves them too
-using mapdisplay::number;
-using mapdisplay::saveFlag;
 std::set<std::string> hiddenPrograms();
 void saveHidden(const std::set<std::string> &hidden);
 struct LayerUi {
     MapLayerId id;
     NSString *ident, *title;
-    const char *showKey, *overlayKey, *labelsKey;
-    bool showOn, overlayOn;
+    const settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no Show box: nullptr
     NSString *showTip, *overlayTip, *labelsTip;
 };
 extern const LayerUi kLayerUi[kLayerCount];
@@ -390,7 +387,6 @@ void setSectionOpen(NSString *name, bool open);
 void setLayerGroupOpen(NSString *name, bool open);
 
 // PlaceFilters.mm
-void saveSetting(const char *key, const std::vector<std::string> &items, char sep);
 adif::MapFilter savedPlaceFilter();
 void updateFilterButton();
 std::vector<std::string> tokens(NSTokenField *t);
@@ -420,7 +416,6 @@ void advanceAfterLog(const std::string &call);
 std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode);
 
 // MapList.mm
-std::string listKey(const char *what, int kind);
 struct SortChoice {
     const char *title, *id;
     bool ascending;

@@ -195,29 +195,28 @@ void restart() {
 }  // namespace
 
 Source source() {
-    std::string v = setting("radioSource");
+    std::string v = settings::radioSource.get();
     return v == "rigctld" ? kRigctld : v == "maclogger" ? kMacLogger : v == "n1mm" ? kN1mm : kOff;
 }
 
 void setSource(Source s) {
     if (s == source() && !r.status.empty()) return;
-    setSetting("radioSource", s == kRigctld ? "rigctld" : s == kMacLogger ? "maclogger" : s == kN1mm ? "n1mm" : "");
+    settings::radioSource.set(s == kRigctld ? "rigctld" : s == kMacLogger ? "maclogger" : s == kN1mm ? "n1mm" : "");
     restart();
 }
 
 std::string rigctldAddress() {
-    std::string a = setting("radioRigctld");
-    return a.empty() ? "127.0.0.1:4532" : a;
+    return settings::radioRigctld.get();  // empty: its default
 }
 
 void setRigctldAddress(const std::string &hostPort) {
     if (hostPort == rigctldAddress()) return;
-    setSetting("radioRigctld", hostPort);
+    settings::radioRigctld.set(hostPort);
     if (source() == kRigctld) restart();
 }
 
-bool follow() { return setting("radioFollow") != "0"; }
-void setFollow(bool on) { setSetting("radioFollow", on ? "1" : "0"); }
+bool follow() { return settings::radioFollow.get(); }
+void setFollow(bool on) { settings::radioFollow.set(on); }
 
 const adif::RadioState &state() {
     if (source() != kRigctld && r.heard && now() - r.heard > kStaleSeconds) {  // the broadcasts stopped

@@ -138,9 +138,7 @@ void qrz() {
         waitForStatus(ew, @"24 hours", 3);
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
         NSString *refusedSaid = labelWithLines(ew.contentView, 3);
-        NSString *refusedIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                         encoding:NSUTF8StringEncoding
-                                                            error:nil] ?: @"";
+        NSString *refusedIni = @(::ini().c_str());
         NSRange held = [refusedIni rangeOfString:@"qrzRefusedUntil="];
         CHECK([refusedSaid containsString:@"Connection refused"] && [refusedSaid containsString:@"at least 24 hours"] &&
                   held.location != NSNotFound && NSMaxRange(held) < refusedIni.length &&

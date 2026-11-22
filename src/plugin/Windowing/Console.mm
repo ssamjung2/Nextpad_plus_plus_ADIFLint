@@ -83,11 +83,11 @@ layout::Node *nodeAt(layout::Node &root, NSString *path) {
 }
 
 // A panel's name, as the Panels menu has it (Panels.mm).
-// Where a style's own layout is kept (its Save): "consoleStyleLayoutSocial".
-std::string styleLayoutKey(const std::string &style) {
-    std::string key = "consoleStyleLayout" + style;
-    if (key.size() > 18) key[18] = (char)std::toupper((unsigned char)key[18]);
-    return key;
+// Where a style's own layout is kept (its Save): consoleStyleLayout and the style's id capitalised ("consoleStyleLayoutSocial").
+std::string styleLayoutOf(const std::string &style) {
+    std::string id = style;
+    if (!id.empty()) id[0] = (char)std::toupper((unsigned char)id[0]);
+    return id;
 }
 
 NSString *itemName(int item) {
@@ -676,26 +676,27 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)loadSettings {
     if (_loaded) return;
     _loaded = YES;
-    std::string saved = adifhost::setting("consoleLayout");
+    std::string saved = settings::consoleLayout.get();
     std::optional<layout::Arrangement> a = saved.empty() ? std::nullopt : layout::read(saved);
-    _layout = a ? *a : layout::migrate([](const std::string &key) { return adifhost::setting(key); });
-    _mine = layout::readNamed(adifhost::setting("consoleLayouts"));
-    _adjusted = layout::readAdjusted(adifhost::setting("consoleLayoutsAdjusted"));
-    _presetId = adifhost::setting("consoleLayoutPreset");
+    _layout = a ? *a : layout::migrate(settings::readerOf({&settings::layoutPreset.spec, &settings::layoutItemsV3.spec, &settings::mapSidebar.spec,
+                                                           &settings::mapList.spec, &settings::mapSelected.spec}));
+    _mine = layout::readNamed(settings::consoleLayouts.get());
+    _adjusted = layout::readAdjusted(settings::consoleLayoutsAdjusted.get());
+    _presetId = settings::consoleLayoutPreset.get();
     if (!saved.empty() && ![self arrangementFor:_presetId]) _presetId.clear();  // yours, since deleted: none ticked
     if (saved.empty() && !layout::preset(_presetId)) {
-        std::string index = adifhost::setting("layoutPreset");
-        int i = index.empty() ? 0 : std::clamp(atoi(index.c_str()), 0, (int)layout::presets().size() - 1);
+        int i = std::clamp(settings::layoutPreset.get(), 0, (int)layout::presets().size() - 1);
         _presetId = layout::presets()[(size_t)i].id;
     }
     // The Map's panes, kept on their own before they were part of the arrangement: moved in, once.
-    static const std::pair<const char *, const char *> kOldPanes[] = {{"mapSidebar", "sidebar"}, {"mapList", "list"}, {"mapSelected", "selected"}};
+    static const std::pair<const settings::Flag *, const char *> kOldPanes[] = {
+        {&settings::mapSidebar, "sidebar"}, {&settings::mapList, "list"}, {&settings::mapSelected, "selected"}};
     bool moved = false;
-    for (const auto &[key, pane] : kOldPanes) {
-        std::string v = adifhost::setting(key);
+    for (const auto &[kept, pane] : kOldPanes) {
+        std::string v = kept->text();
         if (v != "0" && v != "1") continue;
         _layout = layout::setPane(_layout, layout::kMap, pane, v == "1");
-        adifhost::setSetting(key, "");
+        kept->clear();
         moved = true;
     }
     if (moved) [self saveSettings];
@@ -707,7 +708,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (id.rfind("style:", 0) == 0) {
         std::string style = id.substr(6);
         if (!_styleLayouts.count(style))
-            if (std::optional<layout::Arrangement> a = layout::read(adifhost::setting(styleLayoutKey(style)))) _styleLayouts[style] = *a;
+            if (std::optional<layout::Arrangement> a = layout::read(settings::consoleStyleLayout.text(styleLayoutOf(style))))
+                _styleLayouts[style] = *a;
         auto it = _styleLayouts.find(style);
         return it == _styleLayouts.end() ? nullptr : &it->second;
     }
@@ -717,8 +719,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)saveSettings {
-    adifhost::setSetting("consoleLayout", layout::write(_layout));
-    adifhost::setSetting("consoleLayoutPreset", _presetId);
+    settings::consoleLayout.set(layout::write(_layout));
+    settings::consoleLayoutPreset.set(_presetId);
     [self noteAdjusted];
 }
 
@@ -742,21 +744,21 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (!changed) return;
     if (_layout == plain) _adjusted.erase(it);
     else _adjusted[_presetId] = _layout;
-    adifhost::setSetting("consoleLayoutsAdjusted", layout::writeAdjusted(_adjusted));
+    settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
 }
 
 // Restore Default Layout: the chosen layout's original or saved arrangement, with changes forgotten.
 - (void)resetLayout:(id)sender {
     [self loadSettings];
     if (!_adjusted.erase(_presetId)) return;
-    adifhost::setSetting("consoleLayoutsAdjusted", layout::writeAdjusted(_adjusted));
+    settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
     if (_active) return [self applyPreset:_presetId];
     [self takePreset:_presetId];
     [self saveSettings];
 }
 
 - (void)forgetAdjusted:(const std::string &)id {
-    if (_adjusted.erase(id)) adifhost::setSetting("consoleLayoutsAdjusted", layout::writeAdjusted(_adjusted));
+    if (_adjusted.erase(id)) settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
 }
 
 // While a divider is dragged: saved once it rests.
@@ -1342,7 +1344,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     std::string name = [sender.representedObject UTF8String] ?: "";
     if (const layout::Named *n = layout::findNamed(_mine, name)) [self forgetAdjusted:"mine:" + n->name];
     _mine = layout::removeNamed(_mine, name);
-    adifhost::setSetting("consoleLayouts", layout::writeNamed(_mine));
+    settings::consoleLayouts.set(layout::writeNamed(_mine));
     if (layout::sameName(_presetId, "mine:" + name)) _presetId.clear();  // none ticked: the console stays as it is
     [self saveSettings];
 }
@@ -1419,7 +1421,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)keepLayoutAs:(const std::string &)name {
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
     _mine = layout::saveNamed(_mine, name, _layout);
-    adifhost::setSetting("consoleLayouts", layout::writeNamed(_mine));
+    settings::consoleLayouts.set(layout::writeNamed(_mine));
     _presetId = "mine:" + layout::findNamed(_mine, name)->name;
     [self saveSettings];
 }
@@ -1454,14 +1456,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self loadSettings];
     if (!_active) return;
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
-    adifhost::setSetting(styleLayoutKey(style), layout::write(_layout));
+    settings::consoleStyleLayout.setText(styleLayoutOf(style), layout::write(_layout));
     _styleLayouts[style] = _layout;
     _presetId = "style:" + style;
     [self saveSettings];
 }
 
 - (void)forgetStyleLayout:(const std::string &)style {
-    adifhost::setSetting(styleLayoutKey(style), "");
+    settings::consoleStyleLayout.clear(styleLayoutOf(style));
     _styleLayouts.erase(style);
     [self loadSettings];
     [self forgetAdjusted:style];  // its built-in layout as it comes, too
@@ -1860,9 +1862,9 @@ void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onC
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 
-bool stylesArrange() { return adifhost::setting("stylesArrangePanels") != "0"; }
+bool stylesArrange() { return settings::stylesArrangePanels.get(); }
 
-void setStylesArrange(bool on) { adifhost::setSetting("stylesArrangePanels", on ? "1" : "0"); }
+void setStylesArrange(bool on) { settings::stylesArrangePanels.set(on); }
 
 void styleChosen(const std::string &style) {
     if (!style.empty() && stylesArrange()) [ADIFConsole.shared arrangeForStyle:style];

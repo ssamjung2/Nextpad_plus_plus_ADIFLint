@@ -57,7 +57,7 @@ void refresh() {
                                 : def                                          ? TF(@"e.g. {example}", @{@"example" : ADIFString(def->sentExample)})
                                                                                : T(@"e.g. 1D IL");
     cw.contestId.placeholderString = isParty(s) ? T(@"e.g. IL QSO Party, CA-QSO-PARTY") : T(@"e.g. CQ-WPX-SSB (optional)");
-    bool running = setting("contestActive") == "1";
+    bool running = settings::contestActive.get();
     cw.start.title = running ? T(@"Stop") : T(@"Start");
     [cw.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
     // This log's contest QSOs per band and mode.
@@ -132,17 +132,17 @@ void refresh() {
 }
 
 void startStop() {
-    if (setting("contestActive") == "1") {
-        setSetting("contestActive", "0");
-        setSetting("contestStopped", "1");  // New QSO empties the contest's rows once
+    if (settings::contestActive.get()) {
+        settings::contestActive.set(false);
+        settings::contestStopped.set(true);  // New QSO empties the contest's rows once
     } else {
         adif::ContestSetup s = chosen();
         if (!adif::sentProblem(s).empty()) return refresh();
-        setSetting("contestPreset", presetKey(s.preset));
-        setSetting("contestSent", s.sent);
-        if (s.preset == adif::ContestPreset::Defined) setSetting("contestDef", s.contestId), setSetting("contestParty", s.partyId);
-        else setSetting("contestId", s.contestId);
-        setSetting("contestActive", "1");
+        settings::contestPreset.set(presetKey(s.preset));
+        settings::contestSent.set(s.sent);
+        if (s.preset == adif::ContestPreset::Defined) settings::contestDef.set(s.contestId), settings::contestParty.set(s.partyId);
+        else settings::contestId.set(s.contestId);
+        settings::contestActive.set(true);
         openNewQso();
     }
     stationChanged();  // New QSO's rows follow
@@ -167,18 +167,18 @@ void cmdContest() {
         [cw.preset.menu addItem:[NSMenuItem separatorItem]];
         for (const adif::ContestDef &d : adif::contestDefs())
             [cw.preset.menu addItemWithTitle:ADIFString(adif::i18n::tr(d.name)) action:nil keyEquivalent:@""].representedObject = @(d.id);
-        adif::ContestPreset p = presetFrom(setting("contestPreset"));
-        NSString *want = p == adif::ContestPreset::Defined ? ADIFString(setting("contestDef")) : @(presetKey(p));
+        adif::ContestPreset p = presetFrom(settings::contestPreset.get());
+        NSString *want = p == adif::ContestPreset::Defined ? ADIFString(settings::contestDef.get()) : @(presetKey(p));
         NSInteger at = [cw.preset indexOfItemWithRepresentedObject:want];
         [cw.preset selectItemAtIndex:at >= 0 ? at : 0];
         [w.pane addOptionRow:@[ ADIFLabel(@"Contest:"), cw.preset ]];
         cw.sent = ADIFTextField(@"e.g. 1D IL", 120);
-        cw.sent.stringValue = ADIFString(setting("contestSent"));
+        cw.sent.stringValue = ADIFString(settings::contestSent.get());
         cw.sentRow = [w.pane addOptionRow:@[ ADIFLabel(@"Your exchange:"), cw.sent ]];
         cw.sent.identifier = @"contest.sent";
         cw.contestId = ADIFTextField(@"e.g. CQ-WPX-SSB (optional)", 220);
         cw.contestId.identifier = @"contest.id";
-        cw.contestId.stringValue = ADIFString(setting(p == adif::ContestPreset::Defined ? "contestParty" : "contestId"));
+        cw.contestId.stringValue = ADIFString((p == adif::ContestPreset::Defined ? settings::contestParty : settings::contestId).get());
         cw.idRow = [w.pane addOptionRow:@[ ADIFLabel(@"CONTEST_ID:"), cw.contestId ]];
         cw.rules = [NSTextField wrappingLabelWithString:@""];
         cw.rules.font = theme::small();
@@ -188,7 +188,7 @@ void cmdContest() {
         cw.rules.identifier = @"contest.rules";
         [w.pane addOptionRow:@[ cw.rules ]];
         ADIFOnAction(cw.preset, ^{
-            if (setting("contestActive") == "1") setSetting("contestActive", "0"), setSetting("contestStopped", "1"), stationChanged();
+            if (settings::contestActive.get()) settings::contestActive.set(false), settings::contestStopped.set(true), stationChanged();
             refresh();
         });
         for (NSTextField *f in @[ cw.sent, cw.contestId ])

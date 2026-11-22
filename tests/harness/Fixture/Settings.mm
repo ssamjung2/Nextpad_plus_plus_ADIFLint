@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings as the checks reach it: its window and pages, a setting as ADIFLint.ini has it, the account cards, and Map Display's page
+// Settings as the checks reach it: its window and pages, ADIFLint.ini and a setting in it, the account cards, and Map Display's page
 // as the Map's Map Display... button shows it (the page Settings showed before put back after).
 
 #import "Harness.h"
+
+#include "adif_settings.h"
 
 // Settings: its own window (it was a card in the Map), and done with it (the window closed).
 NSWindow *settingsWindow() {
@@ -48,16 +50,19 @@ bool settingsAtMapDisplay(std::string *said) {
            ((NSButton *)viewWithIdentifier(w.contentView, @"settings.nav.map-display")).state == NSControlStateValueOn &&
            [heading isEqualToString:@"Map Display"] && focused;
 }
-// A setting as ADIFLint.ini in that folder has it now, "" none.
-std::string iniSetting(NSString *dir, NSString *key) {
-    NSString *ini = [NSString stringWithContentsOfFile:[dir stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
-    NSString *prefix = [key stringByAppendingString:@"="];
-    for (NSString *line in [ini componentsSeparatedByString:@"\n"])
-        if ([line hasPrefix:prefix]) return std::string([line substringFromIndex:prefix.length].UTF8String);
-    return std::string();
+// ADIFLint.ini, as the checks read it: its text, and a setting in it read as the plugin reads the file.
+std::string ini(NSString *dir) {
+    NSString *f = [NSString stringWithContentsOfFile:[dir ?: tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
+                                               error:nil];
+    return std::string((f ?: @"").UTF8String);
+}
+std::string iniValue(const std::string &key, NSString *dir) {
+    std::map<std::string, std::string> kept = adif::settings::parse(ini(dir));
+    auto it = kept.find(key);
+    return it == kept.end() ? std::string() : it->second;
 }
 // The ini's mapStyleGroupsOpen: the cards Map Appearance remembered open, reserved since Map Display's groups are always open.
-std::string mapDisplayGroupsOpen(NSString *dir) { return iniSetting(dir, @"mapStyleGroupsOpen"); }
+std::string mapDisplayGroupsOpen(NSString *dir) { return iniValue("mapStyleGroupsOpen", dir); }
 // Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...).
 void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"

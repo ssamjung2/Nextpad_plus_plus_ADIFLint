@@ -243,9 +243,7 @@ void recordPanel() {
         pump(0.2);
         CHECK(H.doc.find("<NAME:9>Bob Smyth") != std::string::npos && H.doc.find("Bob Smith") == std::string::npos,
               "an edit in the sorted view goes to NAME:\n%s", H.doc.c_str());
-        NSString *panelIni = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                       encoding:NSUTF8StringEncoding
-                                                          error:nil];
+        NSString *panelIni = @(::ini().c_str());
         CHECK([panelIni containsString:@"panelSort=field:a"], "the panel's sort is remembered");
         // Problem: a field with an error comes first (an unknown MODE, put back afterwards).
         NSInteger modeModel = -1;
@@ -295,9 +293,7 @@ void settings() {
         CHECK(countFills(kName) == 0, "colours cleared when switched off");
         closeSettings();
     }
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                              encoding:NSUTF8StringEncoding
-                                                 error:nil];
+    NSString *ini = @(::ini().c_str());
     CHECK(ini && [ini containsString:@"countCharacters=1"] && [ini containsString:@"colour=0"] &&
               [ini containsString:@"recordPanel=1"],
           "settings saved: %s", ini.UTF8String);
@@ -349,7 +345,7 @@ void checkLogOnOpen() {
     activate(9001, adi);
     CHECK(!checkLogShown(), "off: an ADI file's opening doesn't open Check Log");
     setOnOpen(YES);
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+    NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@"checkLogOnOpen=1"], "the switch is saved in ADIFLint.ini");
     activate(9002, adi);
     CHECK(checkLogShown(), "on: an ADI file's opening opens Check Log");
@@ -419,7 +415,7 @@ void adifVersion() {
     pump(0.3);
     CHECK(!noWarnings(&vh) && vh.rfind("0 errors, 1 warning", 0) == 0,
           "checked against ADIF 3.1.3, POTA_REF is too new: %s", vh.c_str());
-    NSString *ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+    NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@"adifVersion=3.1.3\n"] &&
               [labelContaining(sw2.contentView, @"of 5 on") containsString:@"ADIF 3.1.3"],
           "the version is kept, and the Editor card says it");
@@ -441,7 +437,7 @@ void adifVersion() {
     CHECK([labelWithLines(cw.contentView, 2) hasPrefix:@"0 errors, 1 warning"] &&
               [labelContaining(cw.contentView, @"Checked against") hasPrefix:@"Checked against ADIF 3.1.3;"],
           "the log's own version: POTA_REF is too new for 3.1.3: %s", labelWithLines(cw.contentView, 2).UTF8String);
-    ini = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding error:nil];
+    ini = @(::ini().c_str());
     CHECK([ini containsString:@"adifVersion=file\n"] && [[ver.selectedItem representedObject] isEqual:@"file"],
           "Check Log's choice is the setting, and Settings shows it");
     [cv selectItemAtIndex:0];

@@ -277,7 +277,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 // account set up) after them, in their own order.
 - (NSArray<NSString *> *)spotOrder:(NSArray<NSString *> *)keys {
     NSMutableArray<NSString *> *out = [NSMutableArray array];
-    for (NSString *k in [ADIFString(adifhost::setting("spotsOrder")) componentsSeparatedByString:@","])
+    for (NSString *k in [ADIFString(settings::spotsOrder.get()) componentsSeparatedByString:@","])
         if ([keys containsObject:k] && ![out containsObject:k]) [out addObject:k];
     for (NSString *k in keys)
         if (![out containsObject:k]) [out addObject:k];
@@ -426,7 +426,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     NSMutableArray<NSString *> *keys = [NSMutableArray array];
     for (NSView *v in _spotsCards.arrangedSubviews)
         if ([v isKindOfClass:ADIFSourceCard.class]) [keys addObject:((ADIFSourceCard *)v).key];
-    adifhost::setSetting("spotsOrder", ADIFStd([keys componentsJoinedByString:@","]));
+    settings::spotsOrder.set(ADIFStd([keys componentsJoinedByString:@","]));
     spotfeeds::Config c = spotfeeds::config();
     std::vector<spotfeeds::ClusterNode> ordered;
     for (NSString *k in keys)
@@ -498,7 +498,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 // for spotting, as Look up's callbook says Used for lookup.
 - (void)fillSpotsPills {
     spotfeeds::Config c = spotfeeds::config();
-    NSString *call = ADIFString(adifhost::setting("stationCall")), *grid = ADIFString(adifhost::setting("stationGrid"));
+    NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get());
     auto set = ^(NSString *key, NSUInteger i, BOOL on, NSString *needs, NSString *use) {
         NSArray<ADIFCapabilityPill *> *pills = self->_spotsPills[key];
         if (i >= pills.count) return;

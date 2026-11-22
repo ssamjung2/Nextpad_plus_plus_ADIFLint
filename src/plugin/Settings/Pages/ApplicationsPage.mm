@@ -95,7 +95,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
 }
 
 - (void)fillApps {
-    _appsRemote.state = adifhost::setting("monitorRemote") == "1" ? NSControlStateValueOn : NSControlStateValueOff;
+    _appsRemote.state = settings::monitorRemote.get() ? NSControlStateValueOn : NSControlStateValueOff;
     _appsFollow.state = radio::follow() ? NSControlStateValueOn : NSControlStateValueOff;
     [self rebuildAppCards];
     [self fillAppsStatus];
@@ -334,7 +334,7 @@ static std::string chooseWatchedFile() {
 - (void)appChooseFile:(NSButton *)sender {
     std::string id = appIdOf(sender), path = chooseWatchedFile();
     if (path.empty()) return;
-    if (path == adifhost::setting("monitorTarget")) {
+    if (path == settings::monitorTarget.get()) {
         _appCards[appKey(id)].statusLine.stringValue = T(@"That is the log Sync Activity writes QSOs into; it can't also be watched. Choose another file.");
         return;
     }
@@ -347,7 +347,7 @@ static std::string chooseWatchedFile() {
 
 - (void)appsOptionChanged:(id)sender {
     if (sender == _appsRemote) {
-        adifhost::setSetting("monitorRemote", _appsRemote.state == NSControlStateValueOn ? "1" : "0");
+        settings::monitorRemote.set(_appsRemote.state == NSControlStateValueOn);
         capture::applicationsChanged();
     }
     if (sender == _appsFollow) radio::setFollow(_appsFollow.state == NSControlStateValueOn);

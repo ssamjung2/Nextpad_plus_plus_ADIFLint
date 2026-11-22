@@ -231,7 +231,7 @@ static void spotholeFetch(NSString *agent) {
             std::string name = jsonString(a, @"name", 40), type = jsonString(a, @"activity_type", 20);
             if (adif::spotholeProgramWanted(name, type, [a[@"has_refs"] isEqual:@YES])) spots.programs.push_back(name);
         }
-        NSString *keep = spots.activity.indexOfSelectedItem > 0 ? spots.activity.titleOfSelectedItem : ADIFString(setting("spotsSpotholeProgram"));
+        NSString *keep = spots.activity.indexOfSelectedItem > 0 ? spots.activity.titleOfSelectedItem : ADIFString(settings::spotsSpotholeProgram.get());
         [spots.activity removeAllItems];
         [spots.activity addItemWithTitle:T(@"All programs")];
         for (const std::string &p : spots.programs) [spots.activity addItemWithTitle:ADIFString(p)];
@@ -402,19 +402,19 @@ void open() {
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
                                 @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses...) from spothole.app, or "
                                 @"ClubsOTA's board from clubsota.app (its own spots, the RBN's and POTA's)");
-        if (setting("spotsProgram") == "WWFF") [spots.program selectItemAtIndex:kSpotsWwff];
-        if (setting("spotsProgram") == "SPOTHOLE") [spots.program selectItemAtIndex:kSpotsSpothole];
-        if (setting("spotsProgram") == "CLUBSOTA") [spots.program selectItemAtIndex:kSpotsClubsota];
+        if (settings::spotsProgram.get() == "WWFF") [spots.program selectItemAtIndex:kSpotsWwff];
+        if (settings::spotsProgram.get() == "SPOTHOLE") [spots.program selectItemAtIndex:kSpotsSpothole];
+        if (settings::spotsProgram.get() == "CLUBSOTA") [spots.program selectItemAtIndex:kSpotsClubsota];
         spots.activity = ADIFPopup(@[ @"All programs" ]);
         spots.activity.toolTip = T(@"Show one program's spots");
         spots.activity.hidden = spots.program.indexOfSelectedItem != kSpotsSpothole;
         ADIFOnAction(spots.activity, ^{
-            setSetting("spotsSpotholeProgram", spots.activity.indexOfSelectedItem > 0 ? ADIFStd(spots.activity.titleOfSelectedItem) : "");
+            settings::spotsSpotholeProgram.set(spots.activity.indexOfSelectedItem > 0 ? ADIFStd(spots.activity.titleOfSelectedItem) : "");
             spotsShow();
         });
         ADIFOnAction(spots.program, ^{
             NSInteger i = spots.program.indexOfSelectedItem;
-            setSetting("spotsProgram", i == kSpotsSpothole ? "SPOTHOLE" : i == kSpotsWwff ? "WWFF" : i == kSpotsClubsota ? "CLUBSOTA" : "POTA");
+            settings::spotsProgram.set(i == kSpotsSpothole ? "SPOTHOLE" : i == kSpotsWwff ? "WWFF" : i == kSpotsClubsota ? "CLUBSOTA" : "POTA");
             spots.activity.hidden = i != kSpotsSpothole;
             spots.all.clear();
             spots.fetched.clear();

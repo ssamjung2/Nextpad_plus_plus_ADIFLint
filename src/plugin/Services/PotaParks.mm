@@ -85,7 +85,7 @@ NSArray<NSArray<NSString *> *> *ADIFParkSuggestions(NSString *part) {
     const adif::PotaParks &list = ADIFPotaParks();
     if (part.length < 2 || list.size() == 0) return @[];
     double lat = 0, lon = 0;
-    bool home = adif::gridToLatLon(adifhost::setting("stationGrid"), &lat, &lon);
+    bool home = adif::gridToLatLon(settings::stationGrid.get(), &lat, &lon);
     NSMutableArray *out = [NSMutableArray array];
     for (size_t i : list.search(part.UTF8String, 20, home ? &lat : nullptr, home ? &lon : nullptr)) {
         const adif::PotaPark &p = list.parks()[i];

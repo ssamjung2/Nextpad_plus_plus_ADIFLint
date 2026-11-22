@@ -456,7 +456,7 @@ void fetchLotw() {
     Site &s = sites[kLotw];
     unsigned run = ++s.run;
     s.asked = true;
-    NSString *label = ADIFAccountLabelFor(ADIFSourceLoTW, ADIFString(setting("stationCall")));
+    NSString *label = ADIFAccountLabelFor(ADIFSourceLoTW, ADIFString(settings::stationCall.get()));
     if (!ADIFSavedAccount(ADIFSourceLoTW, label) || !ADIFHasSecret(ADIFSourceLoTW, label)) {
         s.awards.clear();
         s.loading = false;
@@ -488,7 +488,7 @@ void fetchPota() {
     Site &s = sites[kPota];
     unsigned run = ++s.run;
     s.asked = true;
-    std::string call = setting("stationCall");
+    std::string call = settings::stationCall.get();
     if (call.find_first_not_of(" \t") == std::string::npos) {
         s.awards.clear();
         s.loading = false;
@@ -520,7 +520,7 @@ void fetchPota() {
 void countQrz() {
     Site &s = sites[kQrz];
     s.asked = true;
-    std::string call = setting("stationCall");
+    std::string call = settings::stationCall.get();
     s.website = call.empty() ? "https://www.qrz.com/" : "https://www.qrz.com/db/" + call;  // the Awards tab of your page
     size_t confirmed = 0;
     std::vector<Award> got;
@@ -569,19 +569,19 @@ void cmdAwards() {
         win.site = ADIFPopup(names);
         win.site.identifier = @"awards.site";
         win.site.toolTip = T(@"Show one site's awards, or all of them");
-        std::string saved = setting("awardsSite");
+        std::string saved = settings::awardsSite.get();
         for (size_t k = 0; k < kSites; ++k)
             if (saved == sites[k].id) [win.site selectItemAtIndex:(NSInteger)k + 1];
         win.show = ADIFPopup(@[ @"All awards", @"Earned", @"Not yet earned" ]);
         win.show.identifier = @"awards.show";
-        [win.show selectItemAtIndex:std::clamp(std::atoi(setting("awardsShow").c_str()), 0, 2)];
+        [win.show selectItemAtIndex:settings::awardsShow.get()];
         ADIFOnAction(win.site, ^{
             int k = chosenSite();
-            setSetting("awardsSite", k >= 0 ? sites[k].id : "");
+            settings::awardsSite.set(k >= 0 ? sites[k].id : "");
             refreshView();
         });
         ADIFOnAction(win.show, ^{
-            setSetting("awardsShow", std::to_string(win.show.indexOfSelectedItem));
+            settings::awardsShow.set(win.show.indexOfSelectedItem);
             refreshView();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Site:"), win.site, ADIFLabel(@"Show:"), win.show ]];

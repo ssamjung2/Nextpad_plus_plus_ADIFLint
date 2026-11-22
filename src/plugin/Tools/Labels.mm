@@ -41,7 +41,7 @@ std::string myCall(std::string_view text, const adif::DocModel &m) {
     if (!typed.empty()) return typed;
     for (const adif::Record &r : adif::records(text, m))
         if (std::string s = adif::stationCall(r); !s.empty()) return s;
-    return setting("stationCall");
+    return settings::stationCall.get();
 }
 
 void plan() {
@@ -175,8 +175,8 @@ void savePdf() {
             [lw.w.pane setStatus:ADIFString(trf("Could not save the labels: {why}.", {{"why", error}})) severity:2];
             return;
         }
-        setSetting("labelSheet", std::to_string(lw.sheet.indexOfSelectedItem));
-        setSetting("labelClosing", ADIFStd(lw.closing.stringValue));
+        settings::labelSheet.set(lw.sheet.indexOfSelectedItem);
+        settings::labelClosing.set(ADIFStd(lw.closing.stringValue));
         if (!getenv("ADIFLINT_TEST_SAVE_DIR")) [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:ADIFString(path)]];
         [lw.w.pane setStatus:ADIFString(trf("Saved {labels} to {file}. Print it at 100%, then Mark as Sent.",
                                             {{"labels", plural(lw.labels.size(), "label")}, {"file", ADIFStd(ADIFString(path).lastPathComponent)}}))
@@ -227,7 +227,7 @@ void cmdQslLabels() {
         NSMutableArray *sheets = [NSMutableArray array];
         for (const adif::LabelSheet &s : adif::labelSheets()) [sheets addObject:ADIFString(tr(s.name))];
         lw.sheet = ADIFPopup(sheets);
-        NSInteger keep = (NSInteger)std::atoi(setting("labelSheet").c_str());
+        NSInteger keep = (NSInteger)settings::labelSheet.get();
         if (keep > 0 && keep < lw.sheet.numberOfItems) [lw.sheet selectItemAtIndex:keep];
         [w.pane addOptionRow:@[ ADIFLabel(@"QSOs:"), lw.which, ADIFLabel(@"Sheet:"), lw.sheet ]];
         lw.start = ADIFTextField(@"1", 40);
@@ -235,7 +235,7 @@ void cmdQslLabels() {
         lw.start.toolTip = T(@"The first free label on the sheet (counting across, then down), to use a sheet already started");
         lw.from = ADIFTextField(@"your callsign", 100);
         lw.closing = ADIFTextField(@"TNX QSO 73", 160);
-        lw.closing.stringValue = setting("labelClosing").empty() ? T(@"TNX QSO 73") : ADIFString(setting("labelClosing"));
+        lw.closing.stringValue = settings::labelClosing.get().empty() ? T(@"TNX QSO 73") : ADIFString(settings::labelClosing.get());
         [w.pane addOptionRow:@[ ADIFLabel(@"Start at label:"), lw.start, ADIFLabel(@"From:"), lw.from, ADIFLabel(@"Closing:"), lw.closing ]];
         for (NSControl *c in @[ lw.which, lw.sheet ]) ADIFOnAction(c, ^{ plan(); });
         for (NSTextField *f in @[ lw.start, lw.from, lw.closing ])

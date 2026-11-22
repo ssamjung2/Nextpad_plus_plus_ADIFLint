@@ -35,7 +35,7 @@ std::string folder() {
 }
 
 void note(const std::string &text) {
-    adifhost::setSetting("adifUpdateNote", text);
+    settings::adifUpdateNote.set(text);
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFSpecUpdateChangedNotification object:nil];
 }
 
@@ -167,7 +167,7 @@ void look(void (^done)(BOOL ok, NSString *message)) {
     gChecking = true;
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFSpecUpdateChangedNotification object:nil];
     ADIFFetchData([NSURL URLWithString:kLatest], @"adif", ^(NSData *body, NSString *error) {
-        adifhost::setSetting("adifCheckedAt", std::to_string((long long)time(nullptr)));
+        settings::adifCheckedAt.set((long long)time(nullptr));
         if (error || !body) return finish(done, false, trf("adif.org.uk didn't answer ({why}).", {{"why", ADIFStd(error ?: @"?")}}));
         std::string v = su::releaseVersion(std::string((const char *)body.bytes, body.length));
         if (v.empty()) return finish(done, false, tr("adif.org.uk's latest release number could not be read."));
@@ -191,12 +191,12 @@ void look(void (^done)(BOOL ok, NSString *message)) {
 
 }  // namespace
 
-bool weekly() { return adifhost::setting("adifCheckWeekly") != "0"; }
-void setWeekly(bool on) { adifhost::setSetting("adifCheckWeekly", on ? "1" : "0"); }
+bool weekly() { return settings::adifCheckWeekly.get(); }
+void setWeekly(bool on) { settings::adifCheckWeekly.set(on); }
 bool checking() { return gChecking; }
 
 std::string status() {
-    std::string s = adifhost::setting("adifUpdateNote");
+    std::string s = settings::adifUpdateNote.get();
     return s.empty() ? trf("ADIF Lint knows ADIF up to {v}; it hasn't looked for a newer one yet.", {{"v", su::newestBuiltin()}}) : s;
 }
 
@@ -204,7 +204,7 @@ void checkNow(void (^done)(BOOL ok, NSString *message)) { look(done); }
 
 void startIfWanted() {
     useKept();
-    long long last = std::atoll(adifhost::setting("adifCheckedAt").c_str());
+    long long last = settings::adifCheckedAt.get64();
     if (weekly() && (long long)time(nullptr) - last >= kWeek) look(nil);
 }
 

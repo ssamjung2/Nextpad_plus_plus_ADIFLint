@@ -106,7 +106,7 @@ void changed() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFSy
 
 void load() {
     if (s.loaded) return;
-    s.pipelines = sy::load([](const std::string &k) { return setting(k); });
+    s.pipelines = sy::load(settings::readerOf({&settings::syncPipelines.spec, &settings::syncPipeline.spec}));
     s.loaded = true;
 }
 
@@ -331,7 +331,7 @@ void sendClubLog(const std::string &pipelineId, const std::vector<dbn::OutboxQso
     std::string pipeline = pipelineId;
     std::vector<adif::services::ClubLogQso> qsos;
     std::vector<Result> waiting, noCall;
-    std::string yours = setting("stationCall");
+    std::string yours = settings::stationCall.get();
     std::vector<dbn::OutboxQso> sendable;
     for (const dbn::OutboxQso &q : items) {
         std::string call = get(q.fields, "STATION_CALLSIGN");
@@ -584,7 +584,7 @@ void setPipelines(const std::vector<sy::Pipeline> &list) {
                 it = it->first.rfind(old.id + "|", 0) == 0 ? s.runtime.erase(it) : std::next(it);
         }
     s.pipelines = list;
-    sy::save(list, [](const std::string &k, const std::string &v) { setSetting(k, v); });
+    sy::save(list, settings::writerOf({&settings::syncPipelines.spec, &settings::syncPipeline.spec}));
     changed();
 }
 
