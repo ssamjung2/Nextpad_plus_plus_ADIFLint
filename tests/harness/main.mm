@@ -8,8 +8,8 @@
 //   host_harness --list                                            the surfaces of each mode, with their parts
 //
 // Modes:    the full run; ADIFLINT_TEST_CONTAINMENT, the panels in their hosts; ADIFLINT_TEST_UNOPENED_MAP, the Map never opened;
-//           ADIFLINT_TEST_LANG_REPORT, the language report (tools/lang-report.sh). A mode is its ini, seeded before the plugin loads,
-//           and its parts in order.
+//           ADIFLINT_TEST_LANG_REPORT, the language report (tools/lang-report.sh); ADIFLINT_TEST_MAP_BENCHMARK, the Map's benchmark
+//           (tools/map-benchmark.sh). A mode is its ini, seeded before the plugin loads, and its parts in order.
 // Alone:    named surfaces run their parts in the mode's order. A part that needs what earlier parts of another surface left (its
 //           `after`: a part, or all of a surface's parts before it) has them run first, in their places, quietly: their checks
 //           neither counted nor printed. In the whole run they have run already, so nothing is added.
@@ -29,7 +29,7 @@ struct Mode {
     const char *name, *variable;  // the variable that chooses it (none: the full run)
     void (*seedIni)();
     std::vector<Part> parts;
-    bool endsAfterParts;  // the language report: the run ends after its parts, exit 0, with no tear-down
+    bool endsAfterParts;  // the language report and the benchmark: the run ends after its parts, exit 0, with no tear-down
 };
 
 // The modes, in the order their variables are looked at.
@@ -44,6 +44,9 @@ const std::vector<Mode> &modes() {
         {"lang", "ADIFLINT_TEST_LANG_REPORT", nullptr, {
         {"Shell", "sections", shell::sections, {}},
         {"LanguageReport", "report", languagereport::report, {}},
+        }, true},
+        {"mapbenchmark", "ADIFLINT_TEST_MAP_BENCHMARK", mapbenchmark::seedIni, {
+        {"MapBenchmark", "benchmark", mapbenchmark::benchmark, {}},
         }, true},
         {"full", nullptr, nullptr, {
         {"Shell", "sections", shell::sections, {}},

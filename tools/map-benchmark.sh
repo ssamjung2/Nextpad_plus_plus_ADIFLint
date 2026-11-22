@@ -1,0 +1,34 @@
+#!/bin/sh
+# The Interactive Map's benchmark: its frames timed during a drag, a trackpad pan, a pinch, a wheel zoom, the globe turned and
+# hover, on generated logs of 10,000, 30,000 and 100,000 QSOs, in each projection, zoom, palette and set of layers, a frame and a
+# layer at a time (the host harness's ADIFLINT_TEST_MAP_BENCHMARK mode; tests/harness/MapBenchmark.mm). It measures; it checks
+# nothing, so it is not in the CTest suite. The logs are the same bytes on every run (a fixed seed; their SHA-256 in the results).
+#
+#   tools/map-benchmark.sh OUT                       one run: OUT.md, OUT.tsv, and the logs in OUT-logs/
+#   tools/map-benchmark.sh --summary OUT RUN...      the runs' medians (and their spread) as OUT.md and OUT.tsv
+#
+# What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"),
+# ADIFLINT_BENCH_ONLY (scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (60). Run it with
+# nothing else busy: the load average is recorded for each scenario.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+if [ "${1:-}" = --summary ]; then
+    shift
+    exec python3 -I "$root/tools/map_benchmark_summary.py" "$@"
+fi
+out=${1:?usage: map-benchmark.sh OUT}
+case "$out" in /*) ;; *) out="$(pwd)/$out" ;; esac
+# The build under test: ADIFLINT_BUILD_DIR, else build/.
+build=${ADIFLINT_BUILD_DIR:-$root/build}
+if [ ! -x "$build/host_harness" ] || [ ! -f "$build/ADIFLint.dylib" ]; then
+    echo "map-benchmark: no host_harness and ADIFLint.dylib in $build (build them first)" >&2
+    exit 2
+fi
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+# A copy of the lookup fixtures: the spots written for the run go there, never into the repository.
+cp -R "$root/tests/fixtures/lookup" "$dir/lookup"
+echo "map-benchmark: load average $(sysctl -n vm.loadavg)"
+# The display kept awake while it runs (caffeinate -d): with the screen asleep for some minutes the commits took up to 37 times as
+# long, which measures the sleep, not the Map.
+ADIFLINT_TEST_MAP_BENCHMARK=1 ADIFLINT_BENCH_OUT="$out" caffeinate -d -i "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup"

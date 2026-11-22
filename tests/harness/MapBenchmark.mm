@@ -1,0 +1,825 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's benchmark (ADIFLINT_TEST_MAP_BENCHMARK; tools/map-benchmark.sh): the Map's frames timed while it is
+// dragged, panned, pinched, zoomed, turned (the globe) and hovered, on generated logs of 10,000, 30,000 and 100,000 QSOs, a frame
+// and a layer at a time (the Map's signposts, read through its timing hook), written as a Markdown table and a TSV. It measures and
+// checks nothing.
+//
+// Modes:    the benchmark only, its ini and park list seeded first (seedIni); the run then ends, exit 0, with no tear-down.
+// Env:      ADIFLINT_BENCH_OUT (the results: OUT.md and OUT.tsv, and the logs in OUT-logs/), ADIFLINT_BENCH_LOGS (the logs' sizes,
+//           "10000,30000,100000"), ADIFLINT_BENCH_SETS (the scenario sets, "matrix,layers,night,gestures"), ADIFLINT_BENCH_ONLY
+//           (only the scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (steps a scenario, 60),
+//           ADIFLINT_BENCH_PICTURES (a folder: each scenario's settled picture, before its steps, as raw RGBA bytes, to compare
+//           two builds; the Spots layer's fade and ages follow the clock, so its pictures differ from run to run).
+// See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
+
+#import "Harness.h"
+#import "Parts.h"
+
+#include <CommonCrypto/CommonDigest.h>
+#include <mach/mach_time.h>
+#include <sys/sysctl.h>
+
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
+#include "adif_world.h"
+#include "adif_worked.h"
+
+namespace mapbenchmark {
+
+#pragma mark - Generated logs and parks
+
+namespace {
+
+// A small, fixed random source (splitmix64): the same numbers on every Mac and compiler, unlike <random>'s distributions.
+struct Random {
+    uint64_t s;
+    explicit Random(uint64_t seed) : s(seed) {}
+    uint64_t next() {
+        uint64_t z = (s += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    }
+    double unit() { return (double)(next() >> 11) / 9007199254740992.0; }  // [0, 1)
+    size_t below(size_t n) { return n ? (size_t)(unit() * (double)n) : 0; }
+    double between(double a, double b) { return a + (b - a) * unit(); }
+    template <typename T> size_t weighted(const std::vector<std::pair<T, double>> &w) {
+        double total = 0;
+        for (const auto &p : w) total += p.second;
+        double x = unit() * total;
+        for (size_t i = 0; i < w.size(); ++i)
+            if ((x -= w[i].second) < 0) return i;
+        return w.size() - 1;
+    }
+};
+
+// A DXCC entity as the country file has it (beside the plugin): its call prefix, continent, zones and place.
+struct Entity {
+    std::string prefix, cont;
+    int dxcc = 0, cq = 0, itu = 0;
+    double lat = 0, lon = 0;  // east positive (the file's longitude is west positive)
+};
+
+std::vector<Entity> entities() {
+    std::vector<Entity> out;
+    std::string dylib = argv[1];
+    std::ifstream in(dylib.substr(0, dylib.find_last_of('/')) + "/cty.csv");
+    std::string line;
+    while (std::getline(in, line)) {
+        std::vector<std::string> f;
+        std::stringstream ss(line);
+        for (std::string x; std::getline(ss, x, ',');) f.push_back(x);
+        if (f.size() < 10) continue;
+        size_t n = f.size();
+        Entity e;
+        e.prefix = f[0], e.dxcc = std::atoi(f[n - 8].c_str()), e.cont = f[n - 7], e.cq = std::atoi(f[n - 6].c_str());
+        e.itu = std::atoi(f[n - 5].c_str()), e.lat = std::atof(f[n - 4].c_str()), e.lon = -std::atof(f[n - 3].c_str());
+        if (e.prefix.empty() || e.prefix.find('/') != std::string::npos || e.prefix[0] == '*' || !e.dxcc) continue;
+        out.push_back(e);
+    }
+    return out;
+}
+
+std::string grid(double lat, double lon, int chars) {
+    lon = std::clamp(lon + 180, 0.0, 359.9999), lat = std::clamp(lat + 90, 0.0, 179.9999);
+    std::string g;
+    g += (char)('A' + (int)(lon / 20)), g += (char)('A' + (int)(lat / 10));
+    g += (char)('0' + (int)std::fmod(lon, 20) / 2), g += (char)('0' + (int)std::fmod(lat, 10));
+    if (chars >= 6) g += (char)('a' + (int)(std::fmod(lon, 2) * 12)), g += (char)('a' + (int)(std::fmod(lat, 1) * 24));
+    return g;
+}
+
+std::string field(const char *name, const std::string &value) {
+    return value.empty() ? std::string() : "<" + std::string(name) + ":" + std::to_string(value.size()) + ">" + value + " ";
+}
+
+struct Park {
+    std::string ref;
+    int entity = 0;
+    double lat = 0, lon = 0;
+    std::string state;  // US parks: the postal code
+};
+
+// The places a log's stations are in: the US counties (from the Map's own overlay) and the entities, with how often each shows.
+struct World {
+    std::vector<Entity> all;
+    std::map<int, size_t> byDxcc;
+    std::vector<adif::OverlayArea> counties;
+    std::vector<std::pair<size_t, double>> qsoWeights, parkWeights;  // into all
+    std::vector<Park> parks;
+};
+
+World &world() {
+    static World w;
+    if (!w.all.empty()) return w;
+    w.all = entities();
+    for (size_t i = 0; i < w.all.size(); ++i) w.byDxcc.emplace(w.all[i].dxcc, i);
+    for (size_t i = 0; i < adif::overlayCount(adif::Overlay::UsCounties); ++i) w.counties.push_back(adif::overlayArea(adif::Overlay::UsCounties, i));
+    // As a log from the US Midwest reads: many in North America and Europe, the rest worldwide (DXCC: weight).
+    const std::vector<std::pair<int, double>> named = {{291, 36}, {1, 5},   {50, 1.5}, {230, 6},   {223, 4},   {248, 4},  {281, 3},
+                                                       {227, 3},  {269, 2.5}, {54, 2.5}, {263, 1.5}, {339, 5},   {150, 2},  {108, 1.5},
+                                                       {100, 0.7}, {462, 0.5}, {15, 1},  {318, 0.8}, {170, 0.5}, {324, 0.5}};
+    std::set<int> listed;
+    for (const auto &[dxcc, weight] : named)
+        if (w.byDxcc.count(dxcc)) w.qsoWeights.emplace_back(w.byDxcc[dxcc], weight), listed.insert(dxcc);
+    std::map<std::string, std::vector<size_t>> others;
+    for (size_t i = 0; i < w.all.size(); ++i)
+        if (!listed.count(w.all[i].dxcc)) others[w.all[i].cont].push_back(i);
+    const std::map<std::string, double> rest = {{"NA", 2.5}, {"EU", 8.5}, {"AS", 3}, {"OC", 1.5}, {"SA", 1.5}, {"AF", 1.5}};
+    for (const auto &[cont, weight] : rest)
+        for (size_t i : others[cont]) w.qsoWeights.emplace_back(i, weight / (double)others[cont].size());
+    // POTA's parks, as many as its list has (about 80,000): most in the US and Europe.
+    const std::vector<std::pair<int, double>> parkNamed = {{291, 30}, {1, 6}, {230, 9}, {223, 5}, {227, 6}, {248, 5}, {281, 4},
+                                                           {269, 4},  {339, 4}, {150, 4}, {108, 2}};
+    for (const auto &[dxcc, weight] : parkNamed)
+        if (w.byDxcc.count(dxcc)) w.parkWeights.emplace_back(w.byDxcc[dxcc], weight);
+    for (size_t i = 0; i < w.all.size(); ++i)
+        if (!std::count_if(parkNamed.begin(), parkNamed.end(), [&](const auto &p) { return p.first == w.all[i].dxcc; }))
+            w.parkWeights.emplace_back(i, 21.0 / (double)w.all.size());
+    return w;
+}
+
+// A place in an entity: a US county's (its label's point, a little apart), or about the entity's own.
+void placeIn(Random &r, const Entity &e, double *lat, double *lon, std::string *state, std::string *county) {
+    World &w = world();
+    if (e.dxcc == 291 && !w.counties.empty()) {
+        const adif::OverlayArea &c = w.counties[r.below(w.counties.size())];
+        *lat = c.labelLat + r.between(-0.15, 0.15), *lon = c.labelLon + r.between(-0.15, 0.15);
+        *state = c.name.substr(0, c.name.find(','));
+        *county = c.name;
+        return;
+    }
+    bool big = e.dxcc == 1 || e.dxcc == 15 || e.dxcc == 54 || e.dxcc == 150 || e.dxcc == 108 || e.dxcc == 318 || e.dxcc == 100;
+    double spread = big ? 7 : 2;
+    *lat = std::clamp(e.lat + r.between(-spread, spread) / 2, -85.0, 85.0), *lon = e.lon + r.between(-spread, spread);
+    if (*lon > 180) *lon -= 360;
+    if (*lon < -180) *lon += 360;
+    state->clear(), county->clear();
+}
+
+std::string parkCode(int dxcc) {
+    static const std::map<int, std::string> codes = {{291, "US"}, {1, "CA"},  {230, "DE"}, {223, "GB"}, {227, "FR"}, {248, "IT"},
+                                                     {281, "ES"}, {269, "PL"}, {339, "JP"}, {150, "AU"}, {108, "BR"}};
+    auto it = codes.find(dxcc);
+    return it != codes.end() ? it->second : "E" + std::to_string(dxcc);
+}
+
+// POTA's park list, generated: `count` parks, 88% active, as POTA's all_parks_ext.csv writes them.
+std::string parkList(size_t count) {
+    World &w = world();
+    Random r(20261121);
+    std::map<std::string, int> numbered;
+    std::string csv = "\"reference\",\"name\",\"active\",\"entityId\",\"locationDesc\",\"latitude\",\"longitude\",\"grid\"\n";
+    w.parks.clear();
+    for (size_t i = 0; i < count; ++i) {
+        const Entity &e = w.all[w.parkWeights[r.weighted(w.parkWeights)].first];
+        Park p;
+        std::string county;
+        placeIn(r, e, &p.lat, &p.lon, &p.state, &county);
+        std::string code = parkCode(e.dxcc);
+        char ref[32];
+        std::snprintf(ref, sizeof ref, "%s-%04d", code.c_str(), ++numbered[code]);
+        p.ref = ref, p.entity = e.dxcc;
+        bool active = r.unit() < 0.88;
+        char row[256];
+        std::snprintf(row, sizeof row, "\"%s\",\"Bench Park %zu\",\"%d\",\"%d\",\"%s\",\"%.4f\",\"%.4f\",\"%s\"\n", ref, i + 1, active ? 1 : 0,
+                      e.dxcc,
+                      (code + "-" + (p.state.empty() ? "XX" : p.state)).c_str(), p.lat, p.lon, grid(p.lat, p.lon, 6).c_str());
+        csv += row;
+        w.parks.push_back(p);
+    }
+    return csv;
+}
+
+// A log of `count` QSOs from a station in EN52wa (and a second home, FN31pr; and activations from 20 parks, their own grids).
+std::string makeLog(size_t count) {
+    World &w = world();
+    Random r(1000003 + count);
+    const std::vector<std::pair<std::string, double>> bands = {{"20m", 30}, {"40m", 20}, {"15m", 12}, {"17m", 8}, {"10m", 8}, {"80m", 7},
+                                                               {"30m", 5},  {"12m", 3},  {"6m", 3},   {"160m", 2}, {"60m", 1}, {"2m", 1}};
+    const std::vector<std::pair<std::string, double>> modes = {{"FT8", 40}, {"CW", 25}, {"SSB", 25}, {"FT4", 5}, {"RTTY", 3}, {"PSK31", 2}};
+    std::vector<size_t> usParks, activated;
+    for (size_t i = 0; i < w.parks.size(); ++i)
+        if (w.parks[i].entity == 291) usParks.push_back(i);
+    for (int k = 0; k < 20 && !usParks.empty(); ++k) activated.push_back(usParks[r.below(usParks.size())]);
+    std::string out = "Generated for the Map benchmark (tests/harness/MapBenchmark.mm): " + std::to_string(count) +
+                      " QSOs, made up, from a fixed seed\n<ADIF_VER:5>3.1.7 <PROGRAMID:9>ADIFBENCH <EOH>\n";
+    out.reserve(count * 260);
+    const adif::AreaIndex &cq = adif::areaIndex(adif::Overlay::CqZones), &itu = adif::areaIndex(adif::Overlay::ItuZones);
+    for (size_t i = 0; i < count; ++i) {
+        double where = r.unit();
+        std::string myGrid = "EN52wa", myPark, park;
+        if (where >= 0.85 && where < 0.92) myGrid = "FN31pr";
+        else if (where >= 0.92 && !activated.empty()) {
+            const Park &p = w.parks[activated[r.below(activated.size())]];
+            myGrid = grid(p.lat, p.lon, 6), myPark = p.ref;
+        }
+        const Entity *e = nullptr;
+        double lat = 0, lon = 0;
+        std::string state, county;
+        if (r.unit() < 0.08 && !w.parks.empty()) {  // a station in a park, hunted
+            const Park &p = w.parks[r.below(w.parks.size())];
+            auto it = w.byDxcc.find(p.entity);
+            if (it != w.byDxcc.end()) {
+                e = &w.all[it->second], lat = p.lat + r.between(-0.01, 0.01), lon = p.lon + r.between(-0.01, 0.01), park = p.ref;
+                state = p.state;
+            }
+        }
+        if (!e) {
+            e = &w.all[w.qsoWeights[r.weighted(w.qsoWeights)].first];
+            placeIn(r, *e, &lat, &lon, &state, &county);
+        }
+        std::string call = e->prefix;
+        if (!std::isdigit((unsigned char)call.back())) call += (char)('0' + r.below(10));
+        for (size_t k = 0, n = 1 + r.below(3); k < n; ++k) call += (char)('A' + r.below(26));
+        int year = 2012 + (int)r.below(15), month = 1 + (int)r.below(12), day = 1 + (int)r.below(28);
+        char date[16], time[16];
+        std::snprintf(date, sizeof date, "%04d%02d%02d", year, month, day);
+        std::snprintf(time, sizeof time, "%02d%02d%02d", (int)r.below(24), (int)r.below(60), (int)r.below(60));
+        std::string mode = modes[r.weighted(modes)].first, submode;
+        if (mode == "FT4") mode = "MFSK", submode = "FT4";
+        if (mode == "PSK31") mode = "PSK", submode = "PSK31";
+        size_t zc = cq.at(lon, lat), zi = itu.at(lon, lat);
+        std::string rec = field("CALL", call) + field("QSO_DATE", date) + field("TIME_ON", time) + field("BAND", bands[r.weighted(bands)].first) +
+                          field("MODE", mode) + field("SUBMODE", submode) + field("GRIDSQUARE", grid(lat, lon, r.unit() < 0.6 ? 6 : 4)) +
+                          field("MY_GRIDSQUARE", myGrid) + field("DXCC", std::to_string(e->dxcc)) +
+                          field("CQZ", zc != adif::AreaIndex::npos ? cq.area(zc).name : std::to_string(e->cq)) +
+                          field("ITUZ", zi != adif::AreaIndex::npos ? itu.area(zi).name : std::to_string(e->itu)) + field("STATE", state) +
+                          field("CNTY", county) + field("POTA_REF", park) + field("MY_POTA_REF", myPark);
+        double q = r.unit();
+        if (q < 0.35) rec += field("LOTW_QSL_RCVD", "Y");
+        else if (q < 0.45) rec += field("QSL_RCVD", "Y");
+        else if (q < 0.55) rec += field("EQSL_QSL_RCVD", "Y");
+        out += rec + "<EOR>\n";
+    }
+    return out;
+}
+
+// A few hundred spots, as Spothole sends them, in the last 20 minutes: stations where the log's are, a quarter of them POTA
+// activators in the parks, each heard by one of a dozen skimmers in North America and Europe.
+std::string spotsJson(long long now, size_t count) {
+    World &w = world();
+    Random r(4242);
+    const std::vector<std::pair<std::string, double>> bands = {{"14025000 CW", 3}, {"14074000 FT8", 3}, {"7030000 CW", 2}, {"7185000 SSB", 2},
+                                                               {"21074000 FT8", 2}, {"18100000 FT8", 1}, {"28074000 FT8", 1}, {"14250000 SSB", 2}};
+    const struct {
+        const char *call;
+        double lat, lon;
+    } skimmers[] = {{"W3LPL-#", 39.3, -76.6}, {"K9LC-#", 42.0, -88.9}, {"VE6WZ-#", 51.0, -114.1}, {"N6TV-#", 37.4, -121.9},
+                    {"KM3T-#", 42.8, -71.6},  {"W4KAZ-#", 35.9, -80.2}, {"DK9IP-#", 48.6, 9.0},    {"G4ZFE-#", 51.3, -1.2},
+                    {"OH6BG-#", 63.0, 22.6},  {"EA5WU-#", 39.5, -0.4},  {"JA1VDJ-#", 35.7, 139.7}, {"VK2GEL-#", -33.8, 151.0}};
+    std::string j = "[";
+    for (size_t i = 0; i < count; ++i) {
+        const Entity *e = &w.all[w.qsoWeights[r.weighted(w.qsoWeights)].first];
+        double lat = 0, lon = 0;
+        std::string state, county, refs = "[]", acts = "[]", source = r.unit() < 0.6 ? "RBN" : "Cluster";
+        placeIn(r, *e, &lat, &lon, &state, &county);
+        if (r.unit() < 0.25 && !w.parks.empty()) {
+            const Park &p = w.parks[r.below(w.parks.size())];
+            if (auto it = w.byDxcc.find(p.entity); it != w.byDxcc.end()) {
+                e = &w.all[it->second], lat = p.lat, lon = p.lon, source = "POTA", acts = "[\"POTA\"]";
+                refs = "[{\"id\":\"" + p.ref + "\",\"activity\":\"POTA\",\"name\":\"Bench Park\",\"grid\":\"" + grid(p.lat, p.lon, 6) + "\"}]";
+            }
+        }
+        std::string call = e->prefix;
+        if (!std::isdigit((unsigned char)call.back())) call += (char)('0' + r.below(10));
+        for (size_t k = 0, n = 2 + r.below(2); k < n; ++k) call += (char)('A' + r.below(26));
+        std::string band = bands[r.weighted(bands)].first;
+        const auto &sk = skimmers[r.below(sizeof skimmers / sizeof skimmers[0])];
+        long long t = now - (long long)r.below(1200);
+        char row[1024];
+        std::snprintf(row, sizeof row,
+                      "%s{\"id\":\"b%zu\",\"dx_call\":\"%s\",\"freq\":%s,\"mode\":\"%s\",\"time\":%lld,\"activities\":%s,\"activity_refs\":%s,"
+                      "\"dx_grid\":\"%s\",\"dx_latitude\":%.4f,\"dx_longitude\":%.4f,\"dx_location_good\":true,\"de_call\":\"%s\","
+                      "\"de_latitude\":%.2f,\"de_longitude\":%.2f,\"comment\":\"bench\",\"source\":\"%s\",\"received_time\":%lld}",
+                      i ? "," : "", i, call.c_str(), band.substr(0, band.find(' ')).c_str(), band.substr(band.find(' ') + 1).c_str(), t, acts.c_str(),
+                      refs.c_str(), grid(lat, lon, 6).c_str(), lat, lon, sk.call, sk.lat, sk.lon, source.c_str(), t + 5);
+        j += row;
+    }
+    return j + "]";
+}
+
+std::string sha256(const std::string &bytes) {
+    unsigned char d[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(bytes.data(), (CC_LONG)bytes.size(), d);
+    char hex[2 * CC_SHA256_DIGEST_LENGTH + 1];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; ++i) std::snprintf(hex + 2 * i, 3, "%02x", d[i]);
+    return hex;
+}
+
+constexpr size_t kParks = 80000;
+constexpr size_t kSpots = 300;
+constexpr const char *kHome = "EN52wa";
+
+}  // namespace
+
+void seedIni() {  // its station, before the plugin reads its settings; POTA's park list, as if downloaded
+    std::string ini = std::string("stationGrid=") + kHome + "\nstationCall=W9BEN\n";
+    [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    std::string parks = parkList(kParks);
+    [[NSData dataWithBytes:parks.data() length:parks.size()] writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint-pota-parks.csv"]
+                                                              atomically:YES];
+}
+
+#pragma mark - Timing
+
+namespace {
+
+struct Interval {
+    const char *name;
+    uint64_t start, end;
+};
+std::vector<Interval> gIntervals;
+using HookFn = void (*)(const char *name, uint64_t start, uint64_t end);  // the Map's timing hook (Panels/Map/MapSignposts.h)
+void timingHook(const char *name, uint64_t start, uint64_t end) { gIntervals.push_back({name, start, end}); }
+
+double ms(uint64_t ticks) {
+    static mach_timebase_info_data_t tb;
+    if (!tb.denom) mach_timebase_info(&tb);
+    return (double)ticks * tb.numer / tb.denom / 1e6;
+}
+
+std::string loadAverage() {
+    struct loadavg la{};
+    size_t len = sizeof la;
+    if (sysctlbyname("vm.loadavg", &la, &len, nullptr, 0) != 0) return "?";
+    char s[64];
+    std::snprintf(s, sizeof s, "%.2f %.2f %.2f", (double)la.ldavg[0] / la.fscale, (double)la.ldavg[1] / la.fscale, (double)la.ldavg[2] / la.fscale);
+    return s;
+}
+
+double quantile(std::vector<double> v, double q) {
+    if (v.empty()) return NAN;
+    std::sort(v.begin(), v.end());
+    double at = q * (double)(v.size() - 1);
+    size_t lo = (size_t)std::floor(at), hi = (size_t)std::ceil(at);
+    return v[lo] + (v[hi] - v[lo]) * (at - (double)lo);
+}
+
+// One step's times: the event's handling, the display and the commit (ms), and each interval's, by name (display: in the display;
+// "handler:" in the handling).
+struct Step {
+    double handler = 0, display = 0, commit = 0;
+    bool drew = false;
+    std::map<std::string, double> intervals;
+    double total() const { return handler + display + commit; }
+};
+
+// A made event: a real one for what it carries (deltas, phases), at a point of the Map's window of our choosing. The view asks an
+// event only for these.
+}  // namespace
+}  // namespace mapbenchmark
+
+@interface ADIFBenchEvent : NSObject
+@property NSPoint locationInWindow;
+@property CGFloat magnification;
+@property(strong) NSEvent *real;
+@end
+@implementation ADIFBenchEvent
+- (id)forwardingTargetForSelector:(SEL)sel {
+    return self.real;
+}
+@end
+
+namespace mapbenchmark {
+namespace {
+
+using interactivemap::mapView;
+using interactivemap::mapw;
+
+NSEvent *dragEvent(int dx, int dy) {
+    CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, dx);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaY, dy);
+    NSEvent *n = [NSEvent eventWithCGEvent:e];
+    CFRelease(e);
+    return n;
+}
+
+NSEvent *panEvent(int dx, int dy) {  // a trackpad's two-finger scroll: pixel deltas, so precise
+    CGEventRef e = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitPixel, 2, dy, dx, 0);
+    NSEvent *n = [NSEvent eventWithCGEvent:e];
+    CFRelease(e);
+    return n;
+}
+
+id wheelEvent(int lines, NSPoint at) {  // a mouse's wheel: lines, not precise
+    CGEventRef e = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitLine, 1, lines, 0, 0);
+    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];
+    b.real = [NSEvent eventWithCGEvent:e];
+    b.locationInWindow = at;
+    CFRelease(e);
+    return b;
+}
+
+id pinchEvent(double magnification, NSPoint at) {  // AppKit makes no magnify events for an app: one with what the view asks
+    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];
+    b.magnification = magnification;
+    b.locationInWindow = at;
+    return b;
+}
+
+// A window as large as asked, past the screen's edge: the map at the benchmark's size on a smaller screen. The benchmark's process
+// only (AppKit's own constraint, replaced for every window here).
+NSRect unconstrained(id, SEL, NSRect frame, NSScreen *) { return frame; }
+void unconstrainWindows() {
+    Method m = class_getInstanceMethod(NSWindow.class, @selector(constrainFrameRect:toScreen:));
+    class_replaceMethod(NSWindow.class, @selector(constrainFrameRect:toScreen:), (IMP)unconstrained, method_getTypeEncoding(m));
+}
+
+NSPoint mapMiddle() {  // the middle of what the floating controls leave clear, in the window
+    NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
+    return [mapView convertPoint:NSMakePoint(NSMidX(clear), NSMidY(clear)) toView:nil];
+}
+
+Step timed(const std::function<void()> &handle) {
+    Step s;
+    gIntervals.clear();
+    uint64_t t0 = mach_absolute_time();
+    handle();
+    uint64_t t1 = mach_absolute_time();
+    [mapView displayIfNeeded];
+    uint64_t t2 = mach_absolute_time();
+    [NSClassFromString(@"CATransaction") flush];  // the layer tree committed, as the run loop would (QuartzCore, loaded by AppKit)
+    uint64_t t3 = mach_absolute_time();
+    s.handler = ms(t1 - t0), s.display = ms(t2 - t1), s.commit = ms(t3 - t2);
+    for (const Interval &i : gIntervals) {
+        bool shown = i.start >= t1 && i.end <= t2;
+        s.intervals[(shown ? "" : "handler:") + std::string(i.name)] += ms(i.end - i.start);
+        if (shown && !std::strcmp(i.name, "drawRect")) s.drew = true;
+    }
+    return s;
+}
+
+void showView(double lon, double lat, double zoom) {
+    SEL sel = NSSelectorFromString(@"showLon:lat:zoom:");
+    NSInvocation *inv = [NSInvocation invocationWithMethodSignature:[mapView methodSignatureForSelector:sel]];
+    inv.target = mapView;
+    inv.selector = sel;
+    [inv setArgument:&lon atIndex:2];
+    [inv setArgument:&lat atIndex:3];
+    [inv setArgument:&zoom atIndex:4];
+    [inv invoke];
+}
+
+NSButton *box(NSString *ident) { return (NSButton *)viewWithIdentifier(mapw.contentView, ident); }
+void setOn(NSString *ident, bool on) {
+    if (NSButton *b = box(ident); b && (b.state == NSControlStateValueOn) != on) interactivemap::setBox(b, on);
+}
+
+// The layers: what a new user sees, and each of the heavy ones (on the default, alone, or all together).
+const std::vector<std::pair<std::string, std::vector<NSString *>>> &heavyLayers() {
+    static const std::vector<std::pair<std::string, std::vector<NSString *>>> all = {
+        {"paths", {@"map.lines"}},
+        {"grid", {@"map.overlay.grid"}},
+        {"cq", {@"map.show.cq", @"map.overlay.cq"}},
+        {"itu", {@"map.show.itu", @"map.overlay.itu"}},
+        {"states", {@"map.show.states", @"map.overlay.states"}},
+        {"counties", {@"map.show.counties", @"map.overlay.counties"}},
+        {"parks", {@"map.overlay.pota"}},
+        {"terrain", {@"map.terrain"}},
+        {"cities", {@"map.overlay.cities"}},
+        {"spots", {@"map.show.spots", @"map.overlay.spots"}},
+    };
+    return all;
+}
+
+void layers(const std::string &set) {  // "default", "heavy", or a heavy layer's name alone on the default
+    for (const auto &[name, idents] : heavyLayers())
+        for (NSString *ident : idents) setOn(ident, set == "heavy" || set == name);
+    if (set == "heavy" || set == "terrain") {
+        NSPopUpButton *strength = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.terrain.strength");
+        if (strength.indexOfSelectedItem != 1) {
+            [strength selectItemAtIndex:1];
+            [strength sendAction:strength.action to:strength.target];
+        }
+    }
+}
+
+void palette(bool night) {
+    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+    NSInteger want = night ? 4 : 0;
+    if (bar.selectedSegment == want) return;
+    bar.selectedSegment = want;
+    [bar sendAction:bar.action to:bar.target];
+}
+
+void projection(const std::string &p) {
+    NSPopUpButton *proj = interactivemap::proj;
+    NSInteger i = p == "equirect" ? 0 : p == "mercator" ? 1 : p == "equalearth" ? 2 : 3;
+    if (proj.indexOfSelectedItem == i) return;
+    [proj selectItemAtIndex:i];
+    [proj sendAction:proj.action to:proj.target];
+}
+
+struct Scenario {
+    std::string set, layers, projection, gesture;
+    double zoom = 1;
+    bool night = false;
+    std::string name(size_t qsos) const {
+        char z[16];
+        std::snprintf(z, sizeof z, "%gx", zoom);
+        return std::to_string(qsos / 1000) + "k/" + set + "/" + layers + "/" + projection + "/" + z + "/" + (night ? "night" : "day") + "/" + gesture;
+    }
+};
+
+// Where each zoom looks: the world; the eastern US and the Atlantic; around home (Map Detail from 12x).
+void place(const Scenario &s) {
+    bool globe = s.projection == "globe";
+    if (s.zoom <= 1) [findButton(mapw.contentView, @"World") performClick:nil];
+    else if (globe) showView(-88.1, 42.0, s.zoom);
+    else if (s.zoom <= 4) showView(-80, 42, s.zoom);
+    else showView(-88.1, 42.0, s.zoom);
+}
+
+struct Result {
+    Scenario scenario;
+    std::string name, load;
+    std::vector<Step> steps;
+    double refill = NAN;  // the list's refill after the steps (fillViewList), ms
+    size_t drew = 0;
+};
+
+Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
+    Result r;
+    r.scenario = s, r.name = s.name(qsos), r.load = loadAverage();
+    projection(s.projection);
+    palette(s.night);
+    layers(s.layers);
+    if (s.layers == "heavy" || s.layers == "spots") {  // the feeds' first answer (the fixtures), once
+        static bool came = false;
+        NSSegmentedControl *tabs = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+        auto spotsListed = [&] {
+            NSString *tab = [tabs labelForSegment:3];
+            return [tab hasPrefix:@"Spots ("] && ![tab isEqualToString:@"Spots (0)"];
+        };
+        if (!came) came = waitUntil(spotsListed, 10);
+    }
+    place(s);
+    pump(0.3);  // the list's refill and anything the changes queued
+    // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES:
+    // a folder; raw RGBA bytes).
+    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
+        NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
+        std::string file = r.name;
+        std::replace(file.begin(), file.end(), '/', '_');
+        std::ofstream(std::string(dir) + "/" + file + ".rgba", std::ios::binary)
+            .write((const char *)rep.bitmapData, (std::streamsize)(rep.bytesPerRow * rep.pixelsHigh));
+    }
+    NSPoint mid = mapMiddle();
+    bool globe = s.projection == "globe";
+    // Each step's event. Drags and pans go one way for half the steps, then back; zooms in for a few, then out, staying near
+    // the scenario's zoom; hover crosses the eastern US and back.
+    NSPoint from = interactivemap::pointFor(globe ? -100 : -95, 33), to = interactivemap::pointFor(globe ? -75 : -70, 46);
+    int half = stepsWanted / 2;  // steps there; then back
+    auto step = [&](int i) -> std::function<void()> {
+        int sign = i < half ? 1 : -1;
+        if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign)]; };
+        if (s.gesture == "pan") return [=] { [mapView scrollWheel:panEvent(-8 * sign, -3 * sign)]; };
+        if (s.gesture == "pinch") return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid)]; };
+        if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
+        // hover
+        double t = i < half ? (double)i / half : (double)(2 * half - i) / half;
+        NSPoint at = NSMakePoint(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+        return [=] { [mapView mouseMoved:interactivemap::mouse(NSEventTypeMouseMoved, at, 0)]; };
+    };
+    if (s.gesture == "hover") step(0)();
+    // The warm-up frame. A scenario whose frame takes longer than 0.4 s runs a third of the steps, longer than 2 s a twelfth (such
+    // frames vary little, and 60 of them would take minutes).
+    Step warm = timed([] { mapView.needsDisplay = YES; });
+    int steps = warm.total() > 2000 ? std::max(2, stepsWanted / 12) : warm.total() > 400 ? std::max(2, stepsWanted / 3) : stepsWanted;
+    half = steps / 2;
+    for (int i = 0; i < steps; ++i) {
+        Step st = timed(step(i));
+        r.drew += st.drew;
+        r.steps.push_back(st);
+    }
+    // The list's refill, queued by the steps' view changes, a sixth of a second after the first.
+    gIntervals.clear();
+    waitUntil([] {
+        for (const Interval &i : gIntervals)
+            if (!std::strcmp(i.name, "fillViewList")) return true;
+        return false;
+    }, 2);
+    for (const Interval &i : gIntervals)
+        if (!std::strcmp(i.name, "fillViewList")) r.refill = (std::isnan(r.refill) ? 0 : r.refill) + ms(i.end - i.start);
+    if (s.gesture == "hover")
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:mid modifierFlags:0 timestamp:0
+                                               windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+    return r;
+}
+
+std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) {
+    std::vector<Scenario> out;
+    const std::vector<std::string> projections = {"equirect", "mercator", "equalearth", "globe"};
+    if (sets.count("matrix"))
+        for (const std::string &l : {"default", "heavy"})
+            for (const std::string &p : projections)
+                for (double z : {1.0, 4.0, 12.0, 30.0}) out.push_back({"matrix", l, p, "drag", z, false});
+    if (sets.count("layers"))
+        for (const auto &[name, idents] : heavyLayers()) {
+            out.push_back({"layers", name, "equirect", "drag", 4, false});
+            out.push_back({"layers", name, "globe", "drag", 1, false});
+        }
+    if (sets.count("night"))  // heavy at 1x and on the globe only on the smallest log: a second and more a frame
+        for (const std::string &l : {"default", "heavy"}) {
+            if (l == "default" || qsos <= 10000) out.push_back({"night", l, "equirect", "drag", 1, true});
+            out.push_back({"night", l, "equirect", "drag", 4, true});
+            if (l == "default" || qsos <= 10000) out.push_back({"night", l, "globe", "drag", 1, true});
+        }
+    if (sets.count("gestures"))
+        for (const std::string &l : {"default", "heavy"}) {
+            for (const std::string &g : {"drag", "pan", "pinch", "wheel"}) out.push_back({"gestures", l, "equirect", g, 4, false});
+            for (const std::string &g : {"drag", "pan", "pinch"}) out.push_back({"gestures", l, "globe", g, 1, false});
+            if (l == "heavy") {
+                out.push_back({"gestures", l, "equirect", "hover", 4, false});
+                out.push_back({"gestures", l, "globe", "hover", 1, false});
+            }
+        }
+    return out;
+}
+
+#pragma mark - Results
+
+struct Stats {
+    double median = NAN, p95 = NAN, worst = NAN, mean = NAN;
+};
+Stats stats(const std::vector<double> &v) {
+    Stats s;
+    if (v.empty()) return s;
+    s.median = quantile(v, 0.5), s.p95 = quantile(v, 0.95), s.worst = *std::max_element(v.begin(), v.end());
+    double sum = 0;
+    for (double x : v) sum += x;
+    s.mean = sum / (double)v.size();
+    return s;
+}
+
+std::string num(double v, int places = 2) {
+    if (std::isnan(v)) return "";
+    char s[32];
+    std::snprintf(s, sizeof s, "%.*f", places, v);
+    return s;
+}
+
+void writeResults(const std::string &out, const std::vector<std::string> &setup, const std::vector<Result> &results) {
+    std::ofstream tsv(out + ".tsv"), md(out + ".md");
+    tsv << "scenario\tlog\tset\tlayers\tprojection\tzoom\tpalette\tgesture\tload\tmeasure\tn\tmedian_ms\tp95_ms\tworst_ms\tmean_ms\n";
+    md << "# Map benchmark\n\n";
+    for (const std::string &l : setup) md << "- " << l << "\n";
+    md << "\nFrame: the step's event handled, the map displayed (drawRect) and committed, in ms; budget 16.7 ms at 60 Hz, 8.3 ms at "
+          "120 Hz. Top layers: the intervals' medians inside the frame.\n\n";
+    md << "| Scenario | Frames drawn | Median | p95 | Worst | drawRect median | Handler median | Refill | Top intervals (median ms) |\n";
+    md << "|---|---|---|---|---|---|---|---|---|\n";
+    for (const Result &r : results) {
+        const Scenario &s = r.scenario;
+        std::string prefix = r.name + "\t" + r.name.substr(0, r.name.find('/')) + "\t" + s.set + "\t" + s.layers + "\t" + s.projection + "\t" +
+                             num(s.zoom, 0) + "\t" + (s.night ? "night" : "day") + "\t" + s.gesture + "\t" + r.load + "\t";
+        auto row = [&](const std::string &measure, const std::vector<double> &v) {
+            Stats st = stats(v);
+            tsv << prefix << measure << "\t" << v.size() << "\t" << num(st.median, 3) << "\t" << num(st.p95, 3) << "\t" << num(st.worst, 3)
+                << "\t" << num(st.mean, 3) << "\n";
+            return st;
+        };
+        std::vector<double> total, handler, display, commit;
+        std::map<std::string, std::vector<double>> named;
+        for (const Step &st : r.steps) {
+            total.push_back(st.total()), handler.push_back(st.handler), display.push_back(st.display), commit.push_back(st.commit);
+            for (const auto &[n, v] : st.intervals) named[n];
+        }
+        for (const Step &st : r.steps)
+            for (auto &[n, v] : named) {
+                auto it = st.intervals.find(n);
+                v.push_back(it == st.intervals.end() ? 0 : it->second);
+            }
+        Stats t = row("frame", total);
+        row("handler", handler), row("display", display), row("commit", commit);
+        Stats draw = named.count("drawRect") ? stats(named["drawRect"]) : Stats();
+        Stats hand = stats(handler);
+        std::vector<std::pair<double, std::string>> top;
+        for (const auto &[n, v] : named) {
+            Stats st = row(n, v);
+            if (n != "drawRect" && n != "drawMap" && n.rfind("handler:", 0) != 0) top.emplace_back(st.median, n);
+        }
+        tsv << prefix << "refill\t1\t" << num(r.refill, 3) << "\t\t\t\n";
+        std::sort(top.rbegin(), top.rend());
+        std::string tops;
+        for (size_t i = 0; i < top.size() && i < 4; ++i) tops += (i ? ", " : "") + top[i].second + " " + num(top[i].first, 1);
+        md << "| " << r.name << " | " << r.drew << "/" << r.steps.size() << " | " << num(t.median, 1) << " | " << num(t.p95, 1) << " | "
+           << num(t.worst, 1) << " | " << num(draw.median, 1) << " | " << num(hand.median, 2) << " | " << num(r.refill, 1) << " | " << tops
+           << " |\n";
+    }
+}
+
+std::set<std::string> listFromEnv(const char *var, const char *fallback) {
+    std::set<std::string> out;
+    std::stringstream ss(getenv(var) ?: fallback);
+    for (std::string x; std::getline(ss, x, ',');)
+        if (!x.empty()) out.insert(x);
+    return out;
+}
+
+}  // namespace
+
+#pragma mark - The benchmark
+
+void benchmark() {
+    const char *outEnv = getenv("ADIFLINT_BENCH_OUT");
+    std::string out = outEnv ? outEnv : std::string(tmp.UTF8String) + "/map-benchmark";
+    std::string logsDir = out + "-logs";
+    [[NSFileManager defaultManager] createDirectoryAtPath:@(logsDir.c_str()) withIntermediateDirectories:YES attributes:nil error:nil];
+    std::set<std::string> sets = listFromEnv("ADIFLINT_BENCH_SETS", "matrix,layers,night,gestures");
+    std::vector<size_t> sizes;
+    for (const std::string &s : listFromEnv("ADIFLINT_BENCH_LOGS", "10000,30000,100000")) sizes.push_back((size_t)std::atol(s.c_str()));
+    std::sort(sizes.begin(), sizes.end());
+    std::set<std::string> only = listFromEnv("ADIFLINT_BENCH_ONLY", "");
+    int steps = getenv("ADIFLINT_BENCH_STEPS") ? std::max(2, std::atoi(getenv("ADIFLINT_BENCH_STEPS"))) : 60;
+    std::vector<std::string> setup;
+    std::vector<Result> results;
+    {  // the spots the Spots layer asks for, from the fixtures' folder (a copy: tools/map-benchmark.sh)
+        std::string spots = spotsJson((long long)time(nullptr), kSpots);
+        std::ofstream(std::string(argv[2]) + "/spothole/map-spots.json", std::ios::binary) << spots;
+        setup.push_back("Spots: " + std::to_string(kSpots) + " (generated, Spothole's form, in the last 20 minutes)");
+    }
+    ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), timingHook);
+    for (size_t qsos : sizes) {
+        std::string text = makeLog(qsos);
+        std::string path = logsDir + "/map-bench-" + std::to_string(qsos) + ".adi";
+        std::ofstream(path, std::ios::binary) << text;
+        setup.push_back("Log " + std::to_string(qsos) + " QSOs: " + std::to_string(text.size()) + " bytes, SHA-256 " + sha256(text));
+        H.doc = text;
+        H.path = path;
+        NSString *before = interactivemap::mapw ? interactivemap::mapSummary() : nil;
+        notify(NPPN_BUFFERACTIVATED);
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        pump(0.3);
+        if (!interactivemap::mapw) {
+            run("Map & Explorer...");
+            interactivemap::mapw = windowIdentified(@"map.window");
+            NSMutableArray *views = [NSMutableArray array];
+            collect(interactivemap::mapw.contentView, NSClassFromString(@"ADIFMapView"), views);
+            interactivemap::mapView = views.firstObject;
+            interactivemap::proj = findPopupWith(interactivemap::mapw.contentView, @"Mercator");
+        }
+        waitUntil([&] { return interactivemap::mapw && ![interactivemap::mapSummary() isEqualToString:before ?: @""]; }, 60);
+        if (!mapView) {
+            std::printf("map-benchmark: no map\n");
+            return;
+        }
+        // The map at 1440 x 900 points, the window round it as large as that needs.
+        unconstrainWindows();
+        for (int k = 0; k < 3; ++k) {
+            [mapw.contentView layoutSubtreeIfNeeded];
+            NSSize now = mapView.bounds.size, content = mapw.contentView.frame.size;
+            if (now.width == 1440 && now.height == 900) break;
+            [mapw setContentSize:NSMakeSize(content.width + 1440 - now.width, content.height + 900 - now.height)];
+        }
+        [mapw.contentView layoutSubtreeIfNeeded];
+        if (results.empty()) {
+            NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
+            NSScreen *screen = mapw.screen ?: NSScreen.mainScreen;
+            long hz = 60;
+            if (@available(macOS 12.0, *)) hz = (long)screen.maximumFramesPerSecond;
+            setup.push_back("Map view " + num(mapView.bounds.size.width, 0) + " x " + num(mapView.bounds.size.height, 0) +
+                            " points (clear of the floating controls: " +
+                            num(clear.size.width, 0) + " x " + num(clear.size.height, 0) + "); window content " +
+                            num(mapw.contentView.frame.size.width, 0) + " x " + num(mapw.contentView.frame.size.height, 0) + "; backing scale " +
+                            num(mapw.backingScaleFactor, 1) + "; screen " + num(screen.frame.size.width, 0) + " x " +
+                            num(screen.frame.size.height, 0) +
+                            " points, up to " + std::to_string(hz) + " Hz");
+            std::string dir = std::string(argv[1]).substr(0, std::string(argv[1]).find_last_of('/'));
+            for (const char *f : {"map-detail.bin", "relief.jpg"}) {
+                struct stat st{};
+                bool there = stat((dir + "/" + f).c_str(), &st) == 0;
+                setup.push_back(std::string(f) + (there ? " present (" + std::to_string((long long)st.st_size) + " bytes)" : " missing"));
+            }
+            setup.push_back("POTA park list (generated): " + std::to_string(kParks) + " parks; the harness's own fixture has 7");
+            setup.push_back("Load average at the start: " + loadAverage());
+        }
+        setup.push_back(std::to_string(qsos) + " QSOs on the map: " + std::string(interactivemap::mapSummary().UTF8String ?: ""));
+        for (const Scenario &s : scenarios(sets, qsos)) {
+            std::string name = s.name(qsos);
+            if (!only.empty() && std::none_of(only.begin(), only.end(), [&](const std::string &o) { return name.find(o) != std::string::npos; }))
+                continue;
+            Result r = runScenario(s, qsos, steps);
+            Stats t = stats([&] {
+                std::vector<double> v;
+                for (const Step &st : r.steps) v.push_back(st.total());
+                return v;
+            }());
+            std::printf("%-58s drew %zu/%zu  median %8.2f  p95 %8.2f  worst %8.2f ms  refill %6.1f  load %s\n", name.c_str(), r.drew, r.steps.size(),
+                        t.median, t.p95, t.worst, r.refill, r.load.c_str());
+            std::fflush(stdout);
+            results.push_back(std::move(r));
+        }
+    }
+    ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), nullptr);
+    setup.push_back("Load average at the end: " + loadAverage());
+    writeResults(out, setup, results);
+    std::printf("map-benchmark: %zu scenarios, results in %s.md and %s.tsv\n", results.size(), out.c_str(), out.c_str());
+    [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+}
+
+}  // namespace mapbenchmark

@@ -360,6 +360,15 @@ void seedIni();
 void panelHosts();
 }  // namespace panelhosts
 
+#pragma mark - MapBenchmark
+
+namespace mapbenchmark {
+/// The benchmark mode's ini (its station) and POTA's park list (generated, its real size), written before the plugin reads them.
+void seedIni();
+/// The Map's frames timed during each gesture on generated logs, a frame and a layer at a time; the results in ADIFLINT_BENCH_OUT.
+void benchmark();
+}  // namespace mapbenchmark
+
 #pragma mark - LanguageReport
 
 namespace languagereport {

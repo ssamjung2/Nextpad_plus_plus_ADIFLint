@@ -415,6 +415,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/LogTable.mm
         tests/harness/LogTools.mm
         tests/harness/main.mm
+        tests/harness/MapBenchmark.mm
         tests/harness/MapDisplay.mm
         tests/harness/NewQso.mm
         tests/harness/OfflineMode.mm

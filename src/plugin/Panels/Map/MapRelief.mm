@@ -144,6 +144,7 @@ struct ReliefShown {
 @implementation ADIFMapView (Relief)
 
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land {
+    MAP_INTERVAL("drawRelief");
     if (_style.terrain <= 0 || !land) return;
     // Zoomed in past the relief's own detail (some 23 pixels a degree), it fades out.
     double fade = std::clamp((48 - _zoom) / (48 - 16), 0.0, 1.0);

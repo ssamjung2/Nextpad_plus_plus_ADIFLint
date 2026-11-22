@@ -712,6 +712,7 @@ void fitListBars() {
 
 // The list again, for the kind chosen: its rows, sorted, the page shown, the title, the pager.
 void fillViewList() {
+    MAP_INTERVAL("fillViewList");
     mw.listQueued = false;
     if (!mw.listPanel || mw.listPanel.hidden) return;
     int kind = (int)std::clamp<NSInteger>(mw.listKind.selectedSegment, 0, kListKinds - 1);

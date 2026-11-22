@@ -111,6 +111,7 @@ double heatAt(double lon, double lat) {
 // The aurora: SWPC's chance of seeing it overhead, from 5% faint green to 50% and more red, as
 // SWPC's own maps colour it.
 - (void)drawAurora:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawAurora");
     if (!_style.aurora) return;
     const adif::AuroraGrid &g = solar::aurora();
     if (g.value.empty()) return;
@@ -127,6 +128,7 @@ double heatAt(double lon, double lat) {
 // The spots shown (the filters' and the Quick View's), as a heat map: where many stations are
 // spotted now, warmer.
 - (void)drawSpotHeat:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSpotHeat");
     if (!_style.spotHeat || !_style[kLayerSpots].show || _spots.empty()) return;
     fillHeat(_spots, _spotsNow);
     drawRaster(self, d, 4, [&](double lon, double lat, uint8_t *o) {
@@ -148,6 +150,7 @@ double heatAt(double lon, double lat) {
 // The beacons: each a small mast; the ones sending now (on the band picked out, else on each
 // band) ringed in their band's colour with the frequency.
 - (void)drawBeacons:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawBeacons");
     if (!_style.beacons) return;
     const MapPalette &pal = *d.pal;
     double now = [[NSDate date] timeIntervalSince1970];

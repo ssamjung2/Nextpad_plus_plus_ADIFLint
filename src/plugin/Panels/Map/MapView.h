@@ -5,6 +5,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "Panels/Map/MapSignposts.h"
+
 #include "adif_detail.h"
 #include "adif_needs.h"
 #include "adif_palette.h"
@@ -375,6 +377,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (std::pair<size_t, size_t>)workedCount:(int)layer;
 // The same, confirmed only by the services in `accept` (1 card, 2 LoTW, 4 eQSL): an award's own.
 - (std::pair<size_t, size_t>)workedCount:(int)layer accepting:(int)accept;
+/// The benchmark's timing hook (MapSignposts.h): told each signposted interval as it ends; nullptr, as it starts, turns it off.
+/// For the Map benchmark only (tools/map-benchmark.sh).
++ (void)setTimingHook:(mapview::TimingHook)hook;
 @end
 
 // What MapView.mm implements for the layers and the window.

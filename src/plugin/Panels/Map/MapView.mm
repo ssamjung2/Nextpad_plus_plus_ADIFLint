@@ -25,6 +25,13 @@ using namespace mapview;
 
 namespace mapview {
 
+os_log_t signposts() {
+    static os_log_t log = os_log_create("org.nextpad.adiflint", "map");
+    return log;
+}
+
+TimingHook timingHook = nullptr;
+
 // ── Colours ──
 
 NSColor *rgb(unsigned hex, CGFloat a) {
@@ -107,6 +114,7 @@ double webZoom(double zoom) { return std::log2(std::max(1.0, zoom)) + 2; }
 // a shape's rank.
 CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east, double north,
                             const std::function<bool(int)> &keep) {
+    MAP_INTERVAL("detailPath");
     const adif::MapDetail &detail = mapDetail();
     CGMutablePathRef m = CGPathCreateMutable();
     for (size_t i : detail.within(l, west, south, east, north)) {
@@ -135,6 +143,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     }
     CGPathRef &p = cache[{(int)l, maxRank}];
     if (p) return p;
+    MAP_INTERVAL("projectedLayer");
     bool polygons = l == adif::MapLayer::Land110 || l == adif::MapLayer::Land50 || l == adif::MapLayer::Lakes110 || l == adif::MapLayer::Lakes50;
     CGMutablePathRef m = CGPathCreateMutable();
     for (size_t i = 0; i < adif::layerShapeCount(l); ++i) {
@@ -153,6 +162,10 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }  // namespace mapview
 
 @implementation ADIFMapView
+
++ (void)setTimingHook:(mapview::TimingHook)hook {
+    mapview::timingHook = hook;
+}
 
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
@@ -352,6 +365,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // The information box, bottom right (above the legend when that is there too): a heading, then each label and
 // its value, a long value wrapped; cut short with "..." when the map is too low for all of it.
 - (void)drawInfoBox {
+    MAP_INTERVAL("drawInfoBox");
     const MapPalette &pal = paletteAt(_style.palette);
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.92];
     NSColor *soft = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6];
@@ -755,6 +769,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)viewChanged {
+    MAP_INTERVAL("viewChanged");
     [self clampCenter];
     self.needsDisplay = YES;
     if (self.onViewChanged) self.onViewChanged();
@@ -1101,6 +1116,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // On the night palette the map is drawn off screen and shown as reds of its brightness (red on
 // black keeps night vision), the legend and labels too; in an exported PNG as well.
 - (void)drawRect:(NSRect)dirty {
+    MAP_INTERVAL("drawRect");
     if (!paletteAt(_style.palette).night) {
         [self drawMap];
         return;
@@ -1128,12 +1144,17 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     [NSGraphicsContext restoreGraphicsState];
     unsigned char *data = rep.bitmapData;
     NSInteger row = rep.bytesPerRow;
-    for (NSInteger y = 0; y < h; ++y)
-        for (NSInteger x = 0; x < w; ++x) {
-            unsigned char *p = data + y * row + x * 4;
-            double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
-            p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10), p[2] = (unsigned char)(lum * 0.06);
-        }
+    {
+        MAP_INTERVAL("nightRecolour");
+        for (NSInteger y = 0; y < h; ++y)
+            for (NSInteger x = 0; x < w; ++x) {
+                unsigned char *p = data + y * row + x * 4;
+                double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
+                p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10),
+                p[2] = (unsigned char)(lum * 0.06);
+            }
+    }
+    MAP_INTERVAL("nightShow");
     // In the screen's own colours: its red, with no green or blue added by a colour conversion.
     NSColorSpace *screen = self.window.colorSpace;
     if (screen && screen.colorSpaceModel == NSColorSpaceModelRGB)
@@ -1142,6 +1163,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)drawMap {
+    MAP_INTERVAL("drawMap");
     MapDrawCtx d;
     static const CGFloat kReference[] = {1.0, 0.6, 0.35};  // strong, subtle, faint
     d.ref = kReference[std::clamp(_style.reference, 0, 2)];
@@ -1195,6 +1217,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // A distance scale at the bottom left (beside the legend): four steps of a round distance, as
 // measured across the middle of the view, in kilometres or miles.
 - (void)drawScaleBar {
+    MAP_INTERVAL("drawScaleBar");
     NSRect b = self.bounds;
     NSPoint mid = NSMakePoint(NSMidX(b), NSMidY(b));
     double lon1, lat1, lon2, lat2;
@@ -1250,6 +1273,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // The Spots layer's rate, top right: the spots made in the last minute, and the last five minutes'
 // average a minute, so a burst shows against the usual.
 - (void)drawSpotRate {
+    MAP_INTERVAL("drawSpotRate");
     const MapPalette &pal = paletteAt(_style.palette);
     CGFloat ts = _style.textScale;
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.92];
@@ -1290,6 +1314,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // The key to the colours and markers, in a corner or across the map (in the PNG too). The spots' kinds
 // and bands, and the other programs, are entries a click turns off or on (faded while off).
 - (void)drawLegend {
+    MAP_INTERVAL("drawLegend");
     const MapPalette &pal = paletteAt(_style.palette);
     _legendKeys.clear();
     _legendNames.clear();
@@ -1626,6 +1651,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // ── Pointer and keys ──
 
 - (ADIFMapHit)hitAt:(NSPoint)p {
+    MAP_INTERVAL("hitAt");
     ADIFMapHit h;
     double lon, lat;
     if (![self lonLatAt:p lon:&lon lat:&lat]) return h;

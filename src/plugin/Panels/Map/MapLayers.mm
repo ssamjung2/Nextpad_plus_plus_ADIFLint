@@ -121,6 +121,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // 6 degrees down (civil twilight), tinted gold. Drawn as an image of the view at a quarter of its
 // size, each pixel by the sun's height there (adif_sun), so it fits every projection.
 - (void)drawDayNight:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawDayNight");
     if (!_style.dayNight && !_style.greyLine) return;
     NSRect b = d.b;
     double t = [self sunSeconds];
@@ -183,6 +184,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // The areas worked: each CQ and ITU zone, US state and county in the log, shaded in the map's
 // colours, the most particular on top (zones, then states, then counties).
 - (void)drawWorkedAreas:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawWorkedAreas");
     NSRect b = d.b;
     for (MapLayerId l : {kLayerCq, kLayerItu, kLayerStates, kLayerCounties}) {
         if (!_style[l].show) continue;
@@ -219,6 +221,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // The world: ocean, clipped to its outline; then land, lakes, rivers and borders on the plane.
 // Leaves two states saved, the view's bounds and the world's outline, which drawRect restores.
 - (void)drawBase:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawBase");
     NSRect b = self.bounds;
     const MapPalette &pal = paletteAt(_style.palette);
     CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
@@ -350,6 +353,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Maidenhead fields (20 x 10 degrees), and squares (2 x 1) when they are big enough to see.
 - (void)drawGridLines:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawGridLines");
     CGFloat ink = d.ink;
     bool curved = d.curved;
     double west = d.west, south = d.south, east = d.east, north = d.north;
@@ -393,6 +397,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     // States, Sardinia from Italy: adif::dxccRings). One with no land at this scale, or whose
     // land is too small on screen to see, is a dot, drawn further down.
 - (void)drawDxccLand:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawDxccLand");
     NSRect b = d.b;
     _entityDot.assign(_entities.size(), true);
     if (_style[kLayerCountries].show) {
@@ -427,6 +432,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     // Overlays: countries, US states, ITU zones and CQ zones, outlined, each named (when its
     // Labels box is ticked) where its name fits inside it on screen.
 - (void)drawOverlays:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawOverlays");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
@@ -484,6 +490,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // rest, dashed. Each named by its reference where there's room, the log's groups first, and with
 // its name too where the box is wide enough.
 - (void)drawIota:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawIota");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     double south = d.south, north = d.north;
@@ -558,6 +565,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     // Cities: Natural Earth's 7,300, more as you zoom in (each from its own zoom), the most
     // populous first, each name only where it doesn't run into another.
 - (void)drawCities:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawCities");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
@@ -634,6 +642,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     // above your station too, where a great circle is a straight line. Arches show past the
     // globe's edge, so they are drawn outside the world's clip.
 - (void)drawLines:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawLines");
     CGContextRef ctx = d.ctx;
     bool globe = d.globe;
     bool arched = globe && _style.arcs;
@@ -687,6 +696,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Worked squares.
 - (void)drawSquares:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSquares");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     if (_style[kLayerSquares].show) {
@@ -720,6 +730,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Field and square names, once there is room for them.
 - (void)drawGridLabels:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawGridLabels");
     NSRect b = d.b;
     bool curved = d.curved;
     double west = d.west, south = d.south, east = d.east, north = d.north;
@@ -751,6 +762,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Distance rings around home (and bearings on the globe, when it is centred there).
 - (void)drawRings:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawRings");
     NSRect b = d.b;
     CGFloat ink = d.ink;
     bool globe = d.globe;
@@ -799,6 +811,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // DXCC dots, for the entities whose land isn't shaded.
 - (void)drawDxccDots:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawDxccDots");
     NSRect b = d.b;
     CGFloat ink = d.ink;
     if (_style[kLayerCountries].show)
@@ -819,6 +832,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Contacts: a marker at each QSO's own place (LAT and LON, else a 6 or 8 character grid).
 - (void)drawContacts:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawContacts");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
@@ -851,6 +865,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Parks (triangles) and other programs' references (diamonds, a colour each).
 - (void)drawPrograms:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawPrograms");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
@@ -874,6 +889,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // Your station: a star at each MY_GRIDSQUARE.
 - (void)drawMine:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawMine");
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
     if (_style.mine)
@@ -890,6 +906,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 
     // The square under the pointer and the one chosen, outlined.
 - (void)drawSelection:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSelection");
     CGFloat ink = d.ink;
     for (const ADIFMapHit *h : {&_hover, &_selected}) {
         if (h->square.empty() || (h->kind != ADIFMapHit::Square && h->kind != ADIFMapHit::Empty)) continue;
@@ -981,6 +998,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // A search's find, over everything: a grid square (2 to 8 characters) in a bold outline with a faint
 // fill, or a station as a map pin; each with a card of what is known.
 - (void)drawFound:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawFound");
     NSColor *accent = NSColor.systemPinkColor;
     if (!_foundGrid.empty()) {
         NSBezierPath *box = [self gridPath:_foundGrid];
@@ -1062,6 +1080,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // A ring in the system's accent colour, softly glowing, round the chosen marker: what is chosen
 // stands out from everything else on the map.
 - (void)drawSelectionHalo {
+    MAP_INTERVAL("drawSelectionHalo");
     NSPoint p;
     double r = 0;
     if (![self selectionAt:&p radius:&r]) return;
@@ -1083,6 +1102,7 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 // Style Options' spotlight: with something chosen, the rest of the map dimmed, the chosen thing
 // (and a little round it, or its own square, area, outline or box) left clear.
 - (void)drawSpotlight:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSpotlight");
     NSBezierPath *hole = [self selectionShape];
     NSPoint p;
     double r = 0;
@@ -1186,6 +1206,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // to see is drawn as that instead. Worked out again when the view, the log, the list or the
 // outlines change; the pointer and the list of parks in view find them here.
 - (void)placeParks {
+    MAP_INTERVAL("placeParks");
     NSRect b = self.bounds;
     const adif::PotaParks &list = ADIFPotaParks();
     bool show = _style[kLayerPota].show, open = _style[kLayerPota].overlay;
@@ -1314,6 +1335,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 // POTA parks' outlines (Settings → POTA Parks → Park Outlines), under the rings and pins.
 - (void)drawParkOutlines {
+    MAP_INTERVAL("drawParkOutlines");
     if (!parkoutlines::shown()) return;
     _outlineCredit = 0;
     if (!_style[kLayerPota].show && !_style[kLayerPota].overlay) return;
@@ -1373,6 +1395,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // The parks' badges: those you haven't worked (badges, or dots where they are many), or those you
 // worked; not where the outline is drawn instead.
 - (void)drawParkBadges:(BOOL)worked {
+    MAP_INTERVAL("drawParkBadges");
     const MapPalette &pal = paletteAt(_style.palette);
     NSColor *tint = rgb(pal.park);
     std::vector<CGRect> dots;
@@ -1438,6 +1461,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // its outline is drawn instead), where it doesn't run into another: the parks you worked always,
 // the others once the view is down to 250 of them, and their names too once it is down to 60.
 - (void)drawParkLabelsIn:(NSRect)b {
+    MAP_INTERVAL("drawParkLabelsIn");
     const adif::PotaParks &list = ADIFPotaParks();
     const MapPalette &pal = paletteAt(_style.palette);
     NSColor *ink = pal.night ? [NSColor colorWithCalibratedWhite:1 alpha:0.9] : [NSColor colorWithCalibratedWhite:0.08 alpha:0.92];
@@ -1552,6 +1576,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // The spot under the pointer: its own ring as two long dashes, turning (held still with Reduce
 // Motion), on a layer over the map so that the map isn't drawn again to turn it.
 - (void)placeHoverRings {
+    MAP_INTERVAL("placeHoverRings");
     bool on = _hover.kind == ADIFMapHit::Spot && _hover.index < _spots.size() && _style[kLayerSpots].show;
     if (!on && !_hoverRingsView) return;
     if (!_hoverRingsView) {
@@ -1648,6 +1673,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // colour (arched over the globe, as the contacts' lines are), with its distance and bearing at
 // its middle: where to point the antenna.
 - (void)drawChosenPath:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawChosenPath");
     if (!_hasHome) return;
     const ADIFMapHit &h = _selected;
     double lat = 0, lon = 0;
@@ -1693,6 +1719,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (void)drawSpotLines:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSpotLines");
     if (!_style[kLayerSpots].show) return;
     bool arched = d.globe && _style.arcs;
     if (arched) CGContextRestoreGState(d.ctx);  // arches show past the globe's edge: outside the world's clip, as the contacts' do
@@ -1760,6 +1787,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // The stations that heard the spots (Style Options → Spotters), bigger and solid for the spot or
 // spotter under the pointer or chosen.
 - (void)drawSpotters:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSpotters");
     if (!_style[kLayerSpots].show || _style.spotters == 0) return;
     for (size_t j = 0; j < _spotters.size(); ++j) {
         NSPoint p = [self viewPointForLon:_spotters[j].lon lat:_spotters[j].lat];
@@ -1772,6 +1800,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // Show: a marker at each station spotted. Labels: its call beside it, where there's room, with
 // what Style Options chooses under it (mode, frequency, age, report); then the spotters' calls.
 - (void)drawSpots:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawSpots");
     if (!_style[kLayerSpots].show) return;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;

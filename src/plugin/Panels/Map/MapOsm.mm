@@ -209,6 +209,7 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
 }
 
 - (void)drawOsm:(MapDrawCtx &)d {
+    MAP_INTERVAL("drawOsm");
     _osmDrawn = NO;
     const std::vector<mapdetail::Region> &regions = mapdetail::regions();
     if (regions.empty()) return;
@@ -418,6 +419,7 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
 }
 
 - (void)drawOsmCredit {
+    MAP_INTERVAL("drawOsmCredit");
     NSString *credit = [self creditLine];
     if (!credit.length) return;
     const MapPalette &pal = paletteAt(_style.palette);

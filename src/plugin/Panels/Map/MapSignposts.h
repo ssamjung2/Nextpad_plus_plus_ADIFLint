@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's signposts: an os_signpost interval for each frame, each layer it draws, the Night pass, the parks placed, the
+// terrain, the paths projected, the hit test under the pointer, a view change and the list's refill, so Instruments' os_signpost
+// instrument shows where a frame goes. They draw nothing. When nothing records, an interval costs some 0.6 µs (measured on an
+// M2 Max): about 40 of them a frame.
+//
+// Log:       subsystem org.nextpad.adiflint, category map.
+// Threading: the main thread (the drawing and the list).
+// Tests:     the Map benchmark (tools/map-benchmark.sh) reads each interval's time through the timing hook, which is off
+//            (nullptr) unless the benchmark sets it (+[ADIFMapView setTimingHook:]): a branch an interval.
+#pragma once
+
+#include <mach/mach_time.h>
+#include <os/signpost.h>
+
+#include <cstdint>
+
+namespace mapview {
+
+/// The log the Map's signposts go to: subsystem org.nextpad.adiflint, category map.
+os_log_t signposts();
+
+/// Told each interval as it ends: its name, and its start and end in mach_absolute_time units. For the benchmark only.
+using TimingHook = void (*)(const char *name, uint64_t start, uint64_t end);
+/// The benchmark's hook; nullptr (as it starts) when nothing reads the intervals.
+extern TimingHook timingHook;
+
+/// The end of an interval MAP_INTERVAL began: its signpost, then the timing hook's call when one is set.
+struct IntervalEnd {
+    const char *name;
+    void (*end)();
+    uint64_t start;
+    IntervalEnd(const char *n, void (*e)()) : name(n), end(e), start(timingHook ? mach_absolute_time() : 0) {}
+    ~IntervalEnd() {
+        end();
+        if (timingHook) timingHook(name, start, mach_absolute_time());
+    }
+    IntervalEnd(const IntervalEnd &) = delete;
+    IntervalEnd &operator=(const IntervalEnd &) = delete;
+};
+
+}  // namespace mapview
+
+#define MAP_INTERVAL_JOIN2(a, b) a##b
+#define MAP_INTERVAL_JOIN(a, b) MAP_INTERVAL_JOIN2(a, b)
+/// An interval named `literal` from here to the end of the enclosing scope. The name is a string literal, as os_signpost's macros
+/// need (os/signpost.h); intervals of one name never overlap (the main thread), so they share OS_SIGNPOST_ID_EXCLUSIVE.
+#define MAP_INTERVAL(literal)                                                                  \
+    os_signpost_interval_begin(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal);       \
+    const mapview::IntervalEnd MAP_INTERVAL_JOIN(mapInterval, __LINE__)(literal, [] {          \
+        os_signpost_interval_end(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal);     \
+    })

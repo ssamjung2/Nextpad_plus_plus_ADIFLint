@@ -100,6 +100,13 @@ Also run, before a pull request that touches the plugin or the core:
   saves them into `docs/images` from the harness, the map and Log Table drawn from a
   generated sample log (`ADIFLINT_DOCS=1`), never a real one. Add a window to its list to
   use a new one.
+- **The Interactive Map's speed**, for a change to its drawing: `ADIFLINT_BUILD_DIR=build tools/map-benchmark.sh OUT`
+  times its frames (the event, the drawing and the commit, a layer at a time) on generated logs of 10,000, 30,000 and
+  100,000 QSOs, and writes `OUT.md` and `OUT.tsv`. It measures and checks nothing, so it isn't a CTest test, and it takes
+  15 to 30 minutes a log: `ADIFLINT_BENCH_LOGS`, `ADIFLINT_BENCH_SETS`, `ADIFLINT_BENCH_ONLY` and `ADIFLINT_BENCH_STEPS`
+  choose what it runs, and `tools/map-benchmark.sh --summary OUT RUN.tsv…` takes several runs' medians. Run it with
+  nothing else busy. Its intervals are `os_signpost`s (subsystem `org.nextpad.adiflint`, category `map`), which
+  Instruments' os_signpost instrument shows; a new drawing method gets one (`MAP_INTERVAL("name")`).
 
 ## Project layout
 
@@ -130,7 +137,7 @@ Also run, before a pull request that touches the plugin or the core:
 | `data/` | AD1C's country file (see `SOURCE.md`), the Map's 1:10m detail (`map-detail.bin`) and terrain (`relief.jpg`), `toolbar/`, the toolbar icons, and `lang/`, the language tables, all installed beside the plugin; and `lang-retired.json`, strings no source uses any more, kept with their translations (not installed) |
 | `third_party/` | The Nextpad++ plugin header and Scintilla headers, unchanged (see `README.md` there) |
 | `tests/` | The tests above, their fixtures and the official ADIF test file; `harness/`, the host harness (a file per surface, the fixture in `Fixture/`) |
-| `tools/` | The table generator; the map data generators (`gen_world_outline.py`, `gen_map_overlays.py`, `gen_map_detail.py`, `gen_relief.py`); `make-release.sh`; `docs-screenshots.sh`; the translation tools (`extract_strings.py`, `merge_translations.py`, `lang-report.sh`, `lang-layout-check.sh`); `pmtiles_dev.cpp`, a developer's tool for PMTiles files; and `make-toolbar-icons.m`, which draws the toolbar icons (run it after changing them) |
+| `tools/` | The table generator; the map data generators (`gen_world_outline.py`, `gen_map_overlays.py`, `gen_map_detail.py`, `gen_relief.py`); `make-release.sh`; `docs-screenshots.sh`; the translation tools (`extract_strings.py`, `merge_translations.py`, `lang-report.sh`, `lang-layout-check.sh`); `pmtiles_dev.cpp`, a developer's tool for PMTiles files; and `make-toolbar-icons.m`, which draws the toolbar icons (run it after changing them); `map-benchmark.sh`, the Interactive Map's frames timed, and `map_benchmark_summary.py`, its runs' medians |
 
 ## Guidelines for changes
 
