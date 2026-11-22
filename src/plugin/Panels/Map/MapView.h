@@ -1,6 +1,6 @@
 // The Map's view, ADIFMapView, and what its files share: Map.mm builds the window around it,
-// MapView.mm holds the view (the plane, the pointer, the legend) and MapLayers.mm draws the
-// layers, one method each, in drawRect's order.
+// MapView.mm holds the view (the plane, the pointer, the legend), MapLayers.mm draws the
+// layers, one method each, in drawRect's order, and MapCaches.h is what they keep between frames.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -218,6 +218,31 @@ inline adif::Overlay layerOverlay(int layer) {
                                  : adif::Overlay::ItuZones;
 }
 
+/// The plane as the view shows it: the view's middle, the plane point there and the points (pixels) a plane unit takes. The one
+/// place a plane point becomes a view point and back, so a path made from pieces kept on the plane has the same numbers as one made
+/// from the shape again.
+struct ViewTransform {
+    double midX = 0, midY = 0, cx = 0, cy = 0, ppu = 1;
+    NSPoint toView(double x, double y) const { return NSMakePoint(midX + (x - cx) * ppu, midY + (y - cy) * ppu); }
+    void toPlane(NSPoint p, double *x, double *y) const {
+        *x = cx + (p.x - midX) / ppu;
+        *y = cy + (p.y - midY) / ppu;
+    }
+    /// A box of the plane in the view. A plane point's view point grows with it, so the box's corners are the view points of the
+    /// plane box's: exactly the bounds of a path made of the points inside it.
+    NSRect toView(double minX, double minY, double maxX, double maxY) const {
+        NSPoint a = toView(minX, minY), b = toView(maxX, maxY);
+        return NSMakeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
+};
+
+struct MapCaches;   // MapCaches.h: what the drawing keeps between frames
+struct PlaneShape;  // MapCaches.h: a shape's pieces kept on the plane
+/// detailPath's path, kept in `caches` while the projection, the layer and the shapes in the box stay the same; owned by the cache
+/// (valid for this frame and the next: don't release it).
+CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
+                         double east, double north, const std::function<bool(int)> &keep);
+
 }  // namespace mapview
 
 // What drawRect's layers share: set up by drawBase, read by the rest.
@@ -306,6 +331,13 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::vector<std::pair<std::string, bool>> _legendNames;   // theirs as they read, and whether off (accessibility actions)
     std::shared_ptr<struct ReliefShown> _reliefShown;          // the globe's terrain as last drawn (MapRelief.mm)
     NSView *_hoverRingsView;                                    // over the map: the spot under the pointer's turning ring
+    std::shared_ptr<mapview::MapCaches> _caches;                // what the drawing keeps between frames (MapCaches.h)
+    // While a frame is drawn, the plane as it shows (planeToView and viewToPlane use it instead of asking the projection's
+    // bounds at every point); nothing that moves the view runs inside drawMap.
+    mapview::ViewTransform _frameTransform;
+    BOOL _inFrame;
+    size_t _parksPlacedCount;      // counts placeParks' new placements: the park labels are placed again after one
+    size_t _qsosPerBandGeneration;  // counts setQsosPerBand: the colour-blind safe palette's band colours follow it
 }
 @property(nonatomic) BOOL showContacts;
 @property(nonatomic) std::set<std::string> hiddenPrograms;
@@ -380,6 +412,11 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// The benchmark's timing hook (MapSignposts.h): told each signposted interval as it ends; nullptr, as it starts, turns it off.
 /// For the Map benchmark only (tools/map-benchmark.sh).
 + (void)setTimingHook:(mapview::TimingHook)hook;
+/// Everything the drawing keeps between frames dropped, so the next frame is drawn as a newly opened Map's is. For the harness's
+/// checks that a change makes each kept thing stale.
+- (void)dropCachesForTests;
+/// What the drawing keeps now, a line a cache: its name, its entries and its size in bytes (estimated). For the benchmark.
+- (NSString *)cacheSizesForTests;
 @end
 
 // What MapView.mm implements for the layers and the window.
@@ -403,10 +440,15 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)clampCenter;
 - (NSPoint)planeToView:(double)x y:(double)y;
 - (void)viewToPlane:(NSPoint)p x:(double *)x y:(double *)y;
+- (mapview::ViewTransform)viewTransform;  // the frame's while one is drawn, else worked out now
+- (mapview::MapCaches &)caches;
 - (BOOL)lonLatAt:(NSPoint)p lon:(double *)lon lat:(double *)lat;
 - (NSBezierPath *)viewPath:(const std::vector<std::pair<double, double>> &)pts close:(BOOL)close wraps:(BOOL)wraps;
+// Pieces on the plane (adif::projectShape's) added to `path` in view coordinates, as viewPath adds them.
+- (void)appendPieces:(const std::vector<adif::ShapePiece> &)pieces to:(NSBezierPath *)path transform:(const mapview::ViewTransform &)xf;
 - (NSBezierPath *)gridPath:(const std::string &)grid;
 - (NSBezierPath *)squarePath:(const std::string &)grid;
+- (BOOL)squareOutline:(const std::string &)grid points:(std::vector<std::pair<double, double>> *)pts;
 - (NSBezierPath *)iotaBoxPath:(const std::array<double, 4> &)box;
 - (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north;
 - (double)pixelsForLon:(double)lon lat:(double)lat span:(double)span;
@@ -421,6 +463,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSBezierPath *)marker:(int)kind at:(NSPoint)p size:(double)r;
 - (double)dotRadius:(size_t)qsos;
 - (NSBezierPath *)outlineOf:(const adif::OverlayArea &)a;
+- (const mapview::PlaneShape &)outlineShape:(const adif::OverlayArea &)a;  // its outline on the plane, kept for the projection
 - (void)styleLine:(NSBezierPath *)path;
 - (NSBezierPath *)contactMarkerAt:(NSPoint)p;
 - (BOOL)programShown:(const adif::MapPark &)pk;

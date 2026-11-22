@@ -1,4 +1,5 @@
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapCaches.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 
@@ -23,6 +24,7 @@
 #include <set>
 #include <sstream>
 #include <tuple>
+#include <unordered_map>
 
 using namespace adifhost;
 using namespace mapview;
@@ -73,6 +75,11 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     }
     flush(false);
     return out;
+}
+
+// Whether two boxes meet, edges included: a box of no width (a line due north) still meets what it crosses, as its stroke does.
+bool boxesMeet(NSRect a, NSRect b) {
+    return NSMinX(a) <= NSMaxX(b) && NSMinX(b) <= NSMaxX(a) && NSMinY(a) <= NSMaxY(b) && NSMinY(b) <= NSMaxY(a);
 }
 
 }  // namespace
@@ -186,15 +193,34 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
 - (void)drawWorkedAreas:(MapDrawCtx &)d {
     MAP_INTERVAL("drawWorkedAreas");
     NSRect b = d.b;
+    // Each worked area's region on the plane, kept for the projection; out of view, its path isn't made.
+    KeptOnPlane<uint64_t> &kept = [self caches].areas;
+    kept.use(_pr);
+    ViewTransform xf = [self viewTransform];
     for (MapLayerId l : {kLayerCq, kLayerItu, kLayerStates, kLayerCounties}) {
         if (!_style[l].show) continue;
         const adif::AreaIndex &index = adif::areaIndex(layerOverlay(l));
+        auto id = [&](size_t i) { return (uint64_t)layerOverlay(l) << 32 | (uint64_t)i; };
+        bool missing = false;
+        for (const auto &[name, qsos] : _areaQsos[l])
+            if (size_t i = index.byName(name); i != adif::AreaIndex::npos && !kept.shapes.count(id(i))) {
+                missing = true;
+                break;
+            }
+        if (missing) {
+            MAP_INTERVAL("areasProjected");
+            for (const auto &[name, qsos] : _areaQsos[l])
+                if (size_t i = index.byName(name); i != adif::AreaIndex::npos)
+                    if (auto [it, fresh] = kept.shapes.try_emplace(id(i)); fresh)
+                        for (const auto &ring : index.area(i).rings) it->second.add(adif::projectShape(_pr, ring, true, false));
+        }
         for (const auto &[name, qsos] : _areaQsos[l]) {
             size_t i = index.byName(name);
             if (i == adif::AreaIndex::npos) continue;
+            const PlaneShape &shape = kept.shapes.find(id(i))->second;
+            if (!shape.hasPoints || !NSIntersectsRect(shape.boundsIn(xf), b)) continue;  // behind the globe, or out of view
             NSBezierPath *region = [NSBezierPath bezierPath];
-            for (const auto &ring : index.area(i).rings) [region appendBezierPath:[self viewPath:ring close:YES wraps:NO]];
-            if (region.isEmpty || !NSIntersectsRect(region.bounds, b)) continue;
+            [self appendPieces:shape.pieces to:region transform:xf];
             NSColor *c = [self colorFor:_areaAgg[l][name] entity:NO];
             bool lit = false;
             for (const ADIFMapHit *h : {&_hover, &_selected}) lit = lit || (h->kind == ADIFMapHit::Area && h->layer == l && h->index == i);
@@ -272,17 +298,15 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
         // Zoomed in: the 1:10m detail, only the shapes in view (with a margin).
         double w = west - 1, s = south - 1, e = east + 1, n = north + 1, web = webZoom(_zoom);
         auto all = [](int) { return true; };
+        MapCaches &caches = [self caches];  // the paths kept while the shapes in view stay the same
         auto draw = [&](adif::DetailLayer l, bool polygons, const std::function<bool(int)> &keep) {
-            CGMutablePathRef path = detailPath(_pr, l, polygons, w, s, e, n, keep);
-            CGContextAddPath(ctx, path);
-            CGPathRelease(path);
+            CGContextAddPath(ctx, keptDetailPath(caches, _pr, l, polygons, w, s, e, n, keep));
         };
         setFill(ctx, pal.land);
-        CGMutablePathRef land = detailPath(_pr, adif::DetailLayer::Land, true, w, s, e, n, all);
+        CGPathRef land = keptDetailPath(caches, _pr, adif::DetailLayer::Land, true, w, s, e, n, all);
         CGContextAddPath(ctx, land);
         CGContextEOFillPath(ctx);
         [self drawRelief:ctx land:land];
-        CGPathRelease(land);
         // Towns and cities, a little lighter than the land around them.
         CGContextSetFillColorWithColor(ctx, [rgb(pal.land) blendedColorWithFraction:pal.dark ? 0.14 : 0.18 ofColor:pal.dark ? NSColor.whiteColor : NSColor.grayColor].CGColor);
         draw(adif::DetailLayer::Urban, true, all);
@@ -402,18 +426,44 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     _entityDot.assign(_entities.size(), true);
     if (_style[kLayerCountries].show) {
         const OverlayCache &land = overlay(adif::Overlay::Subunits);
+        auto ring = [&](const adif::RingRef &ref) {
+            return ref.area < land.areas.size() && ref.ring < land.areas[ref.area].rings.size() ? &land.areas[ref.area].rings[ref.ring] : nullptr;
+        };
+        // Each ring on the plane, kept for the projection. An entity's region's bounds are its rings' boxes in the view, so a speck
+        // and a region out of view are known before its path is made.
+        KeptOnPlane<uint64_t> &kept = [self caches].land;
+        kept.use(_pr);
+        auto id = [](const adif::RingRef &ref) { return (uint64_t)ref.area << 32 | (uint64_t)ref.ring; };
+        bool missing = false;
+        for (const ADIFMapEntity &e : _entities)
+            for (const adif::RingRef &ref : e.land) missing = missing || (ring(ref) && !kept.shapes.count(id(ref)));
+        if (missing) {
+            MAP_INTERVAL("landProjected");
+            for (const ADIFMapEntity &e : _entities)
+                for (const adif::RingRef &ref : e.land)
+                    if (const auto *pts = ring(ref))
+                        if (auto [it, fresh] = kept.shapes.try_emplace(id(ref)); fresh) it->second.add(adif::projectShape(_pr, *pts, true, false));
+        }
+        ViewTransform xf = [self viewTransform];
         for (size_t i = 0; i < _entities.size(); ++i) {
             const ADIFMapEntity &e = _entities[i];
             if (e.land.empty()) continue;
-            NSBezierPath *region = [NSBezierPath bezierPath];
+            PlaneShape box;  // the region's points' box on the plane
             for (const adif::RingRef &ref : e.land)
-                if (ref.area < land.areas.size() && ref.ring < land.areas[ref.area].rings.size())
-                    [region appendBezierPath:[self viewPath:land.areas[ref.area].rings[ref.ring] close:YES wraps:NO]];
-            if (region.isEmpty) continue;  // behind the globe
-            NSRect r = region.bounds;
+                if (ring(ref))
+                    if (const PlaneShape &s = kept.shapes.find(id(ref))->second; s.hasPoints) {
+                        if (!box.hasPoints) box.minX = s.minX, box.maxX = s.maxX, box.minY = s.minY, box.maxY = s.maxY, box.hasPoints = true;
+                        box.minX = std::min(box.minX, s.minX), box.maxX = std::max(box.maxX, s.maxX);
+                        box.minY = std::min(box.minY, s.minY), box.maxY = std::max(box.maxY, s.maxY);
+                    }
+            if (!box.hasPoints) continue;  // behind the globe
+            NSRect r = box.boundsIn(xf);
             if (std::max(r.size.width, r.size.height) < 9) continue;  // a speck: the dot shows it
             _entityDot[i] = false;
             if (!NSIntersectsRect(r, b)) continue;
+            NSBezierPath *region = [NSBezierPath bezierPath];
+            for (const adif::RingRef &ref : e.land)
+                if (ring(ref)) [self appendPieces:kept.shapes.find(id(ref))->second.pieces to:region transform:xf];
             NSColor *c = [self colorFor:_entityAgg[i] entity:YES];
             bool lit = (_hover.kind == ADIFMapHit::Dxcc && _hover.index == i) || (_selected.kind == ADIFMapHit::Dxcc && _selected.index == i);
             region.windingRule = NSWindingRuleEvenOdd;  // a country inside another (Lesotho) stays out
@@ -453,11 +503,23 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     // City names come before county names (Milwaukee the city, not the county, by its dot): with
     // both shown, the counties' names wait for the cities and go only where they're clear of them.
     d.countiesAfterCities = _style[kLayerCities].overlay && _style[kLayerCities].labels && !mapDetail().empty();
+    MapCaches &caches = [self caches];
+    ViewTransform xf = [self viewTransform];
+    // The names' texts and sizes, kept for the text size (the overlays' names are their own data, not translated).
+    if (caches.overlayNamesFor != _style.textScale) caches.overlayNames.clear(), caches.overlayNamesFor = _style.textScale;
     for (const OverlayStyle &os : overlayStyles) {
         if (!os.on) continue;
         const OverlayCache &oc = overlay(os.which);
+        // Each area's outline on the plane, kept for the projection (outlineShape). All of them go into the one path, out of view
+        // too: leaving those out changes CoreGraphics' sums for the stroke, a pixel or two by one level (measured).
+        caches.outlines.use(_pr);
+        auto outlineKept = [&](const adif::OverlayArea &a) { return caches.outlines.shapes.count((uint64_t)(uintptr_t)&a) > 0; };
+        if (!std::all_of(oc.areas.begin(), oc.areas.end(), outlineKept)) {
+            MAP_INTERVAL("outlinesProjected");
+            for (const adif::OverlayArea &a : oc.areas) [self outlineShape:a];
+        }
         NSBezierPath *lines = [NSBezierPath bezierPath];
-        for (const adif::OverlayArea &a : oc.areas) [lines appendBezierPath:[self outlineOf:a]];
+        for (const adif::OverlayArea &a : oc.areas) [self appendPieces:[self outlineShape:a].pieces to:lines transform:xf];
         lines.lineWidth = os.width;
         lines.lineJoinStyle = NSLineJoinStyleRound;
         [[os.color colorWithAlphaComponent:os.color.alphaComponent * d.ref] setStroke];
@@ -465,14 +527,31 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
         if (!os.names) continue;
         NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:os.labelSize * _style.textScale weight:NSFontWeightSemibold],
                                 NSForegroundColorAttributeName : [os.color colorWithAlphaComponent:0.95 * std::max(d.ref, (CGFloat)0.55)]};
+        auto nameId = [&](size_t i) { return (uint64_t)os.which << 32 | (uint64_t)i; };
+        std::vector<std::pair<size_t, NSPoint>> near;  // the areas whose name's place is in view, in order
+        bool unmeasured = false;
         for (size_t i = 0; i < oc.areas.size(); ++i) {
-            const adif::OverlayArea &a = oc.areas[i];
-            NSPoint p = [self viewPointForLon:a.labelLon lat:a.labelLat];
+            NSPoint p = [self viewPointForLon:oc.areas[i].labelLon lat:oc.areas[i].labelLat];
             if (!NSPointInRect(p, NSInsetRect(b, -20, -10))) continue;
+            near.emplace_back(i, p);
+            unmeasured = unmeasured || !caches.overlayNames.count(nameId(i));
+        }
+        if (unmeasured) {
+            MAP_INTERVAL("overlayNamesMeasured");
+            for (const auto &[i, p] : near)
+                if (auto [it, fresh] = caches.overlayNames.try_emplace(nameId(i)); fresh) {
+                    // A county is named "WI,Dane" (as CNTY writes it); its label is the name.
+                    const std::string &full = oc.areas[i].name;
+                    it->second.text = ADIFString(os.which == adif::Overlay::UsCounties ? full.substr(full.find(',') + 1) : full);
+                    it->second.size = [it->second.text sizeWithAttributes:attrs];
+                }
+        }
+        for (const auto &[i, p] : near) {
+            const adif::OverlayArea &a = oc.areas[i];
             double wide = [self pixelsForLon:a.labelLon lat:a.labelLat span:std::min(oc.span[i].first, 60.0)];
-            // A county is named "WI,Dane" (as CNTY writes it); its label is the name.
-            NSString *name = ADIFString(os.which == adif::Overlay::UsCounties ? a.name.substr(a.name.find(',') + 1) : a.name);
-            NSSize sz = [name sizeWithAttributes:attrs];
+            const OverlayName &kept = caches.overlayNames.find(nameId(i))->second;
+            NSString *name = kept.text;
+            NSSize sz = kept.size;
             if (wide < std::max((double)os.minPixels, sz.width + 6)) continue;  // too small on screen for its name
             NSRect r = NSMakeRect(p.x - sz.width / 2, p.y - sz.height / 2, sz.width, sz.height);
             if (os.which == adif::Overlay::UsCounties && d.countiesAfterCities) {
@@ -647,7 +726,13 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     bool globe = d.globe;
     bool arched = globe && _style.arcs;
     if (_style.paths && arched) CGContextRestoreGState(ctx);
-    if (_style.paths) {
+    // The lines' ends and colours, kept until the log, home or the colours change (KeptLines in MapCaches.h).
+    KeptLines &kept = [self caches].lines;
+    decltype(kept.key) key{_dataGeneration, _hasHome, _homeLat, _homeLon, _style.colorBy, _style.palette, _qsosPerBandGeneration};
+    if (_style.paths && (!kept.made || kept.key != key)) {
+        MAP_INTERVAL("linesMade");
+        kept = KeptLines();
+        kept.key = key, kept.made = true;
         std::map<size_t, size_t> entityOf, squareOf, contactOf;  // QSO -> entity, square, contact
         for (size_t e = 0; e < _entities.size(); ++e)
             for (size_t qi : _entities[e].qsos) entityOf[qi] = e;
@@ -679,13 +764,47 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
             else if (auto sq = squareOf.find(qi); sq != squareOf.end()) colour = [self colorFor:_squareAgg[sq->second] entity:NO];
             else if (auto e = entityOf.find(qi); e != entityOf.end()) colour = [self colorFor:_entityAgg[e->second] entity:YES];
             else colour = [self colorFor:[self aggregate:{qi}] entity:NO];
-            NSBezierPath *path = arched ? [self archedViewPathFromLat:flat lon:flon toLat:tlat lon:tlon middle:nil]
-                                        : [self viewPath:adif::greatCirclePath(flat, flon, tlat, tlon, 3) close:NO wraps:YES];
+            kept.lines.push_back({flat, flon, tlat, tlon, colour});
+        }
+    }
+    if (_style.paths) {
+        static const CGFloat kStrength[] = {0.35, 0.65, 0.95};
+        CGFloat strength = kStrength[std::clamp(_style.lineOpacity, 0, 2)];
+        if (kept.strokeStrength != strength) {
+            for (KeptLine &l : kept.lines) l.stroke = [l.colour colorWithAlphaComponent:strength];
+            kept.strokeStrength = strength;
+        }
+        auto stroke = [&](NSBezierPath *path, NSColor *colour) {
             [self styleLine:path];
             path.lineJoinStyle = NSLineJoinStyleRound;
-            static const CGFloat kStrength[] = {0.35, 0.65, 0.95};
-            [[colour colorWithAlphaComponent:kStrength[std::clamp(_style.lineOpacity, 0, 2)]] setStroke];
+            [colour setStroke];
             [path stroke];
+        };
+        if (globe) {  // every turn changes them: made each frame
+            for (const KeptLine &l : kept.lines)
+                stroke(arched ? [self archedViewPathFromLat:l.fromLat lon:l.fromLon toLat:l.toLat lon:l.toLon middle:nil]
+                              : [self viewPath:adif::greatCirclePath(l.fromLat, l.fromLon, l.toLat, l.toLon, 3) close:NO wraps:YES],
+                       l.stroke);
+        } else {
+            // On a flat map each great circle on the plane, kept for the projection; one whose stroke can't reach the view isn't made.
+            if (ProjectionKey pk = projectionKey(_pr); !kept.projected || kept.projectedFor != pk) {
+                MAP_INTERVAL("linesProjected");
+                kept.shapes.assign(kept.lines.size(), PlaneShape());
+                for (size_t k = 0; k < kept.lines.size(); ++k) {
+                    const KeptLine &l = kept.lines[k];
+                    kept.shapes[k].add(adif::projectShape(_pr, adif::greatCirclePath(l.fromLat, l.fromLon, l.toLat, l.toLon, 3), false, true));
+                }
+                kept.projectedFor = pk, kept.projected = true;
+            }
+            ViewTransform xf = [self viewTransform];
+            NSRect reach = NSInsetRect(d.b, -4, -4);  // the widest line's half and its edge's smoothing, and to spare
+            for (size_t k = 0; k < kept.lines.size(); ++k) {
+                const PlaneShape &shape = kept.shapes[k];
+                if (!shape.hasPoints || !boxesMeet(shape.boundsIn(xf), reach)) continue;
+                NSBezierPath *path = [NSBezierPath bezierPath];
+                [self appendPieces:shape.pieces to:path transform:xf];
+                stroke(path, kept.lines[k].stroke);
+            }
         }
     }
     if (_style.paths && arched) {  // back inside the world for the rest
@@ -701,11 +820,25 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     const MapPalette &pal = *d.pal;
     if (_style[kLayerSquares].show) {
         CGFloat alpha = _style.fill == 1 ? 0.45 : 0.85;
+        // Each square's outline on the plane, kept for the projection by its grid; out of view, its path isn't made.
+        KeptOnPlane<std::string> &kept = [self caches].squares;
+        kept.use(_pr);
+        if (std::any_of(_data.squares.begin(), _data.squares.end(), [&](const adif::MapSquare &sq) { return !kept.shapes.count(sq.grid); })) {
+            MAP_INTERVAL("squaresProjected");
+            for (const adif::MapSquare &sq : _data.squares)
+                if (auto [it, fresh] = kept.shapes.try_emplace(sq.grid); fresh) {
+                    std::vector<std::pair<double, double>> pts;
+                    if ([self squareOutline:sq.grid points:&pts]) it->second.add(adif::projectShape(_pr, pts, true, false));
+                }
+        }
+        ViewTransform xf = [self viewTransform];
         for (size_t i = 0; i < _data.squares.size(); ++i) {
-            NSBezierPath *cell = [self squarePath:_data.squares[i].grid];
-            if (!cell || cell.isEmpty) continue;
-            NSRect r = cell.bounds;
+            const PlaneShape &shape = kept.shapes.find(_data.squares[i].grid)->second;
+            if (!shape.hasPoints) continue;  // not a square, or behind the globe
+            NSRect r = shape.boundsIn(xf);
             if (!NSIntersectsRect(NSInsetRect(r, -2, -2), b)) continue;
+            NSBezierPath *cell = [NSBezierPath bezierPath];
+            [self appendPieces:shape.pieces to:cell transform:xf];
             NSColor *c = [self colorFor:_squareAgg[i] entity:NO];
             if (r.size.width < 2) {  // the whole world: at least a dot
                 [[c colorWithAlphaComponent:alpha] setFill];
@@ -869,11 +1002,26 @@ NSBezierPath *thinned(NSBezierPath *src, CGFloat tolerance) {
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
+    // Each reference's place, and whether the POTA layer marks it on its badge, kept until the log, the POTA layer's Show or the
+    // park list change (KeptPrograms).
+    KeptPrograms &kept = [self caches].programs;
+    if (decltype(kept.key) key{_dataGeneration, _style[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
+        kept.key != key) {
+        MAP_INTERVAL("programsPlaced");
+        kept.key = key;
+        kept.places.assign(_data.parks.size(), KeptProgramPlace());
+        for (size_t i = 0; i < _data.parks.size(); ++i) {
+            KeptProgramPlace &k = kept.places[i];
+            k.pinned = [self parkPinned:_data.parks[i]];
+            k.placed = adif::gridToLatLon(_data.parks[i].grid, &k.lat, &k.lon);
+        }
+    }
     for (size_t i = 0; i < _data.parks.size(); ++i) {
         const adif::MapPark &pk = _data.parks[i];
-        if (![self programShown:pk] || [self parkPinned:pk]) continue;
-        double lat = 0, lon = 0;
-        if (!adif::gridToLatLon(pk.grid, &lat, &lon)) continue;
+        const KeptProgramPlace &k = kept.places[i];
+        if (![self programShown:pk] || k.pinned) continue;
+        if (!k.placed) continue;
+        double lat = k.lat, lon = k.lon;
         NSPoint p = [self viewPointForLon:lon lat:lat];
         if (!NSPointInRect(p, NSInsetRect(b, -10, -10))) continue;
         bool pota = pk.program == "POTA";
@@ -1215,6 +1363,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
                                _dataGeneration, (uintptr_t)parkoutlines::generation(), parkoutlines::all().size());
     if (key == _parksPlacedFor) return;
     _parksPlacedFor = key;
+    ++_parksPlacedCount;
     _potaSpots.clear();
     if ((!show && !open) || !list.size()) return;
     double west, south, east, north;
@@ -1460,6 +1609,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // Each park's reference in a box under its badge, as on POTA's own map (at the park's place where
 // its outline is drawn instead), where it doesn't run into another: the parks you worked always,
 // the others once the view is down to 250 of them, and their names too once it is down to 60.
+// Placed again only when the parks are (placeParks), the view's bounds or the text size change; each text measured once.
 - (void)drawParkLabelsIn:(NSRect)b {
     MAP_INTERVAL("drawParkLabelsIn");
     const adif::PotaParks &list = ADIFPotaParks();
@@ -1467,29 +1617,77 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     NSColor *ink = pal.night ? [NSColor colorWithCalibratedWhite:1 alpha:0.9] : [NSColor colorWithCalibratedWhite:0.08 alpha:0.92];
     NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _style.textScale weight:NSFontWeightSemibold], NSForegroundColorAttributeName : ink};
     NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _style.textScale], NSForegroundColorAttributeName : ink};
+    KeptParkLabels &kept = [self caches].parkLabels;
+    if (decltype(kept.textsFor) textsFor{(uintptr_t)list.parks().data(), list.size(), _style.textScale}; kept.textsFor != textsFor)
+        kept.texts.clear(), kept.textsFor = textsFor;
+    if (decltype(kept.placedFor) placedFor{_parksPlacedCount, _style.textScale, b.origin.x, b.origin.y, b.size.width, b.size.height};
+        kept.placedFor != placedFor) {
+        MAP_INTERVAL("parkLabelsPlaced");
+        kept.placedFor = placedFor;
+        [self placeParkLabelsIn:b refAttrs:refAttrs nameAttrs:nameAttrs];
+    }
+    for (const PlacedLabel &l : kept.placed) {
+        const ParkLabelText &t = kept.texts.find(l.park)->second;
+        NSRect r = l.box;
+        NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:r xRadius:3 yRadius:3];
+        [(pal.night ? [NSColor colorWithCalibratedWhite:0 alpha:0.8] : [NSColor colorWithCalibratedWhite:1 alpha:0.92]) setFill];
+        [box fill];
+        box.lineWidth = 0.6;
+        [[NSColor colorWithCalibratedWhite:pal.night ? 0.5 : 0.55 alpha:0.8] setStroke];
+        [box stroke];
+        [t.ref drawAtPoint:NSMakePoint(NSMidX(r) - t.refSize.width / 2, NSMaxY(r) - 1 - t.refSize.height) withAttributes:refAttrs];
+        if (l.named) [t.name drawAtPoint:NSMakePoint(NSMidX(r) - t.nameSize.width / 2, NSMinY(r) + 1) withAttributes:nameAttrs];
+    }
+}
+
+// The park labels' places (the cache's `placed`, in the order they are drawn). Each label's box is tested against the labels
+// placed before it and the badges, as before, but only those listed in the grid's cells the box reaches: the same tests in the
+// same order, so the same places, without testing every label against every other.
+- (void)placeParkLabelsIn:(NSRect)b refAttrs:(NSDictionary *)refAttrs nameAttrs:(NSDictionary *)nameAttrs {
+    const adif::PotaParks &list = ADIFPotaParks();
+    KeptParkLabels &kept = [self caches].parkLabels;
+    kept.placed.clear();
     size_t others = (size_t)std::count_if(_potaSpots.begin(), _potaSpots.end(), [](const ADIFParkSpot &sp) { return !sp.pin; });
     bool otherLabels = others <= 250, names = _potaSpots.size() <= 60;
-    std::vector<NSRect> taken, badges;  // the labels placed, and every badge (a label covers none)
+    std::vector<NSRect> taken, badges;  // the labels placed (grown 2 by 1, as each test grows it), and every badge (shrunk 1)
+    // The grid: 32-point cells, each listing the labels (takenAt) and badges (badgeAt) whose box reaches it. A box a candidate meets
+    // shares a cell with it, so testing those listed in the candidate's cells tests every box it could meet.
+    constexpr double kCell = 32;
+    std::unordered_map<int64_t, std::vector<size_t>> takenAt, badgeAt;
+    auto cells = [&](NSRect r, const std::function<void(int64_t)> &f) {
+        int64_t x0 = (int64_t)std::floor(NSMinX(r) / kCell), x1 = (int64_t)std::floor(NSMaxX(r) / kCell);
+        int64_t y0 = (int64_t)std::floor(NSMinY(r) / kCell), y1 = (int64_t)std::floor(NSMaxY(r) / kCell);
+        for (int64_t x = x0; x <= x1; ++x)
+            for (int64_t y = y0; y <= y1; ++y) f(x * 0x100000000LL + y);
+    };
+    std::vector<NSRect> badgeBoxes;  // as placed: the badge itself (a label's own badge is not in its way)
     for (const ADIFParkSpot &sp : _potaSpots)
         if (!sp.dot && !sp.outlined) {
             double r = [self parkBadgeRadius:sp];
-            badges.push_back(NSMakeRect(sp.at.x - r, sp.at.y - r, 2 * r, 2 * r));
+            badgeBoxes.push_back(NSMakeRect(sp.at.x - r, sp.at.y - r, 2 * r, 2 * r));
+            badges.push_back(NSInsetRect(badgeBoxes.back(), 1, 1));
+            cells(badges.back(), [&](int64_t c) { badgeAt[c].push_back(badges.size() - 1); });
         }
+    std::vector<unsigned> seenLabel, seenBadge(badges.size(), 0);  // each box tested once a candidate, however many cells it shares
+    unsigned stamp = 0;
     for (int pass = 0; pass < 2; ++pass)
         for (const ADIFParkSpot &sp : _potaSpots) {
             if (sp.pin != (pass == 0) || sp.park >= list.size() || (!sp.pin && !otherLabels)) continue;
+            auto [it, fresh] = kept.texts.try_emplace(sp.park);
+            ParkLabelText &t = it->second;
             const adif::PotaPark &p = list.parks()[sp.park];
-            NSString *ref = ADIFString(p.ref), *name = nil;
-            if (names) {
+            if (fresh) t.ref = ADIFString(p.ref), t.refSize = [t.ref sizeWithAttributes:refAttrs];
+            if (names && !t.name) {
                 std::string n = p.name;
                 if (n.size() > 34) {  // cut at a character's start, then an ellipsis
                     size_t cut = 33;
                     while (cut > 0 && ((unsigned char)n[cut] & 0xC0) == 0x80) --cut;
                     n = n.substr(0, cut) + "\u2026";
                 }
-                name = ADIFString(n);
+                t.name = ADIFString(n);
+                t.nameSize = [t.name sizeWithAttributes:nameAttrs];
             }
-            NSSize rs = [ref sizeWithAttributes:refAttrs], ns = name ? [name sizeWithAttributes:nameAttrs] : NSZeroSize;
+            NSSize rs = t.refSize, ns = names ? t.nameSize : NSZeroSize;
             CGFloat w = std::max(rs.width, ns.width) + 8, h = rs.height + ns.height + 2;
             // Under the badge (on the park's place where its outline is drawn instead), else over it, else
             // beside it, wherever it covers no other label or badge.
@@ -1505,23 +1703,27 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
                 NSRect c = NSMakeRect(std::round(o.x), std::round(o.y), w, h);
                 if (!NSIntersectsRect(c, b)) continue;
                 bool clear = true;
-                for (const NSRect &t : taken) clear &= !NSIntersectsRect(NSInsetRect(t, -2, -1), c);
-                for (const NSRect &k : badges) clear &= NSEqualRects(k, own) || !NSIntersectsRect(NSInsetRect(k, 1, 1), c);
+                ++stamp;
+                seenLabel.resize(taken.size(), 0);
+                cells(c, [&](int64_t cell) {
+                    if (!clear) return;
+                    if (auto at = takenAt.find(cell); at != takenAt.end())
+                        for (size_t i : at->second)
+                            if (seenLabel[i] != stamp && (seenLabel[i] = stamp) && NSIntersectsRect(taken[i], c)) clear = false;
+                    if (auto at = badgeAt.find(cell); at != badgeAt.end())
+                        for (size_t i : at->second)
+                            if (seenBadge[i] != stamp && (seenBadge[i] = stamp) && !NSEqualRects(badgeBoxes[i], own) && NSIntersectsRect(badges[i], c))
+                                clear = false;
+                });
                 if (clear) {
                     r = c;
                     break;
                 }
             }
             if (NSIsEmptyRect(r)) continue;
-            NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:r xRadius:3 yRadius:3];
-            [(pal.night ? [NSColor colorWithCalibratedWhite:0 alpha:0.8] : [NSColor colorWithCalibratedWhite:1 alpha:0.92]) setFill];
-            [box fill];
-            box.lineWidth = 0.6;
-            [[NSColor colorWithCalibratedWhite:pal.night ? 0.5 : 0.55 alpha:0.8] setStroke];
-            [box stroke];
-            [ref drawAtPoint:NSMakePoint(NSMidX(r) - rs.width / 2, NSMaxY(r) - 1 - rs.height) withAttributes:refAttrs];
-            if (name) [name drawAtPoint:NSMakePoint(NSMidX(r) - ns.width / 2, NSMinY(r) + 1) withAttributes:nameAttrs];
-            taken.push_back(r);
+            kept.placed.push_back({r, sp.park, names});
+            taken.push_back(NSInsetRect(r, -2, -1));
+            cells(taken.back(), [&](int64_t c) { takenAt[c].push_back(taken.size() - 1); });
         }
 }
 
@@ -1927,3 +2129,4 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 @end
+

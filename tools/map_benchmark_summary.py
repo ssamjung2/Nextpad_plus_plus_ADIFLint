@@ -11,12 +11,21 @@ import statistics
 import sys
 from collections import defaultdict
 
-# Intervals inside others (Panels/Map/MapSignposts.h): a parent's own time is its time less theirs.
+# Intervals inside others (Panels/Map/MapSignposts.h): a parent's own time is its time less theirs. The layers' caches' misses
+# (Panels/Map/MapCaches.h) are inside the layer that fills them.
 CHILDREN = {
     "drawRect": ["drawMap", "nightRecolour", "nightShow"],
     "drawBase": ["drawRelief", "projectedLayer", "detailPath"],
+    "drawDxccLand": ["landProjected"],
+    "drawWorkedAreas": ["areasProjected"],
+    "drawOverlays": ["outlinesProjected", "overlayNamesMeasured"],
+    "drawLines": ["linesMade", "linesProjected"],
+    "drawSquares": ["squaresProjected"],
+    "drawPrograms": ["programsPlaced"],
+    "drawParkLabelsIn": ["parkLabelsPlaced"],
+    "drawLegend": ["legendSummed"],
 }
-NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow", "drawRelief", "projectedLayer", "detailPath"}
+NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow"} | {k for kids in CHILDREN.values() for k in kids}
 FRAME = ["frame", "handler", "display", "commit", "refill"]
 
 

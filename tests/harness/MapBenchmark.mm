@@ -10,7 +10,10 @@
 //           "10000,30000,100000"), ADIFLINT_BENCH_SETS (the scenario sets, "matrix,layers,night,gestures"), ADIFLINT_BENCH_ONLY
 //           (only the scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (steps a scenario, 60),
 //           ADIFLINT_BENCH_PICTURES (a folder: each scenario's settled picture, before its steps, as raw RGBA bytes, to compare
-//           two builds; the Spots layer's fade and ages follow the clock, so its pictures differ from run to run).
+//           two builds; the Spots layer's fade and ages follow the clock, so its pictures differ from run to run, and
+//           ADIFLINT_BENCH_NO_SPOTS=1 leaves the layer off everywhere), ADIFLINT_BENCH_CACHES=1 (what the Map keeps after each
+//           scenario, in the results), ADIFLINT_BENCH_GAP (seconds the run loop runs between steps, untimed: each frame then alone,
+//           as the one drawn when a gesture ends). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -487,9 +490,15 @@ const std::vector<std::pair<std::string, std::vector<NSString *>>> &heavyLayers(
     return all;
 }
 
-void layers(const std::string &set) {  // "default", "heavy", or a heavy layer's name alone on the default
+// "default", "heavy", or a heavy layer's name alone on the default; the hover set's: "contacts" (the default with the Contacts box),
+// "counties-plain" (counties, the worked squares off, so the pointer finds the county).
+void layers(const std::string &set) {
+    static const bool noSpots = getenv("ADIFLINT_BENCH_NO_SPOTS") != nullptr;
     for (const auto &[name, idents] : heavyLayers())
-        for (NSString *ident : idents) setOn(ident, set == "heavy" || set == name);
+        for (NSString *ident : idents)
+            setOn(ident, !(noSpots && name == "spots") && (set == "heavy" || set == name || (name == "counties" && set == "counties-plain")));
+    setOn(@"map.contacts", set == "contacts");
+    setOn(@"map.show.grid", set != "counties-plain");  // the worked squares
     if (set == "heavy" || set == "terrain") {
         NSPopUpButton *strength = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.terrain.strength");
         if (strength.indexOfSelectedItem != 1) {
@@ -541,7 +550,29 @@ struct Result {
     std::vector<Step> steps;
     double refill = NAN;  // the list's refill after the steps (fillViewList), ms
     size_t drew = 0;
+    std::string hovered;  // the hover set: what the pointer is on, as the Map's hover line says
+    std::string caches;   // ADIFLINT_BENCH_CACHES: what the Map keeps after the scenario
 };
+
+// The hover set's place for the pointer: the first point, on a grid over what the controls leave clear, where the Map's hover line
+// says it is on what `wanted` names ("contact", "area", "park").
+NSPoint hoverTarget(const std::string &wanted, std::string *said) {
+    NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
+    NSTextField *line = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.hover");
+    for (int j = 1; j < 24; ++j)
+        for (int i = 1; i < 36; ++i) {
+            NSPoint inView = NSMakePoint(NSMinX(clear) + NSWidth(clear) * i / 36, NSMinY(clear) + NSHeight(clear) * j / 24);
+            NSPoint at = [mapView convertPoint:inView toView:nil];
+            [mapView mouseMoved:interactivemap::mouse(NSEventTypeMouseMoved, at, 0)];
+            std::string text = line.stringValue.UTF8String ?: "";
+            bool on = wanted == "contact" ? text.find("(from ") != std::string::npos
+                      : wanted == "area"  ? text.find("by CNTY") != std::string::npos
+                                          : text.rfind("POTA ", 0) == 0;
+            if (on) return *said = text, at;
+        }
+    *said = "(not found)";
+    return NSMakePoint(NAN, NAN);
+}
 
 Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     Result r;
@@ -560,6 +591,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     }
     place(s);
     pump(0.3);  // the list's refill and anything the changes queued
+    if (s.gesture.rfind("hover-", 0) == 0) hoverTarget(s.gesture.substr(6), &r.hovered);
     // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES:
     // a folder; raw RGBA bytes).
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
@@ -581,7 +613,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (s.gesture == "pan") return [=] { [mapView scrollWheel:panEvent(-8 * sign, -3 * sign)]; };
         if (s.gesture == "pinch") return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid)]; };
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
-        // hover
+        // hover (the hover set's too: its picture is taken on its target, before the steps)
         double t = i < half ? (double)i / half : (double)(2 * half - i) / half;
         NSPoint at = NSMakePoint(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
         return [=] { [mapView mouseMoved:interactivemap::mouse(NSEventTypeMouseMoved, at, 0)]; };
@@ -592,7 +624,9 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     Step warm = timed([] { mapView.needsDisplay = YES; });
     int steps = warm.total() > 2000 ? std::max(2, stepsWanted / 12) : warm.total() > 400 ? std::max(2, stepsWanted / 3) : stepsWanted;
     half = steps / 2;
+    static const double gap = getenv("ADIFLINT_BENCH_GAP") ? std::atof(getenv("ADIFLINT_BENCH_GAP")) : 0;
     for (int i = 0; i < steps; ++i) {
+        if (gap > 0) pump(gap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
         Step st = timed(step(i));
         r.drew += st.drew;
         r.steps.push_back(st);
@@ -606,7 +640,9 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     }, 2);
     for (const Interval &i : gIntervals)
         if (!std::strcmp(i.name, "fillViewList")) r.refill = (std::isnan(r.refill) ? 0 : r.refill) + ms(i.end - i.start);
-    if (s.gesture == "hover")
+    if (getenv("ADIFLINT_BENCH_CACHES") && [mapView respondsToSelector:NSSelectorFromString(@"cacheSizesForTests")])
+        r.caches = ((NSString *)[mapView valueForKey:@"cacheSizesForTests"]).UTF8String;
+    if (s.gesture.rfind("hover", 0) == 0)
         [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:mid modifierFlags:0 timestamp:0
                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
     return r;
@@ -629,6 +665,12 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
             if (l == "default" || qsos <= 10000) out.push_back({"night", l, "equirect", "drag", 1, true});
             out.push_back({"night", l, "equirect", "drag", 4, true});
             if (l == "default" || qsos <= 10000) out.push_back({"night", l, "globe", "drag", 1, true});
+        }
+    if (sets.count("hover"))  // pictures, chiefly: the pointer on a contact, a worked county and a park, then hover's steps
+        for (const auto &[layers, target] :
+             std::vector<std::pair<std::string, std::string>>{{"contacts", "contact"}, {"counties-plain", "area"}, {"default", "park"}}) {
+            out.push_back({"hover", layers, "equirect", "hover-" + target, 4, false});
+            out.push_back({"hover", layers, "globe", "hover-" + target, 1, false});
         }
     if (sets.count("gestures"))
         for (const std::string &l : {"default", "heavy"}) {
@@ -710,6 +752,12 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
         md << "| " << r.name << " | " << r.drew << "/" << r.steps.size() << " | " << num(t.median, 1) << " | " << num(t.p95, 1) << " | "
            << num(t.worst, 1) << " | " << num(draw.median, 1) << " | " << num(hand.median, 2) << " | " << num(r.refill, 1) << " | " << tops
            << " |\n";
+    }
+    bool notes = std::any_of(results.begin(), results.end(), [](const Result &r) { return !r.hovered.empty() || !r.caches.empty(); });
+    if (notes) md << "\n## The pointer's targets and the Map's caches\n\n";
+    for (const Result &r : results) {
+        if (!r.hovered.empty()) md << "- " << r.name << ": on " << r.hovered << "\n";
+        if (!r.caches.empty()) md << "- " << r.name << ": kept " << r.caches << "\n";
     }
 }
 

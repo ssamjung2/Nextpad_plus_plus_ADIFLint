@@ -29,6 +29,6 @@ trap 'rm -rf "$dir"' EXIT
 # A copy of the lookup fixtures: the spots written for the run go there, never into the repository.
 cp -R "$root/tests/fixtures/lookup" "$dir/lookup"
 echo "map-benchmark: load average $(sysctl -n vm.loadavg)"
-# The display kept awake while it runs (caffeinate -d): with the screen asleep for some minutes the commits took up to 37 times as
-# long, which measures the sleep, not the Map.
-ADIFLINT_TEST_MAP_BENCHMARK=1 ADIFLINT_BENCH_OUT="$out" caffeinate -d -i "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup"
+# The display woken (caffeinate -u: it doesn't come on for -d alone) and kept awake while it runs (-d): with the screen asleep the
+# frames took up to 37 times as long, which measures the sleep, not the Map.
+ADIFLINT_TEST_MAP_BENCHMARK=1 ADIFLINT_BENCH_OUT="$out" caffeinate -u -d -i "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup"

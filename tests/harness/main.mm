@@ -109,6 +109,7 @@ const std::vector<Mode> &modes() {
         {"OperatingConsole", "layouts", operatingconsole::layouts, {}},
         {"InteractiveMap", "spotsAgain", interactivemap::spotsAgain, {}},
         {"InteractiveMap", "stylesFirst", interactivemap::stylesFirst, {"InteractiveMap.opening"}},
+        {"InteractiveMap", "caches", interactivemap::caches, {"InteractiveMap.pota", "InteractiveMap.stylesFirst"}},
         {"OperatingAids", "aids", operatingaids::aids, {"InteractiveMap", "MapDisplay", "OperatingConsole", "Clocks"}},
         {"InteractiveMap", "arrangePanels", interactivemap::arrangePanels, {"OperatingAids.aids"}},
         {"InteractiveMap", "toolbarPanels", interactivemap::toolbarPanels, {}},

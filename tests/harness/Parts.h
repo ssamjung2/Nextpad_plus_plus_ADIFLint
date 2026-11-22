@@ -287,6 +287,9 @@ extern NSSegmentedControl *wfBar;
 bool styleMenu(NSString *titleOrId);
 /// The styles: none at first, each chosen, kept, reset, saved, restored, explained; the map's place kept; VoiceOver and the keyboard.
 void stylesFirst();
+/// The Map's kept drawing made stale by each change that should (Panels/Map/MapCaches.h): its picture then the one drawn with
+/// nothing kept, byte for byte.
+void caches();
 /// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
 void arrangePanels();
 /// The panels' buttons in the toolbar, in Apple's order; each on while its panel shows.

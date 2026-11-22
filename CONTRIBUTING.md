@@ -104,9 +104,13 @@ Also run, before a pull request that touches the plugin or the core:
   times its frames (the event, the drawing and the commit, a layer at a time) on generated logs of 10,000, 30,000 and
   100,000 QSOs, and writes `OUT.md` and `OUT.tsv`. It measures and checks nothing, so it isn't a CTest test, and it takes
   15 to 30 minutes a log: `ADIFLINT_BENCH_LOGS`, `ADIFLINT_BENCH_SETS`, `ADIFLINT_BENCH_ONLY` and `ADIFLINT_BENCH_STEPS`
-  choose what it runs, and `tools/map-benchmark.sh --summary OUT RUN.tsv…` takes several runs' medians. Run it with
-  nothing else busy. Its intervals are `os_signpost`s (subsystem `org.nextpad.adiflint`, category `map`), which
-  Instruments' os_signpost instrument shows; a new drawing method gets one (`MAP_INTERVAL("name")`).
+  choose what it runs, `ADIFLINT_BENCH_GAP` times each frame alone, as a settled frame is, and
+  `tools/map-benchmark.sh --summary OUT RUN.tsv…` takes several runs' medians. Run it with nothing else busy and the
+  display on (the script wakes it, `caffeinate -u`; a sleeping display makes frames ten times as long). Its intervals
+  are `os_signpost`s (subsystem `org.nextpad.adiflint`, category `map`), which Instruments' os_signpost instrument
+  shows; a new drawing method gets one (`MAP_INTERVAL("name")`). What the drawing keeps between frames is in
+  `Panels/Map/MapCaches.h`, each cache with its key and what makes it stale; a new cache gets a staleness check in the
+  harness's `InteractiveMap.caches` part, and its pictures are compared with base's (`ADIFLINT_BENCH_PICTURES`).
 
 ## Project layout
 

@@ -1,4 +1,5 @@
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapCaches.h"
 #import "UI/Theme.h"
 #import "Services/Solar.h"
 #include "adif_beacons.h"
@@ -128,6 +129,33 @@ CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool
         }
     }
     return m;
+}
+
+// detailPath's path, kept: made again only when the projection, the layer or the shapes it holds change (those in the box that
+// `keep` keeps, in the file's order: the same shapes give the same path). The cache owns the path, kept for this frame and the next.
+CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
+                         double east, double north, const std::function<bool(int)> &keep) {
+    const adif::MapDetail &detail = mapDetail();
+    std::vector<size_t> shapes;
+    for (size_t i : detail.within(l, west, south, east, north))
+        if (keep(detail.shapes(l)[i].rank)) shapes.push_back(i);
+    ProjectionKey projection = projectionKey(pr);
+    for (auto it = caches.detail.begin(); it != caches.detail.end(); ++it)
+        if (it->projection == projection && it->layer == (int)l && it->polygons == polygons && it->shapes == shapes) {
+            caches.detail.splice(caches.detail.begin(), caches.detail, it);  // the newest first
+            return it->path;
+        }
+    KeptDetailPath made;
+    made.projection = projection, made.layer = (int)l, made.polygons = polygons;
+    made.path = detailPath(pr, l, polygons, west, south, east, north, keep);
+    for (size_t i : shapes) made.points += detail.shapes(l)[i].count;
+    made.shapes = std::move(shapes);
+    caches.detail.push_front(std::move(made));
+    if (caches.detail.size() > kDetailPaths) {
+        CGPathRelease(caches.detail.back().path);
+        caches.detail.pop_back();
+    }
+    return caches.detail.front().path;
 }
 
 // A layer projected onto the plane, kept for the projection in use (and the globe's turn).
@@ -656,15 +684,48 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     _cy = halfH >= (maxY - minY) / 2 ? maxY - halfH : std::clamp(_cy, minY + halfH, maxY - halfH);
 }
 
+- (mapview::ViewTransform)viewTransform {
+    if (_inFrame) return _frameTransform;
+    NSRect b = self.bounds;
+    return {NSMidX(b), NSMidY(b), _cx, _cy, [self ppu]};
+}
+
 - (NSPoint)planeToView:(double)x y:(double)y {
-    double ppu = [self ppu];
-    return NSMakePoint(NSMidX(self.bounds) + (x - _cx) * ppu, NSMidY(self.bounds) + (y - _cy) * ppu);
+    return (_inFrame ? _frameTransform : [self viewTransform]).toView(x, y);
 }
 
 - (void)viewToPlane:(NSPoint)p x:(double *)x y:(double *)y {
-    double ppu = [self ppu];
-    *x = _cx + (p.x - NSMidX(self.bounds)) / ppu;
-    *y = _cy + (p.y - NSMidY(self.bounds)) / ppu;
+    (_inFrame ? _frameTransform : [self viewTransform]).toPlane(p, x, y);
+}
+
+- (mapview::MapCaches &)caches {
+    if (!_caches) _caches = std::make_shared<mapview::MapCaches>();
+    return *_caches;
+}
+
+- (void)dropCachesForTests {
+    _caches.reset();
+}
+
+- (NSString *)cacheSizesForTests {
+    mapview::MapCaches &c = [self caches];
+    size_t detail = 0;  // a path's points as CoreGraphics keeps them: two doubles each
+    for (const mapview::KeptDetailPath &d : c.detail) detail += sizeof d + d.shapes.capacity() * sizeof(size_t) + d.points * 2 * sizeof(double);
+    size_t names = c.overlayNames.bucket_count() * sizeof(void *);
+    for (const auto &[k, n] : c.overlayNames) names += sizeof k + sizeof n + 2 * sizeof(void *) + 48 + n.text.length * 2;
+    auto line = [](const char *name, size_t entries, size_t bytes) {
+        return [NSString stringWithFormat:@"%s: %zu, %zu bytes", name, entries, bytes];
+    };
+    return [@[
+        line("land (subunit rings)", c.land.shapes.size(), c.land.bytes()), line("worked areas", c.areas.shapes.size(), c.areas.bytes()),
+        line("overlay outlines", c.outlines.shapes.size(), c.outlines.bytes()), line("squares", c.squares.shapes.size(), c.squares.bytes()),
+        line("lines (ends and colours; great circles)", c.lines.lines.size(), c.lines.bytes()),
+        line("Map Detail paths", c.detail.size(), detail), line("park labels (texts)", c.parkLabels.texts.size(), c.parkLabels.bytes()),
+        line("park labels (placed)", c.parkLabels.placed.size(), c.parkLabels.placed.capacity() * sizeof(mapview::PlacedLabel)),
+        line("overlay names", c.overlayNames.size(), names),
+        line("legend sums (programs)", c.legend.programs.size(), sizeof c.legend + c.legend.programs.size() * 64),
+        line("program places", c.programs.places.size(), sizeof c.programs + c.programs.places.capacity() * sizeof(mapview::KeptProgramPlace))
+    ] componentsJoinedByString:@"; "];
 }
 
 // A point on the map in view coordinates; far outside the view when it has no place.
@@ -685,28 +746,38 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // 180th meridian when it `wraps` (paths and rings do, the grid doesn't).
 - (NSBezierPath *)viewPath:(const std::vector<std::pair<double, double>> &)pts close:(BOOL)close wraps:(BOOL)wraps {
     NSBezierPath *path = [NSBezierPath bezierPath];
-    for (const adif::ShapePiece &piece : adif::projectShape(_pr, pts, close, wraps)) {
+    [self appendPieces:adif::projectShape(_pr, pts, close, wraps) to:path transform:[self viewTransform]];
+    return path;
+}
+
+- (void)appendPieces:(const std::vector<adif::ShapePiece> &)pieces to:(NSBezierPath *)path transform:(const mapview::ViewTransform &)xf {
+    for (const adif::ShapePiece &piece : pieces) {
         for (size_t k = 0; k < piece.pts.size(); ++k) {
-            NSPoint v = [self planeToView:piece.pts[k].first y:piece.pts[k].second];
+            NSPoint v = xf.toView(piece.pts[k].first, piece.pts[k].second);
             if (k == 0) [path moveToPoint:v];
             else [path lineToPoint:v];
         }
         if (piece.closed) [path closePath];
     }
-    return path;
 }
 
 // A 4-character square's outline, its edges curved as the projection bends them.
 - (NSBezierPath *)squarePath:(const std::string &)grid {
-    double w, s, e, n;
-    if (!adif::squareBounds(grid, &w, &s, &e, &n)) return nil;
-    int steps = _pr.kind() == adif::Projection::Equirectangular ? 1 : 4;
     std::vector<std::pair<double, double>> pts;
-    for (int i = 0; i < steps; ++i) pts.emplace_back(w + (e - w) * i / steps, s);
-    for (int i = 0; i < steps; ++i) pts.emplace_back(e, s + (n - s) * i / steps);
-    for (int i = 0; i < steps; ++i) pts.emplace_back(e - (e - w) * i / steps, n);
-    for (int i = 0; i < steps; ++i) pts.emplace_back(w, n - (n - s) * i / steps);
+    if (![self squareOutline:grid points:&pts]) return nil;
     return [self viewPath:pts close:YES wraps:NO];
+}
+
+// A 4-character square's outline as (lon, lat) points, in steps where the projection curves its edges; NO when it isn't a square.
+- (BOOL)squareOutline:(const std::string &)grid points:(std::vector<std::pair<double, double>> *)pts {
+    double w, s, e, n;
+    if (!adif::squareBounds(grid, &w, &s, &e, &n)) return NO;
+    int steps = _pr.kind() == adif::Projection::Equirectangular ? 1 : 4;
+    for (int i = 0; i < steps; ++i) pts->emplace_back(w + (e - w) * i / steps, s);
+    for (int i = 0; i < steps; ++i) pts->emplace_back(e, s + (n - s) * i / steps);
+    for (int i = 0; i < steps; ++i) pts->emplace_back(e - (e - w) * i / steps, n);
+    for (int i = 0; i < steps; ++i) pts->emplace_back(w, n - (n - s) * i / steps);
+    return YES;
 }
 
 // Any 2 to 8 character locator's box, its edges curved as the projection bends them.
@@ -931,6 +1002,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 
 - (void)setQsosPerBand:(std::map<std::string, size_t>)counts {
     _qsosPerBand = counts;
+    ++_qsosPerBandGeneration;
     self.needsDisplay = YES;
 }
 
@@ -1040,10 +1112,22 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 // the edge of the web map the zone files were drawn for (no zone line runs there).
 - (NSBezierPath *)outlineOf:(const adif::OverlayArea &)a {
     NSBezierPath *path = [NSBezierPath bezierPath];
+    [self appendPieces:[self outlineShape:a].pieces to:path transform:[self viewTransform]];
+    return path;
+}
+
+// An overlay area's outline on the plane, kept for the projection by the area's address (the overlays' areas are read once and
+// kept while the plugin runs: overlay() and adif::areaIndex()).
+- (const mapview::PlaneShape &)outlineShape:(const adif::OverlayArea &)a {
+    mapview::KeptOnPlane<uint64_t> &kept = [self caches].outlines;
+    kept.use(_pr);
+    auto [it, fresh] = kept.shapes.try_emplace((uint64_t)(uintptr_t)&a);
+    if (!fresh) return it->second;
+    mapview::PlaneShape &shape = it->second;
     for (const auto &ring : a.rings) {
         std::vector<std::pair<double, double>> run;
         auto flush = [&]() {
-            if (run.size() > 1) [path appendBezierPath:[self viewPath:run close:NO wraps:YES]];
+            if (run.size() > 1) shape.add(adif::projectShape(_pr, run, false, true));
             run.clear();
         };
         size_t n = ring.size();
@@ -1065,7 +1149,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         }
         flush();
     }
-    return path;
+    return shape;
 }
 
 // A line to a contact as Options sets it: solid, dashed or dotted; thin, medium or thick.
@@ -1164,6 +1248,13 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 
 - (void)drawMap {
     MAP_INTERVAL("drawMap");
+    // The plane as it shows for the whole frame: nothing drawn moves the view.
+    _frameTransform = [self viewTransform];
+    _inFrame = YES;
+    struct FrameEnd {
+        BOOL &inFrame;
+        ~FrameEnd() { inFrame = NO; }
+    } frameEnd{_inFrame};
     MapDrawCtx d;
     static const CGFloat kReference[] = {1.0, 0.6, 0.35};  // strong, subtle, faint
     d.ref = kReference[std::clamp(_style.reference, 0, 2)];
@@ -1383,12 +1474,20 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
                 break;
         }
     }
-    std::set<std::string> programs;  // the other programs in the log, shown or not
-    bool parks = false;
-    for (const adif::MapPark &pk : _data.parks) {
-        if (pk.program != "POTA") programs.insert(pk.program);
-        else if ([self programShown:pk] && ![self parkPinned:pk]) parks = true;
+    // The sums over the log's parks, kept until the log, the POTA layer's Show or the park list change (KeptLegendSums).
+    mapview::KeptLegendSums &sums = [self caches].legend;
+    if (decltype(sums.key) key{_dataGeneration, _style[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
+        sums.key != key) {
+        MAP_INTERVAL("legendSummed");
+        sums = mapview::KeptLegendSums();
+        sums.key = key;
+        for (const adif::MapPark &pk : _data.parks) {
+            if (pk.program != "POTA") sums.programs.insert(pk.program);
+            else if ([self programShown:pk] && ![self parkPinned:pk]) sums.parks = true;
+        }
     }
+    const std::set<std::string> &programs = sums.programs;  // the other programs in the log, shown or not
+    bool parks = sums.parks;
     if (contacts || parks || !programs.empty()) rows.push_back({7, nil, tr("Markers")});
     if (contacts) rows.push_back({6, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("contacts (exact place)")});
     if (parks) rows.push_back({2, rgb(pal.park), tr("POTA parks (at the QSO's grid)")});
@@ -1427,14 +1526,18 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         }
     }
     if ((_style[kLayerPota].show || _style[kLayerPota].overlay) && ADIFPotaParks().size()) {
-        std::set<std::string> hunted, activated;  // by the list's reference (K-0001 is US-0001)
-        for (const auto &[ref, w] : _potaWork) {
-            const adif::PotaPark *p = ADIFPotaParks().find(ref);
-            if (!w.hunted.empty()) hunted.insert(p ? p->ref : ref);
-            if (!w.activated.empty()) activated.insert(p ? p->ref : ref);
+        if (!sums.counted) {
+            MAP_INTERVAL("legendSummed");
+            std::set<std::string> hunted, activated;  // by the list's reference (K-0001 is US-0001)
+            for (const auto &[ref, w] : _potaWork) {
+                const adif::PotaPark *p = ADIFPotaParks().find(ref);
+                if (!w.hunted.empty()) hunted.insert(p ? p->ref : ref);
+                if (!w.activated.empty()) activated.insert(p ? p->ref : ref);
+            }
+            sums.hunted = hunted.size(), sums.activated = activated.size(), sums.counted = true;
         }
         rows.push_back({7, nil, trf("POTA parks: {hunted} hunted, {activated} activated",
-                                    {{"hunted", std::to_string(hunted.size())}, {"activated", std::to_string(activated.size())}})});
+                                    {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
         if (_style[kLayerPota].show) {
             rows.push_back({10, rgb(pal.worked), tr("hunted (in the map's colours)")});
             rows.push_back({11, rgb(pal.me), tr("activated by you")});

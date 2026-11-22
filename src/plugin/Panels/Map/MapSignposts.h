@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's signposts: an os_signpost interval for each frame, each layer it draws, the Night pass, the parks placed, the
-// terrain, the paths projected, the hit test under the pointer, a view change and the list's refill, so Instruments' os_signpost
-// instrument shows where a frame goes. They draw nothing. When nothing records, an interval costs some 0.6 µs (measured on an
-// M2 Max): about 40 of them a frame.
+// terrain, the paths projected, each kept thing made again (MapCaches.h: a cache's miss), the hit test under the pointer, a view
+// change and the list's refill, so Instruments' os_signpost instrument shows where a frame goes. They draw nothing. When nothing
+// records, an interval costs some 0.6 µs (measured on an M2 Max): about 40 of them a frame.
 //
 // Log:       subsystem org.nextpad.adiflint, category map.
 // Threading: the main thread (the drawing and the list).
