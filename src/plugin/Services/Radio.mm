@@ -1,5 +1,6 @@
 #import "Services/Radio.h"
 #import "Foundation/L10n.h"
+#import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 
 #include <arpa/inet.h>
@@ -219,6 +220,7 @@ bool follow() { return settings::radioFollow.get(); }
 void setFollow(bool on) { settings::radioFollow.set(on); }
 
 const adif::RadioState &state() {
+    ADIF_ASSERT_MAIN("the radio's state read (radio::state)");
     if (source() != kRigctld && r.heard && now() - r.heard > kStaleSeconds) {  // the broadcasts stopped
         r.state = {};
         r.heard = 0;
@@ -236,6 +238,7 @@ std::string status() {
 int statusSeverity() { return r.severity; }
 
 void reported(Source from, const adif::RadioState &s) {
+    ADIF_ASSERT_MAIN("the radio's state reported (radio::reported)");
     if (from == source() && s.any()) take(s, from);
 }
 

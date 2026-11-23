@@ -6,6 +6,9 @@
 // "<name> z<zoom> <build>.pmtiles". The Map draws only from those files: Protomaps asks that its
 // builds not be hotlinked, so nothing is fetched while drawing. The data is © OpenStreetMap
 // contributors under the ODbL; the Map credits it wherever it draws it.
+//
+// Threading: the main thread, but for the tiles covering a region, worked out on a global queue from a copy of it, the result back
+//            on the main queue; downloads complete there too (Foundation/Network.h).
 #pragma once
 
 #import <Foundation/Foundation.h>

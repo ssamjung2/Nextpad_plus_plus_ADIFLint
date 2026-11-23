@@ -1,5 +1,6 @@
 #import "Services/LocalDB.h"
 
+#import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
 #import "Foundation/Strings.h"
@@ -14,8 +15,10 @@ namespace localdb {
 namespace {
 
 adif::db::Database gDb;
-bool gTried = false;
+bool gTried = false;  // on the queue
 std::string gProblem;
+bool gNamed = false;  // the main thread's: the file to open named (gFile)
+std::string gFile;
 std::set<std::string> gSeen;  // spots recorded in this run (source|key|time); the table's own key catches the rest
 bool gRecordQueued = false;
 id gSpotsObserver = nil;
@@ -26,13 +29,19 @@ dispatch_queue_t queue() {
     return q;
 }
 
-// On the queue: opened the first time.
-adif::db::Database &opened() {
+// The file to open, named on the main thread the first time the database is used: path() reads a setting and asks Nextpad++, both
+// the main thread's, so each use names it there and passes it to the queue.
+const std::string &file() {
+    if (!gNamed) gNamed = true, gFile = path();
+    return gFile;
+}
+
+// On the queue: opened the first time, at `named` (file()'s).
+adif::db::Database &opened(const std::string &named) {
     if (!gTried) {
         gTried = true;
-        std::string p = path();
-        if (p.empty()) gProblem = "Nextpad++ gave no plugin config folder";
-        else if (!gDb.open(p, &gProblem) && gProblem.empty()) gProblem = "it couldn't be opened";
+        if (named.empty()) gProblem = "Nextpad++ gave no plugin config folder";
+        else if (!gDb.open(named, &gProblem) && gProblem.empty()) gProblem = "it couldn't be opened";
     }
     return gDb;
 }
@@ -49,9 +58,10 @@ void recordNew() {
     if (gSeen.size() > 50000) gSeen.clear();
     if (fresh.empty()) return;
     long long now = (long long)time(nullptr);
+    std::string named = file();
     dispatch_async(queue(), ^{
         std::string error;
-        if (opened().isOpen()) gDb.addSpots(fresh, now, &error);
+        if (opened(named).isOpen()) gDb.addSpots(fresh, now, &error);
         dispatch_async(dispatch_get_main_queue(), ^{ changed(); });
     });
 }
@@ -83,7 +93,9 @@ void tick() {
 }  // namespace
 
 void with(const std::function<void(adif::db::Database &)> &f) {
-    dispatch_sync(queue(), ^{ f(opened()); });
+    ADIF_ASSERT_MAIN("the local database used (localdb::with)");
+    std::string named = file();
+    dispatch_sync(queue(), ^{ f(opened(named)); });
 }
 
 std::string path() {
@@ -119,8 +131,9 @@ void pruneNow() {
     int days = keepDays();
     if (days <= 0) return;
     long long before = (long long)time(nullptr) - (long long)days * 86400;
+    std::string named = file();
     dispatch_async(queue(), ^{
-        if (opened().isOpen() && gDb.pruneSpots(before) > 0) dispatch_async(dispatch_get_main_queue(), ^{ changed(); });
+        if (opened(named).isOpen() && gDb.pruneSpots(before) > 0) dispatch_async(dispatch_get_main_queue(), ^{ changed(); });
     });
 }
 
@@ -190,6 +203,7 @@ void shutdown() {
     if (gTimer) dispatch_source_cancel(gTimer), gTimer = nil;
     dispatch_sync(queue(), ^{ gDb.close(); });  // after what was queued
     gTried = false;
+    gNamed = false;
 }
 
 }  // namespace localdb

@@ -4,6 +4,9 @@
 // pressed; afterwards the uploaded records get the service's ADIF status and
 // date fields (one undo step). The ADIF work is in src/core/adif_upload, the
 // HTTPS requests in Lookup.mm.
+//
+// Threading: the main thread, but for TQSL's output read and its exit waited for on a global queue, the result back on the main
+//            queue.
 #pragma once
 
 #include <string>

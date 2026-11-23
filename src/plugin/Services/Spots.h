@@ -4,6 +4,9 @@
 // Spot Sources; none runs in offline mode. Their spots go into one list;
 // ADIFSpotsChangedNotification says it changed.
 // AppKit, Foundation and Network.framework.
+//
+// Threading: the main queue, all of it: the connections' handlers (nw_connection_set_queue), the requests' completions and the
+//            timers run there, so the feeds' state is the main thread's, asserted in a build without NDEBUG.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

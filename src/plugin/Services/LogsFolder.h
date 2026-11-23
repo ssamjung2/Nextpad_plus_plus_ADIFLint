@@ -1,5 +1,8 @@
 // The logs folder chosen in Worked Before, indexed: each log's contacts, by base call, for Worked Before, New QSO, Start
 // Activation and Activations & Spots.
+//
+// Threading: the main thread, but for the index made on a global queue (the files read and checked, from values read on the main
+//            thread first), handed back on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>

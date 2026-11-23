@@ -4,6 +4,8 @@
 // panel goes through here, so none keeps a state of its own: the Map's toolbar buttons, the
 // Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
 // list of panels: the console's dock items and least sizes and Settings' section panels come from it.
+//
+// Threading: the main thread (its windows and views), asserted in a build without NDEBUG.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

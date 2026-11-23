@@ -2,6 +2,9 @@
 // folder (ADIFLint.sqlite), its writes on one queue of their own. It records the spots the Map's spot feeds bring when
 // Record spots is on, removes those older than the time chosen, and backs itself up each day when asked (keeping the
 // newest few in the config folder's Backups). Foundation only; the page is Settings/Pages/DatabasePage.mm.
+//
+// Threading: called on the main thread; the database itself only on its serial queue (org.nextpad.adiflint.database), with what it
+//            needs read on the main thread first (its file's path); results back on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>

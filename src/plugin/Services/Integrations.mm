@@ -1,6 +1,7 @@
 #import "Services/Integrations.h"
 
 #import "Foundation/L10n.h"
+#import "Foundation/MainThread.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
 #import "Foundation/Signposts.h"
@@ -400,6 +401,7 @@ std::string accountsPath() {
 }
 
 const ai::Config &config() {
+    ADIF_ASSERT_MAIN("the accounts file read (integrations::config)");
     load();
     return store.config;
 }

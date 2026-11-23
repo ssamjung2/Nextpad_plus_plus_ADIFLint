@@ -1,6 +1,8 @@
 // Newer ADIF versions (adif_spec_update.h): looked for on adif.org.uk once a week (unless switched off, offline or on a
 // slow connection) and when Settings asks; one that is out is downloaded, read into the checks' tables, and checked
 // against its own test QSOs. Kept in the plugin config folder (ADIF/NNN/), so later runs have it without the network.
+//
+// Threading: the main thread, but for a release's archive unpacked (ditto) on a global queue, its result back on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>

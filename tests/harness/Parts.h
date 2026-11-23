@@ -332,6 +332,10 @@ extern NSWindow *qwL;
 void startLogging();
 /// The layouts at the least size, frames into tabs, least sizes left behind, Start Contest.
 void layouts();
+/// The layout versions mode's ini (a newer build's layouts, of another version, beside yours), written before the plugin reads it.
+void seedIni();
+/// Layouts of another version: nothing of them restored, each kept as it is through a run that saves layouts; yours restored.
+void versions();
 }  // namespace operatingconsole
 
 #pragma mark - Clocks

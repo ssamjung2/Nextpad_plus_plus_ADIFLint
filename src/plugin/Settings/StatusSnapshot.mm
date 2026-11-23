@@ -3,6 +3,7 @@
 // Settings' status snapshot: see StatusSnapshot.h. Its parts: making one on the queue, keeping the last, and reading it.
 #import "Settings/StatusSnapshot.h"
 
+#import "Foundation/MainThread.h"
 #import "Foundation/Signposts.h"
 #import "Foundation/Strings.h"
 #import "Services/Lookup.h"
@@ -75,9 +76,13 @@ const integrations::Credentials &known() {
 
 }  // namespace
 
-const Snapshot *last() { return gLast.get(); }
+const Snapshot *last() {
+    ADIF_ASSERT_MAIN("Settings' status snapshot read (settingsstatus::last)");
+    return gLast.get();
+}
 
 void request() {
+    ADIF_ASSERT_MAIN("Settings' status snapshot asked for (settingsstatus::request)");
     if (gMaking) gAgain = true;
     else make();
 }

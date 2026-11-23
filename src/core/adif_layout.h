@@ -4,10 +4,11 @@
 // and each panel's panes (the Map's sidebar, list and selected panel) are shown or hidden.
 //
 // Panels are named by stable ids, never by window. An arrangement is written and read as
-// versioned JSON; one of another version reads as nothing (the defaults show instead). Every
-// change returns a tidied copy: unknown or repeated panels dropped, empty stacks and one-child
-// splits gone, shares summing to 1 where every sibling has one. Presets are named arrangements;
-// `migrate` reads the console's and the Map's settings from before arrangements, once.
+// versioned JSON (Versions, below): one of another version reads as nothing (the defaults show
+// instead) and is kept as it is (keep). Every change returns a tidied copy: unknown or repeated
+// panels dropped, empty stacks and one-child splits gone, shares summing to 1 where every sibling
+// has one. Presets are named arrangements; `migrate` reads the console's and the Map's settings
+// from before arrangements, once.
 #pragma once
 
 #include <array>
@@ -18,8 +19,13 @@
 #include <string_view>
 #include <vector>
 
+namespace adif::json {
+struct Value;
+}  // namespace adif::json
+
 namespace adif::layout {
 
+/// The version this build writes: every arrangement, and each list of them, is written with it ("v").
 constexpr int kVersion = 1;
 
 // The panels, by id (kept in settings and layouts; never renamed).
@@ -134,10 +140,38 @@ Arrangement tidy(Arrangement a, const std::vector<std::string> &known = knownPan
 // What is wrong with an arrangement, in words (empty: nothing): for tests and the log.
 std::vector<std::string> problems(const Arrangement &a, const std::vector<std::string> &known = knownPanels());
 
+// Versions. Each saved text (an arrangement, the adjusted layouts, your layouts) says its version
+// ("v"), and reading looks at it first: this build's own (kVersion) is read as it is; an earlier
+// one is brought up to it one version at a time, by a migration each, and then read; any other is
+// another version (a newer build's), of which nothing is read and which the plugin keeps as it is,
+// never writing over it nor dropping it (keep), so a layout saved by a newer build survives a run
+// of this one (docs/WINDOWING_ARCHITECTURE.md, decision 11). In a list, each layout is read by its
+// own version, and one that can't be read is left out, as before. Version 1 is the only one yet:
+// the first migration, version 1's object made version 2's, goes in versions().migrations,
+// written and tested before kVersion becomes 2.
+
+/// One version's JSON object made the next version's, in place, its "v" included; false, saying why, when it can't be.
+using Migration = std::function<bool(json::Value &value, std::string *why)>;
+/// The versions read: `current`, written and read as it is, and the migrations that bring each earlier version up to it
+/// (migrations[i]: version i + 1 to i + 2). This build's is versions(); a test gives its own (a version 2 of its own).
+struct Versions {
+    int current = kVersion;
+    std::vector<Migration> migrations;
+};
+/// This build's: version 1, and no migration.
+const Versions &versions();
+/// What a saved text is, by its version: of a version read (readable); of another version, a whole number of at least 1 that
+/// isn't one (kept as it is); or not a JSON object with such a "v" (malformed, so written over, as any text that can't be read).
+enum class Saved { readable, anotherVersion, malformed };
+Saved savedAs(std::string_view json, const Versions &v = versions());
+/// What a layout's key is to keep when `fresh` is written there: `fresh`, unless what it keeps now, `stored`, is of another
+/// version, which stays as it is.
+std::string keep(std::string_view stored, std::string fresh, const Versions &v = versions());
+
 std::string write(const Arrangement &a);
-// The arrangement written: nothing when it isn't JSON of this version and shape (`why` says),
-// else tidied.
-std::optional<Arrangement> read(std::string_view json, std::string *why = nullptr);
+// The arrangement written: nothing when it isn't JSON of a version read, migrated to the current
+// one, and of its shape (`why` says), else tidied.
+std::optional<Arrangement> read(std::string_view json, std::string *why = nullptr, const Versions &v = versions());
 
 struct Preset {
     std::string id;    // kept in settings
@@ -151,9 +185,10 @@ const std::vector<Preset> &presets();
 const Preset *preset(std::string_view id);
 
 // Each layout as you adjusted it, by the console's id for it ("logging", "mine:Evening",
-// "style:chasing"); kept as one JSON value. What can't be read is left out, not the rest.
+// "style:chasing"); kept as one JSON value. What can't be read is left out, not the rest;
+// nothing when it isn't JSON of a version read.
 std::string writeAdjusted(const std::map<std::string, Arrangement> &layouts);
-std::map<std::string, Arrangement> readAdjusted(std::string_view json);
+std::map<std::string, Arrangement> readAdjusted(std::string_view json, const Versions &v = versions());
 
 // Your own layouts (Save Layout As...), each named, in the order saved; kept as one JSON value.
 struct Named {
@@ -166,8 +201,8 @@ std::string cleanName(std::string_view name);
 bool sameName(std::string_view a, std::string_view b);
 std::string writeNamed(const std::vector<Named> &list);
 // What can be read: an entry that isn't sound is left out, not the rest; nothing when it isn't
-// JSON of this version.
-std::vector<Named> readNamed(std::string_view json);
+// JSON of a version read.
+std::vector<Named> readNamed(std::string_view json, const Versions &v = versions());
 const Named *findNamed(const std::vector<Named> &list, std::string_view name);
 // The list with `name` kept as `a`: in place of one of that name, else at the end (a name that
 // cleans to nothing changes nothing).

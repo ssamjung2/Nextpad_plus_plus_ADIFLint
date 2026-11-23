@@ -3,10 +3,11 @@
 // The Operating Console's checks, with the Map in Live: Start Logging's layout (the Map, the Log Table and New QSO), its Map put back;
 // a long note wrapping; the Log Table's New File and Open File; the layouts (Console Layout Options' items), each at the window's
 // least size with nothing cut off, the buttons moving; frames dragged into tabs and kept; each panel's own view keeping none of the
-// console's least sizes; Start Contest's layout.
+// console's least sizes; Start Contest's layout. And, in a mode of their own, layouts saved by a newer build (another version).
 //
 // Needs:    the Map open (InteractiveMap's opening); HRDLog.net On Air said in New QSO, as the Map's spots leave it (onAirShown()
 //           posts it when they haven't run).
+// Modes:    versions() alone, in the layout versions mode (ADIFLINT_TEST_LAYOUT_VERSIONS), its ini seeded first (seedIni).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -735,6 +736,94 @@ void layouts() {
         run("Map & Explorer...");
         pump(0.3);
     }
+}
+
+#pragma mark - Layouts of another version
+
+// A newer build's layouts, of version 99, as it saved them (decision 11): the console's arrangement and the layout it came from, the
+// adjusted layouts, and a style's own; beside them a layout of yours of version 1.
+static const std::string kNewerLayout = R"({"v":99,"stencil":"rails","console":{"stack":["clocks"]}})";
+static const std::string kNewerPreset = "rails:activation";
+static const std::string kNewerAdjusted = R"({"v":99,"adjusted":{"rails:activation":{"v":99,"console":{"stack":["map"]}}}})";
+static const std::string kNewerStyle = R"({"v":99,"console":{"stack":["map","newqso"]}})";
+static const std::string kYours =
+    R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,"console":{"row":[{"stack":["newqso"],"share":0.4},{"stack":["logtable"],"share":0.6}]}}}]})";
+
+void seedIni() {
+    std::string ini = "consoleLayout=" + kNewerLayout + "\nconsoleLayoutPreset=" + kNewerPreset + "\nconsoleLayoutsAdjusted=" + kNewerAdjusted +
+                      "\nconsoleStyleLayoutContest=" + kNewerStyle + "\nconsoleLayouts=" + kYours + "\n";
+    [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+// Nothing of the newer layouts restored, and each kept as it is through a run that saves layouts every way the console does (its
+// arrangement as it changes, your layouts, the adjusted ones, a style's own kept and forgotten), while yours of version 1 is restored
+// and saved again beside them.
+void versions() {
+    H.doc = demoLog();
+    H.path = std::string(tmp.UTF8String) + "/sample.adi";
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.3);
+    run("Start Logging");
+    NSWindow *console = nil;
+    waitUntil([&] { return (console = windowTitled(@"Operating Console")) && console.visible && panelShown(qsoWindow()); });
+    NSWindow *qw = qsoWindow(), *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window");
+    NSWindow *clocksWindow = windowIdentified(@"clocks.window");
+    CHECK(console.visible && consoleOf(qw) == console && consoleOf(log) == console && consoleOf(map) == console && !panelShown(clocksWindow),
+          "Layouts of another version: Start Logging's own layout (the Map, the Log Table and New QSO), nothing of the newer build's "
+          "arrangement (Clocks alone) or its adjusted layouts");
+
+    NSMenu *options = nil;  // Console Layout Options
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if (mi.action == NSSelectorFromString(@"presetChosen:")) options = m;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    auto item = [&](NSString *ident) -> NSMenuItem * {
+        [options.delegate menuNeedsUpdate:options];  // as when it opens
+        for (NSMenuItem *mi in options.itemArray)
+            if ([mi.identifier isEqualToString:ident]) return mi;
+        return nil;
+    };
+    auto choose = [&](NSMenuItem *mi) {
+        if (mi) [options performActionForItemAtIndex:[options indexOfItem:mi]];
+        pump(0.5);
+    };
+    NSMenuItem *evening = item(@"org.nextpad.adiflint.layouts.mine.Evening");
+    choose(evening);
+    CHECK(evening && consoleOf(qw) == console && panelShown(qw) && consoleOf(log) == console && panelShown(log) && !panelShown(map),
+          "Layouts of another version: your layout of version 1 beside them restored, listed and chosen (New QSO and the Log Table)");
+
+    // Saved every way: your layouts (Save Layout As), the console's arrangement and its adjusted layouts as it changes (Start Logging
+    // again, Evening again), a style's own layout kept (its Save) and forgotten (Use Recommended Defaults).
+    choose(item(@"org.nextpad.adiflint.layouts.save"));
+    NSWindow *sheet = console.attachedSheet;
+    NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+    name.stringValue = @"Morning";
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:name];
+    [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
+    pump(0.3);
+    run("Start Logging");
+    pump(0.5);
+    choose(item(@"org.nextpad.adiflint.layouts.mine.Evening"));
+    id consoleObject = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"shared"));
+    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"keepStyleLayout:"), std::string("contest"));
+    pump(0.3);
+    std::string styleKept = iniValue("consoleStyleLayoutContest");
+    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"forgetStyleLayout:"), std::string("contest"));
+    pump(0.3);
+    [console performClose:nil];
+    pump(0.3);
+    std::string text = ini(), yours = iniValue("consoleLayouts");
+    auto line = [&](const std::string &key, const std::string &value) { return text.find("\n" + key + "=" + value + "\n") != std::string::npos; };
+    CHECK(sheet && name && !console.visible && line("consoleLayout", kNewerLayout) && line("consoleLayoutPreset", kNewerPreset) &&
+              line("consoleLayoutsAdjusted", kNewerAdjusted) && line("consoleStyleLayoutContest", kNewerStyle) && styleKept == kNewerStyle,
+          "Layouts of another version: each kept in the ini as the newer build wrote it, through a run that saved layouts every way");
+    CHECK(yours.rfind(R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,)", 0) == 0 &&
+              yours.find(R"({"name":"Morning","layout":{"v":1,)") != std::string::npos,
+          "Layouts of another version: yours saved beside them, of version 1, Evening and Morning (%s)", yours.c_str());
 }
 
 }  // namespace operatingconsole

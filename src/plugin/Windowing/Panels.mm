@@ -2,6 +2,7 @@
 #import "Windowing/Panels.h"
 
 #import "Foundation/L10n.h"
+#import "Foundation/MainThread.h"
 
 // The Panels menu's target: its titles set as it opens (Show or Hide), a choice toggling that panel.
 @interface ADIFPanelsMenu : NSObject <NSMenuDelegate>
@@ -23,6 +24,7 @@
 NSString *const ADIFPanelShownNotification = @"ADIFPanelShownNotification";
 
 void ADIFPanelShownChanged(void) {
+    ADIF_ASSERT_MAIN("ADIFPanelShownChanged");  // its flag is unlocked
     static bool queued = false;
     if (queued) return;
     queued = true;
@@ -41,11 +43,13 @@ const Spec *find(const std::string &id) {
 }
 
 bool shown(const std::string &id) {
+    ADIF_ASSERT_MAIN("the panel table asked whether a panel shows (panels::shown)");
     const Spec *s = find(id);
     return s && s->shown();
 }
 
 void setShown(const std::string &id, bool on) {
+    ADIF_ASSERT_MAIN("a panel shown or hidden (panels::setShown)");
     const Spec *s = find(id);
     if (!s) return;
     if (on) s->open();  // opened, or brought forward

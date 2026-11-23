@@ -2,6 +2,9 @@
 // frequency, mode and PTT over TCP), or the reports MacLoggerDX and N1MM Logger+ broadcast, which the Monitor hears.
 // New QSO can follow it: when the radio's frequency or mode changes, FREQ, BAND, MODE and SUBMODE take the new ones.
 // Nothing is ever sent to the radio: only rigctld's get commands (adif_apps.h).
+//
+// Threading: called on the main thread, where the state and status are kept; rigctld is asked on a serial queue of its own
+//            (ADIFLint.radio), which holds only its socket and hands each answer back on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>

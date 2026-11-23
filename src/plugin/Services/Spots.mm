@@ -1,6 +1,7 @@
 #import "Services/Spots.h"
 #import "Foundation/L10n.h"
 #import "Services/Lookup.h"
+#import "Foundation/MainThread.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
@@ -263,6 +264,7 @@ struct {
 } f;
 
 void changed() {
+    ADIF_ASSERT_MAIN("the spot feeds' change (spotfeeds' changed)");  // the feeds' state is the main queue's
     if (f.notifyQueued) return;
     f.notifyQueued = true;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 2)), dispatch_get_main_queue(), ^{
@@ -942,7 +944,10 @@ void clusterPost(const std::string &command, const std::string &call, void (^don
     });
 }
 
-const adif::SpotList &spots() { return f.list; }
+const adif::SpotList &spots() {
+    ADIF_ASSERT_MAIN("the spot list read (spotfeeds::spots)");
+    return f.list;
+}
 
 void wsjtxDatagram(std::string_view bytes) {
     if (!f.wanted) return;

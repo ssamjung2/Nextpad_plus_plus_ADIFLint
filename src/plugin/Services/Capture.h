@@ -5,6 +5,9 @@
 // added to the log you choose. What it listens to is Settings → Applications
 // (Applications.h): a listener for each protocol and port they need. It only listens:
 // it never sends anything.
+//
+// Threading: the main queue, all of it: each socket's, timer's and watched file's dispatch source runs there, so the listeners, the
+//            rows and the QSOs waiting for their log (a file, ADIFLint-queue.adi) are the main thread's.
 #pragma once
 
 #import <Foundation/Foundation.h>

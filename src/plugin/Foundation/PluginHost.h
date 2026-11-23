@@ -2,6 +2,9 @@
 // written through the settings registry (PluginHost.mm), and the calls the shell defines (ADIFLint.mm) that reach the editor,
 // Settings and the panels: the document's lint result, the one way to write to the log (apply: edits as one undo step, refused
 // when the log is no longer the version they were worked out from), the windows.
+//
+// Threading: the main thread, all of it: the host's and Scintilla's messages (app, sci) are its AppKit objects', asserted in a build
+//            without NDEBUG (Foundation/MainThread.h); so is the settings registry.
 #pragma once
 
 #import <Foundation/Foundation.h>

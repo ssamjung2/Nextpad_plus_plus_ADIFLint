@@ -3,6 +3,9 @@
 // browser), for off-grid operating or to be sure nothing is sent. Monitor's listening for the
 // programs on this Mac goes on: it only receives. Kept in the settings as "offline".
 // AppKit and Foundation only.
+//
+// Threading: called on the main thread (Offline Mode is a setting). Each request's completion handler runs on its session's own
+//            queue, makes only the answer's status and problem there, and hands them to `done` on the main queue.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

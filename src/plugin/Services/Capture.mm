@@ -3,6 +3,7 @@
 #import "Services/Applications.h"
 #import "Foundation/L10n.h"
 
+#import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Radio.h"
 #import "Services/Spots.h"
@@ -1028,6 +1029,7 @@ void startIfWanted() {
 bool running() { return m.running; }
 
 void take(std::vector<adif::CapturedQso> qsos) {
+    ADIF_ASSERT_MAIN("QSOs given to Capture (capture::take)");
     if (qsos.empty()) return;
     deliver(qsos, false);
     refresh();

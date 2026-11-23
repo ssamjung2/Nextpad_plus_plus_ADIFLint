@@ -6138,6 +6138,86 @@ static void testLayouts() {
               readNamed("{\"v\":2,\"layouts\":[]}").empty(),
           "your layouts read: an entry not sound left out, a name twice kept once; another version is none");
     CHECK(removeNamed(mine, "EVENING").size() == 1 && removeNamed(mine, "nope").size() == 2, "your layouts: one removed by name");
+
+    // The versions (decision 11): reading looks at "v" first, brings an earlier version up to the current one by its migrations,
+    // and reads nothing of another version, which the plugin keeps as it is (keep) when it saves.
+    {
+        using adif::json::Value;
+        // Version 1 as this build has always written it (base's writer's text), read and written back byte for byte.
+        const std::string v1 = R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.34},{"column":[{"row":[{"stack":["qsodetails"],"share":0.6},)"
+                               R"({"stack":["contactmap","clocks"],"front":1,"share":0.4}],"share":0.5178571429},{"stack":["logtable"],"share":0.4821428571}],)"
+                               R"("share":0.66}]},"windows":{"map":{"x":10,"y":20,"w":800,"h":600}},"panes":{"map":{"sidebar":false}},)"
+                               R"("closed":{"spots":{"next":["logtable"],"split":"column","before":false,"share":0.44}}})";
+        Arrangement built = closePanel(showInConsole(setPane(showInWindow(act->arrangement, kMap, {10, 20, 800, 600}), kMap, "sidebar", false), kClocks,
+                                                     kContactMap),
+                                       kSpots);
+        std::optional<Arrangement> one = read(v1);
+        CHECK(kVersion == 1 && versions().current == 1 && versions().migrations.empty() && write(built) == v1 && one && *one == built &&
+                  write(*one) == v1 && savedAs(v1) == Saved::readable,
+              "version 1 still the one written, byte for byte as before, and read back to the same bytes");
+        const std::string adjusted = "{\"v\":1,\"adjusted\":{\"logging\":" + write(closePanel(preset("logging")->arrangement, kLogTable)) +
+                                     ",\"style:chasing\":" + v1 + "}}";
+        const std::string yours = "{\"v\":1,\"layouts\":[{\"name\":\"Evening on 40m\",\"layout\":" + v1 + "},{\"name\":\"Contest\",\"layout\":" +
+                                  write(preset("contest")->arrangement) + "}]}";
+        CHECK(writeAdjusted(readAdjusted(adjusted)) == adjusted && writeNamed(readNamed(yours)) == yours && savedAs(adjusted) == Saved::readable &&
+                  savedAs(yours) == Saved::readable,
+              "the adjusted layouts and yours, of version 1, read and written back byte for byte");
+
+        // A version 2 made only here: version 1's shape and a mark of its own, which its migration from version 1 adds.
+        int migrations = 0;
+        Versions two{2, {[&](Value &v, std::string *) {
+                         ++migrations;
+                         for (auto &[key, value] : v.members)
+                             if (key == "v") value.number = 2;
+                         Value mark;
+                         mark.type = Value::Type::Bool;
+                         mark.boolean = true;
+                         v.members.push_back({"free", mark});
+                         return true;
+                     }}};
+        std::string why;
+        std::optional<Arrangement> up = read(v1, &why, two);
+        CHECK(up && *up == built && migrations == 1 && savedAs(v1, two) == Saved::readable,
+              "version 1 migrates to a version 2 made in the test, then reads (%s)", why.c_str());
+        const std::string v2 = R"({"v":2,"free":true,"console":{"row":[{"stack":["map","newqso"],"front":1},{"stack":["logtable"]}]}})";
+        std::optional<Arrangement> own = read(v2, &why, two);
+        CHECK(own && migrations == 1 && shown(*own) == (Ids{kMap, kNewQso, kLogTable}) && own->console.children[0].front == 1 &&
+                  savedAs(v2, two) == Saved::readable,
+              "that version 2 reads as it is, with no migration (%s)", why.c_str());
+        CHECK(readAdjusted(adjusted, two) == readAdjusted(adjusted) && migrations == 3 && readNamed(yours, two).size() == 2 && migrations == 5 &&
+                  readAdjusted("{\"v\":2,\"adjusted\":{\"logging\":" + v2 + "}}", two).size() == 1 && migrations == 5,
+              "the adjusted layouts and yours of version 1 read through it, each layout migrated; of version 2, none (%d)", migrations);
+        Versions failing{2, {[](Value &, std::string *w) { return *w = "can't", false; }}};
+        Versions stuck{2, {[](Value &, std::string *) { return true; }}};  // leaves it at version 1
+        Versions gap{3, {}};                                                 // no migration from version 1 or 2
+        CHECK(!read(v1, &why, failing) && why == "can't" && !read(v1, &why, stuck) && why == "a migration left another version" && !read(v1, &why, gap) &&
+                  why == "another version" && savedAs(v1, gap) == Saved::anotherVersion,
+              "a migration that fails, or leaves another version, reads as nothing; one missing makes version 1 another version");
+
+        // Another version (a newer build's, 99 here): nothing restored, and kept as it is when this build saves, beside version 1's
+        // layouts saved in the same run. This build reads no version 2 either.
+        const std::string newer = R"({"v":99,"stencil":"rails","console":{"stack":["map"]}})";
+        CHECK(!read(newer, &why) && why == "another version" && savedAs(newer) == Saved::anotherVersion && !read(v2) &&
+                  savedAs(v2) == Saved::anotherVersion && readAdjusted(R"({"v":99,"adjusted":{"logging":)" + v1 + "}}").empty() &&
+                  readNamed(R"({"v":99,"layouts":[{"name":"Evening","layout":)" + v1 + "}]}").empty(),
+              "another version restores nothing (%s)", why.c_str());
+        std::map<std::string, std::string> kept = {{"consoleLayout", v1}, {"consoleLayouts", newer}, {"consoleLayoutsAdjusted", adjusted},
+                                                   {"consoleStyleLayoutChasing", R"({"v":7})"}};
+        const std::string fresh = write(preset("logging")->arrangement);
+        kept["consoleLayout"] = keep(kept["consoleLayout"], fresh);
+        kept["consoleLayouts"] = keep(kept["consoleLayouts"], writeNamed({{"Morning", preset("logging")->arrangement}}));
+        kept["consoleLayoutsAdjusted"] = keep(kept["consoleLayoutsAdjusted"], writeAdjusted({{"logging", preset("logging")->arrangement}}));
+        kept["consoleStyleLayoutChasing"] = keep(kept["consoleStyleLayoutChasing"], std::string());
+        CHECK(kept["consoleLayout"] == fresh && kept["consoleLayouts"] == newer && kept["consoleStyleLayoutChasing"] == R"({"v":7})" &&
+                  readAdjusted(kept["consoleLayoutsAdjusted"]).size() == 1 && readAdjusted(kept["consoleLayoutsAdjusted"]).count("logging"),
+              "saving: another version's text written back untouched (and never cleared), version 1's written as this build has it");
+
+        // A malformed text, as today: nothing read, and written over.
+        for (const char *bad : {"", "not json", "[1]", R"({"console":{"stack":[]}})", R"({"v":"1"})", R"({"v":0})", R"({"v":1.5})", R"({"v":-2})"})
+            CHECK(!read(bad) && savedAs(bad) == Saved::malformed && keep(bad, fresh) == fresh && readAdjusted(bad).empty() && readNamed(bad).empty(),
+                  "malformed, read as nothing and written over: '%s'", bad);
+        CHECK(!read(R"({"console":{"stack":["map"]}})", &why) && why == "no version", "an arrangement with no version reads as nothing (%s)", why.c_str());
+    }
 }
 
 static void testScripts() {

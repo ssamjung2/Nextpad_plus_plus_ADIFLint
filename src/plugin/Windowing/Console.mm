@@ -90,6 +90,14 @@ std::string styleLayoutOf(const std::string &style) {
     return id;
 }
 
+// Keeps `text`, what this build writes, under a layout's key (or a style's own layout's entry), unless the key keeps a layout of
+// another version, a newer build's: that stays as it is (adif_layout.h, keep), so it survives a run of this build.
+void keepLayoutText(const settings::Text &key, const std::string &text) { key.set(layout::keep(key.get(), text)); }
+void keepStyleLayoutText(const std::string &style, const std::string &text) {
+    std::string id = styleLayoutOf(style);
+    settings::consoleStyleLayout.setText(id, layout::keep(settings::consoleStyleLayout.text(id), text));
+}
+
 NSString *itemName(int item) {
     const panels::Spec *s = specOf(item);
     return s ? T(s->title) : T(@"Empty");
@@ -599,7 +607,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 @end
 
 // The console: its arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
-// as `consoleLayoutPreset`), shown as a tree of split views whose leaves are frames, one per stack
+// as `consoleLayoutPreset`; a saved layout of another version, a newer build's, is read as nothing
+// and kept as it is), shown as a tree of split views whose leaves are frames, one per stack
 // of panels. Each panel's content is a view controller in its panel host (PanelHost.h): adopted, it is
 // a child of the console window's and its view sits in its frame (the front one of a stack shows; the
 // others wait behind their tabs), and the panel shows, hides and is asked through its host. Only what
@@ -719,8 +728,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)saveSettings {
-    settings::consoleLayout.set(layout::write(_layout));
-    settings::consoleLayoutPreset.set(_presetId);
+    // An arrangement saved by a newer build (another version) stays as it is, and the layout it came from with it.
+    if (layout::savedAs(settings::consoleLayout.get()) != layout::Saved::anotherVersion) {
+        settings::consoleLayout.set(layout::write(_layout));
+        settings::consoleLayoutPreset.set(_presetId);
+    }
     [self noteAdjusted];
 }
 
@@ -744,21 +756,21 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (!changed) return;
     if (_layout == plain) _adjusted.erase(it);
     else _adjusted[_presetId] = _layout;
-    settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
+    keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
 }
 
 // Restore Default Layout: the chosen layout's original or saved arrangement, with changes forgotten.
 - (void)resetLayout:(id)sender {
     [self loadSettings];
     if (!_adjusted.erase(_presetId)) return;
-    settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
+    keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
     if (_active) return [self applyPreset:_presetId];
     [self takePreset:_presetId];
     [self saveSettings];
 }
 
 - (void)forgetAdjusted:(const std::string &)id {
-    if (_adjusted.erase(id)) settings::consoleLayoutsAdjusted.set(layout::writeAdjusted(_adjusted));
+    if (_adjusted.erase(id)) keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
 }
 
 // While a divider is dragged: saved once it rests.
@@ -1344,7 +1356,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     std::string name = [sender.representedObject UTF8String] ?: "";
     if (const layout::Named *n = layout::findNamed(_mine, name)) [self forgetAdjusted:"mine:" + n->name];
     _mine = layout::removeNamed(_mine, name);
-    settings::consoleLayouts.set(layout::writeNamed(_mine));
+    keepLayoutText(settings::consoleLayouts, layout::writeNamed(_mine));
     if (layout::sameName(_presetId, "mine:" + name)) _presetId.clear();  // none ticked: the console stays as it is
     [self saveSettings];
 }
@@ -1421,7 +1433,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)keepLayoutAs:(const std::string &)name {
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
     _mine = layout::saveNamed(_mine, name, _layout);
-    settings::consoleLayouts.set(layout::writeNamed(_mine));
+    keepLayoutText(settings::consoleLayouts, layout::writeNamed(_mine));
     _presetId = "mine:" + layout::findNamed(_mine, name)->name;
     [self saveSettings];
 }
@@ -1456,14 +1468,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self loadSettings];
     if (!_active) return;
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
-    settings::consoleStyleLayout.setText(styleLayoutOf(style), layout::write(_layout));
+    keepStyleLayoutText(style, layout::write(_layout));
     _styleLayouts[style] = _layout;
     _presetId = "style:" + style;
     [self saveSettings];
 }
 
 - (void)forgetStyleLayout:(const std::string &)style {
-    settings::consoleStyleLayout.clear(styleLayoutOf(style));
+    keepStyleLayoutText(style, std::string());  // cleared, unless a newer build's
     _styleLayouts.erase(style);
     [self loadSettings];
     [self forgetAdjusted:style];  // its built-in layout as it comes, too

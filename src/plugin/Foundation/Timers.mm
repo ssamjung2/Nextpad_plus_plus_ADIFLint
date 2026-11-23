@@ -1,10 +1,14 @@
 // Repeating and one-shot timers (Timers.h): scheduled as the plugin's timers always were, and stopped with their owner.
 #import "Foundation/Timers.h"
 
+#import "Foundation/MainThread.h"
+
 namespace {
 
 NSTimer *make(NSTimeInterval seconds, BOOL repeats, id owner, void (^block)(NSTimer *), ui::TimerModes modes, NSDate *firstFire,
               NSTimeInterval tolerance) {
+    // The default mode's timer goes on the current thread's run loop, which a queue's thread doesn't run: there it would never fire.
+    ADIF_ASSERT_MAIN("a timer made (ui::every, ui::after)");
     void (^run)(NSTimer *) = block;
     if (owner) {
         __weak id weakOwner = owner;

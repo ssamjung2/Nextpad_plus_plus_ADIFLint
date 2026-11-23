@@ -1,6 +1,7 @@
 #import "Services/Applications.h"
 
 #import "Services/Capture.h"
+#import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Radio.h"
 
@@ -20,6 +21,7 @@ bool gNotifyQueued = false;
 
 // One notification for a burst of messages (WSJT-X sends a datagram a decode).
 void changed() {
+    ADIF_ASSERT_MAIN("the applications' change (applications' changed)");  // its flag is unlocked
     if (gNotifyQueued) return;
     gNotifyQueued = true;
     dispatch_async(dispatch_get_main_queue(), ^{

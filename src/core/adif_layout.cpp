@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -635,12 +636,39 @@ std::string write(const Arrangement &a) {
     return out + "}";
 }
 
+const Versions &versions() {
+    static const Versions mine{kVersion, {}};  // version 1: nothing to migrate from yet
+    return mine;
+}
+
 namespace {
 
-std::optional<Arrangement> readValue(const json::Value &v, std::string &w) {
-    if (!v.isObject()) return w = "not an object", std::nullopt;
-    const json::Value *version = v.get("v");
-    if (!version || !version->isNumber() || version->number != kVersion) return w = "another version", std::nullopt;
+// A text's version: the whole number of at least 1 at its "v"; 0 when it has none (not an object, no "v", not such a number).
+int versionOf(const json::Value &v) {
+    const json::Value *n = v.isObject() ? v.get("v") : nullptr;
+    if (!n || !n->isNumber() || !(n->number >= 1 && n->number <= INT_MAX) || n->number != std::floor(n->number)) return 0;
+    return (int)n->number;
+}
+
+// Whether `version` is one `v` reads: its current, or an earlier one its migrations bring up to it.
+bool reads(int version, const Versions &v) { return version >= 1 && version <= v.current && (size_t)(v.current - 1) <= v.migrations.size(); }
+
+// The value of a version read, brought up to the current one: each migration from its version on, in turn. Nothing (`w` says why)
+// when one fails, or leaves it at another version than the next.
+std::optional<json::Value> current(const json::Value &v, std::string &w, const Versions &vs) {
+    int version = versionOf(v);
+    if (!version) return w = "no version", std::nullopt;
+    if (!reads(version, vs)) return w = "another version", std::nullopt;
+    json::Value up = v;
+    for (int at = version; at < vs.current; ++at) {
+        if (!vs.migrations[(size_t)at - 1](up, &w)) return std::nullopt;
+        if (versionOf(up) != at + 1) return w = "a migration left another version", std::nullopt;
+    }
+    return up;
+}
+
+// An arrangement's object of the current version, read.
+std::optional<Arrangement> readCurrent(const json::Value &v, std::string &w) {
     Arrangement a;
     if (const json::Value *c = v.get("console")) {
         if (!readNode(*c, &a.console, 0, &w)) return std::nullopt;
@@ -685,14 +713,33 @@ std::optional<Arrangement> readValue(const json::Value &v, std::string &w) {
     return tidy(a);
 }
 
+// An arrangement's object, by its version.
+std::optional<Arrangement> readValue(const json::Value &v, std::string &w, const Versions &vs) {
+    if (!v.isObject()) return w = "not an object", std::nullopt;
+    std::optional<json::Value> up = current(v, w, vs);
+    return up ? readCurrent(*up, w) : std::nullopt;
+}
+
 }  // namespace
 
-std::optional<Arrangement> read(std::string_view text, std::string *why) {
+Saved savedAs(std::string_view text, const Versions &v) {
+    json::Value value;
+    std::string why;
+    if (!json::parse(text, &value, &why, 2'000'000)) return Saved::malformed;  // the largest of the three, readAdjusted's
+    int version = versionOf(value);
+    return !version ? Saved::malformed : reads(version, v) ? Saved::readable : Saved::anotherVersion;
+}
+
+std::string keep(std::string_view stored, std::string fresh, const Versions &v) {
+    return savedAs(stored, v) == Saved::anotherVersion ? std::string(stored) : fresh;
+}
+
+std::optional<Arrangement> read(std::string_view text, std::string *why, const Versions &vs) {
     std::string ignored;
     std::string &w = why ? *why : ignored;
     json::Value v;
     if (!json::parse(text, &v, &w, 100'000)) return std::nullopt;
-    return readValue(v, w);
+    return readValue(v, w, vs);
 }
 
 std::string cleanName(std::string_view name) {
@@ -727,15 +774,15 @@ std::string writeAdjusted(const std::map<std::string, Arrangement> &layouts) {
     return out + "}}";
 }
 
-std::map<std::string, Arrangement> readAdjusted(std::string_view text) {
+std::map<std::string, Arrangement> readAdjusted(std::string_view text, const Versions &vs) {
     std::map<std::string, Arrangement> out;
     json::Value v;
     std::string why;
     if (!json::parse(text, &v, &why, 2'000'000) || !v.isObject()) return out;
-    const json::Value *version = v.get("v"), *all = v.get("adjusted");
-    if (!version || !version->isNumber() || version->number != kVersion || !all || !all->isObject()) return out;
-    for (const auto &[id, layout] : all->members)
-        if (std::optional<Arrangement> a = readValue(layout, why); a && !id.empty()) out[id] = *a;
+    const json::Value *all = v.get("adjusted");
+    if (!reads(versionOf(v), vs) || !all || !all->isObject()) return out;
+    for (const auto &[id, layout] : all->members)  // each layout by its own version
+        if (std::optional<Arrangement> a = readValue(layout, why, vs); a && !id.empty()) out[id] = *a;
     return out;
 }
 
@@ -745,18 +792,18 @@ std::string writeNamed(const std::vector<Named> &list) {
     return out + "]}";
 }
 
-std::vector<Named> readNamed(std::string_view text) {
+std::vector<Named> readNamed(std::string_view text, const Versions &vs) {
     std::vector<Named> out;
     json::Value v;
     std::string why;
     if (!json::parse(text, &v, &why, 1'000'000) || !v.isObject()) return out;
-    const json::Value *version = v.get("v"), *list = v.get("layouts");
-    if (!version || !version->isNumber() || version->number != kVersion || !list || !list->isArray() || list->stride) return out;
+    const json::Value *list = v.get("layouts");
+    if (!reads(versionOf(v), vs) || !list || !list->isArray() || list->stride) return out;
     for (const json::Value &e : list->items) {
         const json::Value *name = e.isObject() ? e.get("name") : nullptr, *layout = e.isObject() ? e.get("layout") : nullptr;
         if (!name || !name->isString() || !layout) continue;
         std::string clean = cleanName(name->text);
-        std::optional<Arrangement> a = readValue(*layout, why);
+        std::optional<Arrangement> a = readValue(*layout, why, vs);  // each layout by its own version
         if (clean.empty() || !a || findNamed(out, clean)) continue;
         out.push_back({clean, *a});
     }

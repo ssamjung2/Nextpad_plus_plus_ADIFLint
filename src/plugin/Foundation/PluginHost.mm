@@ -1,6 +1,7 @@
 // The host and Scintilla helpers, ADIFLint.ini read and written through the settings registry (adif_settings.h), and the rest of
 // what PluginHost.h offers that needs only the host (the shell defines the calls that reach the editor, Settings and the panels).
 #import "Foundation/PluginHost.h"
+#import "Foundation/MainThread.h"
 #import "Foundation/PluginHostInternal.h"
 #import "Foundation/SettingChanged.h"
 
@@ -38,6 +39,7 @@ static bool gReady = false;
 static uint64_t gEditCount = 0;  // SCN_MODIFIED insert/delete seen
 
 intptr_t app(uint32_t msg, uintptr_t wp, intptr_t lp) {
+    ADIF_ASSERT_MAIN("a message to Nextpad++");
     return nppData._sendMessage(nppData._nppHandle, msg, wp, lp);
 }
 
@@ -48,6 +50,7 @@ NppHandle scintilla() {
 }
 
 intptr_t sci(NppHandle h, uint32_t msg, uintptr_t wp, intptr_t lp) {
+    ADIF_ASSERT_MAIN("a message to Scintilla");
     return nppData._sendMessage(h, msg, wp, lp);
 }
 
@@ -106,6 +109,9 @@ void applySpecVersion() {
 void loadSettings() {
     settings::setSaver(saveSettings);  // a declaration's set saves the file
     settings::postChanges();           // and posts ADIFSettingChangedNotification when it changed
+#ifndef NDEBUG
+    mainthread::watch();  // and, in a build without NDEBUG, asserts that it and every ADIF… post are on the main thread
+#endif
     std::string path = configPath();
     if (path.empty()) return;
     std::ifstream in(path);

@@ -1,4 +1,6 @@
 // Repeating and one-shot timers (ui::every, ui::after): made one way, run only while their owner lasts.
+//
+// Threading: the main thread: made there (asserted in a build without NDEBUG) and run on the main run loop.
 #pragma once
 
 #import <Foundation/Foundation.h>

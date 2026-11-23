@@ -13,6 +13,10 @@
 // <dir>/qrz/<CALL>.xml, <dir>/hamqth/<CALL>.xml and <dir>/lotw/lotwreport.adi
 // instead of the network, and credentials live in memory instead of the
 // Keychain (every source starts with a "TEST" account).
+//
+// Threading: called on the main thread; every completion on the main queue. The requests' handlers run on their session's queue
+//            and hand the answer on (httpSend, httpExchangeHeaders), and the country file is unzipped on a global queue. The TQSL
+//            passphrases may be read on another queue (Settings' status snapshot): test mode's store is locked for it.
 #pragma once
 
 #import <Foundation/Foundation.h>

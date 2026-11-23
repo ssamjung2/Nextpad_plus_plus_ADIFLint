@@ -45,7 +45,7 @@ cd build && ctest --output-on-failure
 
 | Test | What it checks |
 |---|---|
-| `adif_tests` | One case per validation rule, with the expected result taken from the specification; the document model, reformatting and edits; the log tools, uploads, imports, grids, country data, WWFF and SOTA, CSV and Cabrillo, spots (DX cluster lines captured from DXSpider's format, PSKReporter's sample reply), the map's worked areas, regions and projections, the sun, NOAA SWPC's space-weather files, the NCDXF beacon schedule and the DXCC flags. The official ADIF 3.1.7 test file (6,197 records) must give no errors or warnings, lengths broken at random in it must be repaired to the original bytes, and reformatting it must keep every field byte for byte. |
+| `adif_tests` | One case per validation rule, with the expected result taken from the specification; the document model, reformatting and edits; the log tools, uploads, imports, grids, country data, WWFF and SOTA, CSV and Cabrillo, spots (DX cluster lines captured from DXSpider's format, PSKReporter's sample reply), the map's worked areas, regions and projections, the Operating Console's layouts (each read by its version, a newer build's kept as it is), the sun, NOAA SWPC's space-weather files, the NCDXF beacon schedule and the DXCC flags. The official ADIF 3.1.7 test file (6,197 records) must give no errors or warnings, lengths broken at random in it must be repaired to the original bytes, and reformatting it must keep every field byte for byte. |
 | `conformance` | Every rule in `src/core/adif_rules.cpp`, broken and kept, as ADI and as ADX, by the cases in `tests/conformance/rules.cases`; every finding has a catalogued code; and `docs/RULES.md` is what the catalogue and the cases make. |
 | `tqsl_tests` | TQSL's certificates read from `certs/user` (callsign, DXCC, QSO dates, validity, serial), and passphrases checked against keys in each form tqsllib writes, made in memory by the Security framework: right and wrong passphrases, keys without one, keys from another computer, mutated key files. |
 | `adx_tests` | ADX: every built-in schema compiles, the official ADX test file gives no errors or warnings from the schemas or the rules, one case per XML, §IV.B.1, schema and user-field rule, the version chosen for each ADIF_VER, CNTY_ALT's restated pattern against the published one, and 9,347 values from the spec tables judged by the 3.1.8 schemas and by the ADI rules, which must agree or differ for a reason `docs/ADIF_CONFORMANCE.md` lists. |
@@ -55,7 +55,7 @@ cd build && ctest --output-on-failure
 | `layer_check` | Every plugin file imports only the layers below its own (`tools/check_layers.py`): no import goes up a layer or across content folders, except those listed in `tools/layer_exceptions.txt`, and no listed exception is stale. And a document's text is written only by `editor::applyEdits` (`Editor/Lint.mm`), after its version check: no Scintilla or Nextpad++ message that writes text anywhere else. A writer calls `adifhost::apply` or `applyEdits` with the `adifhost::Version` it worked its edits out from, and says a refusal ("Not written: …"). And every key `ADIFLint.ini` keeps is declared once, in `src/core/adif_settings.h`, and read and written through its declaration: no key's text anywhere else in `src/plugin` or `src/core`, no key declared twice, no declaration nothing reads. And no hand list of settings (a list of declarations outside the registry: a Reset, an operating style or a Quick View that keeps them says so in their declarations), no notification posted in `src/plugin` that `tools/check_layers.py`'s `NOTIFICATIONS` list doesn't name (a setting's change is the registry's `ADIFSettingChangedNotification` alone), and no retired notification's name. |
 | `lang_layout` | Every window in every language: no text cut short and no controls overlapping (label `slow`, about a minute; `ctest -LE slow` skips it). |
 | `host_harness` | Loads the built dylib through its plugin exports and drives every window against a simulated Nextpad++ and Scintilla: the menu, validation, colouring, autocomplete, the Record Panel, QSO, Enrich, Import, Settings, the log tools, the Interactive Map (its layers, filters, list, selected panel, terrain, flags, space weather from fixtures in NOAA SWPC's layout, beacons; spots with a stand-in DX cluster node on a loopback port), uploads (a stand-in TQSL), the Monitor (real UDP and TCP messages to loopback ports from `ADIFLINT_TEST_PORTS`, and a watched file), layout (no two controls may overlap) and the panel table (after every command that shows, hides, moves or arranges a panel, every place that shows each panel agrees). Network replies come from `tests/fixtures/lookup`; credentials are kept in memory, never in the Keychain. |
-| `host_harness_containment`, `host_harness_unopened_map` | The same harness in two short modes: the panels in their hosts (every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host), and with the Chasing style saved and the Interactive Map never opened (what other panels ask of the Map's spots before it exists) |
+| `host_harness_containment`, `host_harness_unopened_map`, `host_harness_layout_versions` | The same harness in three short modes: the panels in their hosts (every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host), with the Chasing style saved and the Interactive Map never opened (what other panels ask of the Map's spots before it exists), and with layouts a newer build saved (nothing of them restored, each kept in the ini as it is through a run that saves layouts every way, yours restored and saved beside them) |
 
 The harness is `tests/harness/`: a file for each surface (`LogTable.mm`, `InteractiveMap/Spots.mm`, …) over a shared
 fixture (`Harness.h`, `Fixture/`), run in order by `main.mm`. A failure names its file and line
@@ -94,6 +94,20 @@ Also run, before a pull request that touches the plugin or the core:
   cmake --build build-asan -j && (cd build-asan && ctest --output-on-failure)
   ```
 
+- **Debug**, with the main-thread checks on (see Threading), for a change that touches a queue, a notification or
+  a service:
+
+  ```bash
+  cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug
+  ```
+
+  ```bash
+  cmake --build build-debug -j && (cd build-debug && ctest --output-on-failure)
+  ```
+
+  A broken rule stops the harness with `ADIF Lint: <what> off the main thread (on the queue "<label>")` and the
+  file and line.
+
 - **Layout**, for a change to a window: run the harness with `ADIFLINT_SNAPSHOT_DIR` set
   to a folder, and look at the dark-mode PNG it saves of each window.
 - **Screenshots** in the README and user guide: `tools/docs-screenshots.sh` (after a build)
@@ -123,7 +137,7 @@ Also run, before a pull request that touches the plugin or the core:
 | `src/core/adif_adx.h` | ADX: libxml2 and the published schemas, then `lint()` on each record restated as ADI; a library of its own (`adif_adx`), so that `adif_core` needs no platform library. `adif_adx_schemas.cpp` is generated by `tools/gen_adx_schemas.py`, do not edit it by hand |
 | `src/core/adif_spec.h`, `adif_spec_317.cpp` | The ADIF tables and their lookups; `adif_spec_317.cpp` is generated by `tools/gen_spec_tables.py`, do not edit it by hand |
 | `src/plugin/` | The Nextpad++ plugin, in layers (see [docs/WINDOWING_ARCHITECTURE.md](docs/WINDOWING_ARCHITECTURE.md), section 10). Each folder imports only the ones above it in this table; the `layer_check` test enforces it, with no exceptions left in `tools/layer_exceptions.txt`. Imports name the folder: `#import "UI/Theme.h"` |
-| `src/plugin/Foundation/` | `PluginHost.h`, what the plugin offers its files (the active document, settings, edits as one undo step, shared helpers); strings; `Files`, reading and writing files whole; `L10n`, the language tables; `Network`: Offline Mode, opening web pages, and the plain downloads (Map Detail, park outlines, space weather); `Observe` and `Timers`, the one way to observe a notification and to repeat work |
+| `src/plugin/Foundation/` | `PluginHost.h`, what the plugin offers its files (the active document, settings, edits as one undo step, shared helpers); strings; `Files`, reading and writing files whole; `L10n`, the language tables; `Network`: Offline Mode, opening web pages, and the plain downloads (Map Detail, park outlines, space weather); `Observe` and `Timers`, the one way to observe a notification and to repeat work; `MainThread`, the main-thread rule checked in Debug builds |
 | `src/plugin/Services/` | What has no window. `Lookup` and `Country`: network clients (the built-in integrations' providers) and the country file. `Spots`: the Map's spot feeds (Spothole, the DX cluster connection on Network.framework, PSKReporter), each started only while the Map's Spots layer shows, and posting a spot on the cluster. `Solar`: space weather from NOAA SWPC, fetched only while the Map shows it and the user turned it on. `ParkOutlines`: the downloads per POTA location (Overpass, pota-map.info, PAD-US) and the cache the Map reads. `LotwUsers`, `PotaParks`, `IotaGroups`: the LoTW user list, POTA's park list and IOTA's group list (the last two downloaded on request, never shipped). `Station`: station profiles' file and the running activation. `LogSpot`: spot when logging. `Capture`: the sockets, watched files and queue that write other programs' QSOs to the logs. `CurrentQso`: the QSO being logged, as New QSO hands it to the Static Map and QSO Details. `Tqsl`: TQSL's folder, application and Station Locations. `TqslCertificates`: TQSL's callsign certificates on this Mac, and what each one's key needs. `MapDetail`: Map Detail's regions (checks, downloads, removal). `LogsFolder`: the logs folder chosen in Worked Before, indexed. `Opportunities`: the Map's spots as other panels ask about them. `RunningContest`: the contest running now. `AidScripts`: Operating Aids' scripts file. Also `Radio`, `Sync`, `LocalDB`, `SpecUpdate`, `Applications` and `Shortcuts` |
 | `src/plugin/Services/Integrations.mm`, `src/core/adif_integrations.*` | Online-service integrations: the provider registry, the accounts file (`ADIFLint-integrations.json`) and Keychain storage; the catalog's and the accounts file's reading, checking and moving from `ADIFLint.ini`, and which account a lookup or logbook uses (see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)) |
 | `data/integrations/` | The integration catalog (`catalog.json`, compiled in) and the JSON Schemas of the catalog and the accounts file |
@@ -187,7 +201,32 @@ Also run, before a pull request that touches the plugin or the core:
   comments at the top of `src/plugin/ADIFLint.mm` list what the plugin relies on.
 - **Objective-C++:** don't put braced initialisers (`{...}`) inside an Objective-C message
   send; build a named variable or `std::vector<T>{...}` first.
-- Match the surrounding code's style and naming; comment as the next section says.
+- Match the surrounding code's style and naming; comment as the section after next says.
+
+## Threading
+
+- **The main thread owns** AppKit (every window, view and control), the messages to Nextpad++ and Scintilla
+  (`adifhost::app`, `adifhost::sci`), the settings registry (every read and write, a `settings::Batch`, and the
+  `ADIFSettingChangedNotification` it posts), every notification the plugin posts and its observers, the panel table
+  and the Operating Console, timers (`ui::every`, `ui::after`), and each service's own state unless its header says
+  otherwise. `ui::observe` delivers on the posting thread, so a post belongs to the main thread even when some of its
+  observers use `ui::observeOnMain`.
+- **Work on a queue** runs on a queue its service names: a serial queue of its own (`org.nextpad.adiflint.<what>`,
+  as the local database's and Settings' status snapshot's are), or a global queue for one piece of work. What it
+  needs from the main thread (a setting, a file's path, anything asked of Nextpad++) is read there first and passed
+  in. On the queue it touches only its own data, and its result comes back with
+  `dispatch_async(dispatch_get_main_queue(), …)` to be posted, kept or shown. `NSURLSession`'s completion handlers
+  run on the session's queue: hand them on as `Foundation/Network.h` and `Services/Lookup.h` do.
+- **The header says so:** a file with anything off the main thread has a `Threading:` line in its top block (which
+  queue, what runs there, how its result comes back), as `Services/LocalDB.h` and `Settings/StatusSnapshot.h` have,
+  and a declaration another thread may call says so in its `///` comment. A file with no such line is the main
+  thread's.
+- **Debug builds check it:** `ADIF_ASSERT_MAIN("what")` (`Foundation/MainThread.h`) goes where main-thread state
+  is entered. A build without `NDEBUG` (CMake's Debug) stops there, naming what was reached and the queue it was on;
+  a Release build compiles it to nothing. The registry, every `ADIF…` post, adding an observer and `ui::observe`'s
+  delivery, the host's messages, timers, the panel table and the services' main-thread entry points have it
+  already. Use it rather than `NSAssert`, which a CMake Release build keeps: only `NS_BLOCK_ASSERTIONS` turns
+  `NSAssert` off, and CMake doesn't define it.
 
 ## Comments and documentation
 
