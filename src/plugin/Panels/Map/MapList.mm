@@ -854,10 +854,22 @@ void fillViewList() {
     fitListBars();
 }
 
+// The list filled again a sixth of a second after the view changed; while a gesture is under way (a drag, a pinch...), once it ends.
 void queueViewList() {
     if (mw.listQueued || !mw.listPanel || mw.listPanel.hidden) return;
+    if (mw.view.gesturing) {
+        mw.listAfterGesture = true;
+        return;
+    }
     mw.listQueued = true;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 6)), dispatch_get_main_queue(), ^{ fillViewList(); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 6)), dispatch_get_main_queue(), ^{
+        if (mw.view.gesturing) {  // a gesture began since: after it
+            mw.listQueued = false;
+            mw.listAfterGesture = true;
+            return;
+        }
+        fillViewList();
+    });
 }
 
 void showListKind(int kind) {

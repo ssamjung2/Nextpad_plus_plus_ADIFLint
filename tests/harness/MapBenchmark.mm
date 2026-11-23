@@ -13,7 +13,14 @@
 //           two builds; the Spots layer's fade and ages follow the clock, so its pictures differ from run to run, and
 //           ADIFLINT_BENCH_NO_SPOTS=1 leaves the layer off everywhere), ADIFLINT_BENCH_CACHES=1 (what the Map keeps after each
 //           scenario, in the results), ADIFLINT_BENCH_GAP (seconds the run loop runs between steps, untimed: each frame then alone,
-//           as the one drawn when a gesture ends). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
+//           as the one drawn when a gesture ends; or, short, the run loop's turns between a gesture's events, where timers such as
+//           the list's refill land). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
+//           Each gesture ends as a person's does (the drag's mouseUp, the pan's momentum's end, the pinch's phase, the keys' keyUp,
+//           the wheel's quiet time): that end is timed until its frame is committed, with when the list's refill lands. The set
+//           "ends" does each gesture (drag, pan, pinch, wheel, keys) on every projection at 1x, 4x and 30x, by day and by Night,
+//           ending away from where it began; with ADIFLINT_BENCH_PICTURES each scenario's picture at its end is kept too
+//           (NAME.end.rgba), and the results say whether it is the one drawn with nothing kept, and whether the picture shown is it
+//           (unmoved, drawn for the view as it is).
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -26,6 +33,8 @@
 #include <cmath>
 #include <fstream>
 #include <sstream>
+
+#import <QuartzCore/QuartzCore.h>
 
 #include "adif_world.h"
 #include "adif_worked.h"
@@ -336,8 +345,12 @@ struct Interval {
     uint64_t start, end;
 };
 std::vector<Interval> gIntervals;
+std::vector<Interval> gRefills;  // the list's refills (fillViewList), kept across steps: when each landed
 using HookFn = void (*)(const char *name, uint64_t start, uint64_t end);  // the Map's timing hook (Panels/Map/MapSignposts.h)
-void timingHook(const char *name, uint64_t start, uint64_t end) { gIntervals.push_back({name, start, end}); }
+void timingHook(const char *name, uint64_t start, uint64_t end) {
+    gIntervals.push_back({name, start, end});
+    if (!std::strcmp(name, "fillViewList")) gRefills.push_back({name, start, end});
+}
 
 double ms(uint64_t ticks) {
     static mach_timebase_info_data_t tb;
@@ -379,6 +392,7 @@ struct Step {
 @interface ADIFBenchEvent : NSObject
 @property NSPoint locationInWindow;
 @property CGFloat magnification;
+@property NSEventPhase phase, momentumPhase;
 @property(strong) NSEvent *real;
 @end
 @implementation ADIFBenchEvent
@@ -402,8 +416,12 @@ NSEvent *dragEvent(int dx, int dy) {
     return n;
 }
 
-NSEvent *panEvent(int dx, int dy) {  // a trackpad's two-finger scroll: pixel deltas, so precise
+// A trackpad's two-finger scroll: pixel deltas, so precise, with its phase and its momentum's (CGEvent's fields: began 1, changed 2,
+// ended 4; the momentum's began 1, changed 2, ended 3).
+NSEvent *panEvent(int dx, int dy, int phase = 0, int momentum = 0) {
     CGEventRef e = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitPixel, 2, dy, dx, 0);
+    CGEventSetIntegerValueField(e, kCGScrollWheelEventScrollPhase, phase);
+    CGEventSetIntegerValueField(e, kCGScrollWheelEventMomentumPhase, momentum);
     NSEvent *n = [NSEvent eventWithCGEvent:e];
     CFRelease(e);
     return n;
@@ -418,11 +436,18 @@ id wheelEvent(int lines, NSPoint at) {  // a mouse's wheel: lines, not precise
     return b;
 }
 
-id pinchEvent(double magnification, NSPoint at) {  // AppKit makes no magnify events for an app: one with what the view asks
-    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];
+id pinchEvent(double magnification, NSPoint at, NSEventPhase phase = NSEventPhaseChanged) {  // AppKit makes no magnify events for
+    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];                                      // an app: one with what the view asks
     b.magnification = magnification;
     b.locationInWindow = at;
+    b.phase = phase;
     return b;
+}
+
+NSEvent *keyEvent(unichar k, bool repeat, NSEventType type = NSEventTypeKeyDown) {  // an arrow key, pressed, held (repeat) or let go
+    NSString *chars = [NSString stringWithCharacters:&k length:1];
+    return [NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:interactivemap::mapw.windowNumber
+                             context:nil characters:chars charactersIgnoringModifiers:chars isARepeat:repeat keyCode:124];
 }
 
 // A window as large as asked, past the screen's edge: the map at the benchmark's size on a smaller screen. The benchmark's process
@@ -548,6 +573,12 @@ struct Result {
     Scenario scenario;
     std::string name, load;
     std::vector<Step> steps;
+    Step end;                // the gesture's own end (its event handled, the frame it draws, committed); none for a wheel's
+    bool ended = false;      // an end was timed (an event, or the quiet time's frame)
+    double endLatency = NAN;  // from the last step's commit to the end's frame committed, ms (a quiet time's wait included)
+    double refillAt = NAN;    // when the list's refill began: ms after the end's commit (negative: during the gesture)
+    size_t refillsDuring = 0;  // refills that began between the first step and the end
+    std::string endPictures;  // ADIFLINT_BENCH_PICTURES: whether the end's pictures are those drawn with nothing kept
     double refill = NAN;  // the list's refill after the steps (fillViewList), ms
     size_t drew = 0;
     std::string hovered;  // the hover set: what the pointer is on, as the Map's hover line says
@@ -591,7 +622,12 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     }
     place(s);
     pump(0.3);  // the list's refill and anything the changes queued
+    auto pointerAway = [] {  // nothing under the pointer: a build that works hover out when a gesture ends lights what is there
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:mapMiddle() modifierFlags:0 timestamp:0
+                                                 windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+    };
     if (s.gesture.rfind("hover-", 0) == 0) hoverTarget(s.gesture.substr(6), &r.hovered);
+    else pointerAway();
     // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES:
     // a folder; raw RGBA bytes).
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
@@ -603,43 +639,131 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     }
     NSPoint mid = mapMiddle();
     bool globe = s.projection == "globe";
-    // Each step's event. Drags and pans go one way for half the steps, then back; zooms in for a few, then out, staying near
-    // the scenario's zoom; hover crosses the eastern US and back.
+    // Each step's event. Drags, pans and keys go one way for half the steps, then back (the set "ends": one way, so that its end
+    // is a view away from where the steps began); zooms in for a few, then out, staying near the scenario's zoom; hover crosses the
+    // eastern US and back.
     NSPoint from = interactivemap::pointFor(globe ? -100 : -95, 33), to = interactivemap::pointFor(globe ? -75 : -70, 46);
-    int half = stepsWanted / 2;  // steps there; then back
+    int half = stepsWanted / 2, fingers = stepsWanted * 2 / 3;  // steps there, then back; a pan's fingers, then its momentum
     auto step = [&](int i) -> std::function<void()> {
-        int sign = i < half ? 1 : -1;
+        int sign = i < half || s.set == "ends" ? 1 : -1;
         if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign)]; };
-        if (s.gesture == "pan") return [=] { [mapView scrollWheel:panEvent(-8 * sign, -3 * sign)]; };
-        if (s.gesture == "pinch") return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid)]; };
+        if (s.gesture == "pan") {  // fingers down (began, then changed), lifted (ended), then the momentum (began, changed)
+            int phase = i == 0 ? 1 : i < fingers ? 2 : i == fingers ? 4 : 0, momentum = i <= fingers ? 0 : i == fingers + 1 ? 1 : 2;
+            int dx = i == fingers ? 0 : -8 * sign, dy = i == fingers ? 0 : -3 * sign;
+            return [=] { [mapView scrollWheel:panEvent(dx, dy, phase, momentum)]; };
+        }
+        if (s.gesture == "pinch")
+            return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)]; };
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
+        if (s.gesture == "keys") return [=] { [mapView keyDown:keyEvent(sign > 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey, true)]; };
         // hover (the hover set's too: its picture is taken on its target, before the steps)
         double t = i < half ? (double)i / half : (double)(2 * half - i) / half;
         NSPoint at = NSMakePoint(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
         return [=] { [mapView mouseMoved:interactivemap::mouse(NSEventTypeMouseMoved, at, 0)]; };
     };
     if (s.gesture == "hover") step(0)();
+    if (s.gesture == "keys") {  // the key's first press (drawn at once, as a single step), before its repeats
+        [mapView keyDown:keyEvent(NSRightArrowFunctionKey, false)];
+        [mapView displayIfNeeded];
+    }
     // The warm-up frame. A scenario whose frame takes longer than 0.4 s runs a third of the steps, longer than 2 s a twelfth (such
     // frames vary little, and 60 of them would take minutes).
     Step warm = timed([] { mapView.needsDisplay = YES; });
+    // The view each time the map is drawn: the picture shown at the end must be the one drawn for the view then (a build that draws
+    // at the end, or at every step, or a gesture back where it began: nothing to draw).
+    struct View {
+        double lon = NAN, lat = NAN, zoom = NAN;
+        bool operator==(const View &o) const { return lon == o.lon && lat == o.lat && zoom == o.zoom; }
+    };
+    auto viewNow = [] {
+        View v;
+        ((BOOL (*)(id, SEL, double *, double *, double *))objc_msgSend)(mapView, NSSelectorFromString(@"viewLon:lat:zoom:"), &v.lon, &v.lat, &v.zoom);
+        return v;
+    };
+    View drawnAt = viewNow();
     int steps = warm.total() > 2000 ? std::max(2, stepsWanted / 12) : warm.total() > 400 ? std::max(2, stepsWanted / 3) : stepsWanted;
-    half = steps / 2;
+    half = steps / 2, fingers = steps * 2 / 3;
     static const double gap = getenv("ADIFLINT_BENCH_GAP") ? std::atof(getenv("ADIFLINT_BENCH_GAP")) : 0;
+    if (gap > 0) pump(gap);  // what the view's setting up queued (the list's refill among it) lands before the first step
+    gRefills.clear();
+    uint64_t first = mach_absolute_time();
     for (int i = 0; i < steps; ++i) {
-        if (gap > 0) pump(gap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
+        if (gap > 0 && i > 0) pump(gap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
         Step st = timed(step(i));
         r.drew += st.drew;
+        if (st.drew) drawnAt = viewNow();
         r.steps.push_back(st);
     }
-    // The list's refill, queued by the steps' view changes, a sixth of a second after the first.
-    gIntervals.clear();
-    waitUntil([] {
-        for (const Interval &i : gIntervals)
-            if (!std::strcmp(i.name, "fillViewList")) return true;
-        return false;
-    }, 2);
-    for (const Interval &i : gIntervals)
-        if (!std::strcmp(i.name, "fillViewList")) r.refill = (std::isnan(r.refill) ? 0 : r.refill) + ms(i.end - i.start);
+    // The gesture's own end, as a person's: an event timed as a step, or (a wheel) its quiet time, the run loop run until its frame is
+    // drawn, then committed. A build that draws every step draws nothing more, or (a pan's momentum's end) once more.
+    uint64_t last = mach_absolute_time(), endCommitted = last;
+    if (s.gesture != "hover") {
+        std::function<void()> endEvent;
+        if (s.gesture == "drag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
+        if (s.gesture == "pan") endEvent = [] { [mapView scrollWheel:panEvent(0, 0, 0, 3)]; };
+        if (s.gesture == "pinch") endEvent = [=] { [(id)mapView magnifyWithEvent:pinchEvent(0, mid, NSEventPhaseEnded)]; };
+        if (s.gesture == "keys") endEvent = [] { [mapView keyUp:keyEvent(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)]; };
+        if (endEvent) {
+            r.end = timed(endEvent);
+            r.ended = true;
+            endCommitted = mach_absolute_time();
+        } else {  // the quiet time: the run loop's turns until a frame is drawn and committed (none in half a second: nothing to draw)
+            gIntervals.clear();
+            auto drawn = [] () -> const Interval * {
+                for (const Interval &i : gIntervals)
+                    if (!std::strcmp(i.name, "drawRect")) return &i;
+                return nullptr;
+            };
+            uint64_t limit = last + (uint64_t)(500 / ms(1));
+            while (!drawn() && mach_absolute_time() < limit) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, true);
+            if (const Interval *d = drawn()) {  // drawn and committed in the same turn of the run loop
+                endCommitted = mach_absolute_time();
+                [NSClassFromString(@"CATransaction") flush];
+                for (const Interval &i : gIntervals)
+                    if (!std::strcmp(i.name, "gestureEnd")) r.end.handler += ms(i.end - i.start);
+                r.end.display = ms(d->end - d->start), r.end.commit = ms(endCommitted - d->end), r.end.drew = true;
+                r.ended = true;
+            }
+        }
+        if (r.ended) r.endLatency = ms(endCommitted - last);
+        if (r.end.drew) drawnAt = viewNow();
+    }
+    bool shownAtView = drawnAt == viewNow();
+    // The list's refill, queued by the steps' view changes (a sixth of a second after the first, or after the gesture's end), and
+    // when it began.
+    waitUntil([] { return !gRefills.empty() && gRefills.back().start > 0; }, 2);
+    pump(0.05);
+    for (const Interval &i : gRefills) {
+        if (i.start < first) continue;  // queued by the view's setting up, before the gesture
+        r.refill = (std::isnan(r.refill) ? 0 : r.refill) + ms(i.end - i.start);
+        if (i.start < last) ++r.refillsDuring;
+        if (std::isnan(r.refillAt)) r.refillAt = i.start >= endCommitted ? ms(i.start - endCommitted) : -ms(endCommitted - i.start);
+    }
+    // The end's pictures: the one drawn, against the same with nothing kept, and whether the one shown is it.
+    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && s.gesture != "hover") {
+        pointerAway();  // as two builds compare: hover worked out at the end (mine) or not (before), taken away
+        NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
+        std::string file = r.name;
+        std::replace(file.begin(), file.end(), '/', '_');
+        NSData *kept = [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)];
+        std::ofstream(std::string(dir) + "/" + file + ".end.rgba", std::ios::binary).write((const char *)kept.bytes, (std::streamsize)kept.length);
+        // The picture shown: the canvas's last drawing (nothing left marked), back in place (its frame the view's, its layer's
+        // transform none; a build without them: no moved picture, so shown as drawn). renderInContext: can't read it: it draws an AppKit view again.
+        [mapView displayIfNeeded];
+        [NSClassFromString(@"CATransaction") flush];
+        NSView *frame = viewWithIdentifier(mapView, @"map.pictureFrame"), *canvas = viewWithIdentifier(mapView, @"map.canvas"),
+               *move = viewWithIdentifier(mapView, @"map.pictureMove");
+        bool unmoved = !frame || (NSEqualRects(frame.bounds, NSMakeRect(0, 0, frame.frame.size.width, frame.frame.size.height)) && !frame.hidden &&
+                                  (!move || CGAffineTransformIsIdentity(move.layer.affineTransform)));
+        bool drawnNow = !canvas || !canvas.layer.needsDisplay;
+        SEL drop = NSSelectorFromString(@"dropCachesForTests");
+        if ([mapView respondsToSelector:drop]) ((void (*)(id, SEL))objc_msgSend)(mapView, drop);
+        NSBitmapImageRep *freshRep = drawnImage(mapView, mapw.backingScaleFactor);
+        NSData *fresh = [NSData dataWithBytes:freshRep.bitmapData length:(NSUInteger)(freshRep.bytesPerRow * freshRep.pixelsHigh)];
+        bool sharp = unmoved && drawnNow && shownAtView;
+        r.endPictures = std::string("drawn ") + ([kept isEqualToData:fresh] ? "same" : "DIFFERENT") + ", shown " +
+                        (sharp ? "unmoved and drawn" : "MOVED OR NOT DRAWN");
+    }
     if (getenv("ADIFLINT_BENCH_CACHES") && [mapView respondsToSelector:NSSelectorFromString(@"cacheSizesForTests")])
         r.caches = ((NSString *)[mapView valueForKey:@"cacheSizesForTests"]).UTF8String;
     if (s.gesture.rfind("hover", 0) == 0)
@@ -674,13 +798,21 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
         }
     if (sets.count("gestures"))
         for (const std::string &l : {"default", "heavy"}) {
-            for (const std::string &g : {"drag", "pan", "pinch", "wheel"}) out.push_back({"gestures", l, "equirect", g, 4, false});
-            for (const std::string &g : {"drag", "pan", "pinch"}) out.push_back({"gestures", l, "globe", g, 1, false});
+            for (const std::string &g : {"drag", "pan", "pinch", "wheel", "keys"}) out.push_back({"gestures", l, "equirect", g, 4, false});
+            for (const std::string &g : {"drag", "pan", "pinch", "keys"}) out.push_back({"gestures", l, "globe", g, 1, false});
             if (l == "heavy") {
                 out.push_back({"gestures", l, "equirect", "hover", 4, false});
                 out.push_back({"gestures", l, "globe", "hover", 1, false});
             }
         }
+    if (sets.count("ends"))  // each gesture's end, for its pictures: every projection at 1x, 4x and 30x, by day and by Night
+        for (const std::string &l : {"default", "heavy"})
+            for (bool night : {false, true}) {
+                if (night && l == "heavy" && qsos > 10000) continue;  // seconds a frame: the smallest log only
+                for (const std::string &p : projections)
+                    for (double z : {1.0, 4.0, 30.0})
+                        for (const std::string &g : {"drag", "pan", "pinch", "wheel", "keys"}) out.push_back({"ends", l, p, g, z, night});
+            }
     return out;
 }
 
@@ -713,8 +845,9 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
     for (const std::string &l : setup) md << "- " << l << "\n";
     md << "\nFrame: the step's event handled, the map displayed (drawRect) and committed, in ms; budget 16.7 ms at 60 Hz, 8.3 ms at "
           "120 Hz. Top layers: the intervals' medians inside the frame.\n\n";
-    md << "| Scenario | Frames drawn | Median | p95 | Worst | drawRect median | Handler median | Refill | Top intervals (median ms) |\n";
-    md << "|---|---|---|---|---|---|---|---|---|\n";
+    md << "| Scenario | Frames drawn | Median | p95 | Worst | drawRect median | Handler median | Refill | Top intervals (median ms) | End "
+          "(drawn) | End latency | Refill at (during) |\n";
+    md << "|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     for (const Result &r : results) {
         const Scenario &s = r.scenario;
         std::string prefix = r.name + "\t" + r.name.substr(0, r.name.find('/')) + "\t" + s.set + "\t" + s.layers + "\t" + s.projection + "\t" +
@@ -746,18 +879,31 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
             if (n != "drawRect" && n != "drawMap" && n.rfind("handler:", 0) != 0) top.emplace_back(st.median, n);
         }
         tsv << prefix << "refill\t1\t" << num(r.refill, 3) << "\t\t\t\n";
+        if (r.ended) {  // the gesture's end: its frame (event, drawRect, commit), and from the last step to that frame committed
+            tsv << prefix << "end\t1\t" << num(r.end.total(), 3) << "\t\t\t\n";
+            tsv << prefix << "endHandler\t1\t" << num(r.end.handler, 3) << "\t\t\t\n";
+            tsv << prefix << "endDisplay\t1\t" << num(r.end.display, 3) << "\t\t\t\n";
+            tsv << prefix << "endCommit\t1\t" << num(r.end.commit, 3) << "\t\t\t\n";
+            tsv << prefix << "endLatency\t1\t" << num(r.endLatency, 3) << "\t\t\t\n";
+            for (const auto &[n, v] : r.end.intervals) tsv << prefix << "end:" << n << "\t1\t" << num(v, 3) << "\t\t\t\n";  // where it goes
+        }
+        tsv << prefix << "refillAt\t1\t" << num(r.refillAt, 3) << "\t\t\t\n";
+        tsv << prefix << "refillsDuring\t1\t" << r.refillsDuring << "\t\t\t\n";
         std::sort(top.rbegin(), top.rend());
         std::string tops;
         for (size_t i = 0; i < top.size() && i < 4; ++i) tops += (i ? ", " : "") + top[i].second + " " + num(top[i].first, 1);
         md << "| " << r.name << " | " << r.drew << "/" << r.steps.size() << " | " << num(t.median, 1) << " | " << num(t.p95, 1) << " | "
            << num(t.worst, 1) << " | " << num(draw.median, 1) << " | " << num(hand.median, 2) << " | " << num(r.refill, 1) << " | " << tops
-           << " |\n";
+           << " | " << (r.ended ? num(r.end.total(), 1) + (r.end.drew ? " (drawn)" : "") : "") << " | " << num(r.endLatency, 1) << " | "
+           << num(r.refillAt, 1) << " (" << r.refillsDuring << ") |\n";
     }
-    bool notes = std::any_of(results.begin(), results.end(), [](const Result &r) { return !r.hovered.empty() || !r.caches.empty(); });
-    if (notes) md << "\n## The pointer's targets and the Map's caches\n\n";
+    bool notes = std::any_of(results.begin(), results.end(),
+                             [](const Result &r) { return !r.hovered.empty() || !r.caches.empty() || !r.endPictures.empty(); });
+    if (notes) md << "\n## The pointer's targets, the Map's caches and the end's pictures\n\n";
     for (const Result &r : results) {
         if (!r.hovered.empty()) md << "- " << r.name << ": on " << r.hovered << "\n";
         if (!r.caches.empty()) md << "- " << r.name << ": kept " << r.caches << "\n";
+        if (!r.endPictures.empty()) md << "- " << r.name << ": the end's pictures against those drawn with nothing kept: " << r.endPictures << "\n";
     }
 }
 
@@ -857,8 +1003,10 @@ void benchmark() {
                 for (const Step &st : r.steps) v.push_back(st.total());
                 return v;
             }());
-            std::printf("%-58s drew %zu/%zu  median %8.2f  p95 %8.2f  worst %8.2f ms  refill %6.1f  load %s\n", name.c_str(), r.drew, r.steps.size(),
-                        t.median, t.p95, t.worst, r.refill, r.load.c_str());
+            std::printf("%-58s drew %zu/%zu  median %8.2f  p95 %8.2f  worst %8.2f ms  refill %6.1f  end %8.2f%s  latency %8.2f  refill at %7.1f (%zu)"
+                        "  load %s%s%s\n",
+                        name.c_str(), r.drew, r.steps.size(), t.median, t.p95, t.worst, r.refill, r.ended ? r.end.total() : NAN, r.end.drew ? "*" : " ",
+                        r.endLatency, r.refillAt, r.refillsDuring, r.load.c_str(), r.endPictures.empty() ? "" : "  pictures: ", r.endPictures.c_str());
             std::fflush(stdout);
             results.push_back(std::move(r));
         }

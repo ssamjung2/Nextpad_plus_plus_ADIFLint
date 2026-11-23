@@ -60,7 +60,7 @@ NSBitmapImageRep *mapImage() {
     rep.size = r.size;
     [NSGraphicsContext saveGraphicsState];
     NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
-    [mw.view drawRect:r];
+    [mw.view drawPicture:r];
     [NSGraphicsContext restoreGraphicsState];
     return rep;
 }

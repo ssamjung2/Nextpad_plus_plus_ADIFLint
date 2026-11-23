@@ -19,10 +19,12 @@
 #include <cmath>
 #include <dlfcn.h>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 using namespace adifhost;
 using namespace mapview;
+using GestureKind = mapview::Gesture::Kind;
 
 namespace mapview {
 
@@ -189,6 +191,23 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 
 }  // namespace mapview
 
+namespace {
+
+// A gesture's step (MapGesture.mm): begun before the event changes the view, ended as the handler returns, however it returns.
+struct GestureStep {
+    __unsafe_unretained ADIFMapView *view;
+    NSEventPhase phase, momentum;
+    GestureStep(ADIFMapView *v, GestureKind kind, NSPoint at, NSEventPhase ph = NSEventPhaseNone, NSEventPhase mo = NSEventPhaseNone)
+        : view(v), phase(ph), momentum(mo) {
+        [v gestureStepBegins:kind at:at];
+    }
+    ~GestureStep() { [view gestureStepEnded:phase momentum:momentum]; }
+    GestureStep(const GestureStep &) = delete;
+    GestureStep &operator=(const GestureStep &) = delete;
+};
+
+}  // namespace
+
 @implementation ADIFMapView
 
 + (void)setTimingHook:(mapview::TimingHook)hook {
@@ -203,8 +222,37 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         _minYear = _maxYear = 0;
         _hasHome = false;
         _homeLat = _homeLon = 0;
+        [self makePicture];
     }
     return self;
+}
+
+- (BOOL)gesturing {
+    return _gesture.kind != GestureKind::None;
+}
+
+// The map is drawn in its canvas (MapGesture.mm): a mark for the view is the canvas's, held while a gesture is under way.
+- (void)setNeedsDisplay:(BOOL)flag {
+    if (flag) [self markPicture];
+    else [_canvas setNeedsDisplay:NO];
+}
+
+- (void)setNeedsDisplayInRect:(NSRect)rect {
+    [self markPicture];
+}
+
+// Drawn now, as the view's own drawing was (the picture placed, then drawn): AppKit doesn't display a layer-backed subview for its
+// parent's display (measured).
+- (void)displayIfNeeded {
+    [super displayIfNeeded];
+    [_pictureMove displayIfNeeded];
+    [_canvas displayIfNeeded];
+}
+
+- (void)display {
+    [super display];
+    [_pictureMove display];
+    [_canvas display];
 }
 
 - (BOOL)isFlipped {
@@ -842,7 +890,12 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 - (void)viewChanged {
     MAP_INTERVAL("viewChanged");
     [self clampCenter];
-    self.needsDisplay = YES;
+    if (_gestureStep) {
+        [self moveGesturePicture];  // a gesture's step: the picture moved; the map is drawn when the gesture ends
+    } else {
+        [self endGesture];  // a single step (a command, a click, a key pressed once) doesn't wait for a gesture under way
+        self.needsDisplay = YES;
+    }
     if (self.onViewChanged) self.onViewChanged();
 }
 
@@ -1199,12 +1252,19 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 
 // On the night palette the map is drawn off screen and shown as reds of its brightness (red on
 // black keeps night vision), the legend and labels too; in an exported PNG as well.
-- (void)drawRect:(NSRect)dirty {
-    MAP_INTERVAL("drawRect");
-    if (!paletteAt(_style.palette).night) {
-        [self drawMap];
-        return;
+- (void)drawPicture:(NSRect)dirty {
+    {
+        MAP_INTERVAL("drawRect");
+        if (!paletteAt(_style.palette).night) [self drawMap];
+        else [self drawNight];
     }
+    if (_gesture.settling) {  // the sharp frame a gesture's end asked for
+        _gesture.settling = false;
+        MAP_INTERVAL_END("gestureSettle", _gesture.settleStart);
+    }
+}
+
+- (void)drawNight {
     NSRect b = self.bounds;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2;
     NSInteger w = (NSInteger)std::ceil(b.size.width * scale), h = (NSInteger)std::ceil(b.size.height * scale);
@@ -1231,12 +1291,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     {
         MAP_INTERVAL("nightRecolour");
         for (NSInteger y = 0; y < h; ++y)
-            for (NSInteger x = 0; x < w; ++x) {
-                unsigned char *p = data + y * row + x * 4;
-                double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
-                p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10),
-                p[2] = (unsigned char)(lum * 0.06);
-            }
+            for (NSInteger x = 0; x < w; ++x) nightPixel(data + y * row + x * 4);
     }
     MAP_INTERVAL("nightShow");
     // In the screen's own colours: its red, with no green or blue added by a colour conversion.
@@ -1843,15 +1898,24 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)mouseMoved:(NSEvent *)event {
+    _pointer = [self convertPoint:event.locationInWindow fromView:nil];
+    if (self.gesturing) {  // hover waits for the gesture's end (no hit testing meanwhile)
+        if (_gesture.kind == GestureKind::Drag) [self endGesture];  // the button is up: the drag's mouseUp went elsewhere
+        return;
+    }
+    [self hoverAtWindowPoint:event.locationInWindow];
+}
+
+- (void)hoverAtWindowPoint:(NSPoint)at {
     // Over one of the controls floating on the map (beside it in its superview), the map has
     // nothing under the pointer.
     NSView *top = self.window.contentView;
-    NSView *over = top.superview ? [top hitTest:[top.superview convertPoint:event.locationInWindow fromView:nil]] : self;
+    NSView *over = top.superview ? [top hitTest:[top.superview convertPoint:at fromView:nil]] : self;
     if (over && over != self && ![over isDescendantOf:self] && self.superview && [over isDescendantOf:self.superview]) {
-        if (_hover.kind != ADIFMapHit::None) [self mouseExited:event];
+        if (_hover.kind != ADIFMapHit::None) [self hoverCleared];
         return;
     }
-    ADIFMapHit h = [self hitAt:[self convertPoint:event.locationInWindow fromView:nil]];
+    ADIFMapHit h = [self hitAt:[self convertPoint:at fromView:nil]];
     bool changed = h.kind != _hover.kind || h.index != _hover.index || h.square != _hover.square;
     _hover = h;
     if (!changed) return;
@@ -1861,6 +1925,12 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)mouseExited:(NSEvent *)event {
+    _pointer = NSMakePoint(NAN, NAN);
+    if (self.gesturing) return;  // worked out when it ends
+    [self hoverCleared];
+}
+
+- (void)hoverCleared {
     _hover = ADIFMapHit();
     self.needsDisplay = YES;
     [self placeHoverRings];
@@ -1868,6 +1938,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)mouseDown:(NSEvent *)event {
+    [self endGesture];  // a click ends what was under way (a momentum still running)
     [self.window makeFirstResponder:self];
     _down = [self convertPoint:event.locationInWindow fromView:nil];
     _dragged = NO;
@@ -1887,6 +1958,7 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         self.needsDisplay = YES;
         return;
     }
+    GestureStep gesture(self, GestureKind::Drag, [self convertPoint:event.locationInWindow fromView:nil]);  // until mouseUp
     double ppu = [self ppu];
     _dragged = YES;
     [[NSCursor closedHandCursor] set];
@@ -1897,6 +1969,8 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    _pointer = [self convertPoint:event.locationInWindow fromView:nil];
+    [self gestureEndedBy:GestureKind::Drag];  // drawn sharp, and hover for where the pointer let go
     [[NSCursor arrowCursor] set];
     _legendPressed = NO;
     if (_legendDragging) {  // dropped: it goes to the corner nearest its middle
@@ -1924,7 +1998,17 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
 
 - (void)scrollWheel:(NSEvent *)event {
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    if (event.hasPreciseScrollingDeltas && !(event.modifierFlags & NSEventModifierFlagOption)) {  // a trackpad: pan
+    bool pan = event.hasPreciseScrollingDeltas && !(event.modifierFlags & NSEventModifierFlagOption);  // a trackpad: pan
+    double dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 20 : event.scrollingDeltaY;
+    bool moves = pan ? event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 : dy != 0;
+    // A scroll that moves nothing (fingers put down, lifted, the momentum's end) only ends or keeps a gesture under way.
+    if (!moves && !self.gesturing) return;
+    // Its phases, when it has them (a trackpad, a Magic Mouse), end it; a wheel's turns end after a quiet time.
+    NSEventPhase phase = event.phase, momentum = event.momentumPhase;
+    bool phased = phase != NSEventPhaseNone || momentum != NSEventPhaseNone;
+    GestureStep gesture(self, phased ? GestureKind::Scroll : GestureKind::Wheel, p, phase, momentum);
+    if (!moves) return;
+    if (pan) {
         double ppu = [self ppu];
         if ([self globe]) return [self rotateBy:event.scrollingDeltaX / ppu y:-event.scrollingDeltaY / ppu];
         _cx -= event.scrollingDeltaX / ppu;
@@ -1932,19 +2016,24 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
         [self viewChanged];
         return;
     }
-    double dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 20 : event.scrollingDeltaY;
-    if (dy != 0) [self zoomBy:std::pow(1.2, dy) at:p];
+    [self zoomBy:std::pow(1.2, dy) at:p];
 }
 
 - (void)magnifyWithEvent:(NSEvent *)event {
-    [self zoomBy:1 + event.magnification at:[self convertPoint:event.locationInWindow fromView:nil]];
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    GestureStep gesture(self, GestureKind::Pinch, p, event.phase);  // until its phase ends
+    [self zoomBy:1 + event.magnification at:p];
 }
 
 - (void)keyDown:(NSEvent *)event {
     NSString *c = event.charactersIgnoringModifiers;
     unichar k = c.length ? [c characterAtIndex:0] : 0;
     double step = 60 / [self ppu];
-    if ([self globe] && (k == NSLeftArrowFunctionKey || k == NSRightArrowFunctionKey || k == NSUpArrowFunctionKey || k == NSDownArrowFunctionKey)) {
+    // A held arrow or zoom key: its repeats are a gesture, until its keyUp; the first press is drawn at once.
+    bool arrow = k == NSLeftArrowFunctionKey || k == NSRightArrowFunctionKey || k == NSUpArrowFunctionKey || k == NSDownArrowFunctionKey;
+    std::optional<GestureStep> held;
+    if (event.isARepeat && (arrow || k == '+' || k == '=' || k == '-')) held.emplace(self, GestureKind::Keys, NSMakePoint(NAN, NAN));
+    if ([self globe] && arrow) {
         // Look west, east, north or south: the surface moves the other way.
         [self rotateBy:k == NSLeftArrowFunctionKey ? step : k == NSRightArrowFunctionKey ? -step : 0
                      y:k == NSDownArrowFunctionKey ? step : k == NSUpArrowFunctionKey ? -step : 0];
@@ -1964,9 +2053,31 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     else [super keyDown:event];
 }
 
+- (void)keyUp:(NSEvent *)event {
+    [self gestureEndedBy:GestureKind::Keys];
+    [super keyUp:event];
+}
+
 - (void)setFrameSize:(NSSize)size {
+    if (!NSEqualSizes(size, self.frame.size)) [self endGesture];  // resized: drawn sharp at the new size
     [super setFrameSize:size];
     [self clampCenter];
+}
+
+// What can't wait for a gesture's end: the view leaving its window or hidden (put away), the backing scale changed (drawn sharp).
+- (void)viewWillMoveToWindow:(NSWindow *)window {
+    if (window != self.window) [self putAwayGesture];
+    [super viewWillMoveToWindow:window];
+}
+
+- (void)viewDidHide {
+    [self putAwayGesture];
+    [super viewDidHide];
+}
+
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    [self endGesture];
 }
 
 // The legend's entries that a click turns off or on, for VoiceOver and the keyboard too.

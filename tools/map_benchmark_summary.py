@@ -26,7 +26,10 @@ CHILDREN = {
     "drawLegend": ["legendSummed"],
 }
 NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow"} | {k for kids in CHILDREN.values() for k in kids}
-FRAME = ["frame", "handler", "display", "commit", "refill"]
+# The frame's own measures, and a gesture's end and the list's refill (not intervals inside a frame; the end's own intervals are
+# "end:NAME").
+FRAME = ["frame", "handler", "display", "commit", "refill", "end", "endHandler", "endDisplay", "endCommit", "endLatency", "refillAt",
+         "refillsDuring"]
 
 
 def read(paths):
@@ -102,7 +105,8 @@ def main():
             tsv.write("\t".join([key, i["log"], i["set"], i["layers"], i["projection"], i["zoom"], i["palette"], i["gesture"], m, str(s["runs"]),
                                  num(s["median"], 3), num(s["p95"], 3), num(s["worst"], 3), num(s["mean"], 3), num(s["spread"], 1),
                                  s["loads"]]) + "\n")
-        means = {m: s["mean"] for m, s in summary.items() if s["mean"] is not None and m not in FRAME and not m.startswith("handler:")}
+        means = {m: s["mean"] for m, s in summary.items()
+                 if s["mean"] is not None and m not in FRAME and not m.startswith("handler:") and not m.startswith("end:")}
         own = own_times(means)
         draw = means.get("drawRect")
         top = sorted(((v, k) for k, v in own.items() if k != "drawRect" and v > 0.05), reverse=True)[:5]
@@ -115,12 +119,15 @@ def main():
                  "Median, p95 and worst: the frames', in ms, each the median of the runs' (spread: the runs' medians, highest less lowest, "
                  "as a share of their median). Budget: 16.7 ms a frame at 60 Hz, 8.3 ms at 120 Hz. Where it goes: each interval's own "
                  "mean time in the frame (nested ones taken out), and its share of drawRect.\n\n")
-        md.write("| Scenario | Median | p95 | Worst | Spread % | drawRect | Handler | Commit | Refill | Where it goes (ms, % of drawRect) |\n")
-        md.write("|---|---|---|---|---|---|---|---|---|---|\n")
+        md.write("| Scenario | Median | p95 | Worst | Spread % | drawRect | Handler | Commit | Refill | End | End latency | Refill at | "
+                 "Where it goes (ms, % of drawRect) |\n")
+        md.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
         for key, f, summary, draw, tops in lines:
             md.write(f"| {key} | {num(f.get('median'))} | {num(f.get('p95'))} | {num(f.get('worst'))} | {num(f.get('spread'), 0)} | "
                      f"{num(summary.get('drawRect', {}).get('median'))} | {num(summary.get('handler', {}).get('median'), 2)} | "
-                     f"{num(summary.get('commit', {}).get('median'), 2)} | {num(summary.get('refill', {}).get('median'))} | {tops} |\n")
+                     f"{num(summary.get('commit', {}).get('median'), 2)} | {num(summary.get('refill', {}).get('median'))} | "
+                     f"{num(summary.get('end', {}).get('median'))} | {num(summary.get('endLatency', {}).get('median'))} | "
+                     f"{num(summary.get('refillAt', {}).get('median'))} | {tops} |\n")
 
 
 if __name__ == "__main__":

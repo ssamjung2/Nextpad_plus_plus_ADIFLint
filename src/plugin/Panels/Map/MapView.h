@@ -1,6 +1,7 @@
 // The Map's view, ADIFMapView, and what its files share: Map.mm builds the window around it,
 // MapView.mm holds the view (the plane, the pointer, the legend), MapLayers.mm draws the
-// layers, one method each, in drawRect's order, and MapCaches.h is what they keep between frames.
+// layers, one method each, in drawMap's order, MapCaches.h is what they keep between frames,
+// and MapGesture.mm is the picture they are drawn in, moved during a gesture.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -15,6 +16,7 @@
 #include "adif_world.h"
 #include "adif_worked.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -243,9 +245,34 @@ struct PlaneShape;  // MapCaches.h: a shape's pieces kept on the plane
 CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
                          double east, double north, const std::function<bool(int)> &keep);
 
+/// The Night palette's colour for one pixel of the map drawn by day (premultiplied RGBA, 8 bits a sample, in place): the reds of its
+/// brightness. The one formula the picture's recolouring and the gesture's margins (MapGesture.mm) both use.
+inline void nightPixel(unsigned char *p) {
+    double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
+    p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10), p[2] = (unsigned char)(lum * 0.06);
+}
+
+/// A gesture under way (MapGesture.mm): a run of steps the user is in the middle of. Each step changes the view's numbers as a step
+/// always did, and moves the picture last drawn to where they put it; the map is drawn once, sharp, when the gesture ends.
+struct Gesture {
+    /// What is moving the view, and so what ends it: a drag (its mouseUp), a trackpad's or Magic Mouse's scroll (its phase ended or
+    /// cancelled, then its momentum's end), a pinch (its phase), a mouse's wheel (a quiet time), a held key's repeats (its keyUp).
+    enum class Kind { None, Drag, Scroll, Pinch, Wheel, Keys };
+    Kind kind = Kind::None;
+    // The view the picture shown was drawn for: the plane's centre and the points a plane unit takes; on the globe, its centre.
+    double cx = 0, cy = 0, ppu = 1, lat = 0, lon = 0, zoom = 1;
+    bool globe = false;
+    bool held = false;            // the map was marked for drawing meanwhile (the spots, data, a setting): drawn in the end's frame
+    bool momentumAwaited = false;  // a scroll's fingers lifted: its momentum may follow (the quiet time waits for it)
+    uint64_t start = 0;           // its signpost interval's start (mach_absolute_time), for the benchmark's hook
+    // After it ended: the interval from its end until its sharp frame is drawn ("gestureSettle"), kept over the next gesture's state.
+    bool settling = false;
+    uint64_t settleStart = 0;
+};
+
 }  // namespace mapview
 
-// What drawRect's layers share: set up by drawBase, read by the rest.
+// What drawMap's layers share: set up by drawBase, read by the rest.
 struct MapDrawCtx {
     CGContextRef ctx = nullptr;
     NSRect b = NSZeroRect;
@@ -338,6 +365,16 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     BOOL _inFrame;
     size_t _parksPlacedCount;      // counts placeParks' new placements: the park labels are placed again after one
     size_t _qsosPerBandGeneration;  // counts setQsosPerBand: the colour-blind safe palette's band colours follow it
+    // The picture (MapGesture.mm): the map is drawn in _canvas, inside _pictureMove, whose layer's transform moves and scales it
+    // during a gesture, inside _pictureFrame, which clips it to the view; _gestureUnder (the map's background and its world, below)
+    // and _gestureOver (the globe's disc kept, above) show then.
+    NSView *_canvas, *_pictureMove, *_pictureFrame, *_gestureUnder, *_gestureOver;
+    mapview::Gesture _gesture;
+    BOOL _gestureStep;           // inside a gesture's step: a view change moves the picture instead of drawing the map
+    NSTimer *_gestureQuiet;      // ends a gesture whose events have no end of their own (a wheel, a held key, a lifted scroll)
+    CFRunLoopObserverRef _gestureIdle;  // starts the quiet time once the run loop is about to wait, the step's commit done
+    double _quietPending;        // the quiet time it starts (0: none)
+    NSPoint _pointer;            // where the pointer was last seen in the view (NAN: not in it), for hover after a gesture
 }
 @property(nonatomic) BOOL showContacts;
 @property(nonatomic) std::set<std::string> hiddenPrograms;
@@ -347,6 +384,12 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 @property(nonatomic, copy) void (^onHover)(const ADIFMapHit &hit);
 @property(nonatomic, copy) void (^onSelect)(const ADIFMapHit &hit);
 @property(nonatomic, copy) void (^onViewChanged)(void);
+/// A gesture ended (MapGesture.mm): its steps' view changes are over and the map is being drawn sharp. What waits for the view to
+/// rest (the list's refill) goes now; each step still calls onViewChanged.
+@property(nonatomic, copy) void (^onViewSettled)(void);
+/// A gesture under way: a drag, a trackpad's pan and its momentum, a pinch, a wheel's turns or a held key's repeats, whose steps move
+/// the picture last drawn rather than draw the map.
+@property(nonatomic, readonly) BOOL gesturing;
 // The edges of the view the window's own controls float over (its bar, cards and zoom buttons):
 // Fit Log, a region and a place are fitted inside the rest.
 @property(nonatomic) NSEdgeInsets clearInsets;
@@ -417,6 +460,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)dropCachesForTests;
 /// What the drawing keeps now, a line a cache: its name, its entries and its size in bytes (estimated). For the benchmark.
 - (NSString *)cacheSizesForTests;
+/// The map drawn into the current graphics context, as the view shows it (its canvas draws it so; Export PNG and Copy draw it into a
+/// bitmap). On the Night palette, drawn off screen and recoloured.
+- (void)drawPicture:(NSRect)dirty;
 @end
 
 // What MapView.mm implements for the layers and the window.
@@ -485,9 +531,11 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)magnifyWithEvent:(NSEvent *)event;
 - (void)keyDown:(NSEvent *)event;
 - (void)setFrameSize:(NSSize)size;
+/// What is under the pointer at a point of the window worked out, and told (mouseMoved's, and a gesture's end).
+- (void)hoverAtWindowPoint:(NSPoint)at;
 @end
 
-// The layers (MapLayers.mm), in drawRect's order.
+// The layers (MapLayers.mm), in drawMap's order.
 // Map Detail (MapOsm.mm).
 @interface ADIFMapView (Osm)
 - (void)osmChanged;  // regions downloaded or removed
@@ -503,6 +551,29 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawSpotHeat:(MapDrawCtx &)d;
 - (void)drawBeacons:(MapDrawCtx &)d;
 - (size_t)beaconAt:(NSPoint)p;  // the beacon marker under a point, or (size_t)-1
+@end
+
+// The picture and its gestures (MapGesture.mm): the canvas the map is drawn in, its frame that moves and scales it, the layers
+// round it, and a gesture's state from its first step to its end.
+@interface ADIFMapView (Gesture)
+/// The canvas the map is drawn in and its frame, made as the view is.
+- (void)makePicture;
+/// A gesture's step begun, before its event changes the view (a gesture begun with the first; none when the view can't show one, and
+/// the step is then drawn as any change). `p`: where the pointer is, in the view (NAN: not known).
+- (void)gestureStepBegins:(mapview::Gesture::Kind)kind at:(NSPoint)p;
+/// The step ended, after its event: its phases say whether the gesture ends now, waits for a momentum or a quiet time, or goes on.
+- (void)gestureStepEnded:(NSEventPhase)phase momentum:(NSEventPhase)momentum;
+/// The picture moved to where the view's numbers now put it (viewChanged's, inside a step).
+- (void)moveGesturePicture;
+/// A gesture's own end (a mouseUp, a keyUp): the gesture under way ended if it is of that kind.
+- (void)gestureEndedBy:(mapview::Gesture::Kind)kind;
+/// The map marked for drawing: held while a gesture is under way, drawn at its end.
+- (void)markPicture;
+/// A gesture under way ended now and the map drawn sharp, for what can't wait for its end (a command that moves the view does it
+/// itself). Nothing when none is under way.
+- (void)endGesture;
+/// A gesture under way put away, the Map closed or hidden: its picture and timer gone, the map marked to be drawn when it shows.
+- (void)putAwayGesture;
 @end
 
 // The terrain (MapRelief.mm).

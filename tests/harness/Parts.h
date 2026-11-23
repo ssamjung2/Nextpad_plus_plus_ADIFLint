@@ -296,6 +296,9 @@ void stylesFirst();
 /// The Map's kept drawing made stale by each change that should (Panels/Map/MapCaches.h): its picture then the one drawn with
 /// nothing kept, byte for byte.
 void caches();
+/// The Map's gestures (Panels/Map/MapGesture.mm): nothing drawn, hovered or listed during a drag, a pan and its momentum, a pinch, a
+/// wheel's turns and a held key; the picture moved where the steps put it; drawn once, sharp, at each way a gesture ends.
+void gestures();
 /// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
 void arrangePanels();
 /// The panels' buttons in the toolbar, in Apple's order; each on while its panel shows.

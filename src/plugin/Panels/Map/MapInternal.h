@@ -236,6 +236,7 @@ struct MapWindowState {
     NSTableView *listTable = nil;
     ADIFViewList *listRows = nil;
     bool listQueued = false;
+    bool listAfterGesture = false;  // asked for while a gesture was under way: filled once it ends (onViewSettled)
     int listColumnsFor = -1;          // the kind the table's columns are for
     size_t listPage[kListKinds] = {};  // each kind's page
     std::vector<ADIFIssue> issues;     // Check Log's errors and warnings in the QSOs shown

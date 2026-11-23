@@ -1,0 +1,689 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's gestures (Panels/Map/MapGesture.mm): during a drag, a trackpad's pan and its momentum, a pinch, a wheel's
+// turns and a held key's repeats the map isn't drawn, hover isn't worked out and the list isn't filled, and the picture already drawn
+// moves where the steps' numbers put it (the globe's disc kept where it is); at the end it is drawn once, sharp, the picture one drawn
+// with nothing kept would be, hover is worked out again and the list is filled once. Every way a gesture ends: its own end, a quiet
+// time, a momentum's, and what can't wait (the projection changed, a resize, the Map put away, a command); what arrives meanwhile (a
+// QSO, the spots) is drawn in the end's one frame.
+//
+// Needs:    the Map open on the map log (after caches), its list shown.
+// Leaves:   the projection, the palette and the view as they were (Equirectangular, by day, the world).
+// Reads:    the Map's signposts through its timing hook (Panels/Map/MapSignposts.h): drawRect, fillViewList and hitAt counted.
+
+#import "Harness.h"
+#import "Parts.h"
+
+#import <QuartzCore/QuartzCore.h>
+
+#include <map>
+
+// A made event the Map asks only for what it carries (its location in the window, its phases, a pinch's magnification); the rest
+// (deltas, precision, modifiers) from a real one.
+@interface ADIFGestureEvent : NSObject
+@property NSPoint locationInWindow;
+@property NSEventPhase phase, momentumPhase;
+@property CGFloat magnification;
+@property(strong) NSEvent *real;
+@end
+@implementation ADIFGestureEvent
+- (id)forwardingTargetForSelector:(SEL)sel {
+    return self.real;
+}
+@end
+
+namespace interactivemap {
+
+namespace {
+
+std::map<std::string, int> gCounts;  // the Map's intervals ended since the last reset, by name
+void counting(const char *name, uint64_t, uint64_t) { ++gCounts[name]; }
+using HookFn = void (*)(const char *, uint64_t, uint64_t);
+void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f); }
+int count(const char *name) { return gCounts.count(name) ? gCounts[name] : 0; }
+
+bool gesturing() { return ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"gesturing")); }
+NSView *pictureFrame() { return viewWithIdentifier(mapView, @"map.pictureFrame"); }
+NSView *pictureMove() { return viewWithIdentifier(mapView, @"map.pictureMove"); }
+NSView *gestureView(NSString *ident) { return viewWithIdentifier(mapView, ident); }
+
+// A place's point in the map view (pointFor's is in the window).
+NSPoint at(double lon, double lat) { return [mapView convertPoint:pointFor(lon, lat) fromView:nil]; }
+NSPoint mid() { return NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)); }
+
+// Where the moved picture shows a point drawn at `p`: Core Animation's own mapping from the canvas's layer to the map view's, the
+// picture placed first (as the run loop's display places it).
+NSPoint shownAt(NSPoint p) {
+    [mapView displayIfNeeded];
+    NSView *canvas = viewWithIdentifier(mapView, @"map.canvas");
+    return NSPointFromCGPoint([mapView.layer convertPoint:NSPointToCGPoint(p) fromLayer:canvas.layer]);
+}
+double gap(NSPoint a, NSPoint b) { return std::hypot(a.x - b.x, a.y - b.y); }
+// The picture unmoved: its placement the identity, and (the Map shown) its layer's transform, once displayed; the frame the view's.
+bool identity() {
+    NSView *f = pictureFrame(), *m = pictureMove();
+    if (!f || !m || f.hidden || !NSEqualRects(f.bounds, NSMakeRect(0, 0, f.frame.size.width, f.frame.size.height))) return false;
+    CGAffineTransform placed{};
+    [[m valueForKey:@"placement"] getValue:&placed size:sizeof placed];
+    if (!CGAffineTransformIsIdentity(placed)) return false;
+    if (mapView.isHiddenOrHasHiddenAncestor || !mapView.window) return true;
+    [mapView displayIfNeeded];
+    return CGAffineTransformIsIdentity(m.layer.affineTransform) && NSEqualRects(m.frame, f.bounds);
+}
+
+NSEvent *drag(int dx, int dy) {  // deltas in points, as the mouse moved (down is +y)
+    CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, dx);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaY, dy);
+    NSEvent *n = [NSEvent eventWithCGEvent:e];
+    CFRelease(e);
+    return n;
+}
+
+// A trackpad's scroll (pixels, so precise) with its phase and its momentum's (CGEvent's fields: began 1, changed 2, ended 4,
+// cancelled 8, mayBegin 128; momentum began 1, changed 2, ended 3), at a point of the window.
+id scroll(int dx, int dy, int phase, int momentum, NSPoint inWindow, bool option = false) {
+    CGEventRef e = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitPixel, 2, dy, dx, 0);
+    CGEventSetIntegerValueField(e, kCGScrollWheelEventScrollPhase, phase);
+    CGEventSetIntegerValueField(e, kCGScrollWheelEventMomentumPhase, momentum);
+    if (option) CGEventSetFlags(e, kCGEventFlagMaskAlternate);
+    ADIFGestureEvent *g = [[ADIFGestureEvent alloc] init];
+    g.real = [NSEvent eventWithCGEvent:e];
+    g.phase = g.real.phase, g.momentumPhase = g.real.momentumPhase;
+    g.locationInWindow = inWindow;
+    CFRelease(e);
+    return g;
+}
+id wheel(int lines, NSPoint inWindow) {  // a mouse's wheel: lines, no phases
+    CGEventRef e = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitLine, 1, lines, 0, 0);
+    ADIFGestureEvent *g = [[ADIFGestureEvent alloc] init];
+    g.real = [NSEvent eventWithCGEvent:e];
+    g.locationInWindow = inWindow;
+    CFRelease(e);
+    return g;
+}
+id pinch(double magnification, NSEventPhase phase, NSPoint inWindow) {  // AppKit makes no magnify events: one with what the Map asks
+    ADIFGestureEvent *g = [[ADIFGestureEvent alloc] init];
+    g.magnification = magnification, g.phase = phase;
+    g.locationInWindow = inWindow;
+    return g;
+}
+NSEvent *key(unichar k, bool repeat, NSEventType type = NSEventTypeKeyDown) {
+    NSString *chars = [NSString stringWithCharacters:&k length:1];
+    unsigned short code = k == NSRightArrowFunctionKey ? 124 : k == NSLeftArrowFunctionKey ? 123 : k == NSUpArrowFunctionKey ? 126 : 125;
+    return [NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber context:nil
+                          characters:chars charactersIgnoringModifiers:chars isARepeat:repeat keyCode:code];
+}
+
+// One of the Map's own layer-hosting views (the layers round the moved picture), as Core Animation renders it in this process
+// (renderInContext: renders no mask, Apple's CALayer page; and an AppKit view's layer it draws again from the view, so the canvas's
+// shown picture can't be read this way: measured), at the window's backing scale.
+NSBitmapImageRep *rendered(NSView *v) {
+    CGFloat s = mapw.backingScaleFactor;
+    NSInteger w = (NSInteger)std::lround(NSWidth(v.bounds) * s), h = (NSInteger)std::lround(NSHeight(v.bounds) * s);
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h bitsPerSample:8 samplesPerPixel:4
+                                                                       hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0
+                                                                   bitsPerPixel:0];
+    rep = [rep bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+    NSGraphicsContext *g = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    CGContextScaleCTM(g.CGContext, s, s);
+    [v.layer renderInContext:g.CGContext];
+    return rep;
+}
+NSData *bytes(NSBitmapImageRep *rep) { return rep ? [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)] : [NSData data]; }
+// A pixel of such a picture at a point of the view (y up), its four bytes.
+std::array<int, 4> pixel(NSBitmapImageRep *rep, NSPoint p) {
+    CGFloat s = mapw.backingScaleFactor;
+    NSInteger x = (NSInteger)std::floor(p.x * s), y = rep.pixelsHigh - 1 - (NSInteger)std::floor(p.y * s);
+    std::array<int, 4> out{-1, -1, -1, -1};
+    if (x < 0 || y < 0 || x >= rep.pixelsWide || y >= rep.pixelsHigh) return out;
+    const unsigned char *b = rep.bitmapData + y * rep.bytesPerRow + x * 4;
+    for (int i = 0; i < 4; ++i) out[(size_t)i] = b[i];
+    return out;
+}
+int pixelGap(const std::array<int, 4> &a, const std::array<int, 4> &b) {
+    int g = 0;
+    for (size_t i = 0; i < 4; ++i) g = std::max(g, std::abs(a[i] - b[i]));
+    return g;
+}
+
+// The map drawn as the run loop draws it: what is marked, then committed.
+void settle() {
+    pump(0.05);
+    [mapView displayIfNeeded];
+    [NSClassFromString(@"CATransaction") flush];
+}
+
+NSData *drawn() {
+    NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
+    return bytes(rep);
+}
+NSData *drawnAfresh() {
+    ((void (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"dropCachesForTests"));
+    return drawn();
+}
+NSView *canvas() { return viewWithIdentifier(mapView, @"map.canvas"); }
+// The end's picture: the picture back in place (unmoved), the canvas drawn since the gesture ended (`draws`: its drawRects since then)
+// with nothing marked left, so at the view as it is, and that drawing the one drawn with nothing kept, as a newly opened Map draws it.
+std::string sharpAtEnd(int draws) {
+    bool back = identity(), drawnNow = draws >= 1 && canvas() && !canvas().layer.needsDisplay;
+    NSData *kept = drawn(), *fresh = drawnAfresh();
+    bool same = [kept isEqualToData:fresh];
+    return back && drawnNow && same ? "" : std::string("unmoved ") + (back ? "1" : "0") + ", drawn " + (drawnNow ? "1" : "0") + ", fresh " + (same ? "1" : "0");
+}
+
+void segment(NSString *ident, NSInteger i) {
+    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, ident);
+    if (!bar || bar.selectedSegment == i) return;
+    bar.selectedSegment = i;
+    [bar sendAction:bar.action to:bar.target];
+    pump(0.2);
+}
+
+}  // namespace
+
+#pragma mark - Gestures
+
+void gestures() {
+    run("Map & Explorer...");
+    pump(0.2);
+    if (!mapw || ![mapView respondsToSelector:NSSelectorFromString(@"gesturing")] || !pictureFrame()) {
+        CHECK(false, "the Map's view has gestures (gesturing, its picture's frame)");
+        return;
+    }
+    NSString *projWas = proj.titleOfSelectedItem;
+    NSSegmentedControl *paletteBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+    NSInteger paletteWas = paletteBar.selectedSegment;
+    segment(@"map.palette", 0);
+    pick(proj, @"Equirectangular");
+    if (!shown(@"map.list")) [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.list.toggle") performClick:nil];
+    // Off: what follows the clock (the spots' ages, the sun's shading, the aurora, the beacons' 10-second turns), which would draw the
+    // map between the counts and tint the ocean the edges are compared with; put back at the end.
+    std::vector<std::pair<NSButton *, NSControlStateValue>> boxesWas;
+    for (NSString *ident in @[ @"map.show.spots", @"map.greyline", @"map.daynight", @"map.aurora", @"map.beacons", @"map.spotheat" ])
+        if (NSButton *b = (NSButton *)viewWithIdentifier(mapw.contentView, ident)) boxesWas.emplace_back(b, b.state), setBox(b, false);
+    auto east = [] {  // the eastern US and the Atlantic, at about 6x
+        showBox(-84, 30, -64, 46);
+        settle();
+    };
+    east();
+    setHook(counting);
+    auto reset = [] { gCounts.clear(); };
+    NSPoint inside = [mapView convertPoint:mid() toView:nil];  // the pointer, in the window: the map's middle
+
+    // A drag: nothing drawn, no hover, no list during it; the picture where the steps put it; drawn once at its mouseUp.
+    {
+        NSPoint a0 = at(-75, 40), b0 = at(-70, 35);
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(40, 10)];
+        [mapView mouseDragged:drag(30, -25)];
+        [mapView mouseMoved:mouse(NSEventTypeMouseMoved, inside, 0)];  // what a mouseUp gone elsewhere would look like: ends it
+        bool endedByMove = !gesturing();
+        settle();
+        reset();
+        a0 = at(-75, 40), b0 = at(-70, 35);
+        NSString *hoverWas = [hoverText() copy];
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(40, 10)];
+        pump(0.35);  // the spots' and the list's timers, the run loop's display: none of them draws or fills now
+        [mapView mouseDragged:drag(30, -25)];
+        [mapView mouseDragged:drag(-12, 4)];
+        pump(0.35);
+        NSPoint a1 = at(-75, 40), b1 = at(-70, 35);
+        double off = std::max(gap(shownAt(a0), a1), gap(shownAt(b0), b1));
+        NSPoint expect = NSMakePoint(a0.x + 58, a0.y + 11);  // the deltas' sum: (40 + 30 - 12, -(10 - 25 + 4))
+        CHECK(gesturing() && count("drawRect") == 0 && count("fillViewList") == 0 && count("hitAt") == 0 && [hoverText() isEqualToString:hoverWas],
+              "a drag: under way (%d), nothing drawn (%d), the list not filled (%d), no hover worked out (%d) or changed (%d)", gesturing(),
+              count("drawRect"), count("fillViewList"), count("hitAt"), [hoverText() isEqualToString:hoverWas]);
+        CHECK(off < 1e-6 && gap(a1, expect) < 1e-6,
+              "a drag: the picture moved where the steps put it (a place %.2f points from where the moved picture shows it; moved %.1f, %.1f)",
+              off, a1.x - a0.x, a1.y - a0.y);
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        bool ended = !gesturing() && identity();
+        settle();
+        int draws = count("drawRect"), hovered = count("hitAt");
+        waitUntil([] { return count("fillViewList") > 0; }, 2);
+        pump(0.3);
+        CHECK(endedByMove && ended && draws == 1 && count("drawRect") == 1 && count("fillViewList") == 1 && hovered >= 1,
+              "a drag: ended by its mouseUp (%d; by the pointer moving with no button, %d), drawn once (%d), the list filled once after it "
+              "(%d), hover worked out again (%d)",
+              ended, endedByMove, count("drawRect"), count("fillViewList"), hovered);
+        std::string end = sharpAtEnd(count("drawRect"));
+        CHECK(end.empty(), "a drag's end: the picture shown unmoved, drawn at the view as it is, the one drawn with nothing kept (%s)",
+              end.empty() ? "yes" : end.c_str());
+    }
+
+    // The edges the moved picture leaves: the ocean as the settled frame paints it (by day and by Night), never the old picture: what
+    // is under the picture is an opaque layer of the map's background and its world.
+    for (NSInteger palette : {0, 4}) {
+        segment(@"map.palette", palette);
+        [findButton(mapw.contentView, @"World") performClick:nil];
+        settle();
+        std::array<int, 4> ocean = pixel(drawnImage(mapView, mapw.backingScaleFactor), at(-25, -45));  // the open South Atlantic: drawBase's ocean
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(200, 0)];
+        NSView *under = gestureView(@"map.gestureUnder");
+        NSRect shownRect = NSMakeRect(shownAt(NSZeroPoint).x, shownAt(NSZeroPoint).y, NSWidth(mapView.bounds), NSHeight(mapView.bounds));
+        NSPoint edge = NSMakePoint(NSMinX(mapView.bounds) + 60, NSMidY(mapView.bounds));  // left of where the picture now begins
+        std::array<int, 4> uncovered = pixel(rendered(under), edge);
+        CALayer *background = under.layer.sublayers.firstObject;
+        bool opaque = background && !background.hidden && CGColorGetAlpha(background.backgroundColor) == 1 && NSEqualRects(background.frame, mapView.bounds);
+        CHECK(std::fabs(NSMinX(shownRect) - 200) < 1e-6 && opaque && pixelGap(uncovered, ocean) <= 2 && count("drawRect") == 0,
+              "the edge a drag uncovers (%s): the moved picture begins %.1f points in, and under it an opaque layer (%d) shows the ocean as "
+              "the settled frame paints it (%d %d %d against %d %d %d)",
+              palette ? "Night" : "day", NSMinX(shownRect), opaque, uncovered[0], uncovered[1], uncovered[2], ocean[0], ocean[1], ocean[2]);
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+    }
+    segment(@"map.palette", 0);
+
+    // A pinch about the pointer: scaled about it, the place under it kept; ended by its phase.
+    {
+        east();
+        NSPoint p = at(-77, 39), a0 = at(-75, 40), b0 = at(-70, 35);
+        NSPoint pw = [mapView convertPoint:p toView:nil];
+        reset();
+        [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseBegan, pw)];
+        [(id)mapView magnifyWithEvent:pinch(0.1, NSEventPhaseChanged, pw)];
+        [(id)mapView magnifyWithEvent:pinch(0.15, NSEventPhaseChanged, pw)];
+        pump(0.3);
+        NSPoint a1 = at(-75, 40), b1 = at(-70, 35), p1 = at(-77, 39);
+        double off = std::max(gap(shownAt(a0), a1), gap(shownAt(b0), b1)), k = gap(a1, b1) / gap(a0, b0);
+        CHECK(gesturing() && count("drawRect") == 0 && off < 1e-6 && std::fabs(k - 1.1 * 1.15) < 1e-9 && gap(p1, p) < 1e-6,
+              "a pinch: nothing drawn (%d), the picture scaled %.4f about the pointer (the place under it %.2f points away), where the steps "
+              "put it (%.2f)",
+              count("drawRect"), k, gap(p1, p), off);
+        [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseEnded, pw)];
+        bool ended = !gesturing();
+        settle();
+        CHECK(ended && count("drawRect") == 1, "a pinch: ended by its phase (%d), drawn once (%d)", ended, count("drawRect"));
+        std::string end = sharpAtEnd(count("drawRect"));
+        CHECK(end.empty(), "a pinch's end: the picture shown unmoved, drawn at the view as it is, the one drawn with nothing kept (%s)",
+              end.empty() ? "yes" : end.c_str());
+    }
+
+    // A mouse's wheel: no phases, ended by a quiet time after its last turn.
+    {
+        east();
+        NSPoint p = at(-72, 41), a0 = at(-75, 40);
+        NSPoint pw = [mapView convertPoint:p toView:nil];
+        reset();
+        [(id)mapView scrollWheel:wheel(1, pw)];
+        [(id)mapView scrollWheel:wheel(1, pw)];
+        pump(0.05);
+        bool waiting = gesturing();
+        double off = gap(shownAt(a0), at(-75, 40));
+        waitUntil([] { return !gesturing(); }, 1);
+        bool ended = !gesturing();
+        settle();
+        CHECK(waiting && ended && count("drawRect") == 1 && off < 1e-6,
+              "a wheel: under way between its turns (%d), ended by the quiet time (%d), drawn once (%d), the picture where the turns put it "
+              "(%.2f)",
+              waiting, ended, count("drawRect"), off);
+    }
+
+    // A turn whose run loop turn outlasts the quiet time (a zoom's commit on a large log can): the quiet time counts from when the
+    // run loop is free again, so the next turn, held up meanwhile, still finds the gesture under way.
+    {
+        east();
+        NSPoint pw = [mapView convertPoint:at(-72, 41) toView:nil];
+        reset();
+        [(id)mapView scrollWheel:wheel(1, pw)];
+        [NSThread sleepForTimeInterval:0.25];  // the turn busy past the quiet time (0.15 s)
+        pump(0.05);
+        bool first = gesturing();
+        [(id)mapView scrollWheel:wheel(1, pw)];
+        [NSThread sleepForTimeInterval:0.25];
+        pump(0.05);
+        bool second = gesturing();
+        waitUntil([] { return !gesturing(); }, 1);
+        bool ended = !gesturing();
+        settle();
+        CHECK(first && second && ended && count("drawRect") == 1,
+              "a wheel's turns each busy past the quiet time: under way after the first (%d) and the second (%d), the quiet time counted "
+              "from when the run loop was free; ended by it (%d), drawn once (%d)",
+              first, second, ended, count("drawRect"));
+    }
+
+    // A trackpad's pan: its phases, the fingers lifted, its momentum, and the momentum's end.
+    {
+        east();
+        NSPoint a0 = at(-75, 40);
+        reset();
+        [(id)mapView scrollWheel:scroll(0, 0, 128, 0, inside)];  // fingers down (mayBegin): nothing begins
+        bool notYet = !gesturing();
+        [(id)mapView scrollWheel:scroll(0, 0, 1, 0, inside)];
+        [(id)mapView scrollWheel:scroll(-20, 6, 2, 0, inside)];
+        [(id)mapView scrollWheel:scroll(-15, 0, 2, 0, inside)];
+        [(id)mapView scrollWheel:scroll(0, 0, 4, 0, inside)];  // the fingers lifted: its momentum may follow
+        pump(0.03);
+        bool awaiting = gesturing();
+        [(id)mapView scrollWheel:scroll(-10, 2, 0, 1, inside)];
+        [(id)mapView scrollWheel:scroll(-5, 1, 0, 2, inside)];
+        pump(0.25);  // longer than the wait for a momentum, shorter than nothing: still under way
+        bool coasting = gesturing();
+        NSPoint a1 = at(-75, 40);
+        double off = gap(shownAt(a0), a1);
+        [(id)mapView scrollWheel:scroll(0, 0, 0, 3, inside)];  // the momentum's end
+        bool ended = !gesturing();
+        settle();
+        CHECK(notYet && awaiting && coasting && ended && count("drawRect") == 1 && off < 1e-6 && a1.x - a0.x < -49,
+              "a trackpad's pan: not begun by the fingers down (%d), waiting for its momentum when lifted (%d), under way through it (%d), "
+              "ended by its end (%d), drawn once (%d), the picture where the steps put it (%.2f; moved %.1f)",
+              notYet, awaiting, coasting, ended, count("drawRect"), off, a1.x - a0.x);
+        reset();
+        [(id)mapView scrollWheel:scroll(-20, 0, 1, 0, inside)];
+        [(id)mapView scrollWheel:scroll(0, 0, 4, 0, inside)];  // lifted, no momentum
+        bool lifted = gesturing();
+        waitUntil([] { return !gesturing(); }, 1);
+        bool noMomentum = !gesturing();
+        settle();
+        reset();
+        [(id)mapView scrollWheel:scroll(-20, 0, 1, 0, inside)];
+        [(id)mapView scrollWheel:scroll(0, 0, 8, 0, inside)];  // cancelled
+        bool cancelled = !gesturing();
+        settle();
+        CHECK(lifted && noMomentum && cancelled && count("drawRect") == 1,
+              "a trackpad's pan lifted with no momentum: ended after the wait for one (%d, %d); cancelled: ended at once (%d), drawn once (%d)",
+              lifted, noMomentum, cancelled, count("drawRect"));
+        reset();
+        NSPoint z0 = at(-75, 40), zb = at(-70, 35);
+        [(id)mapView scrollWheel:scroll(0, 40, 1, 0, inside, true)];  // Option: the trackpad zooms
+        [(id)mapView scrollWheel:scroll(0, 0, 4, 0, inside, true)];
+        bool zooming = gesturing();
+        NSPoint z1 = at(-75, 40), zb1 = at(-70, 35);
+        double zoff = std::max(gap(shownAt(z0), z1), gap(shownAt(zb), zb1));
+        waitUntil([] { return !gesturing(); }, 1);
+        settle();
+        CHECK(zooming && !gesturing() && count("drawRect") == 1 && zoff < 1e-6 && gap(z1, zb1) > gap(z0, zb) * 1.2,
+              "a trackpad's scroll with Option: zoomed as a gesture (%d), the picture where it put it (%.2f), drawn once at its end (%d)", zooming,
+              zoff, count("drawRect"));
+    }
+
+    // A held key: its first press drawn at once, its repeats a gesture ended by its keyUp.
+    {
+        east();
+        reset();
+        [mapView keyDown:key(NSRightArrowFunctionKey, false)];
+        bool first = !gesturing();
+        settle();
+        int once = count("drawRect");
+        NSPoint a0 = at(-75, 40);
+        reset();
+        for (int i = 0; i < 4; ++i) [mapView keyDown:key(NSRightArrowFunctionKey, true)];
+        pump(0.05);
+        bool held = gesturing() && count("drawRect") == 0;
+        double off = gap(shownAt(a0), at(-75, 40));
+        [mapView keyUp:key(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)];
+        bool ended = !gesturing();
+        settle();
+        CHECK(first && once == 1 && held && ended && count("drawRect") == 1 && off < 1e-6 && std::fabs(at(-75, 40).x - a0.x + 240) < 1e-6,
+              "a held arrow key: its first press drawn at once (%d, %d), its repeats under way, nothing drawn (%d), the picture where they put it "
+              "(%.2f), ended by its keyUp (%d), drawn once (%d)",
+              first, once, held, off, ended, count("drawRect"));
+    }
+
+    // What can't wait: a command, the projection changed, a resize, the Map put away; and what arrives meanwhile, drawn once at the end.
+    {
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        [findButton(mapw.contentView, @"World") performClick:nil];  // Show World, a single step
+        bool command = !gesturing() && identity();
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        int commandDraws = count("drawRect");
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        pick(proj, @"Mercator");
+        bool projection = !gesturing() && identity();
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        int projectionDraws = count("drawRect");
+        pick(proj, @"Equirectangular");
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        NSSize size = mapw.contentView.frame.size;
+        [mapw setContentSize:NSMakeSize(size.width + 60, size.height + 40)];
+        [mapw.contentView layoutSubtreeIfNeeded];
+        bool resized = !gesturing() && identity();
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        int resizeDraws = count("drawRect");
+        [mapw setContentSize:size];
+        [mapw.contentView layoutSubtreeIfNeeded];
+        CHECK(command && commandDraws == 1 && projection && projectionDraws == 1 && resized && resizeDraws >= 1,
+              "a gesture ended and drawn sharp by what can't wait: a command (Show World: %d, drawn %d), the projection changed (%d, drawn %d), a "
+              "resize (%d, drawn %d)",
+              command, commandDraws, projection, projectionDraws, resized, resizeDraws);
+    }
+    {  // the Map hidden mid-gesture (a wheel's, its quiet time's timer pending): put away at once; nothing drawn after, no timer left
+        east();
+        reset();
+        [(id)mapView scrollWheel:wheel(1, inside)];
+        bool began = gesturing();
+        mapView.hidden = YES;
+        bool putAway = !gesturing();
+        pump(0.35);  // past the quiet time
+        int awayDraws = count("drawRect");
+        mapView.hidden = NO;
+        bool back = identity(), layersHidden = gestureView(@"map.gestureUnder").layer.sublayers.firstObject.hidden;  // (its views found once shown)
+        settle();
+        CHECK(began && putAway && back && layersHidden && awayDraws == 0 && count("drawRect") >= 1 && !gesturing(),
+              "the Map hidden mid-gesture (begun %d): put away at once (%d), its picture back in place (%d) and its layers hidden (%d), nothing "
+              "drawn while hidden (%d); shown again, drawn (%d)",
+              began, putAway, back, layersHidden, awayDraws, count("drawRect"));
+    }
+    {  // its window closed mid-drag: put away (no mouseUp comes); opened again, drawn
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        [mapw performClose:nil];
+        bool away = !gesturing() && identity() && gestureView(@"map.gestureUnder").layer.sublayers.firstObject.hidden;
+        pump(0.3);
+        int awayDraws = count("drawRect");
+        run("Map & Explorer...");
+        waitUntil([] { return mapw.visible; }, 5);
+        settle();
+        bool stillAway = !gesturing();  // no timer or step left to end it again
+        CHECK(away && stillAway && count("drawRect") >= 1 && !gesturing(),
+              "the Map closed mid-drag: put away, its layers hidden and its picture back in place (%d), nothing left to end it (%d; drawn %d "
+              "while closed: its layers are drawn in the commit whether its window shows or not); opened again, drawn at its view (%d)",
+              away, stillAway, awayDraws, count("drawRect"));
+    }
+    {
+        east();
+        std::string docWas = H.doc;
+        NSButton *spotsBox = mapBox(@"show", @"spots");
+        NSControlStateValue spotsWas = spotsBox.state;
+        setBox(spotsBox, true);  // the spots shown, as Live has them: their tick marks the map
+        settle();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        settle();  // the click made the map first responder (its focus marks it), drawn before the drag, as between a person's events
+        reset();
+        [mapView mouseDragged:drag(25, 5)];
+        reset();  // from here, what the QSO's and the spots' arrival do
+        NSString *before = [mapSummary() copy];
+        NSSize sizeWas = mapView.frame.size;
+        H.doc = docWas + "<CALL:5>K2GST <QSO_DATE:8>20261013 <TIME_ON:4>1700 <BAND:3>40m <MODE:2>CW <GRIDSQUARE:6>FN12ab <EOR>\n";
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        waitUntil([&] { return ![mapSummary() isEqualToString:before]; }, 5);
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil];  // the spots' tick
+        pump(0.3);
+        bool under = gesturing(), arrived = ![mapSummary() isEqualToString:before], resized = !NSEqualSizes(sizeWas, mapView.frame.size);
+        int singleSteps = count("viewChanged");  // a view change outside a step (none is one: the steps' are before the reset)
+        int during = count("drawRect");
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        int draws = count("drawRect") - during;  // the end's frame (the list's refill, a sixth of a second later, may mark the map again)
+        pump(0.2);
+        std::string end = sharpAtEnd(draws);
+        CHECK(under && arrived && during == 0 && draws == 1 && end.empty() && singleSteps == 0,
+              "a QSO added and the spots' tick mid-gesture: the gesture still under way (%d; the map resized %d, the view changed %d times) as "
+              "the QSO arrived (%d), nothing drawn meanwhile (%d), drawn once at the end (%d), with both (%s)",
+              under, resized, singleSteps, arrived, during, draws, end.empty() ? "yes" : end.c_str());
+        H.doc = docWas;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        setBox(spotsBox, spotsWas == NSControlStateValueOn);
+        pump(0.3);
+    }
+    {  // A second gesture before the first's sharp frame (in the same turn of the run loop): its first step drawn with that frame, as a
+       // single step; the gesture begins with its next step, moving that picture.
+        east();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(20, 0)];
+        bool single = !gesturing() && count("drawRect") == 0;
+        settle();
+        int first = count("drawRect");
+        NSPoint a0 = at(-75, 40);
+        [mapView mouseDragged:drag(15, 0)];
+        bool second = gesturing();
+        double off = gap(shownAt(a0), at(-75, 40));
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        int more = count("drawRect") - first;
+        std::string end = sharpAtEnd(more);
+        CHECK(single && first >= 1 && second && off < 1e-6 && end.empty(),
+              "a second gesture before the first's sharp frame: its first step drawn with that frame (%d, drawn %d), the gesture begun with "
+              "its next step (%d), moving that picture (%.2f), drawn at its end (%d), sharp (%s)",
+              single, first, second, off, more, end.empty() ? "yes" : end.c_str());
+    }
+
+    // The globe: a drag turns the surface inside the disc, which stays; a pinch scales the disc about its centre.
+    {
+        pick(proj, [proj itemAtIndex:3].title);
+        settle();
+        auto discOf = [](NSString *viewIdent, NSString *layerName, bool mask) -> NSRect {
+            for (CALayer *l in gestureView(viewIdent).layer.sublayers.firstObject.sublayers) {
+                if (![l.name isEqualToString:layerName]) continue;
+                CAShapeLayer *shape = (CAShapeLayer *)(mask ? l.mask : l);
+                return shape.path ? NSRectFromCGRect(CGPathGetBoundingBox(shape.path)) : NSZeroRect;
+            }
+            return NSZeroRect;
+        };
+        NSRect world = NSZeroRect;
+        NSPoint centre = mid();
+        reset();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(25, 10)];
+        [mapView mouseDragged:drag(15, -5)];
+        for (CALayer *l in gestureView(@"map.gestureUnder").layer.sublayers.firstObject.sublayers)
+            if ([l.name isEqualToString:@"world"]) world = NSRectFromCGRect(CGPathGetBoundingBox(((CAShapeLayer *)l).path));
+        NSRect kept = discOf(@"map.gestureOver", @"ocean", true), movedDisc = discOf(@"map.gestureOver", @"space", true);
+        NSPoint movedCentre = NSMakePoint(NSMidX(movedDisc), NSMidY(movedDisc)), pictureMiddle = shownAt(centre);
+        double r = NSWidth(kept) / 2;
+        CHECK(gesturing() && count("drawRect") == 0 && gap(NSMakePoint(NSMidX(kept), NSMidY(kept)), centre) < 1e-6 &&
+                  std::fabs(NSWidth(world) / 2 - r) < 0.5 && gap(NSMakePoint(NSMidX(world), NSMidY(world)), centre) < 0.5 &&
+                  gap(movedCentre, pictureMiddle) < 1e-6 && gap(pictureMiddle, centre) > 30 && std::fabs(NSWidth(movedDisc) / 2 - r) < 1e-6,
+              "the globe dragged: nothing drawn (%d), the disc kept at the middle (%.2f points off, radius %.1f; the world under it the same), the "
+              "picture moved inside it (its middle %.1f points along, the moved disc with it)",
+              count("drawRect"), gap(NSMakePoint(NSMidX(kept), NSMidY(kept)), centre), r, gap(pictureMiddle, centre));
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        reset();
+        [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseBegan, inside)];
+        NSRect k0 = discOf(@"map.gestureOver", @"ocean", true);
+        [(id)mapView magnifyWithEvent:pinch(0.2, NSEventPhaseChanged, inside)];
+        NSRect k1 = discOf(@"map.gestureOver", @"ocean", true);
+        double scaled = NSWidth(k1) / NSWidth(k0);
+        CHECK(std::fabs(scaled - 1.2) < 1e-9 && gap(NSMakePoint(NSMidX(k1), NSMidY(k1)), centre) < 1e-6 && count("drawRect") == 0,
+              "the globe pinched: the disc scaled %.4f about its centre (%.2f points off), nothing drawn", scaled,
+              gap(NSMakePoint(NSMidX(k1), NSMidY(k1)), centre));
+        [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseEnded, inside)];
+        settle();
+        int draws = count("drawRect");
+        std::string end = sharpAtEnd(draws);
+        CHECK(draws == 1 && end.empty(), "the globe pinched, ended: drawn once (%d), the picture shown unmoved, at the view as it is, the one "
+              "drawn with nothing kept (%s)", draws, end.empty() ? "yes" : end.c_str());
+    }
+
+    // Each projection and the Night palette: a drag (and on the flat maps a pinch) moves the picture where its steps put it, nothing
+    // drawn; its end shows a fresh Map's picture at that view.
+    {
+        std::string results, placed;
+        bool all = true, allPlaced = true;
+        for (NSInteger night : {0, 4})
+            for (NSInteger p = 0; p < 4; ++p) {
+                segment(@"map.palette", night);
+                pick(proj, [proj itemAtIndex:p].title);
+                if (p < 3) east();
+                settle();
+                std::string name = std::string(night ? "Night " : "") + [proj itemAtIndex:p].title.UTF8String;
+                NSPoint a0 = at(-75, 40), b0 = at(-70, 35);
+                reset();
+                [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+                [mapView mouseDragged:drag(30, 12)];
+                [mapView mouseDragged:drag(-8, 20)];
+                // (the globe's turn moves its picture only roughly, as allowed: its geometry is checked above)
+                double off = p == 3 ? 0 : std::max(gap(shownAt(a0), at(-75, 40)), gap(shownAt(b0), at(-70, 35)));
+                [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+                settle();
+                if (p < 3) {  // a pinch too, on the flat maps
+                    NSPoint pw = [mapView convertPoint:at(-77, 39) toView:nil];
+                    a0 = at(-75, 40), b0 = at(-70, 35);
+                    [(id)mapView magnifyWithEvent:pinch(0.25, NSEventPhaseBegan, pw)];
+                    off = std::max({off, gap(shownAt(a0), at(-75, 40)), gap(shownAt(b0), at(-70, 35))});
+                    [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseEnded, pw)];
+                    settle();
+                }
+                bool ok = off < 1e-6 && count("drawRect") == (p < 3 ? 2 : 1);
+                allPlaced &= ok;
+                if (!ok) placed += (placed.empty() ? "" : ", ") + name + " (" + std::to_string(off) + ", drawn " + std::to_string(count("drawRect")) + ")";
+                bool same = sharpAtEnd(count("drawRect")).empty();
+                all &= same;
+                if (!same) results += (results.empty() ? "" : ", ") + name;
+            }
+        CHECK(allPlaced, "a drag and a pinch on each projection, by day and by Night: the picture where the steps put it, drawn once at each "
+                         "end (not: %s)",
+              placed.empty() ? "none" : placed.c_str());
+        CHECK(all, "a drag's end on each projection, by day and by Night: the picture shown unmoved, drawn at the view as it is, the one "
+                   "drawn with nothing kept (not: %s)",
+              results.empty() ? "none" : results.c_str());
+    }
+
+    // VoiceOver: what it reads of the map, the same during and after a gesture.
+    {
+        segment(@"map.palette", 0);
+        pick(proj, @"Equirectangular");
+        east();
+        auto said = [] {
+            NSMutableArray *parts = [NSMutableArray arrayWithObject:mapView.accessibilityRole ?: @""];
+            [parts addObject:[NSString stringWithFormat:@"%@", mapView.accessibilityValue ?: @""]];
+            for (id child in NSAccessibilityUnignoredChildren(mapView.accessibilityChildren ?: @[]))
+                [parts addObject:[child respondsToSelector:@selector(accessibilityRole)] ? [child accessibilityRole] ?: @"" : @"?"];
+            return [parts componentsJoinedByString:@" | "];
+        };
+        NSString *before = said();
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        [mapView mouseDragged:drag(30, 0)];
+        NSString *during = said();
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        NSString *after = said();
+        CHECK([before isEqualToString:during] && [before isEqualToString:after], "VoiceOver reads the map the same during a gesture and after it (%s)",
+              before.UTF8String);
+    }
+
+    setHook(nullptr);
+    for (const auto &[b, state] : boxesWas)
+        if (b.state != state) setBox(b, state == NSControlStateValueOn);
+    segment(@"map.palette", paletteWas);
+    if (projWas) pick(proj, projWas);
+    [findButton(mapw.contentView, @"World") performClick:nil];
+    settle();
+}
+
+}  // namespace interactivemap

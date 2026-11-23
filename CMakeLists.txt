@@ -216,6 +216,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapControls.mm
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFooter.mm
+        src/plugin/Panels/Map/MapGesture.mm
         src/plugin/Panels/Map/MapLayers.mm
         src/plugin/Panels/Map/MapList.mm
         src/plugin/Panels/Map/MapOsm.mm
@@ -409,6 +410,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/InteractiveMap/Caches.mm
         tests/harness/InteractiveMap/Docs.mm
         tests/harness/InteractiveMap/Drawing.mm
+        tests/harness/InteractiveMap/Gestures.mm
         tests/harness/InteractiveMap/Layers.mm
         tests/harness/InteractiveMap/Map.mm
         tests/harness/InteractiveMap/MapDetail.mm

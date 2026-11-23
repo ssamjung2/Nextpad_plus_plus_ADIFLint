@@ -125,6 +125,13 @@ Also run, before a pull request that touches the plugin or the core:
   shows; a new drawing method gets one (`MAP_INTERVAL("name")`). What the drawing keeps between frames is in
   `Panels/Map/MapCaches.h`, each cache with its key and what makes it stale; a new cache gets a staleness check in the
   harness's `InteractiveMap.caches` part, and its pictures are compared with base's (`ADIFLINT_BENCH_PICTURES`).
+  Its gestures end as a person's do (a drag's mouse-up, a pan's momentum's end, a pinch's phase, the keys' key-up,
+  a wheel's quiet time), and the end is timed: its frame, and when the list's refill lands (`end`, `endLatency`,
+  `refillAt`, `refillsDuring`). The set `ends` does each gesture on every projection at 1x, 4x and 30x, by day and
+  by Night, and with `ADIFLINT_BENCH_PICTURES` keeps each end's picture and says whether it is the one drawn with
+  nothing kept. During a gesture the Map draws nothing (`Panels/Map/MapGesture.mm`): a change that marks it is
+  held to the end, and a layer added to the picture moves only by the picture's transform, never its own frame.
+  The gestures' checks are the harness's `InteractiveMap.gestures`.
 
 ## Project layout
 

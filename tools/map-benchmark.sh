@@ -1,13 +1,15 @@
 #!/bin/sh
-# The Interactive Map's benchmark: its frames timed during a drag, a trackpad pan, a pinch, a wheel zoom, the globe turned and
-# hover, on generated logs of 10,000, 30,000 and 100,000 QSOs, in each projection, zoom, palette and set of layers, a frame and a
-# layer at a time (the host harness's ADIFLINT_TEST_MAP_BENCHMARK mode; tests/harness/MapBenchmark.mm). It measures; it checks
-# nothing, so it is not in the CTest suite. The logs are the same bytes on every run (a fixed seed; their SHA-256 in the results).
+# The Interactive Map's benchmark: its frames timed during a drag, a trackpad pan and its momentum, a pinch, a wheel zoom, a held
+# key, the globe turned and hover, on generated logs of 10,000, 30,000 and 100,000 QSOs, in each projection, zoom, palette and set of
+# layers, a frame and a layer at a time, and each gesture's end (its sharp frame, and when the list's refill lands) (the host harness's
+# ADIFLINT_TEST_MAP_BENCHMARK mode; tests/harness/MapBenchmark.mm). It measures; it checks nothing, so it is not in the CTest suite.
+# The logs are the same bytes on every run (a fixed seed; their SHA-256 in the results).
 #
 #   tools/map-benchmark.sh OUT                       one run: OUT.md, OUT.tsv, and the logs in OUT-logs/
 #   tools/map-benchmark.sh --summary OUT RUN...      the runs' medians (and their spread) as OUT.md and OUT.tsv
 #
-# What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"),
+# What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"; also "hover"
+# and "ends", each gesture's end on every projection for its pictures), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),
 # ADIFLINT_BENCH_ONLY (scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (60). Run it with
 # nothing else busy: the load average is recorded for each scenario.
 set -eu

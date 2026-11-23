@@ -1921,6 +1921,8 @@ On the globe:
   kilometres or miles as the list's **mi** and **km** say.
 - **Move** by dragging, a two-finger scroll on a trackpad, or the arrow keys (on the globe
   these turn it).
+- While you move or zoom, the map moves the picture it has, so it keeps up on a large log; the
+  picture is soft until you let go, then drawn sharp, and the list under the map fills then.
 - **Point** at a square, DXCC entity, contact, park or IOTA group to read what it is, its
   QSOs, and (for a square, contact or POTA park) how far it is from home and at what
   bearing, in the footer. **Click** it to list its QSOs (the list's Selected) and see it in

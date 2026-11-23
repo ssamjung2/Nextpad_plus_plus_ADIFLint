@@ -623,6 +623,11 @@ void cmdMap() {
             updateZoomLabel();
             queueViewList();
         };
+        mw.view.onViewSettled = ^{  // a gesture ended: the list it waited for
+            if (!mw.listAfterGesture) return;
+            mw.listAfterGesture = false;
+            queueViewList();
+        };
         mw.status = [NSTextField wrappingLabelWithString:@""];
         mw.status.identifier = @"map.status";
         mw.status.maximumNumberOfLines = 16;
@@ -1691,6 +1696,7 @@ void cmdMap() {
         });
         mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
         void (^closed)(NSNotification *) = ^(NSNotification *) {
+            [mw.view putAwayGesture];
             spotfeeds::setWanted(false);
             solar::setWanted(false, false);
             [mw.beaconTimer invalidate];

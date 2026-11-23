@@ -2,8 +2,9 @@
 
 // The Map's signposts: an os_signpost interval for each frame, each layer it draws, the Night pass, the parks placed, the
 // terrain, the paths projected, each kept thing made again (MapCaches.h: a cache's miss), the hit test under the pointer, a view
-// change and the list's refill, so Instruments' os_signpost instrument shows where a frame goes. They draw nothing. When nothing
-// records, an interval costs some 0.6 µs (measured on an M2 Max): about 40 of them a frame.
+// change, a gesture (from its first step to its end, each step, and from its end until its sharp frame is drawn) and the list's
+// refill, so Instruments' os_signpost instrument shows where a frame goes. They draw nothing. When nothing records, an interval
+// costs some 0.6 µs (measured on an M2 Max): about 40 of them a frame.
 //
 // Log:       subsystem org.nextpad.adiflint, category map.
 // Threading: the main thread (the drawing and the list).
@@ -40,7 +41,27 @@ struct IntervalEnd {
     IntervalEnd &operator=(const IntervalEnd &) = delete;
 };
 
+/// An interval begun by hand, one that runs from one call to another (a gesture's): its start for the timing hook, 0 when it is off.
+inline uint64_t intervalStart() { return timingHook ? mach_absolute_time() : 0; }
+/// An interval begun by hand ended: the hook told, when it was on as it began.
+inline void intervalEnded(const char *name, uint64_t start) {
+    if (timingHook && start) timingHook(name, start, mach_absolute_time());
+}
+
 }  // namespace mapview
+
+/// An interval named `literal` begun here and ended by MAP_INTERVAL_END with the same name and `start` (a uint64_t kept between them),
+/// for one that spans calls; at most one of a name at a time.
+#define MAP_INTERVAL_BEGIN(literal, start)                                                \
+    do {                                                                                  \
+        os_signpost_interval_begin(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal); \
+        (start) = mapview::intervalStart();                                               \
+    } while (0)
+#define MAP_INTERVAL_END(literal, start)                                                  \
+    do {                                                                                  \
+        os_signpost_interval_end(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal);  \
+        mapview::intervalEnded(literal, start);                                           \
+    } while (0)
 
 #define MAP_INTERVAL_JOIN2(a, b) a##b
 #define MAP_INTERVAL_JOIN(a, b) MAP_INTERVAL_JOIN2(a, b)

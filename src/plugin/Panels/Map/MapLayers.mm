@@ -245,7 +245,7 @@ bool boxesMeet(NSRect a, NSRect b) {
 }
 
 // The world: ocean, clipped to its outline; then land, lakes, rivers and borders on the plane.
-// Leaves two states saved, the view's bounds and the world's outline, which drawRect restores.
+// Leaves two states saved, the view's bounds and the world's outline, which drawMap restores.
 - (void)drawBase:(MapDrawCtx &)d {
     MAP_INTERVAL("drawBase");
     NSRect b = self.bounds;
