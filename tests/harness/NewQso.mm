@@ -259,7 +259,7 @@ void lookups() {
         }
         [dw performClose:nil];
         pump(0.2);
-        {  // The Contact Map: the contact at its grid, the way from your station (Your Station's grid) in its caption; Spot Info
+        {  // The Static Map: the contact at its grid, the way from your station (Your Station's grid) in its caption; Spot Info
            // (its card when the station is spotted) on at first, a click turns it off
             NSMenuItem *show = nil;
             std::function<void(NSMenu *)> seekPanel = [&](NSMenu *m) {

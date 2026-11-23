@@ -171,7 +171,7 @@ void programs() {
               "Other programs' box: off hides them all, on brings them back as they were");
     }
     {  // The Layers section's groups close on their own (remembered); a Labels box off for a hidden
-       // layer is faded; the palettes are a click each, as Style Options has them.
+       // layer is faded; the palettes are a click each, as Map Display has them.
         NSControl *areas = (NSControl *)viewWithIdentifier(mapw.contentView, @"map.layergroup.areas.header");
         NSControl *sun = (NSControl *)viewWithIdentifier(mapw.contentView, @"map.layergroup.sun.header");
         NSButton *gridBox = mapBox(@"show", @"grid");

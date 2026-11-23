@@ -153,7 +153,7 @@ struct MapWindowState {
     NSButton *synced = nil;                                 // the header's last QSL Sync download, a click opens it
     NSStackView *chips = nil;             // the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;
-    NSButton *greyLineBox = nil, *dayNightBox = nil;  // the sidebar's Sun boxes (Style Options has them too)
+    NSButton *greyLineBox = nil, *dayNightBox = nil;  // the sidebar's Sun boxes (Map Display has them too)
     NSButton *auroraBox = nil, *beaconsBox = nil, *heatBox = nil;  // the sidebar's propagation layers
     NSButton *terrainBox = nil;                                     // Base map: terrain, and how strong
     NSPopUpButton *terrainStrength = nil;
@@ -264,7 +264,7 @@ struct MapWindowState {
 extern MapWindowState mw;
 
 // Its window or its frame, through its host (Map.mm).
-void setMapTitle(NSString *title);           // its window's, and docked its frame's
+void setMapTitle(NSString *title);           // its window's, and in the console its frame's
 bool makeFirstResponder(NSResponder *responder);  // the keyboard to a view of its content, in the window its content is in
 NSWindow *contentWindow();                   // the window its content is in now: its own, or docked the console's (none behind a tab)
 void announce(NSString *said);               // said by VoiceOver, from the window its content is in
@@ -327,7 +327,7 @@ struct LayerUi {
 extern const LayerUi kLayerUi[kLayerCount];
 using mapdisplay::spottersFallback;
 using mapdisplay::kPaletteTitles;
-ADIFMapStyle savedStyle();
+ADIFMapLook savedLook();
 void setStatus(const std::string &text);
 NSAttributedString *dotted(const std::string &text, NSColor *dot, NSFont *font);
 std::string utcAt(long long epoch, const char *format);
@@ -336,8 +336,8 @@ int entityOf(int dxcc, const std::string &call);
 std::string flagged(int dxcc, const std::string &text);
 void updateZoomLabel();
 void applyProjection();
-void applyStyle();
-void fillStyle();
+void applyLook();
+void fillLook();
 void fillPrograms();
 void otherProgramsChanged();
 NSView *findView(NSView *v, NSString *ident);

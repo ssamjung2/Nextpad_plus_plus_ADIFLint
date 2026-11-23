@@ -127,10 +127,10 @@ CGPathRef discPath(NSPoint centre, double radius) {
     _pointer = NSMakePoint(NAN, NAN);
     ADIFMapPictureFrame *frame = [[ADIFMapPictureFrame alloc] initWithFrame:self.bounds];
     frame.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    frame.identifier = @"map.pictureFrame";
+    frame.identifier = @"map.pictureframe";
     ADIFMapPictureMove *move = [[ADIFMapPictureMove alloc] initWithFrame:frame.bounds];
     move.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    move.identifier = @"map.pictureMove";
+    move.identifier = @"map.picturemove";
     ADIFMapCanvas *canvas = [[ADIFMapCanvas alloc] initWithFrame:move.bounds];
     canvas.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     canvas.identifier = @"map.canvas";
@@ -168,7 +168,7 @@ CGPathRef discPath(NSPoint centre, double radius) {
 // A colour of the map as its settled frame paints it: by day the palette's; on the Night palette its red, from drawPicture's own
 // steps for one pixel (drawn into the same kind of bitmap, recoloured, then in the screen's colours).
 - (NSColor *)shownColour:(unsigned)hex {
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     if (!pal.night) return rgb(hex);
     NSBitmapImageRep *px = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
                                                                    pixelsWide:1
@@ -214,7 +214,7 @@ CGPathRef discPath(NSPoint centre, double radius) {
 - (void)makeGestureLayers {
     ADIFMapGestureLayers *under = [[ADIFMapGestureLayers alloc] initWithFrame:self.bounds];
     under.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    under.identifier = @"map.gestureUnder";
+    under.identifier = @"map.gestureunder";
     // Each view's layers in one layer under its root, shown and hidden by that layer, never by the root: AppKit shows a layer-hosting
     // view's root layer again when a view it is in is shown again (measured), and the Map's views stay as they are during a gesture.
     CALayer *background = [CALayer layer];
@@ -228,7 +228,7 @@ CGPathRef discPath(NSPoint centre, double radius) {
     [self addSubview:under positioned:NSWindowBelow relativeTo:_pictureFrame];
     ADIFMapGestureLayers *over = [[ADIFMapGestureLayers alloc] initWithFrame:self.bounds];
     over.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    over.identifier = @"map.gestureOver";
+    over.identifier = @"map.gestureover";
     CALayer *disc = [CALayer layer];
     disc.name = @"disc";
     stillLayer(disc);
@@ -312,7 +312,7 @@ CGPathRef discPath(NSPoint centre, double radius) {
     g.settling = _gesture.settling, g.settleStart = _gesture.settleStart;
     g.cx = _cx, g.cy = _cy, g.ppu = [self ppu], g.zoom = _zoom, g.globe = [self globe], g.lat = _pr.centerLat(), g.lon = _pr.centerLon();
     _gesture = g;
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *space = [self shownColour:pal.background], *ocean = [self shownColour:pal.ocean];
     [self gestureBackground].backgroundColor = space.CGColor;
     ((CAShapeLayer *)[self gestureBackground].sublayers.firstObject).fillColor = ocean.CGColor;

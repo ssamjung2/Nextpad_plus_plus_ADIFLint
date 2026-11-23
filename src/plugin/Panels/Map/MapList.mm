@@ -812,7 +812,7 @@ void fillViewList() {
         [mw.listKind setLabel:label forSegment:k];
         [mw.listKind setToolTip:label forSegment:k];  // whole, when the tabs are shortened
     }
-    const ADIFMapStyle &st = mw.view.style;
+    const ADIFMapLook &st = mw.view.look;
     std::string hint;
     if (kind == kListRecent) hint = tr("The log's QSOs (as the filters keep them), the newest first. Click one to find it on the map; double-click to go "
                                        "to it in the log.");

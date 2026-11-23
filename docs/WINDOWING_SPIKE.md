@@ -81,7 +81,7 @@ about 6):
 | H1 | `Foundation/Strings.h` and `UI/Dockable.h` out of `ToolWindow.h` and `Workspace.h`; services stop importing the tool window | G29 | Done 2026-11-14 (wave A) | 15 files import `Foundation/Strings.h` in place of `ToolWindow.h` |
 | H3 | Content out of the shell and the console: the Settings window, section panels, Operating Aids, New QSO's logic, the editor's lint, the Static Map and QSO Details views | G30 | Done 2026-11-14 (wave A) | `ADIFLint.mm` 4,664 → 720 lines; `Workspace.mm` 2,413 → 1,999 |
 | H5 | The four large files split along their section comments: `ADIFLint.mm` (with H3), `SettingsPanel.mm`, `Map.mm`, `LogTools.mm` | G31 | Done 2026-11-14 (wave A) | `SettingsPanel.mm` 7,299 → 935, `Map.mm` 8,828 → 892, `LogTools.mm` 3,435 → 30; 69 new files; integrated suite as the baseline |
-| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Done 2026-11-14 (wave B) | `panels::all()` holds each panel's dock item, least sizes, calls and Settings section; `callsFor()` and the console's switches are gone; a compile-time check ties `kDockCount` to the table; a harness check that the table, the layout ids, the Panels menu and the frame popup agree, and shows and hides every panel; the console's dump (37,057 lines) unchanged |
+| H2 | One panel table; dock items, maps, least sizes, calls and section panels derived from it | G1 | Done 2026-11-14 (wave B) | `panels::all()` holds each panel's dock item, least sizes, calls and Settings section; `callsFor()` and the console's switches are gone; a compile-time check ties `kDockCount` to the table (since H6c, a harness check that every entry's window host and console frame name its id); a harness check that the table, the layout ids, the Panels menu and the frame popup agree, and shows and hides every panel; the console's dump (37,057 lines) unchanged |
 | Night fix | Settings' info popovers follow Night Mode | — | Done 2026-11-15 | `ADIFInfoButton` hosts its popover each time it shows; the new harness check fails without the fix and passes with it |
 | H4a | One wrapping row; the control factories in `UI/Controls` | G27 | Done 2026-11-14 (wave B) | `UI/WrapRow` replaces `ADIFButtonRow`, Settings' `ADIFWrapRow` and the Map's `ADIFFlowView`; the generic factories are in `UI/Controls` (the moved file-local ones in `namespace ui`); a layout dump of 209 button rows, 492 Settings rows and 112 Map rows shows no change |
 | H4b | One card family and one drag-to-reorder | G27 | Done 2026-11-15 (wave C) | `UI/Cards` holds `ADIFCard` (the Accordion's and Settings' cards are its subclasses) and one reorder engine with two drag looks (a drop line for the Map, a gap and ghost for Settings); the pills, info button and status line are in `UI/Pills`; `Accordion.*` and `Settings/Cards/SettingsCard.mm` are gone. A dump of 166,527 view lines: no card, header, pill or drop line differs from two runs of the unchanged tree. Clocks' shelf stays on its own reordering (a wrapping row, not a column). The gap look's drag source (heading, handle and drag glue) joined the column in `UI/Cards` on 2026-11-18 (sp1) |
@@ -97,7 +97,8 @@ about 6):
 | H11 | The settings registry: each key declared once (type, default, range, owner), read and written through its declaration; one "setting changed" notification; Reset, search and the operating styles' key lists from the declarations (today at least 127 keys are read by name where they are used, `mapPaths` and its default in five files). Nothing changes on screen: the ini, key for key, the same through the harness | G33 | h11a done 2026-11-21 (base40): the registry, `src/core/adif_settings.h`, 305 declarations, every read and write through them, the ini byte for byte the same but for `radioFollow`, now kept (the lead's fix). h11b done 2026-11-22 (base42): one "setting changed" notification for every setting (seven per-feature ones retired), Reset, search and the operating styles' lists from the declarations, search needing no page built, and its results list (the owner's exception). In two halves (the lead, 2026-11-21): h11a, the registry and every read and write through it (`Options` folded in, the ini byte for byte the same, a check keeping it so, the harness's one ini reader); h11b, what follows from the declarations (one "setting changed" notification, Reset, search, the styles' key lists) | |
 | H8m | The Map's structure and its layers: `cmdMap()`, one function of about 1,640 lines making the Map's window, header, sidebar and panes, split into parts that new Map features plug into, each with its own file and controller (the header, the sidebar's cards, the panes, the list); the drawing as layers, each with its data, its drawing into a cached layer of its own, its hit testing, its legend entry and its accessibility elements, so a new layer is one type and one entry (today one `drawRect`, every change redrawing everything, and a layer named in 8 files; G5's structure, G12's map elements); the 86 Map helpers no header names given internal linkage (Follow-ups, Linkage); `NSSplitViewController` for the panes adopted here or left to K, decided in its plan; the new parts named in section 10.1's vocabulary from the start. **Its main measured goal (the owner's, 2026-11-21): dragging and zooming the Map smooth on a large log.** First a benchmark, before any change: a large log with paths, worked areas (counties among them), squares and parks shown, timed a frame and a layer at a time (`os_signpost`) panning at three zooms, pinching, turning the globe and on the Night palette, against a frame's budget (16.7 ms at 60 Hz, 8.3 ms at 120 Hz). Then, in two halves: (a) nothing recomputed that a pan or zoom leaves the same: each data layer projected once a projection on the plane (as the base map's `projectedLayer` already is) and drawn through the view's transform, items outside the view skipped before they are built, the per-frame indexes (`drawLines`' three maps) made when the data changes, the 1:10m detail cached by area; (b) the layers' cached pictures, with a margin round the view, moved by Core Animation during a drag and redrawn where new map shows, drawn off the main thread where measuring shows it pays (`CATiledLayer`, `drawsAsynchronously`: Apple, "measure the actual performance benefits"); the Night palette as a filter on the GPU (G5) taken in. During a pinch or a drag the Map may show its cached picture scaled or moved, soft where it has to be, and draws it sharp once the user lets go (the owner's exception, 2026-11-21). Nothing else changes on screen but speed: the Map's pictures, settled, the same | G5, G12, G31, G34 | After H11 (the owner's, 2026-11-19; the order left to the lead, the owner's, 2026-11-21, provided the Map gets faster). Its benchmark first, measuring only: done 2026-11-22 (h8mb, base41: no scenario within a frame's budget; the causes ranked; three probes measured, each with the same settled picture). Then in steps (the lead, 2026-11-22): **h8m1**, the settled frame made cheaper with the same picture: done 2026-11-22 (base43: the park labels' index and every recomputation a pan or zoom leaves the same kept, each cache's staleness written and tested; 149 of 149 pictures the same; a 100k log's whole world 1,366 to 173 ms); **h8m2** in two halves (the lead, 2026-11-22): **h8m2a**, the picture moved during a gesture (the owner's exception) and drawn sharp when it ends, the list refilled then, from base43: done 2026-11-23 (base46: a step 0.1 to 4 ms where it was 20 to 720 ms; the end's picture byte for byte the one drawn fresh); **h8m2b**, the drawing as layers, each cached, hover and selection on their own, the terrain once a zoom, the badges as images, the Night palette on the GPU, the commit's format, after h8m2a; **h8m3**, `cmdMap()`'s parts, the helpers' linkage and the split view's decision, after h11b | |
 | H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2); with the owner's Settings plan (2026-11-21, its 4.2 and 4.3): a section built on demand for a deep link, a section panel or a status set before its page shows (R6, R7), and no Keychain or TQSL certificate read on the main thread while Settings opens (R9 to R13: today each account card reads the Keychain, `AccountCard.mm:320` and `:326`, and each profile card parses the certificates, `ProfileCard.mm:311`), timed with signposts before and after (its Phase 0) | G13, G17, G20 | Done 2026-11-22, in two halves (the lead, 2026-11-22): **h12a**, Settings (G20, the plan's Phase 0 timings, R1's deep links, R4 to R13): done 2026-11-22 (base44: no page made at the open, each when first needed; no Keychain query or TQSL read by Settings on the main thread while it opens; the first open 1,436 to 128 ms); **h12b**, the main-thread rule (G17) and the layout schema ready for version 2 (G13): done 2026-11-22 (base45: the rule in CONTRIBUTING, checked in Debug builds and absent from Release; a layout saved by a newer build kept as it is; version 1 written as before) | base45: 15 of 15; `adif_tests` 2,393; the whole harness in Debug with the checks on, 1,772, 567, 95 and 90, none fired; the Release dylib byte for byte base44's but for the database fix |
-| H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | After H12 | |
+| H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | Done 2026-11-23 (base47; by script, run again by the lead on the tree h8m2a left; what was more than a rename went to H6c) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the script's second run changes nothing; every check's message and the ini as base45's in every mode; `layer_check` fails on a retired name put back (five mutations) |
+| H6c | The panel by its id (G1's rest): the console, the panel table, the window host and the harness name a panel by its id, never a number (`ADIFDockItem` retired); the panels' `window` fields asked of their host (the Map's with h8m3); `ADIFHostPanel` and `ADIFHostWindow` private to the window host | G1, G26 | Done 2026-11-23 (base47; made from base45 with H6b's change, its two Map lines by its script on the merged tree) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the ids' check added; every check's message and the ini as before in every mode, one message reworded ("each by its own panel id"); every panel window's properties, the plugin's menus and the console frames' menus dumped, identical; the Debug harness with no main-thread check fired |
 | “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
 | J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
@@ -143,6 +144,8 @@ integration, not only for faults.
 | The main-thread rule and layout versions (h12b) | Opus 5.5 | Opus 5.5 |
 | Settings pages steps 1, 2, 3a and 3b (sp1, sp2, sp3a, sp3b) | Opus 5.5 (sp3a cut off by the session's end during its last suite run) | Opus 5.5 (sp3a's suite run again in a new session; at sp3b's merge, three comments naming `SettingsPanel.mm` corrected) |
 | The Interactive Map's gestures, the picture moved (h8m2a) | Opus 5.5 | Opus 5.5 |
+| The second vocabulary pass (H6b) | Opus 5.5 | Opus 5.5 |
+| The panel by its id (H6c) | Opus 5.5 | Opus 5.5 |
 
 ## Log
 
@@ -1576,6 +1579,55 @@ integration, not only for faults.
     base43; on the merged tree, 15 of 15. The owner by hand: the gestures on a large log (`h8m2a-report.md`, "The
     owner's by-hand list"); the legend, the scale and the info box move with the picture until the end, which
     h8m2b's layers fix. Snapshot base46.
+- **2026-11-23. The second vocabulary pass (H6b; G25, G1's names, decision 8).** The names section 10.1 retires left the
+  code, by a script the lead ran again on the tree h8m2a left (`h6b_rename.py`: 69 files, 597 names and two files
+  moved at base45; a second run changes nothing). Nothing on screen or stored changes.
+  - **The Map's look** is `ADIFMapLook` (`applyLook`, `fillLook`, `savedLook`, `_look`, `mw.view.look`; the Map
+    Display button `displayButton`), apart from the operating styles, which keep "style", and a line's style.
+    `kStaticMap` and `kMapAppearance` name the ids `contactmap` and `mapstyle`, which stay.
+  - **The dock words** left the console's code (`docked` as a local; `theme::rehost` is `theme::retint`). Enrich
+    Log's window is `ADIFEnrichLogWindow` (`Tools/EnrichLogWindow`), Operating Aids' document `ADIFAidsDocument`.
+    "Style Options", "contact map" and "docked" in comments changed where a phrase reads one to one; the rest
+    is the Review's (a follow-up).
+  - **View identifiers in lower case:** 50 (`settings.mapdisplay.daynight`, `map.filter.dxccneed`,
+    `frame.actions.addtab`…) with the harness and the deep links; none stored (no key, layout or ini line holds
+    one, every ini dump searched). On the merged tree the script also lowered h8m2a's four new ones
+    (`map.pictureframe`, `map.picturemove`, `map.gestureunder`, `map.gestureover`), by a rule the lead added.
+  - **Kept so:** `layer_check`'s vocabulary check fails, naming the file, the line and the replacement, on 50
+    retired names, 64 identifiers and 9 files; five stored spellings are listed with their reasons. Each of five
+    mutations (a retired name back in a plugin file, in a Map file, an identifier, a harness name, a file) failed it.
+    The lead added one rule from the script's watch: any view identifier with a capital that isn't data (an ADIF
+    field, a continent code, a profile's or an account's name) fails it too, so a new one is lower case from the
+    start.
+  - **More than a rename** went to H6c: the panel by its id in place of `ADIFDockItem`, the panels' `window`
+    fields asked of their host, the two host classes private (2026-11-22, from base45 with this change).
+  - **Tests:** a token proof (every changed token one of the script's renames); every check's message and the ini
+    as base45's in every mode; the agent's suite three times, 15 of 15 each; on the merged tree, 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm). The owner
+    by hand: nothing. With H6c (next), snapshot base47.
+- **2026-11-23. The panel by its id (H6c; G1's rest, G26).** Made beside the Map's steps, from base45 with H6b's change
+  (`refs/spike/base45-h6b`); merged after both, its two lines in the Map's files by its script. Nothing on screen or
+  stored changes.
+  - **The index went.** The console keeps its content, hosts and frames by the panel's id (`NSString *`, as
+    collection keys, menu items' represented objects and the harness's keys need); `Spec::item`, `ADIFDockItem`
+    and the compile-time count are gone; `ADIFWindowHost.panelId` and `ADIFPanelHost.panelId` replace the item;
+    the frames' `item`, `items` and `showItems:` are `front`, `panels` and `showPanels:`. The console opens,
+    arranges and gives back its panels in `adif::layout::knownPanels()`'s order, the old items' entry for entry
+    (it decides what a refused Start Logging leaves). No panel number was ever stored but old settings' (read by
+    `dockItemPanel`, kept).
+  - **A panel's window is its host's.** Nine fields beside `host` went (two were written and never read); each
+    module's "made yet?" test asks its host. The Map's (`mw.window`, about 20 uses) wait for h8m3.
+  - **The host classes are the window host's own.** `ADIFHostPanel` and `ADIFHostWindow` are private to
+    `WindowHost.mm`; `makeHost` makes a kind (`Window`, `Panel`, `FloatingPanel`), and only floating moved into
+    it. `hideHost:`, `hostShows:` and `retitleHost:` stay.
+  - **Places:** a new panel takes six (10.6), not seven: its id, `knownPanels()`, its table entry, its group in
+    Console Layout Options' Visible Panels, its module, a line in the harness's containment list. The last two
+    could follow from the entry (a follow-up).
+  - **Tests:** the ids' check (every entry's window host and console frame name its id, by every route the panel
+    table's checks drive); four mutations failed as they should (two ids swapped, a frame's id mistyped, the
+    index and a host class put back); every check's message and the ini as before in every mode; a dump of every
+    panel window's properties and the menus identical; the Debug harness with no main-thread check fired. The
+    agent's suite: 15 of 15 three times (a fourth run met the pasteboard flake). On the merged tree, 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm). The
+    owner by hand: nothing. Snapshot base47.
 
 ## Follow-ups found on the way
 
@@ -1728,6 +1780,8 @@ under the ground rules.
   lower case. They aren't stored, so H6b lowers them, with md3's list of the Map's old vocabulary
   (`md3/old-vocabulary.txt`: `applyStyle`, `fillStyle`, `savedStyle`, `ADIFMapStyle`, `_style` in 189 lines,
   `styleButton`, "Style Options" in 36 lines, "Map Appearance" in 20).
+  **Done** (H6b, 2026-11-23): 50 identifiers lowered, none stored; the look is `ADIFMapLook`. "Map Appearance" stays
+  in the 21 comments that name the retired panel, its reserved id or its reserved key.
 - **Operating Aids' Copy and Prompt Style's Status Display (decided 2026-11-20: the guide is right).** Found by h9a
   (`h9a-report.md`, section 3; pictures in `h9a/pictures/`). The guide (USER_GUIDE.md:196, :542-543, :622-626), the
   changelog (:63, :66), the guide's picture `docs/images/operating-aids-scripts.png` and two harness checks describe a
@@ -1916,6 +1970,29 @@ under the ground rules.
   `theme::rehost` and `ADIFNightRetint`; the panels' `window` fields beside `host`, whose made-yet tests could ask the
   host; `ADIFHostPanel` and `ADIFHostWindow` against 10.2's `ADIFWindowHost`, now the protocol's name.
   `adif_layout.cpp`'s `dockItemPanel` reads old settings: stored data, its meaning kept.
+  **Done for the names** (H6b, 2026-11-23): `docked` out of the console's code, `theme::retint`. `ADIFNightRetint`
+  stays (it says what it does), and so do `hideHost:`, `hostShows:` and `retitleHost:` (`hide:` is
+  `NSApplication`'s action and the console is its window's delegate; `shows:` is taken). The index, the panels'
+  `window` fields and the two host classes are H6c's: **done** 2026-11-23 (the index gone; the fields gone but the Map's,
+  about 20 uses, for h8m3; the host classes private to the window host). `ADIFMapPanel`, a view in a Map
+  file, becomes `ADIFFloatingControlsView` with h8m3 (the lead's choice, after the code's own "floating
+  controls").
+- **Two more places a panel could lose (H6c's proposals).** Console Layout Options' Visible Panels from a group
+  number in the panel table's entry (sorting the entries by group, stably, gives today's menu exactly), and the
+  harness's containment list read from the Panels menu, as `PanelTable.mm` already reads it: a panel would then be
+  its id, its entry and its module. Also `logtable::window()`, which nothing calls.
+- **The comments the panel-by-id step left (the Review).** `h6c-report.md`, section 10: "docks itself", "docks
+  into its place", "What has docked" and "an undocked window" in `Console.h` and `Console.mm`, "while docked" in
+  `SectionPanels.mm`; `Console.mm`'s `// ──` banners (CONTRIBUTING asks for `#pragma mark -`); and the two class
+  comments moved into `WindowHost.mm` ("The panel the tool windows are", "A normal window: New QSO"), each now
+  more panels'.
+- **The comments and messages the second vocabulary pass left (the Review).** `h6b-report.md`, section 6: about
+  20 comments that need rewording rather than a word for a word (the look's: `MapView.h:59`, `MapPanes.mm:137`,
+  `MapWindow.mm:298`, `:1503-1504`; the console's "docks itself" and its kind; "Monitor" where Capture or Sync
+  Activity is meant), history in comments ("it was Map Appearance", `ADIFFlowView`, `ADIFButtonRow`), the
+  harness's own dock words (`docked` in `PanelHosts.mm` and 12 more files) and its check messages naming old words
+  ("Style Options" in ten, "the Contact Map", "Monitor"): a message changed changes the suite's log, so the
+  Review decides them.
 - **The Map's "Today" line reads "the last at 08::5" (a bug, after the spike).** Found by the clean-up's proof, the
   same in both trees. For a QSO at 08:55, `SelectedPanel.mm:1095` puts a colon into a time that `displayTime`
   (`adif_world.cpp:191`) has already formatted ("08:55" becomes "08" + ":" + ":5"). Fix: show the formatted time as

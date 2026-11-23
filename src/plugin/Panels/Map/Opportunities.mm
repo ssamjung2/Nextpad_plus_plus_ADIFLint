@@ -139,7 +139,7 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
                            0, "arrow.forward.circle", true});
     }
     if (ranked.empty())
-        out.push_back({mw.view && live() && mw.view.style[kLayerSpots].show ? tr("No opportunities among the spots now: none brings anything new to your log")
+        out.push_back({mw.view && live() && mw.view.look[kLayerSpots].show ? tr("No opportunities among the spots now: none brings anything new to your log")
                                                                               : tr("No opportunities: Live shows the spots, with the Spots layer on"),
                        0, "binoculars", false});
     return out;

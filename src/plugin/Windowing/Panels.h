@@ -3,7 +3,7 @@
 // window of its own or a frame of the Operating Console. Every control that shows or hides a
 // panel goes through here, so none keeps a state of its own: the Map's toolbar buttons, the
 // Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
-// list of panels: the console's dock items and least sizes and Settings' section panels come from it.
+// list of panels: the console's least sizes and Settings' section panels come from it.
 //
 // Threading: the main thread (its windows and views), asserted in a build without NDEBUG.
 #pragma once
@@ -28,7 +28,6 @@ struct Spec {
     NSString *tip;         // English, for T(): its toolbar button's tooltip
     NSString *identifier;  // its toolbar button's
     bool mapToolbar;       // a button in the Map's toolbar (not the Map's own)
-    int item;              // its dock item (ADIFDockItem, Console.h): its number in the Operating Console
     NSSize least;          // the least size of its frame's content in the console; longer content scrolls inside
     NSSize leastWithList;  // the Map's, while its own list shows under it in the console; zero for the others
     bool (*shown)();       // its module's calls: whether it shows (its window, or its frame in the console),

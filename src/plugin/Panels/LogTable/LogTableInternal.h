@@ -12,9 +12,8 @@
 namespace logtable::internal {
 
 struct Table {
-    NSWindow *window = nil;  // its panel's window
-    ADIFToolPane *w = nil;   // the window's content
-    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame)
+    ADIFToolPane *w = nil;   // its panel's window's content
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame), which has the window
     NSSearchField *search = nil;
     NSTextField *count = nil;
     intptr_t buffer = 0;

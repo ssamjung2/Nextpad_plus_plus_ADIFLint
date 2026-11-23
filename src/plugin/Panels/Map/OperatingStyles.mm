@@ -101,8 +101,8 @@ void setStyleValues(const styles::Settings &values, bool first) {
         if (key != settings::mapWorkflow.key()) settings::setTextNamed(key, value);
     syncControls();
     fillDxccPotaBars();
-    applyStyle();
-    fillStyle();
+    applyLook();
+    fillLook();
     fillPrograms();
     chooseAgain(chosen);
 }
@@ -205,7 +205,7 @@ void restorePreviousStyle() {
 }
 
 // A setting as What Changed names it, and its value, in the words of the sidebar, the toolbar and
-// Style Options; a value not set reads as the setting's first. `wf`: the workflow then (whose
+// Map Display; a value not set reads as the setting's first. `wf`: the workflow then (whose
 // Quick Views the number counts).
 std::pair<std::string, std::string> describeStyleSetting(const std::string &key, const std::string &value, int wf) {
     auto onOff = [&](bool fallback) { return tr((value.empty() ? fallback : value == "1") ? "On" : "Off"); };
@@ -324,7 +324,7 @@ void showStyleInfo() {
                                NSColor.labelColor)];
         NSTextField *panels = label(TF(@"Its panels: {layout}", @{@"layout" : ADIFString(console::styleLayoutName(std::string(styles::id(*now))))}), small,
                                     NSFontWeightRegular, theme::faint());
-        panels.identifier = @"map.operatingStyle.layout";
+        panels.identifier = @"map.operatingstyle.layout";
         [parts addObject:panels];
         // What differs from them now.
         styles::Settings start = styles::startingPoint(*now, keys, styleGet), current;
@@ -341,7 +341,7 @@ void showStyleInfo() {
             [parts addObject:label(TP(@"{n} setting differs from its defaults (Save keeps them, Reset undoes them):",
                                       @"{n} settings differ from its defaults (Save keeps them, Reset undoes them):", (long long)rows.count - 1),
                                    small, NSFontWeightRegular, theme::faint())];
-            [parts addObject:table(rows, @"map.operatingStyle.differs")];
+            [parts addObject:table(rows, @"map.operatingstyle.differs")];
         } else {
             [parts addObject:label(T(@"Nothing differs from its defaults."), small, NSFontWeightRegular, theme::faint())];
         }
@@ -369,7 +369,7 @@ void showStyleInfo() {
         [parts addObject:h];
         [parts addObject:label(rows.count > 1 ? TP(@"{n} setting changed", @"{n} settings changed", (long long)rows.count - 1) : T(@"Nothing on the map changed"),
                                small, NSFontWeightRegular, theme::faint())];
-        if (rows.count > 1) [parts addObject:table(rows, @"map.operatingStyle.changes")];
+        if (rows.count > 1) [parts addObject:table(rows, @"map.operatingstyle.changes")];
     }
     // Its buttons.
     NSMutableArray<NSView *> *buttons = [NSMutableArray array];
@@ -377,7 +377,7 @@ void showStyleInfo() {
     NSButton *restore = [NSButton buttonWithTitle:T(@"Restore Previous Layout") target:nil action:nil];
     restore.controlSize = NSControlSizeSmall;
     restore.font = [NSFont systemFontOfSize:small];
-    restore.identifier = @"map.operatingStyle.restore";
+    restore.identifier = @"map.operatingstyle.restore";
     restore.toolTip = T(@"Undo the last change of style: the map's settings, and the style chosen, as they were before it");
     restore.enabled = lastStyleChange.has_value();
     ADIFOnAction(restore, ^{
@@ -389,7 +389,7 @@ void showStyleInfo() {
         NSButton *recommended = [NSButton buttonWithTitle:T(@"Use Recommended Defaults") target:nil action:nil];
         recommended.controlSize = NSControlSizeSmall;
         recommended.font = [NSFont systemFontOfSize:small];
-        recommended.identifier = @"map.operatingStyle.recommended";
+        recommended.identifier = @"map.operatingstyle.recommended";
         recommended.toolTip = T(@"Forget the defaults you saved for this style, and reset it to the recommended ones");
         ADIFOnAction(recommended, ^{
             [pop close];
@@ -405,7 +405,7 @@ void showStyleInfo() {
     body.alignment = NSLayoutAttributeLeading;
     body.spacing = 6;
     body.edgeInsets = NSEdgeInsetsMake(12, 14, 12, 14);
-    body.identifier = @"map.operatingStyle.info";
+    body.identifier = @"map.operatingstyle.info";
     for (NSView *v in parts)
         if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).cell.wraps) [body setCustomSpacing:8 afterView:v];
     pop = ui::popover(NSPopoverBehaviorTransient, body);
@@ -472,7 +472,7 @@ void fillOperatingStyleBar() {
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *arrange = [menu addItemWithTitle:T(@"Arrange Panels") action:nil keyEquivalent:@""];
     arrange.state = console::stylesArrange() ? NSControlStateValueOn : NSControlStateValueOff;
-    arrange.identifier = @"map.operatingStyle.arrange";
+    arrange.identifier = @"map.operatingstyle.arrange";
     arrange.toolTip = T(@"Choosing a style puts the panels in its layout in the Operating Console (yours, after Save); off, a style changes only the map");
     ADIFBlockMenuItem(arrange, ^{
         console::setStylesArrange(!console::stylesArrange());

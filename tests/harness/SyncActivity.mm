@@ -240,7 +240,7 @@ void capture() {
     CHECK(count(mldx, "<CALL:4>N2BJ") == 1 && mldx.find("<MODE:4>RTTY") != std::string::npos && mldx.find("<FREQ:9>21.085800") != std::string::npos,
           "MacLoggerDX Log Report logged:\n%s", mldx.c_str());
     // MacLoggerDX's card: New QSO follows its radio.
-    NSButton *followMldx = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followRadio");
+    NSButton *followMldx = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followradio");
     followMldx.state = NSControlStateValueOn;
     [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.save") performClick:nil];
     waitUntil([&] { return [labelWithLines(mw.contentView, 2) containsString:@"MacLoggerDX"]; });  // listening again
@@ -261,7 +261,7 @@ void capture() {
                   [qsoControl(rq, @"MODE").stringValue isEqualToString:@"CW"],
               "New QSO follows the radio: %s %s", qsoControl(rq, @"FREQ").stringValue.UTF8String, qsoControl(rq, @"MODE").stringValue.UTF8String);
     }
-    NSButton *followAgain = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followRadio");
+    NSButton *followAgain = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followradio");
     followAgain.state = NSControlStateValueOff;
     [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.save") performClick:nil];
     pump(0.3);

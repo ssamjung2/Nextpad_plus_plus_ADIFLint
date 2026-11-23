@@ -43,9 +43,8 @@ std::string join(const std::vector<std::string> &v, const char *sep) {
 }
 
 struct State {
-    NSWindow *window = nil;  // the panel's window
-    ADIFToolPane *w = nil;   // the window's content
-    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame)
+    ADIFToolPane *w = nil;   // the panel's window's content
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame), which has the window
     NSTextField *targetLabel = nil, *appsLabel = nil;
     NSStackView *sources = nil;      // All, then each application: the list's filter
     std::string sourcesKey;          // the applications the strip was built for
@@ -288,7 +287,6 @@ void cmdMonitor() {
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
         m.host = windowing::hostContent(window, w);
         w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes
-        m.window = window;
         m.w = w;
         capture::onChange(^{ refresh(); });  // from now on the engine's changes show here
         window.title = T(@"Sync Activity");

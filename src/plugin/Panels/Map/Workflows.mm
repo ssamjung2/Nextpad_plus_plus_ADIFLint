@@ -87,7 +87,7 @@ void workflowBars(int wf) {
 }
 
 void syncControls() {
-    ADIFMapStyle saved = savedStyle();
+    ADIFMapLook saved = savedLook();
     auto state = [](bool on) { return on ? NSControlStateValueOn : NSControlStateValueOff; };
     for (const LayerUi &l : kLayerUi) {
         if (mw.show[l.id]) mw.show[l.id].state = state(saved[l.id].show);

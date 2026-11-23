@@ -59,7 +59,7 @@ NSColor *srgb(int hex);  // 0xRRGGBB
 void host(NSWindow *window);
 void hostPopover(NSPopover *popover);
 // A panel's window given its content back from the console: its own look again.
-void rehost(NSWindow *window);
+void retint(NSWindow *window);
 
 }  // namespace theme
 

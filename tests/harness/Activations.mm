@@ -116,7 +116,7 @@ void profiles() {
           "a power with its unit is refused, and the edits kept to fix: %s", box(@"profile.status").stringValue.UTF8String);
     box(@"profile.field.TX_PWR").stringValue = @"5";
     box(@"profile.field.MY_RIG").stringValue = @"Elecraft T1";
-    ((NSComboBox *)viewWithIdentifier(card, @"profile.tqslLocation")).stringValue = @"Portable";  // its TQSL Station Location
+    ((NSComboBox *)viewWithIdentifier(card, @"profile.tqsllocation")).stringValue = @"Portable";  // its TQSL Station Location
     // Its QSOs go to the W1AW logbook (Accounts set that account up above).
     NSPopUpButton *qrzLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.qrz-logbook");
     NSPopUpButton *lotwLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.lotw");
@@ -181,7 +181,7 @@ void profiles() {
                                                                  atomically:YES];
         }
         NSPopUpButton *certs = (NSPopUpButton *)viewWithIdentifier(card, @"profile.certificate");
-        auto note = [&] { return std::string(box(@"profile.certificateNote").stringValue.UTF8String ?: ""); };
+        auto note = [&] { return std::string(box(@"profile.certificatenote").stringValue.UTF8String ?: ""); };
         auto choose = [&](NSString *prefix) {
             for (NSMenuItem *item in certs.itemArray)
                 if ([item.title hasPrefix:prefix]) {

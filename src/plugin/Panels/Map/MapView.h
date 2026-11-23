@@ -59,7 +59,7 @@ struct LayerState {
 };
 
 // How the map looks: the Style Options, the colour popup and the layer checkboxes.
-struct ADIFMapStyle {
+struct ADIFMapLook {
     int colorBy = 0;    // 0 confirmation, 1 band, 2 mode, 3 QSO count, 4 year first worked
     int palette = 0;    // 0 standard, 1 colour-blind safe, 2 high contrast, 3 light (print)
     int shape = 0;      // markers: 0 by layer (DXCC dots, park triangles, program diamonds), 1 circles, 2 squares
@@ -178,7 +178,7 @@ struct ADIFParkSpot {
     ADIFMapAgg agg;          // a hunted park's QSOs, for its colour
     bool small = false;      // a smaller badge, where many parks show
     bool dot = false;        // a small dot, where too many badges would show
-    bool outlined = false;   // its outline drawn instead of a badge (Style Options: outline only)
+    bool outlined = false;   // its outline drawn instead of a badge (Map Display: outline only)
 };
 
 namespace mapview {
@@ -288,7 +288,7 @@ struct MapDrawCtx {
     std::vector<std::pair<NSString *, NSRect>> countyNames;
     NSDictionary *countyAttrs = nil;
     std::vector<NSRect> taken;  // city names and dots
-    CGFloat ref = 1;            // the reference layers' strength (Style Options), times their alphas
+    CGFloat ref = 1;            // the reference layers' strength (Map Display), times their alphas
 };
 
 // The map, in one of four projections. Scroll or pinch to zoom (a trackpad's two-finger
@@ -332,7 +332,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     BOOL _showContacts;
     std::set<std::string> _hiddenPrograms;
     std::map<std::string, size_t> _qsosPerBand;
-    ADIFMapStyle _style;
+    ADIFMapLook _look;
     std::shared_ptr<OsmCache> _osm;
     BOOL _osmDrawn;  // OpenStreetMap detail is showing: credit it
     int _osmZoom;    // the zoom of the tiles it drew last (for the tests)
@@ -379,7 +379,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 @property(nonatomic) BOOL showContacts;
 @property(nonatomic) std::set<std::string> hiddenPrograms;
 @property(nonatomic) std::map<std::string, size_t> qsosPerBand;  // over the whole log, for the colour-blind safe band colours
-@property(nonatomic) ADIFMapStyle style;
+@property(nonatomic) ADIFMapLook look;
 @property(nonatomic, readonly) double zoom;
 @property(nonatomic, copy) void (^onHover)(const ADIFMapHit &hit);
 @property(nonatomic, copy) void (^onSelect)(const ADIFMapHit &hit);
@@ -396,7 +396,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 @property(nonatomic, readonly) NSRect legendFrame;      // the legend's box; empty when it is off
 @property(nonatomic, copy) void (^onLegendMoved)(void);  // the legend's box changed (after it was drawn)
 @property(nonatomic, copy) void (^onLegendToggle)(const std::string &key);  // an entry clicked: its key
-@property(nonatomic, copy) void (^onLegendPlaced)(int position);  // the legend dropped near a corner (ADIFMapStyle::legend's 1 to 4)
+@property(nonatomic, copy) void (^onLegendPlaced)(int position);  // the legend dropped near a corner (ADIFMapLook::legend's 1 to 4)
 // The spots made in the last minute, and the last five minutes' average a minute, for the rate (the style's spotRate).
 - (void)setSpotsLastMinute:(int)lastMinute average5:(double)average5;
 @property(nonatomic, copy) void (^onStep)(int by);      // ] or [ with the map focused: the next or previous row of the list
@@ -476,7 +476,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)updateTrackingAreas;
 - (ADIFMapAgg)aggregate:(const std::vector<size_t> &)qsos;
 - (void)setShowContacts:(BOOL)on;
-- (void)setStyle:(ADIFMapStyle)style;
+- (void)setLook:(ADIFMapLook)look;
 - (void)setHiddenPrograms:(std::set<std::string>)hidden;
 - (double)ppu;
 - (BOOL)globe;

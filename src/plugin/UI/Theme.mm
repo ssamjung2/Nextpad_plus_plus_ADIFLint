@@ -96,7 +96,7 @@ void host(NSWindow *window) { ADIFNightTrack(window); }
 
 void hostPopover(NSPopover *popover) { ADIFNightTrackPopover(popover); }
 
-void rehost(NSWindow *window) { ADIFNightRetint(window); }
+void retint(NSWindow *window) { ADIFNightRetint(window); }
 
 }  // namespace theme
 

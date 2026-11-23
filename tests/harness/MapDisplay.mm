@@ -68,8 +68,8 @@ void live() {  // The Map to Map Display, live: with the page open, and never op
         return page ? (NSControl *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:name]) : nil;
     };
     NSPopUpButton *palette = (NSPopUpButton *)control(@"palette");
-    NSSwitch *grey = (NSSwitch *)control(@"greyLine");
-    NSView *nightNote = control(@"nightNote");
+    NSSwitch *grey = (NSSwitch *)control(@"greyline");
+    NSView *nightNote = control(@"nightnote");
     NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
     NSButton *sideGrey = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.greyline");
     NSInteger paletteWas = bar.selectedSegment, other = paletteWas == 2 ? 1 : 2;

@@ -1,4 +1,4 @@
-// The Operating Console (Start Logging): New QSO, Log Table, Map, Spots, contact map and QSO details as frames of one window. Each
+// The Operating Console (Start Logging): New QSO, Log Table, Map, Spots, Static Map and QSO details as frames of one window. Each
 // panel's content is a view controller in its panel host (PanelHost.h); while the layout is open the console adopts it and shows
 // its view in a frame of the layout's window, and gives it back to the panel's own window as it leaves.
 #pragma once
@@ -14,17 +14,13 @@
 
 @class ADIFPanelHost;
 
-// Each panel's number in the console: the panel table (PanelTable.mm) gives each entry its own, and checks it has one entry for each.
-enum ADIFDockItem { kDockNone = 0, kDockMap, kDockLog, kDockNewQso, kDockSpots, kDockStaticMap, kDockQsoDetails, kDockAids, kDockSpotSources, kDockStation,
-                    kDockClocks, kDockActivity, kDockCount };
-
 namespace console {
 
 bool active();  // the layout's window is open
 // The menu command: open the layout, or close it. open() puts up the window and shows each panel
 // it holds (through Panels.h, as the Panels menu would); they dock themselves.
 bool open();  // false when New QSO would not open (it says why) and the layout is not
-bool openActivation();  // the activation preset: New QSO and its log, spots, contact map and details
+bool openActivation();  // the activation preset: New QSO and its log, spots, Static Map and details
 bool openLogging();  // restore the focused New QSO, interactive Map and Log Table layout
 bool openContest();  // the Contest layout: New QSO over the log, the Map beside them
 void abandon();

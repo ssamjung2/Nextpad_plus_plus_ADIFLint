@@ -216,7 +216,7 @@ struct GestureStep {
 
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        _style.layer[kLayerSquares].show = _style.layer[kLayerCountries].show = _style.layer[kLayerPota].show = true;
+        _look.layer[kLayerSquares].show = _look.layer[kLayerCountries].show = _look.layer[kLayerPota].show = true;
         _zoom = 1;
         _beaconBand = -1;
         _minYear = _maxYear = 0;
@@ -442,10 +442,10 @@ struct GestureStep {
 // its value, a long value wrapped; cut short with "..." when the map is too low for all of it.
 - (void)drawInfoBox {
     MAP_INTERVAL("drawInfoBox");
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.92];
     NSColor *soft = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6];
-    CGFloat ts = _style.textScale;
+    CGFloat ts = _look.textScale;
     NSDictionary *head = @{NSFontAttributeName : [NSFont boldSystemFontOfSize:12 * ts], NSForegroundColorAttributeName : ink};
     NSDictionary *label = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * ts], NSForegroundColorAttributeName : soft};
     NSDictionary *value = @{NSFontAttributeName : [NSFont systemFontOfSize:10.5 * ts], NSForegroundColorAttributeName : ink};
@@ -467,7 +467,7 @@ struct GestureStep {
     CGFloat boxH = std::min(height - lineGap + 2 * pad, NSHeight(bounds) - 16);
     CGFloat above = [self creditLine].length ? 22 : 8;  // over the credit line, when there is one
     // and over a legend at the bottom right or across the bottom
-    if (!NSIsEmptyRect(_legendFrame) && NSMinY(_legendFrame) < NSMidY(bounds) && (_style.legendWide || NSMaxX(_legendFrame) > NSMidX(bounds)))
+    if (!NSIsEmptyRect(_legendFrame) && NSMinY(_legendFrame) < NSMidY(bounds) && (_look.legendWide || NSMaxX(_legendFrame) > NSMidX(bounds)))
         above = NSMaxY(_legendFrame) + 8 - NSMinY(bounds);
     boxH = std::min(boxH, NSHeight(bounds) - above - 8);
     NSRect box = NSMakeRect(NSMaxX(bounds) - 8 - (width + 2 * pad), NSMinY(bounds) + above, width + 2 * pad, boxH);
@@ -672,8 +672,8 @@ struct GestureStep {
     self.needsDisplay = YES;
 }
 
-- (void)setStyle:(ADIFMapStyle)style {
-    _style = style;
+- (void)setLook:(ADIFMapLook)look {
+    _look = look;
     self.needsDisplay = YES;
 }
 
@@ -998,12 +998,12 @@ struct GestureStep {
         if (!_pr.forward(lon, lat, &x, &y)) return;
         west = std::min(west, x), east = std::max(east, x), south = std::min(south, y), north = std::max(north, y);
     };
-    if (_style[kLayerSquares].show)
+    if (_look[kLayerSquares].show)
         for (const adif::MapSquare &sq : _data.squares) {
             double w, s, e, n;
             if (adif::squareBounds(sq.grid, &w, &s, &e, &n)) add(w, s), add(e, n), add(w, n), add(e, s);
         }
-    if (_style[kLayerCountries].show)
+    if (_look[kLayerCountries].show)
         for (const ADIFMapEntity &e : _entities) add(e.lon, e.lat);
     if (_showContacts)
         for (const ADIFMapContact &c : _contacts) add(c.lon, c.lat);
@@ -1043,7 +1043,7 @@ struct GestureStep {
 // By band: PSKReporter's colours, or on the colour-blind safe palette its own set, given to
 // the log's most used bands.
 - (NSColor *)bandColor:(const std::string &)band {
-    const MapPalette &p = paletteAt(_style.palette);
+    const MapPalette &p = paletteAt(_look.palette);
     if (!p.safeBands) return rgb(adif::pskReporterBandColour(band));
     static std::map<std::string, size_t> countedFor;
     static std::map<std::string, unsigned> colours;
@@ -1060,8 +1060,8 @@ struct GestureStep {
 }
 
 - (NSColor *)colorFor:(const ADIFMapAgg &)a entity:(BOOL)entity {
-    const MapPalette &p = paletteAt(_style.palette);
-    switch (_style.colorBy) {
+    const MapPalette &p = paletteAt(_look.palette);
+    switch (_look.colorBy) {
         case 1: return [self bandColor:a.band];
         case 2: return rgb(p.qualitative[(size_t)std::clamp(a.mode, 0, 2) % p.qualitative.size()]);
         case 3: return ramp(countBucket(a.count) / 4.0, p);
@@ -1071,9 +1071,9 @@ struct GestureStep {
 }
 
 - (NSColor *)spotColor:(const ADIFMapSpot &)s {
-    const MapPalette &p = paletteAt(_style.palette);
+    const MapPalette &p = paletteAt(_look.palette);
     NSColor *none = rgb(adif::kUnknownBandColour);  // not known, or not worked
-    switch (_style.colorBy) {
+    switch (_look.colorBy) {
         case 1: return [self bandColor:s.spot.band];
         case 2: return s.spot.mode.empty() ? none : rgb(p.qualitative[(size_t)adif::modeGroup(s.spot.mode) % p.qualitative.size()]);
         case 3: return s.status.callQsos ? ramp(countBucket(s.status.callQsos) / 4.0, p) : none;
@@ -1094,7 +1094,7 @@ struct GestureStep {
 }
 
 - (NSColor *)programColor:(const std::string &)program {
-    const MapPalette &p = paletteAt(_style.palette);
+    const MapPalette &p = paletteAt(_look.palette);
     size_t i = kProgramCount;
     for (size_t k = 0; k < kProgramCount; ++k)
         if (program == kPrograms[k].key) i = k;
@@ -1109,8 +1109,8 @@ struct GestureStep {
 // A marker centred on p: kind 0 dot, 1 triangle, 2 diamond, 3 star, 4 pin (its point at p),
 // 5 crosshair; Style's shape overrides 0-2.
 - (NSBezierPath *)marker:(int)kind at:(NSPoint)p size:(double)r {
-    if (kind < 3 && _style.shape == 1) kind = 0;
-    if (kind < 3 && _style.shape == 2) return [NSBezierPath bezierPathWithRect:NSMakeRect(p.x - r * 0.85, p.y - r * 0.85, r * 1.7, r * 1.7)];
+    if (kind < 3 && _look.shape == 1) kind = 0;
+    if (kind < 3 && _look.shape == 2) return [NSBezierPath bezierPathWithRect:NSMakeRect(p.x - r * 0.85, p.y - r * 0.85, r * 1.7, r * 1.7)];
     NSBezierPath *m = [NSBezierPath bezierPath];
     switch (kind) {
         case 4: {  // a head of radius r, 2.2 r above the point, the sides tangent to it
@@ -1156,7 +1156,7 @@ struct GestureStep {
 }
 
 - (double)dotRadius:(size_t)qsos {
-    return std::min(8.0, 3.0 + std::log2((double)qsos + 1)) * _style.marker;
+    return std::min(8.0, 3.0 + std::log2((double)qsos + 1)) * _look.marker;
 }
 
 // An overlay area's outline as lines: each ring closed, its edges followed in steps of a
@@ -1208,34 +1208,34 @@ struct GestureStep {
 // A line to a contact as Options sets it: solid, dashed or dotted; thin, medium or thick.
 - (void)styleLine:(NSBezierPath *)path {
     static const double kWidths[] = {0.6, 1.0, 1.8};
-    double w = kWidths[std::clamp(_style.lineWidth, 0, 2)];
+    double w = kWidths[std::clamp(_look.lineWidth, 0, 2)];
     path.lineWidth = w;
-    if (_style.lineStyle == 1) {
+    if (_look.lineStyle == 1) {
         CGFloat dash[] = {(CGFloat)(5 + 2 * w), (CGFloat)(3 + w)};
         [path setLineDash:dash count:2 phase:0];
-    } else if (_style.lineStyle == 2) {
+    } else if (_look.lineStyle == 2) {
         CGFloat dot[] = {0, (CGFloat)(2 + 1.5 * w)};
         [path setLineDash:dot count:2 phase:0];
         path.lineCapStyle = NSLineCapStyleRound;
     }
 }
 
-// The contact marker's shape and size, by Style Options.
+// The contact marker's shape and size, by Map Display.
 - (NSBezierPath *)contactMarkerAt:(NSPoint)p {
-    switch (_style.contact) {
-        case 1: return [self marker:0 at:p size:3 * _style.marker];
-        case 2: return [self marker:5 at:p size:3.6 * _style.marker];
-        default: return [self marker:4 at:p size:kPin * _style.marker];
+    switch (_look.contact) {
+        case 1: return [self marker:0 at:p size:3 * _look.marker];
+        case 2: return [self marker:5 at:p size:3.6 * _look.marker];
+        default: return [self marker:4 at:p size:kPin * _look.marker];
     }
 }
 
 - (BOOL)programShown:(const adif::MapPark &)pk {
-    return pk.program == "POTA" ? _style[kLayerPota].show : !_hiddenPrograms.count(pk.program);
+    return pk.program == "POTA" ? _look[kLayerPota].show : !_hiddenPrograms.count(pk.program);
 }
 
 // A POTA park the POTA layer marks at the park itself, so the Parks layer leaves it out.
 - (BOOL)parkPinned:(const adif::MapPark &)pk {
-    if (!_style[kLayerPota].show || pk.program != "POTA") return NO;
+    if (!_look[kLayerPota].show || pk.program != "POTA") return NO;
     const adif::PotaPark *p = ADIFPotaParks().find(pk.reference);
     return p && p->placed;
 }
@@ -1243,8 +1243,8 @@ struct GestureStep {
 // ── Drawing ──
 
 - (void)drawLabel:(NSString *)text at:(NSPoint)p size:(CGFloat)size alpha:(CGFloat)alpha {
-    const MapPalette &pal = paletteAt(_style.palette);
-    NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:size * _style.textScale weight:NSFontWeightMedium],
+    const MapPalette &pal = paletteAt(_look.palette);
+    NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:size * _look.textScale weight:NSFontWeightMedium],
                             NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:alpha]};
     NSSize s = [text sizeWithAttributes:attrs];
     [text drawAtPoint:NSMakePoint(p.x - s.width / 2, p.y - s.height / 2) withAttributes:attrs];
@@ -1255,7 +1255,7 @@ struct GestureStep {
 - (void)drawPicture:(NSRect)dirty {
     {
         MAP_INTERVAL("drawRect");
-        if (!paletteAt(_style.palette).night) [self drawMap];
+        if (!paletteAt(_look.palette).night) [self drawMap];
         else [self drawNight];
     }
     if (_gesture.settling) {  // the sharp frame a gesture's end asked for
@@ -1312,7 +1312,7 @@ struct GestureStep {
     } frameEnd{_inFrame};
     MapDrawCtx d;
     static const CGFloat kReference[] = {1.0, 0.6, 0.35};  // strong, subtle, faint
-    d.ref = kReference[std::clamp(_style.reference, 0, 2)];
+    d.ref = kReference[std::clamp(_look.reference, 0, 2)];
     [self drawBase:d];
     [self drawOsm:d];  // Map Detail, where downloaded
     [self drawGridLines:d];
@@ -1339,19 +1339,19 @@ struct GestureStep {
     [self drawContacts:d];
     [self drawPrograms:d];
     [self drawParkBadges:YES];
-    if (_style[kLayerPota].labels) [self drawParkLabelsIn:d.b];
+    if (_look[kLayerPota].labels) [self drawParkLabelsIn:d.b];
     [self drawBeacons:d];
     [self drawSpotters:d];
     [self drawSpots:d];
     [self drawMine:d];
     [self drawSelection:d];
-    if (_style.spotlight) [self drawSpotlight:d];
+    if (_look.spotlight) [self drawSpotlight:d];
     [self drawSelectionHalo];
     [self drawFound:d];
     CGContextRestoreGState(d.ctx);
-    if (_style.spotRate && _style[kLayerSpots].show) [self drawSpotRate];
+    if (_look.spotRate && _look[kLayerSpots].show) [self drawSpotRate];
     else _rateFrame = NSZeroRect;
-    if (_style.legend) [self drawLegend];
+    if (_look.legend) [self drawLegend];
     else _legendKeys.clear(), _legendNames.clear(), _legendDragging = NO, [self legendAt:NSZeroRect];
     if (!_info.empty() && !self.infoHidden) [self drawInfoBox];
     [self drawScaleBar];
@@ -1373,18 +1373,18 @@ struct GestureStep {
     double raw = perPoint * 40, power = std::pow(10.0, std::floor(std::log10(raw)));
     double step = raw / power < 2 ? power : raw / power < 5 ? 2 * power : 5 * power;
     // Beside a legend at the bottom left, above one across the bottom.
-    bool legendBelow = !NSIsEmptyRect(_legendFrame) && _style.legendWide && NSMinY(_legendFrame) < NSMidY(b);
-    bool legendLeft = !NSIsEmptyRect(_legendFrame) && !_style.legendWide && NSMinX(_legendFrame) < NSMidX(b) && NSMinY(_legendFrame) < NSMidY(b);
+    bool legendBelow = !NSIsEmptyRect(_legendFrame) && _look.legendWide && NSMinY(_legendFrame) < NSMidY(b);
+    bool legendLeft = !NSIsEmptyRect(_legendFrame) && !_look.legendWide && NSMinX(_legendFrame) < NSMidX(b) && NSMinY(_legendFrame) < NSMidY(b);
     CGFloat seg = step / perPoint, x0 = legendLeft ? NSMaxX(_legendFrame) + 16 : NSMinX(b) + 12,
             y0 = legendBelow ? NSMaxY(_legendFrame) + 22 : NSMinY(b) + 22;
     if (x0 + 4 * seg + 40 > NSMaxX(b) - 8) return;  // no room
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.85];
     NSShadow *halo = [[NSShadow alloc] init];
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     halo.shadowOffset = NSZeroSize;
-    NSDictionary *font = @{NSFontAttributeName : theme::digits(9.5 * _style.textScale, NSFontWeightRegular), NSForegroundColorAttributeName : ink,
+    NSDictionary *font = @{NSFontAttributeName : theme::digits(9.5 * _look.textScale, NSFontWeightRegular), NSForegroundColorAttributeName : ink,
                            NSShadowAttributeName : halo};
     NSBezierPath *bar = [NSBezierPath bezierPath];
     [bar moveToPoint:NSMakePoint(x0, y0)];
@@ -1413,15 +1413,15 @@ struct GestureStep {
 - (void)setSpotsLastMinute:(int)lastMinute average5:(double)average5 {
     if (lastMinute == _spotsLastMinute && average5 == _spotsAvg5) return;
     _spotsLastMinute = lastMinute, _spotsAvg5 = average5;
-    if (_style.spotRate) self.needsDisplay = YES;
+    if (_look.spotRate) self.needsDisplay = YES;
 }
 
 // The Spots layer's rate, top right: the spots made in the last minute, and the last five minutes'
 // average a minute, so a burst shows against the usual.
 - (void)drawSpotRate {
     MAP_INTERVAL("drawSpotRate");
-    const MapPalette &pal = paletteAt(_style.palette);
-    CGFloat ts = _style.textScale;
+    const MapPalette &pal = paletteAt(_look.palette);
+    CGFloat ts = _look.textScale;
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.92];
     NSColor *soft = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6];
     NSDictionary *big = @{NSFontAttributeName : theme::digits(15 * ts, NSFontWeightSemibold), NSForegroundColorAttributeName : ink};
@@ -1461,7 +1461,7 @@ struct GestureStep {
 // and bands, and the other programs, are entries a click turns off or on (faded while off).
 - (void)drawLegend {
     MAP_INTERVAL("drawLegend");
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     _legendKeys.clear();
     _legendNames.clear();
     struct Entry {
@@ -1490,10 +1490,10 @@ struct GestureStep {
                                       N_("Colour: QSO count"), N_("Colour: year first worked")};
     bool contacts = _showContacts && !_contacts.empty();
     bool areas = false;  // states, counties or zones worked, shaded in the map's colours
-    for (int l : {kLayerStates, kLayerCounties, kLayerCq, kLayerItu}) areas |= _style.layer[l].show;
-    if (_style[kLayerSquares].show || _style[kLayerCountries].show || contacts || areas) {
-        rows.push_back({7, nil, tr(kBy[std::clamp(_style.colorBy, 0, 4)])});
-        switch (_style.colorBy) {
+    for (int l : {kLayerStates, kLayerCounties, kLayerCq, kLayerItu}) areas |= _look.layer[l].show;
+    if (_look[kLayerSquares].show || _look[kLayerCountries].show || contacts || areas) {
+        rows.push_back({7, nil, tr(kBy[std::clamp(_look.colorBy, 0, 4)])});
+        switch (_look.colorBy) {
             case 1:
                 if (pal.safeBands) {  // the bands with a colour, then the grey ones in one row
                     std::string others;
@@ -1524,14 +1524,14 @@ struct GestureStep {
                     }
                 break;
             default:
-                if (_style[kLayerSquares].show || contacts || areas) rows.push_back({0, rgb(pal.confirmed), tr("confirmed")}), rows.push_back({0, rgb(pal.worked), tr("worked")});
-                if (_style[kLayerCountries].show) rows.push_back({1, rgb(pal.dxccConfirmed), tr("DXCC confirmed")}), rows.push_back({1, rgb(pal.dxccWorked), tr("DXCC worked")});
+                if (_look[kLayerSquares].show || contacts || areas) rows.push_back({0, rgb(pal.confirmed), tr("confirmed")}), rows.push_back({0, rgb(pal.worked), tr("worked")});
+                if (_look[kLayerCountries].show) rows.push_back({1, rgb(pal.dxccConfirmed), tr("DXCC confirmed")}), rows.push_back({1, rgb(pal.dxccWorked), tr("DXCC worked")});
                 break;
         }
     }
     // The sums over the log's parks, kept until the log, the POTA layer's Show or the park list change (KeptLegendSums).
     mapview::KeptLegendSums &sums = [self caches].legend;
-    if (decltype(sums.key) key{_dataGeneration, _style[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
+    if (decltype(sums.key) key{_dataGeneration, _look[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
         sums.key != key) {
         MAP_INTERVAL("legendSummed");
         sums = mapview::KeptLegendSums();
@@ -1547,9 +1547,9 @@ struct GestureStep {
     if (contacts) rows.push_back({6, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("contacts (exact place)")});
     if (parks) rows.push_back({2, rgb(pal.park), tr("POTA parks (at the QSO's grid)")});
     for (const std::string &p : programs) rows.push_back(switchable(3, [self programColor:p], p, "program." + p, _hiddenPrograms.count(p) > 0));
-    if (_style.mine && !_data.mine.empty()) rows.push_back({4, rgb(pal.me), tr("my station")});
-    if (_style.paths) rows.push_back({5, [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6], tr("lines to contacts (in their colours)")});
-    if (_style.dayNight || _style.greyLine) {
+    if (_look.mine && !_data.mine.empty()) rows.push_back({4, rgb(pal.me), tr("my station")});
+    if (_look.paths) rows.push_back({5, [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6], tr("lines to contacts (in their colours)")});
+    if (_look.dayNight || _look.greyLine) {
         double at = [self qsoSunSeconds];
         time_t t = (time_t)(at >= 0 ? at : [self sunSeconds]);
         struct tm tm{};
@@ -1557,10 +1557,10 @@ struct GestureStep {
         char when[40];
         strftime(when, sizeof when, at >= 0 ? tr("Sun at the QSO: %Y-%m-%d %H:%M UTC").c_str() : tr("Sun now: %H:%M UTC").c_str(), &tm);
         rows.push_back({7, nil, when});
-        if (_style.dayNight) rows.push_back({0, [NSColor colorWithCalibratedWhite:pal.dark ? 0.3 : 0.45 alpha:1], tr("night (darker)")});
-        if (_style.greyLine) rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (twilight)")});
+        if (_look.dayNight) rows.push_back({0, [NSColor colorWithCalibratedWhite:pal.dark ? 0.3 : 0.45 alpha:1], tr("night (darker)")});
+        if (_look.greyLine) rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (twilight)")});
     }
-    if (_style.aurora) {
+    if (_look.aurora) {
         const adif::AuroraGrid &g = solar::aurora();
         rows.push_back({7, nil, g.value.empty() ? tr("Aurora: not fetched yet") : trf("Aurora at {time} UTC (NOAA SWPC)", {{"time", g.forecast.size() >= 16 ? g.forecast.substr(11, 5) : g.forecast}})});
         if (!g.value.empty()) {
@@ -1568,9 +1568,9 @@ struct GestureStep {
             rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.25 blue:0.15 alpha:0.7], tr("aurora: likely overhead")});
         }
     }
-    if (_style.spotHeat && _style[kLayerSpots].show && !_spots.empty())
+    if (_look.spotHeat && _look[kLayerSpots].show && !_spots.empty())
         rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.55 blue:0 alpha:0.6], tr("spots: heat map (warmer where more)")});
-    if (_style.beacons) {
+    if (_look.beacons) {
         double now = [[NSDate date] timeIntervalSince1970];
         rows.push_back({7, nil, tr("NCDXF beacons sending now")});
         for (size_t band = 0; band < adif::kBeaconBands; ++band) {
@@ -1580,7 +1580,7 @@ struct GestureStep {
             rows.push_back({16, [self bandColor:adif::kBeaconBandNames[band]], std::string(m) + ": " + adif::kBeacons[adif::beaconOn(band, now)].call});
         }
     }
-    if ((_style[kLayerPota].show || _style[kLayerPota].overlay) && ADIFPotaParks().size()) {
+    if ((_look[kLayerPota].show || _look[kLayerPota].overlay) && ADIFPotaParks().size()) {
         if (!sums.counted) {
             MAP_INTERVAL("legendSummed");
             std::set<std::string> hunted, activated;  // by the list's reference (K-0001 is US-0001)
@@ -1593,21 +1593,21 @@ struct GestureStep {
         }
         rows.push_back({7, nil, trf("POTA parks: {hunted} hunted, {activated} activated",
                                     {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
-        if (_style[kLayerPota].show) {
+        if (_look[kLayerPota].show) {
             rows.push_back({10, rgb(pal.worked), tr("hunted (in the map's colours)")});
             rows.push_back({11, rgb(pal.me), tr("activated by you")});
         }
-        if (_style[kLayerPota].overlay)
+        if (_look[kLayerPota].overlay)
             rows.push_back({12, rgb(pal.park), _parkPlacesName.empty() ? tr("not worked") : trf("not worked, in {places}", {{"places", _parkPlacesName}})});
     }
     auto spotEntry = [&](int kind, NSColor *color, const std::string &text, const std::string &id) {
-        rows.push_back(switchable(kind, color, text, id, _style.legendHidden.count(id) > 0));
+        rows.push_back(switchable(kind, color, text, id, _look.legendHidden.count(id) > 0));
     };
-    if (_style[kLayerSpots].show && (!_spots.empty() || !_legendSpotBands.empty())) {
+    if (_look[kLayerSpots].show && (!_spots.empty() || !_legendSpotBands.empty())) {
         rows.push_back({7, nil, tr("Spots")});
         // The spots' colours, as Colour by says (their own key: the QSOs' may not show).
         NSColor *grey = [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1];
-        switch (_style.colorBy) {
+        switch (_look.colorBy) {
             case 1: {
                 std::vector<std::string> bands = _legendSpotBands;  // those the legend hid too
                 for (const ADIFMapSpot &s : _spots)
@@ -1631,38 +1631,38 @@ struct GestureStep {
                 break;
         }
         bool potaShown = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return potaSpot(s.spot); });
-        if (_style.colorBy == 0) {  // by their park: not hunted, hunted; both while either is hidden, so the legend keeps its rows
-            if (potaShown || _style.legendHidden.count("spot.pota.new") || _style.legendHidden.count("spot.pota.hunted")) {
+        if (_look.colorBy == 0) {  // by their park: not hunted, hunted; both while either is hidden, so the legend keeps its rows
+            if (potaShown || _look.legendHidden.count("spot.pota.new") || _look.legendHidden.count("spot.pota.hunted")) {
                 spotEntry(15, rgb(pal.potaNew), tr("POTA activators: a park you haven't hunted"), "spot.pota.new");
                 spotEntry(15, rgb(pal.potaHunted), tr("POTA activators: a park you've hunted"), "spot.pota.hunted");
             }
-        } else if (_style.legendHidden.count("spot.pota") || potaShown) {
+        } else if (_look.legendHidden.count("spot.pota") || potaShown) {
             spotEntry(15, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("POTA activators spotted (at their park)"), "spot.pota");
         }
         // Who hears turns the reports around: the triangle is the station chosen, the markers the stations that heard it.
         bool whoHears = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return s.spot.hearer; });
-        if (_style.spotters != 0 && !_spotters.empty())
+        if (_look.spotters != 0 && !_spotters.empty())
             rows.push_back({13, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
     }
-    if ((_style[kLayerIota].show || _style[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
+    if ((_look[kLayerIota].show || _look[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
         NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);
         rows.push_back({7, nil, tr("IOTA groups")});
-        if (_style[kLayerIota].show) {
+        if (_look[kLayerIota].show) {
             rows.push_back({0, [tint colorWithAlphaComponent:0.42], tr("confirmed")});
             rows.push_back({0, [tint colorWithAlphaComponent:0.22], tr("worked")});
         }
-        if (_style[kLayerIota].overlay) rows.push_back({9, [tint colorWithAlphaComponent:0.75], tr("not worked")});
+        if (_look[kLayerIota].overlay) rows.push_back({9, [tint colorWithAlphaComponent:0.75], tr("not worked")});
     }
     if (rows.empty()) return [self legendAt:NSZeroRect];
     if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty(); })) rows.push_back({8, nil, tr("Click an entry to hide or show it"), "", false, true});
 
-    NSDictionary *text = @{NSFontAttributeName : [NSFont systemFontOfSize:11 * _style.textScale],
+    NSDictionary *text = @{NSFontAttributeName : [NSFont systemFontOfSize:11 * _look.textScale],
                            NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9]};
-    NSDictionary *head = @{NSFontAttributeName : [NSFont boldSystemFontOfSize:11 * _style.textScale],
+    NSDictionary *head = @{NSFontAttributeName : [NSFont boldSystemFontOfSize:11 * _look.textScale],
                            NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9]};
-    NSDictionary *soft = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _style.textScale],
+    NSDictionary *soft = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale],
                            NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6]};
-    const CGFloat lineH = std::round(16 * _style.textScale), padX = 10, padY = 8, swatch = 20, sectionGap = std::round(7 * _style.textScale);
+    const CGFloat lineH = std::round(16 * _look.textScale), padX = 10, padY = 8, swatch = 20, sectionGap = std::round(7 * _look.textScale);
     const CGFloat textY = std::floor((lineH - [@"Ag" sizeWithAttributes:text].height) / 2);
     auto widthOf = [&](const Entry &e) {
         return std::ceil([ADIFString(e.text) sizeWithAttributes:e.kind == 7 ? head : e.note ? soft : text].width) + (e.kind == 7 || e.kind == 8 ? 0 : swatch);
@@ -1674,7 +1674,7 @@ struct GestureStep {
     };
     std::vector<Slot> slots(rows.size());
     NSRect view = self.bounds;
-    const bool atTop = _style.legend == 1 || _style.legend == 3, atRight = _style.legend == 1 || _style.legend == 4, wide = _style.legendWide;
+    const bool atTop = _look.legend == 1 || _look.legend == 3, atRight = _look.legend == 1 || _look.legend == 4, wide = _look.legendWide;
     const CGFloat margin = 8, rateRoom = NSIsEmptyRect(_rateFrame) ? 0 : NSHeight(_rateFrame) + 6;
     // Top left sits right of the zoom buttons; top right under the spot rate (a legend across the top, both).
     const CGFloat leftEdge = NSMinX(view) + (atTop && (wide || !atRight) ? std::max(margin, _clearInsets.left) : margin);
@@ -1734,7 +1734,7 @@ struct GestureStep {
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
         } else if (e.kind == 13 || e.kind == 14 || e.kind == 15) {
             NSPoint c = NSMakePoint(at.x + 6, y + lineH / 2);
-            if (e.kind == 13) [self drawSpotterAt:c radius:5.5 lit:NO dark:pal.dark faint:_style.spotters == 1];
+            if (e.kind == 13) [self drawSpotterAt:c radius:5.5 lit:NO dark:pal.dark faint:_look.spotters == 1];
             else if (e.kind == 15) [self drawPotaSpotAt:c radius:4.4 color:e.color alpha:1 lit:NO spot:ADIFMapSpot() hovered:NO];
             else {
                 NSBezierPath *dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - 2.5, c.y - 2.5, 5, 5)];
@@ -1766,7 +1766,7 @@ struct GestureStep {
                 case 2: m = [self marker:1 at:c size:5]; break;
                 case 3: m = [self marker:2 at:c size:5]; break;
                 case 4: m = [self marker:3 at:c size:6]; break;
-                case 6: m = [self contactMarkerAt:NSMakePoint(c.x, _style.contact == 0 ? c.y - 5 : c.y)]; break;
+                case 6: m = [self contactMarkerAt:NSMakePoint(c.x, _look.contact == 0 ? c.y - 5 : c.y)]; break;
                 case 16:  // a beacon's mast
                     m = [NSBezierPath bezierPath];
                     [m moveToPoint:NSMakePoint(c.x, c.y + 5)];
@@ -1792,7 +1792,7 @@ struct GestureStep {
                     [m lineToPoint:NSMakePoint(c.x + 6, c.y)];
                     break;
             }
-            if (e.kind == 5 || e.kind == 9 || (e.kind == 6 && _style.contact == 2)) {
+            if (e.kind == 5 || e.kind == 9 || (e.kind == 6 && _look.contact == 2)) {
                 if (e.kind == 6) m.lineWidth = 1.5;
                 [e.color setStroke];
                 [m stroke];
@@ -1841,29 +1841,29 @@ struct GestureStep {
         double plat, plon;
         if (!adif::gridToLatLon(_data.parks[i].grid, &plat, &plon)) continue;
         NSPoint q = [self viewPointForLon:plon lat:plat];
-        if (std::hypot(q.x - p.x, q.y - p.y) <= 7 * _style.marker) return h.kind = ADIFMapHit::Park, h.index = i, h;
+        if (std::hypot(q.x - p.x, q.y - p.y) <= 7 * _look.marker) return h.kind = ADIFMapHit::Park, h.index = i, h;
     }
     if (_showContacts)  // the pin's head, or the dot or crosshair
         for (size_t i = 0; i < _contacts.size(); ++i) {
             NSPoint q = [self viewPointForLon:_contacts[i].lon lat:_contacts[i].lat];
-            if (_style.contact == 0) q.y += 2.2 * kPin * _style.marker;
-            if (std::hypot(q.x - p.x, q.y - p.y) <= 5 * _style.marker + 1) return h.kind = ADIFMapHit::Contact, h.index = i, h;
+            if (_look.contact == 0) q.y += 2.2 * kPin * _look.marker;
+            if (std::hypot(q.x - p.x, q.y - p.y) <= 5 * _look.marker + 1) return h.kind = ADIFMapHit::Contact, h.index = i, h;
         }
-    if (_style[kLayerCountries].show)
+    if (_look[kLayerCountries].show)
         for (size_t i = 0; i < _entities.size(); ++i) {
             if (i < _entityDot.size() && !_entityDot[i]) continue;  // its land is shaded: found below, after the squares
             NSPoint q = [self viewPointForLon:_entities[i].lon lat:_entities[i].lat];
             if (std::hypot(q.x - p.x, q.y - p.y) <= [self dotRadius:_entities[i].qsos.size()] + 2)
                 return h.kind = ADIFMapHit::Dxcc, h.index = i, h;
         }
-    if (_style[kLayerSquares].show)
+    if (_look[kLayerSquares].show)
         for (size_t i = 0; i < _data.squares.size(); ++i)
             if (_data.squares[i].grid == h.square) return h.kind = ADIFMapHit::Square, h.index = i, h;
     // A worked county or state, more particular than the country around it.
     for (MapLayerId l : {kLayerCounties, kLayerStates})
-        if (_style[l].show)
+        if (_look[l].show)
             if (size_t i = [self workedAreaAt:l lon:lon lat:lat]; i != adif::AreaIndex::npos) return h.kind = ADIFMapHit::Area, h.layer = l, h.index = i, h;
-    if (_style[kLayerCountries].show) {  // a shaded entity: the point is inside an odd number of its rings
+    if (_look[kLayerCountries].show) {  // a shaded entity: the point is inside an odd number of its rings
         const OverlayCache &land = overlay(adif::Overlay::Subunits);
         for (size_t i = 0; i < _entities.size(); ++i) {
             if (i >= _entityDot.size() || _entityDot[i]) continue;
@@ -1879,13 +1879,13 @@ struct GestureStep {
         }
     }
     for (MapLayerId l : {kLayerCq, kLayerItu})
-        if (_style[l].show)
+        if (_look[l].show)
             if (size_t i = [self workedAreaAt:l lon:lon lat:lat]; i != adif::AreaIndex::npos) return h.kind = ADIFMapHit::Area, h.layer = l, h.index = i, h;
-    if (_style[kLayerIota].show || _style[kLayerIota].overlay) {  // the smallest IOTA box the point is in
+    if (_look[kLayerIota].show || _look[kLayerIota].overlay) {  // the smallest IOTA box the point is in
         const std::vector<adif::IotaGroup> &groups = ADIFIotaGroups();
         double best = 1e9;
         for (size_t i = 0; i < groups.size(); ++i) {
-            if (!(_iotaQsos.count(groups[i].ref) ? _style[kLayerIota].show : _style[kLayerIota].overlay)) continue;
+            if (!(_iotaQsos.count(groups[i].ref) ? _look[kLayerIota].show : _look[kLayerIota].overlay)) continue;
             for (const std::array<double, 4> &box : adif::iotaBoxes(groups[i])) {
                 double size = (groups[i].east - groups[i].west) * (groups[i].north - groups[i].south);
                 if (lon >= box[0] && lon <= box[2] && lat >= box[1] && lat <= box[3] && size < best) best = size, h.kind = ADIFMapHit::Iota, h.index = i;

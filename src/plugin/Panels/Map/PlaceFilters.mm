@@ -398,7 +398,7 @@ void showMoreFilters() {
         mw.spottedTokens = tokenField(@"map.filter.spotted", N(@"calls, e.g. 1A0KM, K9ABC"), onAir.array, @", ");
         mw.spottedTokens.toolTip = T(@"Only the spots of these stations: the stations on the air (a portable call is the same station)");
         ADIFOnAction(mw.spottedTokens, ^{ callsChanged(mw.spottedTokens, settings::mapSpotsStations); });
-        mw.heardByTokens = tokenField(@"map.filter.heardBy", N(@"spotters' calls, e.g. W3LPL, KM4IYW"), listening.array, @", ");
+        mw.heardByTokens = tokenField(@"map.filter.heardby", N(@"spotters' calls, e.g. W3LPL, KM4IYW"), listening.array, @", ");
         mw.heardByTokens.toolTip = T(@"Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a "
                                      @"PSKReporter receiver). With Stations spotted too: those stations, as these heard them");
         ADIFOnAction(mw.heardByTokens, ^{ callsChanged(mw.heardByTokens, settings::mapSpotsSpotters); });

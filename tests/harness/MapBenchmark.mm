@@ -751,8 +751,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         // transform none; a build without them: no moved picture, so shown as drawn). renderInContext: can't read it: it draws an AppKit view again.
         [mapView displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
-        NSView *frame = viewWithIdentifier(mapView, @"map.pictureFrame"), *canvas = viewWithIdentifier(mapView, @"map.canvas"),
-               *move = viewWithIdentifier(mapView, @"map.pictureMove");
+        NSView *frame = viewWithIdentifier(mapView, @"map.pictureframe"), *canvas = viewWithIdentifier(mapView, @"map.canvas"),
+               *move = viewWithIdentifier(mapView, @"map.picturemove");
         bool unmoved = !frame || (NSEqualRects(frame.bounds, NSMakeRect(0, 0, frame.frame.size.width, frame.frame.size.height)) && !frame.hidden &&
                                   (!move || CGAffineTransformIsIdentity(move.layer.affineTransform)));
         bool drawnNow = !canvas || !canvas.layer.needsDisplay;

@@ -6,7 +6,7 @@
 // Small controls for option rows.
 NSTextField *ADIFLabel(NSString *text);
 // A wrapping label that never asks for more width than it is given: it wraps at the width it is laid
-// out at. A plain wrapping label asks for its whole text on one line, and in a docked frame (a scroll
+// out at. A plain wrapping label asks for its whole text on one line, and in a console frame (a scroll
 // view that grows to what its content needs, Console.mm) that widens the window past what is seen.
 NSTextField *ADIFWrappingLabel(void);
 NSTextField *ADIFTextField(NSString *placeholder, CGFloat width);

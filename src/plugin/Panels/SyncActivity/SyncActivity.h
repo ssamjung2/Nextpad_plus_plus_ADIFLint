@@ -4,7 +4,7 @@
 namespace syncactivity {
 
 void cmdMonitor();           // Sync Activity: the panel (its own window, or a frame of the Operating Console)
-bool shown();                // it shows, docked or not
+bool shown();                // it shows, in the console or not
 void closePanel();
 
 }  // namespace syncactivity

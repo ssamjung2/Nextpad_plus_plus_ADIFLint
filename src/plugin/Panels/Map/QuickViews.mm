@@ -302,7 +302,7 @@ void fillViewsMenu(NSMenu *menu) {
 void fillQuickViews() {
     if (!mw.quickTable) return;
     std::vector<ADIFQuickRow> rows;
-    const MapPalette &pal = paletteAt(mw.view.style.palette);
+    const MapPalette &pal = paletteAt(mw.view.look.palette);
     if (!live()) {
         for (const HistoryView &v : kHistoryViews) {
             ADIFQuickRow r;
@@ -333,7 +333,7 @@ void fillQuickViews() {
         for (size_t i = 0; i < kLiveViewCount; ++i) {
             ADIFQuickRow r;
             r.title = tr(kLiveViews[i].title), r.symbol = kLiveViews[i].symbol, r.tip = tr(kLiveViews[i].tip);
-            r.count = mw.view.style[kLayerSpots].show ? grouped(mw.lensCounts[i]) : "";
+            r.count = mw.view.look[kLayerSpots].show ? grouped(mw.lensCounts[i]) : "";
             r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
             rows.push_back(r);
         }
@@ -342,7 +342,7 @@ void fillQuickViews() {
         ADIFQuickRow r;
         r.title = ADIFStd(v[@"name"]), r.symbol = @"bookmark";
         r.tip = tr("Your own view: the layers, colours and filters as you saved them (right-click to remove it)");
-        if (live() && mw.view.style[kLayerSpots].show) {
+        if (live() && mw.view.look[kLayerSpots].show) {
             int lens = [v[@"lens"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"lens"] intValue], 0, (int)kLiveViewCount - 1) : 0;
             r.count = grouped(mw.lensCounts[lens]);
         }

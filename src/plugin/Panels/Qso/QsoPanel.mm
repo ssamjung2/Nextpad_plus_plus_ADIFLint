@@ -28,8 +28,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 @end
 
 @implementation ADIFQsoPanel {
-    NSWindow<ADIFWindowHost> *_window;
-    ADIFPanelHost *_host;  // its content's host, which shows, hides and asks
+    ADIFPanelHost *_host;  // its content's host, which shows, hides and asks, and has its window
     NSView *_root;         // its content: a view of its own that its host shows
     NSTextField *_target, *_summary, *_note;
     NSScrollView *_scroll;
@@ -63,17 +62,18 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 
     // A normal window, not a floating panel: Apple's guidelines keep typing out of panels, and a
     // window stays in sight when you switch to another app to look something up.
-    _window = windowing::makeHost(adif::layout::kNewQso, windowing::HostKind::Window, NSMakeRect(0, 0, 560, 480),
-                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable,
-                                  T(@"QSO"), nil);
-    _window.tabbingMode = NSWindowTabbingModeDisallowed;
-    _window.delegate = self;
-    _window.autorecalculatesKeyViewLoop = YES;
-    _window.contentMinSize = NSMakeSize(420, 260);
-    [_window center];
+    NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kNewQso, windowing::HostKind::Window, NSMakeRect(0, 0, 560, 480),
+                                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                               NSWindowStyleMaskMiniaturizable,
+                                                           T(@"QSO"), nil);
+    window.tabbingMode = NSWindowTabbingModeDisallowed;
+    window.delegate = self;
+    window.autorecalculatesKeyViewLoop = YES;
+    window.contentMinSize = NSMakeSize(420, 260);
+    [window center];
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
-    NSView *root = [[NSView alloc] initWithFrame:_window.contentView.frame];
-    _host = windowing::hostContent(_window, root);
+    NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];
+    _host = windowing::hostContent(window, root);
     __weak ADIFQsoPanel *me = self;
     // Its frame closed by the console, which its window doesn't post: as its window's closing.
     ui::observe(ADIFPanelClosedInConsoleNotification, _host, self, ^(NSNotification *n) { [me windowWillClose:n]; });
@@ -157,7 +157,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _stationSummary.textColor = theme::faint();
     _stationSummary.lineBreakMode = NSLineBreakByTruncatingTail;
     _stationSummary.identifier = @"qso.station.summary";
-    // Cut short (its tooltip has it all) before it widens the panel: below a docked frame's fit (Console.mm).
+    // Cut short (its tooltip has it all) before it widens the panel: below a console frame's fit (Console.mm).
     [_stationSummary setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     _station.identifier = @"qso.station";
     _stationRow = [NSStackView stackViewWithViews:@[ [NSTextField labelWithString:T(@"Station:")], _station, _stationSummary ]];
@@ -275,7 +275,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 }
 
 - (NSWindow *)window {
-    return _window;
+    return _host.window;
 }
 
 - (BOOL)useCurrentTime {
@@ -357,7 +357,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSView *root = _root;  // in its window, or in its frame in the console (the window, hidden, is fitted to it all the same)
     [root layoutSubtreeIfNeeded];
     NSSize fit = root.fittingSize;
-    [_window setContentSize:NSMakeSize(MAX(NSWidth(root.frame), fit.width), fit.height)];
+    [_host.window setContentSize:NSMakeSize(MAX(NSWidth(root.frame), fit.width), fit.height)];
 }
 
 - (std::vector<std::pair<std::string, std::string>>)values {

@@ -171,7 +171,7 @@ void fillBell() {
     bool unseen = false;
     for (const ADIFWatchedSpot &w : mw.watchedSpots) unseen |= !mw.bellSeen.count(w.call + "|" + w.band);
     long long now = (long long)time(nullptr);
-    bool stale = mw.view.style[kLayerSpots].show && mw.newestSpot > 0 && now - mw.newestSpot >= 900;
+    bool stale = mw.view.look[kLayerSpots].show && mw.newestSpot > 0 && now - mw.newestSpot >= 900;
     mw.bell.image = [NSImage imageWithSystemSymbolName:unseen ? @"bell.badge.fill" : n ? @"bell.fill" : @"bell" accessibilityDescription:nil];
     mw.bell.title = n ? ADIFString(grouped(n)) : @"";
     mw.bell.imagePosition = n ? NSImageLeading : NSImageOnly;
@@ -188,7 +188,7 @@ void fillBellMenu(NSMenu *menu) {
     [menu removeAllItems];
     auto heading = [&](const std::string &text) { [menu addItemWithTitle:ADIFString(text) action:nil keyEquivalent:@""].enabled = NO; };
     long long now = (long long)time(nullptr);
-    bool show = mw.view.style[kLayerSpots].show;
+    bool show = mw.view.look[kLayerSpots].show;
     if (watchList().empty()) heading(tr("Your watch list is empty"));
     else if (!show) heading(tr("Spots are off: Live shows them"));
     else if (mw.watchedSpots.empty()) heading(tr("None of your watch list is spotted now"));

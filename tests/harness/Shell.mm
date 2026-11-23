@@ -88,24 +88,24 @@ void panelsMenu() {
     // The Panels menu: Show or Hide each panel, its title saying what it will do (HIG), through one controller.
     NSInteger panelsAt = menuIndexWithIdentifier(@"org.nextpad.adiflint.menu.panels");
     NSMenu *panelsMenu = panelsAt >= 0 ? [pluginMenu itemAtIndex:panelsAt].submenu : nil;
-    auto panelItem = [&](NSString *id) -> NSMenuItem * {
+    auto panelsMenuItem = [&](NSString *id) -> NSMenuItem * {
         [panelsMenu.delegate menuNeedsUpdate:panelsMenu];  // as when it opens
         for (NSMenuItem *mi in panelsMenu.itemArray)
             if ([mi.identifier isEqualToString:[@"org.nextpad.adiflint.panels." stringByAppendingString:id]]) return mi;
         return nil;
     };
-    NSString *closedTitle = panelItem(@"logtable").title;
-    [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"logtable")]];
+    NSString *closedTitle = panelsMenuItem(@"logtable").title;
+    [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"logtable")]];
     pump(0.3);
     NSWindow *table = windowTitled(@"Log Table");
     bool tableNormal = table && ![table isKindOfClass:NSPanel.class] && (table.styleMask & NSWindowStyleMaskMiniaturizable);
-    NSString *openTitle = panelItem(@"logtable").title;
-    [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"logtable")]];
+    NSString *openTitle = panelsMenuItem(@"logtable").title;
+    [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"logtable")]];
     pump(0.3);
     CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 11 &&
               [closedTitle isEqualToString:@"Show Log Table"] && table.visible == NO && [openTitle isEqualToString:@"Hide Log Table"] &&
-              [panelItem(@"logtable").title isEqualToString:@"Show Log Table"] &&
-              [panelItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ? @"Hide Interactive Map" : @"Show Interactive Map"],  // the welcome's Settings is the Map's
+              [panelsMenuItem(@"logtable").title isEqualToString:@"Show Log Table"] &&
+              [panelsMenuItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ? @"Hide Interactive Map" : @"Show Interactive Map"],  // the welcome's Settings is the Map's
           "the Panels menu in Logging & Operating: eleven panels, Show or Hide as each is (%s, then %s), the Log Table opened and closed",
           closedTitle.UTF8String, openTitle.UTF8String);
     CHECK(tableNormal, "the Log Table: a normal window (its cells are typed in), which minimizes to the Dock");
@@ -126,7 +126,7 @@ void panelsMenu() {
         };
         seek(NSApp.mainMenu);
         NSWindow *setW = windowIdentified(@"settings.window"), *mapW = windowIdentified(@"map.window");
-        CHECK(carrying == 0 && !panelItem(@"mapstyle") && !windowIdentified(@"map.style.window"),
+        CHECK(carrying == 0 && !panelsMenuItem(@"mapstyle") && !windowIdentified(@"map.style.window"),
               "Map Appearance is no panel: no Panels item, no menu item carrying %s (%d), no window of its own", retired.UTF8String, carrying);
         CHECK(mapW && setW && [setW.title isEqualToString:@"ADIF Lint Settings"] && viewWithIdentifier(setW.contentView, @"settings") &&
                   !viewWithIdentifier(mapW.contentView, @"map.group.settings") && !viewWithIdentifier(mapW.contentView, @"map.group.style") &&
@@ -136,29 +136,29 @@ void panelsMenu() {
         pump(0.2);
     }
     {  // Spot Sources: Settings' Spots section in a panel of its own, its place in Settings saying so; back when it closes
-        [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"spotsources")]];
+        [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"spotsources")]];
         pump(0.3);
         NSWindow *sourcesW = windowIdentified(@"settings.panel.spotsources"), *setW = windowIdentified(@"settings.window");
         bool out = sourcesW.visible && viewWithIdentifier(sourcesW.contentView, @"settings.spots.spothole") &&
                    !viewWithIdentifier(setW.contentView, @"settings.spots.spothole") && viewWithIdentifier(setW.contentView, @"settings.spots.away") &&
-                   [panelItem(@"spotsources").title isEqualToString:@"Hide Spot Configuration"] && ![sourcesW isKindOfClass:NSPanel.class];
+                   [panelsMenuItem(@"spotsources").title isEqualToString:@"Hide Spot Configuration"] && ![sourcesW isKindOfClass:NSPanel.class];
         [sourcesW performClose:nil];
         pump(0.3);
         CHECK(out && !sourcesW.visible && viewWithIdentifier(setW.contentView, @"settings.spots.spothole") &&
-                  !viewWithIdentifier(setW.contentView, @"settings.spots.away") && viewWithIdentifier(setW.contentView, @"settings.spots.openPanel"),
+                  !viewWithIdentifier(setW.contentView, @"settings.spots.away") && viewWithIdentifier(setW.contentView, @"settings.spots.openpanel"),
               "Spot Sources: Settings' Spots section in a window of its own, Settings saying where; closed, back in Settings");
     }
     {  // Your Station: Settings' Station section in a panel of its own, its place in Settings saying so; back when it closes
-        [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelItem(@"station")]];
+        [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"station")]];
         pump(0.3);
         NSWindow *stationW = windowIdentified(@"settings.panel.station"), *setW = windowIdentified(@"settings.window");
         bool out = stationW.visible && viewWithIdentifier(stationW.contentView, @"settings.station.call") &&
                    !viewWithIdentifier(setW.contentView, @"settings.station.call") && viewWithIdentifier(setW.contentView, @"settings.station.away") &&
-                   [panelItem(@"station").title isEqualToString:@"Hide Your Station"] && ![stationW isKindOfClass:NSPanel.class];
+                   [panelsMenuItem(@"station").title isEqualToString:@"Hide Your Station"] && ![stationW isKindOfClass:NSPanel.class];
         [stationW performClose:nil];
         pump(0.3);
         CHECK(out && !stationW.visible && viewWithIdentifier(setW.contentView, @"settings.station.call") &&
-                  !viewWithIdentifier(setW.contentView, @"settings.station.away") && viewWithIdentifier(setW.contentView, @"settings.station.openPanel"),
+                  !viewWithIdentifier(setW.contentView, @"settings.station.away") && viewWithIdentifier(setW.contentView, @"settings.station.openpanel"),
               "Your Station: Settings' Station section in a window of its own, Settings saying where; closed, back in Settings");
     }
 }

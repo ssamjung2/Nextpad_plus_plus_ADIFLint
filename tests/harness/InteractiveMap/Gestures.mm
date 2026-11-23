@@ -43,8 +43,8 @@ void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromSt
 int count(const char *name) { return gCounts.count(name) ? gCounts[name] : 0; }
 
 bool gesturing() { return ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"gesturing")); }
-NSView *pictureFrame() { return viewWithIdentifier(mapView, @"map.pictureFrame"); }
-NSView *pictureMove() { return viewWithIdentifier(mapView, @"map.pictureMove"); }
+NSView *pictureFrame() { return viewWithIdentifier(mapView, @"map.pictureframe"); }
+NSView *pictureMove() { return viewWithIdentifier(mapView, @"map.picturemove"); }
 NSView *gestureView(NSString *ident) { return viewWithIdentifier(mapView, ident); }
 
 // A place's point in the map view (pointFor's is in the window).
@@ -265,7 +265,7 @@ void gestures() {
         reset();
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         [mapView mouseDragged:drag(200, 0)];
-        NSView *under = gestureView(@"map.gestureUnder");
+        NSView *under = gestureView(@"map.gestureunder");
         NSRect shownRect = NSMakeRect(shownAt(NSZeroPoint).x, shownAt(NSZeroPoint).y, NSWidth(mapView.bounds), NSHeight(mapView.bounds));
         NSPoint edge = NSMakePoint(NSMinX(mapView.bounds) + 60, NSMidY(mapView.bounds));  // left of where the picture now begins
         std::array<int, 4> uncovered = pixel(rendered(under), edge);
@@ -475,7 +475,7 @@ void gestures() {
         pump(0.35);  // past the quiet time
         int awayDraws = count("drawRect");
         mapView.hidden = NO;
-        bool back = identity(), layersHidden = gestureView(@"map.gestureUnder").layer.sublayers.firstObject.hidden;  // (its views found once shown)
+        bool back = identity(), layersHidden = gestureView(@"map.gestureunder").layer.sublayers.firstObject.hidden;  // (its views found once shown)
         settle();
         CHECK(began && putAway && back && layersHidden && awayDraws == 0 && count("drawRect") >= 1 && !gesturing(),
               "the Map hidden mid-gesture (begun %d): put away at once (%d), its picture back in place (%d) and its layers hidden (%d), nothing "
@@ -488,7 +488,7 @@ void gestures() {
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         [mapView mouseDragged:drag(30, 0)];
         [mapw performClose:nil];
-        bool away = !gesturing() && identity() && gestureView(@"map.gestureUnder").layer.sublayers.firstObject.hidden;
+        bool away = !gesturing() && identity() && gestureView(@"map.gestureunder").layer.sublayers.firstObject.hidden;
         pump(0.3);
         int awayDraws = count("drawRect");
         run("Map & Explorer...");
@@ -580,9 +580,9 @@ void gestures() {
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         [mapView mouseDragged:drag(25, 10)];
         [mapView mouseDragged:drag(15, -5)];
-        for (CALayer *l in gestureView(@"map.gestureUnder").layer.sublayers.firstObject.sublayers)
+        for (CALayer *l in gestureView(@"map.gestureunder").layer.sublayers.firstObject.sublayers)
             if ([l.name isEqualToString:@"world"]) world = NSRectFromCGRect(CGPathGetBoundingBox(((CAShapeLayer *)l).path));
-        NSRect kept = discOf(@"map.gestureOver", @"ocean", true), movedDisc = discOf(@"map.gestureOver", @"space", true);
+        NSRect kept = discOf(@"map.gestureover", @"ocean", true), movedDisc = discOf(@"map.gestureover", @"space", true);
         NSPoint movedCentre = NSMakePoint(NSMidX(movedDisc), NSMidY(movedDisc)), pictureMiddle = shownAt(centre);
         double r = NSWidth(kept) / 2;
         CHECK(gesturing() && count("drawRect") == 0 && gap(NSMakePoint(NSMidX(kept), NSMidY(kept)), centre) < 1e-6 &&
@@ -595,9 +595,9 @@ void gestures() {
         settle();
         reset();
         [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseBegan, inside)];
-        NSRect k0 = discOf(@"map.gestureOver", @"ocean", true);
+        NSRect k0 = discOf(@"map.gestureover", @"ocean", true);
         [(id)mapView magnifyWithEvent:pinch(0.2, NSEventPhaseChanged, inside)];
-        NSRect k1 = discOf(@"map.gestureOver", @"ocean", true);
+        NSRect k1 = discOf(@"map.gestureover", @"ocean", true);
         double scaled = NSWidth(k1) / NSWidth(k0);
         CHECK(std::fabs(scaled - 1.2) < 1e-9 && gap(NSMakePoint(NSMidX(k1), NSMidY(k1)), centre) < 1e-6 && count("drawRect") == 0,
               "the globe pinched: the disc scaled %.4f about its centre (%.2f points off), nothing drawn", scaled,

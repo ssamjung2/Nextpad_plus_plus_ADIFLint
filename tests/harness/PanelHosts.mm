@@ -50,7 +50,7 @@ void panelHosts() {
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
     const bool oldLayoutNamed = ini().find("\"mapstyle\"") != std::string::npos;  // as seeded (below)
-    auto panelItem = [&](NSString *ident) {  // a panel's item in the Panels menu
+    auto panelsMenuItem = [&](NSString *ident) {  // a panel's item in the Panels menu
         NSMenuItem *found = nil;
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
             for (NSMenuItem *mi in m.itemArray) {
@@ -69,7 +69,7 @@ void panelHosts() {
         if (mi) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
         pump(0.3);
     };
-    NSMenuItem *clocksItem = panelItem(@"org.nextpad.adiflint.panels.clocks");
+    NSMenuItem *clocksItem = panelsMenuItem(@"org.nextpad.adiflint.panels.clocks");
     auto menuTitle = [&]() { return titleOf(clocksItem); };
     auto toggleClocks = [&]() { toggle(clocksItem); };
     NSWindow *console = nil;
@@ -158,7 +158,7 @@ void panelHosts() {
         NSSize leastWithList;                       // the Map's with its list showing (the panel table's), else none
     };
     auto hostedPanelChecks = [&](const HostedPanel &p) {
-        NSMenuItem *item = panelItem(p.menuItem);
+        NSMenuItem *item = panelsMenuItem(p.menuItem);
         const std::string show = std::string("Show ") + p.name, hide = std::string("Hide ") + p.name;
         auto title = [&]() { return titleOf(item); };
         auto leftover = [&](NSView *c) {  // the least sizes a frame gave the view (G18)
@@ -206,7 +206,7 @@ void panelHosts() {
         console = windowTitled(@"Operating Console");
         CHECK(console.visible && frames().count > 0, "Containment: Start Logging opens the console (%lu frames)",
               (unsigned long)frames().count);
-        act(frames().firstObject, @"frame.actions.splitDown", @(p.name));
+        act(frames().firstObject, @"frame.actions.splitdown", @(p.name));
         CHECK(panel.window == console && frameOf(panel),
               "Containment: %s split in from a frame's actions menu: its view is in the console's window", p.name);
         CHECK(vc && [console.contentViewController.childViewControllers containsObject:vc] &&
@@ -405,7 +405,7 @@ void panelHosts() {
         const std::string first = sizes();
         bool restored = root.window == console && !sidebar.hidden && !selected.hidden && list.hidden && NSWidth(sidebar.frame) == 340 &&
                         NSWidth(selected.frame) == 250;
-        NSMenuItem *logItem = panelItem(@"org.nextpad.adiflint.panels.logtable");
+        NSMenuItem *logItem = panelsMenuItem(@"org.nextpad.adiflint.panels.logtable");
         toggle(logItem);  // the Log Table's frame closed: the Map's list shows again
         pump(0.3);
         const std::string without = sizes();
@@ -749,7 +749,7 @@ void panelHosts() {
                          // An edit goes into the record edited, or into none, docked as on its own; its frame closed mid-edit too.
                          editChecks("docked", [&]() -> NSView * { return panel; }, [&]() {
                              act(frameOf(panel), @"frame.actions.close", nil);
-                             toggle(panelItem(@"org.nextpad.adiflint.panels.logtable"));
+                             toggle(panelsMenuItem(@"org.nextpad.adiflint.panels.logtable"));
                          });
                      },
                      [&](NSView *panel) {
@@ -764,7 +764,7 @@ void panelHosts() {
     // Spot Configuration and Your Station (wave 4): Settings' Spots and Station sections as panels of their own
     // (Settings/SectionPanels.mm), each one's content an ADIFSectionPanel. As the panel opens, docked too, the section's controls
     // move into it, and Settings says where they are (its ".away" note, with Show It); they go back to Settings, and its heading
-    // offers the panel again (".openPanel"), when the panel closes: on its own, when its window closes; docked, when the console
+    // offers the panel again (".openpanel"), when the panel closes: on its own, when its window closes; docked, when the console
     // closes its frame, closes, or puts it out (a layout, its frame's menu). The console tells a docked window so by its window's
     // closing notification, and a contained panel by the plugin's own (ADIFPanelClosedInConsoleNotification). Moved without
     // closing (into the console, between frames, behind a tab), the controls stay in the panel. The checks hold off too.
@@ -777,7 +777,7 @@ void panelHosts() {
         NSString *window;   // its own window's identifier
         bool saves;         // its Save saves what is typed (Your Station's)
     };
-    const Section spotsSection{"Spot Configuration", @"settings.spots", @"settings.spots.spothole", @"settings.spots.pskCall",
+    const Section spotsSection{"Spot Configuration", @"settings.spots", @"settings.spots.spothole", @"settings.spots.pskcall",
                                @"org.nextpad.adiflint.panels.spotsources", @"settings.panel.spotsources", false};
     const Section stationSection{"Your Station", @"settings.station", @"settings.station.call", @"settings.station.call",
                                  @"org.nextpad.adiflint.panels.station", @"settings.panel.station", true};
@@ -813,7 +813,7 @@ void panelHosts() {
     };
     auto backIn = [&](const Section &s, NSView *panel) {  // its controls back in Settings, no note, its heading offering the panel
         return panel && !viewWithIdentifier(panel, s.control) && settingsHas(s.control) &&
-               !settingsHas([s.group stringByAppendingString:@".away"]) && settingsHas([s.group stringByAppendingString:@".openPanel"]);
+               !settingsHas([s.group stringByAppendingString:@".away"]) && settingsHas([s.group stringByAppendingString:@".openpanel"]);
     };
     auto said = [&](const Section &s, NSView *panel) {  // where its controls are, for the messages
         NSView *c = viewWithIdentifier(panel, s.control) ?: viewWithIdentifier(setW.contentView, s.control);
@@ -903,7 +903,7 @@ void panelHosts() {
         return (NSPopUpButton *)nil;
     };
     auto sectionMoves = [&](const Section &s, const Section &other) {
-        NSMenuItem *item = panelItem(s.menuItem), *otherItem = panelItem(other.menuItem);
+        NSMenuItem *item = panelsMenuItem(s.menuItem), *otherItem = panelsMenuItem(other.menuItem);
         const std::string show = std::string("Show ") + s.name, hide = std::string("Hide ") + s.name;
         auto title = [&]() { return titleOf(item); };
         auto click = [&](NSString *ident) {  // a button of Settings'
@@ -926,7 +926,7 @@ void panelHosts() {
         NSView *elsewhere = nil;
         for (NSView *f in frames())
             if (f != frameOf(panel) && !elsewhere) elsewhere = f;
-        act(elsewhere, @"frame.actions.addTab", @(s.name));
+        act(elsewhere, @"frame.actions.addtab", @(s.name));
         NSView *shared = frameOf(panel);
         CHECK(shared && tabs(shared).segmentCount >= 2 && panel.window == console && lentTo(s, panel),
               "Containment: %s a tab in another frame: its section's controls stay in it (%s)", s.name, said(s, panel).c_str());
@@ -937,7 +937,7 @@ void panelHosts() {
         CHECK(!panel.window && title() == hide && lentTo(s, panel),
               "Containment: %s behind a tab: shown, its section's controls stay in it (%s; %s)", s.name, said(s, panel).c_str(),
               title().c_str());
-        click([s.group stringByAppendingString:@".showPanel"]);
+        click([s.group stringByAppendingString:@".showpanel"]);
         std::string w = works(s, panel);
         CHECK(panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s),
               "Containment: %s behind a tab, Settings' Show It: its tab in front, its section's controls there (%s), and they work (%s)",
@@ -957,7 +957,7 @@ void panelHosts() {
         run("Start Logging");
         pump(0.5);
         bool tabbed = !panel.window && title() == hide && lentTo(s, panel);
-        click([s.group stringByAppendingString:@".showPanel"]);
+        click([s.group stringByAppendingString:@".showpanel"]);
         CHECK(tabbed && panel.window == console && lentTo(s, panel),
               "Containment: Start Logging: %s in its place behind a tab, its section's controls taken there; Show It: in front (%s)", s.name,
               said(s, panel).c_str());
@@ -984,7 +984,7 @@ void panelHosts() {
         CHECK(console.visible && !frameOf(panel) && backIn(s, panel) && title() == show,
               "Containment: %s hidden from the Panels menu while docked: its section's controls back in Settings (%s)", s.name,
               said(s, panel).c_str());
-        click([s.group stringByAppendingString:@".openPanel"]);
+        click([s.group stringByAppendingString:@".openpanel"]);
         w = works(s, panel);
         CHECK(panel.window == console && frameOf(panel) && lentTo(s, panel) && w == worksAll(s) && title() == hide,
               "Containment: Settings' Open Panel: %s in its place in the console, its section's controls there (%s), and they work (%s)",
@@ -1022,7 +1022,7 @@ void panelHosts() {
 
         // The other split in again (Start Logging's layout holds both, as before); then the console closed with both in their frames:
         // both sections' controls back in Settings.
-        act(frames().firstObject, @"frame.actions.splitDown", @(other.name));
+        act(frames().firstObject, @"frame.actions.splitdown", @(other.name));
         bool both = otherPanel.window == console && frameOf(otherPanel) && lentTo(other, otherPanel) &&
                     titleOf(otherItem) == std::string("Hide ") + other.name;
         [console performClose:nil];
@@ -1041,7 +1041,7 @@ void panelHosts() {
     // the console's; its clock (the current time in QSO_DATE and TIME_ON, a timer of a second) ticks while it shows and stops when
     // the console closes it, as when its own window closes (the console tells it so: ADIFPanelClosedInConsoleNotification). A note
     // appended while it is docked leaves the caret after it, in the console's field editor (G2).
-    NSMenuItem *qsoItem = panelItem(@"org.nextpad.adiflint.panels.newqso");
+    NSMenuItem *qsoItem = panelsMenuItem(@"org.nextpad.adiflint.panels.newqso");
     auto qsoPanel = []() -> id { return qsoWindow().delegate; };  // its ADIFQsoPanel: its window's delegate
     auto qsoTimer = [&]() -> NSTimer * {  // its clock's timer while it has one, as it was made (captured: ui::every's, in the common modes)
         NSTimer *t = [qsoPanel() valueForKey:@"timer"];
@@ -1226,7 +1226,7 @@ void panelHosts() {
         NSView *elsewhere = nil;
         for (NSView *f in frames())
             if (f != frameOf(qsoView()) && !elsewhere) elsewhere = f;
-        act(elsewhere, @"frame.actions.addTab", @"QSO");
+        act(elsewhere, @"frame.actions.addtab", @"QSO");
         NSView *shared = frameOf(qsoView());
         CHECK(shared && tabs(shared).segmentCount >= 2 && kept(t), "Containment: QSO a tab in another frame: its clock kept, ticking");
         chooseTab(shared, false);
@@ -1331,7 +1331,7 @@ void panelHosts() {
     // through it (map::mapShown, closeMap), retitled through it (its frame's title follows the document), the keyboard put in the
     // window its content is in (⌘F, the list's grid field, the map as it opens), and told it closed by the console as by its own
     // window: its spot feeds, space weather and beacons then stop (its close observer).
-    NSMenuItem *mapItem = panelItem(@"org.nextpad.adiflint.panels.map");
+    NSMenuItem *mapItem = panelsMenuItem(@"org.nextpad.adiflint.panels.map");
     auto mapOwn = []() { return windowIdentified(@"map.window"); };
     auto mapRoot = [&]() { return panelView(mapOwn()); };
     auto mapViewIn = [](NSView *root) -> NSView * {  // its map
@@ -1494,7 +1494,7 @@ void panelHosts() {
         NSView *elsewhere = nil;
         for (NSView *f in frames())
             if (f != mapFrame() && !elsewhere) elsewhere = f;
-        act(elsewhere, @"frame.actions.addTab", @"Interactive Map");
+        act(elsewhere, @"frame.actions.addtab", @"Interactive Map");
         NSView *shared = mapFrame();
         CHECK(shared && tabs(shared).segmentCount >= 2 && kept(b), "Containment: the Map a tab in another frame: kept (%s)", mapSaid().c_str());
         chooseTab(shared, false);
@@ -1889,7 +1889,7 @@ void panelHosts() {
         run("Start Logging");
         pump(0.5);
         for (const Panel &p : all)
-            if (!consoleOf(p.window())) act(frames().firstObject, @"frame.actions.addTab", p.name);
+            if (!consoleOf(p.window())) act(frames().firstObject, @"frame.actions.addtab", p.name);
         std::string notIn;
         for (const Panel &p : all)
             if (!docked(p.window())) notIn += std::string(" ") + p.name.UTF8String;
@@ -1901,7 +1901,7 @@ void panelHosts() {
         pump(0.3);
         std::string notOwn;
         for (const Panel &p : all) {
-            NSMenuItem *mi = panelItem([@"org.nextpad.adiflint.panels." stringByAppendingString:p.menuItem]);
+            NSMenuItem *mi = panelsMenuItem([@"org.nextpad.adiflint.panels." stringByAppendingString:p.menuItem]);
             toggle(mi);
             NSWindow *w = p.window();
             if (!(w.visible && panelView(w).window == w && w.contentViewController))

@@ -155,10 +155,10 @@ void caches() {
     follows("the palette (Night)", [] { segment(@"map.palette", 4); });
     follows("the palette (standard)", [] { segment(@"map.palette", 0); });
     {  // the text size: the other one, then back
-        NSString *textWas = [((NSPopUpButton *)mapDisplayControl(@"textSize")).titleOfSelectedItem copy] ?: @"Standard";
+        NSString *textWas = [((NSPopUpButton *)mapDisplayControl(@"textsize")).titleOfSelectedItem copy] ?: @"Standard";
         NSString *other = [textWas isEqualToString:@"Large"] ? @"Standard" : @"Large";
-        follows([NSString stringWithFormat:@"the text size (%@)", other].UTF8String, [&] { mapDisplayPick(@"textSize", other); });
-        follows([NSString stringWithFormat:@"the text size (%@)", textWas].UTF8String, [&] { mapDisplayPick(@"textSize", textWas); });
+        follows([NSString stringWithFormat:@"the text size (%@)", other].UTF8String, [&] { mapDisplayPick(@"textsize", other); });
+        follows([NSString stringWithFormat:@"the text size (%@)", textWas].UTF8String, [&] { mapDisplayPick(@"textsize", textWas); });
         closeMapDisplay();
     }
     follows("an operating style (Social)", [] { styleMenu(@"social"); });

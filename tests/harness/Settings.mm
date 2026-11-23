@@ -48,7 +48,7 @@ void search() {
         // The page as the search made it (a page is made when it is first shown).
         NSView *displayPage = viewWithIdentifier(setW.contentView, @"settings.page.map-display");
         NSView *sunGroup = viewWithIdentifier(displayPage, @"settings.mapdisplay.sun");
-        NSSwitch *greySwitch = (NSSwitch *)viewWithIdentifier(displayPage, @"settings.mapdisplay.greyLine");
+        NSSwitch *greySwitch = (NSSwitch *)viewWithIdentifier(displayPage, @"settings.mapdisplay.greyline");
         NSClipView *clip = greySwitch.enclosingScrollView.contentView;
         NSRect seen = [clip convertRect:clip.bounds toView:nil], at = [greySwitch convertRect:greySwitch.bounds toView:nil];
         bool shown = displayPage && !displayPage.hidden && [greySwitch isKindOfClass:NSSwitch.class] && !greySwitch.hiddenOrHasHiddenAncestor &&
@@ -982,7 +982,7 @@ void results() {
                                      context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
     [table keyDown:ret];
     [setW.contentView layoutSubtreeIfNeeded];
-    NSView *grey = viewWithIdentifier(setW.contentView, @"settings.mapdisplay.greyLine");
+    NSView *grey = viewWithIdentifier(setW.contentView, @"settings.mapdisplay.greyline");
     NSClipView *clip = grey.enclosingScrollView.contentView;
     bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden && !sidebar.hidden && clip &&
                   NSContainsRect([clip convertRect:clip.bounds toView:nil], [grey convertRect:grey.bounds toView:nil]);

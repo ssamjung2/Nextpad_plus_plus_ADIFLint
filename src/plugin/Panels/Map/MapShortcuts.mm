@@ -109,8 +109,8 @@ void fillLayerMenu(NSMenu *menu) {
             it.state = i == now ? NSControlStateValueOn : NSControlStateValueOff;
             ADIFBlockMenuItem(it, ^{
                 settings::mapAreaShade.set(i);
-                applyStyle();
-                fillStyle();
+                applyLook();
+                fillLook();
             });
         }
         shade.submenu = sub;

@@ -33,13 +33,13 @@ static NSView *inPopover(NSString *ident) {
 
 static void closePopovers() {
     for (NSWindow *w in [NSApp.windows copy])
-        if (viewWithIdentifier(w.contentView, @"map.operatingStyle.info")) [w orderOut:nil];
+        if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
 }
 
 bool styleMenu(NSString *titleOrId) {
     if ([titleOrId isEqualToString:@"Restore Previous Layout"]) {  // Info's button
         styleMenu(@"Info...");
-        NSButton *b = (NSButton *)inPopover(@"map.operatingStyle.restore");
+        NSButton *b = (NSButton *)inPopover(@"map.operatingstyle.restore");
         bool ok = b.enabled;
         if (ok) [b performClick:nil];
         pump(0.3);
@@ -73,12 +73,12 @@ void stylesFirst() {
     // Previous Layout and What Changed; the map's place never moves.
     run("Map & Explorer...");
     pump(0.2);
-    styleBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.operatingStyle");
+    styleBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle");
     if (!styleBar) {
         CHECK(false, "the Map's toolbar has the style menu");
         return;
     }
-    styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingStyle.menu");
+    styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle.menu");
     const std::vector<std::string> watched = {"mapWorkflow", "mapQuickView", "mapPalette", "mapTextSize", "mapRings", "mapShowSpots", "mapGreyLine",
                                               "mapDayNight", "mapDxcc", "mapSpotLabels", "mapShowCq", "mapCqZones", "mapShowPota", "mapSpotsProgram",
                                               "mapContacts", "mapPaths"};
@@ -130,7 +130,7 @@ void stylesFirst() {
     styleMenu(@"Info...");
     NSGridView *changes = nil;
     for (NSWindow *w in NSApp.windows)
-        if (!changes) changes = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingStyle.changes");
+        if (!changes) changes = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingstyle.changes");
     bool workflowRow = false;
     for (NSInteger r = 1; changes && r < changes.numberOfRows; ++r)
         if ([((NSTextField *)[changes cellAtColumnIndex:0 rowIndex:r].contentView).stringValue isEqualToString:@"Workflow"] &&
@@ -194,15 +194,15 @@ void stylesFirst() {
     styleMenu(@"Info...");
     NSTextField *infoTitle = nil;
     bool yours = false;
-    if (NSView *info = inPopover(@"map.operatingStyle.info"))
+    if (NSView *info = inPopover(@"map.operatingstyle.info"))
         for (NSView *v in ((NSStackView *)info).arrangedSubviews)
             if ([v isKindOfClass:NSTextField.class]) {
                 if (!infoTitle) infoTitle = (NSTextField *)v;
                 yours |= [((NSTextField *)v).stringValue isEqualToString:@"Its defaults: yours, saved with Save"];
             }
-    NSButton *recommended = (NSButton *)inPopover(@"map.operatingStyle.recommended");
+    NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended");
     setBox(greyLine, true);  // something that differs, for the picture
-    if (NSView *info = inPopover(@"map.operatingStyle.info")) snapshot(info.window, "map-style-info");
+    if (NSView *info = inPopover(@"map.operatingstyle.info")) snapshot(info.window, "map-style-info");
     snapshot(mapw, "map-style-colour");
     setBox(greyLine, false);
     CHECK([infoTitle.stringValue isEqualToString:@"Chasing"] && yours && recommended, "Info: Chasing, its defaults yours, the recommended on offer");
@@ -252,7 +252,7 @@ void stylesFirst() {
     styleMenu(@"Info...");
     NSGridView *said = nil;
     for (NSWindow *w in NSApp.windows)
-        if (!said && w.visible) said = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingStyle.changes");
+        if (!said && w.visible) said = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingstyle.changes");
     bool cellsSpoken = said && said.numberOfRows > 1;
     std::string unspoken;
     for (NSInteger r = 0; said && r < said.numberOfRows; ++r)
@@ -311,7 +311,7 @@ void arrangePanels() {
     {  // Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout; the recommended again
         auto infoPanels = [&]() -> std::string {
             styleMenu(@"Info...");
-            NSTextField *f = (NSTextField *)inPopover(@"map.operatingStyle.layout");
+            NSTextField *f = (NSTextField *)inPopover(@"map.operatingstyle.layout");
             std::string t = f ? f.stringValue.UTF8String : "";
             closePopovers();
             return t;
@@ -342,7 +342,7 @@ void arrangePanels() {
         std::string chasingPanels = infoPanels();
         NSWindow *bulkLike = nil;
         for (NSWindow *w in NSApp.windows)
-            if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelItem")] && [[w valueForKey:@"panelItem"] intValue] == 0) bulkLike = w;
+            if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"]) bulkLike = w;
         CHECK(spotsW && ![spotsW isKindOfClass:NSPanel.class] && (spotsW.styleMask & NSWindowStyleMaskMiniaturizable) &&
                   (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
               "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
@@ -383,7 +383,7 @@ void arrangePanels() {
         CHECK(social && restored && styleShown() == "Chasing" && consoleOf(logW) == console && consoleOf(detailsW) != console && consoleOf(mapw) == console,
               "Social arranges its panels (the Map, New QSO, QSO Details); Restore Previous Layout puts back Chasing and its own panels");
         styleMenu(@"Info...");
-        if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingStyle.recommended")) [recommended performClick:nil];
+        if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
         pump(0.5);
         closePopovers();
         CHECK(iniValue("consoleStyleLayoutChasing").empty() && consoleOf(spotsW) == console && consoleOf(logW) != console &&
@@ -407,7 +407,7 @@ void arrangePanels() {
 
 void toolbarPanels() {
     // The panels in the toolbar, right of the styles and workflows: New QSO, the Log Table, Activations & Spots, the
-    // Contact Map and QSO Details, then the Map's panes; each on while it shows, a click opening or closing it.
+    // Static Map and QSO Details, then the Map's panes; each on while it shows, a click opening or closing it.
     run("Map & Explorer...");
     pump(0.2);
     {

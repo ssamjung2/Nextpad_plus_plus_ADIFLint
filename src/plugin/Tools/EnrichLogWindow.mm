@@ -1,4 +1,4 @@
-#import "Tools/EnrichPanel.h"
+#import "Tools/EnrichLogWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
@@ -34,7 +34,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     return options;
 }
 
-@implementation ADIFEnrichPanel {
+@implementation ADIFEnrichLogWindow {
     NSPanel *_window;
     NSTextField *_target, *_account, *_status, *_credit;
     NSPopUpButton *_sourcePopup;

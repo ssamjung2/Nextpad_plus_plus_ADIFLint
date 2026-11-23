@@ -89,7 +89,7 @@ struct KeptLines {
     std::tuple<int, bool, double, double, int, int, size_t> key{-1, false, 0, 0, 0, 0, 0};
     bool made = false;
     std::vector<KeptLine> lines;
-    CGFloat strokeStrength = -1;  // the strength (Style Options' line opacity) the strokes' colours are for
+    CGFloat strokeStrength = -1;  // the strength (Map Display's line opacity) the strokes' colours are for
     ProjectionKey projectedFor;
     bool projected = false;
     std::vector<PlaneShape> shapes;  // lines[i]'s great circle on the plane

@@ -284,10 +284,10 @@ void panes() {
         mapDisplayPick(@"reference", @"Subtle");
         {  // Larger map text (the legend taller), and the worked areas not confirmed hatched (the map differs).
             CGFloat legendTall = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue.size.height;
-            bool large = mapDisplayPick(@"textSize", @"Large");
+            bool large = mapDisplayPick(@"textsize", @"Large");
             [mapView display];
             CGFloat legendLarge = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue.size.height;
-            mapDisplayPick(@"textSize", @"Standard");
+            mapDisplayPick(@"textsize", @"Standard");
             {  // IO91, worked but not confirmed, big enough to hatch
                 double box[4] = {-3.5, 50.5, 1.5, 52.5};
                 SEL sel = NSSelectorFromString(@"showWest:south:east:north:");

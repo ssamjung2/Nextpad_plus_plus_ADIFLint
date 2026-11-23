@@ -17,7 +17,7 @@ struct ADIFEnrichRow {
     std::string note;
 };
 
-@interface ADIFEnrichPanel : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate>
+@interface ADIFEnrichLogWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate>
 
 @property(nonatomic, readonly) NSPanel *window;
 @property(nonatomic, copy) void (^onOpenSettings)(void);

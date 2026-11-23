@@ -370,7 +370,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     }
     NSTextField *where = wrapping(@"Shown in a panel of its own.", NSFont.smallSystemFontSize, theme::faint());
     NSButton *show = [NSButton buttonWithTitle:T(@"Show It") target:nil action:nil];
-    show.identifier = [ident stringByAppendingString:@".showPanel"];
+    show.identifier = [ident stringByAppendingString:@".showpanel"];
     __weak ADIFSettingsPage *me = self;
     NSString *name = [ident copy];
     ADIFOnAction(show, ^{
@@ -407,7 +407,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     b.bordered = NO;
     b.contentTintColor = theme::faint();
     b.toolTip = tip;
-    b.identifier = [ident stringByAppendingString:@".openPanel"];
+    b.identifier = [ident stringByAppendingString:@".openpanel"];
     __weak ADIFSettingsPage *me = self;
     NSString *name = [ident copy];
     ADIFOnAction(b, ^{

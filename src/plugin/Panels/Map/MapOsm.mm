@@ -422,7 +422,7 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
     MAP_INTERVAL("drawOsmCredit");
     NSString *credit = [self creditLine];
     if (!credit.length) return;
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10],
                             NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 0.9 : 0.15 alpha:1]};
     NSSize s = [credit sizeWithAttributes:attrs];

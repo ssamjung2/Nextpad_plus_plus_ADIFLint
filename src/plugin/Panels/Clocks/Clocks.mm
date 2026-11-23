@@ -907,7 +907,6 @@ static const CGFloat kGap = 10, kLeast = 110;  // between clocks; a clock's leas
 namespace {
 
 struct {
-    ADIFHostPanel *window;
     NSView *root;
     ADIFClockShelf *shelf;
     ADIFPanelHost *host;  // the panel's content a view controller, shown through its host
@@ -1203,7 +1202,7 @@ NSMenu *clockMenu(const std::string &zone) {
 // As its own window, the panel as tall as its clocks need (a large or analog clock is taller),
 // never shorter than you made it; in the console (its window hidden), its frame's size is the console's.
 void fitHeight() {
-    ADIFHostPanel *w = gClocks.window;
+    NSWindow *w = gClocks.host.window;
     if (!w || !w.visible) return;
     [gClocks.root layoutSubtreeIfNeeded];
     NSSize now = gClocks.root.frame.size;
@@ -1229,11 +1228,11 @@ void fill() {
 }
 
 void make() {
-    if (gClocks.window) return;
-    ADIFHostPanel *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::Panel, NSMakeRect(0, 0, 460, 150),
-                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, T(@"Clocks"),
-                                           @"clocks.window");
-    w.floatingPanel = YES;  // to look at, chosen from menus: a panel (HIG)
+    if (gClocks.host) return;
+    // To look at, chosen from menus: a floating panel (HIG).
+    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 460, 150),
+                                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
+                                                      T(@"Clocks"), @"clocks.window");
     w.hidesOnDeactivate = NO;  // a clock is wanted in sight
     w.contentMinSize = NSMakeSize(220, 90);
     gClocks.shelf = [[ADIFClockShelf alloc] initWithFrame:NSZeroRect];
@@ -1254,7 +1253,6 @@ void make() {
     [w center];
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
-    gClocks.window = w;
     fill();
 }
 

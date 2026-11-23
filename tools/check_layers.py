@@ -41,6 +41,13 @@ alone (ADIFSettingChangedNotification, Foundation/SettingChanged.mm): it fails o
 NOTIFICATIONS names, each announcing data or a state rather than a setting, and on a retired settings notification's name anywhere
 (its constant, or its name as a string, which an observer could still name and never be called).
 It has no exceptions list either.
+
+The vocabulary (section 10.1, "One vocabulary", and 10.2's type names): a concept has the name the interface gives it. The check
+fails, naming the file, the line and the name that replaced it, on a retired name in code (comments and strings aside) in src/ or
+tests/, on a retired view identifier (a string literal that is one, or the part one was made from) or a retired name asked by key or
+selector (a string literal, RETIRED_KEYS) in src/ or tests/, on a view identifier not in lower case (VIEW_IDENT, a string literal in
+src/plugin or tests/harness, its capitals not data: DATA_IDENT), on a retired file, and on a name private to one file (PRIVATE) in
+code anywhere else. The names a stored key, a stored id or another program's data spell the same way are kept, each in STORED with why.
 """
 import pathlib
 import re
@@ -382,6 +389,121 @@ def settings_check():
     return out
 
 
+# The names section 10.1 retired, each with what replaced it. A name that is still right elsewhere is retired in one folder only
+# (a tuple): `_style` was the Map view's look; `docked`, a panel the console holds, which it says as adopted or in the console.
+RETIRED = {
+    'ADIFWorkspace': 'ADIFConsole', 'ADIFWorkspaceWindow': 'ADIFConsoleWindow', 'workspace': 'console',
+    'ADIFDockFrame': 'ADIFConsoleFrame', 'ADIFDockHeader': 'ADIFConsoleHeader', 'ADIFDockBody': 'ADIFConsoleBody',
+    'ADIFDockClip': 'ADIFConsoleClip', 'mapkit': 'mapview', 'worldmap': 'map', 'ADIFMapWindow': 'windowing::makeHost',
+    'ADIFContactMapView': 'ADIFStaticMapView', 'gContactMapWindow': 'gStaticMapHost.window',
+    'openContactMap': 'openStaticMap', 'closeContactMap': 'closeStaticMap', 'toggleContactMap': 'toggleStaticMap',
+    'contactMapShown': 'staticMapShown', 'kContactMap': 'kStaticMap',
+    'gQsoInfoWindow': 'gQsoDetailsHost.window', 'openQsoInfo': 'openQsoDetailsWindow', 'ADIFAccordion': 'ADIFCard',
+    'ADIFAccordionHeader': 'ADIFCardHeader', 'ADIFNewQsoPanel': 'ADIFQsoPanel', 'ADIFToolWindow': 'ADIFTaskWindow, ADIFRecordsTable',
+    'ADIFDockPanel': 'windowing::makeHost', 'ADIFDockWindow': 'windowing::makeHost', 'ADIF_DOCKABLE_WINDOW': 'ADIF_WINDOW_HOST',
+    'ADIFDockable': 'ADIFWindowHost', 'dockItem': 'panelId', 'ADIFSettingsPanel': 'ADIFSettingsWindow',
+    'ADIFQsoFieldsPanel': 'ADIFQsoFieldsWindow', 'ADIFButtonRow': 'ADIFWrapRow', 'ADIFFlowView': 'ADIFWrapRow',
+    'StyleChoice': 'DisplayChoice', 'spotterStyleFallback': 'spottersFallback',
+    'ADIFMapStyle': 'ADIFMapLook', 'savedStyle': 'savedLook', 'applyStyle': 'applyLook', 'fillStyle': 'fillLook',
+    'styleButton': 'displayButton', 'stylew': 'displayw', 'kMapStyle': 'kMapAppearance', 'rehost': 'retint',
+    'ADIFEnrichPanel': 'ADIFEnrichLogWindow', 'ADIFAidsPage': 'ADIFAidsDocument',
+    ('_style', 'src/plugin/Panels/Map/'): '_look', ('docked', 'src/plugin/'): 'adopted, inConsole',
+    # A panel is named by its id (adif_layout.h), never by a number: the console, the panel table, the window host and the harness.
+    'ADIFDockItem': 'the panel\'s id (adif_layout.h, panels::Spec\'s id)', 'panelItem': 'panelId', 'itemOf': 'panels::find(id)',
+    'panelOf': 'the panel\'s id (panels::Spec\'s id)', 'itemName': 'the panel\'s title (panels::find(id)->title)',
+    'gStaticMapWindow': 'gStaticMapHost.window', 'gQsoDetailsWindow': 'gQsoDetailsHost.window',
+}
+RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
+                 r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}
+# Names asked by key or selector (a string literal: valueForKey:, NSSelectorFromString), which nothing would answer any more.
+RETIRED_KEYS = {'panelItem': 'panelId'}
+# Names private to one file: in code anywhere else they fail (the classes a window host is made of are WindowHost.mm's own; a
+# string naming one, a runtime class name, is not code).
+PRIVATE = {'ADIFHostPanel': 'src/plugin/Windowing/WindowHost.mm', 'ADIFHostWindow': 'src/plugin/Windowing/WindowHost.mm'}
+PRIVATE_USE = 'hold windowing::makeHost\'s __kindof NSWindow<ADIFWindowHost> * and ask for a panel by its kind (HostKind)'
+# View identifiers are lower case (10.1, <surface>.<part>[.<detail>]): each retired one, and the part one was made from.
+_LOWERED = (['settings.mapdisplay.' + n for n in ('dayNight', 'greyLine', 'nightNote', 'spotLines', 'parkOutlines', 'sunTime',
+                                                    'legendLayout', 'textSize', 'spotMode', 'spotFreq', 'spotAge', 'spotTime', 'spotSnr',
+                                                    'spotFade', 'spotRate')] +
+            ['settings.headingRule', 'settings.spots.clubsotaWhich', 'settings.spots.pskArea', 'settings.spots.pskCall',
+             'settings.spots.pskQuery', 'settings.spots.spotholeDx', 'settings.spots.spotholePrograms', 'map.filter.dxccNeed',
+             'map.filter.heardBy', 'map.hoverRings', 'map.spots.dxOnly', 'map.spots.onlyCall', 'map.operatingStyle',
+             'frame.actions.addTab', 'frame.actions.oneAbove', 'frame.actions.sideBySide', 'frame.actions.splitDown',
+             'frame.actions.splitRight', 'table.newFile', 'table.openFile', 'profile.certificateNote', 'profile.tqslLocation',
+             'settings.spots.add.nodeName', 'settings.spots.c1.nodeName', 'settings.apps.a5.followRadio', 'settings.spots.openPanel',
+             'settings.station.openPanel'] +
+            ['.nodeName', '.noSkimmer', '.followRadio', '.openPanel', '.showPanel'])
+RETIRED_IDENTIFIERS = {i: i.lower() for i in _LOWERED}
+RETIRED_IDENTIFIERS.update({i.rsplit('.', 1)[-1]: i.rsplit('.', 1)[-1].lower() for i in _LOWERED if i.startswith('settings.mapdisplay.')})
+RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.'}
+# Any view identifier is lower case (10.1: <surface>.<part>[.<detail>]), a new one too: a string literal in src/plugin or tests/harness
+# that begins as one and has a capital, unless its capitals are data (ADIF's continent codes and field names, the station facts'
+# names, an account's label, a profile's name) or it is a format or a message (a % or a space in it).
+VIEW_IDENT = re.compile(r'^(?:map|console|settings|frame|table|profile)\.[^"]*[A-Z]')
+DATA_IDENT = re.compile(r'^(?:map\.filter\.continent\.[A-Z]{2}|profile\.(?:field|fact)\.[A-Z_]+|settings\.account\.[^.]+\.[^.]+'
+                        r'|settings\.profile\.[A-Za-z]+)$')
+# Stored data spelt as a retired part, kept: (file, the literal): why.
+STORED = {
+    ('src/core/adif_settings.h', '.noSkimmer'): 'the key spotsCluster.<id>.noSkimmer (stored: never renamed)',
+    ('tests/adif_tests.cpp', '.noSkimmer'): 'the registry\'s table of keys: spotsCluster.<id>.noSkimmer',
+    ('src/plugin/Panels/Spots/ActivationsSpots.mm', 'spotTime'): 'a member of POTA\'s spots (api.pota.app)',
+    ('tests/harness/ActivationsSpots.mm', 'spotTime'): 'a member of POTA\'s spots, in the stand-in server\'s',
+    ('tests/harness/PanelHosts.mm', 'spotTime'): 'a member of POTA\'s spots, in the stand-in server\'s',
+}
+# Files retired by name (anywhere in src/plugin): what replaced each.
+RETIRED_FILES = {'Workspace': 'Windowing/Console', 'NewQsoPanel': 'Panels/Qso/QsoPanel', 'Accordion': 'UI/Cards',
+                 'ToolWindow': 'Tools/TaskWindow, UI/RecordsTable', 'Monitor': 'Services/Capture, Panels/SyncActivity',
+                 'Dockable': 'Windowing/WindowHost', 'SettingsPanel': 'Settings/SettingsWindow', 'QsoFieldsPanel': 'Panels/Qso/QsoFieldsWindow',
+                 'EnrichPanel': 'Tools/EnrichLogWindow'}
+
+
+def vocabulary_check():
+    """Every retired name, identifier and file still in the tree, as 'file:line: what' lines."""
+    out = []
+    files = sorted(p for top in ('src', 'tests') for p in (ROOT / top).rglob('*')
+                   if p.suffix in ('.h', '.mm', '.cpp', '.m') and 'fixtures' not in p.parts)
+    names = {(k if isinstance(k, str) else k[0]): (v, None if isinstance(k, str) else k[1]) for k, v in RETIRED.items()}
+    token = re.compile(r'\b(' + '|'.join(sorted(names, key=len, reverse=True)) + r')\b')
+    forms = [(re.compile(f), v) for f, v in RETIRED_FORMS.items()]
+    private = re.compile(r'\b(' + '|'.join(PRIVATE) + r')\b')
+    kept = set()
+    for p in files:
+        rel = p.relative_to(ROOT).as_posix()
+        src = p.read_text(encoding='utf-8')
+        code = code_only(src)
+        line = lambda offset: src.count('\n', 0, offset) + 1
+        for m in token.finditer(code):
+            new, scope = names[m.group(1)]
+            if scope is None or rel.startswith(scope):
+                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is retired: {new} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+        for rx, new in forms:
+            for m in rx.finditer(code):
+                out.append(f'{rel}:{line(m.start())}: {m.group(0)} is retired: {new} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+        for m in private.finditer(code):
+            if rel != PRIVATE[m.group(1)]:
+                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is private to {PRIVATE[m.group(1)]}: {PRIVATE_USE} '
+                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.2)')
+        for offset, s in literals(src):
+            if s in RETIRED_KEYS:
+                out.append(f'{rel}:{line(offset)}: "{s}" is retired, asked by key or selector: "{RETIRED_KEYS[s]}" '
+                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+            new = RETIRED_IDENTIFIERS.get(s) or next((n + s[len(o):] for o, n in RETIRED_PREFIXES.items() if s.startswith(o)), None)
+            if new and (rel, s) in STORED:
+                kept.add((rel, s))
+            elif new:
+                out.append(f'{rel}:{line(offset)}: "{s}" is a retired identifier: "{new}" (lower case, docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+            elif rel.startswith(('src/plugin/', 'tests/harness/')) and VIEW_IDENT.match(s) and not DATA_IDENT.match(s) and \
+                    '%' not in s and ' ' not in s:
+                out.append(f'{rel}:{line(offset)}: "{s}" is a view identifier not in lower case: "{s.lower()}" '
+                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+    for rel, s in sorted(set(STORED) - kept):
+        out.append(f'{rel}: "{s}" is kept in STORED but is no longer there: remove its line from tools/check_layers.py')
+    for p in sorted(PLUGIN.rglob('*')):
+        if p.stem in RETIRED_FILES and p.suffix in ('.h', '.mm'):
+            out.append(f'{p.relative_to(ROOT).as_posix()}: a retired file: {RETIRED_FILES[p.stem]} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+    return out
+
+
 def main():
     found = violations()
     if '--list' in sys.argv:
@@ -393,6 +515,9 @@ def main():
     keys = settings_check()
     for k in keys:
         print(f'settings check: {k}')
+    words = vocabulary_check()
+    for w in words:
+        print(f'vocabulary check: {w}')
     allowed = set()
     if EXCEPTIONS.exists():
         for line in EXCEPTIONS.read_text(encoding='utf-8').splitlines():
@@ -404,11 +529,14 @@ def main():
         print(f'layer check: {v} goes up a layer or across content (section 10.3)')
     for v in gone:
         print(f'layer check: {v} is listed in tools/layer_exceptions.txt but no longer exists: remove the line')
-    if new or gone or wrong or keys:
+    if new or gone or wrong or keys or words:
         sys.exit(1)
     print(f'layer check: no new import against the layers ({len(allowed)} listed exceptions to remove)')
     print('write check: a document\'s text is written only by editor::applyEdits (Editor/Lint.mm), after its version check')
     print(f'settings check: {len(registry()[0])} declarations, each key read and written only through its declaration (adif_settings.h)')
+    print(f'vocabulary check: none of {len(RETIRED) + len(RETIRED_FORMS)} retired names, '
+          f'{len(RETIRED_IDENTIFIERS) + len(RETIRED_PREFIXES) + len(RETIRED_KEYS)} identifiers or keys, or {len(RETIRED_FILES)} files '
+          f'({len(STORED)} stored spellings kept); {len(PRIVATE)} names private to their file')
 
 
 if __name__ == '__main__':

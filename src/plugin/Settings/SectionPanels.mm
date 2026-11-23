@@ -52,24 +52,23 @@ namespace settingswindow {
 // type in) that dock, so they can be tabs in the Operating Console. Opened, the section's
 // controls move into the panel; closed, they go back to Settings.
 struct SectionPanel {
-    const char *id;  // its panel's (adif_layout.h); its Settings group, dock item and title are in the panel table (Panels.mm)
-    ADIFHostWindow *window;
-    ADIFSectionPanel *content;  // the window's content view's controller
-    ADIFPanelHost *host;        // its content's host, which shows, hides and asks
+    const char *id;  // its panel's (adif_layout.h); its Settings group and title are in the panel table (Panels.mm)
+    ADIFSectionPanel *content;  // its window's content view's controller
+    ADIFPanelHost *host;        // its content's host, which shows, hides and asks, and has its window
 };
 static SectionPanel gSectionPanels[] = {
-    {adif::layout::kSpotSources, nil, nil, nil},
-    {adif::layout::kStation, nil, nil, nil},
+    {adif::layout::kSpotSources, nil, nil},
+    {adif::layout::kStation, nil, nil},
 };
 
 static void openSectionPanel(SectionPanel &p) {
     ensureSettings();
     const panels::Spec &spec = *panels::find(p.id);
-    if (!p.window) {
-        ADIFHostWindow *w = windowing::makeHost(spec.id, windowing::HostKind::Window, NSMakeRect(0, 0, 400, 460),
-                                                NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                                    NSWindowStyleMaskMiniaturizable,
-                                                T(spec.title), [@"settings.panel." stringByAppendingString:@(spec.id)]);
+    if (!p.host) {
+        NSWindow<ADIFWindowHost> *w = windowing::makeHost(spec.id, windowing::HostKind::Window, NSMakeRect(0, 0, 400, 460),
+                                                          NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                              NSWindowStyleMaskMiniaturizable,
+                                                          T(spec.title), [@"settings.panel." stringByAppendingString:@(spec.id)]);
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
@@ -82,7 +81,6 @@ static void openSectionPanel(SectionPanel &p) {
         };
         ui::observe(NSWindowWillCloseNotification, w, nil, closed);
         ui::observe(ADIFPanelClosedInConsoleNotification, host, nil, closed);  // its frame's closing, which its window doesn't post
-        p.window = w;
         p.content = content;
         p.host = host;
     }

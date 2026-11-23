@@ -168,7 +168,7 @@ static std::string trimmedStd(NSString *s) {
     _tqslLocation = [[NSComboBox alloc] initWithFrame:NSZeroRect];
     [self refreshLocations];
     _tqslLocation.delegate = self;
-    _tqslLocation.identifier = @"profile.tqslLocation";
+    _tqslLocation.identifier = @"profile.tqsllocation";
     _tqslLocation.target = self;
     _tqslLocation.action = @selector(changed:);
     [parts addObject:field(colon(T(@"TQSL Location")), _tqslLocation)];
@@ -181,7 +181,7 @@ static std::string trimmedStd(NSString *s) {
     _certificateNote = [NSTextField wrappingLabelWithString:@""];
     _certificateNote.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     _certificateNote.textColor = theme::faint();
-    _certificateNote.identifier = @"profile.certificateNote";
+    _certificateNote.identifier = @"profile.certificatenote";
     [_certificateNote setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _passphrase = [NSButton buttonWithTitle:T(@"Enter Passphrase...") target:self action:@selector(passphraseTapped:)];
     _passphrase.identifier = @"profile.passphrase";

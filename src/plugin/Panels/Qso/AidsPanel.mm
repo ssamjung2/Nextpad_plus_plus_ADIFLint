@@ -42,9 +42,9 @@
 
 // ── Operating Aids as a panel of its own ──
 
-@interface ADIFAidsPage : NSView  // the panel's page: the aids from the top
+@interface ADIFAidsDocument : NSView  // the panel's page: the aids from the top
 @end
-@implementation ADIFAidsPage
+@implementation ADIFAidsDocument
 - (BOOL)isFlipped { return YES; }
 @end
 
@@ -54,19 +54,18 @@ static void aidPressed(NSString *action, NSInteger row);
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
 
 static struct {
-    ADIFHostPanel *window;
     ADIFAidsView *view;
-    ADIFAidsPage *page;
+    ADIFAidsDocument *document;
     NSTextField *empty;  // why there are none: no style chosen, or New QSO not open
     ADIFPanelHost *host;  // the panel's content (its scroll view) a view controller, shown through its host
 } gAidsPanel;
 
 static void makeAidsPanel() {
-    if (gAidsPanel.window) return;
-    ADIFHostPanel *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 280),
-                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, T(@"Operating Aids"),
-                                           @"aids.window");
-    w.floatingPanel = YES;  // links to press, nothing to type: a panel (HIG)
+    if (gAidsPanel.host) return;
+    // Links to press, nothing to type: a floating panel (HIG).
+    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 360, 280),
+                                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
+                                                      T(@"Operating Aids"), @"aids.window");
     w.hidesOnDeactivate = YES;
     w.contentMinSize = NSMakeSize(280, 140);
     gAidsPanel.view = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
@@ -86,7 +85,7 @@ static void makeAidsPanel() {
     scroll.hasVerticalScroller = YES;
     scroll.autohidesScrollers = YES;
     scroll.drawsBackground = NO;
-    ADIFAidsPage *doc = gAidsPanel.page = [[ADIFAidsPage alloc] initWithFrame:NSZeroRect];
+    ADIFAidsDocument *doc = gAidsPanel.document = [[ADIFAidsDocument alloc] initWithFrame:NSZeroRect];
     doc.translatesAutoresizingMaskIntoConstraints = NO;
     [doc addSubview:page];
     scroll.documentView = doc;
@@ -103,7 +102,6 @@ static void makeAidsPanel() {
     [w center];
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
-    gAidsPanel.window = w;
 }
 
 // The aids in their panel (made when it first opens; kept up to date while it is closed), in the
@@ -118,8 +116,8 @@ static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMen
     v.tint = style ? aidsTint(*style) : nil;
     if (style) v.displayColours = aidsDisplayColours(*style);
     [v setTitle:title rows:rows menu:menu hidden:hidden];
-    gAidsPanel.page.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
-    gAidsPanel.page.enclosingScrollView.menu = menu;
+    gAidsPanel.document.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
+    gAidsPanel.document.enclosingScrollView.menu = menu;
     gAidsPanel.empty.hidden = title != nil;
 }
 

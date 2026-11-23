@@ -145,7 +145,7 @@ struct ReliefShown {
 
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land {
     MAP_INTERVAL("drawRelief");
-    if (_style.terrain <= 0 || !land) return;
+    if (_look.terrain <= 0 || !land) return;
     // Zoomed in past the relief's own detail (some 23 pixels a degree), it fades out.
     double fade = std::clamp((48 - _zoom) / (48 - 16), 0.0, 1.0);
     if (fade <= 0) return;
@@ -157,7 +157,7 @@ struct ReliefShown {
     CGContextSaveGState(ctx);
     CGContextAddPath(ctx, land);
     CGContextEOClip(ctx);
-    double strength = (_style.terrain >= 2 ? 0.9 : 0.5) * fade;
+    double strength = (_look.terrain >= 2 ? 0.9 : 0.5) * fade;
     CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
     switch (_pr.kind()) {
         case adif::Projection::Equirectangular: drawShade(ctx, CGRectMake(-180, -90, 360, 180), r.shadow, r.light, strength); break;

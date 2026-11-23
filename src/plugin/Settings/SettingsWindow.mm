@@ -259,7 +259,7 @@ using namespace settingsinternal;
     // A quiet line between the page's heading and its settings: the system separator, as between a page's sections, so it
     // bounds the content without drawing the eye (it follows the appearance, Night Mode's too).
     NSBox *headingRule = settingsRule();
-    headingRule.identifier = @"settings.headingRule";
+    headingRule.identifier = @"settings.headingrule";
     [main addArrangedSubview:headingRule];
     [headingRule.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-36].active = YES;
 

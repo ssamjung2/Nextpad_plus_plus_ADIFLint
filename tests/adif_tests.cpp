@@ -5865,7 +5865,7 @@ static void testLayouts() {
           "the aids under New QSO; Contest, which has none, no aids");
     for (const Preset &p : presets()) CHECK(problems(p.arrangement).empty(), "layout %s is sound", p.id.c_str());
     const Preset *act = preset("activation"), *qsoLog = preset("qso-log");
-    CHECK(act && shown(act->arrangement) == (Ids{kNewQso, kQsoDetails, kContactMap, kLogTable, kSpots}) && act->arrangement.console.kind == Node::Kind::Row &&
+    CHECK(act && shown(act->arrangement) == (Ids{kNewQso, kQsoDetails, kStaticMap, kLogTable, kSpots}) && act->arrangement.console.kind == Node::Kind::Row &&
               std::fabs(act->arrangement.console.children[0].share - 0.34) < 1e-9,
           "Activation: New QSO a third on the left, then details and its map, the log, the spots");
     CHECK(qsoLog && shown(qsoLog->arrangement) == (Ids{kNewQso, kLogTable}) && qsoLog->arrangement.console.children.size() == 2,
@@ -5875,7 +5875,7 @@ static void testLayouts() {
     // Written and read back exactly; another version, or something else, reads as nothing.
     Arrangement a = showInWindow(act->arrangement, kMap, {10, 20, 800, 600});
     a = setPane(a, kMap, "sidebar", false);
-    a = showInConsole(a, kClocks, kContactMap);
+    a = showInConsole(a, kClocks, kStaticMap);
     std::string text = write(a), why;
     std::optional<Arrangement> back = read(text, &why);
     CHECK(back && *back == a, "an arrangement written and read back is the same (%s)", text.c_str());
@@ -5886,11 +5886,11 @@ static void testLayouts() {
     std::optional<Arrangement> stray = read("{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"gone\"]},{\"stack\":[\"newqso\"]}]},\"windows\":{\"newqso\":{}}}");
     CHECK(stray && shown(*stray) == (Ids{kNewQso}) && stray->console.kind == Node::Kind::Stack, "read tidied: an unknown panel and a repeated one dropped");
 
-    // Map Appearance's id (kMapStyle), reserved since it became Settings' Map Display page (decision 8): a panel no longer, so a
+    // Map Appearance's id (kMapAppearance), reserved since it became Settings' Map Display page (decision 8): a panel no longer, so a
     // layout of version 1 that names it reads without it, everything else as it was, and nothing of it is written back.
     {
         const std::vector<std::string> &known = knownPanels();
-        CHECK(known.size() == 11 && std::find(known.begin(), known.end(), kMapStyle) == known.end(), "the layouts' %zu panels: mapstyle none of them",
+        CHECK(known.size() == 11 && std::find(known.begin(), known.end(), kMapAppearance) == known.end(), "the layouts' %zu panels: mapstyle none of them",
               known.size());
         // A tab: its stack keeps the others, the one in front kept there, else the first.
         const std::string tabJson = R"({"v":1,"console":{"row":[{"stack":["newqso","mapstyle"],"front":1,"share":0.5},)"
@@ -5919,7 +5919,7 @@ static void testLayouts() {
             read(R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]},"windows":{"mapstyle":{"x":10,"y":20,"w":340,"h":640}},)"
                  R"("closed":{"mapstyle":{"tab":"newqso","at":1},"clocks":{"tab":"mapstyle","at":1},)"
                  R"("aids":{"next":["mapstyle"],"split":"row","before":false,"share":0.4}}})");
-        CHECK(placed && placed->windows.empty() && placed->closed.size() == 2 && !placed->closed.count(kMapStyle) && placed->closed.count(kClocks) &&
+        CHECK(placed && placed->windows.empty() && placed->closed.size() == 2 && !placed->closed.count(kMapAppearance) && placed->closed.count(kClocks) &&
                   placed->closed.count(kAids) && problems(*placed).empty(),
               "mapstyle's window and closed place read: dropped, the places beside it kept (%s)", placed ? write(*placed).c_str() : "unread");
         Arrangement clocksBack = placed ? reopenPanel(*placed, kClocks) : Arrangement();
@@ -5987,7 +5987,7 @@ static void testLayouts() {
         std::optional<Place> tab = placeOf(tabs, kClocks);
         CHECK(tab && tab->tab && tab->beside == kLogTable && showAt(hide(tabs, kClocks), kClocks, *tab) == tabs, "a tab: back beside the log, in front");
         std::optional<Place> details = placeOf(act->arrangement, kQsoDetails);
-        Arrangement gone = hide(hide(act->arrangement, kQsoDetails), kContactMap);
+        Arrangement gone = hide(hide(act->arrangement, kQsoDetails), kStaticMap);
         Arrangement again = details ? showAt(gone, kQsoDetails, *details) : gone;
         CHECK(details && shown(again).back() == kQsoDetails && problems(again).empty(),
               "its neighbour closed too: at the end of the top row (%s)", write(again).c_str());
@@ -6149,7 +6149,7 @@ static void testLayouts() {
                                R"("share":0.66}]},"windows":{"map":{"x":10,"y":20,"w":800,"h":600}},"panes":{"map":{"sidebar":false}},)"
                                R"("closed":{"spots":{"next":["logtable"],"split":"column","before":false,"share":0.44}}})";
         Arrangement built = closePanel(showInConsole(setPane(showInWindow(act->arrangement, kMap, {10, 20, 800, 600}), kMap, "sidebar", false), kClocks,
-                                                     kContactMap),
+                                                     kStaticMap),
                                        kSpots);
         std::optional<Arrangement> one = read(v1);
         CHECK(kVersion == 1 && versions().current == 1 && versions().migrations.empty() && write(built) == v1 && one && *one == built &&

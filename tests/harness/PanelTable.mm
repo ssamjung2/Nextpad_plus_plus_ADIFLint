@@ -4,8 +4,9 @@
 // and each panel shows from its Panels menu item and hides again. commands(): every command that shows, hides, moves or arranges a
 // panel, each followed by one check that every panel says the same in every place that shows it (the invariant: panelStates() reads
 // the Panels menu, its window or frame, its view controller and view, the buttons that stand for it, the console's headers, menus and
-// Console Layout Options; disagreements() compares them), but the known exceptions listed first. Last among the panels' checks in the
-// full run, so what they open and close changes nothing a later check sees; each part leaves every panel as it found it.
+// Console Layout Options; disagreements() compares them), but the known exceptions listed first; after them all, one check that each
+// command left every entry's window host and the console frame showing it saying the entry's id (noteIds()). Last among the panels'
+// checks in the full run, so what they open and close changes nothing a later check sees; each part leaves every panel as it found it.
 //
 // See: docs/WINDOWING_ARCHITECTURE.md, 10.7 and G16.
 
@@ -72,19 +73,22 @@ void choose(const std::string &id, double wait = 0.3) {
     pump(wait);
 }
 
-// The window of a panel's own (its dock item, Console.h), shown or not; nil until it is first made.
-NSWindow *ownWindow(int item) {
+// Whether a window is a window host whose panel's id (WindowHost.h) is `id`.
+bool hostOf(NSWindow *w, const std::string &id) {
+    return [w respondsToSelector:NSSelectorFromString(@"panelId")] && [[w valueForKey:@"panelId"] isEqual:@(id.c_str())];
+}
+
+// The window of a panel's own (its window host, by the panel's id), shown or not; nil until it is first made.
+NSWindow *ownWindow(const std::string &id) {
     for (NSWindow *w in NSApp.windows)
-        if (item > 0 && [w respondsToSelector:NSSelectorFromString(@"panelItem")] && [[w valueForKey:@"panelItem"] intValue] == item) return w;
+        if (hostOf(w, id)) return w;
     return nil;
 }
 
-// Whether a panel's own window (by its dock item) shows.
-bool windowShows(int item) {
+// Whether a panel's own window (by the panel's id) shows.
+bool windowShows(const std::string &id) {
     for (NSWindow *w in NSApp.windows)
-        if (item > 0 && [w respondsToSelector:NSSelectorFromString(@"panelItem")] && [[w valueForKey:@"panelItem"] intValue] == item &&
-            w.visible)
-            return true;
+        if (hostOf(w, id) && w.visible) return true;
     return false;
 }
 
@@ -106,7 +110,7 @@ NSMenu *optionsMenu() {
     return found;
 }
 
-// Console Layout Options' VISIBLE PANELS items, by panel: each one's dock item (its tag) and whether it is ticked.
+// Console Layout Options' VISIBLE PANELS items, by panel: each one's item, ticked while its panel is in the console.
 std::map<std::string, NSMenuItem *> visiblePanels() {
     std::map<std::string, NSMenuItem *> out;
     for (NSMenuItem *mi in optionsMenu().itemArray)
@@ -156,6 +160,7 @@ struct FrameSays {
     int number = 0;  // its place in the console, from 1
     std::vector<std::string> holds, header;
     std::string front, headerFront, menuClose, menuMove, closeTip;
+    std::string frontId;  // its record's panel in front, by id (the panel table's ids' check)
     bool tabbed = false;
     std::set<std::string> addable;
 };
@@ -164,10 +169,11 @@ FrameSays frameSays(NSView *frame) {
     f.view = frame;
     f.number = [[frame valueForKey:@"index"] intValue] + 1;
     Header h = headerOf(frame);
-    std::map<NSInteger, std::string> named;  // the panels by dock item, as the header's menu names them
-    for (NSMenuItem *mi in h.contents.itemArray) named[mi.tag] = mi.title.UTF8String;
-    for (NSNumber *item in [frame valueForKey:@"items"]) f.holds.push_back(named[item.integerValue]);
-    f.front = named[[[frame valueForKey:@"item"] integerValue]];
+    std::map<std::string, std::string> named;  // the panels by id ("" Empty), as the header's menu names them
+    for (NSMenuItem *mi in h.contents.itemArray) named[[mi.representedObject UTF8String] ?: ""] = mi.title.UTF8String;
+    for (NSString *panel in [frame valueForKey:@"panels"]) f.holds.push_back(named[panel.UTF8String]);
+    f.frontId = [[frame valueForKey:@"front"] UTF8String] ?: "";
+    f.front = named[f.frontId];
     f.tabbed = h.tabs && !h.tabs.hidden;
     if (f.tabbed) {
         for (NSInteger i = 0; i < h.tabs.segmentCount; ++i) f.header.push_back([h.tabs labelForSegment:i].UTF8String ?: "");
@@ -182,7 +188,7 @@ FrameSays frameSays(NSView *frame) {
         if ([mi.identifier isEqualToString:@"frame.actions.close"] && [t hasPrefix:@"Close "]) f.menuClose = [t substringFromIndex:6].UTF8String;
         if ([mi.identifier isEqualToString:@"frame.actions.split"] && [t hasPrefix:@"Move "] && [t hasSuffix:@" to Its Own Frame"])
             f.menuMove = [t substringWithRange:NSMakeRange(5, t.length - 5 - 17)].UTF8String;
-        if ([mi.identifier isEqualToString:@"frame.actions.addTab"])
+        if ([mi.identifier isEqualToString:@"frame.actions.addtab"])
             for (NSMenuItem *add in mi.submenu.itemArray) f.addable.insert(add.title.UTF8String);
     }
     f.closeTip = h.close.toolTip.UTF8String ?: "";
@@ -199,7 +205,6 @@ const std::map<std::string, std::pair<NSString *, NSString *>> kSections = {
 // What each place that shows a panel says of it.
 struct PanelSays {
     std::string id, name;
-    int item = 0;                 // its dock item (Console Layout Options' tag)
     bool menuHide = false;        // the Panels menu says Hide
     NSWindow *own = nil;          // its own window (nil until made)
     bool ownVisible = false;
@@ -213,6 +218,11 @@ struct PanelSays {
     int tick = -1;                // Console Layout Options' tick, while the console shows
     int link = -1;                // New QSO's View Contact Details (QSO Details' only): shown (1) or hidden (0)
     int section = -1, note = -1;  // a Settings section's: its controls in the panel (1); Settings' note that it is in a panel (1)
+    // For the ids' check: the window host its module made, found by its title (the entry's name), not by its id; the id it says; and
+    // the id the frame whose body shows its view says is in front.
+    NSWindow *titled = nil;
+    std::string titledId, titledFrameId;
+    bool titledInFrame = false;
     bool inConsole() const { return !frames.empty(); }
     bool shown() const { return ownVisible || inConsole(); }
 };
@@ -253,8 +263,7 @@ Said panelStates() {
         p.id = id;
         p.name = nameOf(mi).UTF8String;
         p.menuHide = [mi.title hasPrefix:@"Hide "];
-        p.item = ticks.count(p.name) ? (int)ticks[p.name].tag : 0;
-        p.own = ownWindow(p.item);
+        p.own = ownWindow(p.id);
         p.ownVisible = p.own.visible;
         for (const FrameSays &f : s.frames)
             if (std::find(f.holds.begin(), f.holds.end(), p.name) != f.holds.end()) {
@@ -280,6 +289,19 @@ Said panelStates() {
             if (settings) p.note = viewWithIdentifier(settings.contentView, [kSections.at(id).first stringByAppendingString:@".away"]) != nil;
         }
         if (id == "map") map = vc.viewLoaded ? vc.view : nil;
+        NSString *name = @(p.name.c_str());
+        for (NSWindow *w in NSApp.windows)  // titled as its entry, the Map's naming the log after it ("Interactive Map — test.adi")
+            if ([w respondsToSelector:NSSelectorFromString(@"panelId")] && [w valueForKey:@"panelId"] &&
+                ([w.title isEqualToString:name] || [w.title hasPrefix:[name stringByAppendingString:@" — "]]))
+                p.titled = w;
+        if (p.titled) {
+            p.titledId = [[p.titled valueForKey:@"panelId"] UTF8String] ?: "";
+            NSViewController *made = p.titled.contentViewController;  // in the console its window has none: the console's child of its title
+            for (NSViewController *c in children)
+                if (!made && [c.title isEqualToString:p.titled.title]) made = c;
+            for (const FrameSays &f : s.frames)
+                if (made.viewLoaded && [made.view isDescendantOf:f.view]) p.titledInFrame = true, p.titledFrameId = f.frontId;
+        }
         s.panels.push_back(p);
     }
     // The buttons that stand for a panel: the Map's toolbar (each named as its panel), and New QSO's link to QSO Details.
@@ -411,6 +433,33 @@ std::string shownList(const Said &s) {
 
 std::set<std::string> gCommandsRun;  // each command checked, for the known exceptions' own check
 
+// The panel table's ids as the commands leave them (the check after them all, in commands()): how many commands, after how many each
+// entry's window host and a frame showing it were seen, and what said another id (the first few, and how many in all).
+struct IdsSeen {
+    int commands = 0, otherwise = 0;
+    std::map<std::string, int> hosts, frames;
+    std::string said;
+} gIds;
+
+// After a command: each entry's window host (found by its title) and the console frame showing its view, by the id each says.
+void noteIds(const std::string &command, const Said &s) {
+    ++gIds.commands;
+    for (const PanelSays &p : s.panels) {
+        auto otherwise = [&](const char *place, const std::string &id) {
+            if (++gIds.otherwise <= 4)
+                gIds.said += "; " + p.name + " (" + p.id + "): " + place + " says " + (id.empty() ? "none" : id) + ", after " + command;
+        };
+        if (p.titled) {
+            ++gIds.hosts[p.id];
+            if (p.titledId != p.id) otherwise("its window host", p.titledId);
+        }
+        if (p.titledInFrame) {
+            ++gIds.frames[p.id];
+            if (p.titledFrameId != p.id) otherwise("the console frame showing it", p.titledFrameId);
+        }
+    }
+}
+
 // What a command queued on the main queue has run, and what that queued in turn (a style arranges the console from the queue, which
 // posts a notification from the queue, which the Map's buttons follow from the queue): a marker queued now has run, three times.
 void settle() {
@@ -444,6 +493,7 @@ void agreeAfter(const std::string &command) {
         found = disagreements(said);
         return keys() == expected;
     }, 3);
+    noteIds(command, said);
     std::string detail;
     for (const Disagreement &d : found)
         detail += std::string("; ") + (expected.count({d.panel, d.places}) ? "known: " : "") + d.panel + ": " + d.places + " (" + d.said + ")";
@@ -565,8 +615,8 @@ int mapState(NSString *identOrName) {
 // (No Style, Reset, Save, Arrange Panels; Restore Previous Layout through Info's popover), when enabled; whether it was there.
 bool style(NSString *idOrTitle) {
     NSView *map = mapRoot();
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(map, @"map.operatingStyle");
-    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(map, @"map.operatingStyle.menu");
+    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(map, @"map.operatingstyle");
+    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(map, @"map.operatingstyle.menu");
     NSUInteger seg = [@[ @"social", @"chasing", @"contest", @"portable" ] indexOfObject:idOrTitle];
     if (bar && seg != NSNotFound) {
         [bar setSelected:YES forSegment:(NSInteger)seg];
@@ -585,11 +635,11 @@ bool style(NSString *idOrTitle) {
         [menu.menu performActionForItemAtIndex:info];
         NSButton *restore = nil;
         for (NSWindow *w in NSApp.windows)
-            if (w.visible && !restore) restore = (NSButton *)viewWithIdentifier(w.contentView, @"map.operatingStyle.restore");
+            if (w.visible && !restore) restore = (NSButton *)viewWithIdentifier(w.contentView, @"map.operatingstyle.restore");
         bool ok = restore.enabled;
         if (ok) [restore performClick:nil];
         for (NSWindow *w in [NSApp.windows copy])
-            if (viewWithIdentifier(w.contentView, @"map.operatingStyle.info")) [w orderOut:nil];
+            if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
         return ok;
     }
     NSInteger i = item(idOrTitle);
@@ -599,17 +649,17 @@ bool style(NSString *idOrTitle) {
 
 // The style chosen now (its id, "" none), and whether Arrange Panels is on.
 std::string styleNow() {
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapRoot(), @"map.operatingStyle");
+    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapRoot(), @"map.operatingstyle");
     NSArray<NSString *> *ids = @[ @"social", @"chasing", @"contest", @"portable" ];
     for (NSInteger k = 0; k < bar.segmentCount && k < (NSInteger)ids.count; ++k)
         if ([bar isSelectedForSegment:k]) return ids[(NSUInteger)k].UTF8String;
     return "";
 }
 bool arrangeOn() {
-    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(mapRoot(), @"map.operatingStyle.menu");
+    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(mapRoot(), @"map.operatingstyle.menu");
     [menu.menu.delegate menuNeedsUpdate:menu.menu];
     for (NSMenuItem *mi in menu.menu.itemArray)
-        if ([mi.identifier isEqualToString:@"map.operatingStyle.arrange"]) return mi.state == NSControlStateValueOn;
+        if ([mi.identifier isEqualToString:@"map.operatingstyle.arrange"]) return mi.state == NSControlStateValueOn;
     return false;
 }
 
@@ -636,8 +686,7 @@ void panels() {
           "the panel table: one entry for each of the layouts' %zu panel ids, each with its Panels menu item (%zu items;%s)", known.size(),
           list.size(), bad.c_str());
 
-    // The console's frame menu lists each panel in the Panels menu's order, then Empty; its dock item names that panel again.
-    std::map<std::string, int> itemOfPanel;
+    // The console's frame menu lists each panel in the Panels menu's order, then Empty; each item stands for that panel's id again.
     run("Start Logging");
     pump(0.5);
     NSWindow *console = windowTitled(@"Operating Console");
@@ -648,22 +697,24 @@ void panels() {
     };
     if (console.visible) seekChoice(console.contentView);
     bad.clear();
-    std::set<NSInteger> tags;
+    std::set<std::string> ids;
     for (size_t i = 0; contents && i < list.size(); ++i) {
         NSMenuItem *ci = (NSInteger)i < contents.numberOfItems ? [contents itemAtIndex:(NSInteger)i] : nil;
-        if (![ci.title isEqualToString:nameOf(list[i].second)] || ci.tag <= 0 || ci.tag > (NSInteger)list.size() || !tags.insert(ci.tag).second)
-            bad += " " + list[i].first + ": " + (ci ? std::string(ci.title.UTF8String) + " " + std::to_string(ci.tag) : std::string("none")) + ";";
-        else
-            itemOfPanel[list[i].first] = (int)ci.tag;
+        NSString *stands = ci.representedObject;
+        if (![ci.title isEqualToString:nameOf(list[i].second)] || ![stands isEqual:@(list[i].first.c_str())] ||
+            !ids.insert(list[i].first).second)
+            bad += " " + list[i].first + ": " +
+                   (ci ? std::string(ci.title.UTF8String) + " " + (stands.UTF8String ?: "none") : std::string("none")) + ";";
     }
     NSMenuItem *none = contents.numberOfItems ? [contents itemAtIndex:contents.numberOfItems - 1] : nil;
-    CHECK(contents && bad.empty() && contents.numberOfItems == (NSInteger)list.size() + 1 && [none.title isEqualToString:@"Empty"] && none.tag == 0,
-          "the console's frame menu: each panel in the Panels menu's order, each by its own dock item, then Empty (%ld items;%s)",
+    CHECK(contents && bad.empty() && contents.numberOfItems == (NSInteger)list.size() + 1 && [none.title isEqualToString:@"Empty"] &&
+              !none.representedObject,
+          "the console's frame menu: each panel in the Panels menu's order, each by its own panel id, then Empty (%ld items;%s)",
           (long)contents.numberOfItems, bad.c_str());
     [console performClose:nil];
     pump(0.3);
 
-    // Each panel from its Panels menu item: shown (its menu item says Hide, a window of its dock item shows), then hidden
+    // Each panel from its Panels menu item: shown (its menu item says Hide, a window of its panel's id shows), then hidden
     // again; each panel left as it was found.
     const std::map<std::string, bool> found = states();
     bad.clear();
@@ -672,10 +723,10 @@ void panels() {
         const std::map<std::string, bool> before = states();
         bool was = before.at(id);
         choose(id);
-        bool firstShows = windowShows(itemOfPanel[id]);
+        bool firstShows = windowShows(id);
         NSString *first = states().at(id) ? [@"Hide " stringByAppendingString:name] : [@"Show " stringByAppendingString:name];
         choose(id);
-        bool secondShows = windowShows(itemOfPanel[id]);
+        bool secondShows = windowShows(id);
         NSString *second = states().at(id) ? [@"Hide " stringByAppendingString:name] : [@"Show " stringByAppendingString:name];
         NSString *onTitle = was ? second : first, *offTitle = was ? first : second;
         bool on = was ? secondShows : firstShows, off = was ? firstShows : secondShows;
@@ -709,7 +760,6 @@ void commands() {
     for (const auto &[id, mi] : list) names[id] = nameOf(mi).UTF8String;
     auto name = [&](const std::string &id) { return @(names[id].c_str()); };
     auto shows = [&](const std::string &id) { return states().at(id); };
-    auto item = [&](const std::string &id) { return visiblePanels().count(names[id]) ? (int)visiblePanels()[names[id]].tag : 0; };
     auto viewOf = [&](const std::string &id) -> NSView * {
         NSViewController *vc = controllers()[id];
         return vc.viewLoaded ? vc.view : nil;
@@ -739,7 +789,7 @@ void commands() {
     for (const auto &[id, mi] : list) {
         menuHide(id);
         menuShow(id);
-        [[ownWindow(item(id)) standardWindowButton:NSWindowCloseButton] performClick:nil];
+        [[ownWindow(id) standardWindowButton:NSWindowCloseButton] performClick:nil];
         agreeAfter(names[id] + "'s window closed by its close button");
         menuShow(id);
         if (NSButton *close = viewOf(id) ? findButton(viewOf(id), @"Close") : nil) {
@@ -821,9 +871,9 @@ void commands() {
     for (const auto &[id, section] : kSections) {
         menuHide(id);
         openSettingsGroup(settingsWindow(), section.first);
-        [(NSButton *)viewWithIdentifier(settingsWindow().contentView, [section.first stringByAppendingString:@".openPanel"]) performClick:nil];
+        [(NSButton *)viewWithIdentifier(settingsWindow().contentView, [section.first stringByAppendingString:@".openpanel"]) performClick:nil];
         agreeAfter("Settings' button showing " + names[id] + " as a panel");
-        [(NSButton *)viewWithIdentifier(settingsWindow().contentView, [section.first stringByAppendingString:@".showPanel"]) performClick:nil];
+        [(NSButton *)viewWithIdentifier(settingsWindow().contentView, [section.first stringByAppendingString:@".showpanel"]) performClick:nil];
         agreeAfter("Settings' Show It, " + names[id] + " a panel");
         menuHide(id);
     }
@@ -871,21 +921,21 @@ void commands() {
     // A frame's other commands: Add Tab (a panel not shown, and one from another frame), a tab chosen, Move to Its Own Frame, Split
     // Right and Split Down, Side by Side and One Above the Other, Move Frame to each edge; its menu of what it shows (a panel not shown,
     // one in another frame, Empty); a frame dragged onto another (its middle, its header, near its edge); Escape in a tool's frame.
-    act(frameWith("QSO"), @"frame.actions.addTab", @"Clocks");
+    act(frameWith("QSO"), @"frame.actions.addtab", @"Clocks");
     agreeAfter("the ⋯ menu's Add Tab, Clocks not shown");
-    act(frameWith("Clocks"), @"frame.actions.addTab", @"Log Table");
+    act(frameWith("Clocks"), @"frame.actions.addtab", @"Log Table");
     agreeAfter("the ⋯ menu's Add Tab, the Log Table from its frame");
     chooseTab(frameWith("QSO"), @"QSO");
     agreeAfter("a frame's tab, QSO");
     act(frameWith("QSO"), @"frame.actions.split");
     agreeAfter("the ⋯ menu's Move QSO to Its Own Frame");
-    act(frameWith("Interactive Map"), @"frame.actions.splitRight", @"QSO Details");
+    act(frameWith("Interactive Map"), @"frame.actions.splitright", @"QSO Details");
     agreeAfter("the ⋯ menu's Split Right, QSO Details not shown");
-    act(frameWith("Interactive Map"), @"frame.actions.splitDown", @"Clocks");
+    act(frameWith("Interactive Map"), @"frame.actions.splitdown", @"Clocks");
     agreeAfter("the ⋯ menu's Split Down, Clocks from another frame");
-    act(frameWith("Clocks"), @"frame.actions.sideBySide");
+    act(frameWith("Clocks"), @"frame.actions.sidebyside");
     agreeAfter("the ⋯ menu's Side by Side");
-    act(frameWith("Clocks"), @"frame.actions.oneAbove");
+    act(frameWith("Clocks"), @"frame.actions.oneabove");
     agreeAfter("the ⋯ menu's One Above the Other");
     for (NSString *edge in @[ @"To the Left Edge", @"To the Right Edge", @"To the Top Edge", @"To the Bottom Edge" ]) {
         act(frameWith("Clocks"), @"frame.actions.move", edge);
@@ -953,7 +1003,7 @@ void commands() {
     agreeAfter("Start Logging, the console open");
     reset();
     menuShow("clocks");
-    [[ownWindow(item("clocks")) standardWindowButton:NSWindowCloseButton] performClick:nil];
+    [[ownWindow("clocks") standardWindowButton:NSWindowCloseButton] performClick:nil];
     agreeAfter("Clocks's window closed by its close button, the console open");
     menuShow("clocks");
     option(name("clocks"));
@@ -1034,6 +1084,18 @@ void commands() {
     for (const KnownException &k : kKnown)
         if (!gCommandsRun.count(k.command)) unrun += std::string("; ") + k.command;
     CHECK(unrun.empty(), "the known exceptions: each one's command among those run (%zu listed%s)", kKnown.size(), unrun.c_str());
+
+    // The panel table's ids, which the console, the window host and the harness name each panel by: after every command above, each
+    // entry's window host (its module's, found by its title) and the console frame showing it said the entry's id, and each entry was
+    // seen in both.
+    std::string unseen;
+    for (const auto &[id, mi] : list)
+        if (!gIds.hosts[id] || !gIds.frames[id])
+            unseen += "; " + id + (gIds.hosts[id] ? "" : " never in a window host") + (gIds.frames[id] ? "" : " never in a frame");
+    CHECK(gIds.commands > 0 && !gIds.otherwise && unseen.empty(),
+          "the panel table's ids: after each of %d commands, every entry's window host and the console frame showing it say the entry's "
+          "id (%zu entries; %d said another%s%s)",
+          gIds.commands, list.size(), gIds.otherwise, gIds.said.c_str(), unseen.c_str());
 }
 
 }  // namespace paneltable

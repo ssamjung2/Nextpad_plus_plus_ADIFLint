@@ -190,7 +190,7 @@ static void openOrganizeFromTable() {
 
 namespace logtable {
 
-NSWindow *window() { return table.w ? table.window : nil; }
+NSWindow *window() { return table.host.window; }
 
 void showRecord(size_t start) {
     if (!tableVisible()) return;
@@ -213,7 +213,6 @@ void open() {
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(980, 560) headline:NO];
         table.host = windowing::hostContent(window, w);
         w.onClosePressed = ^{ [table.host hide]; };  // in the console, its frame closes
-        table.window = window;
         table.w = w;
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
@@ -291,8 +290,8 @@ void open() {
         table.menu = [[NSMenu alloc] initWithTitle:@"Columns"];
         table.menu.autoenablesItems = NO;  // the Remove item is enabled for a column's heading only
         [w.table setHeaderMenu:table.menu];
-        [w addButton:@"New File..." trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newFile";
-        [w addButton:@"Open File..." trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openFile";
+        [w addButton:@"New File..." trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newfile";
+        [w addButton:@"Open File..." trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openfile";
         [w addButton:@"Bulk Edit Selected..." trailing:NO action:^{ adifhost::openBulkEdit(false, true); }];
         [w addButton:@"Organize Log..." trailing:NO action:^{ openOrganizeFromTable(); }];
         [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }];

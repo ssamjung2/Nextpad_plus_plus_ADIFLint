@@ -11,7 +11,6 @@
 #import "Panels/Map/Map.h"
 #import "Panels/Qso/NewQso.h"
 #import "Foundation/PluginHost.h"
-#import "Windowing/Console.h"
 #include "adif_layout.h"
 
 #include <iterator>
@@ -44,41 +43,40 @@ const std::vector<Spec> &all() {
     static const Spec table[] = {
         {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), @"map.newqso",
          true,
-         kDockNewQso, {420, 300}, NSZeroSize, adifhost::newQsoShown, adifhost::openNewQso, closeNewQso, nil},
+         {420, 300}, NSZeroSize, adifhost::newQsoShown, adifhost::openNewQso, closeNewQso, nil},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
          N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true,
-         kDockLog, {380, 240}, NSZeroSize, logtable::shown, logtable::open, closeLogTable, nil},
+         {380, 240}, NSZeroSize, logtable::shown, logtable::open, closeLogTable, nil},
         // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
-         kDockMap, {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil},
+         {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
          N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
-         kDockSpots, {400, 220}, NSZeroSize, activationsspots::shown, activationsspots::open, closeSpots, nil},
-        {adif::layout::kContactMap, N(@"Static Map"), @"mappin.and.ellipse",
+         {400, 220}, NSZeroSize, activationsspots::shown, activationsspots::open, closeSpots, nil},
+        {adif::layout::kStaticMap, N(@"Static Map"), @"mappin.and.ellipse",
          N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true,
-         kDockStaticMap, {240, 200}, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil},
+         {240, 200}, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil},
         {adif::layout::kQsoDetails, N(@"QSO Details"), @"person.text.rectangle",
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
          @"map.qsodetails", true,
-         kDockQsoDetails, {320, 200}, NSZeroSize, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil},
+         {320, 200}, NSZeroSize, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil},
         {adif::layout::kAids, N(@"Operating Aids"), @"text.bubble",
          N(@"Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)"),
          @"map.aids", true,
-         kDockAids, {300, 160}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil},
+         {300, 160}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false,
-         kDockActivity, {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
+         {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
          syncactivity::shown, syncactivity::cmdMonitor, syncactivity::closePanel, nil},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
          N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true,
-         kDockClocks, {220, 100}, NSZeroSize, clocks::shown, clocks::open, clocks::close, nil},
+         {220, 100}, NSZeroSize, clocks::shown, clocks::open, clocks::close, nil},
         {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, nil, false,  // Settings' sections
-         kDockSpotSources, {340, 300}, NSZeroSize, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
+         {340, 300}, NSZeroSize, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
          @"settings.spots"},
         {adif::layout::kStation, N(@"Your Station"), @"house", nil, nil, false,
-         kDockStation, {320, 220}, NSZeroSize, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station"},
+         {320, 220}, NSZeroSize, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station"},
     };
-    static_assert(std::size(table) == size_t(kDockCount - 1), "an entry for each dock item (Console.h)");
     static const std::vector<Spec> specs(std::begin(table), std::end(table));
     return specs;
 }

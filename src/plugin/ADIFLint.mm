@@ -11,7 +11,7 @@
 // its Operating Aids in Panels/Qso/, the editor glue in Editor/, the Settings
 // window in Settings/ and Enrich Log in Tools/), and the host helpers and
 // PluginHost.h are in Foundation/PluginHost.mm. RecordPanel.mm,
-// QsoPanel.mm, EnrichPanel.mm and Settings/Pages/ are the AppKit views,
+// QsoPanel.mm, EnrichLogWindow.mm and Settings/Pages/ are the AppKit views,
 // Lookup.mm does the network and Keychain work, and LogTools.mm runs the log
 // tools through PluginHost.h.
 //

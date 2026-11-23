@@ -194,7 +194,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         }
         if (a->protocol == Protocol::N1mmUdp || a->protocol == Protocol::MacLoggerUdp) {
             NSButton *radio = [ADIFWrappingCheckbox boxWithTitle:@"New QSO follows its radio" target:nil action:nil];
-            radio.identifier = [prefix stringByAppendingString:@".followRadio"];
+            radio.identifier = [prefix stringByAppendingString:@".followradio"];
             radio.state = i.radio ? NSControlStateValueOn : NSControlStateValueOff;
             radio.toolTip = T(@"Its radio reports set New QSO's frequency and mode (Hamlib rigctld comes first when it is on)");
             fields[@"radio"] = radio;

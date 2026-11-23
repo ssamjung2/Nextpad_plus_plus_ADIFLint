@@ -306,7 +306,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/CompareMerge.mm
         src/plugin/Tools/Contest.mm
         src/plugin/Tools/EnrichLog.mm
-        src/plugin/Tools/EnrichPanel.mm
+        src/plugin/Tools/EnrichLogWindow.mm
         src/plugin/Tools/ExportCabrillo.mm
         src/plugin/Tools/ExportCsv.mm
         src/plugin/Tools/Families.mm

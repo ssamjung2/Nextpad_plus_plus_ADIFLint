@@ -11,7 +11,6 @@
 #include "adif_layout.h"
 
 namespace {
-ADIFHostPanel *gQsoDetailsWindow;
 ADIFQsoDetailsView *gQsoDetailsView;  // its content, kept: in the console, its window has none
 ADIFPanelHost *gQsoDetailsHost;       // its content a view controller, shown through its host
 }  // namespace
@@ -26,10 +25,10 @@ void retitle() {
 namespace qsodetails {
 
 void open() {
-    ADIFHostPanel *window = gQsoDetailsWindow;
-    if (!window) {
-        window = windowing::makeHost(adif::layout::kQsoDetails, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
-                                     NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
+    if (!gQsoDetailsHost) {
+        NSWindow<ADIFWindowHost> *window =
+            windowing::makeHost(adif::layout::kQsoDetails, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
+                                NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
         window.contentMinSize = NSMakeSize(240, 160);
         window.title = T(@"QSO Details");
         gQsoDetailsView = [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
@@ -37,7 +36,6 @@ void open() {
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) { retitle(); });
-        gQsoDetailsWindow = window;
     }
     [gQsoDetailsView show:currentqso::details()];
     [gQsoDetailsHost show];

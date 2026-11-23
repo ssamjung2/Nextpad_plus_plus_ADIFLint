@@ -93,7 +93,7 @@ void cmdMap() {
         mw.host = windowing::hostContent(mw.window, root);
         // The layers: a row each, in sections (areas, programs, places), with its Show, Overlay and
         // Labels boxes under their titles.
-        ADIFMapStyle saved = savedStyle();
+        ADIFMapLook saved = savedLook();
         auto box = [](bool on, NSString *kind, const LayerUi &l, NSString *tip, NSString *spoken) {
             NSButton *b = ADIFCheckbox(@"", on);
             b.identifier = [NSString stringWithFormat:@"map.%@.%@", kind, l.ident];
@@ -258,7 +258,7 @@ void cmdMap() {
             c.prefix = p == mw.dxccBar ? T(@"DXCC:") : T(@"Spots:");
             [c selectItemAtIndex:0];
         }
-        mw.dxccBar.identifier = @"map.filter.dxccNeed";
+        mw.dxccBar.identifier = @"map.filter.dxccneed";
         mw.dxccBar.toolTip = T(@"The spots by what they mean for your DXCC (the Quick Views have them too)");
         ADIFOnAction(mw.dxccBar, ^{
             static const int kLens[] = {0, 1, 2, 3, 4, 8};
@@ -301,10 +301,10 @@ void cmdMap() {
         mw.projection.toolTip = T(@"Equirectangular: the grid as rectangles. Mercator: familiar shapes. Equal Earth: true sizes. Globe: the Earth "
                                 @"as seen from space, centred on your grid; drag (or the arrow keys) to turn it any way, zoom in for detail, "
                                 @"World to come home. Bearings from the centre are true (beam headings)");
-        NSButton *styleButton = smallButton(@"Map Display...", @"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
+        NSButton *displayButton = smallButton(@"Map Display...", @"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
                                                              @"distance rings, day and night, the grey line",
                                             ^{ openSettings(-7); });  // Settings at its Map Display page
-        styleButton.identifier = @"map.display.open";
+        displayButton.identifier = @"map.display.open";
         mw.mapPreset = pullDown(@"Map Presets", @"Quickly switch to a world, globe or regional view. World and regional presets use Equal Earth; Home returns to your saved view. Map colours and filters are unchanged.");
         mw.mapPreset.identifier = @"map.preset";
         mw.mapPreset.accessibilityLabel = T(@"Map Presets");
@@ -358,12 +358,12 @@ void cmdMap() {
         for (NSButton *b in @[ mw.lines, mw.mine ]) ADIFOnAction(b, ^{
             settings::mapPaths.set(mw.lines.state == NSControlStateValueOn);
             settings::mapMine.set(mw.mine.state == NSControlStateValueOn);
-            applyStyle();
-            fillStyle();
+            applyLook();
+            fillLook();
         });
         ADIFOnAction(mw.colorBy, ^{
             settings::mapColorBy.set(mw.colorBy.indexOfSelectedItem);
-            applyStyle();
+            applyLook();
         });
         ADIFOnAction(mw.projection, ^{
             settings::mapProjection.set(mw.projection.indexOfSelectedItem);
@@ -415,7 +415,7 @@ void cmdMap() {
         mw.spotsOnlyCall = [NSTextField textFieldWithString:ADIFString(settings::mapSpotsOnlyCall.get())];
         mw.spotsOnlyCall.placeholderString = settings::stationCall.get().empty() ? T(@"callsign") : ADIFString(settings::stationCall.get());
         mw.spotsOnlyCall.toolTip = T(@"The station whose listeners to show; empty: your callsign (Your Station)");
-        mw.spotsOnlyCall.identifier = @"map.spots.onlyCall";
+        mw.spotsOnlyCall.identifier = @"map.spots.onlycall";
         ((NSTextFieldCell *)mw.spotsOnlyCall.cell).sendsActionOnEndEditing = YES;
         [mw.spotsOnlyCall.widthAnchor constraintEqualToConstant:110].active = YES;
         ADIFOnAction(mw.spotsOnly, ^{
@@ -580,7 +580,7 @@ void cmdMap() {
             showHover(d.empty() ? idleStatus() : d);
         };
         mw.view.onSelect = ^(const ADIFMapHit &h) { selected(h); };
-        ((ADIFHostWindow *)mw.window).keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
+        mw.window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
         mw.view.onStep = ^(int by) { stepList(by); };
         mw.view.onReturn = ^{  // a spot: New QSO; one QSO: its record
             ADIFMapHit h = mw.view.selectedHit;
@@ -600,7 +600,7 @@ void cmdMap() {
                 std::set<std::string> h = hiddenPrograms();
                 if (!h.erase(id.substr(8))) h.insert(id.substr(8));
                 saveHidden(h);
-                applyStyle();
+                applyLook();
                 fillPrograms();
                 return;
             }
@@ -611,13 +611,13 @@ void cmdMap() {
             std::string v;
             for (const std::string &o : off) v += (v.empty() ? "" : ",") + o;
             settings::mapLegendHidden.set(v);
-            applyStyle();
+            applyLook();
             refreshSpots();
         };
         mw.view.onLegendPlaced = ^(int position) {
             settings::mapLegend.set(position);
-            applyStyle();
-            fillStyle();
+            applyLook();
+            fillLook();
         };
         mw.view.onViewChanged = ^{
             updateZoomLabel();
@@ -804,7 +804,7 @@ void cmdMap() {
             [listFooter.bottomAnchor constraintEqualToAnchor:mw.listPanel.bottomAnchor constant:-6],
         ]];
 
-        // ── The window: a header (History or Live, the log, Style Options and Export, the panes'
+        // ── The window: a header (History or Live, the log, Map Display and Export, the panes'
         // buttons); the sidebar (Quick Views, Spots, Layers, Map, Filters); the map over its list;
         // the panel of what was chosen; a footer for what is under the pointer ──
         auto line = [](NSArray<NSView *> *views) {
@@ -867,7 +867,7 @@ void cmdMap() {
             for (int i = 0; i < styles::kStyleCount; ++i)
                 [mw.operatingStyleBar setImage:[NSImage imageWithSystemSymbolName:kStyleSymbols[i] accessibilityDescription:nil] forSegment:i];
         }
-        mw.operatingStyleBar.identifier = @"map.operatingStyle";
+        mw.operatingStyleBar.identifier = @"map.operatingstyle";
         mw.operatingStyleBar.accessibilityLabel = T(@"Operating style");
         ADIFOnAction(mw.operatingStyleBar, ^{
             // The segment whose state now differs from the style chosen is the one clicked: on, that style; off, none.
@@ -882,7 +882,7 @@ void cmdMap() {
         });
         mw.operatingStyleMenu = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
         mw.operatingStyleMenu.bordered = NO;
-        mw.operatingStyleMenu.identifier = @"map.operatingStyle.menu";
+        mw.operatingStyleMenu.identifier = @"map.operatingstyle.menu";
         mw.operatingStyleMenu.accessibilityLabel = T(@"Operating style options");
         mw.operatingStyleMenu.toolTip = T(@"No Style; Reset, Save and Info for the style chosen");
         mw.operatingStyleMenu.menu.delegate = mw.listRows;
@@ -911,7 +911,7 @@ void cmdMap() {
             ADIFOnAction(b, ^{ showPane(pane, mw.paneToggle[pane].state == NSControlStateValueOn); });
             mw.paneToggle[i] = b;
         }
-        toolbarIcon(styleButton, @"paintpalette");
+        toolbarIcon(displayButton, @"paintpalette");
         toolbarIcon(save, @"square.and.arrow.up");
         NSStackView *header = [[NSStackView alloc] initWithFrame:NSZeroRect];
         header.spacing = 12;
@@ -995,7 +995,7 @@ void cmdMap() {
         ADIFOnAction(mw.solarTile, ^{ showSolarPopover(); });
         [mw.solarTile setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
         fillSolarTile();
-        for (NSView *v in @[ mw.solarTile, mw.synced, mw.findField, mw.bell, styleButton, save, settings, help ])
+        for (NSView *v in @[ mw.solarTile, mw.synced, mw.findField, mw.bell, displayButton, save, settings, help ])
             [header addView:v inGravity:NSStackViewGravityTrailing];
         [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary forView:mw.synced];  // the first to go when narrow
         [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 forView:mw.solarTile];
@@ -1003,7 +1003,7 @@ void cmdMap() {
         fillSynced();
         [header setCustomSpacing:14 afterView:mw.findField];
         [header setCustomSpacing:20 afterView:mw.bell];
-        [header setCustomSpacing:6 afterView:styleButton];
+        [header setCustomSpacing:6 afterView:displayButton];
         [header setCustomSpacing:20 afterView:save];
         [header setCustomSpacing:6 afterView:settings];
 
@@ -1199,21 +1199,21 @@ void cmdMap() {
         mw.paletteBar.enabled = !ADIFNightMode();  // Night Mode sets it
         ADIFOnAction(mw.paletteBar, ^{
             settings::mapPalette.set(mw.paletteBar.selectedSegment);
-            applyStyle();
-            fillStyle();
+            applyLook();
+            fillLook();
         });
         NSStackView *paletteRow = rows(@[ ADIFLabel(@"Map palette"), mw.paletteBar ], 4);
         NSStackView *mapRows = rows(@[ mw.mapPreset, paletteRow, mw.colorBy, mw.projection, mw.region ], 6);
         fullWidth(mapRows, @[ mw.mapPreset, paletteRow, mw.colorBy, mw.projection, mw.region ]);
-        // The sun: the grey line and day and night (Style Options says how, and when).
+        // The sun: the grey line and day and night (Map Display says how, and when).
         auto sunBox = [](NSString *title, const settings::Flag *setting, NSString *tip) {
             NSButton *b = ADIFCheckbox(title, setting->get());
             b.toolTip = T(tip);
             __weak NSButton *weak = b;
             ADIFOnAction(b, ^{
                 setting->set(weak.state == NSControlStateValueOn);
-                applyStyle();
-                fillStyle();
+                applyLook();
+                fillLook();
             });
             return b;
         };
@@ -1228,7 +1228,7 @@ void cmdMap() {
             __weak NSButton *weak = b;
             ADIFOnAction(b, ^{
                 setting->set(weak.state == NSControlStateValueOn);
-                applyStyle();
+                applyLook();
             });
             return b;
         };
@@ -1262,7 +1262,7 @@ void cmdMap() {
             settings::mapTerrainStrength.set(mw.terrainStrength.indexOfSelectedItem);
             settings::mapTerrain.set(on ? mw.terrainStrength.indexOfSelectedItem + 1 : 0);
             mw.terrainStrength.enabled = on;
-            applyStyle();
+            applyLook();
         };
         ADIFOnAction(mw.terrainBox, terrainChanged);
         ADIFOnAction(mw.terrainStrength, terrainChanged);
@@ -1672,14 +1672,14 @@ void cmdMap() {
         // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
         void (^outlines)(NSNotification *) = ^(NSNotification *) {
             mw.view.needsDisplay = YES;
-            fillStyle();  // outline only needs outlines
+            fillLook();  // outline only needs outlines
             queueViewList();
         };
         ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, outlines);
         settings::observe({&settings::parkOutlinesOn.spec}, nil, outlines);
         settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) {
-            applyStyle();
-            fillStyle();
+            applyLook();
+            fillLook();
             fillPrograms();
         });
         // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once, as its control did
@@ -1689,9 +1689,9 @@ void cmdMap() {
             if (!note.object || note.object == mw.view || !settings::changedOf(note, settings::Owner::mapDisplay)) return;
             bool reset = [note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kResets, popup = false;
             for (const settings::Spec *s : settings::changes(note)) popup |= s->type == settings::Type::number;
-            applyStyle();
+            applyLook();
             if (reset) fillPrograms();
-            fillStyle();
+            fillLook();
             if (popup && !reset) fillPrograms();  // program swatches follow the palette
         });
         mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
@@ -1713,7 +1713,7 @@ void cmdMap() {
     }
     if (!mw.sunTimer)
         mw.sunTimer = ui::every(60, nil, ^(NSTimer *) {
-            ADIFMapStyle st = mw.view.style;
+            ADIFMapLook st = mw.view.look;
             if (mapShown() && (st.dayNight || st.greyLine) && st.sunTime == 0)
                 mw.view.needsDisplay = YES;
             // Spots age: their filter, fading and labels follow.

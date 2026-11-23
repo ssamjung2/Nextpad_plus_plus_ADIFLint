@@ -19,6 +19,7 @@
 #include <cctype>
 #include <cmath>
 #include <map>
+#include <set>
 #include <tuple>
 #include <vector>
 
@@ -30,24 +31,16 @@ std::string gStatus;
 
 namespace layout = adif::layout;
 
-// ── The panels: the console's dock items by the ids its layouts use (adif_layout.h), from the panel table (Panels.h) ──
+// ── The panels: by the ids the console's layouts use (adif_layout.h), from the panel table (Panels.h) ──
 
-// A dock item's entry in the panel table; nullptr for none.
-const panels::Spec *specOf(int item) {
-    for (const panels::Spec &s : panels::all())
-        if (s.item == item) return &s;
-    return nullptr;
+// A panel's entry in the panel table, by its id; nullptr for none (nil) or an id the table lacks.
+const panels::Spec *specOf(NSString *panel) {
+    return panel ? panels::find(panel.UTF8String) : nullptr;
 }
 
-const char *panelOf(int item) {
-    const panels::Spec *s = specOf(item);
-    return s ? s->id : "";
-}
-
-int itemOf(const std::string &panel) {
-    const panels::Spec *s = panels::find(panel);
-    return s ? s->item : kDockNone;
-}
+// The order the console opens, arranges and gives back its panels in: the layouts' (adif::layout::knownPanels()). Opening in it
+// decides what a refused Start Logging leaves: the Map and the Log Table, before New QSO, are adopted, then given back unshown.
+const std::vector<std::string> &inOrder() { return layout::knownPanels(); }
 
 // Each stack of a tree, in order (left to right, top to bottom).
 void stacksOf(const layout::Node &n, std::vector<const layout::Node *> &out) {
@@ -82,7 +75,6 @@ layout::Node *nodeAt(layout::Node &root, NSString *path) {
     return n;
 }
 
-// A panel's name, as the Panels menu has it (Panels.mm).
 // Where a style's own layout is kept (its Save): consoleStyleLayout and the style's id capitalised ("consoleStyleLayoutSocial").
 std::string styleLayoutOf(const std::string &style) {
     std::string id = style;
@@ -98,14 +90,15 @@ void keepStyleLayoutText(const std::string &style, const std::string &text) {
     settings::consoleStyleLayout.setText(id, layout::keep(settings::consoleStyleLayout.text(id), text));
 }
 
-NSString *itemName(int item) {
-    const panels::Spec *s = specOf(item);
+// A panel's name, as the Panels menu has it (Panels.mm); Empty for none.
+NSString *nameOf(NSString *panel) {
+    const panels::Spec *s = specOf(panel);
     return s ? T(s->title) : T(@"Empty");
 }
 
 // Shown, as the Panels menu shows it: opened (it docks itself when the console holds it), or brought forward.
-void openItem(int item) {
-    if (item != kDockNone) panels::setShown(panelOf(item), true);
+void openPanel(NSString *panel) {
+    if (panel) panels::setShown(panel.UTF8String, true);
 }
 
 bool gMapListShows = false;  // the Map in the console shows its own list (no table of the same records beside it)
@@ -115,35 +108,33 @@ void (^gApplyPanes)(void);
 void (^gSetListSuppressed)(bool on);
 
 // Keep each frame large enough to use (the panel table's least sizes); longer content scrolls inside its frame.
-NSSize itemMinimum(int item) {
-    const panels::Spec *s = specOf(item);
+NSSize leastOf(NSString *panel) {
+    const panels::Spec *s = specOf(panel);
     if (!s) return NSMakeSize(420, 300);  // an empty frame
     return gMapListShows && s->leastWithList.height > 0 ? s->leastWithList : s->least;
 }
 
-NSSize contentMinimum(int item) { return itemMinimum(item); }
-
 }  // namespace
 
-// ── A frame: its header (title, what it shows, close) over the item's content ──
+// ── A frame: its header (title, what it shows, close) over its panel's content ──
 
 @interface ADIFConsoleFrame : NSView <NSMenuDelegate>
 @property(nonatomic) int index;                              // its stack's place among the console's (left to right, top to bottom)
-@property(nonatomic, readonly) int item;                     // the panel in front
-@property(nonatomic, readonly) NSArray<NSNumber *> *items;   // its panels, as tabs
-@property(nonatomic, copy) void (^onChoose)(int index, int item);  // the header's menu: what it shows
+@property(nonatomic, readonly) NSString *front;              // the panel in front, by its id (nil: none)
+@property(nonatomic, readonly) NSArray<NSString *> *panels;  // its panels' ids, as tabs
+@property(nonatomic, copy) void (^onChoose)(int index, NSString *panel);  // the header's menu: what it shows (nil: Empty)
 @property(nonatomic, copy) void (^onSwap)(int from, int to);       // a frame dropped on this one's body: the two swap
 @property(nonatomic, copy) void (^onStack)(int from, int to);      // a frame dropped on this one's header: a tab here
-@property(nonatomic, copy) void (^onTab)(int index, int item);     // a tab chosen
-@property(nonatomic, copy) void (^onAddTab)(int index, int item);  // its actions menu: a panel as a tab here
+@property(nonatomic, copy) void (^onTab)(int index, NSString *panel);     // a tab chosen
+@property(nonatomic, copy) void (^onAddTab)(int index, NSString *panel);  // its actions menu: a panel as a tab here
 @property(nonatomic, copy) void (^onSplit)(int index);             // its actions menu: the tab in front to a frame of its own
-@property(nonatomic, copy) void (^onSplitBeside)(int index, int item, int side);  // Split Right or Split Down: a panel beside it, the region in two
+@property(nonatomic, copy) void (^onSplitBeside)(int index, NSString *panel, int side);  // Split Right or Split Down: a panel beside it, the region in two
 @property(nonatomic, copy) void (^onAlign)(int index, int kind);                   // Side by Side (1) or One Above the Other (2)
 @property(nonatomic, copy) void (^onMoveFrame)(int index, int side);               // Move Frame: to an edge of the console
 @property(nonatomic, copy) void (^onMoveBeside)(int from, int to, int side);       // a frame dropped near this one's edge: beside it there
 @property(nonatomic) int split;  // the split it is in: 0 none (the whole console), 1 side by side, 2 one above the other
 @property(nonatomic, copy) void (^onClose)(int index);             // its front panel closed
-- (void)showItems:(NSArray<NSNumber *> *)items front:(int)item title:(NSString *)title content:(NSView *)content;
+- (void)showPanels:(NSArray<NSString *> *)panels front:(NSString *)front title:(NSString *)title content:(NSView *)content;
 - (NSSize)leastSize;  // its panels' largest least size, with its header
 @end
 
@@ -214,8 +205,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    _item = kDockNone;
-    _items = @[];
+    _panels = @[];
     ADIFConsoleHeader *header = [[ADIFConsoleHeader alloc] initWithFrame:NSZeroRect];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
@@ -236,12 +226,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _choice.toolTip = T(@"What this frame shows: choosing one that is in another frame swaps them");
     _choice.accessibilityLabel = T(@"Frame contents");
     for (const panels::Spec &s : panels::all()) {  // the Panels menu's order, then none
-        if (itemOf(s.id) == kDockNone) continue;
-        [_choice addItemWithTitle:itemName(itemOf(s.id))];
-        _choice.lastItem.tag = itemOf(s.id);
+        [_choice addItemWithTitle:nameOf(@(s.id))];
+        _choice.lastItem.representedObject = @(s.id);  // each by its panel's id; Empty by none
     }
-    [_choice addItemWithTitle:itemName(kDockNone)];
-    _choice.lastItem.tag = kDockNone;
+    [_choice addItemWithTitle:nameOf(nil)];
     _choice.target = self;
     _choice.action = @selector(chosen:);
     // Tabs, when the frame holds more than one panel: a click brings that one to the front.
@@ -361,34 +349,41 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (NSSize)leastSize {
     NSSize m = NSZeroSize;
-    for (NSNumber *item in _items) {
-        NSSize c = itemMinimum(item.intValue);
+    for (NSString *panel in _panels) {
+        NSSize c = leastOf(panel);
         m.width = std::max(m.width, c.width), m.height = std::max(m.height, c.height);
     }
-    if (!_items.count) m = itemMinimum(_item);
+    if (!_panels.count) m = leastOf(_front);
     return NSMakeSize(m.width, m.height + kHeaderHeight);
 }
 
-- (void)showItems:(NSArray<NSNumber *> *)items front:(int)item title:(NSString *)title content:(NSView *)content {
-    _items = [items copy] ?: @[];
-    _item = item;
+// The header menu's item for a panel's id (Empty for nil); -1 for none.
+- (NSInteger)choiceOf:(NSString *)panel {
+    NSArray<NSMenuItem *> *items = _choice.itemArray;
+    for (NSUInteger i = 0; i < items.count; ++i)
+        if (panel ? [items[i].representedObject isEqual:panel] : !items[i].representedObject) return (NSInteger)i;
+    return -1;
+}
+
+- (void)showPanels:(NSArray<NSString *> *)panels front:(NSString *)front title:(NSString *)title content:(NSView *)content {
+    _panels = [panels copy] ?: @[];
+    _front = [front copy];
     // The window's title less the frame's name: "Interactive Map — test.adi" shows "— test.adi" beside the menu.
-    NSString *name = itemName(item), *extra = title ?: @"";
+    NSString *name = nameOf(front), *extra = title ?: @"";
     if ([extra hasPrefix:name]) extra = [[extra substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     _title.stringValue = extra;
-    [_choice selectItemWithTag:item];
+    [_choice selectItemAtIndex:[self choiceOf:front]];
     // One panel: its menu; more: a tab each.
-    BOOL tabbed = _items.count > 1;
+    BOOL tabbed = _panels.count > 1;
     _choice.hidden = tabbed;
     _tabs.hidden = !tabbed;
     _titleAfterChoice.active = !tabbed;
     _titleAfterTabs.active = tabbed;
-    if (tabbed) {
-        _tabs.segmentCount = (NSInteger)_items.count;
-        for (NSUInteger i = 0; i < _items.count; ++i) {
-            [_tabs setLabel:itemName(_items[i].intValue) forSegment:(NSInteger)i];
-            [_tabs setTag:_items[i].intValue forSegment:(NSInteger)i];
-            if (_items[i].intValue == item) _tabs.selectedSegment = (NSInteger)i;
+    if (tabbed) {  // each tab its panel's, in order (tabChosen: reads it by its place)
+        _tabs.segmentCount = (NSInteger)_panels.count;
+        for (NSUInteger i = 0; i < _panels.count; ++i) {
+            [_tabs setLabel:nameOf(_panels[i]) forSegment:(NSInteger)i];
+            if ([_panels[i] isEqual:front]) _tabs.selectedSegment = (NSInteger)i;
         }
     }
     _close.toolTip = tabbed ? TF(@"Close {panel}", @{@"panel" : name}) : T(@"Close this frame");
@@ -403,7 +398,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     // Filling the frame, but never smaller than what the content needs: the frame scrolls instead of hiding it.
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [_body addSubview:content];
-    NSSize least = contentMinimum(_item);
+    NSSize least = leastOf(_front);
     _least = @[ [content.widthAnchor constraintGreaterThanOrEqualToConstant:least.width],
                 [content.heightAnchor constraintGreaterThanOrEqualToConstant:least.height] ];
     [NSLayoutConstraint activateConstraints:[@[
@@ -413,14 +408,15 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)chosen:(NSPopUpButton *)sender {
-    int item = (int)sender.selectedItem.tag;
-    [_choice selectItemWithTag:_item];  // the layout puts it right
-    if (self.onChoose) self.onChoose(self.index, item);
+    NSString *panel = sender.selectedItem.representedObject;  // nil: Empty
+    [_choice selectItemAtIndex:[self choiceOf:_front]];  // the layout puts it right
+    if (self.onChoose) self.onChoose(self.index, panel);
 }
 
 - (void)tabChosen:(NSSegmentedControl *)sender {
-    int item = (int)[sender tagForSegment:sender.selectedSegment];
-    if (item != _item && self.onTab) self.onTab(self.index, item);
+    NSInteger at = sender.selectedSegment;
+    NSString *panel = at >= 0 && (NSUInteger)at < _panels.count ? _panels[(NSUInteger)at] : nil;
+    if (panel && ![panel isEqual:_front] && self.onTab) self.onTab(self.index, panel);
 }
 
 - (void)closePressed:(id)sender {
@@ -432,29 +428,29 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     if (menu != _more.menu) return;
     while (menu.numberOfItems > 1) [menu removeItemAtIndex:1];
-    NSString *front = itemName(_item);
+    NSString *front = nameOf(_front);
     NSMenu *add = [[NSMenu alloc] initWithTitle:T(@"Add Tab")];
     for (const panels::Spec &s : panels::all()) {
-        int item = itemOf(s.id);
-        if (item == kDockNone || [_items containsObject:@(item)] || item == _item) continue;
-        NSMenuItem *mi = [add addItemWithTitle:itemName(item) action:@selector(addTabChosen:) keyEquivalent:@""];
+        NSString *panel = @(s.id);
+        if ([_panels containsObject:panel] || [panel isEqual:_front]) continue;
+        NSMenuItem *mi = [add addItemWithTitle:nameOf(panel) action:@selector(addTabChosen:) keyEquivalent:@""];
         mi.target = self;
-        mi.tag = item;
+        mi.representedObject = panel;
         mi.image = [NSImage imageWithSystemSymbolName:s.symbol accessibilityDescription:nil];
     }
     NSMenuItem *addItem = [menu addItemWithTitle:T(@"Add Tab") action:nil keyEquivalent:@""];
     addItem.submenu = add;
-    addItem.identifier = @"frame.actions.addTab";
+    addItem.identifier = @"frame.actions.addtab";
     // Split Right and Split Down: a panel (another of its tabs, from another frame, or not shown) beside it.
-    for (auto [title, ident, side] : {std::tuple{N(@"Split Right"), @"frame.actions.splitRight", 1}, std::tuple{N(@"Split Down"), @"frame.actions.splitDown", 3}}) {
+    for (auto [title, ident, side] : {std::tuple{N(@"Split Right"), @"frame.actions.splitright", 1}, std::tuple{N(@"Split Down"), @"frame.actions.splitdown", 3}}) {
         NSMenu *beside = [[NSMenu alloc] initWithTitle:T(title)];
         for (const panels::Spec &s : panels::all()) {
-            int item = itemOf(s.id);
-            if (item == kDockNone || item == _item) continue;
-            NSMenuItem *mi = [beside addItemWithTitle:itemName(item) action:@selector(splitBesideChosen:) keyEquivalent:@""];
+            NSString *panel = @(s.id);
+            if ([panel isEqual:_front]) continue;
+            NSMenuItem *mi = [beside addItemWithTitle:nameOf(panel) action:@selector(splitBesideChosen:) keyEquivalent:@""];
             mi.target = self;
-            mi.tag = item;
-            mi.representedObject = @(side);
+            mi.tag = side;
+            mi.representedObject = panel;
             mi.image = [NSImage imageWithSystemSymbolName:s.symbol accessibilityDescription:nil];
         }
         NSMenuItem *mi = [menu addItemWithTitle:T(title) action:nil keyEquivalent:@""];
@@ -464,11 +460,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *split = [menu addItemWithTitle:TF(@"Move {panel} to Its Own Frame", @{@"panel" : front}) action:@selector(splitChosen:) keyEquivalent:@""];
     split.target = self;
     split.identifier = @"frame.actions.split";
-    split.enabled = _items.count > 1;
+    split.enabled = _panels.count > 1;
     menu.autoenablesItems = NO;
     // The frames of its split side by side or one above the other; the frame to an edge of the console.
     [menu addItem:NSMenuItem.separatorItem];
-    for (auto [title, ident, kind] : {std::tuple{N(@"Side by Side"), @"frame.actions.sideBySide", 1}, std::tuple{N(@"One Above the Other"), @"frame.actions.oneAbove", 2}}) {
+    for (auto [title, ident, kind] : {std::tuple{N(@"Side by Side"), @"frame.actions.sidebyside", 1}, std::tuple{N(@"One Above the Other"), @"frame.actions.oneabove", 2}}) {
         NSMenuItem *mi = [menu addItemWithTitle:T(title) action:@selector(alignChosen:) keyEquivalent:@""];
         mi.target = self;
         mi.tag = kind;
@@ -493,7 +489,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)addTabChosen:(NSMenuItem *)sender {
-    if (self.onAddTab) self.onAddTab(self.index, (int)sender.tag);
+    if (self.onAddTab) self.onAddTab(self.index, sender.representedObject);
 }
 
 - (void)splitChosen:(id)sender {
@@ -501,7 +497,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)splitBesideChosen:(NSMenuItem *)sender {
-    if (self.onSplitBeside) self.onSplitBeside(self.index, (int)sender.tag, [sender.representedObject intValue]);
+    if (self.onSplitBeside) self.onSplitBeside(self.index, sender.representedObject, (int)sender.tag);
 }
 
 - (void)alignChosen:(NSMenuItem *)sender {
@@ -602,7 +598,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)abandon;
 - (void)closeLayout;
 - (void)presetChosen:(NSMenuItem *)sender;
-- (BOOL)shows:(int)item;
+- (BOOL)shows:(NSString *)panel;
 - (void)setStatus:(NSString *)text;
 @end
 
@@ -637,8 +633,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     std::string _builtShape;  // the tree the frames were built for
     NSView *_root;            // the frames' tree
     NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
-    NSMutableDictionary<NSNumber *, NSView *> *_content;   // the adopted panels' views, by item, while in the console
-    NSMapTable<NSNumber *, ADIFPanelHost *> *_hosts;       // the adopted panels' hosts, by item, while in the console (PanelHost.h)
+    NSMutableDictionary<NSString *, NSView *> *_content;   // the adopted panels' views, by id, while in the console
+    NSMapTable<NSString *, ADIFPanelHost *> *_hosts;       // the adopted panels' hosts, by id, while in the console (PanelHost.h)
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
@@ -662,17 +658,16 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return self;
 }
 
-// In the arrangement, and docked: showing (in front, or behind a tab).
-- (BOOL)shows:(int)item {
-    return item != kDockNone && _content[@(item)] && layout::inConsole(_layout, panelOf(item));
+// In the arrangement, and adopted: showing (in front, or behind a tab).
+- (BOOL)shows:(NSString *)panel {
+    return panel && _content[panel] && layout::inConsole(_layout, panel.UTF8String);
 }
 
 // What has docked, of what the arrangement holds: the tree shown.
 - (layout::Arrangement)shownLayout {
-    std::vector<std::string> docked;
-    for (int item = 1; item < kDockCount; ++item)
-        if (_content[@(item)]) docked.push_back(panelOf(item));
-    return layout::tidy(_layout, docked);
+    std::vector<std::string> adopted;
+    for (NSString *panel in _content) adopted.push_back(panel.UTF8String);
+    return layout::tidy(_layout, adopted);
 }
 
 - (const layout::Preset *)presetOf:(NSInteger)index {
@@ -851,7 +846,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (BOOL)keyEquivalent:(NSEvent *)event {
     NSView *responder = [_host.firstResponder isKindOfClass:NSView.class] ? (NSView *)_host.firstResponder : nil;
-    for (NSNumber *key in _content) {
+    for (NSString *key in _content) {
         if (!responder || ![responder isDescendantOf:_content[key]]) continue;
         if ([[_hosts objectForKey:key] keyEquivalent:event]) return YES;  // its panel's (the Map's shortcuts), through its host
         if ([_content[key] performKeyEquivalent:event]) return YES;
@@ -910,11 +905,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _builtShape.clear();
     [_host makeKeyAndOrderFront:nil];
     BOOL ok = YES;
-    for (int item = 1; item < kDockCount; ++item) {
-        if (!layout::inConsole(_layout, panelOf(item))) continue;
-        openItem(item);
+    for (const std::string &id : inOrder()) {
+        if (!layout::inConsole(_layout, id)) continue;
+        openPanel(ADIFString(id));
         // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens): its host adopted.
-        if (![_hosts objectForKey:@(item)] && item == kDockNewQso && !allowEmptyQso) {
+        if (![_hosts objectForKey:ADIFString(id)] && id == layout::kNewQso && !allowEmptyQso) {
             ok = NO;
             break;
         }
@@ -975,14 +970,15 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // Each panel's content back in its own window, not shown; those that were showing are told they closed.
 - (void)disownAll:(BOOL)closed {
     _closing = YES;
-    for (int item = 1; item < kDockCount; ++item) {
-        ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+    for (const std::string &id : inOrder()) {
+        NSString *panel = ADIFString(id);
+        ADIFPanelHost *h = [_hosts objectForKey:panel];
         if (!h) continue;
-        BOOL shown = [self shows:item];
-        [self disown:item];
+        BOOL shown = [self shows:panel];
+        [self disown:panel];
         if (shown && closed) [self closedHost:h];
     }
-    for (ADIFConsoleFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
+    for (ADIFConsoleFrame *f in _frames) [f showPanels:@[] front:nil title:@"" content:nil];
     [_frames removeAllObjects];
     [_root removeFromSuperview];
     _root = nil;
@@ -999,12 +995,12 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // A panel out of the console: told it closed, its content back in its window. Where it was is
 // kept, for opening it there again.
-- (void)closeItem:(int)item {
-    if (item == kDockNone || !layout::inConsole(_layout, panelOf(item))) return;
-    _layout = layout::closePanel(_layout, panelOf(item));
+- (void)closePanel:(NSString *)panel {
+    if (!panel || !layout::inConsole(_layout, panel.UTF8String)) return;
+    _layout = layout::closePanel(_layout, panel.UTF8String);
     [self saveSettings];
-    [self closedHost:[_hosts objectForKey:@(item)]];
-    [self disown:item];
+    [self closedHost:[_hosts objectForKey:panel]];
+    [self disown:panel];
     ADIFPanelShownChanged();
     if (layout::shown([self shownLayout]).empty()) {
         [self closeLayout];
@@ -1028,21 +1024,21 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // Its place in the arrangement, or the one it was closed from (back there); with neither it stays in its own window, rather than
 // put out what is in a frame (New QSO, in the middle of an activation).
 - (BOOL)adopt:(ADIFPanelHost *)h {
-    int item = h.item;
-    if (!_active || _closing || item == kDockNone) return NO;
-    if (!layout::inConsole(_layout, panelOf(item))) {
-        if (!_layout.closed.count(panelOf(item))) return NO;
-        _layout = layout::reopenPanel(_layout, panelOf(item));
+    NSString *panel = h.panelId;
+    if (!_active || _closing || !panel) return NO;
+    if (!layout::inConsole(_layout, panel.UTF8String)) {
+        if (!_layout.closed.count(panel.UTF8String)) return NO;
+        _layout = layout::reopenPanel(_layout, panel.UTF8String);
         [self saveSettings];
     }
-    if (!_content[@(item)]) {
+    if (!_content[panel]) {
         [h movedToConsole];
         [[self controller] addChildViewController:h.content];
-        _content[@(item)] = h.content.view;
-        [_hosts setObject:h forKey:@(item)];
+        _content[panel] = h.content.view;
+        [_hosts setObject:h forKey:panel];
     }
     if (!_batching) {  // shown: its tab to the front
-        _layout = layout::bringToFront(_layout, panelOf(item));
+        _layout = layout::bringToFront(_layout, panel.UTF8String);
         [self saveSettings];
     }
     [self rebuild];
@@ -1052,18 +1048,19 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 // Out of its frame and no longer the console's child: its own window's content again, not shown.
-- (void)disown:(int)item {
-    ADIFPanelHost *h = [_hosts objectForKey:@(item)];
-    if (!h) return (void)[_content removeObjectForKey:@(item)];  // none adopted
-    [_content[@(item)] removeFromSuperview];
+- (void)disown:(NSString *)panel {
+    if (!panel) return;
+    ADIFPanelHost *h = [_hosts objectForKey:panel];
+    if (!h) return (void)[_content removeObjectForKey:panel];  // none adopted
+    [_content[panel] removeFromSuperview];
     [h.content removeFromParentViewController];
     [h movedToWindow];
-    [_content removeObjectForKey:@(item)];
-    [_hosts removeObjectForKey:@(item)];
+    [_content removeObjectForKey:panel];
+    [_hosts removeObjectForKey:panel];
     ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow
 }
 
-// A panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h): its frame closed (closeItem:), the
+// A panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h): its frame closed (closePanel:), the
 // console closed while it showed (disownAll:), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
 - (void)closedHost:(ADIFPanelHost *)h {
     if (h) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedInConsoleNotification object:h];
@@ -1071,67 +1068,67 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // Its frame closed, its place kept.
 - (BOOL)hideHost:(ADIFPanelHost *)h {
-    if ([_hosts objectForKey:@(h.item)] != h || _closing) return [_hosts objectForKey:@(h.item)] == h;
-    [self closeItem:h.item];
+    if ([_hosts objectForKey:h.panelId] != h || _closing) return [_hosts objectForKey:h.panelId] == h;
+    [self closePanel:h.panelId];
     return YES;
 }
 
 - (BOOL)hostShows:(ADIFPanelHost *)h {
-    return _active && _host.isVisible && [_hosts objectForKey:@(h.item)] == h && [self shows:h.item];
+    return _active && _host.isVisible && [_hosts objectForKey:h.panelId] == h && [self shows:h.panelId];
 }
 
 // Its frame's title, as its host's.
 - (void)retitleHost:(ADIFPanelHost *)h {
     for (ADIFConsoleFrame *f in _frames)
-        if (f.item == h.item && [_hosts objectForKey:@(h.item)] == h) [f showItems:f.items front:f.item title:h.title content:_content[@(h.item)]];
+        if ([f.front isEqual:h.panelId] && [_hosts objectForKey:h.panelId] == h) [f showPanels:f.panels front:f.front title:h.title content:_content[h.panelId]];
 }
 
 // A frame's title: its panel's host's.
-- (NSString *)titleOf:(int)item {
-    ADIFPanelHost *h = [_hosts objectForKey:@(item)];
+- (NSString *)titleOf:(NSString *)panel {
+    ADIFPanelHost *h = [_hosts objectForKey:panel];
     return h ? h.title : @"";
 }
 
-- (int)frontOf:(int)index {
-    return index >= 0 && (NSUInteger)index < _frames.count ? _frames[(NSUInteger)index].item : kDockNone;
+- (NSString *)frontOf:(int)index {
+    return index >= 0 && (NSUInteger)index < _frames.count ? _frames[(NSUInteger)index].front : nil;
 }
 
 // A frame dragged onto another's body: the two swap what they show.
 - (void)swap:(int)from with:(int)to {
-    int a = [self frontOf:from], b = [self frontOf:to];
-    if (a == kDockNone || b == kDockNone || a == b) return;
-    _layout = layout::swap(_layout, panelOf(a), panelOf(b));
+    NSString *a = [self frontOf:from], *b = [self frontOf:to];
+    if (!a || !b || [a isEqual:b]) return;
+    _layout = layout::swap(_layout, a.UTF8String, b.UTF8String);
     [self saveSettings];
     [self rebuild];
 }
 
 // A frame dragged onto another's header: its front panel a tab there.
 - (void)stack:(int)from onto:(int)to {
-    int a = [self frontOf:from], b = [self frontOf:to];
-    if (a == kDockNone || b == kDockNone || a == b) return;
-    _layout = layout::moveToTab(_layout, panelOf(a), panelOf(b));
+    NSString *a = [self frontOf:from], *b = [self frontOf:to];
+    if (!a || !b || [a isEqual:b]) return;
+    _layout = layout::moveToTab(_layout, a.UTF8String, b.UTF8String);
     [self saveSettings];
     [self rebuild];
 }
 
-// A frame's Split Right or Split Down: `item` in a frame of its own beside it, the region in two
+// A frame's Split Right or Split Down: `panel` in a frame of its own beside it, the region in two
 // (from another frame or tab, or opened into it).
-- (void)split:(int)index with:(int)item side:(int)side {
-    int here = [self frontOf:index];
-    if (item == kDockNone || here == kDockNone || item == here) return;
-    BOOL docked = layout::inConsole(_layout, panelOf(item));
-    _layout = layout::splitBeside(_layout, panelOf(item), panelOf(here), (layout::Side)side);
+- (void)split:(int)index with:(NSString *)panel side:(int)side {
+    NSString *here = [self frontOf:index];
+    if (!panel || !here || [panel isEqual:here]) return;
+    BOOL inConsole = layout::inConsole(_layout, panel.UTF8String);
+    _layout = layout::splitBeside(_layout, panel.UTF8String, here.UTF8String, (layout::Side)side);
     [self saveSettings];
-    if (!docked) openItem(item);  // it docks into its place
+    if (!inConsole) openPanel(panel);  // it docks into its place
     [self rebuild];
     ADIFPanelShownChanged();
 }
 
 // A frame's Side by Side or One Above the Other: the frames of its split so.
 - (void)align:(int)index kind:(int)kind {
-    int here = [self frontOf:index];
-    if (here == kDockNone) return;
-    _layout = layout::alignSplit(_layout, panelOf(here), kind == 2 ? layout::Node::Kind::Column : layout::Node::Kind::Row);
+    NSString *here = [self frontOf:index];
+    if (!here) return;
+    _layout = layout::alignSplit(_layout, here.UTF8String, kind == 2 ? layout::Node::Kind::Column : layout::Node::Kind::Row);
     [self saveSettings];
     [self rebuild];
 }
@@ -1139,68 +1136,70 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // A frame's Move Frame: to an edge of the console, the whole height or width, as wide (or tall) as
 // it needs, between a fifth and a half of the console.
 - (void)moveFrame:(int)index toEdge:(int)side {
-    int here = [self frontOf:index];
-    if (here == kDockNone) return;
+    NSString *here = [self frontOf:index];
+    if (!here) return;
     bool across = side == 0 || side == 1;
     NSSize least = _frames[(NSUInteger)index].leastSize, room = _treeHolder.bounds.size;
     double part = std::clamp(across ? least.width / std::max<CGFloat>(room.width, 1) : least.height / std::max<CGFloat>(room.height, 1), 0.2, 0.5);
-    _layout = layout::moveFrame(_layout, panelOf(here), "", (layout::Side)side, part);
+    _layout = layout::moveFrame(_layout, here.UTF8String, "", (layout::Side)side, part);
     [self saveSettings];
     [self rebuild];
 }
 
 // A frame dropped near another's edge: beside it there, that region in two.
 - (void)moveFrame:(int)from beside:(int)to side:(int)side {
-    int a = [self frontOf:from], b = [self frontOf:to];
-    if (a == kDockNone || b == kDockNone || a == b) return;
-    _layout = layout::moveFrame(_layout, panelOf(a), panelOf(b), (layout::Side)side);
+    NSString *a = [self frontOf:from], *b = [self frontOf:to];
+    if (!a || !b || [a isEqual:b]) return;
+    _layout = layout::moveFrame(_layout, a.UTF8String, b.UTF8String, (layout::Side)side);
     [self saveSettings];
     [self rebuild];
 }
 
 // A frame's Add Tab: the panel a tab there, from another frame, or opened into it.
-- (void)addTab:(int)item to:(int)index {
-    int here = [self frontOf:index];
-    if (item == kDockNone || here == kDockNone || item == here) return;
-    BOOL docked = layout::inConsole(_layout, panelOf(item));
-    _layout = docked ? layout::moveToTab(_layout, panelOf(item), panelOf(here)) : layout::showInConsole(_layout, panelOf(item), panelOf(here));
+- (void)addTab:(NSString *)panel to:(int)index {
+    NSString *here = [self frontOf:index];
+    if (!panel || !here || [panel isEqual:here]) return;
+    BOOL inConsole = layout::inConsole(_layout, panel.UTF8String);
+    _layout = inConsole ? layout::moveToTab(_layout, panel.UTF8String, here.UTF8String)
+                        : layout::showInConsole(_layout, panel.UTF8String, here.UTF8String);
     [self saveSettings];
-    if (!docked) openItem(item);  // it docks into its place
+    if (!inConsole) openPanel(panel);  // it docks into its place
     [self rebuild];
     ADIFPanelShownChanged();
 }
 
 // A frame's Move to Its Own Frame: its tab in front at the end of the console's top row.
 - (void)splitOut:(int)index {
-    int item = [self frontOf:index];
-    if (item == kDockNone || _frames[(NSUInteger)index].items.count < 2) return;
-    _layout = layout::showInConsole(layout::hide(_layout, panelOf(item)), panelOf(item));
+    NSString *panel = [self frontOf:index];
+    if (!panel || _frames[(NSUInteger)index].panels.count < 2) return;
+    _layout = layout::showInConsole(layout::hide(_layout, panel.UTF8String), panel.UTF8String);
     [self saveSettings];
     [self rebuild];
 }
 
-- (void)tab:(int)index item:(int)item {
-    _layout = layout::bringToFront(_layout, panelOf(item));
+- (void)tab:(int)index panel:(NSString *)panel {
+    if (!panel) return;
+    _layout = layout::bringToFront(_layout, panel.UTF8String);
     [self saveSettings];
     [self rebuild];
 }
 
-// A frame's menu: that item here. One already in the console swaps places with this frame's.
-- (void)assign:(int)item to:(int)index {
-    int old = [self frontOf:index];
-    if (item == old || old == kDockNone) return;
-    if (item == kDockNone) return [self closeItem:old];
-    if (layout::inConsole(_layout, panelOf(item))) {
-        _layout = layout::swap(_layout, panelOf(old), panelOf(item));
+// A frame's menu: that panel here (nil: Empty). One already in the console swaps places with this frame's.
+- (void)assign:(NSString *)panel to:(int)index {
+    NSString *old = [self frontOf:index];
+    if ([panel isEqual:old] || !old) return;
+    if (!panel) return [self closePanel:old];
+    if (layout::inConsole(_layout, panel.UTF8String)) {
+        _layout = layout::swap(_layout, old.UTF8String, panel.UTF8String);
         [self saveSettings];
         [self rebuild];
         return;
     }
-    _layout = layout::hide(layout::showInConsole(_layout, panelOf(item), panelOf(old)), panelOf(old));  // in its place
+    _layout = layout::hide(layout::showInConsole(_layout, panel.UTF8String, old.UTF8String), old.UTF8String);  // in its place
     [self saveSettings];
-    [self closedHost:[_hosts objectForKey:@(old)]];
+    [self closedHost:[_hosts objectForKey:old]];
     [self disown:old];
-    openItem(item);
+    openPanel(panel);
     [self rebuild];
     ADIFPanelShownChanged();
 }
@@ -1218,8 +1217,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // An arrangement, as the console's now: what it no longer holds closed, what it holds opened into its place.
 - (void)applyArrangement:(const layout::Arrangement &)next id:(const std::string &)id {
     [self loadSettings];
-    bool was[kDockCount] = {};
-    for (int item = 1; item < kDockCount; ++item) was[item] = [self shows:item];
+    std::set<std::string> was;  // the panels the console showed
+    for (const std::string &id : inOrder())
+        if ([self shows:ADIFString(id)]) was.insert(id);
     bool panes = next.panes != _layout.panes;
     _layout = next;
     _presetId = id;
@@ -1227,13 +1227,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (panes && gApplyPanes) gApplyPanes();
     if (!_active) return;
     _batching = YES;
-    for (int item = 1; item < kDockCount; ++item) {
-        bool in = layout::inConsole(_layout, panelOf(item));
-        if (was[item] && !in) {
-            [self closedHost:[_hosts objectForKey:@(item)]];
-            [self disown:item];
-        } else if (!was[item] && in) {
-            openItem(item);
+    for (const std::string &id : inOrder()) {
+        NSString *panel = ADIFString(id);
+        bool in = layout::inConsole(_layout, id);
+        if (was.count(id) && !in) {
+            [self closedHost:[_hosts objectForKey:panel]];
+            [self disown:panel];
+        } else if (!was.count(id) && in) {
+            openPanel(panel);
         }
     }
     _batching = NO;
@@ -1249,22 +1250,23 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // Console Layout Options' frames: in the console (at the end of its top row), or out of it.
 - (void)frameToggled:(NSMenuItem *)sender {
-    int item = (int)sender.tag;
+    NSString *panel = sender.representedObject;
+    if (!panel) return;
     [self loadSettings];
-    if (layout::inConsole(_layout, panelOf(item))) {
-        if (_active) return [self closeItem:item];
-        _layout = layout::closePanel(_layout, panelOf(item));
+    if (layout::inConsole(_layout, panel.UTF8String)) {
+        if (_active) return [self closePanel:panel];
+        _layout = layout::closePanel(_layout, panel.UTF8String);
         [self saveSettings];
         return;
     }
-    _layout = layout::reopenPanel(_layout, panelOf(item));
+    _layout = layout::reopenPanel(_layout, panel.UTF8String);
     [self saveSettings];
     if (!_active) return;
-    if (_content[@(item)]) {  // already docked (behind nothing: it was out of the arrangement)
+    if (_content[panel]) {  // already adopted (behind nothing: it was out of the arrangement)
         [self rebuild];
         return;
     }
-    openItem(item);
+    openPanel(panel);
 }
 
 // The frames back to their first sizes: the built-in layout's shares when the console is still its
@@ -1304,7 +1306,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
             const layout::Preset *p = [self presetOf:mi.tag];
             mi.state = p && p->id == _presetId ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(frameToggled:)) {
-            mi.state = layout::inConsole(_layout, panelOf((int)mi.tag)) ? NSControlStateValueOn : NSControlStateValueOff;
+            NSString *panel = mi.representedObject;
+            mi.state = panel && layout::inConsole(_layout, panel.UTF8String) ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(mineChosen:)) {
             mi.state = _presetId == "mine:" + std::string([mi.representedObject UTF8String]) ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(saveLayoutAs:)) {
@@ -1547,13 +1550,17 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *visible = [_optionsMenu addItemWithTitle:T(@"VISIBLE PANELS") action:nil keyEquivalent:@""];
     visible.identifier = @"org.nextpad.adiflint.layouts.visible";
     visible.enabled = NO;
-    for (int item : {kDockNewQso, kDockLog, kDockSpots, kDockActivity, kDockStaticMap, kDockQsoDetails, kDockMap, kDockAids, kDockClocks, kDockSpotSources,
-                     kDockStation}) {
-        if (item == kDockLog || item == kDockSpots || item == kDockStaticMap || item == kDockMap || item == kDockAids || item == kDockClocks)
-            [_optionsMenu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *mi = [_optionsMenu addItemWithTitle:itemName(item) action:@selector(frameToggled:) keyEquivalent:@""];
-        mi.target = self;
-        mi.tag = item;
+    // Each panel by its id, in groups of its own order (not the Panels menu's), a separator between them.
+    const std::vector<std::vector<const char *>> groups = {
+        {layout::kNewQso}, {layout::kLogTable}, {layout::kSpots, layout::kActivity}, {layout::kStaticMap, layout::kQsoDetails},
+        {layout::kMap}, {layout::kAids}, {layout::kClocks, layout::kSpotSources, layout::kStation}};
+    for (const std::vector<const char *> &group : groups) {
+        if (&group != &groups.front()) [_optionsMenu addItem:NSMenuItem.separatorItem];
+        for (const char *panel : group) {
+            NSMenuItem *mi = [_optionsMenu addItemWithTitle:nameOf(@(panel)) action:@selector(frameToggled:) keyEquivalent:@""];
+            mi.target = self;
+            mi.representedObject = @(panel);
+        }
     }
     [_optionsMenu addItem:NSMenuItem.separatorItem];
     NSMenuItem *resetLayout = [_optionsMenu addItemWithTitle:T(@"Restore Default Layout") action:@selector(resetLayout:) keyEquivalent:@""];
@@ -1577,7 +1584,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
             mi.title = T(@([self presetOf:mi.tag]->name));
             mi.toolTip = T(@([self presetOf:mi.tag]->description));
         } else if (mi.action == @selector(frameToggled:))
-            mi.title = itemName((int)mi.tag);
+            mi.title = nameOf(mi.representedObject);
         else if (mi.action == @selector(resetSizes:))
             mi.title = T(@"Reset Panel Sizes");
         else if (mi.action == @selector(resetLayout:))
@@ -1625,17 +1632,17 @@ static double weightOf(NSView *v, bool width) {
     __weak ADIFConsole *me = self;
     ADIFConsoleFrame *f = [[ADIFConsoleFrame alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
     f.index = index;
-    f.onChoose = ^(int at, int item) { [me assign:item to:at]; };
+    f.onChoose = ^(int at, NSString *panel) { [me assign:panel to:at]; };
     f.onClose = ^(int at) {
         ADIFConsole *ws = me;
-        [ws closeItem:[ws frontOf:at]];
+        [ws closePanel:[ws frontOf:at]];
     };
     f.onSwap = ^(int from, int to) { [me swap:from with:to]; };
     f.onStack = ^(int from, int to) { [me stack:from onto:to]; };
-    f.onTab = ^(int at, int item) { [me tab:at item:item]; };
-    f.onAddTab = ^(int at, int item) { [me addTab:item to:at]; };
+    f.onTab = ^(int at, NSString *panel) { [me tab:at panel:panel]; };
+    f.onAddTab = ^(int at, NSString *panel) { [me addTab:panel to:at]; };
     f.onSplit = ^(int at) { [me splitOut:at]; };
-    f.onSplitBeside = ^(int at, int item, int side) { [me split:at with:item side:side]; };
+    f.onSplitBeside = ^(int at, NSString *panel, int side) { [me split:at with:panel side:side]; };
     f.onAlign = ^(int at, int kind) { [me align:at kind:kind]; };
     f.onMoveFrame = ^(int at, int side) { [me moveFrame:at toEdge:side]; };
     f.onMoveBeside = ^(int from, int to, int side) { [me moveFrame:from beside:to side:side]; };
@@ -1728,7 +1735,7 @@ static double weightOf(NSView *v, bool width) {
     std::string shape = shapeOf(shown.console);
     if (shape != _builtShape) {
         _builtShape = shape;
-        for (ADIFConsoleFrame *f in _frames) [f showItems:@[] front:kDockNone title:@"" content:nil];
+        for (ADIFConsoleFrame *f in _frames) [f showPanels:@[] front:nil title:@"" content:nil];
         [_frames removeAllObjects];
         [_root removeFromSuperview];
         _root = nil;
@@ -1756,10 +1763,10 @@ static double weightOf(NSView *v, bool width) {
     }
     // Each stack's panels in its frame, the front one's content showing.
     for (size_t i = 0; i < stacks.size() && i < _frames.count; ++i) {
-        NSMutableArray<NSNumber *> *items = [NSMutableArray array];
-        for (const std::string &id : stacks[i]->panels) [items addObject:@(itemOf(id))];
-        int front = itemOf(stacks[i]->panels[std::min(stacks[i]->front, stacks[i]->panels.size() - 1)]);
-        [_frames[i] showItems:items front:front title:[self titleOf:front] content:_content[@(front)]];
+        NSMutableArray<NSString *> *ids = [NSMutableArray array];
+        for (const std::string &id : stacks[i]->panels) [ids addObject:ADIFString(id)];
+        NSString *front = ADIFString(stacks[i]->panels[std::min(stacks[i]->front, stacks[i]->panels.size() - 1)]);
+        [_frames[i] showPanels:ids front:front title:[self titleOf:front] content:_content[front]];
         layout::Node::Kind in = layout::splitOf(shown, stacks[i]->panels.front());
         _frames[i].split = in == layout::Node::Kind::Row ? 1 : in == layout::Node::Kind::Column ? 2 : 0;
     }
@@ -1775,7 +1782,7 @@ static double weightOf(NSView *v, bool width) {
         [self fitFrames:_root];
         [_host.contentView layoutSubtreeIfNeeded];  // the panels in the frames moved, laid out too
     }
-    // Keep the standalone Map's list in its normal state; the static contact map has no log list.
+    // Keep the standalone Map's list in its normal state; the Static Map has no log list.
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
     _rebuilding = NO;
 }

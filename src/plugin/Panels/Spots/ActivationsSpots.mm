@@ -50,9 +50,8 @@ using adif::Spot;
 enum { kSpotsPota, kSpotsWwff, kSpotsSpothole, kSpotsClubsota };
 
 struct Spots {
-    NSWindow *window = nil;  // its panel's window
-    ADIFToolPane *w = nil;   // the window's content
-    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame)
+    ADIFToolPane *w = nil;   // its panel's window's content
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame), which has the window
     NSSearchField *search = nil;
     NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
     NSButton *use = nil;
@@ -393,7 +392,6 @@ void open() {
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(1060, 520) headline:NO];
         spots.host = windowing::hostContent(window, w);
         w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
-        spots.window = window;
         spots.w = w;
         spots.host.title = T(@"Activations & Spots");  // its view controller's too (the host gave it "Spots")
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows

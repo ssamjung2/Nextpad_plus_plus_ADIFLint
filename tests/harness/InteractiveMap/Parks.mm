@@ -175,7 +175,7 @@ void pota() {
                 pump(0.3);
             };
             {  // flags: before a QSO's country (the UN's for 4U1UN, added for this; none for the Order of Malta) and in the
-               // selected panel's title; off in Style Options
+               // selected panel's title; off in Map Display
                 std::string savedDoc = H.doc;
                 H.doc += "<CALL:5>4U1UN <QSO_DATE:8>20261010 <TIME_ON:4>1300 <BAND:3>20m <MODE:2>CW <DXCC:3>289 <EOR>\n";
                 notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
@@ -314,7 +314,7 @@ void pota() {
         CHECK([mapStatusText() hasPrefix:@"POTA US-2001 Test Park North (US-NJ): not worked."] &&
                   [((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue isEqualToString:@"US-2001  Test Park North"],
               "a row chosen: the park chosen on the map, titled in the contact panel: %s", mapStatusText().UTF8String);
-        // Its halo, and Style Options' spotlight: away from the park the map dims.
+        // Its halo, and Map Display's spotlight: away from the park the map dims.
         NSPoint farAway = pointFor(-75.8, 40.1);  // in FN20, a worked square, its colour away from the park
         NSColor *unlit = colourAt(mapImage(), farAway);
         CHECK(mapDisplaySet(@"spotlight", true), "Style Options: Spotlight what's chosen");
@@ -437,7 +437,7 @@ void pota() {
         showBox(-74.72, 40.62, -74.28, 41.12);  // a region's fit stops at about 8 degrees: zoom in from there
         for (int k = 0; k < 5; ++k) [findButton(mapw.contentView, @"+") performClick:nil];
         snapshot(mapw, "map-pota-outlines-near");
-        // Style Options: outline only. US-2001's outline, big enough now, is drawn without its badge (the
+        // Map Display: outline only. US-2001's outline, big enough now, is drawn without its badge (the
         // badge's pale disc beside its tree gone); the pointer still finds the park in it.
         {
             NSPoint parkAt = pointFor(-74.60, 41.05);
@@ -450,14 +450,14 @@ void pota() {
                 return c.redComponent > 0.8 && c.redComponent - c.blueComponent > 0.06;
             };
             bool badge = pale();
-            CHECK(mapDisplayPick(@"parkOutlines", @"Outline only"), "Style Options: Parks with an outline: Outline only");
+            CHECK(mapDisplayPick(@"parkoutlines", @"Outline only"), "Style Options: Parks with an outline: Outline only");
             bool gone = !pale();
             [mapView mouseMoved:mouse(NSEventTypeMouseMoved, parkAt, 0)];
             CHECK(badge && gone && [hoverText() hasPrefix:@"POTA US-2001 Test Park North (US-NJ): not worked."],
                   "outline only: the badge gone (it was %s), the park found in its outline: %s", badge ? "there" : "missing",
                   hoverText().UTF8String);
             snapshot(mapw, "map-pota-outline-only");
-            CHECK(mapDisplayPick(@"parkOutlines", @"Badge and outline"), "and back to a badge on the outline");
+            CHECK(mapDisplayPick(@"parkoutlines", @"Badge and outline"), "and back to a badge on the outline");
             closeMapDisplay();
         }
         NSString *credit = [mapView performSelector:@selector(creditLine)];

@@ -104,7 +104,7 @@ bool boxesMeet(NSRect a, NSRect b) {
 // The selected QSO's time, when Sun at is the selected QSO's time and one is selected; else -1.
 - (double)qsoSunSeconds {
     const double now = -1;
-    if (_style.sunTime != 1) return now;
+    if (_look.sunTime != 1) return now;
     const ADIFMapHit &h = _selected;
     std::vector<size_t> qsos;
     if (h.kind == ADIFMapHit::Contact && h.index < _contacts.size()) qsos = _contacts[h.index].qsos;
@@ -129,7 +129,7 @@ bool boxesMeet(NSRect a, NSRect b) {
 // size, each pixel by the sun's height there (adif_sun), so it fits every projection.
 - (void)drawDayNight:(MapDrawCtx &)d {
     MAP_INTERVAL("drawDayNight");
-    if (!_style.dayNight && !_style.greyLine) return;
+    if (!_look.dayNight && !_look.greyLine) return;
     NSRect b = d.b;
     double t = [self sunSeconds];
     adif::SunPosition sun = adif::sunAt(t);
@@ -143,8 +143,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (![self lonLatAt:p lon:&lon lat:&lat]) continue;
             double e = adif::solarElevation(sun, lat, lon);
             double dark = 0, gold = 0;
-            if (_style.dayNight && e < 0) dark = 0.65 * std::min(1.0, -e / 18.0);  // black, up to 65% at 18 degrees down
-            if (_style.greyLine && e < 0.8 && e > -6) gold = 0.32 * (1 - std::fabs(e + 2.6) / 3.4);
+            if (_look.dayNight && e < 0) dark = 0.65 * std::min(1.0, -e / 18.0);  // black, up to 65% at 18 degrees down
+            if (_look.greyLine && e < 0.8 && e > -6) gold = 0.32 * (1 - std::fabs(e + 2.6) / 3.4);
             gold = std::max(0.0, gold);
             // Premultiplied RGBA: black for the night, gold (0xFFB340) for the grey line, over each other.
             double a = gold + dark * (1 - gold);
@@ -163,7 +163,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     if (bitmap) CGContextRelease(bitmap);
     CGColorSpaceRelease(space);
     // The terminator, and the sun where it is overhead.
-    if (_style.dayNight) {
+    if (_look.dayNight) {
         std::vector<std::pair<double, double>> edge = adif::sunCircle(sun, 0, 2);
         edge.push_back(edge.front());
         NSBezierPath *line = [self viewPath:edge close:NO wraps:YES];
@@ -198,7 +198,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     kept.use(_pr);
     ViewTransform xf = [self viewTransform];
     for (MapLayerId l : {kLayerCq, kLayerItu, kLayerStates, kLayerCounties}) {
-        if (!_style[l].show) continue;
+        if (!_look[l].show) continue;
         const adif::AreaIndex &index = adif::areaIndex(layerOverlay(l));
         auto id = [&](size_t i) { return (uint64_t)layerOverlay(l) << 32 | (uint64_t)i; };
         bool missing = false;
@@ -226,9 +226,9 @@ bool boxesMeet(NSRect a, NSRect b) {
             for (const ADIFMapHit *h : {&_hover, &_selected}) lit = lit || (h->kind == ADIFMapHit::Area && h->layer == l && h->index == i);
             region.windingRule = NSWindingRuleEvenOdd;
             static const CGFloat kShade[] = {0.22, 0.38, 0.55};
-            [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_style.areaShade, 0, 2)]] setFill];
+            [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_look.areaShade, 0, 2)]] setFill];
             [region fill];
-            if (_style.hatch && !_areaAgg[l][name].confirmed) [self hatch:region];
+            if (_look.hatch && !_areaAgg[l][name].confirmed) [self hatch:region];
             region.lineWidth = lit ? 2 : 0.8;
             region.lineJoinStyle = NSLineJoinStyleRound;
             [[c colorWithAlphaComponent:0.9] setStroke];
@@ -249,7 +249,7 @@ bool boxesMeet(NSRect a, NSRect b) {
 - (void)drawBase:(MapDrawCtx &)d {
     MAP_INTERVAL("drawBase");
     NSRect b = self.bounds;
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
     // Views don't clip their drawing to their bounds since macOS 14: zoomed in, the
     // world would paint over the controls above and the list below.
@@ -382,7 +382,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     bool curved = d.curved;
     double west = d.west, south = d.south, east = d.east, north = d.north;
     double squareW = d.squareW;
-    if (_style[kLayerSquares].overlay) {
+    if (_look[kLayerSquares].overlay) {
         NSBezierPath *grid = [NSBezierPath bezierPath];
         double step = curved ? 2 : 180;
         for (int lon = -180; lon <= 180; lon += 20) {
@@ -424,7 +424,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     MAP_INTERVAL("drawDxccLand");
     NSRect b = d.b;
     _entityDot.assign(_entities.size(), true);
-    if (_style[kLayerCountries].show) {
+    if (_look[kLayerCountries].show) {
         const OverlayCache &land = overlay(adif::Overlay::Subunits);
         auto ring = [&](const adif::RingRef &ref) {
             return ref.area < land.areas.size() && ref.ring < land.areas[ref.area].rings.size() ? &land.areas[ref.area].rings[ref.ring] : nullptr;
@@ -468,9 +468,9 @@ bool boxesMeet(NSRect a, NSRect b) {
             bool lit = (_hover.kind == ADIFMapHit::Dxcc && _hover.index == i) || (_selected.kind == ADIFMapHit::Dxcc && _selected.index == i);
             region.windingRule = NSWindingRuleEvenOdd;  // a country inside another (Lesotho) stays out
             static const CGFloat kShade[] = {0.25, 0.42, 0.6};
-            [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_style.areaShade, 0, 2)]] setFill];
+            [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_look.areaShade, 0, 2)]] setFill];
             [region fill];
-            if (_style.hatch && !_entityAgg[i].confirmed) [self hatch:region];
+            if (_look.hatch && !_entityAgg[i].confirmed) [self hatch:region];
             region.lineWidth = lit ? 2 : 1;
             region.lineJoinStyle = NSLineJoinStyleRound;
             [[c colorWithAlphaComponent:0.95] setStroke];
@@ -493,20 +493,20 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGFloat width, labelSize, minPixels;
     };
     const OverlayStyle overlayStyles[] = {
-        {_style[kLayerCountries].overlay, _style[kLayerCountries].labels, adif::Overlay::Countries, [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
-        {_style[kLayerStates].overlay, _style[kLayerStates].labels, adif::Overlay::UsStates, [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
-        {_style[kLayerItu].overlay, _style[kLayerItu].labels, adif::Overlay::ItuZones, pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
-        {_style[kLayerCq].overlay, _style[kLayerCq].labels, adif::Overlay::CqZones, pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
+        {_look[kLayerCountries].overlay, _look[kLayerCountries].labels, adif::Overlay::Countries, [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
+        {_look[kLayerStates].overlay, _look[kLayerStates].labels, adif::Overlay::UsStates, [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
+        {_look[kLayerItu].overlay, _look[kLayerItu].labels, adif::Overlay::ItuZones, pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
+        {_look[kLayerCq].overlay, _look[kLayerCq].labels, adif::Overlay::CqZones, pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
         // US counties from 2.5x: the whole world would be a grey mesh.
-        {_style[kLayerCounties].overlay && _zoom >= 2.5, _style[kLayerCounties].labels, adif::Overlay::UsCounties, [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
+        {_look[kLayerCounties].overlay && _zoom >= 2.5, _look[kLayerCounties].labels, adif::Overlay::UsCounties, [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
     };
     // City names come before county names (Milwaukee the city, not the county, by its dot): with
     // both shown, the counties' names wait for the cities and go only where they're clear of them.
-    d.countiesAfterCities = _style[kLayerCities].overlay && _style[kLayerCities].labels && !mapDetail().empty();
+    d.countiesAfterCities = _look[kLayerCities].overlay && _look[kLayerCities].labels && !mapDetail().empty();
     MapCaches &caches = [self caches];
     ViewTransform xf = [self viewTransform];
     // The names' texts and sizes, kept for the text size (the overlays' names are their own data, not translated).
-    if (caches.overlayNamesFor != _style.textScale) caches.overlayNames.clear(), caches.overlayNamesFor = _style.textScale;
+    if (caches.overlayNamesFor != _look.textScale) caches.overlayNames.clear(), caches.overlayNamesFor = _look.textScale;
     for (const OverlayStyle &os : overlayStyles) {
         if (!os.on) continue;
         const OverlayCache &oc = overlay(os.which);
@@ -525,7 +525,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         [[os.color colorWithAlphaComponent:os.color.alphaComponent * d.ref] setStroke];
         [lines stroke];
         if (!os.names) continue;
-        NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:os.labelSize * _style.textScale weight:NSFontWeightSemibold],
+        NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:os.labelSize * _look.textScale weight:NSFontWeightSemibold],
                                 NSForegroundColorAttributeName : [os.color colorWithAlphaComponent:0.95 * std::max(d.ref, (CGFloat)0.55)]};
         auto nameId = [&](size_t i) { return (uint64_t)os.which << 32 | (uint64_t)i; };
         std::vector<std::pair<size_t, NSPoint>> near;  // the areas whose name's place is in view, in order
@@ -573,7 +573,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     double south = d.south, north = d.north;
-    bool showWorked = _style[kLayerIota].show, showOthers = _style[kLayerIota].overlay;
+    bool showWorked = _look[kLayerIota].show, showOthers = _look[kLayerIota].overlay;
     if (showWorked || showOthers) {
         const std::vector<adif::IotaGroup> &groups = ADIFIotaGroups();
         NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);
@@ -615,11 +615,11 @@ bool boxesMeet(NSRect a, NSRect b) {
         [unworked setLineDash:dash count:2 phase:0];
         [[tint colorWithAlphaComponent:0.75] setStroke];
         [unworked stroke];
-        if (_style[kLayerIota].labels) {
+        if (_look[kLayerIota].labels) {
             NSShadow *halo = [[NSShadow alloc] init];
             halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
             halo.shadowBlurRadius = 2;
-            NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _style.textScale weight:NSFontWeightSemibold],
+            NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                                     NSForegroundColorAttributeName : [tint colorWithAlphaComponent:0.95], NSShadowAttributeName : halo};
             std::vector<NSRect> taken;
             for (size_t k = 0; k < shown.size(); ++k) {
@@ -649,12 +649,12 @@ bool boxesMeet(NSRect a, NSRect b) {
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
     double south = d.south, north = d.north;
-    if (_style[kLayerCities].overlay && !mapDetail().empty()) {
+    if (_look[kLayerCities].overlay && !mapDetail().empty()) {
         double web = webZoom(_zoom);
         NSShadow *halo = [[NSShadow alloc] init];
         halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
         halo.shadowBlurRadius = 2.5;
-        NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10.5 * _style.textScale weight:NSFontWeightMedium],
+        NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10.5 * _look.textScale weight:NSFontWeightMedium],
                                 NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:ink alpha:0.92], NSShadowAttributeName : halo};
         size_t shown = 0;
         for (const adif::DetailCity &c : mapDetail().cities()) {
@@ -668,7 +668,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             [[NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.8] setStroke];
             dot.lineWidth = 0.8;
             [dot stroke];
-            if (_style[kLayerCities].labels) {
+            if (_look[kLayerCities].labels) {
                 NSString *name = ADIFString(c.name);
                 NSSize sz = [name sizeWithAttributes:attrs];
                 NSRect r = NSMakeRect(p.x + 4, p.y - sz.height / 2, sz.width, sz.height);
@@ -724,12 +724,12 @@ bool boxesMeet(NSRect a, NSRect b) {
     MAP_INTERVAL("drawLines");
     CGContextRef ctx = d.ctx;
     bool globe = d.globe;
-    bool arched = globe && _style.arcs;
-    if (_style.paths && arched) CGContextRestoreGState(ctx);
+    bool arched = globe && _look.arcs;
+    if (_look.paths && arched) CGContextRestoreGState(ctx);
     // The lines' ends and colours, kept until the log, home or the colours change (KeptLines in MapCaches.h).
     KeptLines &kept = [self caches].lines;
-    decltype(kept.key) key{_dataGeneration, _hasHome, _homeLat, _homeLon, _style.colorBy, _style.palette, _qsosPerBandGeneration};
-    if (_style.paths && (!kept.made || kept.key != key)) {
+    decltype(kept.key) key{_dataGeneration, _hasHome, _homeLat, _homeLon, _look.colorBy, _look.palette, _qsosPerBandGeneration};
+    if (_look.paths && (!kept.made || kept.key != key)) {
         MAP_INTERVAL("linesMade");
         kept = KeptLines();
         kept.key = key, kept.made = true;
@@ -767,9 +767,9 @@ bool boxesMeet(NSRect a, NSRect b) {
             kept.lines.push_back({flat, flon, tlat, tlon, colour});
         }
     }
-    if (_style.paths) {
+    if (_look.paths) {
         static const CGFloat kStrength[] = {0.35, 0.65, 0.95};
-        CGFloat strength = kStrength[std::clamp(_style.lineOpacity, 0, 2)];
+        CGFloat strength = kStrength[std::clamp(_look.lineOpacity, 0, 2)];
         if (kept.strokeStrength != strength) {
             for (KeptLine &l : kept.lines) l.stroke = [l.colour colorWithAlphaComponent:strength];
             kept.strokeStrength = strength;
@@ -807,7 +807,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             }
         }
     }
-    if (_style.paths && arched) {  // back inside the world for the rest
+    if (_look.paths && arched) {  // back inside the world for the rest
         CGContextSaveGState(ctx);
         [d.world addClip];
     }
@@ -818,8 +818,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     MAP_INTERVAL("drawSquares");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
-    if (_style[kLayerSquares].show) {
-        CGFloat alpha = _style.fill == 1 ? 0.45 : 0.85;
+    if (_look[kLayerSquares].show) {
+        CGFloat alpha = _look.fill == 1 ? 0.45 : 0.85;
         // Each square's outline on the plane, kept for the projection by its grid; out of view, its path isn't made.
         KeptOnPlane<std::string> &kept = [self caches].squares;
         kept.use(_pr);
@@ -843,14 +843,14 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (r.size.width < 2) {  // the whole world: at least a dot
                 [[c colorWithAlphaComponent:alpha] setFill];
                 NSRectFill(NSMakeRect(NSMidX(r) - 1, NSMidY(r) - 1, 2, 2));
-            } else if (_style.fill == 2) {
+            } else if (_look.fill == 2) {
                 cell.lineWidth = 1.5;
                 [c setStroke];
                 [cell stroke];
             } else {
                 [[c colorWithAlphaComponent:alpha] setFill];
                 [cell fill];
-                if (_style.hatch && !_squareAgg[i].confirmed) [self hatch:cell];
+                if (_look.hatch && !_squareAgg[i].confirmed) [self hatch:cell];
                 if (pal.dark && darkColour(c)) {  // a dark square (60m's navy) needs an edge on a dark map
                     cell.lineWidth = 1;
                     [[NSColor colorWithCalibratedWhite:1 alpha:0.5] setStroke];
@@ -869,7 +869,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     double west = d.west, south = d.south, east = d.east, north = d.north;
     double squareW = d.squareW;
     double fieldW = d.fieldW;
-    if (_style[kLayerSquares].overlay && _style[kLayerSquares].labels) {
+    if (_look[kLayerSquares].overlay && _look[kLayerSquares].labels) {
         if (fieldW >= 44 && squareW < 36)
             for (int fx = 0; fx < 18; ++fx)
                 for (int fy = 0; fy < 18; ++fy) {
@@ -900,7 +900,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     CGFloat ink = d.ink;
     bool globe = d.globe;
     double ppu = d.ppu;
-    if (_style.rings && _hasHome) {
+    if (_look.rings && _hasHome) {
         double step = _zoom < 3 ? 2500 : _zoom < 8 ? 1000 : 500;
         NSBezierPath *rings = [NSBezierPath bezierPath];
         for (double km = step; km < 20000; km += step) {
@@ -947,7 +947,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     MAP_INTERVAL("drawDxccDots");
     NSRect b = d.b;
     CGFloat ink = d.ink;
-    if (_style[kLayerCountries].show)
+    if (_look[kLayerCountries].show)
         for (size_t i = 0; i < _entities.size(); ++i) {
             if (i < _entityDot.size() && !_entityDot[i]) continue;
             const ADIFMapEntity &e = _entities[i];
@@ -979,7 +979,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             bool lit = (_hover.kind == ADIFMapHit::Contact && _hover.index == i) || (_selected.kind == ADIFMapHit::Contact && _selected.index == i);
             NSColor *edge = lit ? [NSColor colorWithCalibratedWhite:ink alpha:1]
                                 : [NSColor colorWithCalibratedWhite:pal.dark && darkColour(c) ? 1 : 0 alpha:0.85];
-            if (_style.contact == 2) {  // crosshairs: a dark halo under the coloured lines
+            if (_look.contact == 2) {  // crosshairs: a dark halo under the coloured lines
                 m.lineWidth = 3.2;
                 [edge setStroke];
                 [m stroke];
@@ -1005,7 +1005,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     // Each reference's place, and whether the POTA layer marks it on its badge, kept until the log, the POTA layer's Show or the
     // park list change (KeptPrograms).
     KeptPrograms &kept = [self caches].programs;
-    if (decltype(kept.key) key{_dataGeneration, _style[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
+    if (decltype(kept.key) key{_dataGeneration, _look[kLayerPota].show, (uintptr_t)ADIFPotaParks().parks().data(), ADIFPotaParks().size()};
         kept.key != key) {
         MAP_INTERVAL("programsPlaced");
         kept.key = key;
@@ -1025,7 +1025,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         NSPoint p = [self viewPointForLon:lon lat:lat];
         if (!NSPointInRect(p, NSInsetRect(b, -10, -10))) continue;
         bool pota = pk.program == "POTA";
-        NSBezierPath *m = [self marker:pota ? 1 : 2 at:p size:(pota ? 5.5 : 5) * _style.marker];
+        NSBezierPath *m = [self marker:pota ? 1 : 2 at:p size:(pota ? 5.5 : 5) * _look.marker];
         [(pota ? rgb(pal.park) : [self programColor:pk.program]) setFill];
         [m fill];
         bool lit = (_hover.kind == ADIFMapHit::Park && _hover.index == i) || (_selected.kind == ADIFMapHit::Park && _selected.index == i);
@@ -1040,11 +1040,11 @@ bool boxesMeet(NSRect a, NSRect b) {
     MAP_INTERVAL("drawMine");
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
-    if (_style.mine)
+    if (_look.mine)
         for (const std::string &g : _data.mine) {
             double lat = 0, lon = 0;
             if (!adif::gridToLatLon(g, &lat, &lon)) continue;
-            NSBezierPath *star = [self marker:3 at:[self viewPointForLon:lon lat:lat] size:7.5 * _style.marker];
+            NSBezierPath *star = [self marker:3 at:[self viewPointForLon:lon lat:lat] size:7.5 * _look.marker];
             [rgb(pal.me) setFill];
             [star fill];
             [[NSColor colorWithCalibratedWhite:ink alpha:1] setStroke];
@@ -1083,7 +1083,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         case ADIFMapHit::Pota: {
             const adif::PotaParks &list = ADIFPotaParks();
             if (h.index >= list.size() || !list.parks()[h.index].placed) return false;
-            lat = list.parks()[h.index].lat, lon = list.parks()[h.index].lon, *r = 9 * _style.marker;
+            lat = list.parks()[h.index].lat, lon = list.parks()[h.index].lon, *r = 9 * _look.marker;
             for (const ADIFParkSpot &sp : _potaSpots)
                 if (sp.park == h.index) {
                     if (sp.outlined) return false;  // its outline is the marker
@@ -1093,9 +1093,9 @@ bool boxesMeet(NSRect a, NSRect b) {
         }
         case ADIFMapHit::Contact: {
             if (h.index >= _contacts.size()) return false;
-            lat = _contacts[h.index].lat, lon = _contacts[h.index].lon, *r = kPin * _style.marker + 2;
+            lat = _contacts[h.index].lat, lon = _contacts[h.index].lon, *r = kPin * _look.marker + 2;
             *p = [self viewPointForLon:lon lat:lat];
-            if (_style.contact == 0) p->y += 2.2 * kPin * _style.marker;  // a pin: round its head
+            if (_look.contact == 0) p->y += 2.2 * kPin * _look.marker;  // a pin: round its head
             return NSPointInRect(*p, NSInsetRect(self.bounds, -20, -20));
         }
         case ADIFMapHit::Dxcc:
@@ -1104,7 +1104,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             break;
         case ADIFMapHit::Park:
             if (h.index >= _data.parks.size() || !adif::gridToLatLon(_data.parks[h.index].grid, &lat, &lon)) return false;
-            *r = 6 * _style.marker;
+            *r = 6 * _look.marker;
             break;
         default: return false;
     }
@@ -1247,7 +1247,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     [NSGraphicsContext restoreGraphicsState];
 }
 
-// Style Options' spotlight: with something chosen, the rest of the map dimmed, the chosen thing
+// Map Display's spotlight: with something chosen, the rest of the map dimmed, the chosen thing
 // (and a little round it, or its own square, area, outline or box) left clear.
 - (void)drawSpotlight:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotlight");
@@ -1295,7 +1295,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 // A park's badge's radius: larger for a park you worked, smaller where many show.
 - (double)parkBadgeRadius:(const ADIFParkSpot &)sp {
-    return (sp.pin ? 10.0 : sp.small ? 6.0 : 9.0) * _style.marker;
+    return (sp.pin ? 10.0 : sp.small ? 6.0 : 9.0) * _look.marker;
 }
 
 // A park's badge, as on POTA's own map. A park you haven't worked: a pale disc (dark on the
@@ -1304,7 +1304,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // tree, or a dark one on a light colour; a star at its shoulder, in your station's colour, for a
 // park you activated. The one under the pointer or chosen is ringed in ink.
 - (void)drawParkBadgeAt:(NSPoint)c radius:(double)r color:(NSColor *)color worked:(BOOL)worked activated:(BOOL)activated lit:(BOOL)lit {
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *srgb = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     bool light = srgb && 0.2126 * srgb.redComponent + 0.7152 * srgb.greenComponent + 0.0722 * srgb.blueComponent > 0.45;
     NSColor *edge = light ? [color blendedColorWithFraction:0.45 ofColor:NSColor.blackColor] : color;  // to stand out on a pale disc or map
@@ -1343,23 +1343,23 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (NSColor *)parkColor:(const ADIFParkSpot &)sp {
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     return sp.activated ? rgb(pal.me) : sp.pin ? [self colorFor:sp.agg entity:NO] : rgb(pal.park);
 }
 
 // Where the POTA layer's markers go in the view as it is now. Show: a badge at each park you
 // worked (hunted first, then the ones you activated, on top). Overlay: a badge at each other
 // active park, smaller where more than 250 show, a small dot each where more than 1,500 would
-// (the Filters limit them). With Style Options' outline only, a park whose outline is big enough
+// (the Filters limit them). With Map Display's outline only, a park whose outline is big enough
 // to see is drawn as that instead. Worked out again when the view, the log, the list or the
 // outlines change; the pointer and the list of parks in view find them here.
 - (void)placeParks {
     MAP_INTERVAL("placeParks");
     NSRect b = self.bounds;
     const adif::PotaParks &list = ADIFPotaParks();
-    bool show = _style[kLayerPota].show, open = _style[kLayerPota].overlay;
-    auto key = std::make_tuple(_cx, _cy, _zoom, _pr.centerLat(), _pr.centerLon(), (int)_pr.kind(), b.size.width, b.size.height, _style.marker,
-                               (int)show * 2 + (int)open + 4 * (int)_style.parkOutlineOnly, (uintptr_t)list.parks().data(), list.size(),
+    bool show = _look[kLayerPota].show, open = _look[kLayerPota].overlay;
+    auto key = std::make_tuple(_cx, _cy, _zoom, _pr.centerLat(), _pr.centerLon(), (int)_pr.kind(), b.size.width, b.size.height, _look.marker,
+                               (int)show * 2 + (int)open + 4 * (int)_look.parkOutlineOnly, (uintptr_t)list.parks().data(), list.size(),
                                _dataGeneration, (uintptr_t)parkoutlines::generation(), parkoutlines::all().size());
     if (key == _parksPlacedFor) return;
     _parksPlacedFor = key;
@@ -1403,7 +1403,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
                 sp.park = i, sp.at = q, sp.pin = true, sp.activated = activated, sp.agg = [self aggregate:w.hunted];
                 _potaSpots.push_back(sp);
             }
-    if (_style.parkOutlineOnly)
+    if (_look.parkOutlineOnly)
         for (ADIFParkSpot &sp : _potaSpots) {
             const adif::ParkOutline *o = parkoutlines::find(list.parks()[sp.park].ref);
             if (!o) continue;
@@ -1477,7 +1477,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // colours), Overlay for the others the Filters let show (outlined in the park colour); not when
 // it would be under a few points across, where its badge or dot says it all.
 - (bool)outlineDrawn:(const adif::ParkOutline &)o park:(const adif::PotaPark *)p worked:(bool)worked {
-    if (!p || !(worked ? _style[kLayerPota].show : _style[kLayerPota].overlay && [self parkFiltered:*p])) return false;
+    if (!p || !(worked ? _look[kLayerPota].show : _look[kLayerPota].overlay && [self parkFiltered:*p])) return false;
     NSPoint a = [self viewPointForLon:o.west lat:o.south], b = [self viewPointForLon:o.east lat:o.north];
     return std::max(std::fabs(b.x - a.x), std::fabs(b.y - a.y)) >= 4;
 }
@@ -1487,10 +1487,10 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     MAP_INTERVAL("drawParkOutlines");
     if (!parkoutlines::shown()) return;
     _outlineCredit = 0;
-    if (!_style[kLayerPota].show && !_style[kLayerPota].overlay) return;
+    if (!_look[kLayerPota].show && !_look[kLayerPota].overlay) return;
     const std::vector<adif::ParkOutline> &outlines = parkoutlines::all();
     if (outlines.empty()) return;
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     const adif::PotaParks &list = ADIFPotaParks();
     double west, south, east, north;
     [self visibleWest:&west south:&south east:&east north:&north];
@@ -1527,7 +1527,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 - (size_t)parkOutlineAt:(double)lon lat:(double)lat {
     if (!parkoutlines::shown()) return (size_t)-1;
-    if (!_style[kLayerPota].show && !_style[kLayerPota].overlay) return (size_t)-1;
+    if (!_look[kLayerPota].show && !_look[kLayerPota].overlay) return (size_t)-1;
     const adif::PotaParks &list = ADIFPotaParks();
     std::set<size_t> worked;
     for (const ADIFParkSpot &sp : _potaSpots)
@@ -1545,14 +1545,14 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // worked; not where the outline is drawn instead.
 - (void)drawParkBadges:(BOOL)worked {
     MAP_INTERVAL("drawParkBadges");
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *tint = rgb(pal.park);
     std::vector<CGRect> dots;
     for (const ADIFParkSpot &sp : _potaSpots) {
         if (sp.pin != (bool)worked || sp.outlined) continue;
         bool lit = (_hover.kind == ADIFMapHit::Pota && _hover.index == sp.park) || (_selected.kind == ADIFMapHit::Pota && _selected.index == sp.park);
         if (sp.dot && !lit) {
-            double r = 1.7 * _style.marker;
+            double r = 1.7 * _look.marker;
             dots.push_back(CGRectMake(sp.at.x - r, sp.at.y - r, 2 * r, 2 * r));
             continue;
         }
@@ -1613,14 +1613,14 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 - (void)drawParkLabelsIn:(NSRect)b {
     MAP_INTERVAL("drawParkLabelsIn");
     const adif::PotaParks &list = ADIFPotaParks();
-    const MapPalette &pal = paletteAt(_style.palette);
+    const MapPalette &pal = paletteAt(_look.palette);
     NSColor *ink = pal.night ? [NSColor colorWithCalibratedWhite:1 alpha:0.9] : [NSColor colorWithCalibratedWhite:0.08 alpha:0.92];
-    NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _style.textScale weight:NSFontWeightSemibold], NSForegroundColorAttributeName : ink};
-    NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _style.textScale], NSForegroundColorAttributeName : ink};
+    NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold], NSForegroundColorAttributeName : ink};
+    NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _look.textScale], NSForegroundColorAttributeName : ink};
     KeptParkLabels &kept = [self caches].parkLabels;
-    if (decltype(kept.textsFor) textsFor{(uintptr_t)list.parks().data(), list.size(), _style.textScale}; kept.textsFor != textsFor)
+    if (decltype(kept.textsFor) textsFor{(uintptr_t)list.parks().data(), list.size(), _look.textScale}; kept.textsFor != textsFor)
         kept.texts.clear(), kept.textsFor = textsFor;
-    if (decltype(kept.placedFor) placedFor{_parksPlacedCount, _style.textScale, b.origin.x, b.origin.y, b.size.width, b.size.height};
+    if (decltype(kept.placedFor) placedFor{_parksPlacedCount, _look.textScale, b.origin.x, b.origin.y, b.size.width, b.size.height};
         kept.placedFor != placedFor) {
         MAP_INTERVAL("parkLabelsPlaced");
         kept.placedFor = placedFor;
@@ -1732,7 +1732,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 // A spot: a dot inside a ring, in its colour (spotColor: Colour by), like a station calling.
 - (NSBezierPath *)spotMarkerAt:(NSPoint)p {
-    double r = 3 * _style.marker, ring = 6 * _style.marker;
+    double r = 3 * _look.marker, ring = 6 * _look.marker;
     NSBezierPath *m = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - r, p.y - r, 2 * r, 2 * r)];
     [m appendBezierPath:[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - ring, p.y - ring, 2 * ring, 2 * ring)]];
     return m;
@@ -1768,7 +1768,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         [circle stroke];
     }
     if (!s.spot.heardMe && s.status.need == adif::SpotNeed::NewDxcc) {
-        double outer = ring + 2.6 * _style.marker;
+        double outer = ring + 2.6 * _look.marker;
         NSBezierPath *second = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - outer, p.y - outer, 2 * outer, 2 * outer)];
         second.lineWidth = 1.1;
         [second stroke];
@@ -1779,14 +1779,14 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // Motion), on a layer over the map so that the map isn't drawn again to turn it.
 - (void)placeHoverRings {
     MAP_INTERVAL("placeHoverRings");
-    bool on = _hover.kind == ADIFMapHit::Spot && _hover.index < _spots.size() && _style[kLayerSpots].show;
+    bool on = _hover.kind == ADIFMapHit::Spot && _hover.index < _spots.size() && _look[kLayerSpots].show;
     if (!on && !_hoverRingsView) return;
     if (!_hoverRingsView) {
         _hoverRingsView = [[ADIFPassThroughView alloc] initWithFrame:self.bounds];
         _hoverRingsView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         _hoverRingsView.layer = [CALayer layer];  // its own layers (layer-hosting)
         _hoverRingsView.wantsLayer = YES;
-        _hoverRingsView.identifier = @"map.hoverRings";
+        _hoverRingsView.identifier = @"map.hoverrings";
         CAShapeLayer *ring = [CAShapeLayer layer];
         ring.fillColor = nil;
         ring.lineWidth = 2.2;  // as a lit spot's ring
@@ -1801,7 +1801,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     if (!on) return [CATransaction commit];
     const ADIFMapSpot &s = _spots[_hover.index];
     NSPoint p = [self viewPointForLon:s.lon lat:s.lat];
-    NSColor *c = paletteAt(_style.palette).night ? NSColor.systemRedColor : [self spotColor:s];
+    NSColor *c = paletteAt(_look.palette).night ? NSColor.systemRedColor : [self spotColor:s];
     double rad = [self spotRadius:s], circumference = 2 * M_PI * rad;
     ring.frame = CGRectMake(p.x - rad - 2, p.y - rad - 2, 2 * rad + 4, 2 * rad + 4);
     CGPathRef path = CGPathCreateWithEllipseInRect(CGRectMake(2, 2, 2 * rad, 2 * rad), nullptr);
@@ -1827,13 +1827,13 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (double)spotRadius:(const ADIFMapSpot &)s {
-    return (potaSpot(s.spot) ? 6.5 * 1.6 : 6) * _style.marker;
+    return (potaSpot(s.spot) ? 6.5 * 1.6 : 6) * _look.marker;
 }
 
-// Newer spots solid, older ones fainter (unless Style Options turns fading off): full for the
+// Newer spots solid, older ones fainter (unless Map Display turns fading off): full for the
 // first 10 minutes, then down to 0.45 at the Spots filter's age (or an hour).
 - (CGFloat)spotAlpha:(const ADIFMapSpot &)s {
-    if (!_style.spotFade || s.spot.epoch <= 0 || _spotsNow <= 0) return 1;
+    if (!_look.spotFade || s.spot.epoch <= 0 || _spotsNow <= 0) return 1;
     double age = (double)(_spotsNow - s.spot.epoch), span = _spotMaxAge > 600 ? (double)_spotMaxAge : 3600;
     if (age <= 600) return 1;
     return (CGFloat)std::max(0.45, 1 - 0.55 * (age - 600) / std::max(1.0, span - 600));
@@ -1852,7 +1852,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 // Overlay: a line from each spotter to the station it heard, in the spot's colour, fainter, or
-// faint grey (Style Options). The lines of the spot or spotter under the pointer or chosen show
+// faint grey (Map Display). The lines of the spot or spotter under the pointer or chosen show
 // in the spot's colour while Show is on, Overlay or not, on top.
 // Diagonal lines across a worked area not yet confirmed: its confirmation told by more than colour.
 - (void)hatch:(NSBezierPath *)path {
@@ -1866,7 +1866,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         [lines lineToPoint:NSMakePoint(x + NSHeight(r), NSMaxY(r))];
     }
     lines.lineWidth = 1;
-    [[NSColor colorWithCalibratedWhite:paletteAt(_style.palette).dark ? 1 : 0 alpha:0.35] setStroke];
+    [[NSColor colorWithCalibratedWhite:paletteAt(_look.palette).dark ? 1 : 0 alpha:0.35] setStroke];
     [lines stroke];
     [NSGraphicsContext restoreGraphicsState];
 }
@@ -1884,7 +1884,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     else return;
     double km = adif::greatCircleKm(_homeLat, _homeLon, lat, lon);
     if (km < 1) return;
-    bool arched = d.globe && _style.arcs;
+    bool arched = d.globe && _look.arcs;
     std::vector<std::pair<double, double>> pts = adif::greatCirclePath(_homeLat, _homeLon, lat, lon, 2);
     NSPoint m = NSMakePoint(NAN, NAN);
     NSBezierPath *path = nil;
@@ -1911,7 +1911,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     char bearing[16];
     snprintf(bearing, sizeof bearing, "%.0f\u00B0", adif::initialBearing(_homeLat, _homeLon, lat, lon));
     NSString *text = ADIFString(adif::distanceText(km, self.scaleInMiles) + "  \u00B7  " + bearing);
-    NSDictionary *a = @{NSFontAttributeName : theme::digits(10 * _style.textScale, NSFontWeightSemibold),
+    NSDictionary *a = @{NSFontAttributeName : theme::digits(10 * _look.textScale, NSFontWeightSemibold),
                         NSForegroundColorAttributeName : NSColor.whiteColor};
     NSSize sz = [text sizeWithAttributes:a];
     NSRect card = NSMakeRect(m.x - sz.width / 2 - 5, m.y - sz.height / 2 - 2, sz.width + 10, sz.height + 4);
@@ -1922,8 +1922,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 
 - (void)drawSpotLines:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotLines");
-    if (!_style[kLayerSpots].show) return;
-    bool arched = d.globe && _style.arcs;
+    if (!_look[kLayerSpots].show) return;
+    bool arched = d.globe && _look.arcs;
     if (arched) CGContextRestoreGState(d.ctx);  // arches show past the globe's edge: outside the world's clip, as the contacts' do
     std::set<std::string> litSpotters;
     for (const ADIFMapHit *h : {&_hover, &_selected})
@@ -1935,16 +1935,16 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
             bool spotLit = [self spotLit:k];
             for (const ADIFSpotHeard &h : s.heard) {
                 bool lit = spotLit || litSpotters.count(adif::spotterCall(h.call));
-                if (lit != (pass == 1) || (!lit && !_style[kLayerSpots].overlay)) continue;
+                if (lit != (pass == 1) || (!lit && !_look[kLayerSpots].overlay)) continue;
                 if (!lit && !drawn.insert({std::lround(h.lat * 10), std::lround(h.lon * 10), std::lround(s.lat * 10), std::lround(s.lon * 10)}).second)
                     continue;
                 NSBezierPath *path = arched ? [self archedViewPathFromLat:h.lat lon:h.lon toLat:s.lat lon:s.lon middle:nil]
                                             : [self viewPath:adif::greatCirclePath(h.lat, h.lon, s.lat, s.lon, 3) close:NO wraps:YES];
-                path.lineWidth = lit ? 1.8 : _style.spotLines == 0 ? 0.8 : 0.7;
+                path.lineWidth = lit ? 1.8 : _look.spotLines == 0 ? 0.8 : 0.7;
                 path.lineJoinStyle = NSLineJoinStyleRound;
                 NSColor *colour = lit                      ? [[self spotColor:s] colorWithAlphaComponent:0.9]
-                                  : _style.spotLines == 2 ? [NSColor colorWithCalibratedWhite:d.ink alpha:0.22]
-                                                          : [[self spotColor:s] colorWithAlphaComponent:(_style.spotLines == 1 ? 0.2 : 0.45) * [self spotAlpha:s]];
+                                  : _look.spotLines == 2 ? [NSColor colorWithCalibratedWhite:d.ink alpha:0.22]
+                                                          : [[self spotColor:s] colorWithAlphaComponent:(_look.spotLines == 1 ? 0.2 : 0.45) * [self spotAlpha:s]];
                 [colour setStroke];
                 [path stroke];
             }
@@ -1983,38 +1983,38 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (double)spotterRadius:(bool)lit {
-    return (lit ? 6.5 : _style.spotters == 1 ? 4.5 : 5.0) * _style.marker;
+    return (lit ? 6.5 : _look.spotters == 1 ? 4.5 : 5.0) * _look.marker;
 }
 
-// The stations that heard the spots (Style Options → Spotters), bigger and solid for the spot or
+// The stations that heard the spots (Map Display → Spotters), bigger and solid for the spot or
 // spotter under the pointer or chosen.
 - (void)drawSpotters:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotters");
-    if (!_style[kLayerSpots].show || _style.spotters == 0) return;
+    if (!_look[kLayerSpots].show || _look.spotters == 0) return;
     for (size_t j = 0; j < _spotters.size(); ++j) {
         NSPoint p = [self viewPointForLon:_spotters[j].lon lat:_spotters[j].lat];
         if (!NSPointInRect(p, NSInsetRect(d.b, -12, -12))) continue;
         bool lit = [self spotterLit:j];
-        [self drawSpotterAt:p radius:[self spotterRadius:lit] lit:lit dark:d.pal->dark faint:_style.spotters == 1];
+        [self drawSpotterAt:p radius:[self spotterRadius:lit] lit:lit dark:d.pal->dark faint:_look.spotters == 1];
     }
 }
 
 // Show: a marker at each station spotted. Labels: its call beside it, where there's room, with
-// what Style Options chooses under it (mode, frequency, age, report); then the spotters' calls.
+// what Map Display chooses under it (mode, frequency, age, report); then the spotters' calls.
 - (void)drawSpots:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpots");
-    if (!_style[kLayerSpots].show) return;
+    if (!_look[kLayerSpots].show) return;
     const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
     NSShadow *halo = [[NSShadow alloc] init];
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     NSColor *textColor = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9];
-    NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _style.textScale weight:NSFontWeightSemibold],
+    NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                             NSForegroundColorAttributeName : textColor, NSShadowAttributeName : halo};
-    NSDictionary *small = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _style.textScale], NSForegroundColorAttributeName : textColor,
+    NSDictionary *small = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _look.textScale], NSForegroundColorAttributeName : textColor,
                             NSShadowAttributeName : halo};
-    NSDictionary *spotterAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _style.textScale weight:NSFontWeightRegular],
+    NSDictionary *spotterAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _look.textScale weight:NSFontWeightRegular],
                                    NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.7],
                                    NSShadowAttributeName : halo};
     std::vector<NSRect> taken = d.taken;
@@ -2026,11 +2026,11 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         bool lit = [self spotLit:k], hovered = _hover.kind == ADIFMapHit::Spot && _hover.index == k;  // hovered: its rings turn instead
         CGFloat alpha = [self spotAlpha:s];
         if (potaSpot(s.spot)) {  // from a park: POTA's badge, calling
-            [self drawPotaSpotAt:p radius:6.5 * _style.marker color:[self spotColor:s] alpha:alpha lit:lit spot:s hovered:hovered];
+            [self drawPotaSpotAt:p radius:6.5 * _look.marker color:[self spotColor:s] alpha:alpha lit:lit spot:s hovered:hovered];
             continue;
         }
         NSColor *c = [[self spotColor:s] colorWithAlphaComponent:alpha];
-        double r = 3 * _style.marker, ring = 6 * _style.marker;
+        double r = 3 * _look.marker, ring = 6 * _look.marker;
         NSBezierPath *dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - r, p.y - r, 2 * r, 2 * r)];
         [c setFill];
         [dot fill];
@@ -2039,7 +2039,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         dot.lineWidth = lit ? 1.4 : 0.8;
         [dot stroke];
     }
-    // Each label a tag beside its marker: the call, then the details Style Options chooses, on a
+    // Each label a tag beside its marker: the call, then the details Map Display chooses, on a
     // card of the map's own colour edged in the spot's; the chosen spot's always shows (labels on
     // or off), edged in the accent colour, over the rest. On the globe they are drawn outside the
     // world's clip, so that a spot at the horizon has its label floating past the edge, not cut off.
@@ -2052,7 +2052,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         const ADIFMapSpot &s = _spots[k];
         NSPoint p = [self viewPointForLon:s.lon lat:s.lat];
         NSString *call = ADIFString((s.watched.empty() ? "" : "\u2605 ") + s.spot.activator);  // a star: on your watch list
-        NSString *details = ADIFString(adif::spotLabelDetails(s.spot, _style.spotLabel, now));
+        NSString *details = ADIFString(adif::spotLabelDetails(s.spot, _look.spotLabel, now));
         NSSize cs = [call sizeWithAttributes:tagCall];
         NSSize ds = details.length ? [details sizeWithAttributes:tagSmall] : NSZeroSize;
         double gap = [self spotRadius:s] + (chosen ? 9 : 5);  // the chosen one clears its halo
@@ -2080,11 +2080,11 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         taken.push_back(card);
     };
     size_t chosen = _selected.kind == ADIFMapHit::Spot && _selected.index < _spots.size() ? _selected.index : (size_t)-1;
-    if (_style[kLayerSpots].labels)
+    if (_look[kLayerSpots].labels)
         for (size_t k = 0; k < _spots.size() && k < 400; ++k)  // the newest first get the room
             if (k != chosen) callout(k, false);
     if (chosen != (size_t)-1) callout(chosen, true);
-    if (_style.spotters == 3)  // the spotters' calls last: they give way to everything else
+    if (_look.spotters == 3)  // the spotters' calls last: they give way to everything else
         for (size_t j = 0; j < _spotters.size(); ++j) {
             NSPoint p = [self viewPointForLon:_spotters[j].lon lat:_spotters[j].lat];
             NSString *text = ADIFString(_spotters[j].call);
@@ -2105,7 +2105,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (size_t)spotAt:(NSPoint)p {
-    if (!_style[kLayerSpots].show) return (size_t)-1;
+    if (!_look[kLayerSpots].show) return (size_t)-1;
     size_t best = (size_t)-1;
     double bestDistance = 1e9;
     for (size_t k = 0; k < _spots.size(); ++k) {  // newest first: on top
@@ -2117,7 +2117,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 - (size_t)spotterAt:(NSPoint)p {
-    if (!_style[kLayerSpots].show || _style.spotters == 0) return (size_t)-1;
+    if (!_look[kLayerSpots].show || _look.spotters == 0) return (size_t)-1;
     size_t best = (size_t)-1;
     double bestDistance = [self spotterRadius:false] + 2;
     for (size_t j = 0; j < _spotters.size(); ++j) {

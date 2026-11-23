@@ -134,8 +134,8 @@ const LayerUi kLayerUi[] = {
      N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room")},
 };
 
-ADIFMapStyle savedStyle() {
-    ADIFMapStyle s;
+ADIFMapLook savedLook() {
+    ADIFMapLook s;
     static const double kSizes[] = {0.75, 1.0, 1.4, 1.9};
     s.colorBy = settings::mapColorBy.get();
     s.palette = ADIFNightMode() ? 4 : settings::mapPalette.get();  // Night Mode: the Night (red) palette
@@ -237,9 +237,9 @@ int entityOf(int dxcc, const std::string &call) {
     return !countries.empty() && countries.lookup(call, &info) ? info.dxcc : 0;
 }
 
-// A flag and a space before a DXCC entity's name or a call, when Style Options shows flags.
+// A flag and a space before a DXCC entity's name or a call, when Map Display shows flags.
 std::string flagged(int dxcc, const std::string &text) {
-    std::string f = mw.view.style.flags ? adif::dxccFlag(dxcc) : "";
+    std::string f = mw.view.look.flags ? adif::dxccFlag(dxcc) : "";
     return f.empty() || text.empty() ? text : f + " " + text;
 }
 
@@ -280,13 +280,13 @@ void showContact(const ADIFMapHit &h, const std::string &text);
 
 // The zoom buttons on the map in the map's own light or dark.
 void updatePanelLook() {
-    mw.nav.appearance = [NSAppearance appearanceNamed:paletteAt(mw.view.style.palette).dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    mw.nav.appearance = [NSAppearance appearanceNamed:paletteAt(mw.view.look.palette).dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 }
 
 void updatePropagation();
 
-void applyStyle() {
-    mw.view.style = savedStyle();
+void applyLook() {
+    mw.view.look = savedLook();
     mw.view.scaleInMiles = settings::mapListUnits.get() == "mi";
     updatePanelLook();
     mw.view.hiddenPrograms = hiddenPrograms();
@@ -296,14 +296,14 @@ void applyStyle() {
 }
 
 // The look's settings shown again in the Map's sidebar; Settings' Map Display page follows (Services/MapDisplay.h).
-void fillStyle() {
-    ADIFMapStyle s = savedStyle();
-    mw.greyLineBox.state = s.greyLine ? NSControlStateValueOn : NSControlStateValueOff;  // the sidebar's, as Style Options left them
+void fillLook() {
+    ADIFMapLook s = savedLook();
+    mw.greyLineBox.state = s.greyLine ? NSControlStateValueOn : NSControlStateValueOff;  // the sidebar's, as Map Display left them
     mw.dayNightBox.state = s.dayNight ? NSControlStateValueOn : NSControlStateValueOff;
     mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
     mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
     mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
-    mw.paletteBar.selectedSegment = settings::mapPalette.get();  // the sidebar's and Style Options' the same
+    mw.paletteBar.selectedSegment = settings::mapPalette.get();  // the sidebar's and Map Display's the same
     mw.paletteBar.enabled = !ADIFNightMode();
     int terrain = settings::mapTerrain.get();  // Layers → Base map
     mw.terrainBox.state = terrain ? NSControlStateValueOn : NSControlStateValueOff;
@@ -346,12 +346,12 @@ void fillPrograms() {
     std::set<std::string> hidden = hiddenPrograms();
     menuItem(menu, @"Show All", false, ^{
         saveHidden({});
-        applyStyle();
+        applyLook();
         fillPrograms();
     });
     menuItem(menu, @"Hide All", false, ^{
         saveHidden(allPrograms());
-        applyStyle();
+        applyLook();
         fillPrograms();
     });
     [menu addItem:[NSMenuItem separatorItem]];
@@ -364,7 +364,7 @@ void fillPrograms() {
             std::set<std::string> h = hiddenPrograms();
             if (!h.erase(k)) h.insert(k);
             saveHidden(h);
-            applyStyle();
+            applyLook();
             fillPrograms();
         });
         item.image = swatch([mw.view programColor:key], true);
@@ -389,7 +389,7 @@ void otherProgramsChanged() {
         settings::mapHiddenProgramsBefore.set(v);
         saveHidden(all);
     }
-    applyStyle();
+    applyLook();
     fillPrograms();
 }
 
@@ -611,11 +611,11 @@ void refresh() {
         mw.view.showContacts = mw.contacts.state == NSControlStateValueOn;
         mw.view.qsosPerBand = qsosPerBand;
         mw.home = homeGrid(myGrids);
-        applyStyle();
+        applyLook();
         applyProjection();
         [mw.view setData:mw.data entities:mw.dxcc];
         fillPrograms();
-        fillStyle();
+        fillLook();
         showList({});
         size_t located = 0;
         for (const adif::MapQso &q : mw.data.qsos) located += q.located;
@@ -753,7 +753,7 @@ void showForLogging() {
         std::vector<std::string> home = settings::mapHomeView.items();
         if (home.size() == 3) lon = std::atof(home[0].c_str()), lat = std::atof(home[1].c_str());
         else if (![mw.view viewLon:&lon lat:&lat zoom:&zoom]) {
-            [mw.view.window.contentView layoutSubtreeIfNeeded];  // docked, its frame just resized: laid out with the console first
+            [mw.view.window.contentView layoutSubtreeIfNeeded];  // in the console, its frame just resized: laid out with the console first
             // Still no room to tell where it is (a frame just made): about your station instead.
             if (![mw.view viewLon:&lon lat:&lat zoom:&zoom] && (mw.home.empty() || !adif::gridToLatLon(mw.home, &lat, &lon))) return;
         }
@@ -765,7 +765,7 @@ void showForLogging() {
 void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields)) { mw.spotHandler = handler; }
 
 
-// The list is out of the way while the Log Table is docked with the Map, and back after (the saved
+// The list is out of the way while the Log Table is in the console with the Map, and back after (the saved
 // choice of showing it stays as it was).
 void setListSuppressed(bool on) {
     static bool wasShown = false;

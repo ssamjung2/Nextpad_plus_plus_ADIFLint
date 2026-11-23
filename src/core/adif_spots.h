@@ -309,7 +309,7 @@ std::string qsoSpotComment(const FieldList &fields);
 std::string spotAge(long long epoch, long long now);
 // A signal report as the spot sites write it: "+1 dB", "-12 dB"; "" without one.
 std::string spotSnr(const Spot &s);
-// What the Map's label shows under a spot's call, as Style Options choose: its mode, frequency,
+// What the Map's label shows under a spot's call, as Map Display chooses: its mode, frequency,
 // how long ago it was spotted and its signal report, " · " between them ("FT8 · 14074 kHz ·
 // 3 min · -12 dB"); "" when none of them is chosen or known. `time` adds when it was last
 // heard, "14:32Z" (UTC).

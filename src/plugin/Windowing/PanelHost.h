@@ -18,11 +18,11 @@ extern NSString *const ADIFPanelClosedInConsoleNotification;
 // and puts its view in the frame; the window then has no content and is not shown. Its module shows, hides and asks through the
 // host, not the window.
 @interface ADIFPanelHost : NSObject
-// Its window is windowing::makeHost's, with its panel's item; the content goes in it.
+// Its window is windowing::makeHost's, with its panel's id; the content goes in it.
 - (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window;
 @property(nonatomic, readonly) NSViewController *content;
 @property(nonatomic, readonly) __kindof NSWindow<ADIFWindowHost> *window;  // its own
-@property(nonatomic, readonly) int item;                                   // its panel's item (Console.h)
+@property(nonatomic, readonly) NSString *panelId;                          // its panel's id (adif_layout.h), as its window says
 @property(nonatomic, readonly) ADIFPanelPlace place;
 @property(nonatomic, readonly) BOOL shown;           // its own window on screen, or its frame in the console showing
 @property(nonatomic, copy) NSString *title;          // its window's and its frame's

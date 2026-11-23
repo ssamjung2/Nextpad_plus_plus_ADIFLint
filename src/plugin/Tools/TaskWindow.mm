@@ -21,11 +21,9 @@
                                       nil, nil);
         _window.tabbingMode = NSWindowTabbingModeDisallowed;
     } else {
-        NSPanel *panel = windowing::makeHost(nullptr, windowing::HostKind::Panel, rect,
-                                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
-        panel.floatingPanel = YES;
-        panel.hidesOnDeactivate = YES;
-        _window = panel;
+        _window = windowing::makeHost(nullptr, windowing::HostKind::FloatingPanel, rect,
+                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
+        _window.hidesOnDeactivate = YES;
     }
     _window.title = T(title);
     _window.delegate = self;

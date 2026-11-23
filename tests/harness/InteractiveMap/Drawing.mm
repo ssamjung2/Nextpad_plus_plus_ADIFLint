@@ -86,7 +86,7 @@ void drawing() {
             NSRect at = [group convertRect:group.bounds toView:nil];
             if (!group || NSMinX(at) < NSMinX(within) - 0.5 || NSMaxX(at) > NSMaxX(within) + 0.5) outside += std::string(" ") + g.UTF8String;
         }
-        CHECK(overlaps(sp) == 0 && mapDisplayControl(@"palette") && mapDisplayControl(@"dayNight") && mapDisplayControl(@"reset") && outside.empty(),
+        CHECK(overlaps(sp) == 0 && mapDisplayControl(@"palette") && mapDisplayControl(@"daynight") && mapDisplayControl(@"reset") && outside.empty(),
               "Map Display: Settings' page, its groups within it (outside:%s), with no overlaps (%d)", outside.c_str(), overlaps(sp));
         {  // Settings' own look: each group open, its heading summing up its popups' choices; each popup in a row beside its name
            // at Settings' 260 points, each switch a mini switch at a row's end beside its name; Reset at the page's foot, after them.
@@ -299,8 +299,8 @@ void drawing() {
         [findButton(mapw.contentView, @"World") performClick:nil];
         NSPoint night = pointFor(177, 6.3), day = pointFor(-20, 30);
         NSBitmapImageRep *before = mapImage();
-        bool timeOff = !mapDisplayControl(@"sunTime").enabled;
-        CHECK(timeOff && mapDisplaySet(@"dayNight", true) && mapDisplaySet(@"greyLine", true) && mapDisplayPick(@"sunTime", @"The selected QSO's time"),
+        bool timeOff = !mapDisplayControl(@"suntime").enabled;
+        CHECK(timeOff && mapDisplaySet(@"daynight", true) && mapDisplaySet(@"greyline", true) && mapDisplayPick(@"suntime", @"The selected QSO's time"),
               "Style Options: day and night, the grey line, at the selected QSO's time (Sun at: off until one is on)");
         NSBitmapImageRep *after = mapImage();
         CHECK(brightness(after, night) < 0.75 * brightness(before, night) && std::fabs(brightness(after, day) - brightness(before, day)) < 0.02,
@@ -319,7 +319,7 @@ void drawing() {
         CHECK(notRed == 0 && lit > 100, "Night (red): every point of the map red or black (%d not, %d bright)", notRed, lit);
         snapshot(mapw, "map-night");
         mapDisplayPick(@"palette", @"Light (for printing)");
-        mapDisplaySet(@"dayNight", false), mapDisplaySet(@"greyLine", false);
+        mapDisplaySet(@"daynight", false), mapDisplaySet(@"greyline", false);
         setBox(contactsBox, false);
     }
 }

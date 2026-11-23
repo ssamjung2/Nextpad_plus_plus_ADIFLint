@@ -33,16 +33,18 @@ inline constexpr const char *kMap = "map";
 inline constexpr const char *kLogTable = "logtable";
 inline constexpr const char *kNewQso = "newqso";
 inline constexpr const char *kSpots = "spots";
-inline constexpr const char *kContactMap = "contactmap";
+inline constexpr const char *kStaticMap = "contactmap";
 inline constexpr const char *kQsoDetails = "qsodetails";
 // Reserved: Map Appearance's id until it became Settings' Map Display page (decision 8). A layout naming it reads, and drops it
 // (it is in no knownPanels()); never to be used again.
-inline constexpr const char *kMapStyle = "mapstyle";
+inline constexpr const char *kMapAppearance = "mapstyle";
 inline constexpr const char *kAids = "aids";
 inline constexpr const char *kSpotSources = "spotsources";  // Settings' Spots section as a panel
 inline constexpr const char *kStation = "station";          // Settings' Your Station section as a panel
 inline constexpr const char *kClocks = "clocks";            // the clocks, of the time zones you choose
 inline constexpr const char *kActivity = "activity";        // Sync Activity: what the applications sent, and where it went
+/// The panels a layout may hold, in the order the Operating Console opens, arranges and gives them back (its order decides what a
+/// refused Start Logging leaves: Console.mm, inOrder()); a new panel goes at the end.
 const std::vector<std::string> &knownPanels();
 
 struct Node {
@@ -211,7 +213,7 @@ std::vector<Named> removeNamed(std::vector<Named> list, std::string_view name);
 
 // The settings before arrangements: the console's preset (`layoutPreset`, its index) and what
 // each of its five places showed (`layoutItemsV3`, the dock items 0 none, 1 Map, 2 Log Table,
-// 3 New QSO, 4 Spots, 5 Contact Map, 6 QSO Details); the Map's panes (`mapSidebar`, `mapList`,
+// 3 New QSO, 4 Spots, 5 Static Map, 6 QSO Details); the Map's panes (`mapSidebar`, `mapList`,
 // `mapSelected`).
 using Getter = std::function<std::string(const std::string &key)>;
 Arrangement migrate(const Getter &get);

@@ -107,8 +107,8 @@ void layouts() {
         note.stringValue = was;
     }
     // The Log Table's New File... and Open File..., before Bulk Edit Selected...
-    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newFile") : nil;
-    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openFile") : nil;
+    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newfile") : nil;
+    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openfile") : nil;
     NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected...") : nil;
     CHECK(newFile && openFile && bulk &&
               [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
@@ -309,7 +309,7 @@ void layouts() {
         [host.contentView layoutSubtreeIfNeeded];
         NSView *both = frameShowing(tw);
         NSSegmentedControl *tabs = both ? (NSSegmentedControl *)viewWithIdentifier(both, @"frame.tabs") : nil;
-        NSArray *items = [both valueForKey:@"items"];
+        NSArray *items = [both valueForKey:@"panels"];
         NSString *saved = ini();
         CHECK(qf && lf && qf != lf && overBody == NSDragOperationMove && bodyMarked && overHeader == NSDragOperationMove && headerMarked &&
                   overItself == NSDragOperationNone && dropped && framesOf().size() == before - 1 && tabs && !tabs.hidden &&
@@ -410,9 +410,9 @@ void layouts() {
             bool splitOff = true;
             for (NSMenuItem *mi in qsoActions.itemArray)
                 if ([mi.identifier isEqualToString:@"frame.actions.split"]) splitOff = !mi.enabled;
-            bool added = act(qsoActions, @"frame.actions.addTab", @"QSO Details");
+            bool added = act(qsoActions, @"frame.actions.addtab", @"QSO Details");
             NSView *both = frameShowing(qdw);
-            NSArray *items = [both valueForKey:@"items"];
+            NSArray *items = [both valueForKey:@"panels"];
             CHECK([shownFirst isEqualToString:@"W9DET"] && closed && splitOff && added && items.count == 2 && [detailsCall() isEqualToString:@"W9NEW"],
                   "Frame actions: Close closes QSO Details; Add Tab opens it as a tab in New QSO's frame, worked out for the call as it "
                   "opens (%s, then %s); Move to Its Own Frame off with one tab",
@@ -420,10 +420,10 @@ void layouts() {
             size_t tabbed = framesOf().size();
             bool split = act(actions(qdw), @"frame.actions.split", nil);
             CHECK(split && framesOf().size() == tabbed + 1 && frameShowing(qdw) && frameShowing(qwL) && frameShowing(qdw) != frameShowing(qwL) &&
-                      [[frameShowing(qwL) valueForKey:@"items"] count] == 1,
+                      [[frameShowing(qwL) valueForKey:@"panels"] count] == 1,
                   "Frame actions: Move QSO Details to Its Own Frame gives it a frame again (%zu to %zu frames)", tabbed, framesOf().size());
-            bool logTab = act(actions(qwL), @"frame.actions.addTab", @"Log Table");
-            CHECK(logTab && frameShowing(tw) && !frameShowing(qwL) && [[frameShowing(tw) valueForKey:@"items"] count] == 2,
+            bool logTab = act(actions(qwL), @"frame.actions.addtab", @"Log Table");
+            CHECK(logTab && frameShowing(tw) && !frameShowing(qwL) && [[frameShowing(tw) valueForKey:@"panels"] count] == 2,
                   "Frame actions: Add Tab moves the Log Table from its frame into New QSO's, in front of it");
             typeCall(@"");
             chooseLayout(0);
@@ -463,8 +463,8 @@ void layouts() {
             pump(0.3);
             size_t frames = framesOf().size();
             NSMenu *qsoMenu = menuOf(qwL);
-            bool aloneInRow = !item(qsoMenu, @"frame.actions.oneAbove").state && item(qsoMenu, @"frame.actions.sideBySide").state;
-            bool splitDown = choose(item(qsoMenu, @"frame.actions.splitDown"), @"QSO Details");
+            bool aloneInRow = !item(qsoMenu, @"frame.actions.oneabove").state && item(qsoMenu, @"frame.actions.sidebyside").state;
+            bool splitDown = choose(item(qsoMenu, @"frame.actions.splitdown"), @"QSO Details");
             if (!qdw)
                 for (NSWindow *w in NSApp.windows)
                     if ([w.title isEqualToString:@"QSO Details"]) qdw = w;
@@ -474,8 +474,8 @@ void layouts() {
                   "Split Down: New QSO's region in two, QSO Details below it (%s under %s)", NSStringFromRect(d).UTF8String,
                   NSStringFromRect(q).UTF8String);
             NSMenu *detailsMenu = menuOf(qdw);
-            bool above = item(detailsMenu, @"frame.actions.oneAbove").state == NSControlStateValueOn;
-            bool turned = choose(item(detailsMenu, @"frame.actions.sideBySide"), nil);
+            bool above = item(detailsMenu, @"frame.actions.oneabove").state == NSControlStateValueOn;
+            bool turned = choose(item(detailsMenu, @"frame.actions.sidebyside"), nil);
             q = rectOf(qwL), d = rectOf(qdw);
             CHECK(above && turned && std::fabs(NSMinY(q) - NSMinY(d)) < 2 && NSMinX(d) >= NSMaxX(q) - 2,
                   "Side by Side: New QSO and QSO Details beside each other (%s, %s)", NSStringFromRect(q).UTF8String, NSStringFromRect(d).UTF8String);
@@ -592,7 +592,7 @@ void layouts() {
                         offered += std::string(" ") + where;
             };
             for (NSMenuItem *mi in more.menu.itemArray)
-                if ([@[ @"frame.actions.addTab", @"frame.actions.splitRight", @"frame.actions.splitDown" ]
+                if ([@[ @"frame.actions.addtab", @"frame.actions.splitright", @"frame.actions.splitdown" ]
                         containsObject:mi.identifier ?: @""])
                     offers(mi.submenu, mi.identifier.UTF8String);
             if (contents) offers(contents.menu, "contents");

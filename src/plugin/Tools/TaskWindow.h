@@ -1,4 +1,4 @@
-// A task window: a tool pane (UI/ToolPane.h) in a window of its own, which never docks. The log tools build each tool from it.
+// A task window: a tool pane (UI/ToolPane.h) in a window of its own, which is never in the console. The log tools build each tool from it.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

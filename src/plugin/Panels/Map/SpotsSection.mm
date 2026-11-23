@@ -118,7 +118,7 @@ static void fillRecentSpots() {
     if (!mw.recentHost) return;
     for (NSView *v in [mw.recentHost.subviews copy]) [v removeFromSuperview];
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;
-    bool show = live() && mw.view.style[kLayerSpots].show && !spots.empty();
+    bool show = live() && mw.view.look[kLayerSpots].show && !spots.empty();
     mw.recentSection.hidden = !show;
     if (!show) return;
     std::vector<size_t> order(spots.size());
@@ -172,7 +172,7 @@ static void fillRecentSpots() {
 // The spots to mark: the feeds' list through the filters, one per station and band, where each is.
 void refreshSpots() {
     if (!mw.window) return;
-    ADIFMapStyle st = mw.view.style;
+    ADIFMapLook st = mw.view.look;
     bool show = st[kLayerSpots].show;
     spotfeeds::setHomeGrid(mw.home);
     spotfeeds::setFocusCall(spotFilter().onlyCall);
@@ -247,7 +247,7 @@ void refreshSpots() {
         std::vector<ADIFMapSpot> kept;
         std::vector<std::string> watch = watchList();
         // The legend's entries clicked off: those spots hidden, while the legend shows the entry.
-        ADIFMapStyle look = mw.view.style;
+        ADIFMapLook look = mw.view.look;
         auto legendHides = [&](const adif::Spot &sp, const adif::SpotStatus &st) {
             const std::set<std::string> &off = look.legendHidden;
             if (!look.legend || off.empty()) return false;
@@ -351,7 +351,7 @@ void refreshSpots() {
 void fillBandConditions() {
     if (!mw.bandHost) return;
     for (NSView *v in [mw.bandHost.subviews copy]) [v removeFromSuperview];
-    bool show = live() && mw.view.style[kLayerSpots].show;
+    bool show = live() && mw.view.look[kLayerSpots].show;
     std::vector<adif::BandActivity> act;
     double hlat = 0, hlon = 0;
     bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &hlat, &hlon);
@@ -494,7 +494,7 @@ void showSpotsPopover() {
             refreshSpots();
         });
         mw.spotDxOnly = ADIFCheckbox(@"Only DX", dxOnly());
-        mw.spotDxOnly.identifier = @"map.spots.dxOnly";
+        mw.spotDxOnly.identifier = @"map.spots.dxonly";
         ADIFOnAction(mw.spotDxOnly, ^{
             settings::mapSpotsDxOnly.set(mw.spotDxOnly.state == NSControlStateValueOn);
             refreshSpots();
@@ -563,8 +563,8 @@ void layerChanged(MapLayerId id, int which) {
         l.labelsSetting->set(mw.labels[l.id].state == NSControlStateValueOn);
     }
     labelsFollow();
-    applyStyle();
-    fillStyle();
+    applyLook();
+    fillLook();
     if (id == kLayerSpots) refreshSpots();
     bool on = which != 2 && (which == 0 ? mw.show[id] : mw.overlay[id]).state == NSControlStateValueOn;
     if (on && id == kLayerIota && ADIFIotaGroups().empty()) setStatus("IOTA: download IOTA's group list first, in Settings (IOTA Groups).");

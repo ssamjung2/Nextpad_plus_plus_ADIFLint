@@ -42,7 +42,7 @@ void showSlots(int dxcc, const std::string &entity, const std::string &call) {
         mw.slots.stringValue = @"";
         return;
     }
-    const MapPalette &pal = adif::mapPalette(mw.view.style.palette);
+    const MapPalette &pal = adif::mapPalette(mw.view.look.palette);
     const adif::WorkedIndex &w = mw.view.worked;
     NSFont *font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
     NSFont *bold = theme::digits(NSFont.smallSystemFontSize, NSFontWeightBold);
@@ -1108,7 +1108,7 @@ void showSituation() {
     for (size_t k = 0; k < spots.size(); ++k)
         if (spots[k].rank > 0) wanted.push_back(k);
     std::stable_sort(wanted.begin(), wanted.end(), [&](size_t a, size_t b) { return spots[a].rank < spots[b].rank; });
-    if (!mw.view.style[kLayerSpots].show)
+    if (!mw.view.look[kLayerSpots].show)
         mw.wantedLabel.stringValue = !live() ? T(@"Spots: Live shows who is on the air now, and which of them you need.")
                                                      : T(@"Spots: tick the Spots layer's Show for who is on the air, and which you need.");
     else if (wanted.empty())
@@ -1157,7 +1157,7 @@ void showSituation() {
     }
     // The busiest bands (stations spotted on each), and the sun where you are.
     std::string air;
-    if (mw.view.style[kLayerSpots].show && !spots.empty() && !live()) {  // Live has Band conditions
+    if (mw.view.look[kLayerSpots].show && !spots.empty() && !live()) {  // Live has Band conditions
         std::map<std::string, std::set<std::string>> byBand;
         for (const ADIFMapSpot &ms : spots)
             if (!ms.spot.band.empty()) byBand[ms.spot.band].insert(ms.spot.activator);

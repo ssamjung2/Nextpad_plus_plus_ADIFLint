@@ -1,10 +1,10 @@
-// Enrich Log: the lookups, the changes they propose, and applying them (EnrichPanel.h is its window).
+// Enrich Log: the lookups, the changes they propose, and applying them (EnrichLogWindow.h is its window).
 #import "Tools/EnrichLog.h"
 
 #import <Cocoa/Cocoa.h>
 
 #import "Services/Country.h"
-#import "Tools/EnrichPanel.h"
+#import "Tools/EnrichLogWindow.h"
 #import "Foundation/L10n.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
@@ -29,7 +29,7 @@ namespace enrichlog {
 
 // Enrich Log's state
 static struct {
-    ADIFEnrichPanel *panel = nil;
+    ADIFEnrichLogWindow *panel = nil;
     bool running = false, cancelled = false;
     intptr_t buffer = 0;
     ADIFSource source = ADIFSourceQRZ;
@@ -377,7 +377,7 @@ static void enrichApply() {
 static void openEnrich(ADIFSource source) {
     try {
         if (!gEnrich.panel) {
-            gEnrich.panel = [[ADIFEnrichPanel alloc] init];
+            gEnrich.panel = [[ADIFEnrichLogWindow alloc] init];
             gEnrich.panel.onOpenSettings = ^{
                 adifhost::openSettings(gEnrich.panel.source == ADIFSourceCountryData ? -3 : gEnrich.panel.source);
             };

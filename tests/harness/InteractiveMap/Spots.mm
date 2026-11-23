@@ -168,7 +168,7 @@ void spots() {
               [((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.problem")).stringValue hasPrefix:@"Choose a node"],
           "no node chosen: Add Node says so");
     nodeBox.stringValue = [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort];
-    ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.nodeName")).stringValue = @"Test node";
+    ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.nodename")).stringValue = @"Test node";
     ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.login")).stringValue = @"k9tst";
     ((NSTextField *)viewWithIdentifier(addContent, @"settings.spots.add.commands")).stringValue = @"set/skimmer; sh/dx 5";
     [addSheet.contentView layoutSubtreeIfNeeded];
@@ -193,7 +193,7 @@ void spots() {
     [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.chevron.node.c1") performClick:nil];
     NSString *expectedNode = [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort];
     CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.body.node.c1").hidden &&
-              [((NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.nodeName")).stringValue isEqualToString:@"Test node"] &&
+              [((NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.nodename")).stringValue isEqualToString:@"Test node"] &&
               [((NSComboBox *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.node")).stringValue isEqualToString:expectedNode] &&
               ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.post")).state == NSControlStateValueOn,
           "a node's card opens to its own settings");
@@ -240,7 +240,7 @@ void spots() {
               "removed: the first node is Used for spotting again");
     }
     setField(@"settings.spots.email", @"test@example.org");
-    setField(@"settings.spots.pskCall", @"k9tst");  // PSKReporter's callsign (no Your Station callsign here)
+    setField(@"settings.spots.pskcall", @"k9tst");  // PSKReporter's callsign (no Your Station callsign here)
     [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.save") performClick:nil];
     [setw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(setw.contentView) == 0, "Settings with Spots does not overlap");
@@ -354,7 +354,7 @@ void spots() {
     {  // Under the pointer, its ring turns: two long dashes, as large as the spot's own ring; away from it, gone
         [mapView mouseMoved:mouse(NSEventTypeMouseMoved, berlin, 0)];
         pump(0.1);
-        NSView *ringsView = viewWithIdentifier(mapView, @"map.hoverRings");
+        NSView *ringsView = viewWithIdentifier(mapView, @"map.hoverrings");
         NSArray<CALayer *> *rings = ringsView.layer.sublayers;
         CAShapeLayer *ring = (CAShapeLayer *)rings.firstObject;
         bool shown = rings.count == 1 && !ring.hidden;
@@ -571,15 +571,15 @@ void spots() {
               [refreshed containsString:@"PSKReporter: asked at most once in 5 minutes; next at "] && count(req, "SPOTHOLE ") == 1 &&
               count(req, "PSKREPORTER ") == 1,
           "Refresh keeps to the feeds' limits: %s", refreshed.UTF8String);
-    // Style Options → Spots: spotters hidden take their markers away; label details are kept.
-    CHECK(mapDisplayPick(@"spotters", @"Hidden") && mapDisplaySet(@"spotFreq", true) && mapDisplaySet(@"spotFade", false) && mapDisplayControl(@"spotMode") &&
-              mapDisplayControl(@"spotAge") && mapDisplayControl(@"spotSnr"),
+    // Map Display → Spots: spotters hidden take their markers away; label details are kept.
+    CHECK(mapDisplayPick(@"spotters", @"Hidden") && mapDisplaySet(@"spotfreq", true) && mapDisplaySet(@"spotfade", false) && mapDisplayControl(@"spotmode") &&
+              mapDisplayControl(@"spotage") && mapDisplayControl(@"spotsnr"),
           "Style Options has Spots: spotters, the label's details, fading");
     [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, skimmer, 1)];
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, skimmer, 1)];
     CHECK(!labelContaining(mapw.contentView, @"W3LPL-#, a spotter"), "spotters hidden: no spotter under the pointer");
-    CHECK(mapDisplayPick(@"spotters", @"Faint grey") && mapDisplayPick(@"spotLines", @"Faint grey") &&
-              mapDisplayPick(@"spotLines", @"Faint, in the spot's colour"),
+    CHECK(mapDisplayPick(@"spotters", @"Faint grey") && mapDisplayPick(@"spotlines", @"Faint grey") &&
+              mapDisplayPick(@"spotlines", @"Faint, in the spot's colour"),
           "spotters faint grey; the spotters' lines faint grey or faint");
     CHECK(mapDisplayPick(@"spotters", @"Markers and calls"), "spotters with their calls");
     if (mapw) snapshot(mapw, "map-spotters");
@@ -593,8 +593,8 @@ void spots() {
                   [ini containsString:@"mapSpotterStyle=3"] && [ini containsString:@"mapSpotLineStyle=1"],
               "the spot style is kept");
     }
-    mapDisplayPick(@"spotters", @"Markers"), mapDisplayPick(@"spotLines", @"In the spot's colour"), mapDisplaySet(@"spotFreq", false),
-        mapDisplaySet(@"spotFade", true);
+    mapDisplayPick(@"spotters", @"Markers"), mapDisplayPick(@"spotlines", @"In the spot's colour"), mapDisplaySet(@"spotfreq", false),
+        mapDisplaySet(@"spotfade", true);
     closeMapDisplay();  // Settings as it was, for its visit below
     // Settings → Spots: PSKReporter around the grid square; switching doesn't ask again within five minutes.
     run("Settings...");
@@ -603,7 +603,7 @@ void spots() {
         NSView *pskBody = viewWithIdentifier(setw.contentView, @"settings.spots.body.psk");
         if (pskBody.hidden) [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.chevron.psk") performClick:nil];
     }
-    NSPopUpButton *pskQuery = (NSPopUpButton *)viewWithIdentifier(setw.contentView, @"settings.spots.pskQuery");
+    NSPopUpButton *pskQuery = (NSPopUpButton *)viewWithIdentifier(setw.contentView, @"settings.spots.pskquery");
     CHECK(pskQuery.numberOfItems == 4, "Settings offers PSKReporter by callsign, around the grid square, the ARRL section's region or the state");
     feedsClockAt(40);
     [pskQuery selectItemAtIndex:1];
@@ -615,7 +615,7 @@ void spots() {
     [pskQuery selectItemAtIndex:0];
     [pskQuery sendAction:pskQuery.action to:pskQuery.target];
     // Another callsign to ask PSKReporter about; kept, and still no question within five minutes.
-    NSTextField *pskCall = (NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.pskCall");
+    NSTextField *pskCall = (NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.pskcall");
     pskCall.stringValue = @"k1abc";
     [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.save") performClick:nil];
     pump(0.3);
@@ -633,10 +633,10 @@ void spots() {
         return w && [w.appearance.name isEqualToString:NSAppearanceNameDarkAqua] && w.contentView.contentFilters.count == 1 &&
                w.contentView.layerUsesCoreImageFilters;
     };
-    NSView *stylew = mapDisplayPage();
+    NSView *displayw = mapDisplayPage();
     NSControl *palettePick = mapDisplayControl(@"palette");
-    NSView *nightNote = stylew ? viewWithIdentifier(stylew, @"settings.mapdisplay.nightNote") : nil;
-    CHECK(nightOn(mapw) && nightOn(setw) && stylew && mapDisplayWindow() == setw && palettePick && !palettePick.enabled && nightNote &&
+    NSView *nightNote = displayw ? viewWithIdentifier(displayw, @"settings.mapdisplay.nightnote") : nil;
+    CHECK(nightOn(mapw) && nightOn(setw) && displayw && mapDisplayWindow() == setw && palettePick && !palettePick.enabled && nightNote &&
               !nightNote.hidden,
           "Night Mode: the Map and Settings red on black, Settings at Map Display; the palette set by it, and said so");
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
@@ -644,15 +644,15 @@ void spots() {
     NSView *spotsContent = popoverView(@"map.spots");
     CHECK(spotsContent && spotsContent.contentFilters.count == 1, "Night Mode: the Spots popover too");
     {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own
-        NSPopUpButton *styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingStyle.menu");
+        NSPopUpButton *styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle.menu");
         [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
         NSInteger at = [styleActions.menu indexOfItemWithTitle:@"Info..."];
         if (at > 0) [styleActions.menu performActionForItemAtIndex:at];
         pump(0.2);
-        NSView *infoContent = popoverView(@"map.operatingStyle.info");
+        NSView *infoContent = popoverView(@"map.operatingstyle.info");
         CHECK(infoContent && infoContent.contentFilters.count == 1, "Night Mode: the styles' Info popover too");
         for (NSWindow *w in [NSApp.windows copy])
-            if (viewWithIdentifier(w.contentView, @"map.operatingStyle.info")) [w orderOut:nil];
+            if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
     }
     for (NSWindow *w in [NSApp.windows copy])
         if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
@@ -668,7 +668,7 @@ void spots() {
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.more") performClick:nil];
     pump(0.2);
     NSButton *onlyBox = (NSButton *)popoverView(@"map.spots.only");
-    NSTextField *onlyCall = (NSTextField *)popoverView(@"map.spots.onlyCall");
+    NSTextField *onlyCall = (NSTextField *)popoverView(@"map.spots.onlycall");
     CHECK(onlyBox && onlyCall && [onlyBox isDescendantOf:popoverView(@"map.filters")] && !viewWithIdentifier(mapw.contentView, @"map.spots.only") &&
               onlyBox.state == NSControlStateValueOff && [onlyBox.title isEqualToString:@"Show who hears"],
           "Who hears, in More Filters' Spots (no longer in the sidebar), off at first");
@@ -705,7 +705,7 @@ void spots() {
     CHECK(![spotStatus.stringValue hasPrefix:@"1 station on the map"], "Who hears off: every station again (%s)",
           spotStatus.stringValue.UTF8String);
     {  // Stations spotted and Heard by, alone and together; a tag removes one
-        NSTokenField *spotted = (NSTokenField *)popoverView(@"map.filter.spotted"), *heardBy = (NSTokenField *)popoverView(@"map.filter.heardBy");
+        NSTokenField *spotted = (NSTokenField *)popoverView(@"map.filter.spotted"), *heardBy = (NSTokenField *)popoverView(@"map.filter.heardby");
         auto scope = [&]() {
             pump(0.2);
             return std::string(((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue.UTF8String);
@@ -748,7 +748,7 @@ void spots() {
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, berlin, 1)];
     [useSpot performClick:nil];
     pump(0.3);
-    if (getenv("ADIFLINT_SNAPSHOT_DIR"))  // the Contact Map of the spotted station, its Spot Info card on
+    if (getenv("ADIFLINT_SNAPSHOT_DIR"))  // the Static Map of the spotted station, its Spot Info card on
         if (NSWindow *cm = showPanel(@"contactmap", @"Static Map")) {
             [cm setContentSize:NSMakeSize(560, 380)];
             [panelView(cm) display];
@@ -870,7 +870,7 @@ void spotsAgain() {
         listKind.selectedSegment = 3;  // the spots' list
         [listKind sendAction:listKind.action to:listKind.target];
         {  // Live's toolbar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
-            NSPopUpButton *dxccMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.dxccNeed");
+            NSPopUpButton *dxccMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.dxccneed");
             NSPopUpButton *potaMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
             [dxccMenu selectItemWithTitle:@"New band"];
             [dxccMenu sendAction:dxccMenu.action to:dxccMenu.target];
@@ -1275,7 +1275,7 @@ void spotsAgain() {
         bool tagged = dxTag() != nil;
         [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
         pump(0.2);
-        NSButton *dxBox = (NSButton *)popoverView(@"map.spots.dxOnly");
+        NSButton *dxBox = (NSButton *)popoverView(@"map.spots.dxonly");
         std::string boxTitle = dxBox.title.UTF8String ?: "";
         bool ticked = dxBox.state == NSControlStateValueOn && dxBox.enabled;
         [dxBox performClick:nil];

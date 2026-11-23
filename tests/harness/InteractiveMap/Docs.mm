@@ -27,7 +27,7 @@ void docs() {
             [wf sendAction:wf.action to:wf.target];
         }
         [mapView mouseExited:(NSEvent *_Nonnull)nil];  // the footer's hint, not the tests' last message
-        if (NSTextField *spotsOf = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.spots.onlyCall")) {  // the tests' station
+        if (NSTextField *spotsOf = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.spots.onlycall")) {  // the tests' station
             spotsOf.stringValue = @"";
             [spotsOf sendAction:spotsOf.action to:spotsOf.target];
         }
@@ -152,9 +152,9 @@ void docs() {
             [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
         }
         CHECK(labelContaining(mapw.contentView, @"PM95:") != nil, "docs: a click on PM95 selects it");
-        mapDisplaySet(@"dayNight", true), mapDisplaySet(@"greyLine", true), mapDisplayPick(@"sunTime", @"The selected QSO's time");
+        mapDisplaySet(@"daynight", true), mapDisplaySet(@"greyline", true), mapDisplayPick(@"suntime", @"The selected QSO's time");
         snapshot(mapw, "docs-map-day-night");
-        mapDisplayPick(@"sunTime", @"Now"), mapDisplaySet(@"dayNight", false), mapDisplaySet(@"greyLine", false);
+        mapDisplayPick(@"suntime", @"Now"), mapDisplaySet(@"daynight", false), mapDisplaySet(@"greyline", false);
         box(@"Worked squares", false);
         if (spotsWereOn) {
             spotsBox.state = NSControlStateValueOn;
@@ -255,7 +255,7 @@ void docs() {
                 NSPopUpButton *more = f ? (NSPopUpButton *)viewWithIdentifier(f, @"frame.actions") : nil;
                 [more.menu.delegate menuNeedsUpdate:more.menu];
                 for (NSMenuItem *mi in more.menu.itemArray)
-                    if ([mi.identifier isEqualToString:@"frame.actions.splitDown"]) {
+                    if ([mi.identifier isEqualToString:@"frame.actions.splitdown"]) {
                         NSInteger at = [mi.submenu indexOfItemWithTitle:panel];
                         if (at >= 0) [mi.submenu performActionForItemAtIndex:at];
                     }

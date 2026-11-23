@@ -2,12 +2,24 @@
 #import "Windowing/WindowHost.h"
 
 #import "UI/Theme.h"
-#import "Windowing/Panels.h"
+
+// The two classes a window host is made of, this file's own: callers hold the window makeHost returns, an NSWindow that is an
+// ADIFWindowHost, and ask for a panel or a floating one by its kind.
+
+// The panel the tool windows are.
+@interface ADIFHostPanel : NSPanel <ADIFWindowHost>
+@property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);  // its panel's shortcuts before the app's menus see them (the Map's)
+@end
+
+// A normal window: New QSO (HIG: no typing in floating panels).
+@interface ADIFHostWindow : NSWindow <ADIFWindowHost>
+@property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
+@end
 
 // For an NSWindow or NSPanel subclass that is a window host: declare <ADIFWindowHost> and put this in its @implementation.
 // It is themed as it shows; the last is the Map's: its shortcuts before the app's menus see them (keyEquivalent).
 #define ADIF_WINDOW_HOST                                                                                        \
-    @synthesize panelItem = _panelItem;                                                                        \
+    @synthesize panelId = _panelId;                                                                            \
     -(void)orderWindow : (NSWindowOrderingMode)place relativeTo : (NSInteger)other {                           \
         if (place != NSWindowOut) theme::host(self); /* themed by being shown, with no call of its own */      \
         [super orderWindow:place relativeTo:other];                                                            \
@@ -29,12 +41,13 @@ namespace windowing {
 
 __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, NSRect contentRect, NSWindowStyleMask styleMask, NSString *title,
                                             NSString *identifier, BOOL defer) {
-    Class made = kind == HostKind::Panel ? ADIFHostPanel.class : ADIFHostWindow.class;
+    Class made = kind == HostKind::Window ? ADIFHostWindow.class : ADIFHostPanel.class;
     NSWindow<ADIFWindowHost> *host = [[made alloc] initWithContentRect:contentRect styleMask:styleMask backing:NSBackingStoreBuffered defer:defer];
-    if (panelId) host.panelItem = panels::find(panelId)->item;
+    if (panelId) host.panelId = @(panelId);
     if (title) host.title = title;
     if (identifier) host.identifier = identifier;
     host.releasedWhenClosed = NO;
+    if (kind == HostKind::FloatingPanel) ((ADIFHostPanel *)host).floatingPanel = YES;
     return host;
 }
 

@@ -112,7 +112,7 @@ double heatAt(double lon, double lat) {
 // SWPC's own maps colour it.
 - (void)drawAurora:(MapDrawCtx &)d {
     MAP_INTERVAL("drawAurora");
-    if (!_style.aurora) return;
+    if (!_look.aurora) return;
     const adif::AuroraGrid &g = solar::aurora();
     if (g.value.empty()) return;
     drawRaster(self, d, 3, [&](double lon, double lat, uint8_t *o) {
@@ -129,7 +129,7 @@ double heatAt(double lon, double lat) {
 // spotted now, warmer.
 - (void)drawSpotHeat:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotHeat");
-    if (!_style.spotHeat || !_style[kLayerSpots].show || _spots.empty()) return;
+    if (!_look.spotHeat || !_look[kLayerSpots].show || _spots.empty()) return;
     fillHeat(_spots, _spotsNow);
     drawRaster(self, d, 4, [&](double lon, double lat, uint8_t *o) {
         double v = heatAt(lon, lat);
@@ -151,16 +151,16 @@ double heatAt(double lon, double lat) {
 // band) ringed in their band's colour with the frequency.
 - (void)drawBeacons:(MapDrawCtx &)d {
     MAP_INTERVAL("drawBeacons");
-    if (!_style.beacons) return;
+    if (!_look.beacons) return;
     const MapPalette &pal = *d.pal;
     double now = [[NSDate date] timeIntervalSince1970];
     NSShadow *halo = [[NSShadow alloc] init];
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.85];
-    NSDictionary *callAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _style.textScale weight:NSFontWeightRegular],
+    NSDictionary *callAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _look.textScale weight:NSFontWeightRegular],
                                 NSForegroundColorAttributeName : [ink colorWithAlphaComponent:0.7], NSShadowAttributeName : halo};
-    NSDictionary *litAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _style.textScale weight:NSFontWeightSemibold],
+    NSDictionary *litAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                                NSForegroundColorAttributeName : ink, NSShadowAttributeName : halo};
     for (size_t i = 0; i < adif::kBeaconCount; ++i) {
         BOOL visible = NO;
@@ -168,7 +168,7 @@ double heatAt(double lon, double lat) {
         if (!visible || !NSPointInRect(p, NSInsetRect(d.b, -20, -20))) continue;
         size_t band = adif::beaconBand(i, now);
         bool lit = band < adif::kBeaconBands && (self.beaconBand < 0 || (size_t)self.beaconBand == band);
-        double r = (lit ? 4.5 : 3.2) * _style.marker;
+        double r = (lit ? 4.5 : 3.2) * _look.marker;
         NSColor *c = lit ? [self bandColor:adif::kBeaconBandNames[band]] : [NSColor colorWithCalibratedWhite:pal.dark ? 0.8 : 0.35 alpha:1];
         // A mast: a triangle on its point, a dot at the top.
         NSBezierPath *mast = [NSBezierPath bezierPath];
@@ -196,9 +196,9 @@ double heatAt(double lon, double lat) {
 }
 
 - (size_t)beaconAt:(NSPoint)p {
-    if (!_style.beacons) return (size_t)-1;
+    if (!_look.beacons) return (size_t)-1;
     size_t best = (size_t)-1;
-    double bestDistance = 8 * _style.marker;
+    double bestDistance = 8 * _look.marker;
     for (size_t i = 0; i < adif::kBeaconCount; ++i) {
         BOOL visible = NO;
         NSPoint q = [self beaconPoint:i visible:&visible];

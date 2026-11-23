@@ -228,7 +228,7 @@ bool readNode(const json::Value &v, Node *out, int depth, std::string *why) {
 
 // The built-in layouts, as the console had them: trees of five places ("0" to "4"), and what
 // each place shows to begin with (a dock item: 0 none, 1 Map, 2 Log Table, 3 New QSO, 4 Spots,
-// 5 Contact Map, 6 QSO Details).
+// 5 Static Map, 6 QSO Details).
 struct LegacyPreset {
     const char *id, *name, *description;
     Node tree;
@@ -260,7 +260,7 @@ const std::vector<LegacyPreset> &legacyPresets() {
 }
 
 const char *dockItemPanel(int item) {
-    static const char *const kItems[] = {"", kMap, kLogTable, kNewQso, kSpots, kContactMap, kQsoDetails};
+    static const char *const kItems[] = {"", kMap, kLogTable, kNewQso, kSpots, kStaticMap, kQsoDetails};
     return item > 0 && item < 7 ? kItems[item] : "";
 }
 
@@ -280,8 +280,8 @@ Arrangement fill(const Node &tree, const std::array<int, 5> &items) {
 }  // namespace
 
 const std::vector<std::string> &knownPanels() {
-    static const std::vector<std::string> all = {kMap,  kLogTable,    kNewQso,  kSpots,  kContactMap, kQsoDetails,
-                                                 kAids, kSpotSources, kStation, kClocks, kActivity};  // not kMapStyle: reserved
+    static const std::vector<std::string> all = {kMap,  kLogTable,    kNewQso,  kSpots,  kStaticMap, kQsoDetails,
+                                                 kAids, kSpotSources, kStation, kClocks, kActivity};  // not kMapAppearance: reserved
     return all;
 }
 

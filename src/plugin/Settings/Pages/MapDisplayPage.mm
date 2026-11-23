@@ -89,33 +89,33 @@ std::vector<DisplayRow> displayRows() {
          N(@"The stations that heard the spots (a cluster's spotters, RBN skimmers; for PSKReporter, you), each a triangle. Point at a "
          @"spot or a spotter for its lines"),
          spottersFallback()});
-    add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotLines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
+    add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotlines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
          N(@"Lines:"),
          N(@"The lines from the spotters (the Spots layer's Overlay). The spot under the pointer always shows its lines in its own colour")});
     note(N(@"Labels show:"));
-    add({settings::mapSpotLabelMode, @"settings.mapdisplay.spotMode", N(@"Mode"), N(@"Under each spot's call (the Spots layer's Labels): its mode")});
-    add({settings::mapSpotLabelFreq, @"settings.mapdisplay.spotFreq", N(@"Frequency"), N(@"Under each spot's call: its frequency in kHz")});
-    add({settings::mapSpotLabelAge, @"settings.mapdisplay.spotAge", N(@"Time since spotted"),
+    add({settings::mapSpotLabelMode, @"settings.mapdisplay.spotmode", N(@"Mode"), N(@"Under each spot's call (the Spots layer's Labels): its mode")});
+    add({settings::mapSpotLabelFreq, @"settings.mapdisplay.spotfreq", N(@"Frequency"), N(@"Under each spot's call: its frequency in kHz")});
+    add({settings::mapSpotLabelAge, @"settings.mapdisplay.spotage", N(@"Time since spotted"),
          N(@"Under each spot's call: how long ago it was spotted")});
-    add({settings::mapSpotLabelTime, @"settings.mapdisplay.spotTime", N(@"Last heard"),
+    add({settings::mapSpotLabelTime, @"settings.mapdisplay.spottime", N(@"Last heard"),
          N(@"Under each spot's call: the time (UTC) it was last heard")});
-    add({settings::mapSpotLabelSnr, @"settings.mapdisplay.spotSnr", N(@"Signal report"),
+    add({settings::mapSpotLabelSnr, @"settings.mapdisplay.spotsnr", N(@"Signal report"),
          N(@"Under each spot's call: the signal report in dB, from an RBN skimmer or PSKReporter")});
-    add({settings::mapSpotFade, @"settings.mapdisplay.spotFade", N(@"Fade older spots"),
+    add({settings::mapSpotFade, @"settings.mapdisplay.spotfade", N(@"Fade older spots"),
          N(@"Spots older than 10 minutes fainter, down to half at the Spots filter's age")});
-    add({settings::mapSpotRate, @"settings.mapdisplay.spotRate", N(@"Show the spot rate"),
+    add({settings::mapSpotRate, @"settings.mapdisplay.spotrate", N(@"Show the spot rate"),
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
     group(@"parks", N(@"POTA parks"), @"leaf");
-    add({settings::mapParkOutlines, @"settings.mapdisplay.parkOutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
+    add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
          N(@"For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline "
          @"and the park's label alone once it is big enough to see (zoomed further out, the badge again)")});
     group(@"sun", N(@"Sun"), @"sun.max");
-    add({settings::mapDayNight, @"settings.mapdisplay.dayNight", N(@"Day and night"),
+    add({settings::mapDayNight, @"settings.mapdisplay.daynight", N(@"Day and night"),
          N(@"The night side shaded, deeper as the sun goes further down, and the line between day and night; the sun where it is overhead")});
-    add({settings::mapGreyLine, @"settings.mapdisplay.greyLine", N(@"Grey line"),
+    add({settings::mapGreyLine, @"settings.mapdisplay.greyline", N(@"Grey line"),
          N(@"The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for "
          @"long-distance openings")});
-    add({settings::mapSunTime, @"settings.mapdisplay.sunTime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at:"),
+    add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at:"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});
     group(@"map", N(@"On the map"), @"map");
     add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
@@ -126,9 +126,9 @@ std::vector<DisplayRow> displayRows() {
          @[ N(@"Off##legend"), N(@"Top right"), N(@"Bottom left"), N(@"Top left"), N(@"Bottom right") ],
          N(@"Legend:"),
          N(@"The key to the map's colours and markers; click a spot's kind or band, or another program, in it to hide or show those. Drag it to another corner")});
-    add({settings::mapLegendLayout, @"settings.mapdisplay.legendLayout", @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout:"),
+    add({settings::mapLegendLayout, @"settings.mapdisplay.legendlayout", @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout:"),
          N(@"A column in its corner, or a band across the map's top or bottom edge")});
-    add({settings::mapTextSize, @"settings.mapdisplay.textSize", @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text:"),
+    add({settings::mapTextSize, @"settings.mapdisplay.textsize", @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text:"),
          N(@"How big the map's labels, legend, tags and information box are")});
     add({settings::mapFlags, @"settings.mapdisplay.flags", N(@"Country flags"),
          N(@"A flag before each DXCC entity and station: in the list's Country and DXCC entity columns and the selected panel's title")});
@@ -154,7 +154,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
 }
 
 - (NSArray<NSView *> *)sections {
-    // The Map's own changes (fillStyle's post: its sidebar, an operating style, the legend dragged), Night Mode and park outlines
+    // The Map's own changes (fillLook's post: its sidebar, an operating style, the legend dragged), Night Mode and park outlines
     // downloaded, shown at once, the Map open or not. Only shown: nothing here is written on a post.
     __weak ADIFMapDisplayPage *weakSelf = self;
     ui::observe(ADIFMapLookShownNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });
@@ -184,10 +184,10 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
     return nil;
 }
 
-// The controls as saved, and which of them can be used now (the Map's fillStyle did it while the controls were beside the Map).
+// The controls as saved, and which of them can be used now (the Map's fillLook did it while the controls were beside the Map).
 - (void)fillDisplay {
     ++_filled;
-    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedStyle).
+    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedLook).
     struct {
         bool paths, spots, dayNight, greyLine;
     } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
@@ -197,11 +197,11 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
         if (NSControl *c = [self controlNamed:name]) c.enabled = s.paths;
     if (NSControl *c = [self controlNamed:@"arcs"]) c.enabled = s.paths || s.spots;  // the spots' lines arch too
     if (NSControl *c = [self controlNamed:@"rings"]) c.enabled = !opportunities::stationHome().empty();  // the Map's home
-    if (NSControl *c = [self controlNamed:@"sunTime"]) c.enabled = s.dayNight || s.greyLine;
+    if (NSControl *c = [self controlNamed:@"suntime"]) c.enabled = s.dayNight || s.greyLine;
     if (NSControl *c = [self controlNamed:@"palette"]) c.enabled = !ADIFNightMode();  // Night Mode sets it
     _nightNote.hidden = !ADIFNightMode();                                             // and says so
-    if (NSControl *c = [self controlNamed:@"parkOutlines"]) c.enabled = !parkoutlines::all().empty();
-    for (NSString *name in @[ @"spotters", @"spotLines", @"spotMode", @"spotFreq", @"spotAge", @"spotTime", @"spotSnr", @"spotFade", @"spotRate" ])
+    if (NSControl *c = [self controlNamed:@"parkoutlines"]) c.enabled = !parkoutlines::all().empty();
+    for (NSString *name in @[ @"spotters", @"spotlines", @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr", @"spotfade", @"spotrate" ])
         if (NSControl *c = [self controlNamed:name]) c.enabled = s.spots;
     // A row's name is dimmed with its control, as a checkbox's title was.
     for (const auto &[c, control] : _controls) {
@@ -253,7 +253,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
             NSPopUpButton *pop = ADIFPopup(c.titles);
             const settings::Number *number = c.number;
             ADIFOnAction(pop, ^{
-                [page write:^{ number->set(pop.indexOfSelectedItem); }];  // the Map: applyStyle(); fillStyle(); fillPrograms(); (the swatches)
+                [page write:^{ number->set(pop.indexOfSelectedItem); }];  // the Map: applyLook(); fillLook(); fillPrograms(); (the swatches)
             });
             control = pop;
             [groups.back().views addObject:field(T(c.title), pop)];  // its name beside it, as Settings sets a row
@@ -263,7 +263,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
             toggle.state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
             const settings::Flag *flag = c.flag;
             ADIFOnAction(toggle, ^{
-                [page write:^{ flag->set(toggle.state == NSControlStateValueOn); }];  // the Map: applyStyle(); fillStyle();
+                [page write:^{ flag->set(toggle.state == NSControlStateValueOn); }];  // the Map: applyLook(); fillLook();
             });
             control = toggle;
             NSStackView *row = toggleRow(T(c.title), toggle);  // VoiceOver's name for the switch, as the checkbox's title was
@@ -282,7 +282,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
         if (!r.choice.empty() && [r.choice.front().ident isEqualToString:@"settings.mapdisplay.palette"]) {
             // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
             _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (Preferences).", NSFont.smallSystemFontSize, theme::faint());
-            _nightNote.identifier = @"settings.mapdisplay.nightNote";
+            _nightNote.identifier = @"settings.mapdisplay.nightnote";
             [groups.back().views addObject:_nightNote];
         }
     }
@@ -290,8 +290,8 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
     reset.identifier = @"settings.mapdisplay.reset";
     reset.toolTip = T(@"Every Map Display setting back as it was at first (the Map's layers stay as they are)");
     ADIFOnAction(reset, ^{
-        // Every declaration in Map Display's Reset (adif_settings.h, kResetByMapDisplay), as at first. The Map: applyStyle();
-        // fillPrograms(); fillStyle();
+        // Every declaration in Map Display's Reset (adif_settings.h, kResetByMapDisplay), as at first. The Map: applyLook();
+        // fillPrograms(); fillLook();
         [weakSelf write:^{ settings::reset(settings::kResetByMapDisplay); }];
     });
     // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, which

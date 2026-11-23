@@ -23,7 +23,7 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
 
 - (NSWindow<ADIFWindowHost> *)window { return _window; }
 
-- (int)item { return _window.panelItem; }
+- (NSString *)panelId { return _window.panelId; }
 
 - (ADIFPanelPlace)place {
     if (_contained) return ADIFPanelPlaceConsole;
@@ -80,7 +80,7 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
 - (void)movedToWindow {
     _contained = NO;
     [self putInWindow];
-    theme::rehost(_window);  // its own look again
+    theme::retint(_window);  // its own look again
 }
 
 @end
