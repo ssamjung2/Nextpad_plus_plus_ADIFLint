@@ -5,10 +5,13 @@
 // panel, each followed by one check that every panel says the same in every place that shows it (the invariant: panelStates() reads
 // the Panels menu, its window or frame, its view controller and view, the buttons that stand for it, the console's headers, menus and
 // Console Layout Options; disagreements() compares them), but the known exceptions listed first; after them all, one check that each
-// command left every entry's window host and the console frame showing it saying the entry's id (noteIds()). Last among the panels'
-// checks in the full run, so what they open and close changes nothing a later check sees; each part leaves every panel as it found it.
+// command left every entry's window host and the console frame showing it saying the entry's id (noteIds()), and one that every place
+// naming a panel said the entry's title, as the Panels menu does (noteTitles()). Last among the panels' checks in the full run, so what
+// they open and close changes nothing a later check sees; each part leaves every panel as it found it. titles(): that last check in the
+// language report's run, once in each table's language.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.7 and G16.
+// Modes:    panels() and commands() the full run's; titles() the language report's.
+// See:      docs/WINDOWING_ARCHITECTURE.md, 10.6, 10.7 and G16.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -460,6 +463,145 @@ void noteIds(const std::string &command, const Said &s) {
     }
 }
 
+#pragma mark - The titles
+
+// The panel table's titles: what each place that names a panel said, against its Panels menu item's name (the entry's title, in the
+// language shown). For each panel's id, the places seen naming it so; and the first few places that said another name, and how many.
+struct TitlesSeen {
+    int times = 0;
+    std::map<std::string, std::set<std::string>> places;
+    int otherwise = 0;
+    std::string said;
+} gTitles;
+
+// The Map toolbar buttons whose tooltip doesn't start with its panel's name, each exactly: the language (nullptr: every language), the
+// panel, how the tooltip starts, and why. The check fails on any other tooltip that doesn't start with its panel's name, and on one
+// listed here that does, so a change to it removes its line.
+struct TipException {
+    const char *language, *panel, *starts, *why;
+};
+const std::vector<TipException> kTips = {
+    {nullptr, "logtable", "The log as a table: …", "it says what the panel is, not its name"},
+    {"ko", "spots", "액티베이션과 스팟: …", "the Korean table names it otherwise in its tip than in its title (액티베이션 및 스팟)"},
+    {"ko", "qsodetails", "QSO 상세: …", "the Korean table names it otherwise in its tip than in its title (QSO 세부 정보)"},
+};
+
+// A text as the places can be compared: AppKit keeps a menu item's no-break space (French « », and before its colons) as a plain
+// one (ADIFLint.mm, menuNameText), where a window's title, a button's and a tab's keep it, so both are read as a plain space.
+std::string folded(NSString *text) {
+    NSString *t = [[(text ?: @"") stringByReplacingOccurrencesOfString:@"\u00a0" withString:@" "] stringByReplacingOccurrencesOfString:@"\u202f"
+                                                                                                                         withString:@" "];
+    return t.UTF8String ?: "";
+}
+
+// A Panels menu item's panel, in the language shown: its title less the words round the name in that language's "Show {panel}" or
+// "Hide {panel}" (German "{panel} einblenden"), from the table the plugin reads in the language report (ADIFLINT_LANG_DIR); English
+// with none. nameOf() is the English runs'.
+NSString *nameShown(NSMenuItem *mi) {
+    static NSDictionary *table = [] {
+        const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
+        NSData *d = dir && code ? [NSData dataWithContentsOfFile:[NSString stringWithFormat:@"%s/%s.json", dir, code]] : nil;
+        NSDictionary *json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        return [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+    }();
+    for (NSString *key in @[ @"Show {panel}", @"Hide {panel}" ]) {
+        NSString *form = [table[key] isKindOfClass:NSString.class] ? table[key] : key;
+        NSRange at = [form rangeOfString:@"{panel}"];
+        if (at.location == NSNotFound) continue;
+        NSString *before = [form substringToIndex:at.location], *after = [form substringFromIndex:NSMaxRange(at)], *title = mi.title ?: @"";
+        // (hasPrefix: and hasSuffix: answer NO for an empty string: English has nothing after the name)
+        if (title.length > before.length + after.length && (!before.length || [title hasPrefix:before]) && (!after.length || [title hasSuffix:after]))
+            return [title substringWithRange:NSMakeRange(before.length, title.length - before.length - after.length)];
+    }
+    return @"";
+}
+
+// The Map's toolbar group of panel buttons and its own panes' toggles (map.toolbar.panes), wherever the Map's view is; nil before the
+// Map is made.
+NSView *mapToolbarPanes() {
+    if (NSView *root = mapRoot()) return viewWithIdentifier(root, @"map.toolbar.panes");
+    for (NSWindow *w in NSApp.windows)
+        if (NSView *v = w.contentView ? viewWithIdentifier(w.contentView, @"map.toolbar.panes") : nil) return v;
+    return nil;
+}
+
+// Now: each place that names a panel, against the Panels menu's name for it. The places: its own window's title (once made; the
+// Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console Layout
+// Options' VISIBLE PANELS item, and the Map's toolbar: a button standing for a panel (by its title) and its tooltip, which starts with
+// the name (but kTips's). Each text read with its no-break spaces plain (folded()). `when` names the moment in a message.
+void noteTitles(const std::string &when, TitlesSeen &seen) {
+    ++seen.times;
+    std::map<std::string, std::string> names;
+    auto otherwise = [&](const std::string &place, const std::string &said, const std::string &name) {
+        if (++seen.otherwise <= 4) seen.said += "; " + place + " says \"" + said + "\", not \"" + name + "\", " + when;
+    };
+    for (const auto &[id, mi] : entries()) {
+        names[id] = folded(nameShown(mi));
+        if (!names[id].empty()) seen.places[id].insert("the Panels menu");
+        else otherwise("the Panels menu's item for " + id, mi.title.UTF8String ?: "", "Show (or Hide) and its name");
+    }
+    auto check = [&](const std::string &id, const char *place, NSString *said) {
+        const std::string text = folded(said);
+        if (!names.count(id)) return otherwise(std::string(place) + " of " + (id.empty() ? "none" : id), text, "an entry");
+        if (text == names[id]) seen.places[id].insert(place);
+        else otherwise(std::string(place) + " of " + id, text, names[id]);
+    };
+    for (const auto &[id, name] : names) {
+        NSWindow *own = ownWindow(id);
+        if (!own) continue;
+        const std::string title = folded(own.title);
+        if (title == name || title.rfind(name + " — ", 0) == 0) seen.places[id].insert("its window");
+        else otherwise("the window of " + id, title, name);
+    }
+    for (NSView *frame : frames()) {
+        Header h = headerOf(frame);
+        for (NSView *v in h.view.subviews)  // its menu of what it shows: headerOf() finds it by its English label, so here by its kind
+            if ([v isKindOfClass:NSPopUpButton.class] && ![v.identifier isEqualToString:@"frame.actions"])
+                for (NSMenuItem *mi in ((NSPopUpButton *)v).itemArray)
+                    if (mi.representedObject) check([mi.representedObject UTF8String], "a frame's menu", mi.title);
+        NSArray<NSString *> *held = [frame valueForKey:@"panels"];
+        if (h.tabs && !h.tabs.hidden)
+            for (NSInteger i = 0; i < h.tabs.segmentCount && (NSUInteger)i < held.count; ++i)
+                check(held[(NSUInteger)i].UTF8String, "a frame's tab", [h.tabs labelForSegment:i]);
+    }
+    for (NSMenuItem *mi in optionsMenu().itemArray)
+        if (mi.action == NSSelectorFromString(@"frameToggled:") && mi.representedObject)
+            check([mi.representedObject UTF8String], "Layout Options", mi.title);
+    for (NSView *v in mapToolbarPanes().subviews) {
+        if (![v isKindOfClass:NSButton.class] || [@[ @"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle" ] containsObject:v.identifier])
+            continue;
+        NSButton *b = (NSButton *)v;
+        std::string id;
+        for (const auto &[pid, name] : names)
+            if (folded(b.title) == name) id = pid;
+        if (id.empty()) {
+            otherwise("the Map's button " + std::string(b.identifier.UTF8String ?: "?"), folded(b.title), "an entry's name");
+            continue;
+        }
+        seen.places[id].insert("the Map's button");
+        const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
+        const bool named = folded(b.toolTip).rfind(names[id], 0) == 0,
+                   listed = std::any_of(kTips.begin(), kTips.end(), [&](const TipException &k) {
+                       return id == k.panel && (!k.language || !std::strcmp(k.language, language));
+                   });
+        if (named != listed) seen.places[id].insert("its tooltip");
+        else otherwise("the Map's button's tooltip for " + id, folded(b.toolTip), listed ? "(listed in kTips)" : names[id] + ": …");
+    }
+}
+
+// The places every entry has (its window once made, by the time the titles are checked): the entries never seen saying its name in
+// one, each with the place; and the panels the Map's toolbar has a button for, by id.
+std::string unseenTitles(const TitlesSeen &seen, std::string &buttons) {
+    std::string out;
+    for (const auto &[id, mi] : entries()) {
+        const std::set<std::string> &at = seen.places.count(id) ? seen.places.at(id) : std::set<std::string>();
+        for (const char *place : {"its window", "a frame's menu", "Layout Options"})
+            if (!at.count(place)) out += "; " + id + " never named so in " + place;
+        if (at.count("the Map's button")) buttons += (buttons.empty() ? "" : ", ") + id + (at.count("its tooltip") ? "" : " (not its tooltip)");
+    }
+    return out;
+}
+
 // What a command queued on the main queue has run, and what that queued in turn (a style arranges the console from the queue, which
 // posts a notification from the queue, which the Map's buttons follow from the queue): a marker queued now has run, three times.
 void settle() {
@@ -494,6 +636,7 @@ void agreeAfter(const std::string &command) {
         return keys() == expected;
     }, 3);
     noteIds(command, said);
+    noteTitles("after " + command, gTitles);
     std::string detail;
     for (const Disagreement &d : found)
         detail += std::string("; ") + (expected.count({d.panel, d.places}) ? "known: " : "") + d.panel + ": " + d.places + " (" + d.said + ")";
@@ -1096,6 +1239,42 @@ void commands() {
           "the panel table's ids: after each of %d commands, every entry's window host and the console frame showing it say the entry's "
           "id (%zu entries; %d said another%s%s)",
           gIds.commands, list.size(), gIds.otherwise, gIds.said.c_str(), unseen.c_str());
+
+    // The panel table's titles (docs/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
+    // above, each place that names a panel said its Panels menu item's name, and each entry was seen named so in its window, a frame's
+    // menu and Console Layout Options. In the other languages, titles() (the language report's run).
+    std::string buttons, unnamed = unseenTitles(gTitles, buttons);
+    CHECK(gTitles.times > 0 && !gTitles.otherwise && unnamed.empty(),
+          "the panel table's titles: after each of %d commands, every entry named as its Panels menu item names it in its window, the "
+          "console frames' menus and tabs, Console Layout Options and the Map's toolbar (the buttons for %s, and their tooltips) (%zu "
+          "entries; %d said another%s%s)",
+          gTitles.times, buttons.c_str(), list.size(), gTitles.otherwise, gTitles.said.c_str(), unnamed.c_str());
+}
+
+// The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
+// and fails on its FAIL line): every panel's window made (each shown from the Panels menu and hidden again, by its id), the console
+// opened by the Social style (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames), then commands()' last check, once.
+void titles() {
+    for (const auto &[id, mi] : entries())
+        if (!ownWindow(id)) choose(id), choose(id);
+    if (NSWindow *console = consoleWindow()) [console performClose:nil];  // the report orders every window out, the console too
+    settle();
+    NSSegmentedControl *bar = nil;  // the Map's operating styles, wherever its view is
+    for (NSWindow *w in NSApp.windows)
+        if (!bar && w.contentView) bar = (NSSegmentedControl *)viewWithIdentifier(w.contentView, @"map.operatingstyle");
+    [bar setSelected:YES forSegment:0];  // Social: with Arrange Panels (on at first), it opens the console in its layout
+    [bar sendAction:bar.action to:bar.target];
+    settle();
+    waitUntil([] { return !frames().empty(); }, 3);
+    TitlesSeen seen;
+    noteTitles("in the Social layout", seen);
+    std::string buttons, unnamed = unseenTitles(seen, buttons);
+    const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
+    CHECK(bar && !frames().empty() && !seen.otherwise && unnamed.empty(),
+          "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
+          "and tabs, Console Layout Options and the Map's toolbar (the buttons for %s, and their tooltips), in the Social layout (%zu "
+          "entries, %zu frames; %d said another%s%s)",
+          language, buttons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(), unnamed.c_str());
 }
 
 }  // namespace paneltable

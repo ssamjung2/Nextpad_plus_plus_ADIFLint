@@ -133,7 +133,7 @@ static const CGFloat kAidCorner = 6;  // a card's corners, and the status displa
         [self addArrangedSubview:v];
         [v.widthAnchor constraintEqualToAnchor:self.widthAnchor constant:-2 * side].active = YES;
     };
-    // The title: what it is and for which style, Hide or Show. Its menu is the whole view's.
+    // The title (what it is: its panel gives the words), Hide or Show. Its menu is the whole view's.
     _head = [NSTextField labelWithString:title];
     _head.font = [self fontOfSize:size weight:NSFontWeightSemibold];
     _head.textColor = quiet;

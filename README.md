@@ -30,7 +30,7 @@ Log and eQSL.
   rule, and handles contests and Field Day. **QSO Details** says who you are working and why
   the contact is worth having.
 - **An Operating Console you arrange.** QSO, the Interactive Map, the Log Table, the spots, QSO Details,
-  the Static Map, Operating Aids and Clocks in one window: split any frame in two, put panels
+  the Static Map, “Elmer” Operating Aids and Clocks in one window: split any frame in two, put panels
   side by side or one above the other, tab them, or drag them beside each other. Thirteen
   built-in layouts to start from, each keeping your changes until you reset it, and your own
   saved under a name.
@@ -116,11 +116,11 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   with why the contact is worth having.
 - **The Operating Console**: the panels you operate with in one window: QSO, the Interactive Map, the
   Log Table, the spots, QSO Details, the **Static Map** (both stations, and the spot's card),
-  **Operating Aids** and **Clocks** (UTC, local time and any city's). Split a frame's region in
+  **“Elmer” Operating Aids** and **Clocks** (UTC, local time and any city's). Split a frame's region in
   two, arrange frames side by side or one above the other, move one to an edge, tab panels, or
   drag a frame beside another; thirteen built-in layouts keep your changes until **Reset
   Layout**, and **Save Layout As** keeps your own.
-- **Operating Aids**, for the contact in the QSO panel in each operating style: your QSOs with the
+- **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style: your QSOs with the
   call before; **scripts** for the mode (phone, CW, RTTY and PSK, FT8 and FT4), written out
   with your station's facts, to read or copy, and yours to edit; and suggestions, from the
   familiar exchange to good operating practice (listening first, the DX Code of Conduct,

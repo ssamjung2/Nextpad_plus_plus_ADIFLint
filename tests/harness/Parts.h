@@ -370,6 +370,8 @@ void panels();
 /// Every command that shows, hides, moves or arranges a panel, each followed by one check that every panel says the same in every
 /// place that shows it; each panel left as it was found.
 void commands();
+/// The language report's run: every place that names a panel says the entry's title, as the Panels menu does, in that language.
+void titles();
 }  // namespace paneltable
 
 #pragma mark - PanelHosts

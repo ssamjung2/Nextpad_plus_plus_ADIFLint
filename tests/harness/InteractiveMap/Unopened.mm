@@ -87,7 +87,7 @@ void unopened() {
     };
     const std::string none = "No opportunities: Live shows the spots, with the Spots layer on";
     std::string empty = rowsSaid();
-    CHECK(aidsItem && pw && pw.visible && text(@"aids.title") == "Operating Aids (Chasing)" && empty.find(none) != std::string::npos &&
+    CHECK(aidsItem && pw && pw.visible && text(@"aids.title") == "Operating Aids" && empty.find(none) != std::string::npos &&
               nextLinks() == 0,
           "Unopened Map: the Aids for no call say a Map with no spots' line, with no Next (%s: %s)", text(@"aids.title").c_str(), empty.c_str());
     typeCall(@"JA1XYZ");

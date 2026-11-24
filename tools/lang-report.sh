@@ -1,7 +1,8 @@
 #!/bin/sh
 # Opens every ADIF Lint window in a language and lists the texts its table didn't change,
 # any overlaps, and text cut short (CLIPPED: a label, button or popup narrower than its text). With no language, uses a pseudo-language that marks every text it knows and
-# makes it a third longer, so whatever isn't marked is text the tables can't reach yet.
+# makes it a third longer, so whatever isn't marked is text the tables can't reach yet. A FAIL line is a check the run makes in the
+# language: every place that names a panel says the panel table's title, as the Panels menu does.
 #
 #   tools/lang-report.sh          (pseudo-language)
 #   tools/lang-report.sh de       (data/lang/de.json)
@@ -27,4 +28,4 @@ fi
 # each request in its folder (uploads.log), which must not land in the repository.
 cp -R "$root/tests/fixtures/lookup" "$dir/lookup"
 ADIFLINT_TEST_LANG_REPORT=1 ADIFLINT_TEST_HOST_LANGUAGE="$lang" ADIFLINT_LANG_DIR="$dir" \
-    "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup" | grep -E '^(UNTRANSLATED|OVERLAP|CLIPPED)' || true
+    "$build/host_harness" "$build/ADIFLint.dylib" "$dir/lookup" | grep -E '^(UNTRANSLATED|OVERLAP|CLIPPED|FAIL)' || true

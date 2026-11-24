@@ -74,7 +74,9 @@ void showList(const std::string &select) {
 void preview(NSString *typed) {
     sc::Script *s = chosen();
     if (!s) {
-        [ed.w.pane setStatus:T(@"Choose a script to change it, or New Script for one of your own. Tick a script to show it in Operating Aids.") severity:-1];
+        [ed.w.pane setStatus:T(@"Choose a script to change it, or New Script for one of your own. Tick a script to show it in “Elmer” "
+                               @"Operating Aids.")
+                    severity:-1];
         return;
     }
     std::vector<std::string> missing;
@@ -245,7 +247,8 @@ void make() {
     [w.pane addButton:@"Restore Built-in Scripts" trailing:NO action:^{
         NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = T(@"Restore the built-in scripts?");
-        alert.informativeText = T(@"Each built-in script comes back as it was, shown in Operating Aids; your changes to them are lost. Your own scripts stay.");
+        alert.informativeText = T(@"Each built-in script comes back as it was, shown in “Elmer” Operating Aids; your changes to them are lost. "
+                                  @"Your own scripts stay.");
         [alert addButtonWithTitle:T(@"Restore")];
         [alert addButtonWithTitle:T(@"Cancel")];
         [alert beginSheetModalForWindow:ed.w.window

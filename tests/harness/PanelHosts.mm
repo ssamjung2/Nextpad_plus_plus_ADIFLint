@@ -497,10 +497,10 @@ void panelHosts() {
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");
                      },
                      "Sync Activity", false, NSZeroSize});
-    // Operating Aids (wave 1): its content its scroll view, in a plain view controller.
-    hostedPanelChecks({"Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
+    // “Elmer” Operating Aids (wave 1): its content its scroll view, in a plain view controller.
+    hostedPanelChecks({"“Elmer” Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
-                     {300, 160}, false, nullptr, nullptr, "Betriebshilfen", false, NSZeroSize});
+                     {300, 160}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", false, NSZeroSize});
     // The Static Map (wave 2): its view kept by its module, in a plain view controller. Docked, it is drawn again when New QSO's
     // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so
     // only drawing puts one back.
@@ -1878,7 +1878,7 @@ void panelHosts() {
             {@"Activations & Spots", @"spots", [] { return windowTitled(@"Activations & Spots"); }},
             {@"Static Map", @"contactmap", [] { return windowTitled(@"Static Map"); }},
             {@"QSO Details", @"qsodetails", [] { return windowTitled(@"QSO Details"); }},
-            {@"Operating Aids", @"aids", [] { return windowIdentified(@"aids.window"); }},
+            {@"“Elmer” Operating Aids", @"aids", [] { return windowIdentified(@"aids.window"); }},
             {@"Sync Activity", @"activity", [] { return windowTitled(@"Sync Activity"); }},
             {@"Clocks", @"clocks", [] { return windowIdentified(@"clocks.window"); }},
             {@"Spot Configuration", @"spotsources", [] { return windowIdentified(@"settings.panel.spotsources"); }},

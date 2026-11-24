@@ -41,7 +41,7 @@ describe every window and option.
   [arrange the console](#arrange-the-operating-console-your-way), [chase DX](#chase-dx),
   [hunt parks](#hunt-parks-pota), [activate a park](#activate-a-park),
   [see who hears you](#see-who-hears-you), [keep time](#keep-time-in-several-places),
-  [Operating Aids](#use-operating-aids-in-a-ragchew)
+  [“Elmer” Operating Aids](#use-elmer-operating-aids-in-a-ragchew)
 - [Checking and repairing a log](#checking-and-repairing-a-log):
   [what is checked](#what-is-checked), [bytes or characters?](#bytes-or-characters)
 - [Logging with the QSO panel](#logging-with-the-qso-panel): [choosing the fields](#choosing-the-fields),
@@ -187,9 +187,9 @@ See [Station profiles and activations](#station-profiles-and-activations).
 4. Control-click a clock to make it analog, change its colour, size or format, or remove it.
 5. Put the clocks where you look: in the console, the QSO panel's **⋯ → Split Down ▸ Clocks**.
 
-### Use Operating Aids in a ragchew
+### Use “Elmer” Operating Aids in a ragchew
 
-1. Choose the **Social** style on the Map. Its layout puts **Operating Aids** under the QSO panel.
+1. Choose the **Social** style on the Map. Its layout puts **“Elmer” Operating Aids** under the QSO panel.
 2. Type the call: the aids show your QSOs with it before and what you noted, the scripts for
    the mode (the report, name and QTH, your station, the weather, the close), written out
    with your station's facts, then a couple of suggestions for the conversation.
@@ -201,7 +201,7 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts written out for K1ABC and KW9D](images/operating-aids.png)
 
-See [Operating Aids](#operating-aids).
+See [“Elmer” Operating Aids](#elmer-operating-aids).
 
 ## Checking and repairing a log
 
@@ -481,11 +481,11 @@ In **POTA_REF** and **MY_POTA_REF**, type part of a park's name or reference ("y
 first and inactive parks last; choosing one puts its reference in. After a comma, the next
 park the same way (a two-fer). It needs POTA's park list (Settings → POTA Parks).
 
-### Operating Aids
+### “Elmer” Operating Aids
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
-(see [Operating styles](#operating-styles)), the **Operating Aids** panel (Panels → Show
-Operating Aids, or its button in the Map's toolbar; the styles' layouts have it under the QSO panel)
+(see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
+“Elmer” Operating Aids, or its button in the Map's toolbar; the styles' layouts have it under the QSO panel)
 shows, for the contact in the QSO panel: the style's facts, your QSOs with the call before, the
 **scripts** for the mode, then one to three **suggestions**. Control-click anywhere on the aids
 for their menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or
@@ -549,7 +549,7 @@ the mode (**From New QSO's Mode** or one of the four), and opens **Edit Scripts�
 **Station Facts…**.
 
 **Edit Scripts…** lists every script, built in or yours, with its name, styles, modes, when it
-shows (before a contact or during one) and its text; the tick shows it in Operating Aids.
+shows (before a contact or during one) and its text; the tick shows it in “Elmer” Operating Aids.
 Choose one to change it: its name, when, styles and modes, and its text (**Insert Variable**
 puts a variable at the caret). The status line shows it written out as it would be now, and
 what isn't known yet. **New Script** and **Duplicate** make one of your own, **Remove** takes
@@ -776,7 +776,7 @@ it, else in a window of its own.
 | **Activations & Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
-| **Operating Aids** | The operating style's facts, your QSOs with the call before, the scripts and suggestions for the contact ([Operating Aids](#operating-aids)). |
+| **“Elmer” Operating Aids** | The operating style's facts, your QSOs with the call before, the scripts and suggestions for the contact ([“Elmer” Operating Aids](#elmer-operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
 

@@ -109,7 +109,7 @@ void aids() {
     [pw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(pw.contentView) == 0, "Operating Aids: each line in a place of its own (%d overlap)", overlaps(pw.contentView));
     std::string social = rowsSaid();
-    CHECK(text(@"aids.title") == "Operating Aids (Social)" && social.find("Before: 1 QSO with K1ABC, the last 2026-10-01 on 40m SSB") == 0 &&
+    CHECK(text(@"aids.title") == "Operating Aids" && social.find("Before: 1 QSO with K1ABC, the last 2026-10-01 on 40m SSB") == 0 &&
               social.find("Your notes then: talked about his 3-element yagi") != std::string::npos,
           "Social: your QSO with K1ABC before, and what you noted (%s)", social.c_str());
     NSInteger s0 = firstSuggestion();
@@ -144,7 +144,7 @@ void aids() {
     s0 = firstSuggestion();
     bool minimal = s0 >= 0 && !viewWithIdentifier(pw.contentView, named(@"skip", s0 + 1));
     option(@"Off");
-    bool offTitle = text(@"aids.title") == "Operating Aids (Social): off" && rowsSaid().empty();
+    bool offTitle = text(@"aids.title") == "Operating Aids: off" && rowsSaid().empty();
     option(@"Standard");
     option(@"Station and antenna");  // a topic off
     bool topicOff = iniValue("aidsTopicsOffSocial").find("station") != std::string::npos;
@@ -163,15 +163,15 @@ void aids() {
         pump(0.3);
         bool closed = !pw.visible;
         pw = showAidsPanel();
-        CHECK(closed && pw.visible && rowsSaid() == before && text(@"aids.title") == "Operating Aids (Social)" &&
+        CHECK(closed && pw.visible && rowsSaid() == before && text(@"aids.title") == "Operating Aids" &&
                   !viewWithIdentifier(aw.contentView, @"newqso.aids") && !viewWithIdentifier(aw.contentView, @"aids"),
               "Operating Aids in their own panel: closed and opened again as they were (%s); none in New QSO", rowsSaid().c_str());
     }
     press(@"aids.hide");
-    bool hid = text(@"aids.title") == "Operating Aids (Social): hidden" && rowsSaid().empty() && viewWithIdentifier(pw.contentView, @"aids.show") &&
+    bool hid = text(@"aids.title") == "Operating Aids: hidden" && rowsSaid().empty() && viewWithIdentifier(pw.contentView, @"aids.show") &&
                viewWithIdentifier(pw.contentView, @"aids").menu;
     press(@"aids.show");
-    CHECK(hid && text(@"aids.title") == "Operating Aids (Social)" && !rowsSaid().empty(), "Hide for the session, then Show (the menu there all along)");
+    CHECK(hid && text(@"aids.title") == "Operating Aids" && !rowsSaid().empty(), "Hide for the session, then Show (the menu there all along)");
     {  // Before: the earlier QSOs listed, with their name, QTH and reports; as many as the menu says
         std::string said = rowsSaid();
         bool listed = said.find("2026-10-01 12:00  ·  40m SSB  ·  Bob, Boston  ·  59/57") != std::string::npos;
@@ -425,7 +425,7 @@ void aids() {
         styleMenu(@"contest");
         std::string contestSaid = rowsSaid();
         NSInteger c0 = firstSuggestion();
-        CHECK(text(@"aids.title") == "Operating Aids (Contest)" &&
+        CHECK(text(@"aids.title") == "Operating Aids" &&
                   (contestSaid.find("No contest is running") != std::string::npos || contestSaid.find("Copy their exchange") != std::string::npos) &&
                   c0 >= 0 && !text(row(c0)).empty(),
               "Contest: the contest, or that none is running, then practice (%s)", contestSaid.c_str());
@@ -435,7 +435,7 @@ void aids() {
     typeCall(@"N0NEW");
     snapshot(pw, "aids-portable");
     std::string portable = rowsSaid();
-    CHECK(text(@"aids.title") == "Operating Aids (Portable)" && portable.find("Ready to log") != std::string::npos &&
+    CHECK(text(@"aids.title") == "Operating Aids" && portable.find("Ready to log") != std::string::npos &&
               portable.find("Duplicate check: not in this log") != std::string::npos && portable.find("Saved locally") != std::string::npos &&
               portable.find("Waiting to sync: 1 QSO not yet uploaded to QRZ.com") != std::string::npos,
           "Portable: ready, the duplicate check, saved, waiting to sync (%s)", portable.c_str());
@@ -504,7 +504,7 @@ void aids() {
         };
         auto [row, line] = nextLine();
         std::string named = callIn(line);
-        CHECK(text(@"aids.title") == "Operating Aids (Chasing)" && row >= 0 && line.find("Next: ") == 0 &&
+        CHECK(text(@"aids.title") == "Operating Aids" && row >= 0 && line.find("Next: ") == 0 &&
                   line.find("Spotted ") != std::string::npos && !named.empty(),
               "Chasing's aids: the next opportunity, why it matters and how fresh, with Next (%s)", rowsSaid().c_str());
         press([NSString stringWithFormat:@"aids.next.%ld", (long)row]);

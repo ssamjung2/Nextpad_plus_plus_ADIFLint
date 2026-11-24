@@ -99,7 +99,7 @@ about 6):
 | H12 | The contracts brought in from Phase I: the main-thread rule written and asserted in debug builds (G17); the layout schema ready for version 2, a migration path and an unknown version kept as it is (G13, decision 11), before the stencils need it; Settings' pages each built when first shown (G20: 1,103 ms cold with 13 pages, measured by md2); with the owner's Settings plan (2026-11-21, its 4.2 and 4.3): a section built on demand for a deep link, a section panel or a status set before its page shows (R6, R7), and no Keychain or TQSL certificate read on the main thread while Settings opens (R9 to R13: today each account card reads the Keychain, `AccountCard.mm:320` and `:326`, and each profile card parses the certificates, `ProfileCard.mm:311`), timed with signposts before and after (its Phase 0) | G13, G17, G20 | Done 2026-11-22, in two halves (the lead, 2026-11-22): **h12a**, Settings (G20, the plan's Phase 0 timings, R1's deep links, R4 to R13): done 2026-11-22 (base44: no page made at the open, each when first needed; no Keychain query or TQSL read by Settings on the main thread while it opens; the first open 1,436 to 128 ms); **h12b**, the main-thread rule (G17) and the layout schema ready for version 2 (G13): done 2026-11-22 (base45: the rule in CONTRIBUTING, checked in Debug builds and absent from Release; a layout saved by a newer build kept as it is; version 1 written as before) | base45: 15 of 15; `adif_tests` 2,393; the whole harness in Debug with the checks on, 1,772, 567, 95 and 90, none fired; the Release dylib byte for byte base44's but for the database fix |
 | H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | Done 2026-11-23 (base47; by script, run again by the lead on the tree h8m2a left; what was more than a rename went to H6c) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the script's second run changes nothing; every check's message and the ini as base45's in every mode; `layer_check` fails on a retired name put back (five mutations) |
 | H6c | The panel by its id (G1's rest): the console, the panel table, the window host and the harness name a panel by its id, never a number (`ADIFDockItem` retired); the panels' `window` fields asked of their host (the Map's with h8m3); `ADIFHostPanel` and `ADIFHostWindow` private to the window host | G1, G26 | Done 2026-11-23 (base47; made from base45 with H6b's change, its two Map lines by its script on the merged tree) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the ids' check added; every check's message and the ini as before in every mode, one message reworded ("each by its own panel id"); every panel window's properties, the plugin's menus and the console frames' menus dumped, identical; the Debug harness with no main-thread check fired |
-| “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | After H6b | |
+| “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | Done 2026-11-24 (base48) | base48: 15 of 15, 1,802 of 1,802 (the titles' check added); the entry (title and tip), the five tables, one place beyond (the window's title, now from the entry), five sentences and four harness lines; the owner's two decisions (the aids' heading without the style, the window's least width 300); the titles' check added, in every language; every check's message and the ini as before but those that name the panel; two mutations caught |
 | J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
 | Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
@@ -146,6 +146,7 @@ integration, not only for faults.
 | The Interactive Map's gestures, the picture moved (h8m2a) | Opus 5.5 | Opus 5.5 |
 | The second vocabulary pass (H6b) | Opus 5.5 | Opus 5.5 |
 | The panel by its id (H6c) | Opus 5.5 | Opus 5.5 |
+| “Elmer” Operating Aids (elmer) | Opus 5.5 | Opus 5.5 |
 
 ## Log
 
@@ -1628,6 +1629,28 @@ integration, not only for faults.
     panel window's properties and the menus identical; the Debug harness with no main-thread check fired. The
     agent's suite: 15 of 15 three times (a fourth run met the pasteboard flake). On the merged tree, 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm). The
     owner by hand: nothing. Snapshot base47.
+- **2026-11-24. “Elmer” Operating Aids (elmer; the foundation's first check, 10.6).** The owner's name for the panel, through the panel
+  table. Its id `aids`, its command and its settings are unchanged.
+  - **The count.** The entry (its title and its tip, which repeats the title), the five tables (the old keys retired),
+    and **one place beyond**: the panel's window, titled by hand in its module, now titled from its entry. Five
+    sentences name the panel (three layouts' descriptions in the core, two of Edit Scripts') and four harness lines.
+    Everything that shows the name as a label (the Panels menu, the console's frames, tabs and menus, Visible Panels,
+    the Map's button, its tooltip and VoiceOver) followed from the entry alone.
+  - **The names.** „Elmer“-Betriebshilfen, Ayudas de operación «Elmer», Aides au trafic « Elmer », 「Elmer」運用サポート,
+    “Elmer” 운용 도움: “Elmer” a name in each language's own quotation marks, as each table already quotes; the owner
+    accepted them "for now". At the owner's request, the aids' heading inside the panel names no style ("Operating
+    Aids", ": off", ": hidden"), and the panel's window is at least 300 points wide (Spanish's title was cut at 280).
+  - **The check.** `noteTitles()`: after each of the panel table's commands, every place that names a panel says its
+    entry's title (its window, the frames' menus and tabs, Console Layout Options, the Map's buttons and tooltips);
+    `titles()` runs it in each table's language through `lang_layout`. It found French no-break spaces shown as plain
+    spaces in menus (treated as equal), Log Table's tip not starting with its name, and two Korean tips that name
+    their panels otherwise (listed as known, for the owner).
+  - **Tests:** two mutations failed the check, naming the place; every check's message and the ini as before in every
+    mode but those that name the panel (each listed in `elmer-report.md`); `lang_check`, `lang_layout`, `layer_check`
+    clean; the script for the Map's files run twice, the second changing nothing. The agent's suite: 15 of 15 once, two
+    runs each on a known flake (the gesture count, the pasteboard). On the merged tree: 15 of 15, 1,802 of 1,802 (the titles' check added). The owner by hand: the
+    name in each language and each place, VoiceOver on the Map's button, the heading, the window's least width. Snapshot
+    base48.
 
 ## Follow-ups found on the way
 
@@ -1981,6 +2004,17 @@ under the ground rules.
   number in the panel table's entry (sorting the entries by group, stably, gives today's menu exactly), and the
   harness's containment list read from the Panels menu, as `PanelTable.mm` already reads it: a panel would then be
   its id, its entry and its module. Also `logtable::window()`, which nothing calls.
+- **A panel's window titled from its entry (the “Elmer” rename's proposals; `elmer-report.md`, section 3).** Every
+  panel's module titles its window by hand (`QsoPanel.mm`, `Clocks.mm`, `LogTable.mm`, `StaticMap.mm`, `QsoDetails.mm`,
+  `SyncActivity.mm`, `ActivationsSpots.mm`, `MapWindow.mm`); only the Aids' (since the rename) and Settings' section
+  panels read their entry. `windowing::makeHost` could title a panel's window from its entry, and each panel retitle it
+  when the language changes. Also: the entry's tip repeats its title ("{panel}: …" composed by the Map's toolbar would
+  say it once; it changes six tips' keys); the harness's containment list and its German names read from the Panels
+  menu and `de.json` rather than written out. For the owner: two Korean tips that name their panels otherwise than their
+  titles (`PanelTable.mm`'s known list). For the docs: `docs/images/operating-aids.png` and `operating-aids-scripts.png`
+  show the old heading ("Operating Aids (Social)"), to be made again with `tools/docs-screenshots.sh`; the other
+  session's `PANEL_PRESENTATIONS.md` (its line on the rename) and `LAYOUT_STENCILS_PLAN.md` name the panel by its old
+  name.
 - **The comments the panel-by-id step left (the Review).** `h6c-report.md`, section 10: "docks itself", "docks
   into its place", "What has docked" and "an undocked window" in `Console.h` and `Console.mm`, "while docked" in
   `SectionPanels.mm`; `Console.mm`'s `// ──` banners (CONTRIBUTING asks for `#pragma mark -`); and the two class

@@ -226,7 +226,7 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
 
 The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and topics are in `src/core/adif_aids.cpp`, its scripts in `src/core/adif_scripts.cpp`, and its menu in `src/plugin/ADIFLint.mm`.
 
-- [ ] Rename the Operating Aids panel to "Elmer".
+- [x] Rename the Operating Aids panel to "Elmer".
   - **Today:** the title is `N(@"Operating Aids")` in `src/plugin/Panels.mm`. The Panels menu, the Map's toolbar button and USER_GUIDE all use it. Translations live in `data/lang/*.json` (de, es, fr, ja, ko).
   - **Decide:** whether "Elmer" is translated in each language or kept as a name, and whether the menu reads "Show Elmer".
   - **Decided 2026-11-19 (the owner):** the panel is named **“Elmer” Operating Aids**; the menu reads Show “Elmer” Operating
@@ -234,6 +234,13 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
     quotation marks, and Operating Aids is translated as today; the panel id `aids` and its command identifier
     (`org.nextpad.adiflint.panels.aids`) stay. Built in the windowing spike's last step, the foundation's proof.
   - **Design:** docs/PANEL_PRESENTATIONS.md uses the present name until this is decided.
+  - **Done 2026-11-24** (in the windowing spike, the foundation's first check): the panel is **“Elmer” Operating Aids** in the Panels menu, its
+    window, the console's frames, Visible Panels, the Map's toolbar button and VoiceOver, the layouts' descriptions and Edit
+    Scripts' two texts, in five languages: „Elmer“-Betriebshilfen, Ayudas de operación «Elmer», Aides au trafic « Elmer »,
+    「Elmer」運用サポート, “Elmer” 운용 도움 (each language's own quotation marks; Spanish and French put the name after the noun).
+    The owner accepted these names "for now" (2026-11-23). The aids' heading inside the panel names no style ("Operating Aids",
+    ": off", ": hidden"), at the owner's request. The panel's title is `N(@"“Elmer” Operating Aids")` in `src/plugin/PanelTable.mm`;
+    the id `aids` and the command identifier are unchanged. The owner's check by hand is pending.
 - [ ] Separate scripted prompt bubbles from suggested prompt bubbles.
   - Scripted: exactly what to say.
   - Suggested: general operating best practices, including Q-codes, etc.

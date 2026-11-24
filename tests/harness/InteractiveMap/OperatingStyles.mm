@@ -347,7 +347,7 @@ void arrangePanels() {
                   (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
               "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
         CHECK(console.visible && consoleOf(mapw) == console && consoleOf(spotsW) == console && consoleOf(qsoW) == console &&
-                  chasingPanels == "Its panels: Chasing: the Map over the spots, New QSO and Operating Aids beside them",
+                  chasingPanels == "Its panels: Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
               "Arrange Panels: Chasing opens the console with the Map over the spots and New QSO beside them (%s)", chasingPanels.c_str());
         chooseConsoleLayout(@"Map + Log");
         NSWindow *logW = windowTitled(@"Log Table");
@@ -387,7 +387,7 @@ void arrangePanels() {
         pump(0.5);
         closePopovers();
         CHECK(iniValue("consoleStyleLayoutChasing").empty() && consoleOf(spotsW) == console && consoleOf(logW) != console &&
-                  infoPanels() == "Its panels: Chasing: the Map over the spots, New QSO and Operating Aids beside them",
+                  infoPanels() == "Its panels: Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
               "Use Recommended Defaults: Chasing's own panels forgotten, its built-in layout again");
         styleMenu(@"No Style");
         styleMenu(@"Arrange Panels");  // off, as the tests after expect

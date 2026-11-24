@@ -1,6 +1,6 @@
 #!/bin/sh
-# Fails when any language's table leaves text cut short or controls overlapping in a window
-# (tools/lang-report.sh in each language; the lang_layout test runs this).
+# Fails when any language's table leaves text cut short or controls overlapping in a window, or a panel named otherwise than its
+# panel table's title somewhere (tools/lang-report.sh in each language; the lang_layout test runs this).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The build under test: the folder given (CTest passes its own), else ADIFLINT_BUILD_DIR, else build/. Without a harness
@@ -14,7 +14,7 @@ export ADIFLINT_BUILD_DIR="$build"
 bad=0
 for f in "$root"/data/lang/*.json; do
     lang=$(basename "$f" .json)
-    out=$(sh "$root/tools/lang-report.sh" "$lang" | grep -E '^(CLIPPED|OVERLAP)' || true)
+    out=$(sh "$root/tools/lang-report.sh" "$lang" | grep -E '^(CLIPPED|OVERLAP|FAIL)' || true)
     if [ -n "$out" ]; then
         echo "$lang:"
         echo "$out"

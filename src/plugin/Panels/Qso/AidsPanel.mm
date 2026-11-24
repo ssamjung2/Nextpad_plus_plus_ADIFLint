@@ -62,12 +62,13 @@ static struct {
 
 static void makeAidsPanel() {
     if (gAidsPanel.host) return;
-    // Links to press, nothing to type: a floating panel (HIG).
+    // Links to press, nothing to type: a floating panel (HIG). Titled by its entry in the panel table, as the Panels menu and the
+    // console name it (a frame's header shows the window's title less that name).
     NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 360, 280),
                                                       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
-                                                      T(@"Operating Aids"), @"aids.window");
+                                                      T(panels::find(adif::layout::kAids)->title), @"aids.window");
     w.hidesOnDeactivate = YES;
-    w.contentMinSize = NSMakeSize(280, 140);
+    w.contentMinSize = NSMakeSize(300, 140);  // the panel table's least width for its frame, and room for its title in every language
     gAidsPanel.view = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
     gAidsPanel.view.onAid = ^(NSString *action, NSInteger row) { aidPressed(action, row); };
     gAidsPanel.empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the "
@@ -236,8 +237,7 @@ void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if (!style) return showAids(nil, {}, nil, NO);
-    NSString *styleName = T(ADIFString(adif::styles::title(*style)));
-    if (gAids.hidden) return showAids(TF(@"Operating Aids ({style}): hidden", @{@"style" : styleName}), {}, aidsMenu(*style), YES, style);
+    if (gAids.hidden) return showAids(T(@"Operating Aids: hidden"), {}, aidsMenu(*style), YES, style);
     aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(*style)));
     aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(*style)));
     std::vector<ADIFAidRow> rows;
@@ -423,8 +423,7 @@ void updateAids(bool pause, bool logged) {
     scriptTexts.resize(rows.size());
     gAids.scriptIds = scriptIds;
     gAids.scriptTexts = scriptTexts;
-    NSString *title = level == aids::Level::Off ? TF(@"Operating Aids ({style}): off", @{@"style" : styleName})
-                                                : TF(@"Operating Aids ({style})", @{@"style" : styleName});
+    NSString *title = level == aids::Level::Off ? T(@"Operating Aids: off") : T(@"Operating Aids");
     showAids(title, rows, aidsMenu(*style), NO, style);
 }
 

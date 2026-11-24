@@ -49,6 +49,22 @@
     "ko": "By a fixed amount"
    }
   },
+  "Chasing: the Map over the spots, New QSO and Operating Aids beside them": {
+   "translations": {
+    "de": "Jagd: die Karte über den Spots, daneben Neues QSO und Betriebshilfen",
+    "es": "Caza: el mapa sobre los spots, Nuevo QSO y Ayudas de operación al lado",
+    "fr": "Chasse : la carte au-dessus des spots, Nouveau QSO et Aides au trafic à côté",
+    "ja": "チェイス: スポットの上にマップ、その横に新規 QSO と運用サポート",
+    "ko": "체이싱: 스팟 위에 지도, 그 옆에 새 QSO와 운용 도움"
+   },
+   "after": {
+    "de": "Add Clock",
+    "es": "Add Clock",
+    "fr": "Add Clock",
+    "ja": "Add Clock",
+    "ko": "Add Clock"
+   }
+  },
   "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3. Country data by Jim Reisert AD1C (MIT licence).": {
    "translations": {
     "de": "Prüft und bearbeitet .adi-Amateurfunk-Logs nach ADIF %s (%s): Probleme werden beim Tippen markiert (rot Fehler, orange Warnung, blau Hinweis; zum Lesen darauf zeigen), Log prüfen mit Reparaturen, Längen korrigieren, Syntaxfarben, Umformatieren, Autovervollständigung und die Datensatz-Leiste.\n\nLoggen und Log-Werkzeuge: Neues QSO mit Rufzeichensuche und POTA/WWFF-Spots; eine Logtabelle, die sich wie eine Tabellenkalkulation bearbeiten lässt; Übersicht, Aktivierungs-Tracker und Export für POTA, WWFF und SOTA; Schon gearbeitet; Massenbearbeitung und Zeitverschiebung; Sortieren, Duplikate, Zusammenführen, CSV und Cabrillo. Jede Änderung ist ein Widerrufen-Schritt.\n\nOnline-Dienste: Importieren Sie Ihre QSOs und Bestätigungen von LoTW, QRZ.com Logbook und eQSL; ergänzen Sie aus QRZ.com, HamQTH oder Offline-Länderdaten; laden Sie zu QRZ.com Logbook, LoTW (TQSL), Club Log und eQSL hoch, gesendet nur, wenn Sie auf Hochladen drücken. Konten bleiben im macOS-Schlüsselbund.\n\nFreie Software unter der GNU GPL v3. Länderdaten von Jim Reisert AD1C (MIT-Lizenz).",
@@ -63,6 +79,22 @@
     "fr": "Checking...",
     "ja": "Checking...",
     "ko": "Checking..."
+   }
+  },
+  "Choose a script to change it, or New Script for one of your own. Tick a script to show it in Operating Aids.": {
+   "translations": {
+    "de": "Wählen Sie ein Skript, um es zu ändern, oder „Neues Skript“ für ein eigenes. Ein Häkchen zeigt das Skript in den Betriebshilfen.",
+    "es": "Elija un guion para cambiarlo, o «Nuevo guion» para uno propio. Marque un guion para mostrarlo en las Ayudas de operación.",
+    "fr": "Choisissez un script pour le modifier, ou « Nouveau script » pour le vôtre. Cochez un script pour l’afficher dans les Aides à l’opération.",
+    "ja": "変更するスクリプトを選ぶか、「新しいスクリプト」で自分のものを作ります。チェックしたスクリプトが運用支援に表示されます。",
+    "ko": "바꿀 스크립트를 고르거나 '새 스크립트'로 직접 만드세요. 체크한 스크립트가 운용 도우미에 표시됩니다."
+   },
+   "after": {
+    "de": "Choose a log file another program adds QSOs to",
+    "es": "Choose a log file another program adds QSOs to",
+    "fr": "Choose a log file another program adds QSOs to",
+    "ja": "Choose a log file another program adds QSOs to",
+    "ko": "Choose a log file another program adds QSOs to"
    }
   },
   "Country data, LoTW users, award references and service accounts.": {
@@ -207,6 +239,22 @@
     "fr": "Configured Accounts",
     "ja": "Configured Accounts",
     "ko": "Configured Accounts"
+   }
+  },
+  "Each built-in script comes back as it was, shown in Operating Aids; your changes to them are lost. Your own scripts stay.": {
+   "translations": {
+    "de": "Jedes mitgelieferte Skript kommt im Originalzustand zurück und wird in den Betriebshilfen gezeigt; Ihre Änderungen daran gehen verloren. Ihre eigenen Skripte bleiben.",
+    "es": "Cada guion incluido vuelve como era, visible en las Ayudas de operación; se pierden sus cambios en ellos. Sus propios guiones se conservan.",
+    "fr": "Chaque script intégré revient tel qu’il était, affiché dans les Aides à l’opération ; vos modifications sont perdues. Vos propres scripts restent.",
+    "ja": "組み込みのスクリプトは元の状態に戻り、運用支援に表示されます。それらへの変更は失われます。自分のスクリプトはそのまま残ります。",
+    "ko": "기본 스크립트가 원래대로 돌아오고 운용 도우미에 표시됩니다. 기본 스크립트에 한 변경은 사라집니다. 직접 만든 스크립트는 그대로 남습니다."
+   },
+   "after": {
+    "de": "Each US state worked, shaded: from STATE, else where the QSO was",
+    "es": "Each US state worked, shaded: from STATE, else where the QSO was",
+    "fr": "Each US state worked, shaded: from STATE, else where the QSO was",
+    "ja": "Each US state worked, shaded: from STATE, else where the QSO was",
+    "ko": "Each US state worked, shaded: from STATE, else where the QSO was"
    }
   },
   "Expand an account to change its credentials. Switch an account off to keep its credentials without using it. Drag its handle, or use its menu, to set the order.": {
@@ -385,6 +433,70 @@
     "ko": "Downloaded"
    }
   },
+  "Operating Aids ({style})": {
+   "translations": {
+    "de": "Betriebshilfen ({style})",
+    "es": "Ayudas de operación ({style})",
+    "fr": "Aides au trafic ({style})",
+    "ja": "運用サポート ({style})",
+    "ko": "운용 도움 ({style})"
+   },
+   "after": {
+    "de": "Only when I press Skip",
+    "es": "Only when I press Skip",
+    "fr": "Only when I press Skip",
+    "ja": "Only when I press Skip",
+    "ko": "Only when I press Skip"
+   }
+  },
+  "Operating Aids ({style}): hidden": {
+   "translations": {
+    "de": "Betriebshilfen ({style}): ausgeblendet",
+    "es": "Ayudas de operación ({style}): ocultas",
+    "fr": "Aides au trafic ({style}) : masquées",
+    "ja": "運用サポート ({style}): 非表示",
+    "ko": "운용 도움 ({style}): 숨김"
+   },
+   "after": {
+    "de": "Operating Aids ({style})",
+    "es": "Operating Aids ({style})",
+    "fr": "Operating Aids ({style})",
+    "ja": "Operating Aids ({style})",
+    "ko": "Operating Aids ({style})"
+   }
+  },
+  "Operating Aids ({style}): off": {
+   "translations": {
+    "de": "Betriebshilfen ({style}): aus",
+    "es": "Ayudas de operación ({style}): apagadas",
+    "fr": "Aides au trafic ({style}) : désactivées",
+    "ja": "運用サポート ({style}): オフ",
+    "ko": "운용 도움 ({style}): 꺼짐"
+   },
+   "after": {
+    "de": "Operating Aids ({style}): hidden",
+    "es": "Operating Aids ({style}): hidden",
+    "fr": "Operating Aids ({style}): hidden",
+    "ja": "Operating Aids ({style}): hidden",
+    "ko": "Operating Aids ({style}): hidden"
+   }
+  },
+  "Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)": {
+   "translations": {
+    "de": "Betriebshilfen: die Fakten und Vorschläge des Betriebsstils für den Kontakt im QSO-Bereich (an, solange sie sichtbar sind; erneut klicken schließt sie)",
+    "es": "Ayudas de operación: los datos y sugerencias del estilo de operación para el contacto del panel QSO (activado mientras se ve; haz clic de nuevo para cerrarlo)",
+    "fr": "Aides au trafic : les faits et suggestions du style de trafic pour le contact du panneau QSO (activé tant qu’elles sont visibles ; cliquez à nouveau pour les fermer)",
+    "ja": "運用サポート: QSO パネルの交信相手についての運用スタイルの情報と提案 (表示中はオン。もう一度クリックすると閉じます)",
+    "ko": "운용 도움: QSO 패널의 상대국에 대한 운용 스타일의 사실과 제안(보이는 동안 켜짐, 다시 클릭하면 닫힘)"
+   },
+   "after": {
+    "de": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "es": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "fr": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "ja": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
+   }
+  },
   "Places POTA parks on the Map's POTA layer: with Show, a badge (a tree in a circle) at each park you've hunted or activated, at the park itself; with Overlay, a smaller badge or a dot at each park you haven't worked; and the Map's Parks in View lists them. Download fetches POTA's list of parks (pota.app, about 9.5 MB: every park's name and place) into the plugin's settings folder on this Mac; download again for new parks. ADIF Lint isn't affiliated with Parks on the Air.": {
    "translations": {
     "de": "Setzt POTA-Parks auf die POTA-Ebene der Karte: mit Anzeigen ein Abzeichen (ein Baum im Kreis) an jedem gejagten oder aktivierten Park, am Park selbst; mit Überlagerung ein kleineres Abzeichen oder einen Punkt an jedem nicht gearbeiteten Park; und Parks im Ausschnitt der Karte listet sie auf. Herunterladen holt POTAs Parkliste (pota.app, etwa 9,5 MB: Name und Ort jedes Parks) in den Einstellungsordner des Plugins auf diesem Mac; erneut laden für neue Parks. ADIF Lint ist nicht mit Parks on the Air verbunden.",
@@ -399,6 +511,22 @@
     "fr": "Places",
     "ja": "Places",
     "ko": "Places"
+   }
+  },
+  "Portable: New QSO over Operating Aids, with the Map over the log beside them": {
+   "translations": {
+    "de": "Portabel: Neues QSO über den Betriebshilfen, daneben die Karte über dem Log",
+    "es": "Portátil: Nuevo QSO sobre las Ayudas de operación, con el mapa sobre el registro al lado",
+    "fr": "Portable : Nouveau QSO au-dessus des Aides au trafic, avec la carte au-dessus du journal à côté",
+    "ja": "移動運用: 運用サポートの上に新規 QSO、その横にログの上のマップ",
+    "ko": "이동 운용: 운용 도움 위에 새 QSO, 그 옆에 로그 위의 지도"
+   },
+   "after": {
+    "de": "POTA activators: a park you've hunted",
+    "es": "POTA activators: a park you've hunted",
+    "fr": "POTA activators: a park you've hunted",
+    "ja": "POTA activators: a park you've hunted",
+    "ko": "POTA activators: a park you've hunted"
    }
   },
   "Received: RR73": {
@@ -527,6 +655,22 @@
     "fr": "Show All",
     "ja": "Show All",
     "ko": "Show All"
+   }
+  },
+  "Social: the Map, with New QSO, Operating Aids and QSO Details beside it": {
+   "translations": {
+    "de": "Gespräch: die Karte, daneben Neues QSO, Betriebshilfen und QSO-Details",
+    "es": "Social: el mapa, con Nuevo QSO, Ayudas de operación y Detalles del QSO al lado",
+    "fr": "Convivial : la carte, avec Nouveau QSO, Aides au trafic et Détails du QSO à côté",
+    "ja": "交流: マップと、その横に新規 QSO、運用サポート、QSO の詳細",
+    "ko": "교류: 지도와 그 옆에 새 QSO, 운용 도움, QSO 세부 정보"
+   },
+   "after": {
+    "de": "Show who hears",
+    "es": "Show who hears",
+    "fr": "Show who hears",
+    "ja": "Show who hears",
+    "ko": "Show who hears"
    }
   },
   "Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose. They are OpenStreetMap's (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), cut from Protomaps' newest daily build (protomaps.com) and kept on this Mac; the Map draws only from what is kept here. Check Size reads the build's index for the region and says what it would take (a city is about 10 MB with streets and buildings, a state hundreds); Download fetches it.": {

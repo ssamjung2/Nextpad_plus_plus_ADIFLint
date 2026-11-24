@@ -45,6 +45,7 @@ const std::vector<Mode> &modes() {
         {"lang", "ADIFLINT_TEST_LANG_REPORT", nullptr, {
         {"Shell", "sections", shell::sections, {}},
         {"LanguageReport", "report", languagereport::report, {}},
+        {"PanelTable", "titles", paneltable::titles, {}},
         }, true},
         {"mapbenchmark", "ADIFLINT_TEST_MAP_BENCHMARK", mapbenchmark::seedIni, {
         {"MapBenchmark", "benchmark", mapbenchmark::benchmark, {}},

@@ -12,7 +12,7 @@ the base is built (decided 2026-11-13); it is tracked in [WINDOWING_SPIKE.md](WI
 ## Purpose
 
 ADIF Lint is a set of purpose-built panels (QSO, Log Table, Interactive Map, Activations & Spots,
-Static Map, QSO Details, Operating Aids, Clocks, Sync Activity and more to come) that people arrange
+Static Map, QSO Details, “Elmer” Operating Aids, Clocks, Sync Activity and more to come) that people arrange
 to suit how they operate. Operating styles and layouts should be nothing more than **which panels
 show, where, and how they are set up**.
 
@@ -123,7 +123,7 @@ Every surface is one of these kinds, each with its own rules and its own type in
 
 | Kind | What it is | Hosts | Examples |
 |---|---|---|---|
-| **Operating panel** | Something you keep open while operating | A console frame, or its own window | The 11 in the registry: QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, Operating Aids, Clocks, Sync Activity, Spot Configuration, Your Station (Map Appearance, the twelfth, is Settings' Map Display page since 2026-11-19: decision 8) |
+| **Operating panel** | Something you keep open while operating | A console frame, or its own window | The 11 in the registry: QSO, Log Table, Interactive Map, Activations & Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks, Sync Activity, Spot Configuration, Your Station (Map Appearance, the twelfth, is Settings' Map Display page since 2026-11-19: decision 8) |
 | **Pane** | A part of one panel that can be hidden | Inside its panel (sidebar, inspector, list) | The Map's sidebar, list and selected panel |
 | **Inspector** | Details or settings of the thing in view | A pane of its panel, or an operating panel of its own | The Record panel (the record at the editor's caret), a floating panel today. Map Appearance was an operating panel until 2026-11-19 (Settings' Map Display page now, decision 8); no pane is an inspector yet |
 | **Task window** | Does one job, then closes (HIG: an auxiliary window "presents a specific task") | Its own window | Bulk Edit, Sort and Organize, Remove Duplicates, Enrich, imports, exports and uploads |
@@ -360,7 +360,7 @@ autosave name) never change; the panel table maps each id to its name.
 | QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `ADIFQsoDetailsPanel` |
 | Interactive Map | `Map.{h,mm}`, `worldmap::`, `ADIFMapWindow`; `MapView.{h,mm}`, `mapkit::` | `Panels/Map/`, `map::`; `mapview::` (not the name of Apple's framework) |
 | Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |
-| Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel`; its view `UI/AidsView` |
+| “Elmer” Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel`; its view `UI/AidsView` |
 | Settings | `ADIFSettingsPanel` (an `NSObject`, `SettingsPanel.mm`); its window made in `ADIFLint.mm`; `ADIFSettingsPage` (`ADIFLint.mm`) | `Settings/`: `ADIFSettingsWindow` and an `ADIF…Page` per page, each extending `ADIFSettingsPage` (`SettingsPage`), with the page table `settingspage::all()` (`PageTable`), done 2026-11-18 |
 | Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels`: each panel's content an `ADIFSectionPanel` view controller (its scroll view and flipped document), done 2026-11-18 |
 | Log Table, Activations & Spots | `logtools::` in `LogTools.mm` beside 13 task windows; `ADIFToolWindow` | `Panels/LogTable/`, `Panels/Spots/`; the table as `ADIFRecordsTable` |
@@ -492,7 +492,10 @@ rewriting it.
   the console's frame menus, the layouts, the Map's toolbar, theming and the harness's per-panel checks
   follow from the entry. Since H6c it takes six places (G1): its id in `adif_layout.h` and in `knownPanels()` (at
   the end: the console's order), its table entry, its group in Console Layout Options' Visible Panels, its module,
-  and a line in the harness's containment list; the last two could follow from the entry.
+  and a line in the harness's containment list; the last two could follow from the entry. Its first check, the
+  “Elmer” Operating Aids rename (2026-11-24): a panel's new name took its entry (title and tip), the five tables, its window (titled
+  by hand in its module; now from the entry) and the sentences that name it; every place that shows the name as a
+  label followed from the entry. Every other panel's module still titles its window by hand (a follow-up).
 - **A Settings page**: an entry in the page table and its `…Page` in `Settings/Pages/`; the sidebar,
   search and section panels follow.
 - **A task window**: an `ADIFTaskWindow` made by its menu command, in `Tools/`.
@@ -519,7 +522,10 @@ Checks that fail the suite, so the structure doesn't depend on review:
   place: its menu title, its window or frame, its controller and view, the Map's buttons, the frame's
   header and menus, Console Layout Options (G16, `tests/harness/PanelTable.mm`). An entry is then all a
   panel needs; a new route goes in that file. Since H6c it also checks that every entry's window host and console
-  frame name the entry's id, in place of a compile-time count.
+  frame name the entry's id, in place of a compile-time count. Since the “Elmer” rename it also checks that every place
+  that names a panel says its entry's title (its window, the frames' menus and tabs, Console Layout Options, the Map's
+  buttons and their tooltips), after each command in English and once in each table's language through `lang_layout`
+  (`noteTitles()`, `titles()`).
 - **No visual change from a structural step**: `host_harness`, `lang_check` and `lang_layout` pass,
   and snapshots (`ADIFLINT_SNAPSHOT_DIR`) are unchanged.
 

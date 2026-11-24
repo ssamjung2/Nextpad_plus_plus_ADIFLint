@@ -843,13 +843,13 @@ const std::vector<Preset> &presets() {
             a.console = std::move(console);
             out.push_back({id, name, description, tidy(a)});
         };
-        add("social", N_("Social"), N_("Social: the Map, with New QSO, Operating Aids and QSO Details beside it"),
+        add("social", N_("Social"), N_("Social: the Map, with New QSO, “Elmer” Operating Aids and QSO Details beside it"),
             row({stack({kMap}, 0.6), column({stack({kNewQso}, 0.5), stack({kAids}, 0.2), stack({kQsoDetails}, 0.3)}, 0.4)}));
-        add("chasing", N_("DX Chasing"), N_("Chasing: the Map over the spots, New QSO and Operating Aids beside them"),
+        add("chasing", N_("DX Chasing"), N_("Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them"),
             row({column({stack({kMap}, 0.62), stack({kSpots}, 0.38)}, 0.64), column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36)}));
         add("contest", N_("Contest"), N_("Contest: New QSO over the log, the Map beside them"),
             row({column({stack({kNewQso}, 0.55), stack({kLogTable}, 0.45)}, 0.4), stack({kMap}, 0.6)}));
-        add("portable", N_("Portable"), N_("Portable: New QSO over Operating Aids, with the Map over the log beside them"),
+        add("portable", N_("Portable"), N_("Portable: New QSO over “Elmer” Operating Aids, with the Map over the log beside them"),
             row({column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36), column({stack({kMap}, 0.6), stack({kLogTable}, 0.4)}, 0.64)}));
         return out;
     }();
