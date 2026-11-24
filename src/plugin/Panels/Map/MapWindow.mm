@@ -496,8 +496,7 @@ void cmdMap() {
         mw.listUnits.identifier = @"map.list.units";
         ADIFOnAction(mw.listUnits, ^{
             settings::mapListUnits.set(mw.listUnits.selectedSegment == 0 ? "mi" : "km");
-            mw.view.scaleInMiles = mw.listUnits.selectedSegment == 0;  // the map's distance scale too
-            mw.view.needsDisplay = YES;
+            mw.view.scaleInMiles = mw.listUnits.selectedSegment == 0;  // the map's distance scale too (it marks what shows it)
             fillViewList();
         });
         mw.listFrom = ADIFPopup(@[ @"Your station", @"Map centre", @"Grid square:" ]);
@@ -1671,7 +1670,7 @@ void cmdMap() {
         // New spots redraw the layer; closing the window stops the feeds.
         // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
         void (^outlines)(NSNotification *) = ^(NSNotification *) {
-            mw.view.needsDisplay = YES;
+            [mw.view markChanges:mapview::kChangeParks];
             fillLook();  // outline only needs outlines
             queueViewList();
         };
@@ -1708,14 +1707,14 @@ void cmdMap() {
             fillSolarTile();
             fillBandConditions();
             if (mw.solarPopover.shown) showSolarPopover();
-            mw.view.needsDisplay = YES;  // the aurora, its legend
+            [mw.view markChanges:mapview::kChangeClock];  // the aurora, its legend
         });
     }
     if (!mw.sunTimer)
         mw.sunTimer = ui::every(60, nil, ^(NSTimer *) {
             ADIFMapLook st = mw.view.look;
             if (mapShown() && (st.dayNight || st.greyLine) && st.sunTime == 0)
-                mw.view.needsDisplay = YES;
+                [mw.view markChanges:mapview::kChangeClock];  // the sun's place: the sky's layer and the legend's time
             // Spots age: their filter, fading and labels follow.
             if (mapShown() && st[kLayerSpots].show) refreshSpots();
             else if (mapShown()) showSituation();  // the sun moves on

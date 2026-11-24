@@ -163,7 +163,7 @@ void updatePropagation() {
                 long long now = (long long)std::floor([[NSDate date] timeIntervalSince1970] / 10);
                 if (now == slot) return;
                 slot = now;
-                mw.view.needsDisplay = YES;
+                [mw.view markChanges:mapview::kChangeBeacons];
                 if (mw.view.selectedHit.kind == ADIFMapHit::Beacon) showChosenFacts(mw.view.selectedHit);
             });
     } else {

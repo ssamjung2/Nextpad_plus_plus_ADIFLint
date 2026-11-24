@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's picture and its gestures: the canvas the map is drawn in, inside a view whose layer's transform moves and scales the
-// picture already drawn while a gesture is under way (a drag, a trackpad's pan and its momentum, a pinch, a wheel's turns, a held
-// key's repeats), inside a frame that clips it to the map view; the
-// layers that show the map's background and its world where the moved picture doesn't reach and keep the globe's disc where it is,
-// and a gesture's state from its first step to its end, when the map is drawn once, sharp, at the view the gesture left.
+// The Map's picture and its gestures: the picture's moved layers (MapPicture.mm) inside a view whose layer's transform moves and
+// scales the picture already drawn while a gesture is under way (a drag, a trackpad's pan and its momentum, a pinch, a wheel's
+// turns, a held key's repeats), inside a frame that clips it to the map view; the layers that show the map's background and its
+// world where the moved picture doesn't reach and keep the globe's disc where it is, and a gesture's state from its first step to
+// its end, when the layers it changed are drawn once, sharp, at the view the gesture left.
 //
 // Hosting:  ADIFMapView's own subviews (MapView.h, the category Gesture); the pointer passes through them to the view.
 // See:      docs/WINDOWING_ARCHITECTURE.md, G5; Panels/Map/MapSignposts.h for the gesture's intervals.
 
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapLayerTable.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -50,31 +51,7 @@ CGPathRef discPath(NSPoint centre, double radius) {
 
 }  // namespace
 
-// The view the map is drawn in: all of ADIFMapView, under its other subviews. It clips to its bounds, so AppKit keeps its picture
-// whole while its frame moves it (measured on macOS 27: unclipped, as views are from macOS 14, a move redrew the strips newly in view).
-@interface ADIFMapCanvas : NSView
-@property(nonatomic, weak) ADIFMapView *map;
-@end
-
-@implementation ADIFMapCanvas
-- (NSView *)hitTest:(NSPoint)point {
-    return nil;  // the pointer's events are the map view's
-}
-- (void)drawRect:(NSRect)dirty {
-    [self.map drawPicture:dirty];
-}
-// AppKit's marks as well as the map's: held while a gesture is under way, so the picture it moves stays the one drawn.
-- (void)setNeedsDisplay:(BOOL)flag {
-    if (flag && self.map.gesturing) return [self.map markPicture];
-    [super setNeedsDisplay:flag];
-}
-- (void)setNeedsDisplayInRect:(NSRect)rect {
-    if (self.map.gesturing) return [self.map markPicture];
-    [super setNeedsDisplayInRect:rect];
-}
-@end
-
-// What moves the canvas's picture: a view that draws nothing, whose layer's transform is its placement (the identity but while a
+// What moves the picture's layers: a view that draws nothing, whose layer's transform is its placement (the identity but while a
 // gesture is under way). Core Animation then scales and moves the picture already rasterized: a step's commit under a millisecond
 // whatever the picture (measured: a picture of 20,000 shapes, 0.5 ms a scaled step, against 34 ms for the same scale through a
 // view's bounds, which make the commit rasterize the recorded drawing again). AppKit's rule for a layer-backed view's layer: change
@@ -131,26 +108,14 @@ CGPathRef discPath(NSPoint centre, double radius) {
     ADIFMapPictureMove *move = [[ADIFMapPictureMove alloc] initWithFrame:frame.bounds];
     move.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     move.identifier = @"map.picturemove";
-    ADIFMapCanvas *canvas = [[ADIFMapCanvas alloc] initWithFrame:move.bounds];
-    canvas.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    canvas.identifier = @"map.canvas";
-    canvas.map = self;
-    if (@available(macOS 14.0, *)) frame.clipsToBounds = canvas.clipsToBounds = YES;  // before 14, views clip to their bounds
-    [move addSubview:canvas];
+    if (@available(macOS 14.0, *)) frame.clipsToBounds = YES;  // before 14, views clip to their bounds
     [frame addSubview:move];
     [self addSubview:frame];
-    _pictureFrame = frame, _pictureMove = move, _canvas = canvas;
+    _pictureFrame = frame, _pictureMove = move;
+    [self makeLayers];
 }
 
-- (void)markPicture {
-    if (_gesture.kind != Kind::None) {
-        _gesture.held = true;
-        return;
-    }
-    [_canvas setNeedsDisplay:YES];
-}
-
-// The canvas's picture scaled by `k` about the view's middle and moved by `offset` (points), placed at the next display: a point p of
+// The picture's layers scaled by `k` about the view's middle and moved by `offset` (points), placed at the next display: a point p of
 // the picture is to show at mid + k (p - mid) + offset; Core Animation shows it at a + T (p - a), `a` the layer's anchor point (the
 // mover filling the frame from its origin), so T scales by k and moves by (1 - k) (mid - a) + offset.
 - (void)placePicture:(double)k offset:(NSPoint)offset {
@@ -256,11 +221,13 @@ CGPathRef discPath(NSPoint centre, double radius) {
     return _gestureOver.layer.sublayers.firstObject;
 }
 
-// The hover ring (placeHoverRings') hidden while the picture moves: it marks where the spot was.
+// Hover's layer and the hover ring (placeHoverRings') hidden while the picture moves: they mark where things were. Hover's layer by
+// its opacity (an AppKit view's own property, which changes no view's geometry and draws nothing); shown again at the end.
 - (void)hideHoverRing {
     CALayer *ring = _hoverRingsView.layer.sublayers.firstObject;
     stillLayer(ring);
     ring.hidden = YES;
+    [self pictureLayerView:PictureLayer::Hover].alphaValue = 0;
 }
 
 // The layers round the picture for the view as it is now: the world (or disc) where the numbers put it; on the globe, the disc kept and
@@ -326,10 +293,10 @@ CGPathRef discPath(NSPoint centre, double radius) {
 - (void)gestureStepBegins:(Kind)kind at:(NSPoint)p {
     if (std::isfinite(p.x)) _pointer = p;
     if (_gesture.kind == Kind::None) {
-        // The picture moved must be the view as it is: while the canvas is marked (a step or a change not drawn yet: a gesture begun in
-        // the run loop's turn that ends another), the step is drawn as one always was, and the gesture begins with a later step. A
-        // layer-backed view's mark is its layer's (its own needsDisplay reads NO: measured): read here, never set.
-        if (![self gestureCanBegin] || _canvas.layer.needsDisplay) return;
+        // The picture moved must be the view as it is: while a moved layer is marked (a step or a change not drawn yet: a gesture
+        // begun in the run loop's turn that ends another), the step is drawn as one always was, and the gesture begins with a later
+        // step. A layer-backed view's mark is its layer's (its own needsDisplay reads NO: measured): read here, never set.
+        if (![self gestureCanBegin] || (self.layersMarked & kMovedLayers)) return;
         [self beginGesture];
     }
     _gesture.kind = kind;
@@ -443,14 +410,16 @@ CGPathRef discPath(NSPoint centre, double radius) {
     [self endGestureSettling:NO];
 }
 
-// The moved picture taken away and the map marked for its sharp frame, both in the run loop's one commit (no transaction of its own),
-// so the screen goes from the one to the other; then (settling) hover for where the pointer is, and onViewSettled.
+// The moved picture taken away and the layers it changed marked for its sharp frame (the view moved: every layer that shows the view;
+// and those marked meanwhile), both in the run loop's one commit (no transaction of its own), so the screen goes from the one to the
+// other; then (settling) hover for where the pointer is, and onViewSettled.
 - (void)endGestureSettling:(BOOL)settle {
     if (_gesture.kind == Kind::None) return;
     MAP_INTERVAL("gestureEnd");
     bool moved = _cx != _gesture.cx || _cy != _gesture.cy || _zoom != _gesture.zoom || [self ppu] != _gesture.ppu ||
                  _pr.centerLat() != _gesture.lat || _pr.centerLon() != _gesture.lon || (bool)[self globe] != _gesture.globe;
-    bool draw = moved || _gesture.held;
+    PictureLayers changed = (moved ? layersShowing(kChangeView) : 0) | _gesture.held;
+    bool draw = changed != 0;
     uint64_t start = _gesture.start;
     Gesture ended;
     ended.settling = _gesture.settling, ended.settleStart = _gesture.settleStart;
@@ -465,9 +434,10 @@ CGPathRef discPath(NSPoint centre, double radius) {
     [self placePicture:1 offset:NSZeroPoint];
     [self gestureBackground].hidden = YES;
     [self gestureDisc].hidden = YES;
+    [self pictureLayerView:PictureLayer::Hover].alphaValue = 1;
     [self placeHoverRings];
     MAP_INTERVAL_END("gesture", start);
-    if (draw) [_canvas setNeedsDisplay:YES];
+    if (draw) [self markLayers:changed];
     if (!settle) return;
     if (draw && !_gesture.settling) {
         _gesture.settling = true;

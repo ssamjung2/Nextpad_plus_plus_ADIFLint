@@ -1,5 +1,6 @@
 // The list beside the map: the QSOs chosen; the contacts, parks, spots, issues or DXCC entities in view.
 #import "Panels/Map/MapInternal.h"
+#import "Foundation/MainThread.h"
 #import "Services/ParkOutlines.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -856,6 +857,7 @@ void fillViewList() {
 
 // The list filled again a sixth of a second after the view changed; while a gesture is under way (a drag, a pinch...), once it ends.
 void queueViewList() {
+    ADIF_ASSERT_MAIN("the Map's list queued (its flag, listQueued, is the main thread's)");
     if (mw.listQueued || !mw.listPanel || mw.listPanel.hidden) return;
     if (mw.view.gesturing) {
         mw.listAfterGesture = true;

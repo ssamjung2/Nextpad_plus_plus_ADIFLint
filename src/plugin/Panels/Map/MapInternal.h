@@ -6,6 +6,7 @@
 #import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapLayerTable.h"
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
 #import "Windowing/PanelHost.h"

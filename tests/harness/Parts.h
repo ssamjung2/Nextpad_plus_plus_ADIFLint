@@ -225,6 +225,14 @@ extern NSPopUpButton *proj, *colour, *programsMenu, *regionMenu;
 NSString *mapSummary();
 /// Whether the Map's view with that identifier shows.
 bool shown(NSString *ident);
+/// Whether a layer of the Map's picture (map.layer.*; a build before the layers: its canvas) is marked and not drawn yet.
+bool layersMarked();
+/// The map as the window server shows it now: the Map window's own picture (CGWindowListCreateImage, looked up at run time: only
+/// this process's window), cut to the map view, its bytes; read until two readings agree (the window server shows a commit a frame
+/// or so after it). Empty when there is none.
+NSData *mapShown();
+/// How many bytes of two such pictures differ (the longer's length when their lengths do).
+size_t bytesDiffering(NSData *a, NSData *b);
 /// The Map's view with that identifier, in window coordinates (NSZeroRect none).
 NSRect inWindow(NSString *ident);
 /// A layer's box: map.<show|overlay|labels>.<layer>.
@@ -299,6 +307,9 @@ void caches();
 /// The Map's gestures (Panels/Map/MapGesture.mm): nothing drawn, hovered or listed during a drag, a pan and its momentum, a pinch, a
 /// wheel's turns and a held key; the picture moved where the steps put it; drawn once, sharp, at each way a gesture ends.
 void gestures();
+/// The Map's picture as layers (Panels/Map/MapPicture.mm): hover draws no map layer; a change draws the layers that show it only;
+/// the chrome stays put during a gesture; a pan within the margin uncovers the map drawn; no layer left stale after a change.
+void pictureLayers();
 /// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
 void arrangePanels();
 /// The panels' buttons in the toolbar, in Apple's order; each on while its panel shows.

@@ -11,6 +11,8 @@
 #import "Harness.h"
 #import "Parts.h"
 
+#include <dlfcn.h>
+
 namespace interactivemap {
 
 NSWindow *mapw;
@@ -25,6 +27,63 @@ NSString *mapSummary() {  // the log at a glance, as the selected panel's rows h
 bool shown(NSString *ident) {
     NSView *c = viewWithIdentifier(mapw.contentView, ident);
     return c && !c.hidden;
+}
+
+bool layersMarked() {
+    NSMutableArray *views = [NSMutableArray array];
+    collect(mapView, NSView.class, views);
+    for (NSView *v in views)
+        if (([v.identifier hasPrefix:@"map.layer."] || [v.identifier isEqualToString:@"map.canvas"]) && !v.hidden && v.layer.needsDisplay)
+            return true;
+    return false;
+}
+
+NSData *mapShown() {
+    using CaptureFn = CGImageRef (*)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
+    static CaptureFn capture = (CaptureFn)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+    NSWindow *w = mapView.window;  // the Map's host's window
+    if (!capture || !w.windowNumber) return [NSData data];
+    auto once = [&]() -> NSData * {
+        CGImageRef img = capture(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)w.windowNumber,
+                                 kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution);
+        if (!img) return [NSData data];
+        // The window's picture is its frame's (its title bar included): the map view's place in it, from its top left, in its pixels.
+        NSRect inWindow = [mapView convertRect:mapView.bounds toView:nil];
+        CGFloat s = (CGFloat)CGImageGetWidth(img) / NSWidth(w.frame), frameH = NSHeight(w.frame);
+        size_t width = (size_t)std::lround(NSWidth(inWindow) * s), height = (size_t)std::lround(NSHeight(inWindow) * s);
+        CGRect crop = CGRectMake(std::round(NSMinX(inWindow) * s), std::round((frameH - NSMaxY(inWindow)) * s), (CGFloat)width, (CGFloat)height);
+        CGImageRef part = CGImageCreateWithImageInRect(img, crop);
+        CGImageRelease(img);
+        if (!part || !width || !height) return [NSData data];
+        // Its pixels drawn into a bitmap of their own (a cut image shares its whole window's bytes), 8 bits RGBA in sRGB.
+        NSMutableData *out = [NSMutableData dataWithLength:width * height * 4];
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef ctx = CGBitmapContextCreate(out.mutableBytes, width, height, 8, width * 4, space, kCGImageAlphaPremultipliedLast);
+        if (ctx) {
+            CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+            CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)width, (CGFloat)height), part);
+            CGContextRelease(ctx);
+        }
+        CGColorSpaceRelease(space);
+        CGImageRelease(part);
+        return out;
+    };
+    NSData *last = once();
+    for (int i = 0; i < 40; ++i) {
+        pump(0.03);
+        NSData *now = once();
+        if ([now isEqualToData:last]) return now;
+        last = now;
+    }
+    return last;
+}
+
+size_t bytesDiffering(NSData *a, NSData *b) {
+    if (a.length != b.length) return std::max(a.length, b.length);
+    const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
+    size_t n = 0;
+    for (NSUInteger i = 0; i < a.length; ++i) n += x[i] != y[i];
+    return n;
 }
 
 NSRect inWindow(NSString *ident) {

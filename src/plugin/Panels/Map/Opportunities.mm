@@ -1,5 +1,6 @@
 // Chasing's opportunities: the spots ranked by what they bring the log, Next Opportunity and its lines in New QSO.
 #import "Panels/Map/MapInternal.h"
+#import "Foundation/MainThread.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -77,6 +78,7 @@ size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
 }
 
 bool stepOpportunity(int step) {
+    ADIF_ASSERT_MAIN("the Map's next opportunity (opportunities::nextOpportunity)");
     std::vector<size_t> ranked = rankedSpots();
     if (!mw.window || ranked.empty()) {
         NSBeep();
@@ -98,6 +100,7 @@ bool stepOpportunity(int step) {
 }
 
 void advanceAfterLog(const std::string &call) {
+    ADIF_ASSERT_MAIN("the Map told of a QSO logged (its next opportunity queued)");
     if (!mw.window || operatingStyle() != adif::styles::OperatingStyle::Chasing || call.empty()) return;
     bool spotted = false;  // a station on the map (the log's change may have cleared what was chosen)
     for (const ADIFMapSpot &ms : mw.view.spots) spotted |= adif::lookupCall(ms.spot.activator) == adif::lookupCall(call);
@@ -107,6 +110,7 @@ void advanceAfterLog(const std::string &call) {
 }
 
 std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode) {
+    ADIF_ASSERT_MAIN("the Map's opportunities read (opportunities::chaseLines)");
     std::vector<opportunities::ChaseLine> out;
     std::vector<size_t> ranked = rankedSpots();
     std::string key = adif::lookupCall(call);

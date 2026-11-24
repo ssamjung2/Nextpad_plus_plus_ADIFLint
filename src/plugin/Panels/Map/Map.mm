@@ -1,4 +1,5 @@
 #import "Panels/Map/Map.h"
+#import "Foundation/MainThread.h"
 #import "Panels/Map/MapInternal.h"
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
@@ -815,11 +816,11 @@ void showRecord(int record) {
 }
 
 void iotaGroupsChanged() {
-    if (mw.view) mw.view.needsDisplay = YES;
+    if (mw.view) [mw.view markChanges:mapview::kChangeDetail];
 }
 
 void parkListChanged() {
-    if (mw.view) mw.view.needsDisplay = YES;
+    if (mw.view) [mw.view markChanges:mapview::kChangeParks];
     applyParkPlaces();  // its locations, and home's
 }
 
@@ -848,9 +849,13 @@ std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const 
     return chaseLinesFor(call, freqMHz, mode);
 }
 
-std::string stationHome() { return mw.home; }
+std::string stationHome() {
+    ADIF_ASSERT_MAIN("the Map's home read (opportunities::stationHome)");
+    return mw.home;
+}
 
 bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string *grid) {
+    ADIF_ASSERT_MAIN("the Map's spots read (opportunities::spotPlaceFor)");
     if (call.empty() || !mw.view) return false;  // no view: the Map not opened yet, so no spots
     for (const ADIFMapSpot &m : mw.view.spots)  // newest first
         if (!m.spot.heardMe && adif::sameStation(m.spot.activator, call)) {
@@ -861,6 +866,7 @@ bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string
 }
 
 std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &call, size_t most) {
+    ADIF_ASSERT_MAIN("the Map's spots read (opportunities::spotInfoFor)");
     std::vector<std::pair<std::string, std::string>> out;
     if (call.empty() || !mw.view) return out;  // no view: the Map not opened yet, so no spots
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;  // newest first

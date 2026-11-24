@@ -8,8 +8,9 @@
 #   tools/map-benchmark.sh OUT                       one run: OUT.md, OUT.tsv, and the logs in OUT-logs/
 #   tools/map-benchmark.sh --summary OUT RUN...      the runs' medians (and their spread) as OUT.md and OUT.tsv
 #
-# What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"; also "hover"
-# and "ends", each gesture's end on every projection for its pictures), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),
+# What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"; also "hover",
+# "ends", each gesture's end on every projection for its pictures, and "frames", the frames that aren't a gesture's: a key pressed
+# once, hover, the spots' tick, a setting), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),
 # ADIFLINT_BENCH_ONLY (scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (60). Run it with
 # nothing else busy: the load average is recorded for each scenario.
 set -eu

@@ -154,6 +154,12 @@ struct ReliefShown {
     NSRect b = self.bounds;
     double ppu = [self ppu];
     CGRect view = CGRectMake(_cx - b.size.width / 2 / ppu, _cy - b.size.height / 2 / ppu, b.size.width / ppu, b.size.height / ppu);
+    if (_inFrame && !NSEqualRects(_frameArea, b)) {  // the ground's area (MapPicture.mm): the plane it covers, in its own frame
+        double x0, y0, x1, y1;
+        _frameTransform.toPlane(NSMakePoint(NSMinX(_frameArea), NSMinY(_frameArea)), &x0, &y0);
+        _frameTransform.toPlane(NSMakePoint(NSMaxX(_frameArea), NSMaxY(_frameArea)), &x1, &y1);
+        view = CGRectMake(x0, y0, x1 - x0, y1 - y0);
+    }
     CGContextSaveGState(ctx);
     CGContextAddPath(ctx, land);
     CGContextEOClip(ctx);

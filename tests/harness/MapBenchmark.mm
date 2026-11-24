@@ -15,18 +15,23 @@
 //           scenario, in the results), ADIFLINT_BENCH_GAP (seconds the run loop runs between steps, untimed: each frame then alone,
 //           as the one drawn when a gesture ends; or, short, the run loop's turns between a gesture's events, where timers such as
 //           the list's refill land). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
+//           The set "frames" times the frames that aren't a gesture's: a key pressed once (a single step, drawn at once, as a
+//           gesture's end draws its frame), hover across the eastern US, the spots' tick (Live's minute) and a setting changed (POTA's
+//           labels), each on Equirectangular at 4x and the globe, and the single step by Night.
 //           Each gesture ends as a person's does (the drag's mouseUp, the pan's momentum's end, the pinch's phase, the keys' keyUp,
 //           the wheel's quiet time): that end is timed until its frame is committed, with when the list's refill lands. The set
 //           "ends" does each gesture (drag, pan, pinch, wheel, keys) on every projection at 1x, 4x and 30x, by day and by Night,
 //           ending away from where it began; with ADIFLINT_BENCH_PICTURES each scenario's picture at its end is kept too
-//           (NAME.end.rgba), and the results say whether it is the one drawn with nothing kept, and whether the picture shown is it
-//           (unmoved, drawn for the view as it is).
+//           (NAME.end.rgba), and the results say whether it is the one drawn with nothing kept, whether the picture shown is it
+//           (unmoved, drawn for the view as it is), and whether what the window server shows is what drawing every layer again
+//           shows (held whole: no layer left stale).
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
 #import "Parts.h"
 
 #include <CommonCrypto/CommonDigest.h>
+#include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <sys/sysctl.h>
 
@@ -560,6 +565,11 @@ struct Scenario {
     }
 };
 
+// A gesture, with an end of its own (not hover, a key pressed once, the spots' tick or a setting).
+bool gesture(const Scenario &s) {
+    return s.gesture == "drag" || s.gesture == "pan" || s.gesture == "pinch" || s.gesture == "wheel" || s.gesture == "keys";
+}
+
 // Where each zoom looks: the world; the eastern US and the Atlantic; around home (Map Detail from 12x).
 void place(const Scenario &s) {
     bool globe = s.projection == "globe";
@@ -583,6 +593,7 @@ struct Result {
     size_t drew = 0;
     std::string hovered;  // the hover set: what the pointer is on, as the Map's hover line says
     std::string caches;   // ADIFLINT_BENCH_CACHES: what the Map keeps after the scenario
+    double footprint = NAN;  // the process's memory after the scenario (phys_footprint, MB: its layers' backing stores among it)
 };
 
 // The hover set's place for the pointer: the first point, on a grid over what the controls leave clear, where the Map's hover line
@@ -656,6 +667,17 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)]; };
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
         if (s.gesture == "keys") return [=] { [mapView keyDown:keyEvent(sign > 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey, true)]; };
+        // The frames that aren't a gesture's: a key pressed once (a single step, drawn at once: the frame a gesture's end draws, here
+        // for a pan), the spots' tick (their ages and the feeds' changes, as Live's minute does), a setting changed (POTA's labels on
+        // and off, as its box in the sidebar does).
+        if (s.gesture == "press")
+            return [=] {
+                unichar k = i % 2 == 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey;
+                [mapView keyDown:keyEvent(k, false)];
+                [mapView keyUp:keyEvent(k, false, NSEventTypeKeyUp)];
+            };
+        if (s.gesture == "tick") return [] { [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil]; };
+        if (s.gesture == "setting") return [=] { interactivemap::setBox(box(@"map.labels.pota"), i % 2 == 1); };
         // hover (the hover set's too: its picture is taken on its target, before the steps)
         double t = i < half ? (double)i / half : (double)(2 * half - i) / half;
         NSPoint at = NSMakePoint(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
@@ -697,7 +719,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     // The gesture's own end, as a person's: an event timed as a step, or (a wheel) its quiet time, the run loop run until its frame is
     // drawn, then committed. A build that draws every step draws nothing more, or (a pan's momentum's end) once more.
     uint64_t last = mach_absolute_time(), endCommitted = last;
-    if (s.gesture != "hover") {
+    if (gesture(s)) {
         std::function<void()> endEvent;
         if (s.gesture == "drag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
         if (s.gesture == "pan") endEvent = [] { [mapView scrollWheel:panEvent(0, 0, 0, 3)]; };
@@ -740,29 +762,58 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (std::isnan(r.refillAt)) r.refillAt = i.start >= endCommitted ? ms(i.start - endCommitted) : -ms(endCommitted - i.start);
     }
     // The end's pictures: the one drawn, against the same with nothing kept, and whether the one shown is it.
-    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && s.gesture != "hover") {
+    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && gesture(s)) {
         pointerAway();  // as two builds compare: hover worked out at the end (mine) or not (before), taken away
         NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
         std::string file = r.name;
         std::replace(file.begin(), file.end(), '/', '_');
         NSData *kept = [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)];
         std::ofstream(std::string(dir) + "/" + file + ".end.rgba", std::ios::binary).write((const char *)kept.bytes, (std::streamsize)kept.length);
-        // The picture shown: the canvas's last drawing (nothing left marked), back in place (its frame the view's, its layer's
+        // The picture shown: the layers' last drawings (none left marked), back in place (its frame the view's, its layer's
         // transform none; a build without them: no moved picture, so shown as drawn). renderInContext: can't read it: it draws an AppKit view again.
         [mapView displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
-        NSView *frame = viewWithIdentifier(mapView, @"map.pictureframe"), *canvas = viewWithIdentifier(mapView, @"map.canvas"),
-               *move = viewWithIdentifier(mapView, @"map.picturemove");
+        NSView *frame = viewWithIdentifier(mapView, @"map.pictureframe"), *move = viewWithIdentifier(mapView, @"map.picturemove");
         bool unmoved = !frame || (NSEqualRects(frame.bounds, NSMakeRect(0, 0, frame.frame.size.width, frame.frame.size.height)) && !frame.hidden &&
                                   (!move || CGAffineTransformIsIdentity(move.layer.affineTransform)));
-        bool drawnNow = !canvas || !canvas.layer.needsDisplay;
+        bool drawnNow = !interactivemap::layersMarked();
+        // What the window server shows of the map, against the same with every layer drawn again: the layers it holds none of them
+        // stale (the end drew what it changed and kept the rest).
+        // Each layer drawn again alone, in order (a build without layers: the whole view), the screen read after each: the layers whose
+        // drawing again changed it held a stale picture.
+        NSData *held = interactivemap::mapShown(), *now = held;
+        size_t heldOff = held.length ? 0 : SIZE_MAX;
+        std::string staleLayers;
+        auto again = [&](NSView *v, const char *name) {
+            if (!v || v.hidden || heldOff == SIZE_MAX) return;
+            if ([v isKindOfClass:NSClassFromString(@"ADIFMapGroundView")]) [v.layer setNeedsDisplay], [v.layer displayIfNeeded];
+            else [v display];
+            [NSClassFromString(@"CATransaction") flush];
+            NSData *after = interactivemap::mapShown();
+            if (size_t d = interactivemap::bytesDiffering(now, after)) {
+                heldOff += d, staleLayers += std::string(staleLayers.empty() ? "" : " ") + name;
+                // What the screen held and what it showed with that layer drawn again, beside the end's picture, to look at.
+                std::ofstream(std::string(dir) + "/" + file + ".held.rgba", std::ios::binary).write((const char *)now.bytes, (std::streamsize)now.length);
+                std::ofstream(std::string(dir) + "/" + file + ".held-" + name + ".rgba", std::ios::binary)
+                    .write((const char *)after.bytes, (std::streamsize)after.length);
+            }
+            now = after;
+        };
+        if (viewWithIdentifier(mapView, @"map.layer.map"))
+            for (const char *l : {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "hover", "chrome"})
+                again(viewWithIdentifier(mapView, [@"map.layer." stringByAppendingString:@(l)]), l);
+        else
+            again(mapView, "map");
         SEL drop = NSSelectorFromString(@"dropCachesForTests");
         if ([mapView respondsToSelector:drop]) ((void (*)(id, SEL))objc_msgSend)(mapView, drop);
         NSBitmapImageRep *freshRep = drawnImage(mapView, mapw.backingScaleFactor);
         NSData *fresh = [NSData dataWithBytes:freshRep.bitmapData length:(NSUInteger)(freshRep.bytesPerRow * freshRep.pixelsHigh)];
         bool sharp = unmoved && drawnNow && shownAtView;
         r.endPictures = std::string("drawn ") + ([kept isEqualToData:fresh] ? "same" : "DIFFERENT") + ", shown " +
-                        (sharp ? "unmoved and drawn" : "MOVED OR NOT DRAWN");
+                        (sharp ? "unmoved and drawn" : "MOVED OR NOT DRAWN") + ", held " +
+                        (heldOff == 0 ? "whole"
+                         : heldOff == SIZE_MAX ? "UNREAD"
+                                               : "STALE (" + std::to_string(heldOff) + " bytes: " + staleLayers + ")");
     }
     if (getenv("ADIFLINT_BENCH_CACHES") && [mapView respondsToSelector:NSSelectorFromString(@"cacheSizesForTests")])
         r.caches = ((NSString *)[mapView valueForKey:@"cacheSizesForTests"]).UTF8String;
@@ -805,6 +856,17 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 out.push_back({"gestures", l, "globe", "hover", 1, false});
             }
         }
+    if (sets.count("frames"))  // the frames that aren't a gesture's: a single step (as a gesture's end draws), hover, the spots' tick, a
+                               // setting; and a single step by Night (the heavy set on the smallest log only: seconds a frame)
+        for (const std::string &l : {"default", "spots", "heavy"})
+            for (const std::string &p : {"equirect", "globe"}) {
+                double z = p == "globe" ? 1 : 4;
+                if (l != "spots") out.push_back({"frames", l, p, "press", z, false});
+                if (l != "default") out.push_back({"frames", l, p, "tick", z, false});
+                if (l == "heavy") out.push_back({"frames", l, p, "hover", z, false});
+                if (l != "spots") out.push_back({"frames", l, p, "setting", z, false});
+                if (l == "default" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "press", z, true});
+            }
     if (sets.count("ends"))  // each gesture's end, for its pictures: every projection at 1x, 4x and 30x, by day and by Night
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
@@ -888,6 +950,7 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
             for (const auto &[n, v] : r.end.intervals) tsv << prefix << "end:" << n << "\t1\t" << num(v, 3) << "\t\t\t\n";  // where it goes
         }
         tsv << prefix << "refillAt\t1\t" << num(r.refillAt, 3) << "\t\t\t\n";
+        tsv << prefix << "footprintMB\t1\t" << num(r.footprint, 1) << "\t\t\t\n";
         tsv << prefix << "refillsDuring\t1\t" << r.refillsDuring << "\t\t\t\n";
         std::sort(top.rbegin(), top.rend());
         std::string tops;
@@ -997,7 +1060,16 @@ void benchmark() {
             std::string name = s.name(qsos);
             if (!only.empty() && std::none_of(only.begin(), only.end(), [&](const std::string &o) { return name.find(o) != std::string::npos; }))
                 continue;
-            Result r = runScenario(s, qsos, steps);
+            Result r;
+            @autoreleasepool {  // what the steps' drawing left to the pool (made outside the run loop's own pools) let go each scenario
+                r = runScenario(s, qsos, steps);
+            }
+            {  // the process's memory then: the Map's layers' backing stores among it
+                task_vm_info_data_t vm{};
+                mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+                if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &n) == KERN_SUCCESS)
+                    r.footprint = (double)vm.phys_footprint / 1048576.0;
+            }
             Stats t = stats([&] {
                 std::vector<double> v;
                 for (const Step &st : r.steps) v.push_back(st.total());

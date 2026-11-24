@@ -1,7 +1,8 @@
 // The Map's view, ADIFMapView, and what its files share: Map.mm builds the window around it,
 // MapView.mm holds the view (the plane, the pointer, the legend), MapLayers.mm draws the
-// layers, one method each, in drawMap's order, MapCaches.h is what they keep between frames,
-// and MapGesture.mm is the picture they are drawn in, moved during a gesture.
+// map's parts, one method each, in the drawing's order, MapCaches.h is what they keep between
+// frames, MapPicture.mm the picture's layers they are drawn in (MapLayerTable.h: which parts,
+// and what makes each stale), and MapGesture.mm moves the picture during a gesture.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -252,6 +253,30 @@ inline void nightPixel(unsigned char *p) {
     p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10), p[2] = (unsigned char)(lum * 0.06);
 }
 
+/// The picture's layers (MapLayerTable.h, where they are listed and defined): one, and a set of them, a bit each.
+enum class PictureLayer : uint8_t;
+using PictureLayers = uint32_t;
+constexpr size_t kPictureLayerCount = 10;
+
+/// Where the ground (MapPicture.mm) was drawn from: the plane point at its corner, on a lattice of the map's own, and what it was drawn
+/// for. A pan that keeps that point moves the ground by whole pixels rather than drawing it again.
+struct GroundPlace {
+    bool drawn = false;
+    double ax = 0, ay = 0, ppu = 0;       // the plane point at the ground's corner; the points a plane unit takes
+    int kind = -1;                        // the projection, and where the globe is turned
+    double lat = 0, lon = 0;
+    int palette = -1, terrain = 0;
+    bool full = false;                    // the whole base map, the terrain's (shown at rest), or only a margin round the view
+    double width = 0, height = 0, scale = 0;  // the view's size and backing scale
+    // Where the plane point fell within its pixel when the ground was drawn (in points, under a pixel): kept, not compared, so a pan
+    // by whole pixels moves the ground to exactly where drawing it again would put it.
+    double phaseX = 0, phaseY = 0;
+    bool operator==(const GroundPlace &o) const {
+        return drawn == o.drawn && ax == o.ax && ay == o.ay && ppu == o.ppu && kind == o.kind && lat == o.lat && lon == o.lon &&
+               palette == o.palette && terrain == o.terrain && full == o.full && width == o.width && height == o.height && scale == o.scale;
+    }
+};
+
 /// A gesture under way (MapGesture.mm): a run of steps the user is in the middle of. Each step changes the view's numbers as a step
 /// always did, and moves the picture last drawn to where they put it; the map is drawn once, sharp, when the gesture ends.
 struct Gesture {
@@ -262,7 +287,7 @@ struct Gesture {
     // The view the picture shown was drawn for: the plane's centre and the points a plane unit takes; on the globe, its centre.
     double cx = 0, cy = 0, ppu = 1, lat = 0, lon = 0, zoom = 1;
     bool globe = false;
-    bool held = false;            // the map was marked for drawing meanwhile (the spots, data, a setting): drawn in the end's frame
+    PictureLayers held = 0;       // the layers marked meanwhile (the spots, data, a setting): drawn in the end's frame
     bool momentumAwaited = false;  // a scroll's fingers lifted: its momentum may follow (the quiet time waits for it)
     uint64_t start = 0;           // its signpost interval's start (mach_absolute_time), for the benchmark's hook
     // After it ended: the interval from its end until its sharp frame is drawn ("gestureSettle"), kept over the next gesture's state.
@@ -272,7 +297,7 @@ struct Gesture {
 
 }  // namespace mapview
 
-// What drawMap's layers share: set up by drawBase, read by the rest.
+// What the map's parts share: set up by prepareFrame:in: (drawBase draws from it), read by the rest.
 struct MapDrawCtx {
     CGContextRef ctx = nullptr;
     NSRect b = NSZeroRect;
@@ -289,6 +314,10 @@ struct MapDrawCtx {
     NSDictionary *countyAttrs = nil;
     std::vector<NSRect> taken;  // city names and dots
     CGFloat ref = 1;            // the reference layers' strength (Map Display), times their alphas
+    // Places worked out for a later layer without drawing (the counties' names for the lines layer's cities, the cities' boxes for
+    // the spots' labels): drawOverlays and drawCities do what they do but draw nothing.
+    bool collectOnly = false;
+    bool margin = false;  // the ground's margin: the base map without its terrain (MapPicture.mm)
 };
 
 // The map, in one of four projections. Scroll or pinch to zoom (a trackpad's two-finger
@@ -357,18 +386,30 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::vector<std::pair<NSRect, std::string>> _legendKeys;  // its entries that a click turns off or on
     std::vector<std::pair<std::string, bool>> _legendNames;   // theirs as they read, and whether off (accessibility actions)
     std::shared_ptr<struct ReliefShown> _reliefShown;          // the globe's terrain as last drawn (MapRelief.mm)
+    NSRect _frameArea;                                          // what the frame draws: the view's bounds, or the ground's with its margin
     NSView *_hoverRingsView;                                    // over the map: the spot under the pointer's turning ring
     std::shared_ptr<mapview::MapCaches> _caches;                // what the drawing keeps between frames (MapCaches.h)
     // While a frame is drawn, the plane as it shows (planeToView and viewToPlane use it instead of asking the projection's
-    // bounds at every point); nothing that moves the view runs inside drawMap.
+    // bounds at every point); nothing that moves the view runs inside a layer's drawing.
     mapview::ViewTransform _frameTransform;
     BOOL _inFrame;
     size_t _parksPlacedCount;      // counts placeParks' new placements: the park labels are placed again after one
     size_t _qsosPerBandGeneration;  // counts setQsosPerBand: the colour-blind safe palette's band colours follow it
-    // The picture (MapGesture.mm): the map is drawn in _canvas, inside _pictureMove, whose layer's transform moves and scales it
-    // during a gesture, inside _pictureFrame, which clips it to the view; _gestureUnder (the map's background and its world, below)
-    // and _gestureOver (the globe's disc kept, above) show then.
-    NSView *_canvas, *_pictureMove, *_pictureFrame, *_gestureUnder, *_gestureOver;
+    // The picture (MapGesture.mm, MapPicture.mm): the map is drawn in layers (_pictureLayerViews, MapLayerTable.h's order), the
+    // moved ones inside _pictureMove, whose layer's transform moves and scales them during a gesture, inside _pictureFrame, which
+    // clips them to the view; _gestureUnder (the map's background and its world, below) and _gestureOver (the globe's disc kept,
+    // above) show then.
+    NSView *_pictureMove, *_pictureFrame, *_gestureUnder, *_gestureOver;
+    NSArray<NSView *> *_pictureLayerViews;
+    // While a layer is drawn: what it picks out (lit), hover's and the selection's, and whether it draws only that (hover's and the
+    // selection's layers); the moved layers draw nothing lit.
+    ADIFMapHit _litHover, _litSelected;
+    BOOL _litOnly;
+    NSString *_creditDrawn;                         // the credit line the chrome drew last
+    mapview::GroundPlace _ground;                   // where the ground is drawn from (MapPicture.mm)
+    BOOL _groundMarked;  // the ground drawn again when next placed, wherever it is: what it draws changed, not only where
+    BOOL _drawingOne;                               // the picture drawn as one (drawPicture:): the map layer draws the base map itself
+    size_t _layerDraws[mapview::kPictureLayerCount];  // each layer's drawings since the view was made (for the tests)
     mapview::Gesture _gesture;
     BOOL _gestureStep;           // inside a gesture's step: a view change moves the picture instead of drawing the map
     NSTimer *_gestureQuiet;      // ends a gesture whose events have no end of their own (a wheel, a held key, a lifted scroll)
@@ -460,14 +501,10 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)dropCachesForTests;
 /// What the drawing keeps now, a line a cache: its name, its entries and its size in bytes (estimated). For the benchmark.
 - (NSString *)cacheSizesForTests;
-/// The map drawn into the current graphics context, as the view shows it (its canvas draws it so; Export PNG and Copy draw it into a
-/// bitmap). On the Night palette, drawn off screen and recoloured.
-- (void)drawPicture:(NSRect)dirty;
 @end
 
 // What MapView.mm implements for the layers and the window.
 @interface ADIFMapView ()
-- (void)drawMap;
 - (instancetype)initWithFrame:(NSRect)frame;
 - (BOOL)isFlipped;
 - (BOOL)acceptsFirstResponder;
@@ -497,6 +534,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (BOOL)squareOutline:(const std::string &)grid points:(std::vector<std::pair<double, double>> *)pts;
 - (NSBezierPath *)iotaBoxPath:(const std::array<double, 4> &)box;
 - (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north;
+- (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north in:(NSRect)area;
 - (double)pixelsForLon:(double)lon lat:(double)lat span:(double)span;
 - (void)viewChanged;
 - (void)zoomBy:(double)factor at:(NSPoint)p;
@@ -535,7 +573,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)hoverAtWindowPoint:(NSPoint)at;
 @end
 
-// The layers (MapLayers.mm), in drawMap's order.
+// The map's parts (MapLayers.mm), in the drawing's order.
 // Map Detail (MapOsm.mm).
 @interface ADIFMapView (Osm)
 - (void)osmChanged;  // regions downloaded or removed
@@ -553,10 +591,37 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (size_t)beaconAt:(NSPoint)p;  // the beacon marker under a point, or (size_t)-1
 @end
 
-// The picture and its gestures (MapGesture.mm): the canvas the map is drawn in, its frame that moves and scales it, the layers
-// round it, and a gesture's state from its first step to its end.
+// The picture's layers (MapPicture.mm, MapLayerTable.h): a view each, drawn only when marked.
+@interface ADIFMapView (Picture)
+/// The layers' views, in the mover (the moved ones) and above the picture's frame (hover, the chrome), made as the view is.
+- (void)makeLayers;
+/// The layers that show any of `changes` (mapview::PictureChange) marked to be drawn.
+- (void)markChanges:(uint32_t)changes;
+/// Layers marked to be drawn: held while a gesture is under way (drawn at its end); by Night the moved ones are the map layer's.
+- (void)markLayers:(mapview::PictureLayers)layers;
+/// The shown layers marked and not drawn yet.
+- (mapview::PictureLayers)layersMarked;
+/// Each layer's view drawn now: those marked, or (`always`) every one.
+- (void)displayLayers:(BOOL)always;
+/// A layer's view.
+- (NSView *)pictureLayerView:(mapview::PictureLayer)layer;
+/// A layer drawn into the current graphics context (its view's drawRect:), by Night recoloured.
+- (void)drawPictureLayer:(mapview::PictureLayer)layer;
+/// The ground drawn into its layer's context (Core Animation's): the base map over the view and its margin.
+- (void)drawGround:(CGContextRef)ctx;
+/// The ground drawn through a parent (a picture of the view, the layer's renderInContext:): what it shows at rest.
+- (void)renderGround:(CGContextRef)ctx;
+/// The map drawn into the current graphics context, as the view shows it: every layer's parts in order (Export PNG and Copy draw it
+/// into a bitmap). On the Night palette, drawn off screen and recoloured as one.
+- (void)drawPicture:(NSRect)dirty;
+/// Each picture layer's drawings since the view was made ("map 3, sky 0, ..."). For the harness's checks of what a change draws.
+- (NSString *)layerDrawsForTests;
+@end
+
+// The picture and its gestures (MapGesture.mm): the frame that moves and scales the picture's layers, the layers round it, and a
+// gesture's state from its first step to its end.
 @interface ADIFMapView (Gesture)
-/// The canvas the map is drawn in and its frame, made as the view is.
+/// The picture's frame and mover, and its layers in them, made as the view is.
 - (void)makePicture;
 /// A gesture's step begun, before its event changes the view (a gesture begun with the first; none when the view can't show one, and
 /// the step is then drawn as any change). `p`: where the pointer is, in the view (NAN: not known).
@@ -567,8 +632,6 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)moveGesturePicture;
 /// A gesture's own end (a mouseUp, a keyUp): the gesture under way ended if it is of that kind.
 - (void)gestureEndedBy:(mapview::Gesture::Kind)kind;
-/// The map marked for drawing: held while a gesture is under way, drawn at its end.
-- (void)markPicture;
 /// A gesture under way ended now and the map drawn sharp, for what can't wait for its end (a command that moves the view does it
 /// itself). Nothing when none is under way.
 - (void)endGesture;
@@ -588,6 +651,10 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawWorkedAreas:(MapDrawCtx &)d;
 - (size_t)workedAreaAt:(MapLayerId)layer lon:(double)lon lat:(double)lat;  // a worked area's index (adif::areaIndex), or npos
 - (BOOL)parkFiltered:(const adif::PotaPark &)p;
+/// What the frame's parts share, worked out for `area` (the view's bounds; the ground's, with its margin) without drawing: NO when the
+/// view can't show the map yet (no room, or no view to fit).
+- (BOOL)prepareFrame:(MapDrawCtx &)d in:(NSRect)area;
+/// The base map (MapDrawCtx prepared): it leaves the two clips the later parts draw in, d.ctx set; none (d.ctx nil) when no room yet.
 - (void)drawBase:(MapDrawCtx &)d;
 - (void)drawGridLines:(MapDrawCtx &)d;
 - (void)drawDxccLand:(MapDrawCtx &)d;
@@ -628,6 +695,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawPotaSpotAt:(NSPoint)p radius:(double)r color:(NSColor *)c alpha:(CGFloat)alpha lit:(BOOL)lit spot:(const ADIFMapSpot &)s hovered:(BOOL)hovered;
 - (void)strokeSpotRings:(const ADIFMapSpot &)s at:(NSPoint)p radius:(double)ring color:(NSColor *)c lit:(BOOL)lit hovered:(BOOL)hovered;
 - (CGFloat)spotAlpha:(const ADIFMapSpot &)s;
+- (bool)lit:(ADIFMapHit::Kind)kind index:(size_t)i;  // picked out in the layer being drawn (MapPicture.mm)
 - (bool)spotLit:(size_t)k;     // under the pointer or chosen
 - (bool)spotterLit:(size_t)j;  // so, or a spotter of such a spot
 - (void)drawSpotLines:(MapDrawCtx &)d;

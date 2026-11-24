@@ -13,8 +13,11 @@ from collections import defaultdict
 
 # Intervals inside others (Panels/Map/MapSignposts.h): a parent's own time is its time less theirs. The layers' caches' misses
 # (Panels/Map/MapCaches.h) are inside the layer that fills them.
+# The picture's layers (Panels/Map/MapLayerTable.h): each layer's drawing ("layer.NAME") holds its parts' intervals, and a frame's
+# drawRect is its layers' drawings (by Night the map layer's holds drawMap, the bitmap's).
+LAYERS = ["layer." + n for n in ("ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "hover", "chrome")]
 CHILDREN = {
-    "drawRect": ["drawMap", "nightRecolour", "nightShow"],
+    "drawRect": ["drawMap", "nightRecolour", "nightShow"] + LAYERS,
     "drawBase": ["drawRelief", "projectedLayer", "detailPath"],
     "drawDxccLand": ["landProjected"],
     "drawWorkedAreas": ["areasProjected"],
@@ -25,11 +28,11 @@ CHILDREN = {
     "drawParkLabelsIn": ["parkLabelsPlaced"],
     "drawLegend": ["legendSummed"],
 }
-NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow"} | {k for kids in CHILDREN.values() for k in kids}
+NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow"} | {k for kids in CHILDREN.values() for k in kids} | set(LAYERS)
 # The frame's own measures, and a gesture's end and the list's refill (not intervals inside a frame; the end's own intervals are
 # "end:NAME").
 FRAME = ["frame", "handler", "display", "commit", "refill", "end", "endHandler", "endDisplay", "endCommit", "endLatency", "refillAt",
-         "refillsDuring"]
+         "refillsDuring", "footprintMB"]
 
 
 def read(paths):
@@ -64,6 +67,8 @@ def own_times(means):
     for parent, kids in CHILDREN.items():
         if parent in own:
             own[parent] = means[parent] - sum(means.get(k, 0) for k in kids)
+    for layer in LAYERS:  # a layer's own: what its parts leave (the parts are in the other intervals)
+        own.pop(layer, None)
     if "drawMap" in means:
         layers = sum(v for k, v in means.items() if k not in NOT_IN_DRAWMAP and not k.startswith("handler:") and k not in FRAME)
         own["drawMap"] = means["drawMap"] - layers

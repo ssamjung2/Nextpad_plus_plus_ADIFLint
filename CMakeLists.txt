@@ -221,6 +221,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapList.mm
         src/plugin/Panels/Map/MapOsm.mm
         src/plugin/Panels/Map/MapPanes.mm
+        src/plugin/Panels/Map/MapPicture.mm
         src/plugin/Panels/Map/MapPropagation.mm
         src/plugin/Panels/Map/MapRelief.mm
         src/plugin/Panels/Map/MapShortcuts.mm
@@ -417,6 +418,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/InteractiveMap/OperatingStyles.mm
         tests/harness/InteractiveMap/Panes.mm
         tests/harness/InteractiveMap/Parks.mm
+        tests/harness/InteractiveMap/Picture.mm
         tests/harness/InteractiveMap/Spots.mm
         tests/harness/InteractiveMap/Unopened.mm
         tests/harness/LanguageReport.mm

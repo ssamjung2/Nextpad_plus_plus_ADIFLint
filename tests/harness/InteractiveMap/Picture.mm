@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h): each a view of its own, drawn only when what
+// it shows changes. Hover draws hover's layer and no map layer; a change draws the layers that show it and no other (Map Detail's
+// regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while the picture moves
+// under them, and are where they were after; a pan within the margin uncovers the map already drawn (the ground), not the ocean
+// alone; and after each change the screen shows what drawing every layer again shows (no layer left stale), read from the window
+// server's own picture of the window.
+//
+// Needs:    the Map open (after gestures).
+// Leaves:   the document, the boxes, the palette, the projection and the view as they were.
+// Reads:    the Map's signposts through its timing hook (Panels/Map/MapSignposts.h: each layer's "layer.NAME" counted); the window's
+//           picture from the window server (CGWindowListCreateImage of this process's own window, looked up at run time).
+
+#import "Harness.h"
+#import "Parts.h"
+
+#import <QuartzCore/QuartzCore.h>
+
+#include <dlfcn.h>
+#include <map>
+
+namespace interactivemap {
+
+namespace {
+
+std::map<std::string, int> gDraws;  // the Map's intervals ended since the last reset, by name
+void counting(const char *name, uint64_t, uint64_t) { ++gDraws[name]; }
+using HookFn = void (*)(const char *, uint64_t, uint64_t);
+void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f); }
+
+const char *const kLayers[] = {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "hover", "chrome"};
+
+// The layers drawn since the last reset, by name ("map chrome"), and how many of the map's own (all but hover and the chrome).
+std::string drawnLayers() {
+    std::string out;
+    for (const char *l : kLayers)
+        if (gDraws["layer." + std::string(l)]) out += (out.empty() ? "" : " ") + std::string(l);
+    return out.empty() ? "none" : out;
+}
+int mapLayersDrawn() {
+    int n = 0;
+    for (const char *l : kLayers)
+        if (strcmp(l, "hover") && strcmp(l, "chrome")) n += gDraws["layer." + std::string(l)];
+    return n;
+}
+
+// The map drawn as the run loop draws it: what is marked, then committed.
+void settle() {
+    pump(0.05);
+    [mapView displayIfNeeded];
+    [NSClassFromString(@"CATransaction") flush];
+}
+
+NSView *layerView(const char *name) { return viewWithIdentifier(mapView, [@"map.layer." stringByAppendingString:@(name)]); }
+
+// After a change, the screen as every layer drawn again would show it: the layers held are none of them stale. When it isn't, each
+// layer drawn again alone, in order, says which held a stale picture (the screen changed when it was drawn).
+std::string heldIsWhole() {
+    settle();
+    NSData *held = mapShown();
+    if (!held.length) return "(no picture from the window server)";
+    std::string stale;
+    for (const char *l : kLayers) {
+        NSView *v = layerView(l);
+        if (!v || v.hidden) continue;
+        if ([v isKindOfClass:NSClassFromString(@"ADIFMapLayerView")]) [v display];
+        else [v.layer setNeedsDisplay], [v.layer displayIfNeeded];
+        [NSClassFromString(@"CATransaction") flush];
+        NSData *now = mapShown();
+        if (size_t d = bytesDiffering(held, now)) stale += (stale.empty() ? "" : ", ") + std::string(l) + " (" + std::to_string(d) + " bytes)";
+        held = now;
+    }
+    return stale.empty() ? "" : "stale: " + stale;
+}
+
+// A pixel of the window server's picture of the map view at a point of the view (y up): its bytes.
+std::array<int, 4> shownPixel(NSData *picture, NSPoint at) {
+    std::array<int, 4> out{-1, -1, -1, -1};
+    CGFloat s = mapView.window.backingScaleFactor;
+    NSInteger w = (NSInteger)std::lround(NSWidth(mapView.bounds) * s), h = (NSInteger)std::lround(NSHeight(mapView.bounds) * s);
+    if (!w || picture.length != (NSUInteger)(w * h * 4)) return out;  // mapShown's: its rows from the top, 4 bytes a pixel
+    NSInteger x = (NSInteger)std::floor(at.x * s), y = h - 1 - (NSInteger)std::floor(at.y * s);
+    if (x < 0 || y < 0 || x >= w || y >= h) return out;
+    const uint8_t *p = (const uint8_t *)picture.bytes + (NSUInteger)(y * w + x) * 4;
+    for (int i = 0; i < 4; ++i) out[(size_t)i] = p[i];
+    return out;
+}
+int pixelGap(const std::array<int, 4> &a, const std::array<int, 4> &b) {
+    int g = 0;
+    for (size_t i = 0; i < 4; ++i) g = std::max(g, std::abs(a[i] - b[i]));
+    return g;
+}
+
+NSEvent *dragBy(int dx, int dy) {  // deltas in points, as the mouse moved (down is +y)
+    CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, dx);
+    CGEventSetIntegerValueField(e, kCGMouseEventDeltaY, dy);
+    NSEvent *n = [NSEvent eventWithCGEvent:e];
+    CFRelease(e);
+    return n;
+}
+
+// A log of its own: the north-east of the US, a contact's exact place, two states, a line to each.
+const char *const kLog =
+    "picture\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+    "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <GRIDSQUARE:6>FN31pr <MY_GRIDSQUARE:6>EN52wa <STATE:2>CT "
+    "<LOTW_QSL_RCVD:1>Y <EOR>\n"
+    "<CALL:4>W2CD <QSO_DATE:8>20261009 <TIME_ON:4>1230 <BAND:3>20m <MODE:3>SSB <GRIDSQUARE:6>FN20sq <MY_GRIDSQUARE:6>EN52wa <STATE:2>NJ "
+    "<LAT:11>N040 50.000 <LON:11>W074 30.000 <EOR>\n"
+    "<CALL:5>N3XYZ <QSO_DATE:8>20261010 <TIME_ON:4>0100 <BAND:3>40m <MODE:3>FT8 <GRIDSQUARE:6>FN10ab <MY_GRIDSQUARE:6>EN52wa <STATE:2>PA "
+    "<QSL_RCVD:1>Y <EOR>\n";
+
+// The display woken and kept awake while it lives: asleep, the window server's picture of the window isn't the screen's (read at
+// another scale, or not at all). As caffeinate -u -d does for tools/map-benchmark.sh: IOKit's user activity, looked up at run time.
+struct DisplayAwake {
+    uint32_t activity = 0, awake = 0;
+    DisplayAwake() {
+        auto declare = (int (*)(CFStringRef, int, uint32_t *))dlsym(RTLD_DEFAULT, "IOPMAssertionDeclareUserActivity");
+        auto create = (int (*)(CFStringRef, uint32_t, CFStringRef, uint32_t *))dlsym(RTLD_DEFAULT, "IOPMAssertionCreateWithName");
+        if (declare) declare(CFSTR("ADIF Lint's harness reads the window server's picture"), 0 /* kIOPMUserActiveLocal */, &activity);
+        if (create)
+            create(CFSTR("PreventUserIdleDisplaySleep"), 255 /* kIOPMAssertionLevelOn */, CFSTR("ADIF Lint's harness reads the window server's picture"),
+                   &awake);
+    }
+    ~DisplayAwake() {
+        auto release = (int (*)(uint32_t))dlsym(RTLD_DEFAULT, "IOPMAssertionRelease");
+        if (!release) return;
+        if (activity) release(activity);
+        if (awake) release(awake);
+    }
+};
+
+}  // namespace
+
+#pragma mark - The picture's layers
+
+void pictureLayers() {
+    DisplayAwake awake;
+    run("Map & Explorer...");
+    pump(0.2);
+    if (!mapw || !layerView("map") || ![mapView respondsToSelector:NSSelectorFromString(@"layerDrawsForTests")]) {
+        CHECK(false, "the Map's picture is drawn in layers (map.layer.map, layerDrawsForTests)");
+        return;
+    }
+    {  // The views, in the table's order: the moved ones in the picture's mover, hover and the chrome above its frame.
+        NSView *move = viewWithIdentifier(mapView, @"map.picturemove"), *frame = viewWithIdentifier(mapView, @"map.pictureframe");
+        std::string moved, above;
+        for (NSView *v in move.subviews) moved += (moved.empty() ? "" : " ") + std::string([v.identifier substringFromIndex:10].UTF8String);
+        NSUInteger frameAt = [mapView.subviews indexOfObject:frame];
+        for (NSUInteger i = frameAt + 1; i < mapView.subviews.count; ++i)
+            if ([mapView.subviews[i].identifier hasPrefix:@"map.layer."])
+                above += (above.empty() ? "" : " ") + std::string([mapView.subviews[i].identifier substringFromIndex:10].UTF8String);
+        CHECK(moved == "ground map sky lines spotlines markers live selection" && above == "hover chrome",
+              "the picture's layers: moved by the picture's mover, in order (%s); above its frame, not moved (%s)", moved.c_str(), above.c_str());
+    }
+    std::string docWas = H.doc, pathWas = H.path;
+    H.doc = kLog;
+    H.path = std::string(tmp.UTF8String) + "/picture.adi";
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    waitUntil([] { return [mapSummary() hasPrefix:@"3 grid squares"]; }, 10);
+    std::vector<std::pair<NSButton *, NSControlStateValue>> boxesWas;
+    // On: the lines, the worked squares, states, the contacts. Off: what follows the clock (the spots' ages, the sun, the aurora, the
+    // beacons' turns), which two pictures a moment apart could draw differently.
+    for (NSString *ident in @[ @"map.lines", @"map.show.grid", @"map.show.states", @"map.contacts", @"map.show.spots", @"map.greyline",
+                               @"map.daynight", @"map.aurora", @"map.beacons", @"map.spotheat" ]) {
+        NSButton *b = (NSButton *)viewWithIdentifier(mapw.contentView, ident);
+        if (!b) continue;
+        boxesWas.emplace_back(b, b.state);
+        setBox(b, [@[ @"map.lines", @"map.show.grid", @"map.show.states", @"map.contacts" ] containsObject:ident]);
+    }
+    NSString *projWas = proj.titleOfSelectedItem;
+    NSSegmentedControl *paletteBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+    NSInteger paletteWas = paletteBar.selectedSegment;
+    if (paletteBar.selectedSegment != 0) {
+        paletteBar.selectedSegment = 0;
+        [paletteBar sendAction:paletteBar.action to:paletteBar.target];
+    }
+    pick(proj, @"Equirectangular");
+    auto east = [] {  // the north-east of the US and the Atlantic, at about 8x
+        showBox(-80, 37, -66, 45);
+        settle();
+    };
+    east();
+    [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                            windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+    settle();
+    setHook(counting);
+    auto reset = [] { gDraws.clear(); };
+
+    {  // Hover: the pointer over a worked square, then a contact, then away; each time hover's layer drawn and no map layer.
+        std::string seen;
+        bool none = true;
+        for (const auto &[lon, lat] : std::vector<std::pair<double, double>>{{-72.7, 41.7}, {-74.5, 40.8333}, {-60, 30}}) {
+            reset();
+            [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(lon, lat), 0)];
+            settle();
+            seen += (seen.empty() ? "" : "; ") + std::string(hoverText().UTF8String ?: "") + ": " + drawnLayers();
+            none = none && mapLayersDrawn() == 0 && gDraws["layer.hover"] >= 1;
+        }
+        CHECK(none, "hover draws hover's own layer and no map layer (%s)", seen.c_str());
+    }
+    {  // A change draws the layers that show it, and only those (the pointer away: hover draws from every one of the look's fields).
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+        struct Change {
+            const char *what, *wanted;
+            std::function<void()> make;
+        };
+        NSSegmentedControl *units = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.units");
+        NSInteger unitsWas = units.selectedSegment;
+        std::vector<Change> changes = {
+            {"the scale's unit", "chrome", [&] {
+                 units.selectedSegment = 1 - units.selectedSegment;
+                 [units sendAction:units.action to:units.target];
+             }},
+            // Off, the lines' layer is hidden (nothing of it drawn or kept); the legend loses their entry.
+            {"the lines off", "chrome", [] { setBox((NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines"), false); }},
+            {"the lines on", "lines chrome", [] { setBox((NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines"), true); }},
+            {"a square chosen", "selection", [] {
+                 NSPoint at = pointFor(-72.7, 41.7);
+                 [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, at, 1)];
+                 [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
+             }},
+            {"nothing chosen (Escape)", "none", [] {  // the selection's layer hidden: nothing to draw
+                 unichar esc = 27;
+                 NSString *e = [NSString stringWithCharacters:&esc length:1];
+                 [mapView keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                               windowNumber:mapw.windowNumber context:nil characters:e charactersIgnoringModifiers:e
+                                                  isARepeat:NO keyCode:53]];
+             }},
+        };
+        std::string seen;
+        bool only = true;
+        for (const Change &c : changes) {
+            settle();
+            reset();
+            c.make();
+            settle();
+            pump(0.3);  // what the change queues (the list's refill)
+            settle();
+            std::string drawn = drawnLayers();
+            seen += (seen.empty() ? "" : "; ") + std::string(c.what) + ": " + drawn;
+            only = only && drawn == c.wanted;
+        }
+        if (units.selectedSegment != unitsWas) {
+            units.selectedSegment = unitsWas;
+            [units sendAction:units.action to:units.target];
+        }
+        CHECK(only, "a change draws the layers that show it and no other (%s)", seen.c_str());
+    }
+    {  // Map Detail's regions downloaded or removed (none here): every layer shown is drawn again, the ground with them (its base map
+       // takes Map Detail's paths from 12x: drawn again where it is, not only placed).
+        settle();
+        reset();
+        ((void (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"osmChanged"));
+        settle();
+        std::string shown;
+        for (const char *l : kLayers)
+            if (!layerView(l).hidden) shown += (shown.empty() ? "" : " ") + std::string(l);
+        std::string drawn = drawnLayers();
+        CHECK(drawn == shown && gDraws["layer.ground"] == 1, "Map Detail's regions changed: every layer shown drawn again, the ground too (%s; shown: %s)",
+              drawn.c_str(), shown.c_str());
+    }
+    {  // The chrome stays where it is during a gesture, under which the picture moves; after it, where it was.
+        settle();
+        NSView *chrome = layerView("chrome"), *frame = viewWithIdentifier(mapView, @"map.pictureframe");
+        NSRect legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
+        NSPoint corner = NSMakePoint(NSMinX(legend), NSMinY(legend));
+        auto shownAt = [&](NSView *v, NSPoint p) {  // where Core Animation shows a point of the view's layer, in the map view's
+            [mapView displayIfNeeded];
+            return NSPointFromCGPoint([mapView.layer convertPoint:NSPointToCGPoint(p) fromLayer:v.layer]);
+        };
+        NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
+        NSPoint inside = [mapView convertPoint:mid toView:nil];
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        settle();  // a click can make the map first responder (its focus marks it): drawn before the drag, as between a person's events
+        reset();
+        [mapView mouseDragged:dragBy(60, 20)];
+        [mapView mouseDragged:dragBy(40, 10)];
+        bool under = ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"gesturing"));
+        NSPoint legendShown = shownAt(chrome, corner), mapShown = shownAt(layerView("map"), mid);
+        bool outside = ![chrome isDescendantOf:frame] && NSEqualRects(chrome.frame, mapView.bounds);
+        int during = gDraws["drawRect"];
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        NSRect legendAfter = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
+        double stayed = std::hypot(legendShown.x - corner.x, legendShown.y - corner.y), moved = std::hypot(mapShown.x - mid.x, mapShown.y - mid.y);
+        CHECK(under && outside && stayed < 1e-6 && moved > 99 && during == 0 && !NSIsEmptyRect(legend) && NSEqualRects(legend, legendAfter) &&
+                  gDraws["layer.chrome"] >= 1,
+              "the legend and the scale bar stay where they are while a drag moves the picture (under way %d; the chrome outside the "
+              "picture's frame %d; the legend's corner shown %.2f points from where it was, the picture's middle %.1f); nothing drawn "
+              "meanwhile (%d); after it the legend where it was (%d), the chrome drawn again (%d)",
+              under, outside, stayed, moved, during, NSEqualRects(legend, legendAfter), gDraws["layer.chrome"]);
+        east();
+    }
+    {  // The margin: a drag that uncovers the view's west edge shows the land the ground drew there, not the ocean under the picture.
+        settle();
+        NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
+        NSPoint inside = [mapView convertPoint:mid toView:nil];
+        NSPoint edge = NSMakePoint(40, NSMidY(mapView.bounds));  // over Ohio's and West Virginia's land after the drag, west of the log's
+        NSView *ground = layerView("ground");
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        settle();
+        reset();
+        [mapView mouseDragged:dragBy(150, 0)];  // the picture 150 points east: its west edge uncovered
+        [mapView displayIfNeeded];
+        [NSClassFromString(@"CATransaction") flush];
+        std::array<int, 4> uncovered = shownPixel(mapShown(), edge);
+        CGPoint inGround = [ground.layer convertPoint:NSPointToCGPoint(edge) fromLayer:mapView.layer];
+        bool reached = !ground.hidden && CGRectContainsPoint(ground.layer.bounds, inGround) && ground.layer.contents != nil;
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        NSData *after = mapShown();  // the same place, now drawn sharp where the drag left the view
+        std::array<int, 4> land = shownPixel(after, edge);
+        std::array<int, 4> ocean = shownPixel(after, [mapView convertPoint:pointFor(-72.5, 38.2) fromView:nil]);  // off Delaware
+        CHECK(reached && ocean[0] >= 0 && pixelGap(uncovered, land) <= 4 && pixelGap(uncovered, ocean) > 20,
+              "a drag within the margin uncovers the map already drawn: the ground reaches there (%d), and shows the land the settled "
+              "map shows there (%d %d %d against %d %d %d), not the ocean (%d %d %d)",
+              reached, uncovered[0], uncovered[1], uncovered[2], land[0], land[1], land[2], ocean[0], ocean[1], ocean[2]);
+        east();
+    }
+    {  // No layer left stale: after each change, the screen shows what drawing every layer again shows.
+        struct Change {
+            const char *what;
+            std::function<void()> make;
+        };
+        std::vector<Change> changes = {
+            {"a QSO added", [] {
+                 H.doc = std::string(kLog) + "<CALL:4>W1EE <QSO_DATE:8>20261013 <TIME_ON:4>1700 <BAND:3>40m <MODE:2>CW <GRIDSQUARE:6>FN42ab "
+                                             "<MY_GRIDSQUARE:6>EN52wa <STATE:2>MA <EOR>\n";
+                 notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                 waitUntil([] { return [mapSummary() hasPrefix:@"4 grid squares"]; }, 10);
+             }},
+            {"the colour-blind safe palette", [] {
+                 NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+                 bar.selectedSegment = 1;
+                 [bar sendAction:bar.action to:bar.target];
+             }},
+            {"the standard palette", [] {
+                 NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+                 bar.selectedSegment = 0;
+                 [bar sendAction:bar.action to:bar.target];
+             }},
+            {"the lines off", [] { setBox((NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines"), false); }},
+            {"the states' worked areas off", [] { setBox((NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.states"), false); }},
+            {"a square chosen", [] {
+                 NSPoint at = pointFor(-72.7, 41.7);
+                 [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, at, 1)];
+                 [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
+             }},
+            {"the pointer over the contact", [] { [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(-74.5, 40.8333), 0)]; }},
+            {"a key pressed once (a pan)", [] {
+                 unichar k = NSRightArrowFunctionKey;
+                 NSString *c = [NSString stringWithCharacters:&k length:1];
+                 [mapView keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                               windowNumber:mapw.windowNumber context:nil characters:c charactersIgnoringModifiers:c
+                                                  isARepeat:NO keyCode:124]];
+             }},
+            {"a drag", [] {
+                 NSPoint inside = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)) toView:nil];
+                 [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+                 settle();
+                 [mapView mouseDragged:dragBy(-30, 12)];
+                 [mapView mouseDragged:dragBy(-25, 9)];
+                 [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+             }},
+            {"the document back", [] {
+                 H.doc = kLog;
+                 notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                 waitUntil([] { return [mapSummary() hasPrefix:@"3 grid squares"]; }, 10);
+             }},
+        };
+        std::string seen;
+        bool whole = true;
+        for (const Change &c : changes) {
+            c.make();
+            std::string held = heldIsWhole();
+            if (!held.empty()) whole = false, seen += (seen.empty() ? "" : "; ") + std::string(c.what) + ": " + held;
+        }
+        CHECK(whole, "after each change (a QSO added, the palettes, a box, a square chosen, hover, a pan, a drag, the document back), "
+                     "the screen shows what drawing every layer again shows (%s)",
+              seen.empty() ? "each the same" : seen.c_str());
+    }
+    setHook(nullptr);
+    [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                            windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+    for (const auto &[b, state] : boxesWas) setBox(b, state == NSControlStateValue(NSControlStateValueOn));
+    if (paletteBar.selectedSegment != paletteWas) {
+        paletteBar.selectedSegment = paletteWas;
+        [paletteBar sendAction:paletteBar.action to:paletteBar.target];
+    }
+    pick(proj, projWas);
+    H.doc = docWas, H.path = pathWas;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.5);
+    [findButton(mapw.contentView, @"World") performClick:nil];
+    settle();
+}
+
+}  // namespace interactivemap

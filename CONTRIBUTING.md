@@ -131,8 +131,14 @@ Also run, before a pull request that touches the plugin or the core:
   `refillAt`, `refillsDuring`). The set `ends` does each gesture on every projection at 1x, 4x and 30x, by day and
   by Night, and with `ADIFLINT_BENCH_PICTURES` keeps each end's picture and says whether it is the one drawn with
   nothing kept. During a gesture the Map draws nothing (`Panels/Map/MapGesture.mm`): a change that marks it is
-  held to the end, and a layer added to the picture moves only by the picture's transform, never its own frame.
-  The gestures' checks are the harness's `InteractiveMap.gestures`.
+  held to the end. The picture is drawn as layers (`Panels/Map/MapLayerTable.h`): a picture layer is an entry there
+  and an AppKit view drawn by `drawRect:` (the ground alone draws itself), drawn again only when a change it shows
+  marks it; a moved layer moves only by the picture's transform, never its own frame. The set `frames` times one
+  frame at a time (a key pressed once, the frame a gesture's end draws; hover; the spots' tick; a setting); each
+  layer's drawing is an interval `layer.NAME`; each scenario reports the process's footprint (`footprintMB`); an
+  end's picture also says whether the screen held every layer whole ("held whole"). The gestures' checks are the
+  harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers`, which reads the window server's
+  picture of the Map's window and, like the benchmark, needs the display awake (it keeps it so).
 
 ## Project layout
 

@@ -1,5 +1,7 @@
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapCaches.h"
+#import "Panels/Map/MapLayerTable.h"
+#import "Foundation/MainThread.h"
 #import "UI/Theme.h"
 #import "Services/Solar.h"
 #include "adif_beacons.h"
@@ -137,6 +139,7 @@ CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool
 // `keep` keeps, in the file's order: the same shapes give the same path). The cache owns the path, kept for this frame and the next.
 CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
                          double east, double north, const std::function<bool(int)> &keep) {
+    ADIF_ASSERT_MAIN("Map Detail's kept paths used (MapCaches.h)");
     const adif::MapDetail &detail = mapDetail();
     std::vector<size_t> shapes;
     for (size_t i : detail.within(l, west, south, east, north))
@@ -163,6 +166,7 @@ CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::Det
 // A layer projected onto the plane, kept for the projection in use (and the globe's turn).
 // On the globe, shapes are cut where they go behind (adif::projectShape).
 CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRank) {
+    ADIF_ASSERT_MAIN("the base map's projected paths used (projectedLayer)");
     static std::map<std::tuple<int, int>, CGPathRef> cache;
     static std::tuple<int, long, long> cachedFor{-1, 0, 0};
     std::tuple<int, long, long> key{(int)pr.kind(), std::lround(pr.centerLat() * 1e6), std::lround(pr.centerLon() * 1e6)};
@@ -231,28 +235,33 @@ struct GestureStep {
     return _gesture.kind != GestureKind::None;
 }
 
-// The map is drawn in its canvas (MapGesture.mm): a mark for the view is the canvas's, held while a gesture is under way.
+// The map is drawn in its picture's layers (MapPicture.mm): a mark for the view is every layer's (each change the Map knows of marks
+// only the layers that show it: markChanges:), held while a gesture is under way.
 - (void)setNeedsDisplay:(BOOL)flag {
-    if (flag) [self markPicture];
-    else [_canvas setNeedsDisplay:NO];
+    if (flag) {
+        _groundMarked = YES;  // the ground drawn again too, not only placed
+        return [self markLayers:mapview::kAllPictureLayers];
+    }
+    for (NSView *v in _pictureLayerViews) [v setNeedsDisplay:NO];
 }
 
 - (void)setNeedsDisplayInRect:(NSRect)rect {
-    [self markPicture];
+    _groundMarked = YES;
+    [self markLayers:mapview::kAllPictureLayers];
 }
 
-// Drawn now, as the view's own drawing was (the picture placed, then drawn): AppKit doesn't display a layer-backed subview for its
-// parent's display (measured).
+// Drawn now, as the view's own drawing was (the picture placed, then its layers drawn): AppKit doesn't display a layer-backed
+// subview for its parent's display (measured).
 - (void)displayIfNeeded {
     [super displayIfNeeded];
     [_pictureMove displayIfNeeded];
-    [_canvas displayIfNeeded];
+    [self displayLayers:NO];
 }
 
 - (void)display {
     [super display];
     [_pictureMove display];
-    [_canvas display];
+    [self displayLayers:YES];
 }
 
 - (BOOL)isFlipped {
@@ -356,7 +365,7 @@ struct GestureStep {
     });
     _hover = ADIFMapHit();
     _selected = ADIFMapHit();
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeLog | mapview::kChangeSelection | mapview::kChangeChosenSpot | mapview::kChangeSunAt | mapview::kChangeHover];
 }
 
 - (void)setProjector:(const adif::Projector &)projector home:(NSString *)homeGrid lat:(double)lat lon:(double)lon {
@@ -367,7 +376,7 @@ struct GestureStep {
     _hasHome = homeGrid.length > 0;
     _homeLat = lat, _homeLon = lon;
     if (!same) [self showWorld];
-    else self.needsDisplay = YES;
+    else [self markChanges:mapview::kChangeLog];  // home: the lines, the rings, the chosen path, the globe's legend
 }
 
 - (const std::vector<ADIFMapContact> &)contacts {
@@ -413,7 +422,7 @@ struct GestureStep {
     for (ADIFMapSpot &s : _spots) s.status = adif::spotStatus(_worked, s.spot, &ADIFCountries());
     _spotters = std::move(spotters);
     _spotsNow = now, _spotMaxAge = maxAge;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeSpots];
 }
 
 - (const std::vector<ADIFMapSpotter> &)spotters {
@@ -421,9 +430,11 @@ struct GestureStep {
 }
 
 - (void)setInfo:(const std::vector<ADIFInfoRow> &)rows {
+    auto same = [](const ADIFInfoRow &a, const ADIFInfoRow &b) { return a.label == b.label && a.value == b.value && a.heading == b.heading; };
+    if (rows.size() == _info.size() && std::equal(rows.begin(), rows.end(), _info.begin(), same)) return;
     _info = rows;
     self.accessibilityValue = [self infoText];  // what VoiceOver reads for the box it can't see
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeChrome];
 }
 
 - (NSString *)infoText {
@@ -509,9 +520,18 @@ struct GestureStep {
     return _selected;
 }
 
-- (void)selectHit:(const ADIFMapHit &)h {
+// What a new choice marks: the selection's layer; the live layer when a spot was or is chosen (its label); the sky and the legend
+// when the sun is drawn for the selected QSO's time.
+- (void)chose:(const ADIFMapHit &)h {
+    uint32_t changes = mapview::kChangeSelection;
+    if (h.kind == ADIFMapHit::Spot || _selected.kind == ADIFMapHit::Spot) changes |= mapview::kChangeChosenSpot;
+    if ((_look.dayNight || _look.greyLine) && _look.sunTime == 1) changes |= mapview::kChangeSunAt;
     _selected = h;
-    self.needsDisplay = YES;
+    [self markChanges:changes];
+}
+
+- (void)selectHit:(const ADIFMapHit &)h {
+    [self chose:h];
     if (self.onSelect) self.onSelect(h);
 }
 
@@ -519,18 +539,18 @@ struct GestureStep {
 
 - (void)setFoundGrid:(const std::string &)grid lines:(NSArray<NSString *> *)lines {
     _foundGrid = grid, _foundPlace = NO, _foundLabel = grid, _foundLines = lines;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeSelection];
 }
 
 - (void)setFoundLon:(double)lon lat:(double)lat label:(const std::string &)label lines:(NSArray<NSString *> *)lines {
     _foundGrid.clear(), _foundPlace = YES, _foundLon = lon, _foundLat = lat, _foundLabel = label, _foundLines = lines;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeSelection];
 }
 
 - (void)clearFound {
     if (!self.hasFound) return;
     _foundGrid.clear(), _foundLabel.clear(), _foundLines = nil, _foundPlace = NO;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeSelection];
 }
 
 - (void)showPlaceWest:(double)w south:(double)s east:(double)e north:(double)n {
@@ -604,13 +624,13 @@ struct GestureStep {
 - (void)setParkPlaces:(const adif::ParkPlaces &)places named:(const std::string &)name {
     _parkPlaces = places, _parkPlacesName = name;
     _parksPlacedFor = {};
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeParks];
 }
 
 - (void)setParkFilter:(const adif::MapFilter &)filter on:(BOOL)on {
     _parkFilter = filter, _filterParks = on;
     _parksPlacedFor = {};
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeParks];
 }
 
 - (std::vector<size_t>)areaQsos:(int)layer name:(const std::string &)name {
@@ -668,18 +688,52 @@ struct GestureStep {
 }
 
 - (void)setShowContacts:(BOOL)on {
+    if (on == _showContacts) return;
     _showContacts = on;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeParks];
 }
 
+// Only the layers that draw from the fields that changed (MapLayerTable.h's lookChanges).
 - (void)setLook:(ADIFMapLook)look {
+    mapview::PictureLayers changed = mapview::lookChanges(_look, look);
     _look = look;
-    self.needsDisplay = YES;
+    [self markLayers:changed];
 }
 
 - (void)setHiddenPrograms:(std::set<std::string>)hidden {
+    if (hidden == _hiddenPrograms) return;
     _hiddenPrograms = hidden;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeParks];
+}
+
+- (void)setScaleInMiles:(BOOL)miles {
+    if (miles == _scaleInMiles) return;
+    _scaleInMiles = miles;
+    [self markChanges:mapview::kChangeChrome];  // the scale bar; the chosen path's distance
+}
+
+- (void)setBeaconBand:(int)band {
+    if (band == _beaconBand) return;
+    _beaconBand = band;
+    [self markChanges:mapview::kChangeBeacons];
+}
+
+- (void)setLegendSpotBands:(std::vector<std::string>)bands {
+    if (bands == _legendSpotBands) return;
+    _legendSpotBands = bands;
+    [self markChanges:mapview::kChangeChrome];
+}
+
+- (void)setInfoHidden:(BOOL)hidden {
+    if (hidden == _infoHidden) return;
+    _infoHidden = hidden;
+    [self markChanges:mapview::kChangeChrome];
+}
+
+- (void)setClearInsets:(NSEdgeInsets)insets {
+    if (NSEdgeInsetsEqual(insets, _clearInsets)) return;
+    _clearInsets = insets;
+    [self markChanges:mapview::kChangeChrome];  // the legend keeps clear of the zoom buttons
 }
 
 // ── The plane and the view ──
@@ -747,6 +801,7 @@ struct GestureStep {
 }
 
 - (mapview::MapCaches &)caches {
+    ADIF_ASSERT_MAIN("the Map's kept drawing used (MapCaches.h)");
     if (!_caches) _caches = std::make_shared<mapview::MapCaches>();
     return *_caches;
 }
@@ -856,8 +911,12 @@ struct GestureStep {
 
 // The longitudes and latitudes in view (sampled; the whole world when it all shows).
 - (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north {
+    [self visibleWest:west south:south east:east north:north in:self.bounds];
+}
+
+// The same for an area of the view's coordinates (the ground's, with its margin).
+- (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north in:(NSRect)b {
     *west = 180, *east = -180, *south = 90, *north = -90;
-    NSRect b = self.bounds;
     int hits = 0;
     for (int i = 0; i <= 8; ++i)
         for (int j = 0; j <= 8; ++j) {
@@ -894,7 +953,7 @@ struct GestureStep {
         [self moveGesturePicture];  // a gesture's step: the picture moved; the map is drawn when the gesture ends
     } else {
         [self endGesture];  // a single step (a command, a click, a key pressed once) doesn't wait for a gesture under way
-        self.needsDisplay = YES;
+        [self markChanges:mapview::kChangeView];
     }
     if (self.onViewChanged) self.onViewChanged();
 }
@@ -1056,7 +1115,7 @@ struct GestureStep {
 - (void)setQsosPerBand:(std::map<std::string, size_t>)counts {
     _qsosPerBand = counts;
     ++_qsosPerBandGeneration;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeLog];  // the colour-blind safe palette's band colours
 }
 
 - (NSColor *)colorFor:(const ADIFMapAgg &)a entity:(BOOL)entity {
@@ -1250,116 +1309,6 @@ struct GestureStep {
     [text drawAtPoint:NSMakePoint(p.x - s.width / 2, p.y - s.height / 2) withAttributes:attrs];
 }
 
-// On the night palette the map is drawn off screen and shown as reds of its brightness (red on
-// black keeps night vision), the legend and labels too; in an exported PNG as well.
-- (void)drawPicture:(NSRect)dirty {
-    {
-        MAP_INTERVAL("drawRect");
-        if (!paletteAt(_look.palette).night) [self drawMap];
-        else [self drawNight];
-    }
-    if (_gesture.settling) {  // the sharp frame a gesture's end asked for
-        _gesture.settling = false;
-        MAP_INTERVAL_END("gestureSettle", _gesture.settleStart);
-    }
-}
-
-- (void)drawNight {
-    NSRect b = self.bounds;
-    CGFloat scale = self.window ? self.window.backingScaleFactor : 2;
-    NSInteger w = (NSInteger)std::ceil(b.size.width * scale), h = (NSInteger)std::ceil(b.size.height * scale);
-    if (w <= 0 || h <= 0) return;
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
-                                                                    pixelsWide:w
-                                                                    pixelsHigh:h
-                                                                 bitsPerSample:8
-                                                               samplesPerPixel:4
-                                                                      hasAlpha:YES
-                                                                      isPlanar:NO
-                                                                colorSpaceName:NSDeviceRGBColorSpace
-                                                                   bytesPerRow:0
-                                                                  bitsPerPixel:0];
-    rep.size = b.size;
-    [NSGraphicsContext saveGraphicsState];
-    NSGraphicsContext *off = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
-    [NSGraphicsContext setCurrentContext:off];
-    CGContextTranslateCTM(off.CGContext, -NSMinX(b), -NSMinY(b));
-    [self drawMap];
-    [NSGraphicsContext restoreGraphicsState];
-    unsigned char *data = rep.bitmapData;
-    NSInteger row = rep.bytesPerRow;
-    {
-        MAP_INTERVAL("nightRecolour");
-        for (NSInteger y = 0; y < h; ++y)
-            for (NSInteger x = 0; x < w; ++x) nightPixel(data + y * row + x * 4);
-    }
-    MAP_INTERVAL("nightShow");
-    // In the screen's own colours: its red, with no green or blue added by a colour conversion.
-    NSColorSpace *screen = self.window.colorSpace;
-    if (screen && screen.colorSpaceModel == NSColorSpaceModelRGB)
-        if (NSBitmapImageRep *shown = [rep bitmapImageRepByRetaggingWithColorSpace:screen]) rep = shown;
-    [rep drawInRect:b];
-}
-
-- (void)drawMap {
-    MAP_INTERVAL("drawMap");
-    // The plane as it shows for the whole frame: nothing drawn moves the view.
-    _frameTransform = [self viewTransform];
-    _inFrame = YES;
-    struct FrameEnd {
-        BOOL &inFrame;
-        ~FrameEnd() { inFrame = NO; }
-    } frameEnd{_inFrame};
-    MapDrawCtx d;
-    static const CGFloat kReference[] = {1.0, 0.6, 0.35};  // strong, subtle, faint
-    d.ref = kReference[std::clamp(_look.reference, 0, 2)];
-    [self drawBase:d];
-    [self drawOsm:d];  // Map Detail, where downloaded
-    [self drawGridLines:d];
-    [self drawDxccLand:d];
-    [self drawWorkedAreas:d];
-    [self drawOverlays:d];
-    [self drawIota:d];
-    [self drawDayNight:d];  // over the land and areas, under the markers and labels
-    [self drawAurora:d];
-    [self drawSpotHeat:d];
-    [self drawCities:d];
-    [self drawLines:d];
-    [self drawSpotLines:d];
-    [self drawChosenPath:d];
-    [self drawSquares:d];
-    [self drawGridLabels:d];
-    // POTA: the parks' outlines and the badges of those you haven't worked (dots when there are many), over the
-    // worked squares; the worked ones' badges go on top, with the markers.
-    [self placeParks];
-    [self drawParkOutlines];
-    [self drawParkBadges:NO];
-    [self drawRings:d];
-    [self drawDxccDots:d];
-    [self drawContacts:d];
-    [self drawPrograms:d];
-    [self drawParkBadges:YES];
-    if (_look[kLayerPota].labels) [self drawParkLabelsIn:d.b];
-    [self drawBeacons:d];
-    [self drawSpotters:d];
-    [self drawSpots:d];
-    [self drawMine:d];
-    [self drawSelection:d];
-    if (_look.spotlight) [self drawSpotlight:d];
-    [self drawSelectionHalo];
-    [self drawFound:d];
-    CGContextRestoreGState(d.ctx);
-    if (_look.spotRate && _look[kLayerSpots].show) [self drawSpotRate];
-    else _rateFrame = NSZeroRect;
-    if (_look.legend) [self drawLegend];
-    else _legendKeys.clear(), _legendNames.clear(), _legendDragging = NO, [self legendAt:NSZeroRect];
-    if (!_info.empty() && !self.infoHidden) [self drawInfoBox];
-    [self drawScaleBar];
-    [self drawOsmCredit];
-    CGContextRestoreGState(d.ctx);
-    [self placeHoverRings];  // where the spot is now (panned, zoomed)
-}
-
 // A distance scale at the bottom left (beside the legend): four steps of a round distance, as
 // measured across the middle of the view, in kilometres or miles.
 - (void)drawScaleBar {
@@ -1413,7 +1362,7 @@ struct GestureStep {
 - (void)setSpotsLastMinute:(int)lastMinute average5:(double)average5 {
     if (lastMinute == _spotsLastMinute && average5 == _spotsAvg5) return;
     _spotsLastMinute = lastMinute, _spotsAvg5 = average5;
-    if (_look.spotRate) self.needsDisplay = YES;
+    if (_look.spotRate) [self markChanges:mapview::kChangeChrome];
 }
 
 // The Spots layer's rate, top right: the spots made in the last minute, and the last five minutes'
@@ -1919,7 +1868,7 @@ struct GestureStep {
     bool changed = h.kind != _hover.kind || h.index != _hover.index || h.square != _hover.square;
     _hover = h;
     if (!changed) return;
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeHover];  // hover's own layer: no map layer is drawn for it
     [self placeHoverRings];
     if (self.onHover) self.onHover(h);
 }
@@ -1932,7 +1881,7 @@ struct GestureStep {
 
 - (void)hoverCleared {
     _hover = ADIFMapHit();
-    self.needsDisplay = YES;
+    [self markChanges:mapview::kChangeHover];
     [self placeHoverRings];
     if (self.onHover) self.onHover(_hover);
 }
@@ -1955,7 +1904,7 @@ struct GestureStep {
         _dragged = YES;
         [[NSCursor closedHandCursor] set];
         _legendDragOrigin = NSMakePoint(at.x - _legendGrab.x, at.y - _legendGrab.y);
-        self.needsDisplay = YES;
+        [self markChanges:mapview::kChangeChrome];  // the legend follows the pointer: the chrome's layer only
         return;
     }
     GestureStep gesture(self, GestureKind::Drag, [self convertPoint:event.locationInWindow fromView:nil]);  // until mouseUp
@@ -1979,7 +1928,7 @@ struct GestureStep {
         bool top = NSMidY(_legendFrame) > NSMidY(b), right = NSMidX(_legendFrame) > NSMidX(b);
         int position = top ? (right ? 1 : 3) : (right ? 4 : 2);
         if (self.onLegendPlaced) self.onLegendPlaced(position);
-        self.needsDisplay = YES;
+        [self markChanges:mapview::kChangeChrome];
         return;
     }
     if (_dragged || event.clickCount > 1) return;
@@ -1991,8 +1940,7 @@ struct GestureStep {
         }
     ADIFMapHit h = [self hitAt:at];
     if (h.kind == ADIFMapHit::Empty) h = ADIFMapHit();  // off everything (open sea, a square not worked): nothing chosen
-    _selected = h;
-    self.needsDisplay = YES;
+    [self chose:h];
     if (self.onSelect) self.onSelect(h);
 }
 
@@ -2059,9 +2007,11 @@ struct GestureStep {
 }
 
 - (void)setFrameSize:(NSSize)size {
-    if (!NSEqualSizes(size, self.frame.size)) [self endGesture];  // resized: drawn sharp at the new size
+    bool resized = !NSEqualSizes(size, self.frame.size);
+    if (resized) [self endGesture];  // resized: drawn sharp at the new size
     [super setFrameSize:size];
     [self clampCenter];
+    if (resized) [self markLayers:mapview::layerBit(mapview::PictureLayer::Ground)];  // AppKit redraws its own views; the ground is the Map's
 }
 
 // What can't wait for a gesture's end: the view leaving its window or hidden (put away), the backing scale changed (drawn sharp).
@@ -2078,6 +2028,7 @@ struct GestureStep {
 - (void)viewDidChangeBackingProperties {
     [super viewDidChangeBackingProperties];
     [self endGesture];
+    [self markChanges:mapview::kChangeView];  // the ground, a layer of the Map's own, takes the new scale when placed (placeGround)
 }
 
 // The legend's entries that a click turns off or on, for VoiceOver and the keyboard too.
