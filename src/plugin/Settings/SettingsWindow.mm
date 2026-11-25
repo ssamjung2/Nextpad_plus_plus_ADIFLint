@@ -126,6 +126,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSMutableDictionary<NSString *, NSString *> *_categoryDescriptions;
     NSMutableDictionary<NSString *, NSString *> *_subtitles;  // a second line under a page's name in the sidebar (Station's)
     NSArray<NSString *> *_categoryKeys;  // the sidebar's items for the pages: the page table's keys, these very strings
+    NSArray<NSString *> *_groupTitles;   // the sidebar's items for its headings: the page table's groups (English), in order
+    NSDictionary<NSString *, NSArray<NSString *> *> *_groupPages;  // each heading's pages, by its title
     NSArray<NSString *> *_categoryTitles;
     NSArray<NSString *> *_categorySymbols;
     NSString *_selectedCategory;
@@ -171,6 +173,14 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _categoryKeys = pageKeys;
     _categoryTitles = pageTitles;
     _categorySymbols = symbols;
+    NSMutableArray<NSString *> *groups = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *grouped = [NSMutableDictionary dictionary];
+    for (const settingspage::Entry &p : settingspage::all()) {
+        if (!grouped[p.group]) [groups addObject:p.group], grouped[p.group] = [NSMutableArray array];
+        [grouped[p.group] addObject:p.key];
+    }
+    _groupTitles = groups;
+    _groupPages = grouped;
 
     // The search field is in the window's title bar, at the top right, as in System Settings.
     _searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
@@ -231,6 +241,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [_searchFeedback.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor constant:-28].active = YES;
     _following = YES;  // the row AppKit selects as the list loads (it keeps one selected) is no page chosen
     [_sidebar reloadData];
+    [_sidebar expandItem:nil expandChildren:YES];
     _following = NO;
 
     NSStackView *main = [NSStackView stackViewWithViews:@[]];
@@ -302,8 +313,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [main.heightAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
 
     // The window's content: a split view, the sidebar and the page. HIG's Settings model is a toolbar of panes; Settings has 13
-    // pages, more than a toolbar holds, so it uses the sidebar System Settings uses (HIG, Sidebars). The sidebar keeps one width
-    // and can't be hidden: Settings has no other way to its pages.
+    // pages in five groups, more than a toolbar holds, so it uses the sidebar System Settings uses, with its groups' headings (HIG,
+    // Sidebars). The sidebar keeps one width and can't be hidden: Settings has no other way to its pages.
     NSViewController *sidebarController = [[NSViewController alloc] init];
     sidebarController.view = sidebarPane;
     NSSplitViewItem *sidebarItem = [NSSplitViewItem sidebarWithViewController:sidebarController];
@@ -514,20 +525,59 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
 #pragma mark - The sidebar
 
-// Its items are the page table's keys themselves (the outline view knows an item by the object).
+// Its items are the page table's groups and keys themselves (the outline view knows an item by the object): a heading for each
+// group, its pages under it, always open.
+- (BOOL)isGroup:(id)item {
+    return [_groupTitles indexOfObjectIdenticalTo:item] != NSNotFound;
+}
+
 - (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item {
-    return item ? 0 : (NSInteger)_categoryKeys.count;
+    return !item ? (NSInteger)_groupTitles.count : [self isGroup:item] ? (NSInteger)_groupPages[item].count : 0;
 }
 
 - (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item {
-    return _categoryKeys[(NSUInteger)index];
+    return item ? _groupPages[item][(NSUInteger)index] : _groupTitles[(NSUInteger)index];
 }
 
 - (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:(id)item {
+    return [self isGroup:item];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView shouldSelectItem:(id)item {
+    return ![self isGroup:item];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView shouldShowOutlineCellForItem:(id)item {
+    return NO;
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView shouldCollapseItem:(id)item {
     return NO;
 }
 
 - (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)column item:(id)item {
+    if ([self isGroup:item]) {
+        NSTableCellView *heading = [outlineView makeViewWithIdentifier:@"settings.group" owner:self];
+        if (!heading) {
+            heading = [[NSTableCellView alloc] initWithFrame:NSZeroRect];
+            heading.identifier = @"settings.group";
+            NSTextField *title = [NSTextField labelWithString:@""];
+            title.translatesAutoresizingMaskIntoConstraints = NO;
+            title.font = theme::small(NSFontWeightBold);
+            title.textColor = NSColor.secondaryLabelColor;
+            title.lineBreakMode = NSLineBreakByTruncatingTail;
+            [title setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+            [heading addSubview:title];
+            [NSLayoutConstraint activateConstraints:@[
+                [title.leadingAnchor constraintEqualToAnchor:heading.leadingAnchor constant:2],
+                [title.trailingAnchor constraintLessThanOrEqualToAnchor:heading.trailingAnchor constant:-2],
+                [title.centerYAnchor constraintEqualToAnchor:heading.centerYAnchor],
+            ]];
+            heading.textField = title;
+        }
+        heading.textField.stringValue = T(item);
+        return heading;
+    }
     NSUInteger index = [_categoryKeys indexOfObject:item];
     if (index == NSNotFound) return nil;
     NSString *key = _categoryKeys[index];
@@ -545,11 +595,11 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
 // Station's row holds two lines (its callsign and grid under its name).
 - (CGFloat)outlineView:(NSOutlineView *)outlineView heightOfRowByItem:(id)item {
-    return _subtitles[item].length ? outlineView.rowHeight + 14 : outlineView.rowHeight;
+    return ![self isGroup:item] && _subtitles[item].length ? outlineView.rowHeight + 14 : outlineView.rowHeight;
 }
 
 - (BOOL)outlineView:(NSOutlineView *)outlineView isGroupItem:(id)item {
-    return NO;
+    return [self isGroup:item];
 }
 
 // Type-select finds a page by its name, not its second line.

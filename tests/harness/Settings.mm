@@ -82,8 +82,8 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    NSArray<NSString *> *categories = @[ @"station", @"profiles", @"editor", @"application", @"accounts", @"applications", @"sync", @"database",
-                                         @"map", @"map-display", @"data", @"pota", @"spot-sources" ];
+    NSArray<NSString *> *categories = @[ @"station", @"profiles", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data",
+                                         @"pota", @"map", @"database", @"map-display", @"application" ];
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
@@ -187,12 +187,33 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    {  // The sidebar's order: Preferences after Editor, Map and Map Display after Database, then Data and POTA; Accounts named Online Accounts.
+    {  // The sidebar's order, under its headings: Station and Profiles; Editor; Online Accounts, Spot Sources, Applications and Sync; QSO
+       // Data, POTA, Map, Database and Map Display; Preferences. Accounts named Online Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
         CHECK([[order componentsJoinedByString:@","] isEqualToString:[categories componentsJoinedByString:@","]] &&
                   [accountsTitle isEqualToString:@"Online Accounts"],
               "the sidebar's order: %s; Accounts is %s", [order componentsJoinedByString:@","].UTF8String, accountsTitle.UTF8String);
+        {  // Its five headings, each over its pages, in that order; a heading is a group row, always open, never chosen.
+            NSOutlineView *list = settingsSidebar();
+            NSMutableArray<NSString *> *rows = [NSMutableArray array];
+            std::string unlike;
+            for (NSInteger r = 0; r < list.numberOfRows; ++r) {
+                id item = [list itemAtRow:r];
+                if (![list.delegate outlineView:list isGroupItem:item]) {
+                    [rows addObject:item];
+                    continue;
+                }
+                NSString *heading = ((NSTableCellView *)[list viewAtColumn:0 row:r makeIfNecessary:YES]).textField.stringValue ?: @"?";
+                [rows addObject:[heading stringByAppendingString:@":"]];
+                if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
+            }
+            NSString *want = @"You: station profiles Logging: editor Connections: accounts spot-sources applications sync Data & Display: data pota "
+                             @"map database map-display App: application";
+            CHECK([[rows componentsJoinedByString:@" "] isEqualToString:want] && unlike.empty(),
+                  "the sidebar's headings and their pages: %s; each heading a group row, open, never chosen (not:%s)",
+                  [rows componentsJoinedByString:@" "].UTF8String, unlike.empty() ? " none" : unlike.c_str());
+        }
         {  // The sidebar is a source list: Down and Up choose the next and the previous page, as a click does; typing a page's name
            // chooses it (type-select); VoiceOver reads an outline, a row a page, each named by its page's title.
             NSOutlineView *list = settingsSidebar();
@@ -1208,8 +1229,8 @@ void lazy() {
           madePages().c_str());
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
-    NSArray<NSString *> *keys = @[ @"station", @"profiles", @"editor", @"application", @"accounts", @"applications", @"sync", @"database", @"map",
-                                   @"map-display", @"data", @"pota", @"spot-sources" ];
+    NSArray<NSString *> *keys = @[ @"station", @"profiles", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
+                                   @"map", @"database", @"map-display", @"application" ];
     for (NSString *key in keys) {
         bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
         showSettingsPage(key);
@@ -1222,7 +1243,7 @@ void lazy() {
         showSettingsPage(key);
         if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,profiles,editor,application,accounts,applications,sync,database,map,map-display,data,pota,spot-sources",
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,profiles,editor,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
 
