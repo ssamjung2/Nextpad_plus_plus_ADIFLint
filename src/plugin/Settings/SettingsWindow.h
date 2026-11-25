@@ -3,6 +3,8 @@
 // The Settings window: its window made on first use and each page the first time it is needed, kept up to date and opened; Spot
 // Configuration and Your Station as panels of their own. The shell calls these (content opens Settings through
 // adifhost::openSettings).
+//
+// Settings:  settingsPage (the page shown last, shown again when Settings opens).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -12,7 +14,7 @@
 namespace settingswindow {
 
 NSWindow *settingsWindow();  // made on first use, with no page made yet
-void openSettings(NSInteger source);  // at a source's section (-1: top; -7: Map Display, the Map's look)
+void openSettings(NSInteger source);  // at a source's section (-1: the page shown last; -7: Map Display, the Map's look)
 /// Settings opened at a setting, by its identifier: a group's ("settings.mapdetail") or a control's ("settings.station.call"), shown as
 /// a search result is (its page made, the control in view with the keyboard on it). false: no page has it (nothing opened).
 bool showSetting(const std::string &ident);

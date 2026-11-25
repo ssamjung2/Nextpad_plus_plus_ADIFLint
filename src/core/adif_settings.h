@@ -60,7 +60,7 @@ enum class Owner {
     editor, checks, recordPanel, qso, aids, staticMap, logTable, activationsSpots, clocks, console, map, mapDisplay, syncActivity,
     sync, applications, radio, station, profiles, activations, contest, uploads, lookups, accounts, spotSources, postSpots, database,
     countryData, lotwUsers, parks, parkOutlines, specUpdate, preferences, shortcuts, logTools, checkLog, awards, labels, summary,
-    enrich, imports,
+    enrich, imports, settings,
 };
 /// An owner's name, as the printed registry shows it ("Interactive Map").
 const char *ownerName(Owner o);
@@ -88,7 +88,7 @@ inline constexpr const char *menu = "Menu", *menuAndAids = "Menu, Operating Aids
                              *summary = "Log Summary", *contest = "Contest", *uploads = "Uploads & Confirmations", *enrich = "Enrich Log",
                              *cabrillo = "Export Cabrillo", *potaExport = "POTA Export", *startActivation = "Start Activation",
                              *timeShift = "Time Shift", *tracker = "Activation Tracker", *workedBefore = "Worked Before",
-                             *families = "Import, Export and Upload";
+                             *families = "Import, Export and Upload", *settings = "Settings";
 }  // namespace panel
 
 /// A number's range, both ends kept; unbounded: none.
@@ -948,6 +948,12 @@ inline constexpr Family<Text> shortcut{Text{"shortcut.", kText, "", "", kSetting
 inline constexpr Flag firstRunDone{"firstRunDone", kOff, kInternal, Owner::preferences, page::none, panel::none, kKeptByNone, State::stored};
 /// Containment's switch before it was the only way; no code reads it.
 inline constexpr Retired windowContainment{"windowContainment", State::stored, Owner::console, "panels' content in their hosts, now always"};
+
+// MARK: - The Settings window
+
+/// The page Settings showed last (a page table key, Settings/PageTable.mm), shown again when Settings opens; kept as each page is
+/// shown, by its row, the keyboard, a search result or a deep link.
+inline constexpr Text settingsPage{"settingsPage", kText, "station", "", kView, Owner::settings, page::none, panel::settings};
 
 // MARK: - The log tools' windows
 

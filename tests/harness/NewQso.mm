@@ -228,7 +228,7 @@ void lookups() {
             [pop selectItemAtIndex:5];
             [pop sendAction:pop.action to:pop.target];
             pump(0.2);
-            NSWindow *settings = windowTitled(@"ADIF Lint Settings");
+            NSWindow *settings = settingsWindow();
             CHECK(settings.visible && pop.selectedItem.tag == 2, "Edit Settings opens settings and keeps the lookup source");
             [settings orderOut:nil];
         }

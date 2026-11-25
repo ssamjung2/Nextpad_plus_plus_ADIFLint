@@ -1236,7 +1236,13 @@ std::string keyboardIn(NSWindow *w) {
 // Settings is made with no page; a page is made when first shown, then kept; what is set for a page not made yet is set when it is
 // made (R7); a deep link works as the first thing, each landing where base42's did; search makes no page.
 void lazy() {
-    forgetSettings(false);
+    // Settings dropped, as before its first open, with Station the page shown last: Settings opens at that page, so each first open
+    // here is a first open as it was before Settings remembered its page.
+    auto forgetAtStation = [] {
+        if (settingsWindow()) showSettingsPage(@"station");
+        forgetSettings(false);
+    };
+    forgetAtStation();
     {  // The window made: its sidebar, heading, scroll view and search field, and no page.
         id fresh = [[NSClassFromString(@"ADIFSettingsWindow") alloc] init];
         NSWindow *fw = ((NSWindow * (*)(id, SEL)) objc_msgSend)(fresh, NSSelectorFromString(@"window"));
@@ -1277,10 +1283,46 @@ void lazy() {
     CHECK(unmade.empty() && unkept.empty() && madePages() == "station,profiles,editor,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
+    {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among
+       // the host's windows (a Window menu given to the harness's application while it looks).
+        std::string untitled;
+        for (NSString *key in keys) {
+            showSettingsPage(key);
+            NSString *name = settingsNavRow(key).textField.stringValue ?: @"";
+            if (!name.length || ![w.title isEqualToString:name]) untitled += std::string(" ") + key.UTF8String + " (" + (w.title.UTF8String ?: "") + ")";
+        }
+        NSMenu *menuWas = NSApp.windowsMenu, *windows = [[NSMenu alloc] initWithTitle:@"Window"];
+        NSApp.windowsMenu = windows;
+        [w orderOut:nil];
+        runItem("Settings...");
+        showSettingsPage(@"editor");
+        NSString *listed = @"(none)";
+        for (NSMenuItem *item in windows.itemArray)
+            if (item.target == w) listed = item.title;
+        NSApp.windowsMenu = menuWas;
+        CHECK(untitled.empty() && [w.title isEqualToString:@"Editor"] && [listed isEqualToString:@"ADIF Lint Settings"],
+              "The window's title names the page shown, each page's (not:%s; Editor's: %s); the Window menu names the window %s",
+              untitled.empty() ? " none" : untitled.c_str(), w.title.UTF8String, listed.UTF8String);
+    }
+    {  // The page shown last is shown again when Settings opens (HIG, Settings), made alone: kept in settingsPage, read when Settings is
+       // made again, as after a relaunch.
+        showSettingsPage(@"spot-sources");
+        std::string kept = iniValue("settingsPage");
+        forgetSettings(false);
+        runItem("Settings...");
+        w = settingsWindow();
+        std::string made = madePages();
+        CHECK(kept == "spot-sources" && made == "spot-sources" && [settingsPageShown() isEqualToString:@"spot-sources"] &&
+                  [settingsPageChosen() isEqualToString:@"spot-sources"] && [w.title isEqualToString:@"Spot Sources"],
+              "The page shown last kept (settingsPage=%s) and shown again when Settings is made and opened again: made alone (%s), chosen in "
+              "the sidebar, the title %s",
+              kept.c_str(), made.c_str(), w.title.UTF8String);
+        showSettingsPage(@"station");
+    }
 
     // What is set for a page not made yet, set when it is made (R7): Data's statuses and its buttons in their headings, set at the
     // open; Offline Mode switched with Preferences not made, shown when it is.
-    forgetSettings(false);
+    forgetAtStation();
     runItem("Settings...");
     w = settingsWindow();
     runItem("Offline Mode");
@@ -1305,7 +1347,7 @@ void lazy() {
 
     // Search makes no page: a query listed with Station alone made; the result chosen makes its page.
     NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
-    forgetSettings(false);
+    forgetAtStation();
     runItem("Settings...");
     w = settingsWindow();
     search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
@@ -1339,7 +1381,7 @@ void lazy() {
     };
     std::string wrong;
     for (const Link &l : links) {
-        forgetSettings(false);
+        forgetAtStation();
         openLink(l.link);
         w = settingsWindow();
         std::string made = madePages(), shown = settingsPageShown().UTF8String ?: "", keyboard = keyboardIn(w);
@@ -1356,20 +1398,20 @@ void lazy() {
             if (x.visible && viewWithIdentifier(x.contentView, controls)) return x;
         return nil;
     };
-    forgetSettings(false);
+    forgetAtStation();
     openLink(@"spotSources");
     NSWindow *spots = shownIn(@"settings.spots.panel");
     bool spotsOk = spots && madePages() == "spot-sources" && !settingsWindow().visible &&
                    (![spots.identifier isEqualToString:@"settings.panel.spotsources"] || keyboardIn(spots).rfind("ADIFHostWindow", 0) == 0);
     std::string spotsMade = madePages();
-    forgetSettings(false);
+    forgetAtStation();
     openLink(@"station");
     NSWindow *station = shownIn(@"settings.station.panel");
     bool stationOk = station && madePages() == "station" && !settingsWindow().visible &&
                      (![station.identifier isEqualToString:@"settings.panel.station"] || keyboardIn(station) == "NSTextField settings.station.call");
     CHECK(spotsOk && stationOk, "Spot Configuration and Your Station open as panels before Settings has: their sections there, the keyboard where "
           "base42 put it, their pages alone made (%s; %s), Settings not shown", spotsMade.c_str(), madePages().c_str());
-    forgetSettings(false);
+    forgetAtStation();
 }
 
 // The accounts' and TQSL's statuses off the main thread: no Keychain query and no read of TQSL's certificates on the main thread while

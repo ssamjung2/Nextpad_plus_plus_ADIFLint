@@ -58,6 +58,7 @@ const char *ownerName(Owner o) {
         case Owner::summary: return "Log Summary";
         case Owner::enrich: return "Enrich Log";
         case Owner::imports: return "Import, Export and Upload";
+        case Owner::settings: return "Settings";
     }
     return "";
 }
@@ -520,6 +521,8 @@ const std::vector<const Spec *> &all() {
         &countryRelease.spec, &outlinesLocation.spec, &parkOutlinesOn.spec,
         // Preferences
         &uiLanguage.spec, &nightMode.spec, &offline.spec, &slowNetwork.spec, &shortcut.of.spec, &firstRunDone.spec, &windowContainment.spec,
+        // The Settings window
+        &settingsPage.spec,
         // The log tools' windows
         &checkLogGroup.spec, &awardsSite.spec, &awardsShow.spec, &labelSheet.spec, &labelClosing.spec, &organizeDo.spec, &organizeSort.spec,
         &organizeFields.spec, &summaryView.spec, &enrichLast.spec, &importLast.spec, &exportLast.spec, &uploadLast.spec, &timeShiftZone.spec,

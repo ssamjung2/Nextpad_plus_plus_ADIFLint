@@ -7221,6 +7221,7 @@ static void testSettingsPinned() {
         {"shortcut.", "", "", ""},
         {"firstRunDone", "", "off", ""},
         {"windowContainment", "", "", "panels' content in their hosts, now always"},
+        {"settingsPage", "", "station", ""},
         {"checkLogGroup", "", "on unless 0", ""},
         {"awardsSite", "", "", ""},
         {"awardsShow", "", "0", "0...2"},

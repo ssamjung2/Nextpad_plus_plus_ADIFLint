@@ -128,7 +128,8 @@ void panelsMenu() {
         NSWindow *setW = windowIdentified(@"settings.window"), *mapW = windowIdentified(@"map.window");
         CHECK(carrying == 0 && !panelsMenuItem(@"mapstyle") && !windowIdentified(@"map.style.window"),
               "Map Appearance is no panel: no Panels item, no menu item carrying %s (%d), no window of its own", retired.UTF8String, carrying);
-        CHECK(mapW && setW && [setW.title isEqualToString:@"ADIF Lint Settings"] && viewWithIdentifier(setW.contentView, @"settings") &&
+        CHECK(mapW && setW && [setW.title isEqualToString:settingsNavRow(settingsPageChosen()).textField.stringValue] &&
+                  viewWithIdentifier(setW.contentView, @"settings") &&
                   !viewWithIdentifier(mapW.contentView, @"map.group.settings") && !viewWithIdentifier(mapW.contentView, @"map.group.style") &&
                   !viewWithIdentifier(mapW.contentView, @"map.style") && !viewWithIdentifier(mapW.contentView, @"settings.mapdisplay.palette"),
               "Settings: a window of its own; no card of it or of the Map's look in the Map");

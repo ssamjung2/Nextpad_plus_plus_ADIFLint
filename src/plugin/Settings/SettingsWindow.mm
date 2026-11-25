@@ -335,8 +335,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [self forPage:@"data" set:@"countryButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
     [self forPage:@"pota" set:@"potaButton" by:^(ADIFPotaPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
     [self forPage:@"data" set:@"iotaButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
-    // Station is chosen at first; its page is made when the window is about to be shown (showChosenPage).
-    [self chooseCategory:@"station"];
+    // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"); its
+    // page is made when the window is about to be shown (showChosenPage), no other.
+    NSString *remembered = ADIFString(settings::settingsPage.get());
+    [self chooseCategory:[_categoryKeys containsObject:remembered] ? remembered : @"station"];
     [self summarize];
     // The statuses: asked for again when the accounts change; when they arrive, the pages made show them.
     __weak ADIFSettingsWindow *weakSelf = self;
@@ -502,6 +504,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
         }
     }
     [self chooseCategory:key];
+    settings::settingsPage.set(ADIFStd(key));  // shown again when Settings next opens, after a relaunch too
     [_settingsScroll layoutSubtreeIfNeeded];
     [_settingsScroll.contentView scrollToPoint:NSZeroPoint];
     [_settingsScroll reflectScrolledClipView:_settingsScroll.contentView];
@@ -521,6 +524,15 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _categoryTitle.stringValue = T(_categoryTitles[index]);
     _categoryIcon.image = _categoryIcons[index];
     _categoryDescription.stringValue = _categoryDescriptions[key] ?: @"";
+    [self titleWindow];
+}
+
+// The window titled by the page it shows (HIG, Settings: "Update the window's title to reflect the currently visible pane"), so the
+// title bar and Mission Control name the page; the Window menu names the window as ADIF Lint's Settings among Nextpad++'s own.
+- (void)titleWindow {
+    if (!_window || !_selectedCategory) return;
+    _window.title = T(_categoryTitles[[_categoryKeys indexOfObject:_selectedCategory]]);
+    if (_window.visible && !_window.excludedFromWindowsMenu) [NSApp changeWindowsItem:_window title:T(@"ADIF Lint Settings") filename:NO];
 }
 
 // Zoom is dimmed; a double click on the title bar, which zooms by the system's setting, does nothing either.
@@ -1000,7 +1012,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
                                       backing:NSBackingStoreBuffered
                                         defer:NO];
     _window = w;
-    w.title = T(@"ADIF Lint Settings");
     w.identifier = @"settings.window";
     w.releasedWhenClosed = NO;
     w.tabbingMode = NSWindowTabbingModeDisallowed;
@@ -1017,6 +1028,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [w standardWindowButton:NSWindowZoomButton].enabled = NO;
     w.delegate = self;  // windowShouldZoom:toFrame:, for a double click on the title bar
     [w center];
+    [self titleWindow];
+    // Shown (AppKit lists it in the Window menu by its title then), the Window menu's name again.
+    __weak ADIFSettingsWindow *weakSelf = self;
+    ui::observe(NSWindowDidBecomeKeyNotification, w, self, ^(NSNotification *) { [weakSelf titleWindow]; });
     theme::host(w);
     return w;
 }
