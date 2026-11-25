@@ -27,9 +27,13 @@ void search() {
     NSWindow *setW = windowIdentified(@"settings.window");
     NSSearchField *search = (NSSearchField *)viewWithIdentifier(setW.contentView.superview, @"settings.search");
     NSRect searchRect = [search convertRect:search.bounds toView:nil];
-    CHECK(setW.titlebarAccessoryViewControllers.count > 0 && NSWidth(searchRect) > 120 && NSHeight(searchRect) > 10 &&
-              NSMinY(searchRect) >= NSMaxY(setW.contentView.frame) - 1,
-          "the search field is in the title bar at the top right, with room to type (%s)", NSStringFromRect(searchRect).UTF8String);
+    NSScrollView *sidebarList = settingsSidebar().enclosingScrollView;
+    NSRect listRect = [sidebarList convertRect:sidebarList.bounds toView:nil];
+    CHECK(setW.titlebarAccessoryViewControllers.count == 0 && search.superview == sidebarList.superview && NSWidth(searchRect) > 120 &&
+              NSHeight(searchRect) > 10 && NSMinY(searchRect) >= NSMaxY(listRect) && NSMaxY(searchRect) <= NSMaxY(setW.contentView.frame) &&
+              NSMinX(searchRect) >= NSMinX(listRect) && NSMaxX(searchRect) <= NSMaxX(listRect),
+          "the search field is at the top of the sidebar, above its list, with room to type (%s; the list %s)",
+          NSStringFromRect(searchRect).UTF8String, NSStringFromRect(listRect).UTF8String);
     search.stringValue = @"ADIF version";
     [search sendAction:search.action to:search.target];
     NSView *editorPage = viewWithIdentifier(setW.contentView, @"settings.page.editor");

@@ -15,7 +15,7 @@
 @interface ADIFSettingsWindow : NSObject <NSSearchFieldDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSWindowDelegate>
 @property(nonatomic, readonly) NSView *view;          // the split view: the sidebar and the page shown
 @property(nonatomic, readonly) NSScrollView *scroll;  // the pages', under the heading
-// The search field: the window's title bar holds it, and it finds settings and navigates to them.
+// The search field, at the top of the sidebar: it finds settings and navigates to them.
 @property(nonatomic, readonly) NSSearchField *searchField;
 - (NSWindow *)window;  // the window round it all, made the first time it is asked for
 /// The window round it all if it has been made, else nil.

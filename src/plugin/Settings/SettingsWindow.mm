@@ -183,18 +183,16 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _groupTitles = groups;
     _groupPages = grouped;
 
-    // The search field is in the window's title bar, at the top right, as in System Settings.
+    // The search field, at the top of the sidebar, as HIG has it for a search that finds what the sidebar leads to ("Include search
+    // at the top of the sidebar when filtering content or navigation there", Search fields): its results take the sidebar's place.
     _searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    _searchField.placeholderString = T(@"Search Settings");
+    _searchField.placeholderString = T(@"Search");  // as System Settings' sidebar says it: "Search Settings" was cut short there
     _searchField.identifier = @"settings.search";
     _searchField.delegate = self;
     _searchField.target = self;
     _searchField.action = @selector(searchSettings:);
     _searchField.sendsWholeSearchString = YES;  // typing lists the results; Return (or the search button) takes the first
-    NSLayoutConstraint *searchWidth = [_searchField.widthAnchor constraintEqualToConstant:220];
-    searchWidth.priority = 750;  // the title bar's box gives the field its width; this is its preferred one
-    searchWidth.active = YES;
     _searchFeedback = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _searchFeedback.translatesAutoresizingMaskIntoConstraints = NO;
     _searchFeedback.identifier = @"settings.search.feedback";
@@ -229,16 +227,17 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _sidebarScroll.borderType = NSNoBorder;
     _sidebarScroll.translatesAutoresizingMaskIntoConstraints = NO;
     _resultsScroll = [self resultsList];
-    NSStackView *sidebarPane = [NSStackView stackViewWithViews:@[ _sidebarScroll, _resultsScroll, _searchFeedback ]];
+    NSStackView *sidebarPane = [NSStackView stackViewWithViews:@[ _searchField, _sidebarScroll, _resultsScroll, _searchFeedback ]];
     sidebarPane.orientation = NSUserInterfaceLayoutOrientationVertical;
     sidebarPane.alignment = NSLayoutAttributeCenterX;
     sidebarPane.detachesHiddenViews = YES;
     sidebarPane.spacing = 6;
-    sidebarPane.edgeInsets = NSEdgeInsetsMake(6, 0, 12, 0);
+    sidebarPane.edgeInsets = NSEdgeInsetsMake(10, 0, 12, 0);
     for (NSScrollView *scroll in @[ _sidebarScroll, _resultsScroll ]) {
         [scroll.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor].active = YES;
         [scroll setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
     }
+    [_searchField.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor constant:-20].active = YES;
     [_searchFeedback.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor constant:-28].active = YES;
     _following = YES;  // the row AppKit selects as the list loads (it keeps one selected) is no page chosen
     [_sidebar reloadData];
@@ -1018,21 +1017,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [w standardWindowButton:NSWindowZoomButton].enabled = NO;
     w.delegate = self;  // windowShouldZoom:toFrame:, for a double click on the title bar
     [w center];
-    // The search field sits in the title bar, at the top right, as in System Settings. An accessory's view needs a frame
-    // of its own, or it is never shown: the field goes in a box that has one.
-    NSView *searchBox = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 240, 30)];
-    NSSearchField *searchField = _searchField;
-    searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    [searchBox addSubview:searchField];
-    [NSLayoutConstraint activateConstraints:@[
-        [searchField.leadingAnchor constraintEqualToAnchor:searchBox.leadingAnchor constant:8],
-        [searchField.trailingAnchor constraintEqualToAnchor:searchBox.trailingAnchor constant:-12],
-        [searchField.centerYAnchor constraintEqualToAnchor:searchBox.centerYAnchor],
-    ]];
-    NSTitlebarAccessoryViewController *search = [[NSTitlebarAccessoryViewController alloc] init];
-    search.view = searchBox;
-    search.layoutAttribute = NSLayoutAttributeTrailing;
-    [w addTitlebarAccessoryViewController:search];
     theme::host(w);
     return w;
 }

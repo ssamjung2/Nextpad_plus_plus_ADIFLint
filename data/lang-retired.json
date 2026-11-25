@@ -625,6 +625,22 @@
     "ko": "Saved in your Keychain (type to replace)"
    }
   },
+  "Search Settings": {
+   "translations": {
+    "de": "Einstellungen durchsuchen",
+    "es": "Buscar ajustes",
+    "fr": "Rechercher dans les réglages",
+    "ja": "設定を検索",
+    "ko": "설정 검색"
+   },
+   "after": {
+    "de": "ADIF Version",
+    "es": "ADIF Version",
+    "fr": "ADIF Version",
+    "ja": "ADIF Version",
+    "ko": "ADIF Version"
+   }
+  },
   "Service Accounts": {
    "translations": {
     "de": "Dienstkonten",
