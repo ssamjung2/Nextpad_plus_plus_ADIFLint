@@ -33,7 +33,23 @@ void report() {
     // truncate by design; wrapping labels grow down.
     std::map<std::string, std::set<std::string>> clipped;
     std::function<void(NSView *, std::set<std::string> &)> clips = [&](NSView *v, std::set<std::string> &out) {
-        if (v.hidden || [v isKindOfClass:NSTableView.class]) return;
+        if (v.hidden) return;
+        // Settings' sidebar is a list, whose cells truncate as any table's do; a page's name cut short there is text cut short all the
+        // same: each row's labels have to fit their cell.
+        if ([v isKindOfClass:NSOutlineView.class] && [v.identifier isEqualToString:@"settings.sidebar"]) {
+            NSOutlineView *list = (NSOutlineView *)v;
+            for (NSInteger r = 0; r < list.numberOfRows; ++r) {
+                NSMutableArray *labels = [NSMutableArray array];
+                collect([list viewAtColumn:0 row:r makeIfNecessary:NO], NSTextField.class, labels);
+                for (NSTextField *f in labels) {
+                    CGFloat need = f.intrinsicContentSize.width;
+                    if (!f.hiddenOrHasHiddenAncestor && f.stringValue.length && need > NSWidth(f.frame) + 1)
+                        out.insert(std::string(f.stringValue.UTF8String) + " (" + std::to_string((int)need) + " > " + std::to_string((int)NSWidth(f.frame)) + ")");
+                }
+            }
+            return;
+        }
+        if ([v isKindOfClass:NSTableView.class]) return;
         NSString *t = nil;
         if ([v isKindOfClass:NSPopUpButton.class]) t = ((NSPopUpButton *)v).titleOfSelectedItem;
         else if ([v isKindOfClass:NSButton.class]) t = ((NSButton *)v).title;
@@ -46,11 +62,6 @@ void report() {
         // An icon alone shows no title (it is the accessibility label): it only has to fit its button.
         if ([v isKindOfClass:NSButton.class] && ![v isKindOfClass:NSPopUpButton.class] && ((NSButton *)v).imagePosition == NSImageOnly && ((NSButton *)v).image)
             need = ((NSButton *)v).image.size.width;
-        // Settings' sidebar draws each page's title itself, after its symbol (SettingsWindow.mm's ADIFSettingsNavButton): from there it
-        // has to fit to the button's edge.
-        if ([NSStringFromClass(v.class) isEqualToString:@"ADIFSettingsNavButton"])
-            need = 12 + ((NSImage *)[v valueForKey:@"glyph"]).size.width + 10 +
-                   [t sizeWithAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:13]}].width;
         if (t.length && need != NSViewNoIntrinsicMetric && need > NSWidth(v.frame) + 1)
             out.insert(std::string(t.UTF8String) + " (" + std::to_string((int)need) + " > " + std::to_string((int)NSWidth(v.frame)) + ")");
         for (NSView *sub in v.subviews) clips(sub, out);

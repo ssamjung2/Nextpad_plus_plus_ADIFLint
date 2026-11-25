@@ -53,7 +53,7 @@ void search() {
         NSRect seen = [clip convertRect:clip.bounds toView:nil], at = [greySwitch convertRect:greySwitch.bounds toView:nil];
         bool shown = displayPage && !displayPage.hidden && [greySwitch isKindOfClass:NSSwitch.class] && !greySwitch.hiddenOrHasHiddenAncestor &&
                      [greySwitch isDescendantOf:sunGroup] && clip && NSContainsRect(seen, at) &&
-                     ((NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.map-display")).state == NSControlStateValueOn;
+                     [settingsPageChosen() isEqualToString:@"map-display"];
         // The Tab order as AppKit makes it (recalculateKeyViewLoop), then the window's own links put back, and the first
         // responder put back (a field being edited, its field editor's field), so that what follows finds Settings as it was: a
         // window shown again starts at the first key view of its loop.
@@ -87,10 +87,10 @@ void search() {
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
-        NSButton *button = (NSButton *)viewWithIdentifier(setW.contentView, [@"settings.nav." stringByAppendingString:category]);
+        NSTableCellView *row = settingsNavRow(category);
         madeSettingsPage(category);  // each page is made when first needed: made here as Settings makes it, the page shown left
-        sidebarComplete &= button != nil && viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:category]) != nil;
-        sidebarSized &= button && NSWidth(button.frame) > 0;
+        sidebarComplete &= row != nil && viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:category]) != nil;
+        sidebarSized &= row && NSWidth(row.textField.frame) > 0;
     }
     CHECK(sidebarComplete && editorFound && spotsFound,
           "Settings sidebar: six dedicated categories and search navigates to matching editor and spot-source settings (complete %d, editor %d, spots %d; card anywhere %d, editor hidden %d, feedback '%s')",
@@ -98,8 +98,7 @@ void search() {
           ((NSTextField *)viewWithIdentifier(setW.contentView, @"settings.search.feedback")).stringValue.UTF8String);
     NSView *settingsRoot = viewWithIdentifier(setW.contentView, @"settings");
     NSView *sidebar = viewWithIdentifier(setW.contentView, @"settings.sidebar");
-    NSButton *stationNav = (NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.station");
-    NSButton *editorNav = (NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.editor");
+    NSView *stationNav = settingsNavRow(@"station").textField, *editorNav = settingsNavRow(@"editor").textField;
     CHECK(sidebarSized, "Settings sidebar category labels have visible widths (content %.1f, root %.1f, sidebar %.1f, Station %.1f, Editor %.1f)",
           NSWidth(setW.contentView.bounds), NSWidth(settingsRoot.frame), NSWidth(sidebar.frame),
           NSWidth(stationNav.frame), NSWidth(editorNav.frame));
@@ -189,24 +188,59 @@ void search() {
         [search sendAction:search.action to:search.target];
     }
     {  // The sidebar's order: Preferences after Editor, Map and Map Display after Database, then Data and POTA; Accounts named Online Accounts.
-        NSMutableArray<NSString *> *order = [NSMutableArray array];
-        std::function<void(NSView *)> navs = [&](NSView *v) {
-            if ([v.identifier hasPrefix:@"settings.nav."]) [order addObject:[v.identifier substringFromIndex:13]];
-            for (NSView *k in v.subviews) navs(k);
-        };
-        navs(sidebar);
-        NSString *accountsTitle = ((NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.accounts")).title ?: @"";
+        NSArray<NSString *> *order = settingsSidebarPages();
+        NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
         CHECK([[order componentsJoinedByString:@","] isEqualToString:[categories componentsJoinedByString:@","]] &&
                   [accountsTitle isEqualToString:@"Online Accounts"],
               "the sidebar's order: %s; Accounts is %s", [order componentsJoinedByString:@","].UTF8String, accountsTitle.UTF8String);
+        {  // The sidebar is a source list: Down and Up choose the next and the previous page, as a click does; typing a page's name
+           // chooses it (type-select); VoiceOver reads an outline, a row a page, each named by its page's title.
+            NSOutlineView *list = settingsSidebar();
+            NSResponder *keyboardWas = setW.firstResponder;
+            showSettingsPage(@"station");
+            [setW makeFirstResponder:list];
+            auto press = [&](NSString *chars, unsigned short code) {
+                NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
+                                             timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:setW.windowNumber context:nil
+                                            characters:chars charactersIgnoringModifiers:chars isARepeat:NO keyCode:code];
+                [list keyDown:e];
+                [setW.contentView layoutSubtreeIfNeeded];
+                NSString *shown = settingsPageShown();
+                return std::string(shown.UTF8String ?: "none") + ([settingsPageChosen() isEqualToString:shown] ? "" : " (not chosen)");
+            };
+            NSString *down = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey], *up = [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey];
+            std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
+            for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
+            NSDictionary<NSString *, NSString *> *titles = @{
+                @"station" : @"Station", @"profiles" : @"Profiles", @"editor" : @"Editor", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
+                @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
+                @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
+            };
+            std::string unnamed;
+            NSMutableSet<NSNumber *> *starts = [NSMutableSet set];  // where each name starts, in the window: one x, whatever the symbol
+            for (NSString *key in categories) {
+                NSTextField *name = settingsNavRow(key).textField;
+                if (![name.stringValue isEqualToString:titles[key]]) unnamed += std::string(" ") + key.UTF8String;
+                [starts addObject:@(std::round(NSMinX([name convertRect:name.bounds toView:nil])))];
+            }
+            bool outline = [list.accessibilityRole isEqualToString:NSAccessibilityOutlineRole] && list.accessibilityRows.count == (NSUInteger)list.numberOfRows;
+            CHECK(once == "profiles" && twice == "editor" && back == "profiles" && typed == "map-display" && outline && unnamed.empty() &&
+                      starts.count == 1,
+                  "The sidebar from the keyboard: Down shows %s, Down %s, Up %s, typing Map D %s; VoiceOver: an outline of its %ld rows (%d), "
+                  "each page's named by its title (not:%s); the names start at one x (%lu)",
+                  once.c_str(), twice.c_str(), back.c_str(), typed.c_str(), (long)list.numberOfRows, outline, unnamed.empty() ? " none" : unnamed.c_str(),
+                  (unsigned long)starts.count);
+            bool editing = [keyboardWas isKindOfClass:NSTextView.class] && ((NSTextView *)keyboardWas).fieldEditor;
+            [setW makeFirstResponder:editing ? (NSResponder *)((NSTextView *)keyboardWas).delegate : keyboardWas];
+        }
         // POTA Parks shows on Data and on POTA: its card goes to the page open.
-        [(NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.data") performClick:nil];
+        showSettingsPage(@"data");
         bool parksOnData = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.data"), @"settings.pota") != nil;
-        [(NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.pota") performClick:nil];
+        showSettingsPage(@"pota");
         bool parksOnPota = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.pota"), @"settings.pota") != nil;
         CHECK(parksOnData && parksOnPota, "POTA Parks is on Data (%d) and on POTA (%d)", parksOnData, parksOnPota);
         // Preferences: Night Mode's switch; Editor: the Record Panel's.
-        [(NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.application") performClick:nil];
+        showSettingsPage(@"application");
         NSSwitch *night = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.night.switch");
         night.state = NSControlStateValueOn;
         [night sendAction:night.action to:night.target];
@@ -318,7 +352,7 @@ void search() {
         CHECK(tableItem.keyEquivalent.length == 0 && !setW.attachedSheet, "Remove takes Log Table's shortcut off");
         // Database: a local logbook added, named, filled from the open log and exported; spots recorded and kept
         // a week; a backup made, the logbook deleted, and the backup restored.
-        [(NSButton *)viewWithIdentifier(setW.contentView, @"settings.nav.database") performClick:nil];
+        showSettingsPage(@"database");
         NSView *dbPage = viewWithIdentifier(setW.contentView, @"settings.page.database");
         CHECK(dbPage && !dbPage.hidden && viewWithIdentifier(dbPage, @"settings.database.none") &&
                   viewWithIdentifier(dbPage, @"settings.db.card.db.spots") && viewWithIdentifier(dbPage, @"settings.db.card.db.backup"),
@@ -386,8 +420,7 @@ void search() {
 void welcome() {   // The welcome: Settings, with Your Station at the top.
     pump(0.2);
     NSWindow *sw = settingsWindow();
-    NSButton *stationNav = sw ? (NSButton *)viewWithIdentifier(sw.contentView, @"settings.nav.station") : nil;
-    [stationNav performClick:nil];
+    if (sw) showSettingsPage(@"station");
     NSString *welcome = sw ? labelContaining(sw.contentView, @"Welcome to ADIF Lint") : nil;
     NSView *welcomeView = sw ? viewWithIdentifier(sw.contentView, @"settings.welcome") : nil;
     NSView *stationPage = sw ? viewWithIdentifier(sw.contentView, @"settings.page.station") : nil;
@@ -970,7 +1003,7 @@ void results() {
     NSMutableArray *labels = [NSMutableArray array];
     collect(first, NSTextField.class, labels);
     NSString *title = labels.count > 0 ? ((NSTextField *)labels[0]).stringValue : @"", *place = labels.count > 1 ? ((NSTextField *)labels[1]).stringValue : @"";
-    bool listed = !list.hidden && sidebar.hidden && table.numberOfRows >= 1 && [title isEqualToString:@"Grey line"] &&
+    bool listed = !list.hidden && sidebar.hiddenOrHasHiddenAncestor && table.numberOfRows >= 1 && [title isEqualToString:@"Grey line"] &&
                   [place isEqualToString:@"Map Display › Sun"] && [first.accessibilityLabel isEqualToString:@"Grey line, Map Display › Sun"] &&
                   [table.accessibilityLabel isEqualToString:@"Search results"] && NSHeight(list.frame) > 100;
     // Down from the field: the list, its first row chosen.
@@ -984,7 +1017,7 @@ void results() {
     [setW.contentView layoutSubtreeIfNeeded];
     NSView *grey = viewWithIdentifier(setW.contentView, @"settings.mapdisplay.greyline");
     NSClipView *clip = grey.enclosingScrollView.contentView;
-    bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden && !sidebar.hidden && clip &&
+    bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden && !sidebar.hiddenOrHasHiddenAncestor && clip &&
                   NSContainsRect([clip convertRect:clip.bounds toView:nil], [grey convertRect:grey.bounds toView:nil]);
     // Up from the first row goes back to the field; nothing, the sidebar; no match, the sidebar and "No matching settings.".
     type(@"grey");
@@ -994,9 +1027,9 @@ void results() {
     [table keyDown:up];
     bool backUp = setW.firstResponder == editor || setW.firstResponder == search;
     type(@"");
-    bool emptyBack = list.hidden && !sidebar.hidden && feedback.hidden;
+    bool emptyBack = list.hidden && !sidebar.hiddenOrHasHiddenAncestor && feedback.hidden;
     type(@"zzqqxx");
-    bool none = list.hidden && !sidebar.hidden && !feedback.hidden && [feedback.stringValue isEqualToString:@"No matching settings."];
+    bool none = list.hidden && !sidebar.hiddenOrHasHiddenAncestor && !feedback.hidden && [feedback.stringValue isEqualToString:@"No matching settings."];
     type(@"");
     // Each page's search table and the page agree: every entry names a view the page has, and shows its title (or its placeholder)
     // there, as a label, a heading, a button's title or a field's placeholder.
@@ -1158,12 +1191,11 @@ void lazy() {
         id fresh = [[NSClassFromString(@"ADIFSettingsWindow") alloc] init];
         NSWindow *fw = ((NSWindow * (*)(id, SEL)) objc_msgSend)(fresh, NSSelectorFromString(@"window"));
         NSStackView *pages = (NSStackView *)viewWithIdentifier(fw.contentView, @"settings.pages");
-        NSMutableArray *navs = [NSMutableArray array];
-        collect(fw.contentView, NSButton.class, navs);
+        NSOutlineView *sidebar = (NSOutlineView *)viewWithIdentifier(fw.contentView, @"settings.sidebar");
         NSUInteger nav = 0;
-        for (NSButton *b in navs) nav += [b.identifier hasPrefix:@"settings.nav."];
+        for (NSInteger r = 0; r < sidebar.numberOfRows; ++r) nav += ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]];
         CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 13 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
-                  ((NSButton *)viewWithIdentifier(fw.contentView, @"settings.nav.station")).state == NSControlStateValueOn,
+                  [[sidebar itemAtRow:sidebar.selectedRow] isEqual:@"station"],
               "Settings made: its sidebar (%lu pages), heading, scroll view and search field, and no page (%lu made)", (unsigned long)nav,
               (unsigned long)pages.arrangedSubviews.count);
         [fw orderOut:nil];

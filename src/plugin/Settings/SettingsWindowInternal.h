@@ -10,10 +10,10 @@
 @class ADIFSettingsPage, ADIFStationPage, ADIFProfilesPage, ADIFEditorPage, ADIFPreferencesPage, ADIFAccountsPage, ADIFApplicationsPage,
     ADIFSyncPage, ADIFMapPage, ADIFMapDisplayPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
 
-// ADIF Lint Settings: a persistent category sidebar, searchable settings, and a page for each entry of the page table
+// ADIF Lint Settings: a sidebar of the pages, searchable settings, and a page for each entry of the page table
 // (settingspage::all, Settings/Pages/), with the window round them.
-@interface ADIFSettingsWindow : NSObject <NSSearchFieldDelegate>
-@property(nonatomic, readonly) NSView *view;          // the category sidebar and the selected settings page
+@interface ADIFSettingsWindow : NSObject <NSSearchFieldDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate>
+@property(nonatomic, readonly) NSView *view;          // the split view: the sidebar and the page shown
 @property(nonatomic, readonly) NSScrollView *scroll;  // the pages', under the heading
 // The search field: the window's title bar holds it, and it finds settings and navigates to them.
 @property(nonatomic, readonly) NSSearchField *searchField;

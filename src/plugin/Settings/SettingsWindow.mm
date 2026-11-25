@@ -44,66 +44,60 @@
 #import "Services/Applications.h"
 
 #include <array>
+#include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <string>
 
 using namespace settingsinternal;
 
-// A sidebar category: its symbol, its name (Station adds its callsign and grid under it) and a rounded
-// highlight when it is the chosen one. It is still a button, so Tab, Space and VoiceOver work as they do for any button.
-@interface ADIFSettingsNavButton : NSButton
-@property(nonatomic, strong) NSImage *glyph, *chosenGlyph;  // the symbol in the text colour, and in white on the highlight
-@property(nonatomic, copy) NSString *subtitle;              // a second line under the name; empty for none
-@end
-@implementation ADIFSettingsNavButton
-- (void)setState:(NSControlStateValue)state {
-    [super setState:state];
-    [self setNeedsDisplay:YES];
-}
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
-    [self setNeedsDisplay:YES];
-}
-- (void)drawRect:(NSRect)dirtyRect {
-    BOOL chosen = self.state == NSControlStateValueOn;
-    NSRect pillRect = NSInsetRect(self.bounds, 0, 1);
-    NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:pillRect xRadius:8 yRadius:8];
-    if (chosen) {
-        [NSColor.controlAccentColor setFill];
-        [pill fill];
-    }
-    if (self.window.firstResponder == self) {  // the keyboard's focus ring
-        [NSGraphicsContext saveGraphicsState];
-        NSSetFocusRingStyle(NSFocusRingOnly);
-        [pill fill];
-        [NSGraphicsContext restoreGraphicsState];
-    }
-    NSImage *glyph = chosen ? self.chosenGlyph : self.glyph;
-    NSRect glyphRect = NSMakeRect(NSMinX(pillRect) + 12, NSMidY(pillRect) - glyph.size.height / 2, glyph.size.width, glyph.size.height);
-    [glyph drawInRect:glyphRect];
-    NSDictionary *attributes = @{
-        NSFontAttributeName : [NSFont systemFontOfSize:13 weight:NSFontWeightRegular],
-        NSForegroundColorAttributeName : chosen ? NSColor.alternateSelectedControlTextColor : NSColor.labelColor
-    };
-    NSSize size = [self.title sizeWithAttributes:attributes];
-    CGFloat x = NSMaxX(glyphRect) + 10;
-    if (!self.subtitle.length) {
-        [self.title drawAtPoint:NSMakePoint(x, NSMidY(pillRect) - size.height / 2) withAttributes:attributes];
-        return;
-    }
-    NSDictionary *small = @{
-        NSFontAttributeName : [NSFont systemFontOfSize:11],
-        NSForegroundColorAttributeName : chosen ? [NSColor.alternateSelectedControlTextColor colorWithAlphaComponent:0.8] : NSColor.secondaryLabelColor
-    };
-    // The name's line is on top, the subtitle under it.
-    CGFloat lines = size.height + [self.subtitle sizeWithAttributes:small].height;
-    [self.title drawAtPoint:NSMakePoint(x, NSMidY(pillRect) + lines / 2 - size.height) withAttributes:attributes];
-    [self.subtitle drawAtPoint:NSMakePoint(x, NSMidY(pillRect) - lines / 2) withAttributes:small];
-}
+namespace {
 
-// Drawn in the unflipped coordinates the lines above assume, whatever the view it sits in.
-- (BOOL)isFlipped {
-    return NO;
+constexpr CGFloat kSidebarWidth = 210;        // the sidebar's one width: the pages keep the room they had beside the button sidebar
+constexpr CGFloat kSidebarSymbolSize = 15;    // a page's symbol in its row
+constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are centred in, so that the names start at one x
+
+}  // namespace
+
+// A page's row in the sidebar: its symbol, in a column of one width so that the names line up whatever the symbol's, and its name;
+// Station's has its callsign and grid on a second line. The source list draws the selection, the keyboard's focus and the row.
+@interface ADIFSettingsSidebarCell : NSTableCellView
+@property(nonatomic, strong) NSTextField *subtitleField;  // the second line; hidden when empty
+@end
+@implementation ADIFSettingsSidebarCell
+- (instancetype)initWithKey:(NSString *)key {
+    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
+    self.identifier = [@"settings.nav." stringByAppendingString:key];
+    NSImageView *icon = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.imageScaling = NSImageScaleNone;
+    NSTextField *name = [NSTextField labelWithString:@""];
+    name.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSTextField *subtitle = [NSTextField labelWithString:@""];
+    subtitle.font = theme::small();
+    subtitle.textColor = NSColor.secondaryLabelColor;
+    subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    subtitle.hidden = YES;
+    NSStackView *lines = [NSStackView stackViewWithViews:@[ name, subtitle ]];
+    lines.orientation = NSUserInterfaceLayoutOrientationVertical;
+    lines.alignment = NSLayoutAttributeLeading;
+    lines.spacing = 1;
+    lines.detachesHiddenViews = YES;
+    lines.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:icon];
+    [self addSubview:lines];
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:2],
+        [icon.widthAnchor constraintEqualToConstant:kSidebarSymbolColumn],
+        [icon.centerYAnchor constraintEqualToAnchor:name.centerYAnchor],
+        [lines.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:6],
+        [lines.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-2],
+        [lines.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    ]];
+    self.imageView = icon;
+    self.textField = name;
+    _subtitleField = subtitle;
+    return self;
 }
 @end
 
@@ -127,12 +121,13 @@ using namespace settingsinternal;
 @end
 
 @implementation ADIFSettingsWindow {
-    NSView *_view;  // the view property's: the pages use it too
+    NSView *_view;  // the view property's: the split view, which the pages use too
     NSMutableDictionary<NSString *, NSStackView *> *_categoryPages;
-    NSMutableDictionary<NSString *, NSButton *> *_categoryButtons;
     NSMutableDictionary<NSString *, NSString *> *_categoryDescriptions;
-    NSArray<NSString *> *_categoryKeys;
+    NSMutableDictionary<NSString *, NSString *> *_subtitles;  // a second line under a page's name in the sidebar (Station's)
+    NSArray<NSString *> *_categoryKeys;  // the sidebar's items for the pages: the page table's keys, these very strings
     NSArray<NSString *> *_categoryTitles;
+    NSArray<NSString *> *_categorySymbols;
     NSString *_selectedCategory;
     NSSearchField *_searchField;
     NSTextField *_searchFeedback, *_categoryTitle, *_categoryDescription;
@@ -146,7 +141,10 @@ using namespace settingsinternal;
     NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *_pendingOrder;
     NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, void (^)(id)> *> *_pending;
     NSWindow *_window;                                             // the window round it (window), once made
-    NSView *_sidebar;                                              // the categories, and the search's line under them
+    NSSplitViewController *_split;                                 // the window's content: the sidebar and the page
+    NSOutlineView *_sidebar;                                       // the pages, a source list
+    NSScrollView *_sidebarScroll;                                  // the sidebar's, hidden while the search's results show
+    BOOL _following;                                               // the sidebar's selection being set to follow the page chosen
     NSScrollView *_resultsScroll;                                  // the search's results, in the sidebar's place
     ADIFSettingsResultsTable *_results;
     std::vector<settingssearch::Result> _found;                    // what the list shows
@@ -156,8 +154,8 @@ using namespace settingsinternal;
     SIGNPOST_INTERVAL(signposts::settings(), "makeSettings");
     if (!(self = [super init])) return nil;
     _categoryPages = [NSMutableDictionary dictionary];
-    _categoryButtons = [NSMutableDictionary dictionary];
     _categoryDescriptions = [NSMutableDictionary dictionary];
+    _subtitles = [NSMutableDictionary dictionary];
     _pages = [NSMutableDictionary dictionary];
     _pending = [NSMutableDictionary dictionary];
     _pendingOrder = [NSMutableDictionary dictionary];
@@ -172,20 +170,9 @@ using namespace settingsinternal;
     }
     _categoryKeys = pageKeys;
     _categoryTitles = pageTitles;
+    _categorySymbols = symbols;
 
-    NSView *root = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
-    root.identifier = @"settings";
-    [root.widthAnchor constraintGreaterThanOrEqualToConstant:640].active = YES;
-    [root.heightAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
-    NSStackView *sidebar = [NSStackView stackViewWithViews:@[]];
-    sidebar.identifier = @"settings.sidebar";
-    sidebar.orientation = NSUserInterfaceLayoutOrientationVertical;
-    sidebar.detachesHiddenViews = YES;
-    sidebar.alignment = NSLayoutAttributeLeading;
-    sidebar.spacing = 4;
-    sidebar.edgeInsets = NSEdgeInsetsMake(16, 14, 14, 12);
-    sidebar.translatesAutoresizingMaskIntoConstraints = NO;
-    // The search field is in the window's title bar (ADIFLint.mm), at the top right, as in System Settings.
+    // The search field is in the window's title bar, at the top right, as in System Settings.
     _searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _searchField.translatesAutoresizingMaskIntoConstraints = NO;
     _searchField.placeholderString = T(@"Search Settings");
@@ -207,28 +194,44 @@ using namespace settingsinternal;
     for (NSUInteger i = 0; i < symbols.count; ++i) [icons addObject:settingsGlyph(symbols[i], NSColor.controlAccentColor, 30)];
     _categoryIcons = icons;
 
-    for (NSUInteger i = 0; i < _categoryKeys.count; ++i) {
-        NSString *key = _categoryKeys[i], *title = _categoryTitles[i];
-        ADIFSettingsNavButton *button = [[ADIFSettingsNavButton alloc] initWithFrame:NSZeroRect];
-        button.title = T(title);
-        button.target = self;
-        button.action = @selector(categorySelected:);
-        button.buttonType = NSButtonTypeToggle;
-        button.bordered = NO;
-        button.glyph = settingsGlyph(symbols[i], NSColor.labelColor, 17);
-        button.chosenGlyph = settingsGlyph(symbols[i], NSColor.alternateSelectedControlTextColor, 17);
-        button.translatesAutoresizingMaskIntoConstraints = NO;
-        button.identifier = [@"settings.nav." stringByAppendingString:key];
-        button.accessibilityLabel = T(title);
-        button.tag = (NSInteger)i;
-        [sidebar addArrangedSubview:button];
-        [button.widthAnchor constraintEqualToAnchor:sidebar.widthAnchor constant:-26].active = YES;
-        [button.heightAnchor constraintEqualToConstant:[key isEqualToString:@"station"] ? 46 : 34].active = YES;
-        _categoryButtons[key] = button;
+    // The sidebar: the pages as a source list, which gives the keyboard (the arrow keys, type-select), VoiceOver's list, the
+    // sidebar's look and its selection, as AppKit has them for every sidebar.
+    _sidebar = [[NSOutlineView alloc] initWithFrame:NSZeroRect];
+    _sidebar.identifier = @"settings.sidebar";
+    _sidebar.style = NSTableViewStyleSourceList;
+    _sidebar.headerView = nil;
+    _sidebar.allowsEmptySelection = NO;
+    _sidebar.allowsMultipleSelection = NO;
+    _sidebar.floatsGroupRows = NO;
+    NSTableColumn *pagesColumn = [[NSTableColumn alloc] initWithIdentifier:@"page"];
+    pagesColumn.resizingMask = NSTableColumnAutoresizingMask;
+    [_sidebar addTableColumn:pagesColumn];
+    _sidebar.outlineTableColumn = pagesColumn;
+    _sidebar.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
+    _sidebar.dataSource = self;
+    _sidebar.delegate = self;
+    _sidebarScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    _sidebarScroll.documentView = _sidebar;
+    _sidebarScroll.hasVerticalScroller = YES;
+    _sidebarScroll.autohidesScrollers = YES;
+    _sidebarScroll.drawsBackground = NO;
+    _sidebarScroll.borderType = NSNoBorder;
+    _sidebarScroll.translatesAutoresizingMaskIntoConstraints = NO;
+    _resultsScroll = [self resultsList];
+    NSStackView *sidebarPane = [NSStackView stackViewWithViews:@[ _sidebarScroll, _resultsScroll, _searchFeedback ]];
+    sidebarPane.orientation = NSUserInterfaceLayoutOrientationVertical;
+    sidebarPane.alignment = NSLayoutAttributeCenterX;
+    sidebarPane.detachesHiddenViews = YES;
+    sidebarPane.spacing = 6;
+    sidebarPane.edgeInsets = NSEdgeInsetsMake(6, 0, 12, 0);
+    for (NSScrollView *scroll in @[ _sidebarScroll, _resultsScroll ]) {
+        [scroll.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor].active = YES;
+        [scroll setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
     }
-
-    [sidebar addArrangedSubview:_searchFeedback];
-    [_searchFeedback.widthAnchor constraintEqualToAnchor:sidebar.widthAnchor constant:-26].active = YES;
+    [_searchFeedback.widthAnchor constraintEqualToAnchor:sidebarPane.widthAnchor constant:-28].active = YES;
+    _following = YES;  // the row AppKit selects as the list loads (it keeps one selected) is no page chosen
+    [_sidebar reloadData];
+    _following = NO;
 
     NSStackView *main = [NSStackView stackViewWithViews:@[]];
     main.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -295,40 +298,27 @@ using namespace settingsinternal;
     [main addArrangedSubview:_settingsScroll];
     [_settingsScroll.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-36].active = YES;
     [_settingsScroll.heightAnchor constraintGreaterThanOrEqualToConstant:200].active = YES;
+    [main.widthAnchor constraintGreaterThanOrEqualToConstant:360].active = YES;
+    [main.heightAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
 
-    NSView *divider = [NSView new];
-    divider.translatesAutoresizingMaskIntoConstraints = NO;
-    divider.wantsLayer = YES;
-    divider.layer.backgroundColor = NSColor.separatorColor.CGColor;
-    [divider.widthAnchor constraintEqualToConstant:1].active = YES;
-    [root addSubview:sidebar];
-    [root addSubview:divider];
-    [root addSubview:main];
-    _sidebar = sidebar;
-    _resultsScroll = [self resultsList];
-    [root addSubview:_resultsScroll];
-    [NSLayoutConstraint activateConstraints:@[
-        [_resultsScroll.leadingAnchor constraintEqualToAnchor:sidebar.leadingAnchor],
-        [_resultsScroll.trailingAnchor constraintEqualToAnchor:sidebar.trailingAnchor],
-        [_resultsScroll.topAnchor constraintEqualToAnchor:sidebar.topAnchor constant:8],
-        [_resultsScroll.bottomAnchor constraintEqualToAnchor:sidebar.bottomAnchor],
-    ]];
-    [NSLayoutConstraint activateConstraints:@[
-        [sidebar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-        [sidebar.topAnchor constraintEqualToAnchor:root.topAnchor],
-        [sidebar.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-        [sidebar.widthAnchor constraintEqualToConstant:210],
-        [divider.leadingAnchor constraintEqualToAnchor:sidebar.trailingAnchor],
-        [divider.topAnchor constraintEqualToAnchor:root.topAnchor],
-        [divider.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-        [main.leadingAnchor constraintEqualToAnchor:divider.trailingAnchor],
-        [main.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [main.topAnchor constraintEqualToAnchor:root.topAnchor],
-        [main.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-        [main.widthAnchor constraintGreaterThanOrEqualToConstant:360],
-    ]];
+    // The window's content: a split view, the sidebar and the page. HIG's Settings model is a toolbar of panes; Settings has 13
+    // pages, more than a toolbar holds, so it uses the sidebar System Settings uses (HIG, Sidebars). The sidebar keeps one width
+    // and can't be hidden: Settings has no other way to its pages.
+    NSViewController *sidebarController = [[NSViewController alloc] init];
+    sidebarController.view = sidebarPane;
+    NSSplitViewItem *sidebarItem = [NSSplitViewItem sidebarWithViewController:sidebarController];
+    sidebarItem.canCollapse = NO;
+    sidebarItem.minimumThickness = kSidebarWidth;
+    sidebarItem.maximumThickness = kSidebarWidth;
+    NSViewController *pageController = [[NSViewController alloc] init];
+    pageController.view = main;
+    NSSplitViewItem *pageItem = [NSSplitViewItem splitViewItemWithViewController:pageController];
+    _split = [[NSSplitViewController alloc] init];
+    [_split addSplitViewItem:sidebarItem];
+    [_split addSplitViewItem:pageItem];
+    _split.splitView.identifier = @"settings";
+    _view = _split.view;
 
-    _view = root;
     for (NSUInteger i = 0; i < _categoryKeys.count; ++i) _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
     // The main button of each reference-data group sits in its heading, beside the status pill (when its page is made).
     [self forPage:@"data" set:@"countryButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
@@ -404,9 +394,32 @@ using namespace settingsinternal;
     return key ? [self page:key] : nil;
 }
 
-// The page chosen made, before the window is shown.
+// The page chosen made, before the window is shown. Shown the first time, the keyboard goes to the page's first field, as it did
+// when the sidebar was buttons: AppKit gives it to a window's first key view, which would now be the sidebar's list (a list takes
+// the keyboard), before the page. A page with no field gives it to the list.
 - (void)showChosenPage {
     if (!_pages[_selectedCategory]) [self selectCategory:_selectedCategory];
+    if (_window && !_window.visible) _window.initialFirstResponder = [self firstKeyViewIn:_categoryPages[_selectedCategory]] ?: _sidebar;
+}
+
+// The view the keyboard reaches first in `page`, in the window's reading order (top to bottom, then leading to trailing); nil: none.
+- (NSView *)firstKeyViewIn:(NSView *)page {
+    if (!page) return nil;
+    [_view layoutSubtreeIfNeeded];
+    NSView *first = nil;
+    NSRect firstAt = NSZeroRect;
+    std::function<void(NSView *)> walk = [&](NSView *v) {
+        if (v.hidden) return;
+        if (v != page && v.canBecomeKeyView) {
+            NSRect at = [v convertRect:v.bounds toView:nil];
+            if (!first || NSMaxY(at) > NSMaxY(firstAt) + 0.5 || (std::fabs(NSMaxY(at) - NSMaxY(firstAt)) <= 0.5 && NSMinX(at) < NSMinX(firstAt)))
+                first = v, firstAt = at;
+            return;
+        }
+        for (NSView *sub in v.subviews) walk(sub);
+    };
+    walk(page);
+    return first;
 }
 
 - (ADIFStationPage *)station {
@@ -483,22 +496,73 @@ using namespace settingsinternal;
     [_settingsScroll reflectScrolledClipView:_settingsScroll.contentView];
 }
 
-// The page chosen: its name in the sidebar and in the heading, its view the one shown (once made).
+// The page chosen: its row selected in the sidebar, its name in the heading, its view the one shown (once made).
 - (void)chooseCategory:(NSString *)key {
     NSUInteger index = [_categoryKeys indexOfObject:key];
-    _selectedCategory = key;
-    for (NSString *candidate in _categoryKeys) {
-        _categoryPages[candidate].hidden = ![candidate isEqualToString:key];
-        _categoryButtons[candidate].state = [candidate isEqualToString:key] ? NSControlStateValueOn : NSControlStateValueOff;
+    _selectedCategory = _categoryKeys[index];
+    for (NSString *candidate in _categoryKeys) _categoryPages[candidate].hidden = ![candidate isEqualToString:key];
+    NSInteger row = [_sidebar rowForItem:_selectedCategory];
+    if (row >= 0 && _sidebar.selectedRow != row) {
+        _following = YES;
+        [_sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        _following = NO;
     }
     _categoryTitle.stringValue = T(_categoryTitles[index]);
     _categoryIcon.image = _categoryIcons[index];
     _categoryDescription.stringValue = _categoryDescriptions[key] ?: @"";
 }
 
-- (void)categorySelected:(NSButton *)sender {
-    NSString *prefix = @"settings.nav.";
-    if ([sender.identifier hasPrefix:prefix]) [self selectCategory:[sender.identifier substringFromIndex:prefix.length]];
+#pragma mark - The sidebar
+
+// Its items are the page table's keys themselves (the outline view knows an item by the object).
+- (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item {
+    return item ? 0 : (NSInteger)_categoryKeys.count;
+}
+
+- (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item {
+    return _categoryKeys[(NSUInteger)index];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:(id)item {
+    return NO;
+}
+
+- (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)column item:(id)item {
+    NSUInteger index = [_categoryKeys indexOfObject:item];
+    if (index == NSNotFound) return nil;
+    NSString *key = _categoryKeys[index];
+    ADIFSettingsSidebarCell *cell = [outlineView makeViewWithIdentifier:[@"settings.nav." stringByAppendingString:key] owner:self];
+    if (!cell) cell = [[ADIFSettingsSidebarCell alloc] initWithKey:key];
+    NSImage *symbol = [NSImage imageWithSystemSymbolName:_categorySymbols[index] accessibilityDescription:nil];
+    cell.imageView.image = [symbol imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:kSidebarSymbolSize
+                                                                                                                weight:NSFontWeightRegular]];
+    cell.imageView.contentTintColor = NSColor.labelColor;
+    cell.textField.stringValue = T(_categoryTitles[index]);
+    cell.subtitleField.stringValue = _subtitles[key] ?: @"";
+    cell.subtitleField.hidden = !_subtitles[key].length;
+    return cell;
+}
+
+// Station's row holds two lines (its callsign and grid under its name).
+- (CGFloat)outlineView:(NSOutlineView *)outlineView heightOfRowByItem:(id)item {
+    return _subtitles[item].length ? outlineView.rowHeight + 14 : outlineView.rowHeight;
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView isGroupItem:(id)item {
+    return NO;
+}
+
+// Type-select finds a page by its name, not its second line.
+- (NSString *)outlineView:(NSOutlineView *)outlineView typeSelectStringForTableColumn:(NSTableColumn *)column item:(id)item {
+    NSUInteger index = [_categoryKeys indexOfObject:item];
+    return index == NSNotFound ? nil : T(_categoryTitles[index]);
+}
+
+// A row chosen (a click, the arrow keys, type-select): its page shown, as the sidebar's buttons showed it.
+- (void)outlineViewSelectionDidChange:(NSNotification *)notification {
+    if (_following) return;
+    id item = [_sidebar itemAtRow:_sidebar.selectedRow];
+    if ([_categoryKeys indexOfObjectIdenticalTo:item] != NSNotFound && item != _selectedCategory) [self selectCategory:item];
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification {
@@ -523,7 +587,7 @@ using namespace settingsinternal;
     [_results reloadData];
     bool listed = query.length && !_found.empty();
     _resultsScroll.hidden = !listed;
-    _sidebar.hidden = listed;
+    _sidebarScroll.hidden = listed;
     _searchFeedback.stringValue = query.length && _found.empty() ? T(@"No matching settings.") : @"";
     _searchFeedback.hidden = !query.length || !_found.empty();
 }
@@ -531,7 +595,7 @@ using namespace settingsinternal;
 // The list put away, the sidebar back.
 - (void)closeResults {
     _resultsScroll.hidden = YES;
-    _sidebar.hidden = NO;
+    _sidebarScroll.hidden = NO;
 }
 
 // A result chosen: its page shown (made if need be), the control in view and the keyboard on it; the sidebar back, the page chosen
@@ -729,9 +793,15 @@ using namespace settingsinternal;
 
 // A second line under a page's name in the sidebar: Station's callsign and grid (its summarizeGroups).
 - (void)setSubtitle:(NSString *)subtitle ofPage:(NSString *)key {
-    ADIFSettingsNavButton *nav = (ADIFSettingsNavButton *)_categoryButtons[key];
-    nav.subtitle = subtitle;
-    [nav setNeedsDisplay:YES];
+    NSUInteger index = [_categoryKeys indexOfObject:key];
+    if (index == NSNotFound || [_subtitles[key] ?: @"" isEqualToString:subtitle ?: @""]) return;
+    _subtitles[key] = subtitle;
+    NSInteger row = [_sidebar rowForItem:_categoryKeys[index]];
+    if (row < 0) return;
+    _following = YES;  // the row made again keeps its selection
+    [_sidebar reloadItem:_categoryKeys[index]];
+    [_sidebar noteHeightOfRowsWithIndexesChanged:[NSIndexSet indexSetWithIndex:(NSUInteger)row]];
+    _following = NO;
 }
 
 // What is saved, read again into the pages made (R8; one made later is filled when it is), each account card once; the statuses
@@ -878,33 +948,10 @@ using namespace settingsinternal;
     w.title = T(@"ADIF Lint Settings");
     w.identifier = @"settings.window";
     w.releasedWhenClosed = NO;
-    w.contentMinSize = NSMakeSize(640, 420);
     w.tabbingMode = NSWindowTabbingModeDisallowed;
-    NSScrollView *host = [[NSScrollView alloc] initWithFrame:w.contentView.bounds];
-    host.hasVerticalScroller = NO;
-    host.hasHorizontalScroller = NO;
-    host.drawsBackground = NO;
-    host.borderType = NSNoBorder;
-    host.frame = NSMakeRect(0, 0, 720, 700);
-    host.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    ADIFSettingsDocument *page = [[ADIFSettingsDocument alloc] initWithFrame:NSZeroRect];
-    page.translatesAutoresizingMaskIntoConstraints = NO;
-    NSView *settings = _view;
-    settings.translatesAutoresizingMaskIntoConstraints = NO;
-    [page addSubview:settings];
-    host.documentView = page;
-    NSClipView *clip = host.contentView;
-    [NSLayoutConstraint activateConstraints:@[
-        [page.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
-        [page.topAnchor constraintEqualToAnchor:clip.topAnchor],
-        [page.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
-        [page.heightAnchor constraintEqualToAnchor:clip.heightAnchor],
-        [settings.leadingAnchor constraintEqualToAnchor:page.leadingAnchor],
-        [settings.trailingAnchor constraintEqualToAnchor:page.trailingAnchor],
-        [settings.topAnchor constraintEqualToAnchor:page.topAnchor],
-        [settings.bottomAnchor constraintEqualToAnchor:page.bottomAnchor],
-    ]];
-    w.contentView = host;
+    _split.view.frame = NSMakeRect(0, 0, 720, 700);
+    w.contentViewController = _split;
+    w.contentMinSize = NSMakeSize(640, 420);
     [w setContentSize:NSMakeSize(720, 700)];
     [w center];
     // The search field sits in the title bar, at the top right, as in System Settings. An accessory's view needs a frame

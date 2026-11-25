@@ -322,8 +322,16 @@ NSView *madeSettingsPage(NSString *key);
 void closeSettings();
 /// The page Settings shows ("station", "map-display"…), nil before it is made.
 NSString *settingsPageShown();
-/// A Settings page shown, as a click on its name in the sidebar does.
+/// A Settings page shown, as a click on its name in the sidebar does (its row selected).
 void showSettingsPage(NSString *key);
+/// Settings' sidebar (settings.sidebar: a source list of the pages), nil before Settings is made.
+NSOutlineView *settingsSidebar();
+/// The page chosen in the sidebar (its selected row's key), nil when none.
+NSString *settingsPageChosen();
+/// The pages' keys in the sidebar's order, its rows top to bottom (group headings left out).
+NSArray<NSString *> *settingsSidebarPages();
+/// A page's row in the sidebar (settings.nav.<key>, the row's cell), made if it isn't; nil when the sidebar has none.
+NSTableCellView *settingsNavRow(NSString *key);
 /// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map
 /// Display alone, chosen in the sidebar and named in the heading, the keyboard on its palette popup. What it shows, in `said`.
 bool settingsAtMapDisplay(std::string *said);

@@ -35,8 +35,31 @@ NSString *settingsPageShown() {
 }
 void showSettingsPage(NSString *key) {
     NSWindow *w = settingsWindow();
-    [(NSButton *)viewWithIdentifier(w.contentView, [@"settings.nav." stringByAppendingString:key]) performClick:nil];
+    NSOutlineView *sidebar = settingsSidebar();
+    for (NSInteger r = 0; r < sidebar.numberOfRows; ++r)
+        if ([[sidebar itemAtRow:r] isEqual:key]) [sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
     [w.contentView layoutSubtreeIfNeeded];
+}
+// The sidebar: its rows' items are the page table's keys (and, for a group's heading, the group's title).
+NSOutlineView *settingsSidebar() { return (NSOutlineView *)viewWithIdentifier(settingsWindow().contentView, @"settings.sidebar"); }
+NSString *settingsPageChosen() {
+    NSOutlineView *sidebar = settingsSidebar();
+    id item = sidebar.selectedRow >= 0 ? [sidebar itemAtRow:sidebar.selectedRow] : nil;
+    return [item isKindOfClass:NSString.class] ? item : nil;
+}
+NSArray<NSString *> *settingsSidebarPages() {
+    NSOutlineView *sidebar = settingsSidebar();
+    NSMutableArray *keys = [NSMutableArray array];
+    for (NSInteger r = 0; r < sidebar.numberOfRows; ++r)
+        if (![sidebar.delegate respondsToSelector:@selector(outlineView:isGroupItem:)] || ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]])
+            [keys addObject:[sidebar itemAtRow:r]];
+    return keys;
+}
+NSTableCellView *settingsNavRow(NSString *key) {
+    NSOutlineView *sidebar = settingsSidebar();
+    for (NSInteger r = 0; r < sidebar.numberOfRows; ++r)
+        if ([[sidebar itemAtRow:r] isEqual:key]) return [sidebar viewAtColumn:0 row:r makeIfNecessary:YES];
+    return nil;
 }
 // Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map Display
 // alone, chosen in the sidebar and named in the heading, the keyboard on its first control, the palette popup (its group is always
@@ -58,7 +81,7 @@ bool settingsAtMapDisplay(std::string *said) {
             (gAskedFront.title.UTF8String ?: "none") + " (in front now " + (NSApp.orderedWindows.firstObject.title.UTF8String ?: "none") +
             "); keyboard " + NSStringFromClass(fr.class).UTF8String;
     return w.visible && gAskedFront == w && shown.count == 1 && [shown.firstObject isEqualToString:@"settings.page.map-display"] &&
-           ((NSButton *)viewWithIdentifier(w.contentView, @"settings.nav.map-display")).state == NSControlStateValueOn &&
+           [settingsPageChosen() isEqualToString:@"map-display"] &&
            [heading isEqualToString:@"Map Display"] && focused;
 }
 // ADIFLint.ini, as the checks read it: its text, and a setting in it read as the plugin reads the file.
@@ -86,9 +109,7 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
                          : [ident hasPrefix:@"settings.spots"] ? @"spot-sources"
                          : [ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."] ? @"applications"
                                                                   : @"application";
-    NSButton *button = w ? (NSButton *)viewWithIdentifier(w.contentView, [@"settings.nav." stringByAppendingString:category]) : nil;
-    [button performClick:nil];
-    [w.contentView layoutSubtreeIfNeeded];
+    if (w) showSettingsPage(category);
 }
 // An account's card, by its identifier ("settings.account.qrz-xml", or "settings.account.qrz-logbook.W1AW" for a log's): in
 // Settings' lists, or in Add Account's sheet (".new" for the one being set up).

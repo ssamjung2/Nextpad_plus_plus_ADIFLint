@@ -283,7 +283,7 @@ void capture() {
         auto syncIni = [&]() {
             return @(::ini().c_str());
         };
-        [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.nav.sync") performClick:nil];
+        showSettingsPage(@"sync");
         pump(0.1);
         NSView *syncPage = viewWithIdentifier(aset.contentView, @"settings.page.sync");
         CHECK(syncPage && !syncPage.hidden && viewWithIdentifier(syncPage, @"settings.sync.none") &&
