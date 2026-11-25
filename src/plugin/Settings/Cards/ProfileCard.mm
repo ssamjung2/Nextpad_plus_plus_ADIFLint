@@ -5,6 +5,7 @@
 #import "Settings/Pages/ProfilesPage.h"
 
 #import "UI/Theme.h"
+#import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
 
 #import "Services/Lookup.h"
@@ -222,13 +223,10 @@ static std::string trimmedStd(NSString *s) {
     _makeDefault.toolTip = T(@"Make this the default profile: the one in use each time Nextpad++ starts");
     _duplicate = [NSButton buttonWithTitle:T(@"Duplicate") target:self action:@selector(duplicateTapped:)];
     _remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(removeTapped:)];
-    NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    footer.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    footer.alignment = NSLayoutAttributeCenterY;
-    footer.spacing = 8;
-    footer.detachesHiddenViews = YES;
-    for (NSButton *b in @[ _save, _revert, _use, _makeDefault, _duplicate ]) [footer addView:b inGravity:NSStackViewGravityLeading];
-    [footer addView:_remove inGravity:NSStackViewGravityTrailing];
+    // On as many lines as the card's width needs: the page fits Settings' one width.
+    ADIFWrapRow *footer = [ADIFWrapRow buttonRow];
+    for (NSButton *b in @[ _save, _revert, _use, _makeDefault, _duplicate ]) [footer addLeading:b];
+    [footer addTrailing:_remove];
     [parts addObject:footer];
 
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];

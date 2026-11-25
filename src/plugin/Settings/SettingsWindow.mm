@@ -53,6 +53,7 @@ using namespace settingsinternal;
 
 namespace {
 
+constexpr CGFloat kWindowWidth = 720;         // the window's one width: it opens at it, can't be narrower, and every page fits it
 constexpr CGFloat kSidebarWidth = 210;        // the sidebar's one width: the pages keep the room they had beside the button sidebar
 constexpr CGFloat kSidebarSymbolSize = 15;    // a page's symbol in its row
 constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are centred in, so that the names start at one x
@@ -523,6 +524,11 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _categoryDescription.stringValue = _categoryDescriptions[key] ?: @"";
 }
 
+// Zoom is dimmed; a double click on the title bar, which zooms by the system's setting, does nothing either.
+- (BOOL)windowShouldZoom:(NSWindow *)window toFrame:(NSRect)newFrame {
+    return NO;
+}
+
 #pragma mark - The sidebar
 
 // Its items are the page table's groups and keys themselves (the outline view knows an item by the object): a heading for each
@@ -990,8 +996,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSWindow *w = _window;
     if (w) return w;
     SIGNPOST_INTERVAL(signposts::settings(), "makeWindow");
-    w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 720, 700)
-                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+    w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, kWindowWidth, 700)
+                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
                                       backing:NSBackingStoreBuffered
                                         defer:NO];
     _window = w;
@@ -999,10 +1005,18 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     w.identifier = @"settings.window";
     w.releasedWhenClosed = NO;
     w.tabbingMode = NSWindowTabbingModeDisallowed;
-    _split.view.frame = NSMakeRect(0, 0, 720, 700);
+    _split.view.frame = NSMakeRect(0, 0, kWindowWidth, 700);
     w.contentViewController = _split;
-    w.contentMinSize = NSMakeSize(640, 420);
-    [w setContentSize:NSMakeSize(720, 700)];
+    // One width: the window opens at it and can't be made narrower, and every page is laid out to fit it, so none widens the window
+    // when it is first shown. It stays resizable: a long page (Online Accounts, Map Display) scrolls, and a taller window shows more of
+    // it. No minimise, and zoom dimmed, as HIG has a settings window ("Dim a settings window's minimize and maximize buttons",
+    // Settings); zoom is no full screen either.
+    w.contentMinSize = NSMakeSize(kWindowWidth, 420);
+    [_split.view.widthAnchor constraintGreaterThanOrEqualToConstant:kWindowWidth].active = YES;  // a content view controller's view sizes the window
+    [w setContentSize:NSMakeSize(kWindowWidth, 700)];
+    w.collectionBehavior = NSWindowCollectionBehaviorFullScreenNone;
+    [w standardWindowButton:NSWindowZoomButton].enabled = NO;
+    w.delegate = self;  // windowShouldZoom:toFrame:, for a double click on the title bar
     [w center];
     // The search field sits in the title bar, at the top right, as in System Settings. An accessory's view needs a frame
     // of its own, or it is never shown: the field goes in a box that has one.

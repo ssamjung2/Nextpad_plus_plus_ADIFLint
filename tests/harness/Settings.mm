@@ -254,6 +254,31 @@ void search() {
             bool editing = [keyboardWas isKindOfClass:NSTextView.class] && ((NSTextView *)keyboardWas).fieldEditor;
             [setW makeFirstResponder:editing ? (NSResponder *)((NSTextView *)keyboardWas).delegate : keyboardWas];
         }
+        {  // One width: Settings can't be narrower than 720 points, and every page fits it there, none widening the window or wider than
+           // the page's place; no minimise, zoom dimmed (and no full screen), the window resizable.
+            NSRect was = setW.frame;
+            std::string wider;
+            for (NSString *key in categories) {
+                showSettingsPage(key);
+                [setW setContentSize:NSMakeSize(300, NSHeight(setW.contentView.frame))];  // as narrow as it goes
+                [setW.contentView layoutSubtreeIfNeeded];
+                NSView *page = viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:key]);
+                NSClipView *clip = page.enclosingScrollView.contentView;
+                if (std::fabs(NSWidth(setW.contentView.frame) - 720) > 0.5 || NSWidth(page.frame) > NSWidth(clip.bounds) + 0.5)
+                    wider += std::string(" ") + key.UTF8String + " (" + std::to_string((int)NSWidth(setW.contentView.frame)) + ", the page " +
+                             std::to_string((int)NSWidth(page.frame)) + " in " + std::to_string((int)NSWidth(clip.bounds)) + ")";
+            }
+            bool frame = !(setW.styleMask & NSWindowStyleMaskMiniaturizable) && (setW.styleMask & NSWindowStyleMaskResizable) &&
+                         ![setW standardWindowButton:NSWindowZoomButton].enabled && ![setW standardWindowButton:NSWindowMiniaturizeButton].enabled &&
+                         (setW.collectionBehavior & NSWindowCollectionBehaviorFullScreenNone) &&
+                         ![setW.delegate windowShouldZoom:setW toFrame:setW.screen.visibleFrame];
+            [setW setFrame:was display:NO];
+            [setW.contentView layoutSubtreeIfNeeded];
+            CHECK(wider.empty() && setW.contentMinSize.width == 720 && frame,
+                  "One width: every page fits Settings at its least width, %.0f points, none widening it (not:%s); no minimise, zoom dimmed, "
+                  "resizable (%d)",
+                  setW.contentMinSize.width, wider.empty() ? " none" : wider.c_str(), frame);
+        }
         // POTA Parks shows on Data and on POTA: its card goes to the page open.
         showSettingsPage(@"data");
         bool parksOnData = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.data"), @"settings.pota") != nil;
@@ -1227,6 +1252,8 @@ void lazy() {
     NSWindow *w = settingsWindow();
     CHECK(madePages() == "station" && [settingsPageShown() isEqualToString:@"station"], "Settings opened: Station alone made, and shown (%s)",
           madePages().c_str());
+    CHECK(std::fabs(NSWidth(w.contentView.frame) - 720) < 0.5 && w.contentMinSize.width == 720,
+          "Settings opens 720 points wide, its least width (%.0f, least %.0f)", NSWidth(w.contentView.frame), w.contentMinSize.width);
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
     NSArray<NSString *> *keys = @[ @"station", @"profiles", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",

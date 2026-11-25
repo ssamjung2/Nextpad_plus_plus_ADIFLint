@@ -4,6 +4,7 @@
 #import "Settings/SettingsWindowInternal.h"
 
 #import "UI/Theme.h"
+#import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
 
 #import "Services/LocalDB.h"
@@ -126,8 +127,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     show.identifier = @"settings.db.backup.show";
     NSButton *check = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.check") target:self action:@selector(dbCheck:)];
     check.identifier = @"settings.db.backup.check";
-    NSStackView *buttons = [NSStackView stackViewWithViews:@[ backup, restore, show, check ]];
-    buttons.spacing = 8;
+    // On as many lines as the card's width needs: the page fits Settings' one width.
+    ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ backup, restore, show, check ]];
     _dbBackupCard = [[ADIFSourceCard alloc] initWithKey:@"db.backup" title:label(@"settings.database.data", @"settings.db.chevron.db.backup")
         subtitle:@"" symbol:@"externaldrive"
         toggle:_dbAutoBackup pills:@[]
@@ -197,10 +198,9 @@ static NSString *byteText(long long bytes) {
             btn.identifier = [prefix stringByAppendingString:suffix];
             return btn;
         };
-        NSStackView *row = [NSStackView stackViewWithViews:@[ button(@"Rename", @selector(dbRename:), @".rename"),
-                                                              button(@"Export as ADIF...", @selector(dbExport:), @".export"),
-                                                              button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]];
-        row.spacing = 8;
+        ADIFWrapRow *row = [ADIFWrapRow rowWithViews:@[ button(@"Rename", @selector(dbRename:), @".rename"),
+                                                        button(@"Export as ADIF...", @selector(dbExport:), @".export"),
+                                                        button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]];
         NSStackView *danger = [NSStackView stackViewWithViews:@[]];
         [danger addView:button(@"Delete...", @selector(dbDelete:), @".delete") inGravity:NSStackViewGravityTrailing];
         std::string when = b.lastQso.size() == 8 ? b.lastQso.substr(0, 4) + "-" + b.lastQso.substr(4, 2) + "-" + b.lastQso.substr(6, 2) : "";

@@ -55,10 +55,11 @@ using namespace settingsinternal;
     titleLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     titleLabel.identifier = @"source.title";
-    NSTextField *subtitleLabel = [NSTextField labelWithString:subtitle ?: @""];
+    // The line under the name wraps rather than widen the card: the page fits Settings' one width.
+    NSTextField *subtitleLabel = [NSTextField wrappingLabelWithString:subtitle ?: @""];
     subtitleLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     subtitleLabel.textColor = theme::faint();
-    subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [subtitleLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     subtitleLabel.hidden = subtitle.length == 0;
     NSStackView *titles = [NSStackView stackViewWithViews:@[ titleLabel, subtitleLabel ]];
     titles.orientation = NSUserInterfaceLayoutOrientationVertical;
