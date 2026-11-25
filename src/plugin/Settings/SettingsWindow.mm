@@ -3,6 +3,10 @@
 // The Settings window: ADIFSettingsWindow (the sidebar, search and its results, the page heading and the page table's pages, each
 // made the first time it is needed), the window round it, made and kept up to date, and opening it.
 //
+// Identifiers: settings.window; settings (the split view); settings.sidebar (the pages' list), settings.nav.<key> (a page's row),
+//              settings.group (a heading's row); settings.search, .search.list, .search.results, .search.feedback;
+//              settings.heading.tile, settings.heading.title, settings.headingrule; settings.pages, settings.page.<key>.
+// Settings:    settingsPage (the page shown last).
 // Threading: the main thread. The accounts' and TQSL's statuses come from the status snapshot (StatusSnapshot.h), made off it.
 // See:       docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
 #import "Settings/SettingsWindowInternal.h"
@@ -59,6 +63,54 @@ constexpr CGFloat kSidebarSymbolSize = 15;    // a page's symbol in its row
 constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are centred in, so that the names start at one x
 
 }  // namespace
+
+// The page heading's tile: the page's symbol in white on a rounded square of the accent colour, which it takes again when the
+// appearance or the accent changes.
+@interface ADIFSettingsTile : NSView
+@property(nonatomic, copy) NSString *symbol;  // the SF Symbol shown
+@end
+@implementation ADIFSettingsTile {
+    NSImageView *_glyph;
+}
+- (instancetype)init {
+    if (!(self = [super initWithFrame:NSMakeRect(0, 0, theme::kHeadingTile, theme::kHeadingTile)])) return nil;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.wantsLayer = YES;
+    self.layer.cornerRadius = 8;
+    _glyph = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    _glyph.translatesAutoresizingMaskIntoConstraints = NO;
+    _glyph.imageScaling = NSImageScaleNone;
+    _glyph.contentTintColor = NSColor.whiteColor;
+    [self addSubview:_glyph];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.widthAnchor constraintEqualToConstant:theme::kHeadingTile],
+        [self.heightAnchor constraintEqualToConstant:theme::kHeadingTile],
+        [_glyph.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [_glyph.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    ]];
+    __weak ADIFSettingsTile *weakSelf = self;
+    ui::observe(NSSystemColorsDidChangeNotification, nil, self, ^(NSNotification *) { weakSelf.needsDisplay = YES; });
+    return self;
+}
+- (void)setSymbol:(NSString *)symbol {
+    _symbol = [symbol copy];
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+    _glyph.image = [image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:20 weight:NSFontWeightMedium]];
+}
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+- (void)updateLayer {
+    self.layer.backgroundColor = theme::accent().CGColor;  // resolved in the view's appearance
+}
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    self.needsDisplay = YES;
+}
+- (BOOL)isAccessibilityElement {
+    return NO;  // the page's name, beside it, says what it is
+}
+@end
 
 // A page's row in the sidebar: its symbol, in a column of one width so that the names line up whatever the symbol's, and its name;
 // Station's has its callsign and grid on a second line. The source list draws the selection, the keyboard's focus and the row.
@@ -134,8 +186,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSString *_selectedCategory;
     NSSearchField *_searchField;
     NSTextField *_searchFeedback, *_categoryTitle, *_categoryDescription;
-    NSImageView *_categoryIcon;
-    NSArray<NSImage *> *_categoryIcons;
+    ADIFSettingsTile *_categoryTile;
     NSScrollView *_settingsScroll;
     NSView *_settingsDocument;
     NSMutableDictionary<NSString *, ADIFSettingsPage *> *_pages;  // the page table's pages made so far, by key
@@ -197,12 +248,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _searchFeedback.translatesAutoresizingMaskIntoConstraints = NO;
     _searchFeedback.identifier = @"settings.search.feedback";
 
-    // Each category's symbol (the table above), as in System Settings' sidebar; its page heading shows it large in the accent
-    // colour.
-    NSMutableArray<NSImage *> *icons = [NSMutableArray array];
-    for (NSUInteger i = 0; i < symbols.count; ++i) [icons addObject:settingsGlyph(symbols[i], NSColor.controlAccentColor, 30)];
-    _categoryIcons = icons;
-
     // The sidebar: the pages as a source list, which gives the keyboard (the arrow keys, type-select), VoiceOver's list, the
     // sidebar's look and its selection, as AppKit has them for every sidebar.
     _sidebar = [[NSOutlineView alloc] initWithFrame:NSZeroRect];
@@ -251,25 +296,25 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     main.spacing = 14;
     main.edgeInsets = NSEdgeInsetsMake(18, 18, 16, 18);
     main.translatesAutoresizingMaskIntoConstraints = NO;
-    // The page's heading: its large icon, then its name and a line about it.
-    _categoryIcon = [NSImageView imageViewWithImage:_categoryIcons.firstObject];
-    [_categoryIcon.widthAnchor constraintEqualToConstant:32].active = YES;
-    [_categoryIcon.heightAnchor constraintEqualToConstant:32].active = YES;
+    // The page's heading: its symbol on a tile of the accent colour, then its name, in HIG's Title 1, and a line about it.
+    _categoryTile = [[ADIFSettingsTile alloc] init];
+    _categoryTile.identifier = @"settings.heading.tile";
     _categoryTitle = [NSTextField labelWithString:@""];
-    _categoryTitle.font = [NSFont systemFontOfSize:24 weight:NSFontWeightBold];
+    _categoryTitle.identifier = @"settings.heading.title";
+    _categoryTitle.font = theme::title1();
     _categoryDescription = wrapping(@"", NSFont.systemFontSize, theme::faint());
     NSStackView *titles = [NSStackView stackViewWithViews:@[ _categoryTitle, _categoryDescription ]];
     titles.orientation = NSUserInterfaceLayoutOrientationVertical;
     titles.alignment = NSLayoutAttributeLeading;
     titles.spacing = 3;
     titles.detachesHiddenViews = YES;
-    NSStackView *heading = [NSStackView stackViewWithViews:@[ _categoryIcon, titles ]];
+    NSStackView *heading = [NSStackView stackViewWithViews:@[ _categoryTile, titles ]];
     heading.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     heading.alignment = NSLayoutAttributeTop;
     heading.spacing = 14;
     [main addArrangedSubview:heading];
     _categoryDescription.hidden = NO;
-    [_categoryDescription.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-(36 + 58)].active = YES;
+    [_categoryDescription.widthAnchor constraintEqualToAnchor:main.widthAnchor constant:-(36 + theme::kHeadingTile + 26)].active = YES;
     // A quiet line between the page's heading and its settings: the system separator, as between a page's sections, so it
     // bounds the content without drawing the eye (it follows the appearance, Night Mode's too).
     NSBox *headingRule = settingsRule();
@@ -522,7 +567,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
         _following = NO;
     }
     _categoryTitle.stringValue = T(_categoryTitles[index]);
-    _categoryIcon.image = _categoryIcons[index];
+    _categoryTile.symbol = _categorySymbols[index];
     _categoryDescription.stringValue = _categoryDescriptions[key] ?: @"";
     [self titleWindow];
 }
@@ -603,7 +648,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSImage *symbol = [NSImage imageWithSystemSymbolName:_categorySymbols[index] accessibilityDescription:nil];
     cell.imageView.image = [symbol imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:kSidebarSymbolSize
                                                                                                                 weight:NSFontWeightRegular]];
-    cell.imageView.contentTintColor = NSColor.labelColor;
+    cell.imageView.contentTintColor = nil;  // the sidebar's own: the accent colour (HIG, Sidebars), white on the selection
     cell.textField.stringValue = T(_categoryTitles[index]);
     cell.subtitleField.stringValue = _subtitles[key] ?: @"";
     cell.subtitleField.hidden = !_subtitles[key].length;

@@ -283,6 +283,31 @@ void search() {
                   "resizable (%d)",
                   setW.contentMinSize.width, wider.empty() ? " none" : wider.c_str(), frame);
         }
+        {  // Each page's heading: its symbol on a 36-point tile of the accent colour, its name in Title 1 (22 points, bold); the sidebar's
+           // symbols template images the source list draws in the accent colour (no tint of their own).
+            std::string off;
+            for (NSString *key in categories) {
+                showSettingsPage(key);
+                [setW.contentView layoutSubtreeIfNeeded];
+                [setW displayIfNeeded];  // the tile's colour is set as it is drawn
+                NSView *tile = viewWithIdentifier(setW.contentView, @"settings.heading.tile");
+                NSTextField *title = (NSTextField *)viewWithIdentifier(setW.contentView, @"settings.heading.title");
+                __block bool accent = false;
+                [tile.effectiveAppearance performAsCurrentDrawingAppearance:^{
+                    accent = tile.layer.backgroundColor && CGColorEqualToColor(tile.layer.backgroundColor, NSColor.controlAccentColor.CGColor);
+                }];
+                NSFontDescriptor *d = title.font.fontDescriptor;
+                bool bold = [[d objectForKey:NSFontTraitsAttribute][NSFontWeightTrait] doubleValue] >= NSFontWeightBold - 0.01;
+                NSTableCellView *row = settingsNavRow(key);
+                bool tinted = row.imageView.contentTintColor == nil && [row.imageView.image isTemplate];
+                if (!tile || NSWidth(tile.frame) != 36 || NSHeight(tile.frame) != 36 || !accent || title.font.pointSize != 22 || !bold ||
+                    ![title.stringValue isEqualToString:row.textField.stringValue] || !tinted)
+                    off += std::string(" ") + key.UTF8String + " (tile " + NSStringFromSize(tile.frame.size).UTF8String + (accent ? "" : ", not accent") +
+                           ", title " + std::to_string((int)title.font.pointSize) + (bold ? "" : " not bold") + (tinted ? "" : ", its sidebar symbol tinted") + ")";
+            }
+            CHECK(off.empty(), "Each page's heading: a 36-point tile of the accent colour, its name in Title 1, 22 points bold; the sidebar's "
+                  "symbols in the sidebar's accent colour (not:%s)", off.empty() ? " none" : off.c_str());
+        }
         // POTA Parks shows on Data and on POTA: its card goes to the page open.
         showSettingsPage(@"data");
         bool parksOnData = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.data"), @"settings.pota") != nil;

@@ -69,11 +69,7 @@ bool settingsAtMapDisplay(std::string *said) {
     NSMutableArray<NSString *> *shown = [NSMutableArray array];
     for (NSView *page in ((NSStackView *)viewWithIdentifier(w.contentView, @"settings.pages")).arrangedSubviews)
         if (!page.hidden) [shown addObject:page.identifier ?: @"?"];
-    NSMutableArray *labels = [NSMutableArray array];
-    collect(w.contentView, NSTextField.class, labels);
-    NSString *heading = @"";
-    for (NSTextField *f in labels)
-        if (f.font.pointSize == 24 && !f.hiddenOrHasHiddenAncestor) heading = f.stringValue;
+    NSString *heading = ((NSTextField *)viewWithIdentifier(w.contentView, @"settings.heading.title")).stringValue ?: @"";
     NSView *palette = viewWithIdentifier(w.contentView, @"settings.mapdisplay.palette");
     NSResponder *fr = w.firstResponder;
     bool focused = palette && [palette isKindOfClass:NSPopUpButton.class] && fr == palette;

@@ -12,13 +12,17 @@ namespace theme {
 // Spacing.
 inline constexpr CGFloat kMargin = 14;  // a window's edge to its content; between groups
 inline constexpr CGFloat kSpacing = 8;  // between the controls of a row
+// Sizes.
+inline constexpr CGFloat kHeadingTile = 36;  // a page heading's tile: its symbol in white on the accent colour (Settings' pages)
 
 // Type: the system font at the system's sizes.
 NSFont *small(NSFontWeight weight = NSFontWeightRegular);  // secondary text, frame headers, status bars, tables' notes
 NSFont *body(NSFontWeight weight = NSFontWeightRegular);
 NSFont *digits(CGFloat size, NSFontWeight weight = NSFontWeightRegular);  // monospaced digits: clocks, frequencies, counts
+NSFont *title1(NSFontWeight weight = NSFontWeightBold);  // a page's heading: HIG's Title 1 (22 points on macOS), bold unless asked
 
 // Semantic colours (the system's, so they follow light, dark and Increase Contrast).
+NSColor *accent();  // the accent colour chosen in System Settings, as controls and sidebars show it
 NSColor *styleAccent(int style);  // an operating style's own, by adif::styles order: Social purple, Chasing orange, Contest red, Portable green
 NSColor *fine();                  // done: worked, confirmed, saved
 NSColor *warning();

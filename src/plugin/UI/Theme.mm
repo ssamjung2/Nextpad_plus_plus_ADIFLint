@@ -16,6 +16,13 @@ NSFont *body(NSFontWeight weight) { return [NSFont systemFontOfSize:NSFont.syste
 
 NSFont *digits(CGFloat size, NSFontWeight weight) { return [NSFont monospacedDigitSystemFontOfSize:size weight:weight]; }
 
+// Title 1's size as the system gives it (preferredFontForTextStyle:, macOS 11; 22 points: HIG, Typography), in the weight asked.
+NSFont *title1(NSFontWeight weight) {
+    return [NSFont systemFontOfSize:[NSFont preferredFontForTextStyle:NSFontTextStyleTitle1 options:@{}].pointSize weight:weight];
+}
+
+NSColor *accent() { return NSColor.controlAccentColor; }
+
 NSColor *styleAccent(int style) {
     switch (style) {
         case 0: return NSColor.systemPurpleColor;

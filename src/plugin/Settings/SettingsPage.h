@@ -54,7 +54,7 @@ struct Entry {
     NSString *group;   // English, N(): the heading in the sidebar it sits under (the pages of a group are together in the table)
     NSString *title;   // English, N(): the sidebar's and the heading's
     NSString *about;   // English, N(): the line under the heading; search matches it
-    NSString *symbol;  // its SF Symbol: 17 pt in the sidebar, 30 pt in the heading
+    NSString *symbol;  // its SF Symbol: 15 pt in the sidebar, 20 pt on the heading's tile
     Class page;        // its ADIF…Page, made with initWithSettings:
 };
 const std::vector<Entry> &all();  // in the sidebar's order (PageTable.mm)
