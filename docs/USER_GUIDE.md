@@ -9,7 +9,7 @@ Every command is on the **Plugins → ADIF Lint** menu, grouped under **Logging 
 Map, Spots & Hunting), **Validate & Repair**, **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze**,
 **QSL & Integrations** and **Help & About** (Settings, then About). The switches the old Preferences & Appearance
 submenu held are in Settings: **Record Panel** and **Check ADI files while typing** under Editor, **Offline Mode** and
-**Night Mode** under Preferences.
+**Night Mode** under General.
 **Reformat Log**, under Edit & Transform, opens the two layout commands in a submenu. New QSO, Log
 Table, Check Log and Spots also have toolbar buttons; New QSO is not in the menu (Start Logging and
 its toolbar button open it). **Import…**,
@@ -207,7 +207,7 @@ See [“Elmer” Operating Aids](#elmer-operating-aids).
 
 ADIF Lint checks `.adi` and `.adif` files as you type, against the
 [ADIF 3.1.8 specification](https://www.adif.org/318/ADIF_318.htm) (2026-10-12), or the
-version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX files
+version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It checks ADX files
 (`.adx`) too; see [ADX files](#adx-files).
 
 ![Check Log: errors, warnings and notes, each with its record, line, field and repair, ticked to repair together](images/check-log.png)
@@ -295,7 +295,7 @@ code, its section, the formats it applies to and an example that breaks it;
 
 ### ADIF versions
 
-Settings → Editor → **Check against**, and the same menu in Check Log, chooses the ADIF
+Settings → Linting → **Check against**, and the same menu in Check Log, chooses the ADIF
 version: **ADIF 3.1.8 (the newest)**, which moves on to newer versions as ADIF Lint learns
 them, **The version each log declares**, which checks every log against its own ADIF_VER
 (the newest when it has none ADIF Lint knows, with a note), or any older one back to 3.0.2
@@ -914,7 +914,7 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
 **Station profiles** are named sets of your station's own fields: callsign, operator,
 grid, state, county, rig, antenna, power; its Station Facts; the TQSL Station Location and
 certificate its LoTW uploads use; and the QRZ.com Logbook and LoTW accounts its QSOs use. They
-are a page of Settings, **Profiles**: open it from the sidebar, the QSO panel's **Station** popup
+are in Settings, **Station & Profiles** (under Your Station): open it from the sidebar, the QSO panel's **Station** popup
 (**Edit Profiles…**) or Start Activation's **Profiles…**. Each profile is a card: click its heading to open it, change its
 fields, and press **Save** (**Revert** puts back what is saved). The grid must be a Maidenhead
 locator and the power a number of watts; callsigns are upper-cased and the grid written as ADIF
@@ -922,7 +922,7 @@ writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and 
 **Duplicate** copies one, **Activate** makes it the one in use now (the QSO panel and Sync's
 Station fields step write its fields), **Default** makes it the one in use each time Nextpad++
 starts, and **Remove** deletes it. A card's pills say which is **Active**, which is the **Default**,
-and which sign for LoTW. **Settings → Station** chooses the profile in use too: **Profile in use**
+and which sign for LoTW. **Your Station**, on the same page, chooses the profile in use too: **Profile in use**
 has a segment for the log's own fields and one for each profile (a menu when there are more than
 five). Profiles are kept in `ADIFLint-profiles.adi` in the plugin config folder; the default as
 `profileDefault` in ADIFLint.ini.
@@ -2580,7 +2580,7 @@ unticked while you edit the log.
   TQSL signs with that callsign's certificate for the location's DXCC entity in place of
   the location's own callsign (TQSL 2.1 and later; TQSL ends with exit code 4 when it has no
   valid certificate for that call and entity). The certificate's passphrase saved with
-  the profile's **TQSL Certificate** (Settings → Profiles), else the TQSL password saved by ADIF Lint 1.10 or earlier, is
+  the profile's **TQSL Certificate** (Settings → Station & Profiles), else the TQSL password saved by ADIF Lint 1.10 or earlier, is
   passed with `-p`; if it is wrong, TQSL asks for it in a window of its own (TQSL source,
   `apps/tqsl.cpp`, read 2026-11-02), so test it there first. Only exit code 0 marks records: for 8 or 9 TQSL doesn't say which QSOs it
   skipped, so nothing is marked and its report is shown. TQSL is stopped if it hasn't
@@ -2762,15 +2762,16 @@ section that needs you; otherwise it opens at the page you saw last, after a res
 title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**. A sidebar,
 as in macOS System Settings, lists thirteen pages under five headings, each page with its icon:
 
-- **You:** **Station** (with your callsign and grid under it) and **Profiles**.
-- **Logging:** **Editor**.
-- **Connections:** **Online Accounts**, **Spot Sources**, **Applications** (the programs Sync
+- **You:** **Station & Profiles** (with your callsign and grid under it; it was two pages,
+  **Station** and **Profiles**).
+- **Logging:** **Editor** and **Linting** (what the checks follow, which was in Editor).
+- **Connections:** **Accounts** (it was **Online Accounts**), **Spot Sources**, **Applications** (the programs Sync
   Activity listens to) and **Sync** (where their QSOs go, and when: see [Sync](#sync)).
 - **Data & Display:** **QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was
   **Data**), **POTA**, **Map**, **Database** (local logbooks, recorded spots and backups) and
   **Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
-- **App:** **Preferences** (Night Mode, Offline Mode, Slow Network Connection, Language and
-  Keyboard Shortcuts; it was **Application**).
+- **App:** **General** (Night Mode, Offline Mode, Slow Network Connection, Language and
+  Keyboard Shortcuts; it was **Preferences**).
 
 Click a page, or move through them with the arrow keys or by typing a page's name, to see its
 settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
@@ -2783,9 +2784,10 @@ Settings opens, while the Keychain is asked in the background). The search field
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
 Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into
 the list, and Escape goes back. It finds account credentials and provider options too, and
-accounts, profiles and spot sources by name. Clear the field to bring the sidebar back. Online-service
+accounts, profiles and spot sources by name, and a page by the name it had (**Profiles**,
+**Preferences**, **Online Accounts**). Clear the field to bring the sidebar back. Online-service
 credentials are in **Accounts**. **Map** lists each region you have downloaded as a card, with its
-**Remove** button. The first time ADIF Lint runs, it opens with a welcome in **Station**.
+**Remove** button. The first time ADIF Lint runs, it opens with a welcome in **Station & Profiles**.
 
 **Spots** and **Your Station** can each be a panel of their own while you operate: the button at
 the right of the section's heading (or **Panels → Show Spot Configuration**, **Show Your Station**)
@@ -2801,7 +2803,7 @@ DX cluster node or ClubsOTA.
   STATION_CALLSIGN and MY_GRIDSQUARE from them in a new log, distances are measured from the
   grid, and the activation and Cabrillo exports offer the callsign. Also the logs folder
   Worked Before searches.
-- **Profiles:** your station profiles, a card each (see
+- **Station Profiles** (on the same page, under Your Station): your station profiles, a card each (see
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
   has one) and the logbook accounts its QSOs use.
@@ -2824,14 +2826,16 @@ DX cluster node or ClubsOTA.
   something it needs is missing (DxQSO needs both its vendor and station tokens; LoTW's Upload
   needs TQSL), and faint when the account is off. Hover over one to see
   where ADIF Lint does it and what is missing.
-- **Editor:** a switch each for checking while typing, syntax colouring, autocomplete, counting
-  lengths in characters instead of bytes, and **Check the log when a file opens** (off by
-  default: an ADI file's Check Log opens the first time the file is opened), and **Record Panel**,
-  the record at the caret as a table beside the editor (see [Checking and repairing a log](#checking-and-repairing-a-log)). **ADX Files**, on
-  by default, checks `.adx` (XML) files against the ADX schemas; off, they are left unchecked.
-  **ADIF Version** holds **Check against**, the ADIF version the checks follow (see
-  [ADIF versions](#adif-versions)), and newer versions: with **Look for new ADIF versions each week
-  (adif.org.uk)** on (it is at first), ADIF Lint reads adif.org.uk's latest release number once a
+- **Editor:** a switch each for checking while typing, syntax colouring, autocomplete and counting
+  lengths in characters instead of bytes, and **Record Panel**, the record at the caret as a table
+  beside the editor (see [Checking and repairing a log](#checking-and-repairing-a-log)).
+- **Linting:** what the checks follow. **ADIF Version** holds **Check against**, the ADIF version
+  the checks follow (see [ADIF versions](#adif-versions)), and newer versions (below). **ADX
+  Files**, on by default, checks `.adx` (XML) files against the ADX schemas; off, they are left
+  unchecked. **Check Log** holds **Check the log when a file opens** (off by default: an ADI file's
+  Check Log opens the first time the file is opened). **Rules** links to **The rules ADIF Lint
+  checks**, the list on the project's page (in your browser; not with Offline Mode on). With
+  **Look for new ADIF versions each week (adif.org.uk)** on (it is at first; a switch), ADIF Lint reads adif.org.uk's latest release number once a
   week (and when you press **Check Now**), never offline or on a slow connection. When a newer
   version is out, it downloads that release's files (its JSON export and its test QSOs), and,
   when the release is final ("Released"), adds its new fields, enumerations, values and bands to
@@ -3020,7 +3024,7 @@ DX cluster node or ClubsOTA.
   set up and tested now; its uploads, downloads or lookups come in a later version. ClubsOTA's
   site names no operator, and eQSL.info's policies (28 August 2026) say the company behind it is
   not yet established: each card's **i** says so. A TQSL certificate's passphrase is
-  asked for when a profile chooses the certificate (**Profiles**). Each card's
+  asked for when a profile chooses the certificate (**Station & Profiles**). Each card's
   **i** says what its credentials are and where to find them. **Save** stores them,
   **Test Sign-In** tries them where the service allows it (for QRZ.com it also shows the XML
   subscription end date; for World Radio League, your membership, daily import allowance and
@@ -3051,7 +3055,7 @@ parameters of their HTTPS address, as those services document it.
 
 ### Offline mode
 
-**Offline Mode** (**Settings → Preferences → Offline Mode → Work offline**) stops every network request ADIF Lint makes, for off-grid operating or to be sure
+**Offline Mode** (**Settings → General → Offline Mode → Work offline**) stops every network request ADIF Lint makes, for off-grid operating or to be sure
 nothing is sent:
 
 - callbook lookups (the QSO panel, Enrich) and sign-in tests;
@@ -3071,7 +3075,7 @@ only listens to the programs on your Mac. The setting is kept until you turn it 
 
 ### Night mode
 
-**Night Mode** (**Settings → Preferences → Night Mode**) keeps your night vision: every window of
+**Night Mode** (**Settings → General → Night Mode**) keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
 the Spots window, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
 any window opened while it is on; the Map takes its **Night (red)** palette. Map Display's
@@ -3147,7 +3151,7 @@ The log tools work on one file and never change it.
 ## Limits
 
 - Nextpad++ ignores plugin default shortcuts, so ADIF Lint declares none. Set your own in
-  Settings → Preferences → Keyboard Shortcuts (kept by command name in `ADIFLint.ini`), or in
+  Settings → General → Keyboard Shortcuts (kept by command name in `ADIFLint.ini`), or in
   Nextpad++'s Edit → Shortcut Mapper…, which stores them in `shortcuts.xml` under
   `<PluginCommands>`, keyed by `moduleName="ADIF Lint"` and the command's position, so an
   update that changes the menu moves those: check them after updating.

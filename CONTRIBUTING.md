@@ -218,8 +218,9 @@ Also run, before a pull request that touches the plugin or the core:
   for a page not made yet goes through `forPage:set:by:`. Settings reads the Keychain and TQSL only
   through its status snapshot (`Settings/StatusSnapshot.h`, made off the main thread), and asks
   whether a secret is saved by its attributes, never by reading it. A page sits under the
-  sidebar's heading its page-table entry names (`group`, `Settings/PageTable.mm`). Settings has
-  one width, 720 points: every page's rows fit it in every language (the harness's "One width"
+  sidebar's heading its page-table entry names (`group`, `Settings/PageTable.mm`); a page renamed
+  or merged keeps its old key there as an alias (`settingspage::aliases`, with its old title for
+  search), and nothing compares page keys by hand. Settings has one width, 720 points: every page's rows fit it in every language (the harness's "One width"
   check walks every page), a row of buttons wrapping (`ADIFWrapRow`) rather than widening the
   window.
 - **Host limits:** Nextpad++ ignores plugin default shortcuts, `NPPM_SETSTATUSBAR` does
