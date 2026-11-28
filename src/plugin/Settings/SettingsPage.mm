@@ -326,7 +326,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 }
 
 // Every switch in Settings: the mini size, in proportion to the cards' headings, so that a row's switch (Editor,
-// Preferences, Database) and a card's (accounts, applications, spot sources) are the same size. Its action is called
+// General, Database) and a card's (accounts, applications, spot sources) are the same size. Its action is called
 // when it changes.
 - (NSSwitch *)toggleWithAction:(SEL)action {
     NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];

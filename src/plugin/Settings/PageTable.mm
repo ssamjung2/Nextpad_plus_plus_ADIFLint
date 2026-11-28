@@ -6,11 +6,11 @@
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/DatabasePage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/GeneralPage.h"
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
-#import "Settings/Pages/PreferencesPage.h"
 #import "Settings/Pages/QsoDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
@@ -61,8 +61,8 @@ const std::vector<Entry> &all() {
          N(@"How the Map looks: its colours, markers, worked areas, lines to contacts, spots, parks, the sun and the legend. Each choice shows on "
            @"the Map at once."),
          @"paintpalette", ADIFMapDisplayPage.class},
-        {@"application", N(@"App"), N(@"Preferences"), N(@"Night Mode, Offline Mode, a slow connection, language and keyboard shortcuts."),
-         @"slider.horizontal.3", ADIFPreferencesPage.class},
+        {@"general", N(@"App"), N(@"General"), N(@"Night Mode, Offline Mode, a slow connection, language and keyboard shortcuts."),
+         @"slider.horizontal.3", ADIFGeneralPage.class},
     };
     static const std::vector<Entry> entries(std::begin(table), std::end(table));
     return entries;

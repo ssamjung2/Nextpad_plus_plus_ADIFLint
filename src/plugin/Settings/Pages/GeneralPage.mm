@@ -1,6 +1,8 @@
-// Settings' Preferences page: language, Offline Mode, a slow connection, Night Mode, and Keyboard Shortcuts (the list, and the
-// sheet that adds or changes one).
-#import "Settings/Pages/PreferencesPage.h"
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' General page (GeneralPage.h): language, Offline Mode, a slow connection, Night Mode, and Keyboard Shortcuts (the list, and
+// the sheet that adds or changes one).
+#import "Settings/Pages/GeneralPage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
 
@@ -139,12 +141,12 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 }
 @end
 
-@implementation ADIFPreferencesPage {
+@implementation ADIFGeneralPage {
     NSSwitch *_offline;
     NSPopUpButton *_language;
     NSSwitch *_night;  // Night Mode's
     id _nightObserver, _shortcutsObserver;
-    NSTableView *_shortcutsTable;                    // Preferences → Keyboard Shortcuts
+    NSTableView *_shortcutsTable;                    // General → Keyboard Shortcuts
     id _shortcutRows;                                // its rows (ADIFShortcutRows)
     NSTextField *_shortcutsStatus;
     NSWindow *_shortcutSheet;                        // Add or Change a shortcut
@@ -245,9 +247,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _night.identifier = @"settings.night.switch";
     _night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
     if (!_nightObserver) {
-        __weak ADIFPreferencesPage *weakSelf = self;
+        __weak ADIFGeneralPage *weakSelf = self;
         _nightObserver = settings::observe({&settings::nightMode.spec}, self, ^(NSNotification *) {
-            ADIFPreferencesPage *me = weakSelf;
+            ADIFGeneralPage *me = weakSelf;
             if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
         });
     }
@@ -308,7 +310,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _shortcutsStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _shortcutsStatus.identifier = @"settings.keyboard.status";
     if (!_shortcutsObserver) {
-        __weak ADIFPreferencesPage *weakSelf = self;
+        __weak ADIFGeneralPage *weakSelf = self;
         // A shortcut kept, or removed (its setting), and the kept ones put on the menus again: the list again.
         _shortcutsObserver = settings::observe({&settings::shortcut.spec()}, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
         ui::observe(ADIFShortcutsRestoredNotification, nil, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
@@ -394,9 +396,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     ]];
     _shortcutProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _shortcutProblem.identifier = @"settings.keyboard.problem";
-    __weak ADIFPreferencesPage *weakSelf = self;
+    __weak ADIFGeneralPage *weakSelf = self;
     recorder.onKeys = ^(NSString *key, NSEventModifierFlags modifiers) {
-        ADIFPreferencesPage *me = weakSelf;
+        ADIFGeneralPage *me = weakSelf;
         if (!me) return;
         me->_shortcutPendingKey = key;
         me->_shortcutPendingModifiers = modifiers;
@@ -405,7 +407,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
         me->_shortcutSet.enabled = YES;
     };
     recorder.onRefused = ^{
-        ADIFPreferencesPage *me = weakSelf;
+        ADIFGeneralPage *me = weakSelf;
         if (me) me->_shortcutProblem.stringValue = T(@"A shortcut needs Command, Control or Option (a function key will do alone).");
     };
     recorder.onCancel = ^{ [weakSelf closeShortcutSheet:nil]; };

@@ -369,6 +369,22 @@
     "ko": "Markers and calls"
    }
   },
+  "Night Mode sets the Night (red) palette while it is on (Preferences).": {
+   "translations": {
+    "de": "Der Nachtmodus stellt die Palette Nacht (rot) ein, solange er an ist (Einstellungen).",
+    "es": "El modo nocturno pone la paleta Noche (rojo) mientras está activado (Preferencias).",
+    "fr": "Le mode nuit impose la palette Nuit (rouge) tant qu'il est activé (Préférences).",
+    "ja": "ナイトモードがオンの間は、夜間 (赤) のパレットになります (環境設定)。",
+    "ko": "야간 모드가 켜져 있는 동안에는 야간(빨강) 팔레트가 쓰입니다(환경 설정)."
+   },
+   "after": {
+    "de": "Night Mode sets the Night (red) palette while it is on (General).",
+    "es": "Night Mode sets the Night (red) palette while it is on (General).",
+    "fr": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ja": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ko": "Night Mode sets the Night (red) palette while it is on (General)."
+   }
+  },
   "Not set.": {
    "translations": {
     "de": "Nicht festgelegt.",

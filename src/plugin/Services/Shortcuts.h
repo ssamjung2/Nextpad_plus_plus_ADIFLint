@@ -1,4 +1,4 @@
-// Keyboard shortcuts for ADIF Lint's commands (Settings → Preferences → Keyboard Shortcuts). A shortcut is its menu
+// Keyboard shortcuts for ADIF Lint's commands (Settings → General → Keyboard Shortcuts). A shortcut is its menu
 // item's key equivalent: whatever is in force is read from the menu item, so one set in Nextpad++'s Shortcut Mapper shows
 // too. One set here is kept in ADIFLint.ini ("shortcut.<command>": the modifier flags and the key; "-" removed) and put
 // on its menu item again when Nextpad++ starts, unless the item has one of its own by then. A shortcut another menu item

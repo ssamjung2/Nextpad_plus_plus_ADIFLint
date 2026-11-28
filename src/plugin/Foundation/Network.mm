@@ -24,7 +24,7 @@ void ADIFSetSlowNetwork(BOOL on) {
 }
 
 NSString *ADIFSlowNetworkReason(void) {
-    return T(@"Slow Network Connection is on, so this waits for a faster connection (Settings, Preferences).");
+    return T(@"Slow Network Connection is on, so this waits for a faster connection (Settings, General).");
 }
 
 BOOL ADIFOpenURL(NSString *url) {

@@ -1,4 +1,4 @@
-// Night Mode (Settings → Preferences): the Map in its Night (red) palette and every window of the
+// Night Mode (Settings → General): the Map in its Night (red) palette and every window of the
 // application red on black, to keep night vision: ADIF Lint's windows and popovers, and Nextpad++'s
 // own editor windows and panels (a plugin runs in Nextpad++'s process), each one opened while it is
 // on too. Each window's content is drawn dark and through a red colour matrix (NSView

@@ -107,7 +107,7 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
                          : [ident hasPrefix:@"settings.mapdetail"] ? @"map"
                          : [ident hasPrefix:@"settings.spots"] ? @"spot-sources"
                          : [ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."] ? @"applications"
-                                                                  : @"application";
+                                                                  : @"general";
     if (w) showSettingsPage(category);
 }
 // An account's card, by its identifier ("settings.account.qrz-xml", or "settings.account.qrz-logbook.W1AW" for a log's): in

@@ -50,7 +50,7 @@ namespace settingspage {
 
 // A page: the sidebar, its heading, the pages' identifiers and labels, and the order search looks in follow from these.
 struct Entry {
-    NSString *key;     // settings.nav.<key>, settings.page.<key> ("application" is Preferences')
+    NSString *key;     // settings.nav.<key>, settings.page.<key>
     NSString *group;   // English, N(): the heading in the sidebar it sits under (the pages of a group are together in the table)
     NSString *title;   // English, N(): the sidebar's and the heading's
     NSString *about;   // English, N(): the line under the heading; search matches it

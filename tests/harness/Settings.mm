@@ -87,7 +87,7 @@ void search() {
         [search sendAction:search.action to:search.target];
     }
     NSArray<NSString *> *categories = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data",
-                                         @"pota", @"map", @"database", @"map-display", @"application" ];
+                                         @"pota", @"map", @"database", @"map-display", @"general" ];
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
@@ -227,7 +227,7 @@ void search() {
               off.empty() ? " none" : off.c_str(), weeklySwitch, opened.UTF8String);
     }
     {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Online Accounts, Spot Sources, Applications and Sync; QSO
-       // Data, POTA, Map, Database and Map Display; Preferences. Accounts named Online Accounts.
+       // Data, POTA, Map, Database and Map Display; General. Accounts named Online Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
         CHECK([[order componentsJoinedByString:@","] isEqualToString:[categories componentsJoinedByString:@","]] &&
@@ -248,7 +248,7 @@ void search() {
                 if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
             }
             NSString *want = @"You: station Logging: editor linting Connections: accounts spot-sources applications sync Data & Display: data pota "
-                             @"map database map-display App: application";
+                             @"map database map-display App: general";
             CHECK([[rows componentsJoinedByString:@" "] isEqualToString:want] && unlike.empty(),
                   "the sidebar's headings and their pages: %s; each heading a group row, open, never chosen (not:%s)",
                   [rows componentsJoinedByString:@" "].UTF8String, unlike.empty() ? " none" : unlike.c_str());
@@ -272,7 +272,7 @@ void search() {
             std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
-                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
+                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General", @"accounts" : @"Online Accounts",
                 @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
                 @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
             };
@@ -349,8 +349,8 @@ void search() {
         showSettingsPage(@"pota");
         bool parksOnPota = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.pota"), @"settings.pota") != nil;
         CHECK(parksOnData && parksOnPota, "POTA Parks is on Data (%d) and on POTA (%d)", parksOnData, parksOnPota);
-        // Preferences: Night Mode's switch; Editor: the Record Panel's.
-        showSettingsPage(@"application");
+        // General: Night Mode's switch; Editor: the Record Panel's.
+        showSettingsPage(@"general");
         NSSwitch *night = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.night.switch");
         night.state = NSControlStateValueOn;
         [night sendAction:night.action to:night.target];
@@ -380,7 +380,7 @@ void search() {
         night.state = NSControlStateValueOff;
         [night sendAction:night.action to:night.target];
         pump(0.1);
-        CHECK(nightOn && H.checks[(uintptr_t)byName["Night Mode"]->_cmdID] == 0, "Night Mode, switched on and off in Preferences");
+        CHECK(nightOn && H.checks[(uintptr_t)byName["Night Mode"]->_cmdID] == 0, "Night Mode, switched on and off in General");
         CHECK(hostRed && hostWindow.contentView.contentFilters.count == 0 && [hostWindow.appearance.name isEqualToString:NSAppearanceNameAqua],
               "Night Mode: a host window opened while it is on turns red, and gets its own look back after");
         CHECK(detailsRed && details.contentViewController.view.contentFilters.count == 0 && !details.appearance,
@@ -398,7 +398,7 @@ void search() {
         slow.state = NSControlStateValueOff;
         [slow sendAction:slow.action to:slow.target];
         CHECK(slow && slowKept && ![@(::ini().c_str()) containsString:@"slowNetwork=1"],
-              "Slow Network Connection: a switch in Preferences, kept while on");
+              "Slow Network Connection: a switch in General, kept while on");
         [setW.contentView layoutSubtreeIfNeeded];
         snapshot(setW, "settings-preferences");
         NSSwitch *recordPanel = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.recordpanel.switch");
@@ -1040,7 +1040,7 @@ void changes() {
     bool offBack = posts.once("offline") && !ticked(offItem) && offSwitch.state == NSControlStateValueOff;
     CHECK(offOnce && offSame && offBack, "a setting changed: Offline Mode from the menu posts ADIFSettingChanged once, naming offline; the menu's "
           "tick and Settings' switch follow (%d); the switch sent as it is posts nothing (%d); and back (%d)", offOnce, offSame, offBack);
-    // Night Mode from the menu: one post, once every window is tinted; Preferences' switch and the menu's tick follow.
+    // Night Mode from the menu: one post, once every window is tinted; General's switch and the menu's tick follow.
     posts.start();
     runItem("Night Mode");
     NSSwitch *nightSwitch = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.night.switch");
@@ -1049,7 +1049,7 @@ void changes() {
     posts.start();
     runItem("Night Mode");
     bool nightBack = posts.once("nightMode") && !ticked(nightItem) && nightSwitch.state == NSControlStateValueOff;
-    CHECK(nightOnce && nightBack, "a setting changed: Night Mode posts once, after the windows are tinted, and the menu's tick and Preferences' "
+    CHECK(nightOnce && nightBack, "a setting changed: Night Mode posts once, after the windows are tinted, and the menu's tick and General's "
           "switch follow (%d, back %d)", nightOnce, nightBack);
     // Map Display's Reset: one post, made by its Reset, naming what it put back.
     NSView *page = mapDisplayPage();
@@ -1327,7 +1327,7 @@ void lazy() {
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
     NSArray<NSString *> *keys = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
-                                   @"map", @"database", @"map-display", @"application" ];
+                                   @"map", @"database", @"map-display", @"general" ];
     for (NSString *key in keys) {
         bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
         showSettingsPage(key);
@@ -1340,7 +1340,7 @@ void lazy() {
         showSettingsPage(key);
         if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,general",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
     {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among
@@ -1381,12 +1381,12 @@ void lazy() {
     }
 
     // What is set for a page not made yet, set when it is made (R7): Data's statuses and its buttons in their headings, set at the
-    // open; Offline Mode switched with Preferences not made, shown when it is.
+    // open; Offline Mode switched with General not made, shown when it is.
     forgetAtStation();
     runItem("Settings...");
     w = settingsWindow();
     runItem("Offline Mode");
-    bool dataUnmade = madePages().find("data") == std::string::npos, prefsUnmade = madePages().find("application") == std::string::npos;
+    bool dataUnmade = madePages().find("data") == std::string::npos, prefsUnmade = madePages().find("general") == std::string::npos;
     showSettingsPage(@"data");
     NSView *country = viewWithIdentifier(w.contentView, @"settings.country");
     NSString *countryStatus = @"";
@@ -1396,13 +1396,13 @@ void lazy() {
         if (!f.editable && f.stringValue.length > 20 && f.hidden == NO && ![f.stringValue hasPrefix:@"Works out"]) countryStatus = f.stringValue;
     NSView *update = viewWithIdentifier(country, @"settings.country.update");
     bool inHeading = update && [update.superview isKindOfClass:NSStackView.class] && update.superview == ((NSStackView *)country).arrangedSubviews.firstObject;
-    showSettingsPage(@"application");
+    showSettingsPage(@"general");
     NSSwitch *offline = (NSSwitch *)viewWithIdentifier(w.contentView, @"settings.offline.switch") ?: toggleBeside(w.contentView, @"Offline Mode");
     bool offlineShown = offline.state == NSControlStateValueOn;
     runItem("Offline Mode");
     CHECK(dataUnmade && prefsUnmade && countryStatus.length && inHeading && offlineShown,
           "A page made after its statuses were set shows them: Data's country status '%s' and Update in its heading (%d); Offline Mode, "
-          "switched before Preferences was made, on there (%d)",
+          "switched before General was made, on there (%d)",
           countryStatus.UTF8String, inHeading, offlineShown);
 
     // Search makes no page: a query listed with Station alone made; the result chosen makes its page.

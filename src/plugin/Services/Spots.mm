@@ -843,7 +843,7 @@ void restart() {
         else clusterConnect(L);  // Portable: no connection kept open
     }
     if (c.psk && ADIFSlowNetwork()) {
-        f.pskStatus = tr("PSKReporter: off on a slow connection (Slow Network Connection, in Preferences).");
+        f.pskStatus = tr("PSKReporter: off on a slow connection (Slow Network Connection, in General).");
     } else if (c.psk) {
         pskFetch();
         if (!lowPower()) mqttStart();
@@ -880,7 +880,7 @@ void moveOldNode() {
 
 }  // namespace
 
-// Portable (to save power and data) or a slow connection (Settings → Preferences): no connection kept open, Spothole and
+// Portable (to save power and data) or a slow connection (Settings → General): no connection kept open, Spothole and
 // ClubsOTA asked every five minutes, PSKReporter's reports left out.
 bool lowPower() { return settings::mapOperatingStyle.get() == "portable" || ADIFSlowNetwork(); }
 

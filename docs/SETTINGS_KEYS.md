@@ -315,11 +315,11 @@ The columns:
 | `countryRelease` | internal | text |  |  | Country data |  |  |  |  |  |
 | `outlinesLocation` | setting | text |  |  | Park outlines | pota |  |  |  |  |
 | `parkOutlinesOn` | setting | flag | on unless 0 |  | Park outlines | pota |  |  |  |  |
-| `uiLanguage` | setting | text |  |  | Preferences | application |  |  |  |  |
-| `nightMode` | setting | flag | off |  | Preferences | application | Menu, Operating Aids |  |  |  |
-| `offline` | setting | flag | off |  | Preferences | application | Menu, Operating Aids |  |  |  |
-| `slowNetwork` | setting | flag | off |  | Preferences | application |  |  |  |  |
-| `shortcut.…` (a menu command's id) | setting | text |  |  | Keyboard shortcuts | application |  |  |  |  |
+| `uiLanguage` | setting | text |  |  | Preferences | general |  |  |  |  |
+| `nightMode` | setting | flag | off |  | Preferences | general | Menu, Operating Aids |  |  |  |
+| `offline` | setting | flag | off |  | Preferences | general | Menu, Operating Aids |  |  |  |
+| `slowNetwork` | setting | flag | off |  | Preferences | general |  |  |  |  |
+| `shortcut.…` (a menu command's id) | setting | text |  |  | Keyboard shortcuts | general |  |  |  |  |
 | `firstRunDone` | internal | flag | off |  | Preferences |  |  |  |  | stored |
 | `windowContainment` | internal | text |  | panels' content in their hosts, now always | Operating Console |  |  |  |  | stored |
 | `settingsPage` | view state | text | station |  | Settings |  | Settings |  |  |  |

@@ -66,7 +66,7 @@ void panelsMenu() {
     // New QSO isn't listed (Start Logging and the toolbar open it): hidden, kept for the toolbar and shortcuts.
     NSMenuItem *newQsoItem = [pluginMenu itemWithTitle:@"New QSO..."];
     CHECK(newQsoItem && newQsoItem.hidden, "New QSO is not in the menu (hidden: %d)", newQsoItem ? (int)newQsoItem.hidden : -1);
-    // Settings sits right above About; Preferences & Appearance is gone, its switches in Settings (Editor, Preferences).
+    // Settings sits right above About; Preferences & Appearance is gone, its switches in Settings (Editor, General).
     NSInteger settingsAt = [pluginMenu indexOfItemWithTitle:@"Settings..."], aboutAt = [pluginMenu indexOfItemWithTitle:@"About ADIF Lint..."];
     std::function<bool(NSMenu *, NSString *)> inMenu = [&](NSMenu *menu, NSString *title) {
         for (NSMenuItem *mi in menu.itemArray)

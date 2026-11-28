@@ -72,7 +72,7 @@ enum class FlagDefault { off, on, onUnless0 };
 /// The Settings pages that edit keys (settingspage::all()'s keys, Settings/PageTable.mm).
 namespace page {
 inline constexpr const char *none = "";
-inline constexpr const char *station = "station", *editor = "editor", *linting = "linting", *preferences = "application",
+inline constexpr const char *station = "station", *editor = "editor", *linting = "linting", *general = "general",
                              *accounts = "accounts", *applications = "applications", *sync = "sync", *database = "database",
                              *map = "map", *mapDisplay = "map-display", *qsoData = "data", *pota = "pota", *spotSources = "spot-sources";
 }  // namespace page
@@ -933,16 +933,16 @@ inline constexpr Text countryRelease{"countryRelease", kText, "", "", kInternal,
 inline constexpr Text outlinesLocation{"outlinesLocation", kText, "", "", kSetting, Owner::parkOutlines, page::pota, panel::none};
 inline constexpr Flag parkOutlinesOn{"parkOutlinesOn", kOnUnless0, kSetting, Owner::parkOutlines, page::pota, panel::none};
 
-// MARK: - Preferences
+// MARK: - General (the Settings page)
 
 /// The language: a code ("de"), or empty Nextpad++'s.
-inline constexpr Text uiLanguage{"uiLanguage", kText, "", "", kSetting, Owner::preferences, page::preferences, panel::none};
+inline constexpr Text uiLanguage{"uiLanguage", kText, "", "", kSetting, Owner::preferences, page::general, panel::none};
 /// Night Mode; Offline Mode (written "1" or ""); a slow connection (the same).
-inline constexpr Flag nightMode{"nightMode", kOff, kSetting, Owner::preferences, page::preferences, panel::menuAndAids};
-inline constexpr Flag offline{"offline", kOff, kSetting, Owner::preferences, page::preferences, panel::menuAndAids};
-inline constexpr Flag slowNetwork{"slowNetwork", kOff, kSetting, Owner::preferences, page::preferences, panel::none};
+inline constexpr Flag nightMode{"nightMode", kOff, kSetting, Owner::preferences, page::general, panel::menuAndAids};
+inline constexpr Flag offline{"offline", kOff, kSetting, Owner::preferences, page::general, panel::menuAndAids};
+inline constexpr Flag slowNetwork{"slowNetwork", kOff, kSetting, Owner::preferences, page::general, panel::none};
 /// A menu command's own keyboard shortcut: "shortcut." and the command's id.
-inline constexpr Family<Text> shortcut{Text{"shortcut.", kText, "", "", kSetting, Owner::shortcuts, page::preferences, panel::none}, "",
+inline constexpr Family<Text> shortcut{Text{"shortcut.", kText, "", "", kSetting, Owner::shortcuts, page::general, panel::none}, "",
                                        "a menu command's id"};
 /// Written at the welcome (the first run); no code reads it (the file's being there says it isn't the first run).
 inline constexpr Flag firstRunDone{"firstRunDone", kOff, kInternal, Owner::preferences, page::none, panel::none, kKeptByNone, State::stored};

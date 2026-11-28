@@ -281,7 +281,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
         else add(r.choice.front());
         if (!r.choice.empty() && [r.choice.front().ident isEqualToString:@"settings.mapdisplay.palette"]) {
             // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
-            _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (Preferences).", NSFont.smallSystemFontSize, theme::faint());
+            _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (General).", NSFont.smallSystemFontSize, theme::faint());
             _nightNote.identifier = @"settings.mapdisplay.nightnote";
             [groups.back().views addObject:_nightNote];
         }

@@ -7,7 +7,7 @@
 
 #import "Settings/SettingsWindow.h"
 
-@class ADIFSettingsPage, ADIFStationPage, ADIFEditorPage, ADIFLintingPage, ADIFPreferencesPage, ADIFAccountsPage, ADIFApplicationsPage,
+@class ADIFSettingsPage, ADIFStationPage, ADIFEditorPage, ADIFLintingPage, ADIFGeneralPage, ADIFAccountsPage, ADIFApplicationsPage,
     ADIFSyncPage, ADIFMapPage, ADIFMapDisplayPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
 
 // ADIF Lint Settings: a sidebar of the pages, searchable settings, and a page for each entry of the page table
@@ -35,7 +35,7 @@
 @property(nonatomic, readonly) ADIFStationPage *station;
 @property(nonatomic, readonly) ADIFEditorPage *editor;
 @property(nonatomic, readonly) ADIFLintingPage *linting;
-@property(nonatomic, readonly) ADIFPreferencesPage *preferences;
+@property(nonatomic, readonly) ADIFGeneralPage *general;
 @property(nonatomic, readonly) ADIFAccountsPage *accounts;
 @property(nonatomic, readonly) ADIFApplicationsPage *applications;
 @property(nonatomic, readonly) ADIFSyncPage *sync;

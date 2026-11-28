@@ -519,7 +519,7 @@ const std::vector<const Spec *> &all() {
         &dbRecordSpots.spec, &dbKeepSpotDays.spec, &dbAutoBackup.spec, &dbLastBackup.spec, &dbLastBackupEpoch.spec, &dbPath.spec,
         // QSO Data and POTA
         &countryRelease.spec, &outlinesLocation.spec, &parkOutlinesOn.spec,
-        // Preferences
+        // General (the Settings page)
         &uiLanguage.spec, &nightMode.spec, &offline.spec, &slowNetwork.spec, &shortcut.of.spec, &firstRunDone.spec, &windowContainment.spec,
         // The Settings window
         &settingsPage.spec,

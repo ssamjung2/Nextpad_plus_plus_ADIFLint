@@ -16,11 +16,11 @@
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/GeneralPage.h"
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
-#import "Settings/Pages/PreferencesPage.h"
 #import "Settings/Pages/QsoDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
@@ -492,8 +492,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return (ADIFLintingPage *)_pages[@"linting"];
 }
 
-- (ADIFPreferencesPage *)preferences {
-    return (ADIFPreferencesPage *)_pages[@"application"];
+- (ADIFGeneralPage *)general {
+    return (ADIFGeneralPage *)_pages[@"general"];
 }
 
 - (ADIFQsoDataPage *)qsoData {
@@ -1118,9 +1118,9 @@ void ensureSettings() {
     if (!gSettings.station) [gSettings summarize];  // as the station's being set would: Station's line in the sidebar
     refreshSettingsOptions();
     BOOL offline = ADIFOffline();
-    [gSettings forPage:@"application" set:@"offline" by:^(ADIFPreferencesPage *p) { [p setOffline:offline]; }];
+    [gSettings forPage:@"general" set:@"offline" by:^(ADIFGeneralPage *p) { [p setOffline:offline]; }];
     NSString *language = ADIFString(settings::uiLanguage.get());
-    [gSettings forPage:@"application" set:@"language" by:^(ADIFPreferencesPage *p) { [p setLanguage:language]; }];
+    [gSettings forPage:@"general" set:@"language" by:^(ADIFGeneralPage *p) { [p setLanguage:language]; }];
     NSString *version = ADIFString(settings::adifVersion.get());
     [gSettings forPage:@"linting" set:@"version chosen" by:^(ADIFLintingPage *p) { [p setAdifVersion:version]; }];
     refreshMapDetail();
@@ -1195,7 +1195,7 @@ void refreshMapDetail() {
 
 void offlineChanged() {
     BOOL offline = ADIFOffline();
-    [gSettings forPage:@"application" set:@"offline" by:^(ADIFPreferencesPage *p) { [p setOffline:offline]; }];
+    [gSettings forPage:@"general" set:@"offline" by:^(ADIFGeneralPage *p) { [p setOffline:offline]; }];
 }
 
 void recordPanelChanged(bool shown) {
@@ -1213,7 +1213,7 @@ void adifVersionsChanged() {
 
 void languageChanged() {
     NSString *language = ADIFString(settings::uiLanguage.get());
-    [gSettings forPage:@"application" set:@"language" by:^(ADIFPreferencesPage *p) { [p setLanguage:language]; }];
+    [gSettings forPage:@"general" set:@"language" by:^(ADIFGeneralPage *p) { [p setLanguage:language]; }];
 }
 
 void showWelcome() { [gSettings showWelcome]; }

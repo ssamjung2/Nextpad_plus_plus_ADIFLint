@@ -62,7 +62,7 @@ void button() {
 #pragma mark - The Map following the page live
 
 void live() {  // The Map to Map Display, live: with the page open, and never opened again, a palette chosen in the Map's sidebar, its Grey line
-   // box, its Lines and Night Mode (the command, then Preferences' switch) each show on the page at once. Each put back after.
+   // box, its Lines and Night Mode (the command, then General's switch) each show on the page at once. Each put back after.
     NSView *page = mapDisplayPage();
     auto control = [&](NSString *name) {
         return page ? (NSControl *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:name]) : nil;
@@ -106,12 +106,12 @@ void live() {  // The Map to Map Display, live: with the page open, and never op
     pump(0.1);
     bool nightUnset = palette.enabled && nightNote.hidden;
     NSSwitch *night = (NSSwitch *)viewWithIdentifier(mapDisplayWindow().contentView, @"settings.night.switch");
-    showSettingsPage(@"application");
+    showSettingsPage(@"general");
     night.state = NSControlStateValueOn;
     [night sendAction:night.action to:night.target];
     showSettingsPage(@"map-display");
     bool prefsSet = !palette.enabled && !nightNote.hidden;
-    showSettingsPage(@"application");
+    showSettingsPage(@"general");
     night.state = NSControlStateValueOff;
     [night sendAction:night.action to:night.target];
     showSettingsPage(@"map-display");
@@ -119,7 +119,7 @@ void live() {  // The Map to Map Display, live: with the page open, and never op
     CHECK(page && paletteFollows && greyFollows && linesWere && linesOff && linesOn && nightSet && nightUnset && night && prefsSet &&
               prefsUnset,
           "Map Display follows the Map live: the sidebar's palette (%d) and Grey line (%d), Lines (%d %d), Night Mode from its command (%d %d) "
-          "and from Preferences (%d %d)",
+          "and from General (%d %d)",
           paletteFollows, greyFollows, linesOff, linesOn, nightSet, nightUnset, prefsSet, prefsUnset);
 }
 
