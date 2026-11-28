@@ -130,15 +130,23 @@ Also run, before a pull request that touches the plugin or the core:
   a wheel's quiet time), and the end is timed: its frame, and when the list's refill lands (`end`, `endLatency`,
   `refillAt`, `refillsDuring`). The set `ends` does each gesture on every projection at 1x, 4x and 30x, by day and
   by Night, and with `ADIFLINT_BENCH_PICTURES` keeps each end's picture and says whether it is the one drawn with
-  nothing kept. During a gesture the Map draws nothing (`Panels/Map/MapGesture.mm`): a change that marks it is
-  held to the end. The picture is drawn as layers (`Panels/Map/MapLayerTable.h`): a picture layer is an entry there
+  nothing kept. The picture is drawn as layers (`Panels/Map/MapLayerTable.h`): a picture layer is an entry there
   and an AppKit view drawn by `drawRect:` (the ground alone draws itself), drawn again only when a change it shows
-  marks it; a moved layer moves only by the picture's transform, never its own frame. The set `frames` times one
-  frame at a time (a key pressed once, the frame a gesture's end draws; hover; the spots' tick; a setting); each
-  layer's drawing is an interval `layer.NAME`; each scenario reports the process's footprint (`footprintMB`); an
-  end's picture also says whether the screen held every layer whole ("held whole"). The gestures' checks are the
-  harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers`, which reads the window server's
-  picture of the Map's window and, like the benchmark, needs the display awake (it keeps it so).
+  marks it. Each entry says how the layer follows a gesture (`Follows`). During a gesture (`Panels/Map/MapGesture.mm`)
+  a flat map draws the surface's layers (ground, map, sky) for the view at each step (`gestureDraw`); the globe
+  shows them turned on the GPU instead (`Panels/Map/MapTurn.mm`, `turnStep`) wherever its pictures cover the view
+  at the sharpness kept (`turnCovers`), and draws the step where they don't. The marks (lines, spot lines, markers,
+  live, the selection) move only by their mover's transform, never their own frames; they are hidden past twice
+  their scale and on the globe, and drawn at a zoom's pause and at the end. Any other change is held to the end.
+  The set `frames` times one frame at a time (a key pressed once, the frame a gesture's end draws; hover; the
+  spots' tick; a setting); each layer's drawing is an interval `layer.NAME`; each scenario reports the process's
+  footprint (`footprintMB`); an end's picture also says whether the screen held every layer whole ("held whole").
+  The sets `pinch` and `globe` time large pinches and the globe's gestures, `zooms` a drag and a pinch at each of a
+  list of zooms, `sharp` keeps the globe's turned frame and its end's sharp frame at each zoom for comparing, and
+  `texture` times the making of the globe's pictures; a scenario waits for those pictures first. The gestures'
+  checks are the harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers` (its "no layer
+  left stale" check counts a sample more than 2 levels apart), which reads the window server's picture of the
+  Map's window and, like the benchmark, needs the display awake (it keeps it so).
 
 ## Project layout
 

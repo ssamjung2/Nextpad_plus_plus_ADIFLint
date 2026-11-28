@@ -1910,7 +1910,8 @@ On the globe:
 
 - **Zoom** with a pinch, the mouse wheel, Option and a two-finger scroll, a double-click,
   or the **+** and **−** buttons (at the map's top left) or keys, up to 1,024×, where a
-  kilometre is some 30 points across. **Home** (the house) puts your station in the middle
+  kilometre is some 30 points across, and on the globe out to 0.25×, the whole Earth small in
+  the window (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
   View to This**, and **Forget Home View** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
@@ -1920,10 +1921,14 @@ On the globe:
 - The **distance scale** at the bottom left measures across the middle of the map, in
   kilometres or miles as the list's **mi** and **km** say.
 - **Move** by dragging, a two-finger scroll on a trackpad, or the arrow keys (on the globe
-  these turn it).
-- While you move or zoom, the map moves the picture it has, so it keeps up on a large log; the
-  picture is soft until you let go, then drawn sharp, and the list under the map fills then. The
-  legend, the distance scale and the information box stay where they are.
+  these turn it, and the place you grab stays under the pointer).
+- While you move or zoom, the map's shading, grey line, aurora, worked areas and borders are
+  drawn as you go, sharp. On a flat map the markers and lines move with the map and are drawn
+  again when you pause a zoom or let go; while the globe turns they wait until you let go. With
+  many layers on, the globe goes on at a lower rate, still sharp, just after you choose it (or
+  change its look) and during a long turn, held arrow keys or a large pinch. The list under the
+  map fills when you let go. The legend, the distance scale and the information box stay where
+  they are.
 - **Point** at a square, DXCC entity, contact, park or IOTA group to read what it is, its
   QSOs, and (for a square, contact or POTA park) how far it is from home and at what
   bearing, in the footer. **Click** it to list its QSOs (the list's Selected) and see it in
