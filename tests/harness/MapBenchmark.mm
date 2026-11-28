@@ -24,7 +24,18 @@
 //           ending away from where it began; with ADIFLINT_BENCH_PICTURES each scenario's picture at its end is kept too
 //           (NAME.end.rgba), and the results say whether it is the one drawn with nothing kept, whether the picture shown is it
 //           (unmoved, drawn for the view as it is), and whether what the window server shows is what drawing every layer again
-//           shows (held whole: no layer left stale).
+//           shows (held whole: no layer left stale). The set "pinch" does a large pinch in (from 1x, 10.5 times) and out (from 8x, to the
+//           floor), flat and on the globe: its steps' frames part-way through (Frames drawn) and the longest step (Worst); the set
+//           "globe" turns and zooms the globe at 0.25 (its floor), 1x and 4x. With ADIFLINT_BENCH_PICTURES a drag's, a pan's or a
+//           pinch's picture half-way is kept as the window server shows it (NAME.during.rgba): the moved or turned picture. The set
+//           "zooms" drags and pinches the globe at each of ADIFLINT_BENCH_ZOOMS_GLOBE ("0.25,0.5,1,1.5,2,3,4,8,16") and Equirectangular
+//           at each of ADIFLINT_BENCH_ZOOMS_FLAT ("1,2,4,8"). The set "sharp" drags the globe at each of ADIFLINT_BENCH_ZOOMS_SHARP
+//           ("0.25,0.5,0.75,1,1.25,1.5,2") with the marks, hover and the chrome hidden, and with ADIFLINT_BENCH_PICTURES keeps its last
+//           step's picture (NAME.during.rgba) and its end's sharp one at the same centre (NAME.sharp.rgba), as the window server shows
+//           them, with the clear rect and the turn's state (NAME.txt): a turned frame against the sharp one. The set "texture" makes
+//           the globe's turn's pictures at once at each of ADIFLINT_BENCH_TEXTURE_ZOOMS ("0.25,1,2,4"): their time and their tiles'
+//           (in the notes). Before a scenario's steps the benchmark waits for what the Map makes ahead for a gesture (the globe's
+//           turn's pictures), as a person looks at the map before dragging it; how long it took and its longest tile are in the notes.
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -412,8 +423,8 @@ namespace {
 using interactivemap::mapView;
 using interactivemap::mapw;
 
-NSEvent *dragEvent(int dx, int dy) {
-    CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
+NSEvent *dragEvent(int dx, int dy, CGPoint onScreen = CGPointMake(400, 400)) {
+    CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, onScreen, kCGMouseButtonLeft);
     CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, dx);
     CGEventSetIntegerValueField(e, kCGMouseEventDeltaY, dy);
     NSEvent *n = [NSEvent eventWithCGEvent:e];
@@ -567,13 +578,15 @@ struct Scenario {
 
 // A gesture, with an end of its own (not hover, a key pressed once, the spots' tick or a setting).
 bool gesture(const Scenario &s) {
-    return s.gesture == "drag" || s.gesture == "pan" || s.gesture == "pinch" || s.gesture == "wheel" || s.gesture == "keys";
+    return s.gesture == "drag" || s.gesture == "pan" || s.gesture == "pinch" || s.gesture == "wheel" || s.gesture == "keys" ||
+           s.gesture == "pinchin" || s.gesture == "pinchout";
 }
 
-// Where each zoom looks: the world; the eastern US and the Atlantic; around home (Map Detail from 12x).
+// Where each zoom looks: the world; the eastern US and the Atlantic; around home (Map Detail from 12x); the globe out past 1x, home
+// (a build whose globe stops at 1x shows it at 1x).
 void place(const Scenario &s) {
     bool globe = s.projection == "globe";
-    if (s.zoom <= 1) [findButton(mapw.contentView, @"World") performClick:nil];
+    if (s.zoom == 1) [findButton(mapw.contentView, @"World") performClick:nil];
     else if (globe) showView(-88.1, 42.0, s.zoom);
     else if (s.zoom <= 4) showView(-80, 42, s.zoom);
     else showView(-88.1, 42.0, s.zoom);
@@ -632,13 +645,47 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (!came) came = waitUntil(spotsListed, 10);
     }
     place(s);
-    pump(0.3);  // the list's refill and anything the changes queued
+    // The list's refill and anything the changes queued; and what the Map makes ahead for a gesture once it has been still a moment
+    // (the globe's turn's pictures: begun 0.3 s after it draws, drawn a slice at a time), as a person looks at the map before dragging
+    // it: until they are made (the time it took, and the longest slice's tile, in the results' notes).
+    pump(0.6);
+    if (SEL behind = NSSelectorFromString(@"gesturePartsBehind"); [mapView respondsToSelector:behind] && s.gesture != "texture") {
+        uint64_t t0 = mach_absolute_time();
+        bool made = waitUntil([&] { return !((BOOL (*)(id, SEL))objc_msgSend)(mapView, behind); }, 30);
+        NSString *tiles = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));
+        if (s.projection == "globe")
+            r.caches = std::string(made ? "made ahead " : "NOT MADE in ") + std::to_string((long)std::lround(ms(mach_absolute_time() - t0) + 600)) + " ms after the view's frame; " +
+                       tiles.UTF8String;
+    }
     auto pointerAway = [] {  // nothing under the pointer: a build that works hover out when a gesture ends lights what is there
         [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:mapMiddle() modifierFlags:0 timestamp:0
                                                  windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
     };
     if (s.gesture.rfind("hover-", 0) == 0) hoverTarget(s.gesture.substr(6), &r.hovered);
     else pointerAway();
+    if (s.gesture == "texture") {  // the set "texture": the turn's pictures made now, every tile at once, at each zoom
+        SEL make = NSSelectorFromString(@"makeTurnForTests");
+        if (![mapView respondsToSelector:make]) return r;
+        std::stringstream ss(getenv("ADIFLINT_BENCH_TEXTURE_ZOOMS") ?: "0.25,1,2,4");
+        for (std::string x; std::getline(ss, x, ',');) {
+            double z = std::atof(x.c_str());
+            Scenario at = s;
+            at.zoom = z;
+            place(at);
+            pump(0.1);
+            NSString *said = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, make);
+            NSString *turn = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnForTests"));
+            r.caches += (r.caches.empty() ? "" : " | ") + x + "x: " + std::string(said.UTF8String) + " (" + turn.UTF8String + ")";
+            std::printf("%s %gx %s (%s)\n", r.name.c_str(), z, said.UTF8String, turn.UTF8String);
+            std::fflush(stdout);
+        }
+        return r;
+    }
+    // The set "sharp" shows the surface alone (the marks, hover, its ring and the chrome hidden) for its two pictures.
+    std::vector<NSView *> hiddenForSharp;
+    if (s.set == "sharp")
+        for (NSString *ident : @[ @"map.marksmove", @"map.layer.hover", @"map.layer.chrome", @"map.hoverrings" ])
+            if (NSView *v = viewWithIdentifier(mapView, ident); v && !v.hidden) v.hidden = YES, hiddenForSharp.push_back(v);
     // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES:
     // a folder; raw RGBA bytes).
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
@@ -650,14 +697,18 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     }
     NSPoint mid = mapMiddle();
     bool globe = s.projection == "globe";
+    // The map's middle on the screen, in Quartz's global points (the main display's top left at 0, 0, y down).
+    NSPoint midOnScreen = [mapw convertPointToScreen:mid];
+    CGPoint middleOnScreen = CGPointMake(midOnScreen.x, NSMaxY(NSScreen.screens.firstObject.frame) - midOnScreen.y);
     // Each step's event. Drags, pans and keys go one way for half the steps, then back (the set "ends": one way, so that its end
     // is a view away from where the steps began); zooms in for a few, then out, staying near the scenario's zoom; hover crosses the
     // eastern US and back.
     NSPoint from = interactivemap::pointFor(globe ? -100 : -95, 33), to = interactivemap::pointFor(globe ? -75 : -70, 46);
     int half = stepsWanted / 2, fingers = stepsWanted * 2 / 3;  // steps there, then back; a pan's fingers, then its momentum
     auto step = [&](int i) -> std::function<void()> {
-        int sign = i < half || s.set == "ends" ? 1 : -1;
-        if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign)]; };
+        int sign = i < half || s.set == "ends" || s.set == "sharp" ? 1 : -1;
+        // (The set "sharp" drags from the map's middle, as a hand grabs the globe; the others from a fixed place on the screen.)
+        if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign, s.set == "sharp" ? middleOnScreen : CGPointMake(400, 400))]; };
         if (s.gesture == "pan") {  // fingers down (began, then changed), lifted (ended), then the momentum (began, changed)
             int phase = i == 0 ? 1 : i < fingers ? 2 : i == fingers ? 4 : 0, momentum = i <= fingers ? 0 : i == fingers + 1 ? 1 : 2;
             int dx = i == fingers ? 0 : -8 * sign, dy = i == fingers ? 0 : -3 * sign;
@@ -665,6 +716,11 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         }
         if (s.gesture == "pinch")
             return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)]; };
+        // A large pinch: in, 60 steps of 4% (10.5 times), or out, 60 of 6% (to a fortieth: the floor stops it).
+        if (s.gesture == "pinchin" || s.gesture == "pinchout")
+            return [=] {
+                [(id)mapView magnifyWithEvent:pinchEvent(s.gesture == "pinchin" ? 0.04 : -0.06, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)];
+            };
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
         if (s.gesture == "keys") return [=] { [mapView keyDown:keyEvent(sign > 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey, true)]; };
         // The frames that aren't a gesture's: a key pressed once (a single step, drawn at once: the frame a gesture's end draws, here
@@ -704,10 +760,12 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     };
     View drawnAt = viewNow();
     int steps = warm.total() > 2000 ? std::max(2, stepsWanted / 12) : warm.total() > 400 ? std::max(2, stepsWanted / 3) : stepsWanted;
+    if (s.set == "pinch") steps = stepsWanted;  // a large pinch is all of its steps, however long a frame
     half = steps / 2, fingers = steps * 2 / 3;
     static const double gap = getenv("ADIFLINT_BENCH_GAP") ? std::atof(getenv("ADIFLINT_BENCH_GAP")) : 0;
     if (gap > 0) pump(gap);  // what the view's setting up queued (the list's refill among it) lands before the first step
     gRefills.clear();
+    std::string turnDuring;  // the set "sharp": the turn's state at its last step
     uint64_t first = mach_absolute_time();
     for (int i = 0; i < steps; ++i) {
         if (gap > 0 && i > 0) pump(gap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
@@ -715,6 +773,19 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         r.drew += st.drew;
         if (st.drew) drawnAt = viewNow();
         r.steps.push_back(st);
+        // Part-way through a gesture whose end is its own event (a drag, a pan's fingers, a pinch), what the window server shows
+        // (NAME.during.rgba, the map view's pixels, 8 bits RGBA): the moved or turned picture, which no picture drawn through a
+        // parent can show (the globe's turn is the GPU's).
+        if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES");
+            dir && (s.set == "sharp" ? i == steps - 1 : i == steps / 2) &&
+            (s.gesture == "drag" || s.gesture.rfind("pinch", 0) == 0 || (s.gesture == "pan" && i < fingers))) {
+            std::string file = r.name;
+            std::replace(file.begin(), file.end(), '/', '_');
+            NSData *during = interactivemap::mapShown();
+            std::ofstream(std::string(dir) + "/" + file + ".during.rgba", std::ios::binary).write((const char *)during.bytes, (std::streamsize)during.length);
+            if (SEL turnSel = NSSelectorFromString(@"turnForTests"); s.set == "sharp" && [mapView respondsToSelector:turnSel])
+                turnDuring = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel).UTF8String;
+        }
     }
     // The gesture's own end, as a person's: an event timed as a step, or (a wheel) its quiet time, the run loop run until its frame is
     // drawn, then committed. A build that draws every step draws nothing more, or (a pan's momentum's end) once more.
@@ -723,7 +794,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         std::function<void()> endEvent;
         if (s.gesture == "drag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
         if (s.gesture == "pan") endEvent = [] { [mapView scrollWheel:panEvent(0, 0, 0, 3)]; };
-        if (s.gesture == "pinch") endEvent = [=] { [(id)mapView magnifyWithEvent:pinchEvent(0, mid, NSEventPhaseEnded)]; };
+        if (s.gesture.rfind("pinch", 0) == 0) endEvent = [=] { [(id)mapView magnifyWithEvent:pinchEvent(0, mid, NSEventPhaseEnded)]; };
         if (s.gesture == "keys") endEvent = [] { [mapView keyUp:keyEvent(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)]; };
         if (endEvent) {
             r.end = timed(endEvent);
@@ -761,6 +832,26 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (i.start < last) ++r.refillsDuring;
         if (std::isnan(r.refillAt)) r.refillAt = i.start >= endCommitted ? ms(i.start - endCommitted) : -ms(endCommitted - i.start);
     }
+    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && s.set == "sharp") {  // the sharp frame there, as shown
+        pointerAway();  // nothing lit where the drag ended (hover's layer and ring are shown again by what they show)
+        for (NSView *v : hiddenForSharp) v.hidden = YES;
+        [mapView displayIfNeeded];
+        [NSClassFromString(@"CATransaction") flush];
+        std::string file = r.name;
+        std::replace(file.begin(), file.end(), '/', '_');
+        NSData *shown = interactivemap::mapShown();
+        std::ofstream(std::string(dir) + "/" + file + ".sharp.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
+        NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
+        SEL turnSel = NSSelectorFromString(@"turnForTests");
+        NSString *turn = [mapView respondsToSelector:turnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel) : @"";
+        std::ofstream(std::string(dir) + "/" + file + ".txt") << "clear " << NSMinX(clear) << " " << NSMinY(clear) << " " << NSWidth(clear) << " "
+                                                              << NSHeight(clear) << "\nbounds " << NSWidth(mapView.bounds) << " "
+                                                              << NSHeight(mapView.bounds) << "\nscale " << mapw.backingScaleFactor
+                                                              << "\nturn " << turn.UTF8String << "\nduring " << turnDuring << "\n";
+        for (NSView *v : hiddenForSharp) v.hidden = NO;
+        return r;
+    }
+    for (NSView *v : hiddenForSharp) v.hidden = NO;
     // The end's pictures: the one drawn, against the same with nothing kept, and whether the one shown is it.
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && gesture(s)) {
         pointerAway();  // as two builds compare: hover worked out at the end (mine) or not (before), taken away
@@ -774,8 +865,10 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         [mapView displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
         NSView *frame = viewWithIdentifier(mapView, @"map.pictureframe"), *move = viewWithIdentifier(mapView, @"map.picturemove");
+        NSView *marks = viewWithIdentifier(mapView, @"map.marksmove");  // the marks' mover (a build with one mover: none)
         bool unmoved = !frame || (NSEqualRects(frame.bounds, NSMakeRect(0, 0, frame.frame.size.width, frame.frame.size.height)) && !frame.hidden &&
-                                  (!move || CGAffineTransformIsIdentity(move.layer.affineTransform)));
+                                  (!move || CGAffineTransformIsIdentity(move.layer.affineTransform)) &&
+                                  (!marks || CGAffineTransformIsIdentity(marks.layer.affineTransform)));
         bool drawnNow = !interactivemap::layersMarked();
         // What the window server shows of the map, against the same with every layer drawn again: the layers it holds none of them
         // stale (the end drew what it changed and kept the rest).
@@ -867,6 +960,41 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 if (l != "spots") out.push_back({"frames", l, p, "setting", z, false});
                 if (l == "default" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "press", z, true});
             }
+    if (sets.count("pinch"))  // a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night
+        for (const std::string &l : {"default", "heavy"})
+            for (bool night : {false, true}) {
+                if (night && l == "heavy") continue;  // seconds a frame
+                for (const std::string &p : {"equirect", "globe"}) {
+                    out.push_back({"pinch", l, p, "pinchin", 1, night});
+                    out.push_back({"pinch", l, p, "pinchout", 8, night});
+                }
+            }
+    // "zooms", a drag and a pinch at each zoom (the globe's, the flat map's); "sharp", the globe dragged at each zoom, its turned frame
+    // and its end's taken with the marks, hover and the chrome hidden; "texture", the turn's pictures made.
+    auto zoomsFrom = [](const char *var, const char *fallback) {
+        std::vector<double> out;
+        std::stringstream ss(getenv(var) ?: fallback);
+        for (std::string x; std::getline(ss, x, ',');)
+            if (!x.empty()) out.push_back(std::atof(x.c_str()));
+        return out;
+    };
+    if (sets.count("zooms"))
+        for (const std::string &l : {"default", "heavy"}) {
+            for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_GLOBE", "0.25,0.5,1,1.5,2,3,4,8,16"))
+                for (const std::string &g : {"drag", "pinch"}) out.push_back({"zooms", l, "globe", g, z, false});
+            for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_FLAT", "1,2,4,8"))
+                for (const std::string &g : {"drag", "pinch"}) out.push_back({"zooms", l, "equirect", g, z, false});
+        }
+    if (sets.count("sharp"))
+        for (const std::string &l : {"default", "heavy"})
+            for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_SHARP", "0.25,0.5,0.75,1,1.25,1.5,2"))
+                out.push_back({"sharp", l, "globe", "drag", z, false});
+    if (sets.count("texture"))
+        for (const std::string &l : {"default", "heavy"}) out.push_back({"texture", l, "globe", "texture", 1, false});
+    if (sets.count("globe"))  // the globe turned and zoomed: at 0.25 (its floor), 1x and 4x, a drag, a pan, held keys, a pinch, a key once
+        for (const std::string &l : {"default", "heavy"})
+            for (double z : {0.25, 1.0, 4.0})
+                for (const std::string &g : {"drag", "pan", "keys", "pinch", "press"}) out.push_back({"globe", l, "globe", g, z, false});
     if (sets.count("ends"))  // each gesture's end, for its pictures: every projection at 1x, 4x and 30x, by day and by Night
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
