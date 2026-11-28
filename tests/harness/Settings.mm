@@ -1188,6 +1188,23 @@ void results() {
         }
     CHECK(unfound.empty(), "Search finds each entry by its title, its placeholder and its keywords, in the language shown (%s) (not:%s)", language,
           unfound.empty() ? " none" : unfound.c_str());
+    // The titles pages had (Profiles, Preferences, Online Accounts, shown in English in every language) find the pages they are now, at
+    // the group their settings are in (the profiles'); Return on each shows that page.
+    std::string formerly;
+    bool former = true;
+    for (NSArray<NSString *> *want in @[ @[ @"Profiles", @"station", @"settings.profiles" ], @[ @"Preferences", @"general", @"" ],
+                                         @[ @"Online Accounts", @"accounts", @"" ] ]) {
+        bool inList = false;
+        for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0]))
+            inList = inList || ([r[0] isEqualToString:want[1]] && [r[1] isEqualToString:want[2]]);
+        search.stringValue = want[0];
+        [search sendAction:search.action to:search.target];
+        NSString *shown = settingsPageShown();
+        former &= inList && [shown isEqualToString:want[1]];
+        formerly += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " + (shown.UTF8String ?: "none") + ";";
+    }
+    type(@"");
+    CHECK(former, "Search finds each page by the title it had:%s", formerly.c_str());
     CHECK(listed && intoList && chosen && backUp && emptyBack && none,
           "Search's results: typed, a list in the sidebar's place, its rows a title with its page and group (%d: '%s', '%s'); Down into it "
           "(%d); Return chooses: Map Display, Grey line in view with the keyboard on it, the sidebar back (%d); Up back to the field (%d); "

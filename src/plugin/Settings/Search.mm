@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' search: see Search.h. Its parts: an entry's title in a table, and the search over the page table's pages' tables.
+// Settings' search: see Search.h. Its parts: an entry's title in a table, and the search over the page table's pages' tables and
+// titles, the titles pages had among them.
 #import "Settings/Search.h"
 #import "Settings/SettingsPage.h"
 
@@ -73,9 +74,15 @@ std::vector<Result> find(NSString *query) {
             out.push_back({p.key, e.control ?: e.group, title, place});
         }
     }
-    // Then a page's own title, or the line under it: the page.
-    for (const settingspage::Entry &p : settingspage::all())
-        if (has([NSString stringWithFormat:@"%@ %@", T(p.title), T(p.about)], query)) out.push_back({p.key, nil, T(p.title), T(p.title)});
+    // Then a page's own title, or the line under it, or a title it had (its alias's, Settings/PageTable.mm): the page, at the group the
+    // old title's settings are in now.
+    for (const settingspage::Entry &p : settingspage::all()) {
+        const settingspage::Alias *former = nullptr;
+        for (const settingspage::Alias &a : settingspage::aliases())
+            if (!former && a.title && [a.page isEqualToString:p.key] && has(T(a.title), query)) former = &a;
+        if (former || has([NSString stringWithFormat:@"%@ %@", T(p.title), T(p.about)], query))
+            out.push_back({p.key, former ? former->group : nil, T(p.title), T(p.title)});
+    }
     return out;
 }
 

@@ -59,12 +59,14 @@ struct Entry {
 };
 const std::vector<Entry> &all();  // in the sidebar's order (PageTable.mm)
 
-/// A page's older key (the Settings plan's R19): a page merged into another, or given a new key, is still reached by its old one, from
-/// a deep link (settingswindow::showSetting), a remembered settingsPage or selectCategory:.
+/// A page's older key or name (the Settings plan's R19): a page merged into another, or given a new key, is still reached by its old
+/// key, from a deep link (settingswindow::showSetting), a remembered settingsPage or selectCategory:; and search finds a page by the
+/// title it had.
 struct Alias {
-    NSString *key;    ///< the old key ("profiles")
+    NSString *key;    ///< the old key ("profiles"); nil when only the title changed
     NSString *page;   ///< the page's key now ("station")
     NSString *group;  ///< where its settings are on that page now, a group's identifier; nil: the page's top
+    NSString *title;  ///< English, N(): the title it had, which search finds the page by
 };
 const std::vector<Alias> &aliases();  // PageTable.mm
 /// The page a key names: a page's own key, or an old one's page (aliases()), as the page table writes it; nil: none.

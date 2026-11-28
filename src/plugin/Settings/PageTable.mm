@@ -69,10 +69,12 @@ const std::vector<Entry> &all() {
 }
 
 const std::vector<Alias> &aliases() {
-    // Profiles, merged into Station & Profiles, at its profiles; Preferences, titled General with its key.
+    // Profiles, merged into Station & Profiles, at its profiles; Preferences, titled General with its key; Online Accounts, titled
+    // Accounts. The old titles have no translation (each language showed them in English), so search finds them as they were shown.
     static const std::vector<Alias> table = {
-        {@"profiles", @"station", @"settings.profiles"},
-        {@"application", @"general", nil},
+        {@"profiles", @"station", @"settings.profiles", N(@"Profiles")},
+        {@"application", @"general", nil, N(@"Preferences")},
+        {nil, @"accounts", nil, N(@"Online Accounts")},
     };
     return table;
 }
