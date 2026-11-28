@@ -1532,6 +1532,13 @@ void lazy() {
                      (![station.identifier isEqualToString:@"settings.panel.station"] || keyboardIn(station) == "NSTextField settings.station.call");
     CHECK(spotsOk && stationOk, "Spot Configuration and Your Station open as panels before Settings has: their sections there, the keyboard where "
           "base42 put it, their pages alone made (%s; %s), Settings not shown", spotsMade.c_str(), madePages().c_str());
+    {  // Settings opened while Your Station's panel holds its section: the page the panel made is the page shown, not left hidden.
+        openLink(@"settings:-1");
+        NSView *page = viewWithIdentifier(settingsWindow().contentView, @"settings.page.station");
+        CHECK(page && !page.hidden && [settingsPageShown() isEqualToString:@"station"] && [settingsPageChosen() isEqualToString:@"station"],
+              "Settings opened after Your Station's panel made its page: that page shown (%s), chosen (%s)",
+              settingsPageShown().UTF8String ?: "none", settingsPageChosen().UTF8String ?: "none");
+    }
     {  // Station & Profiles: one page, Your Station (the default station) above Station Profiles, their Add in its heading; with Your
        // Station in its panel, the page keeps the profiles. The first run's welcome lands there, Your Station's callsign with the
        // keyboard (the Settings plan's Phase 3); Station Profiles' link at the profiles' group, its heading in view, the keyboard in no

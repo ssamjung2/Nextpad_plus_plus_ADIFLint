@@ -408,6 +408,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSStackView *view = (NSStackView *)page.view;  // a page view controller's: its sections, stacked by its loadView
     view.identifier = [@"settings.page." stringByAppendingString:key];
     view.accessibilityLabel = T(_categoryTitles[index]);
+    view.hidden = ![key isEqualToString:_selectedCategory];  // the page chosen shows once made, if a section panel made it first
     _categoryPages[key] = view;
     NSUInteger at = 0;  // after the made pages before it in the sidebar's order
     for (NSUInteger i = 0; i < index; ++i) at += _pages[_categoryKeys[i]] != nil;
