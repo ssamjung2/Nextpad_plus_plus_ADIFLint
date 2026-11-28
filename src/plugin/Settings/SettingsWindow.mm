@@ -1063,7 +1063,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _split.view.frame = NSMakeRect(0, 0, kWindowWidth, 700);
     w.contentViewController = _split;
     // One width: the window opens at it and can't be made narrower, and every page is laid out to fit it, so none widens the window
-    // when it is first shown. It stays resizable: a long page (Online Accounts, Map Display) scrolls, and a taller window shows more of
+    // when it is first shown. It stays resizable: a long page (Accounts, Map Display) scrolls, and a taller window shows more of
     // it. No minimise, and zoom dimmed, as HIG has a settings window ("Dim a settings window's minimize and maximize buttons",
     // Settings); zoom is no full screen either.
     w.contentMinSize = NSMakeSize(kWindowWidth, 420);

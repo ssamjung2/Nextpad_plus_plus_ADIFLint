@@ -34,7 +34,7 @@ const std::vector<Entry> &all() {
         {@"linting", N(@"Logging"), N(@"Linting"),
          N(@"What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."),
          @"checkmark.seal", ADIFLintingPage.class},
-        {@"accounts", N(@"Connections"), N(@"Online Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",
+        {@"accounts", N(@"Connections"), N(@"Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",
          ADIFAccountsPage.class},
         {@"spot-sources", N(@"Connections"), N(@"Spot Sources"),
          N(@"Where spots come from: SpotHole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),

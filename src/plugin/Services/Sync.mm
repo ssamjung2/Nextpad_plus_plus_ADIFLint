@@ -365,7 +365,7 @@ void sendClubLog(const std::string &pipelineId, const std::vector<dbn::OutboxQso
         if (r.http == 401 || r.http == 403 || r.http == 404) {
             all(dbn::Delivery::Waiting, "");
             finish(pipeline, "clublog", results, sy::Outcome::Stop,
-                   r.http == 401 ? tr("Club Log didn't accept the token. Check it in Settings, Online Accounts.")
+                   r.http == 401 ? tr("Club Log didn't accept the token. Check it in Settings, Accounts.")
                                  : trf("Club Log refused it ({why}): the callsign must be one on the account the token belongs to.", {{"why", r.message}}),
                    0);
             return;
@@ -444,7 +444,7 @@ void send(const sy::Pipeline &p, const sy::Destination &dest, size_t count) {
     if (!a) return;
     if (!ADIFHasSecret(a->source)) {
         rt.stopped = true;
-        rt.last = trf("No {account} account set up: add it in Settings, Online Accounts.", {{"account", accountName(dest.target)}});
+        rt.last = trf("No {account} account set up: add it in Settings, Accounts.", {{"account", accountName(dest.target)}});
         changed();
         return;
     }

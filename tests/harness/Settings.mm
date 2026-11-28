@@ -226,12 +226,12 @@ void search() {
               "switches on Editor (not:%s); the weekly look a switch (%d); the rules' link %s",
               off.empty() ? " none" : off.c_str(), weeklySwitch, opened.UTF8String);
     }
-    {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Online Accounts, Spot Sources, Applications and Sync; QSO
-       // Data, POTA, Map, Database and Map Display; General. Accounts named Online Accounts.
+    {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Accounts, Spot Sources, Applications and Sync; QSO Data,
+       // POTA, Map, Database and Map Display; General. Accounts named Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
         CHECK([[order componentsJoinedByString:@","] isEqualToString:[categories componentsJoinedByString:@","]] &&
-                  [accountsTitle isEqualToString:@"Online Accounts"],
+                  [accountsTitle isEqualToString:@"Accounts"],
               "the sidebar's order: %s; Accounts is %s", [order componentsJoinedByString:@","].UTF8String, accountsTitle.UTF8String);
         {  // Its five headings, each over its pages, in that order; a heading is a group row, always open, never chosen.
             NSOutlineView *list = settingsSidebar();
@@ -272,7 +272,7 @@ void search() {
             std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
-                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General", @"accounts" : @"Online Accounts",
+                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General", @"accounts" : @"Accounts",
                 @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
                 @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
             };

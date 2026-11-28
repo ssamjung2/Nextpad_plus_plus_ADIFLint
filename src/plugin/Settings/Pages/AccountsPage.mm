@@ -1,4 +1,4 @@
-// Settings' Online Accounts page: its list (filling it, keeping the order its cards are dragged into, an account card's actions),
+// Settings' Accounts page: its list (filling it, keeping the order its cards are dragged into, an account card's actions),
 // and Add Account. What is saved comes from the status snapshot (StatusSnapshot.h); an action that saves or removes a credential
 // tells it at once.
 #import "Settings/Pages/AccountsPage.h"

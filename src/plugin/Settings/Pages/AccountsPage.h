@@ -1,4 +1,4 @@
-// Settings' Online Accounts page, and Add Account.
+// Settings' Accounts page, and Add Account.
 #pragma once
 
 #import "Settings/SettingsPage.h"

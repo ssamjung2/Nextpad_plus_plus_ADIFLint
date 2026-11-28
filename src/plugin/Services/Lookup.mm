@@ -280,7 +280,7 @@ static NSString *qrzRefusedMessage(long long until) {
     f.dateStyle = NSDateFormatterMediumStyle;
     f.timeStyle = NSDateFormatterShortStyle;
     return TF(@"QRZ.com refused service to this account (\"Connection refused\"). QRZ.com says signing in will not work for at "
-              @"least 24 hours, so lookups wait until {time}. Test the account in Settings, Online Accounts, to try sooner.",
+              @"least 24 hours, so lookups wait until {time}. Test the account in Settings, Accounts, to try sooner.",
               @{@"time" : [f stringFromDate:[NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)until]]});
 }
 
