@@ -54,8 +54,25 @@ void settle() {
 
 NSView *layerView(const char *name) { return viewWithIdentifier(mapView, [@"map.layer." stringByAppendingString:@(name)]); }
 
+// The pixels of two such pictures that differ by more than `levels` in a sample, and how many bytes differ at all.
+size_t pixelsPast(NSData *a, NSData *b, int levels, size_t *bytes) {
+    *bytes = bytesDiffering(a, b);
+    if (a.length != b.length) return SIZE_MAX;
+    const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
+    size_t n = 0;
+    for (NSUInteger i = 0; i + 3 < a.length; i += 4)
+        for (int k = 0; k < 4; ++k)
+            if (std::abs((int)x[i + k] - (int)y[i + k]) > levels) {
+                ++n;
+                break;
+            }
+    return n;
+}
+
 // After a change, the screen as every layer drawn again would show it: the layers held are none of them stale. When it isn't, each
-// layer drawn again alone, in order, says which held a stale picture (the screen changed when it was drawn).
+// layer drawn again alone, in order, says which held a stale picture: the screen changed when it was drawn, by more than the window
+// server's own rounding of a translucent layer over others (a level or two in a few samples: a merged tree's run once saw the chrome
+// 2 to 6 bytes apart after every change, a stale layer's picture differs by far more).
 std::string heldIsWhole() {
     settle();
     NSData *held = mapShown();
@@ -68,7 +85,10 @@ std::string heldIsWhole() {
         else [v.layer setNeedsDisplay], [v.layer displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
         NSData *now = mapShown();
-        if (size_t d = bytesDiffering(held, now)) stale += (stale.empty() ? "" : ", ") + std::string(l) + " (" + std::to_string(d) + " bytes)";
+        size_t bytes = 0, pixels = pixelsPast(held, now, 2, &bytes);
+        if (pixels)
+            stale += (stale.empty() ? "" : ", ") + std::string(l) + " (" + std::to_string(pixels) + " pixels past 2 levels, " + std::to_string(bytes) +
+                     " bytes)";
         held = now;
     }
     return stale.empty() ? "" : "stale: " + stale;
@@ -380,7 +400,7 @@ void pictureLayers() {
             if (!held.empty()) whole = false, seen += (seen.empty() ? "" : "; ") + std::string(c.what) + ": " + held;
         }
         CHECK(whole, "after each change (a QSO added, the palettes, a box, a square chosen, hover, a pan, a drag, the document back), "
-                     "the screen shows what drawing every layer again shows (%s)",
+                     "the screen shows what drawing every layer again shows, to within 2 levels a sample (%s)",
               seen.empty() ? "each the same" : seen.c_str());
     }
     setHook(nullptr);
