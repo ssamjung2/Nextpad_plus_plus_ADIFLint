@@ -2,10 +2,10 @@
 
 // The Interactive Map's picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h): each a view of its own, drawn only when what
 // it shows changes. Hover draws hover's layer and no map layer; a change draws the layers that show it and no other (Map Detail's
-// regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while the picture moves
-// under them, and are where they were after; a pan within the margin uncovers the map already drawn (the ground), not the ocean
-// alone; and after each change the screen shows what drawing every layer again shows (no layer left stale), read from the window
-// server's own picture of the window.
+// regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while a gesture moves the
+// map under them, and are where they were after; a pan within the margin shows the land the ground holds there, not the ocean alone;
+// and after each change the screen shows what drawing every layer again shows (no layer left stale), read from the window server's
+// own picture of the window.
 //
 // Needs:    the Map open (after gestures).
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
@@ -163,16 +163,26 @@ void pictureLayers() {
         CHECK(false, "the Map's picture is drawn in layers (map.layer.map, layerDrawsForTests)");
         return;
     }
-    {  // The views, in the table's order: the moved ones in the picture's mover, hover and the chrome above its frame.
-        NSView *move = viewWithIdentifier(mapView, @"map.picturemove"), *frame = viewWithIdentifier(mapView, @"map.pictureframe");
-        std::string moved, above;
-        for (NSView *v in move.subviews) moved += (moved.empty() ? "" : " ") + std::string([v.identifier substringFromIndex:10].UTF8String);
+    {  // The views, in the table's order: in the picture's frame the surface's (drawn again at a gesture's steps), then the marks' mover
+       // with the marks' (moved), then the globe's turn when made; hover and the chrome above the frame.
+        NSView *marks = viewWithIdentifier(mapView, @"map.marksmove"), *frame = viewWithIdentifier(mapView, @"map.pictureframe");
+        std::string surface, marked, above, after;
+        bool pastMarks = false;
+        for (NSView *v in frame.subviews) {
+            if (v == marks) pastMarks = true;
+            else if (!pastMarks && [v.identifier hasPrefix:@"map.layer."])
+                surface += (surface.empty() ? "" : " ") + std::string([v.identifier substringFromIndex:10].UTF8String);
+            else if (pastMarks) after += (after.empty() ? "" : " ") + std::string(v.identifier.UTF8String ?: "?");
+        }
+        for (NSView *v in marks.subviews) marked += (marked.empty() ? "" : " ") + std::string([v.identifier substringFromIndex:10].UTF8String);
         NSUInteger frameAt = [mapView.subviews indexOfObject:frame];
         for (NSUInteger i = frameAt + 1; i < mapView.subviews.count; ++i)
             if ([mapView.subviews[i].identifier hasPrefix:@"map.layer."])
                 above += (above.empty() ? "" : " ") + std::string([mapView.subviews[i].identifier substringFromIndex:10].UTF8String);
-        CHECK(moved == "ground map sky lines spotlines markers live selection" && above == "hover chrome",
-              "the picture's layers: moved by the picture's mover, in order (%s); above its frame, not moved (%s)", moved.c_str(), above.c_str());
+        CHECK(surface == "ground map sky" && marked == "lines spotlines markers live selection" && (after.empty() || after == "map.turn") &&
+                  above == "hover chrome",
+              "the picture's layers: in its frame the surface's (%s), then the marks' mover's (%s), then %s; above its frame, not moved (%s)",
+              surface.c_str(), marked.c_str(), after.empty() ? "nothing" : after.c_str(), above.c_str());
     }
     std::string docWas = H.doc, pathWas = H.path;
     H.doc = kLog;
@@ -283,7 +293,7 @@ void pictureLayers() {
         CHECK(drawn == shown && gDraws["layer.ground"] == 1, "Map Detail's regions changed: every layer shown drawn again, the ground too (%s; shown: %s)",
               drawn.c_str(), shown.c_str());
     }
-    {  // The chrome stays where it is during a gesture, under which the picture moves; after it, where it was.
+    {  // The chrome stays where it is during a gesture, under which the map moves (the marks moved with it); after it, where it was.
         settle();
         NSView *chrome = layerView("chrome"), *frame = viewWithIdentifier(mapView, @"map.pictureframe");
         NSRect legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
@@ -300,22 +310,23 @@ void pictureLayers() {
         [mapView mouseDragged:dragBy(60, 20)];
         [mapView mouseDragged:dragBy(40, 10)];
         bool under = ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"gesturing"));
-        NSPoint legendShown = shownAt(chrome, corner), mapShown = shownAt(layerView("map"), mid);
+        NSPoint legendShown = shownAt(chrome, corner), mapShown = shownAt(layerView("markers"), mid);
         bool outside = ![chrome isDescendantOf:frame] && NSEqualRects(chrome.frame, mapView.bounds);
-        int during = gDraws["drawRect"];
+        int during = gDraws["layer.chrome"];
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
         settle();
         NSRect legendAfter = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
         double stayed = std::hypot(legendShown.x - corner.x, legendShown.y - corner.y), moved = std::hypot(mapShown.x - mid.x, mapShown.y - mid.y);
         CHECK(under && outside && stayed < 1e-6 && moved > 99 && during == 0 && !NSIsEmptyRect(legend) && NSEqualRects(legend, legendAfter) &&
                   gDraws["layer.chrome"] >= 1,
-              "the legend and the scale bar stay where they are while a drag moves the picture (under way %d; the chrome outside the "
-              "picture's frame %d; the legend's corner shown %.2f points from where it was, the picture's middle %.1f); nothing drawn "
+              "the legend and the scale bar stay where they are while a drag moves the map (under way %d; the chrome outside the "
+              "picture's frame %d; the legend's corner shown %.2f points from where it was, the marks' middle %.1f); the chrome not drawn "
               "meanwhile (%d); after it the legend where it was (%d), the chrome drawn again (%d)",
               under, outside, stayed, moved, during, NSEqualRects(legend, legendAfter), gDraws["layer.chrome"]);
         east();
     }
-    {  // The margin: a drag that uncovers the view's west edge shows the land the ground drew there, not the ocean under the picture.
+    {  // The margin: a drag that uncovers the view's west edge shows the land there (the ground placed by whole pixels, the map drawn for
+       // the view), not the ocean.
         settle();
         NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
         NSPoint inside = [mapView convertPoint:mid toView:nil];
@@ -336,8 +347,8 @@ void pictureLayers() {
         std::array<int, 4> land = shownPixel(after, edge);
         std::array<int, 4> ocean = shownPixel(after, [mapView convertPoint:pointFor(-72.5, 38.2) fromView:nil]);  // off Delaware
         CHECK(reached && ocean[0] >= 0 && pixelGap(uncovered, land) <= 4 && pixelGap(uncovered, ocean) > 20,
-              "a drag within the margin uncovers the map already drawn: the ground reaches there (%d), and shows the land the settled "
-              "map shows there (%d %d %d against %d %d %d), not the ocean (%d %d %d)",
+              "a drag within the margin: the west edge it uncovers shows the land, the ground reaching there (%d), as the settled map shows "
+              "it (%d %d %d against %d %d %d), not the ocean (%d %d %d)",
               reached, uncovered[0], uncovered[1], uncovered[2], land[0], land[1], land[2], ocean[0], ocean[1], ocean[2]);
         east();
     }

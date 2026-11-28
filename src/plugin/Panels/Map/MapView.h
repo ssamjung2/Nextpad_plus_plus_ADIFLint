@@ -2,7 +2,8 @@
 // MapView.mm holds the view (the plane, the pointer, the legend), MapLayers.mm draws the
 // map's parts, one method each, in the drawing's order, MapCaches.h is what they keep between
 // frames, MapPicture.mm the picture's layers they are drawn in (MapLayerTable.h: which parts,
-// and what makes each stale), and MapGesture.mm moves the picture during a gesture.
+// and what makes each stale), MapGesture.mm follows a gesture with them, and MapTurn.mm turns
+// the globe on the GPU then.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -277,17 +278,34 @@ struct GroundPlace {
     }
 };
 
+/// The view a picture was drawn for: the plane's centre and the points a plane unit takes, the zoom; on the globe, where it is turned.
+struct DrawnView {
+    int kind = -1;  // the projection
+    double cx = 0, cy = 0, ppu = 1, zoom = 1, lat = 0, lon = 0;
+    bool operator==(const DrawnView &o) const {
+        return kind == o.kind && cx == o.cx && cy == o.cy && ppu == o.ppu && zoom == o.zoom && lat == o.lat && lon == o.lon;
+    }
+    bool operator!=(const DrawnView &o) const { return !(*this == o); }
+};
+
 /// A gesture under way (MapGesture.mm): a run of steps the user is in the middle of. Each step changes the view's numbers as a step
-/// always did, and moves the picture last drawn to where they put it; the map is drawn once, sharp, when the gesture ends.
+/// always did; the surface (the map's features) follows each step, drawn again or (the globe) turned on the GPU, and the marks are
+/// moved with it (hidden on the globe); the marks are drawn sharp when the gesture ends (or a zoom pauses).
 struct Gesture {
     /// What is moving the view, and so what ends it: a drag (its mouseUp), a trackpad's or Magic Mouse's scroll (its phase ended or
     /// cancelled, then its momentum's end), a pinch (its phase), a mouse's wheel (a quiet time), a held key's repeats (its keyUp).
     enum class Kind { None, Drag, Scroll, Pinch, Wheel, Keys };
     Kind kind = Kind::None;
-    // The view the picture shown was drawn for: the plane's centre and the points a plane unit takes; on the globe, its centre.
-    double cx = 0, cy = 0, ppu = 1, lat = 0, lon = 0, zoom = 1;
+    // The view when it began, and the views the surface's and the marks' layers were last drawn for (the surface's at each step it
+    // is drawn; the marks' at a pause).
+    DrawnView began, surface, marks;
     bool globe = false;
+    bool zoomed = false;          // the zoom changed: a pause draws the marks for the view then
+    bool cut = false;             // a frame's terrain drawn from a cut of it (MapRelief.mm): the surface drawn again at its end
+    int drawn = 0;                // steps whose surface was drawn (not turned)
+    int turnedSteps = 0;          // steps turned on the GPU (MapTurn.mm)
     PictureLayers held = 0;       // the layers marked meanwhile (the spots, data, a setting): drawn in the end's frame
+    bool turned = false;          // the globe turned on the GPU now (MapTurn.mm), over the surface
     bool momentumAwaited = false;  // a scroll's fingers lifted: its momentum may follow (the quiet time waits for it)
     uint64_t start = 0;           // its signpost interval's start (mach_absolute_time), for the benchmark's hook
     // After it ended: the interval from its end until its sharp frame is drawn ("gestureSettle"), kept over the next gesture's state.
@@ -396,18 +414,19 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     size_t _parksPlacedCount;      // counts placeParks' new placements: the park labels are placed again after one
     size_t _qsosPerBandGeneration;  // counts setQsosPerBand: the colour-blind safe palette's band colours follow it
     // The picture (MapGesture.mm, MapPicture.mm): the map is drawn in layers (_pictureLayerViews, MapLayerTable.h's order), the
-    // moved ones inside _pictureMove, whose layer's transform moves and scales them during a gesture, inside _pictureFrame, which
-    // clips them to the view; _gestureUnder (the map's background and its world, below) and _gestureOver (the globe's disc kept,
-    // above) show then.
-    NSView *_pictureMove, *_pictureFrame, *_gestureUnder, *_gestureOver;
+    // surface's and the marks' inside _pictureFrame, which clips them to the view, the marks' inside _marksMove, whose layer's
+    // transform moves and scales them during a gesture.
+    NSView *_marksMove, *_pictureFrame;
     NSArray<NSView *> *_pictureLayerViews;
     // While a layer is drawn: what it picks out (lit), hover's and the selection's, and whether it draws only that (hover's and the
-    // selection's layers); the moved layers draw nothing lit.
+    // selection's layers); the picture frame's layers draw nothing lit.
     ADIFMapHit _litHover, _litSelected;
     BOOL _litOnly;
     NSString *_creditDrawn;                         // the credit line the chrome drew last
     mapview::GroundPlace _ground;                   // where the ground is drawn from (MapPicture.mm)
     BOOL _groundMarked;  // the ground drawn again when next placed, wherever it is: what it draws changed, not only where
+    BOOL _markNow;       // layers marked during a gesture for its step (the surface) or a pause (the marks), not held to its end
+    NSTimer *_gesturePause;  // a zoom paused part-way: the marks drawn for the view then (MapGesture.mm)
     BOOL _drawingOne;                               // the picture drawn as one (drawPicture:): the map layer draws the base map itself
     size_t _layerDraws[mapview::kPictureLayerCount];  // each layer's drawings since the view was made (for the tests)
     mapview::Gesture _gesture;
@@ -416,6 +435,15 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     CFRunLoopObserverRef _gestureIdle;  // starts the quiet time once the run loop is about to wait, the step's commit done
     double _quietPending;        // the quiet time it starts (0: none)
     NSPoint _pointer;            // where the pointer was last seen in the view (NAN: not in it), for hover after a gesture
+    // The globe turned on the GPU during a gesture (MapTurn.mm): its view, its pictures and what they were drawn for; the drawing kept
+    // for the world's picture (the Equirectangular projection's, apart from the globe's); and while a picture's tile is drawn, the
+    // area the parts draw over.
+    id _turn;
+    std::shared_ptr<mapview::MapCaches> _turnCaches;
+    uint64_t _turnGeneration;     // counts the look's changes to what the pictures show: drawn again before one is shown after one
+    uint64_t _turnLogGeneration;  // counts the log's (and the whole map's): shown a little behind, drawn again ahead with the pointer over
+    BOOL _drawingTurn;
+    NSRect _turnArea;
 }
 @property(nonatomic) BOOL showContacts;
 @property(nonatomic) std::set<std::string> hiddenPrograms;
@@ -525,6 +553,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)clampCenter;
 - (NSPoint)planeToView:(double)x y:(double)y;
 - (void)viewToPlane:(NSPoint)p x:(double *)x y:(double *)y;
+/// The globe turned so the place under view point `from` comes under `to` (a drag's step), north kept up.
+- (void)turnFrom:(NSPoint)from to:(NSPoint)to;
 - (mapview::ViewTransform)viewTransform;  // the frame's while one is drawn, else worked out now
 - (mapview::MapCaches &)caches;
 - (BOOL)lonLatAt:(NSPoint)p lon:(double *)lon lat:(double *)lat;
@@ -573,6 +603,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)setFrameSize:(NSSize)size;
 /// What is under the pointer at a point of the window worked out, and told (mouseMoved's, and a gesture's end).
 - (void)hoverAtWindowPoint:(NSPoint)at;
+/// The pointer over the map: what a gesture would show made ahead once it rests, if it is behind.
+- (void)pointerOverMap;
 @end
 
 // The map's parts (MapLayers.mm), in the drawing's order.
@@ -609,6 +641,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSView *)pictureLayerView:(mapview::PictureLayer)layer;
 /// A layer drawn into the current graphics context (its view's drawRect:), by Night recoloured.
 - (void)drawPictureLayer:(mapview::PictureLayer)layer;
+/// Whether a layer view's own mark (AppKit's) waits for the gesture's end: during a gesture, but for its step's surface or a pause.
+- (BOOL)holdsMarks;
 /// The ground drawn into its layer's context (Core Animation's): the base map over the view and its margin.
 - (void)drawGround:(CGContextRef)ctx;
 /// The ground drawn through a parent (a picture of the view, the layer's renderInContext:): what it shows at rest.
@@ -616,6 +650,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// The map drawn into the current graphics context, as the view shows it: every layer's parts in order (Export PNG and Copy draw it
 /// into a bitmap). On the Night palette, drawn off screen and recoloured as one.
 - (void)drawPicture:(NSRect)dirty;
+/// Layers' parts, by day and unlit, into the current graphics context over `area`, the plane drawn by `xf` (a tile of the globe's turn's
+/// pictures, MapTurn.mm, which sets the projection and the area the parts draw over).
+- (void)drawLayers:(mapview::PictureLayers)layers in:(NSRect)area transform:(const mapview::ViewTransform &)xf;
 /// Each picture layer's drawings since the view was made ("map 3, sky 0, ..."). For the harness's checks of what a change draws.
 - (NSString *)layerDrawsForTests;
 @end
@@ -639,6 +676,43 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)endGesture;
 /// A gesture under way put away, the Map closed or hidden: its picture and timer gone, the map marked to be drawn when it shows.
 - (void)putAwayGesture;
+/// `layers` (the surface's or the marks' sets) drawn for the view now during a gesture: the surface at a step, the marks at a pause,
+/// their mover put back in place.
+- (void)drawForStep:(mapview::PictureLayers)layers;
+/// The view as it is now, as a picture drawn for it keeps it.
+- (mapview::DrawnView)drawnNow;
+@end
+
+// The globe turned on the GPU during a gesture (MapTurn.mm): pictures of the map's features (the whole world's, Equirectangular, and the
+// view's region's, in the globe's projection), wrapped onto the disc at each step by the inverse of the globe's projection.
+@interface ADIFMapView (Turn)
+/// Whether the turn's pictures show the view as it is now at a texel a device pixel or more wherever it shows (checked at points over
+/// the view): NO when none is ready, or the zoom is past them; the gesture then draws the surface at each step.
+- (BOOL)turnCovers;
+/// The same with `margin` times the texels a device pixel the sharpness keeps (a gesture's steps back to the turn need some to spare,
+/// so the turn and the drawn steps don't take turns at the line).
+- (BOOL)turnCoversBy:(double)margin;
+/// The turn shown for a gesture on the globe, if its pictures cover the view (turnCovers): NO when they don't (or no Metal device).
+- (BOOL)beginTurn;
+/// The turned globe drawn for the view as it is now (a step's).
+- (void)showTurn;
+/// The turn hidden (the gesture's end: in the commit that shows the sharp frame; or a step its pictures don't cover).
+- (void)endTurn;
+/// The turn's state: shown or not, its pictures' sizes, the one being drawn, and the last frame's numbers (where the globe was turned,
+/// the disc's radius and centre in the view, points, whether the region's picture was bound), whether they cover the view now (and
+/// the last point found short: where, which part, each picture's texels a pixel), the last step's GPU time. For the harness.
+- (NSString *)turnForTests;
+/// The pictures made now, every tile at once, and how long it took (the harness's: it waits for no run loop).
+- (NSString *)makeTurnForTests;
+/// The tiles' and the slices' times since this was last asked: how many, the median, the longest (ms). For the benchmark.
+- (NSString *)turnTilesForTests;
+/// The area the layers' parts draw over: the view's bounds, or the tile's while one is drawn.
+- (NSRect)partsArea;
+/// What a gesture on the globe would show, made ahead a moment after the Map has drawn and while it is still (its pictures, drawn a
+/// slice at a time), so a gesture's first step shows it at once.
+- (void)gestureWillComeLater;
+/// Whether what a gesture would show (the turn's pictures) is behind what the Map shows: made ahead when the pointer is over the map.
+- (BOOL)gesturePartsBehind;
 @end
 
 // The terrain (MapRelief.mm).

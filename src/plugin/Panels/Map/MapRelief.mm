@@ -6,6 +6,10 @@
 // those facing it. Flat ground keeps the palette's colour in every palette. The flat maps draw the
 // image itself (in bands of latitude for Mercator and Equal Earth, whose rows aren't evenly
 // spaced); the globe samples it for each few points of the view, again only when the view moves.
+// A gesture's frame on a flat map and a tile of the globe's turn's picture (MapTurn.mm) draw a cut
+// of it instead: the part they show, from the copy whose pixels are no farther apart than the
+// device's (never magnified past what the image itself gives): drawing the whole image costs its
+// conversion, some 180 ms (measured, report h8m2c), whatever part of it shows.
 
 #import "Panels/Map/MapView.h"
 
@@ -29,6 +33,16 @@ struct Relief {
     // Over levels[0], as shadows and as light (shadeImages), and each a degree of latitude at a time, north first.
     CGImageRef shadow = nullptr, light = nullptr;
     std::vector<CGImageRef> shadowBands, lightBands;
+    // Each level's, as shadows and as light ([0] the two above): what a cut is taken from.
+    std::vector<CGImageRef> levelShadow, levelLight;
+};
+
+// A cut of a level's pixels (columns x0 to x1, rows y0 to y1 from the top) as shadows and light: parts of the level's own images
+// (measured faster than images of their own over the same rows: 32 against 63 ms a 4x pinch's step, heavy, report h8m2c section 3b),
+// released by the caller.
+struct Cut {
+    CGImageRef shadow = nullptr, light = nullptr;
+    CGRect onPlane = CGRectNull;  // where they go, Equirectangular (west, south, width, height in degrees)
 };
 
 // The grey read as shadows (0 black to 128 and over white) and as light (128 and under black, 255
@@ -48,6 +62,17 @@ void shadeImages(CGDataProviderRef provider, size_t w, size_t h, CGImageRef *sha
     }
     *shadow = CGImageCreate(w, h, 8, 8, w, shadows, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
     *light = CGImageCreate(w, h, 8, 8, w, lights, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
+}
+
+Cut cut(const Relief &r, size_t level, long x0, long y0, long x1, long y1) {
+    Cut c;
+    const Relief::Level &l = r.levels[level];
+    x0 = std::clamp(x0, 0L, (long)l.w), x1 = std::clamp(x1, x0, (long)l.w), y0 = std::clamp(y0, 0L, (long)l.h), y1 = std::clamp(y1, y0, (long)l.h);
+    if (x1 <= x0 || y1 <= y0 || level >= r.levelShadow.size() || !r.levelShadow[level] || !r.levelLight[level]) return c;
+    CGRect part = CGRectMake(x0, y0, x1 - x0, y1 - y0);
+    c.shadow = CGImageCreateWithImageInRect(r.levelShadow[level], part), c.light = CGImageCreateWithImageInRect(r.levelLight[level], part);
+    c.onPlane = CGRectMake(-180 + x0 * 360.0 / l.w, 90 - y1 * 180.0 / l.h, (x1 - x0) * 360.0 / l.w, (y1 - y0) * 180.0 / l.h);
+    return c;
 }
 
 // Shadows multiplied, then light screened, into `rect`.
@@ -116,6 +141,14 @@ const Relief &relief() {
             r.shadowBands.push_back(CGImageCreateWithImageInRect(r.shadow, rows));
             r.lightBands.push_back(CGImageCreateWithImageInRect(r.light, rows));
         }
+    r.levelShadow.push_back(r.shadow), r.levelLight.push_back(r.light);
+    for (size_t i = 1; i < r.levels.size(); ++i) {
+        CGDataProviderRef p = CGDataProviderCreateWithData(nullptr, r.levels[i].px.data(), r.levels[i].px.size(), nullptr);
+        CGImageRef sh = nullptr, li = nullptr;
+        shadeImages(p, r.levels[i].w, r.levels[i].h, &sh, &li);
+        CGDataProviderRelease(p);
+        r.levelShadow.push_back(sh), r.levelLight.push_back(li);
+    }
     return r;
 }
 
@@ -165,8 +198,34 @@ struct ReliefShown {
     CGContextEOClip(ctx);
     double strength = (_look.terrain >= 2 ? 0.9 : 0.5) * fade;
     CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+    // A gesture's frame on a flat map, a tile of the turn's picture: a cut of the copy whose pixels a device pixel at most apart (by
+    // the context's own scale: a device pixel a plane unit), of the part it shows.
+    bool cutting = (self.gesturing && !_drawingOne) || _drawingTurn;
+    if (cutting && !_drawingTurn && _pr.kind() != adif::Projection::Globe) _gesture.cut = true;  // its end draws the whole image again
+    size_t cutLevel = 0;
+    if (cutting) {
+        CGAffineTransform m = CGContextGetCTM(ctx);
+        double perUnit = std::hypot(m.a, m.b);  // device pixels a plane unit (a degree of longitude on the flat maps)
+        while (cutLevel + 1 < r.levels.size() && r.levels[cutLevel + 1].w / 360.0 >= perUnit) ++cutLevel;
+    }
+    const Relief::Level &cutFrom = r.levels[cutLevel];
+    auto columns = [&](double west, double east, long *x0, long *x1) {
+        *x0 = (long)std::floor((std::max(west, -180.0) + 180) / 360 * cutFrom.w) - 2, *x1 = (long)std::ceil((std::min(east, 180.0) + 180) / 360 * cutFrom.w) + 2;
+    };
     switch (_pr.kind()) {
-        case adif::Projection::Equirectangular: drawShade(ctx, CGRectMake(-180, -90, 360, 180), r.shadow, r.light, strength); break;
+        case adif::Projection::Equirectangular:
+            if (cutting) {
+                long x0, x1;
+                columns(CGRectGetMinX(view), CGRectGetMaxX(view), &x0, &x1);
+                long y0 = (long)std::floor((90 - std::min(CGRectGetMaxY(view), 90.0)) / 180 * cutFrom.h) - 2;
+                long y1 = (long)std::ceil((90 - std::max(CGRectGetMinY(view), -90.0)) / 180 * cutFrom.h) + 2;
+                Cut c = cut(r, cutLevel, x0, y0, x1, y1);
+                drawShade(ctx, c.onPlane, c.shadow, c.light, strength);
+                CGImageRelease(c.shadow), CGImageRelease(c.light);
+                break;
+            }
+            drawShade(ctx, CGRectMake(-180, -90, 360, 180), r.shadow, r.light, strength);
+            break;
         case adif::Projection::Mercator:
         case adif::Projection::EqualEarth:
             for (size_t i = 0; i < r.shadowBands.size(); ++i) {  // each degree of latitude as wide as the map is half-way down it
@@ -177,6 +236,17 @@ struct ReliefShown {
                 _pr.forward(180, north - 0.5, &edge, &y);
                 CGRect band = CGRectMake(-edge, bottom, 2 * edge, top - bottom);
                 if (band.size.height <= 1e-9 || !CGRectIntersectsRect(band, view)) continue;
+                if (cutting) {  // the band's rows of the level, its columns in view (a longitude is x / edge * 180 along it)
+                    long x0, x1;
+                    columns(CGRectGetMinX(view) / edge * 180, CGRectGetMaxX(view) / edge * 180, &x0, &x1);
+                    long y0 = (long)std::lround(i * cutFrom.h / 180.0), y1 = (long)std::lround((i + 1) * cutFrom.h / 180.0);
+                    Cut c = cut(r, cutLevel, x0, y0, x1, y1);
+                    if (!c.shadow) continue;
+                    CGRect part = CGRectMake(c.onPlane.origin.x / 180 * edge, bottom, c.onPlane.size.width / 180 * edge, top - bottom);
+                    drawShade(ctx, part, c.shadow, c.light, strength);
+                    CGImageRelease(c.shadow), CGImageRelease(c.light);
+                    continue;
+                }
                 drawShade(ctx, band, r.shadowBands[i], r.lightBands[i], strength);
             }
             break;
@@ -190,6 +260,12 @@ struct ReliefShown {
                 // A sample every point or so, fewer in a big window; from the copy whose pixels are
                 // about as far apart as the samples, so the zoomed-out globe isn't grainy.
                 double pixels = rect.size.width * ppu * rect.size.height * ppu;
+                if (_drawingTurn) {  // a tile of the turn's region (MapTurn.mm): sampled as the view itself is, however large the tile
+                    CGRect seen = CGRectIntersection(CGRectMake(_cx - b.size.width / 2 / ppu, _cy - b.size.height / 2 / ppu, b.size.width / ppu,
+                                                                b.size.height / ppu),
+                                                     CGRectMake(-180 / M_PI, -180 / M_PI, 360 / M_PI, 360 / M_PI));
+                    pixels = seen.size.width * ppu * seen.size.height * ppu;
+                }
                 double step = std::max(1.0, std::sqrt(pixels / 600000));
                 shown.w = (size_t)std::max(1.0, std::ceil(rect.size.width * ppu / step));
                 shown.h = (size_t)std::max(1.0, std::ceil(rect.size.height * ppu / step));

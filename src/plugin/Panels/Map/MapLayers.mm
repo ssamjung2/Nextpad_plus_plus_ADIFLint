@@ -299,8 +299,11 @@ bool boxesMeet(NSRect a, NSRect b) {
     // world would paint over the controls above and the list below.
     CGContextSaveGState(ctx);
     CGContextClipToRect(ctx, NSRectToCGRect(b));
-    setFill(ctx, pal.background);
-    CGContextFillRect(ctx, NSRectToCGRect(b));
+    // The globe's turn (MapTurn.mm) has the background and the lit ocean drawn under its picture by its shader: they stay clear.
+    if (!_drawingTurn) {
+        setFill(ctx, pal.background);
+        CGContextFillRect(ctx, NSRectToCGRect(b));
+    }
     double ppu = d.ppu;
     if (!d.world) {  // no room yet, or no view to fit: nothing to draw
         CGContextRestoreGState(ctx);
@@ -312,14 +315,14 @@ bool boxesMeet(NSRect a, NSRect b) {
     bool globe = d.globe;
     NSPoint middle = [self planeToView:0 y:0];
     double radius = 180 / M_PI * ppu;  // the globe's, in points
-    if (globe) {  // a thin glow of air round it
+    if (globe && !_drawingTurn) {  // a thin glow of air round it (the turn's shader draws its own)
         NSGradient *air = [[NSGradient alloc] initWithColors:@[ rgb(pal.river, pal.dark ? 0.45 : 0.35), rgb(pal.river, 0) ]];
         [air drawFromCenter:middle radius:radius toCenter:middle radius:radius * 1.07 options:0];
     }
     [rgb(pal.ocean) setFill];
-    [world fill];
+    if (!_drawingTurn) [world fill];
     [world addClip];
-    if (globe) {  // lit from the upper left
+    if (globe && !_drawingTurn) {  // lit from the upper left (the turn's shader lights its own: it stays where the view puts it)
         NSColor *sea = rgb(pal.ocean);
         NSGradient *light = [[NSGradient alloc] initWithColors:@[ [sea blendedColorWithFraction:0.22 ofColor:NSColor.whiteColor], sea,
                                                                   [sea blendedColorWithFraction:0.3 ofColor:NSColor.blackColor] ]];
@@ -397,7 +400,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGContextStrokePath(ctx);
         CGContextRestoreGState(ctx);
     }
-    if (globe) {  // the edge turns away into shadow, so the globe looks round
+    if (globe && !_drawingTurn) {  // the edge turns away into shadow, so the globe looks round (the turn's shader shades its own)
         NSGradient *edge = [[NSGradient alloc] initWithColors:@[ [NSColor colorWithCalibratedWhite:0 alpha:0], [NSColor colorWithCalibratedWhite:0 alpha:pal.dark ? 0.38 : 0.18] ]];
         [edge drawFromCenter:middle radius:radius * 0.72 toCenter:middle radius:radius options:0];
     }

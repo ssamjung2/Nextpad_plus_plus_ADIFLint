@@ -2,12 +2,14 @@
 
 // The Interactive Map's picture layers: the map is drawn as these, bottom first, each a view of its own drawn again only when what it
 // shows changes. Each is a run of the drawing's parts in their order, so drawn in this order into one picture they give the bytes
-// one drawing of them all gives. The moved ones are children of the picture's mover (MapGesture.mm), moved and scaled together by
-// its one transform during a gesture; hover and the chrome (the legend, the scale bar, the information box, the spot rate, the
-// credit line) are above the picture's frame and stay where they are.
+// one drawing of them all gives. During a gesture (MapGesture.mm) the surface's layers are drawn again for the view at each step on
+// the flat maps, and on the globe turned on the GPU (MapTurn.mm) or drawn again; the marks' layers are children of the marks' mover,
+// moved and scaled by its transform until the gesture's end (hidden on the globe); hover and the chrome (the legend, the scale bar,
+// the information box, the spot rate, the credit line) are above the picture's frame and stay where they are.
 //
 // Staleness: each layer's entry says which changes it shows (Shows) and lookChanges which of the look's fields it draws from; a change
-//            marks the layers that show it (-[ADIFMapView markChanges:]) and only those are drawn again.
+//            marks the layers that show it (-[ADIFMapView markChanges:]) and only those are drawn again. The globe's turn's pictures
+//            (kTurnedLayers, MapTurn.mm) keep their own keys, checked when a gesture needs them.
 // See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/WINDOWING_ARCHITECTURE.md, G5 and 10.6.
 #pragma once
 
@@ -19,17 +21,27 @@
 
 namespace mapview {
 
-/// The picture's layers, bottom first. Ground holds the map past the view's edges for a gesture to uncover (a layer of its own,
-/// MapPicture.mm); Map to Selection are moved during a gesture; Hover and Chrome stay where they are.
-/// (Declared in MapView.h, with PictureLayers, a set of them, and kPictureLayerCount.)
+/// The picture's layers, bottom first. Ground holds the base map past the view's edges (a layer of its own, MapPicture.mm: a pan by
+/// less than its margin places it by whole pixels instead of drawing it again); Ground to Sky are the surface, Lines to Selection the
+/// marks; Hover and Chrome stay where they are. (Declared in MapView.h, with PictureLayers, a set of them, and kPictureLayerCount.)
 enum class PictureLayer : uint8_t { Ground, Map, Sky, Lines, SpotLines, Markers, Live, Selection, Hover, Chrome };
 static_assert((size_t)PictureLayer::Chrome + 1 == kPictureLayerCount, "kPictureLayerCount (MapView.h) counts the layers");
 constexpr PictureLayers layerBit(PictureLayer l) { return 1u << (unsigned)l; }
 constexpr PictureLayers kAllPictureLayers = (1u << kPictureLayerCount) - 1;
-/// The layers a gesture moves (the mover's children).
-constexpr PictureLayers kMovedLayers = layerBit(PictureLayer::Ground) | layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky) |
-                                       layerBit(PictureLayer::Lines) | layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
+/// How a layer follows a gesture: drawn again for the view at each step (the surface: the map's features; on the globe the turn shows
+/// them while its pictures hold the zoom), moved and scaled by the marks' mover until the gesture's end or a pause (the marks: what is
+/// drawn on the map; hidden on the globe, and past twice their scale), or not at all (above the picture's frame).
+enum class Follows : uint8_t { None, Drawn, Moved };
+/// The surface's layers and the marks', and both: the picture frame's.
+constexpr PictureLayers kSurfaceLayers = layerBit(PictureLayer::Ground) | layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
+constexpr PictureLayers kMarksLayers = layerBit(PictureLayer::Lines) | layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
                                        layerBit(PictureLayer::Live) | layerBit(PictureLayer::Selection);
+constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
+
+/// The layers the globe's turn draws into its pictures (MapTurn.mm): what lies on the surface and turns with it (the ground's base map
+/// is the map layer's there). The marks (the lines, the markers, the spots, the selection) are hidden while the globe turns, and drawn
+/// at the gesture's end.
+constexpr PictureLayers kTurnedLayers = layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
 
 /// What changes the picture. Each layer shows some of these; a change marks those layers.
 enum PictureChange : uint32_t {
@@ -48,12 +60,12 @@ enum PictureChange : uint32_t {
     kChangeSunAt = 1u << 11,       // the QSO whose time the sun is drawn for (Sun at: the selected QSO's), with the sun shown
 };
 
-/// A picture layer: its name (its view's identifier is "map.layer." and this), whether a gesture moves it, the changes it shows, and
+/// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, and
 /// which of the sidebar's layers (MapLayerId) it draws.
 struct PictureLayerSpec {
     PictureLayer layer;
     const char *name;
-    bool moved;
+    Follows follows;
     uint32_t shows;
     std::array<bool, kLayerCount> draws;  // by MapLayerId
 };
@@ -70,32 +82,33 @@ constexpr std::array<bool, kLayerCount> drawing(std::initializer_list<MapLayerId
 inline const std::array<PictureLayerSpec, kPictureLayerCount> &pictureLayers() {
     using namespace layertable;
     static const std::array<PictureLayerSpec, kPictureLayerCount> table = {{
-        // The base map (drawBase) over the view and a margin round it, for a gesture to uncover; at rest Map covers it.
-        {PictureLayer::Ground, "ground", true, kChangeView | kChangeDetail, drawing({})},
+        // The base map (drawBase) over the view and a margin round it, placed for a pan by whole pixels; at rest Map covers it (or,
+        // with the terrain, draws none of it).
+        {PictureLayer::Ground, "ground", Follows::Drawn, kChangeView | kChangeDetail, drawing({})},
         // The base map, Map Detail, the grid, the worked entities' land and areas, the overlays and their names, IOTA's boxes.
-        {PictureLayer::Map, "map", true, kChangeView | kChangeLog | kChangeDetail,
+        {PictureLayer::Map, "map", Follows::Drawn, kChangeView | kChangeLog | kChangeDetail,
          drawing({kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerIota})},
         // Day and night and the grey line, the aurora, the spots' heat.
-        {PictureLayer::Sky, "sky", true, kChangeView | kChangeSpots | kChangeClock | kChangeSunAt, drawing({kLayerSpots})},
+        {PictureLayer::Sky, "sky", Follows::Drawn, kChangeView | kChangeSpots | kChangeClock | kChangeSunAt, drawing({kLayerSpots})},
         // The cities and their names (and the counties' names after them), the lines to contacts.
-        {PictureLayer::Lines, "lines", true, kChangeView | kChangeLog | kChangeDetail, drawing({kLayerCities, kLayerCounties})},
+        {PictureLayer::Lines, "lines", Follows::Moved, kChangeView | kChangeLog | kChangeDetail, drawing({kLayerCities, kLayerCounties})},
         // The lines from the stations that heard the spots.
-        {PictureLayer::SpotLines, "spotlines", true, kChangeView | kChangeLog | kChangeSpots, drawing({kLayerSpots})},
+        {PictureLayer::SpotLines, "spotlines", Follows::Moved, kChangeView | kChangeLog | kChangeSpots, drawing({kLayerSpots})},
         // The worked squares and the grid's names, the parks (outlines, badges, labels), the distance rings, the DXCC dots, the
         // contacts, the programs' references.
-        {PictureLayer::Markers, "markers", true, kChangeView | kChangeLog | kChangeParks,
+        {PictureLayer::Markers, "markers", Follows::Moved, kChangeView | kChangeLog | kChangeParks,
          drawing({kLayerSquares, kLayerCountries, kLayerPota})},
         // The beacons, the spotters, the spots and their labels (the chosen spot's always), your station.
-        {PictureLayer::Live, "live", true, kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeChosenSpot,
+        {PictureLayer::Live, "live", Follows::Moved, kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeChosenSpot,
          drawing({kLayerSpots})},
         // What is chosen, picked out, its path from home, its square, the spotlight, its halo; a search's find.
-        {PictureLayer::Selection, "selection", true,
+        {PictureLayer::Selection, "selection", Follows::Moved,
          kChangeView | kChangeLog | kChangeSpots | kChangeSelection | kChangeParks | kChangeDetail | kChangeChrome, drawing({})},
         // What is under the pointer, picked out (hidden during a gesture).
-        {PictureLayer::Hover, "hover", false, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
+        {PictureLayer::Hover, "hover", Follows::None, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
          drawing({})},
         // The spot rate, the legend, the information box, the scale bar, the credit line.
-        {PictureLayer::Chrome, "chrome", false,
+        {PictureLayer::Chrome, "chrome", Follows::None,
          kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeSunAt | kChangeParks | kChangeDetail | kChangeChrome,
          drawing({})},
     }};

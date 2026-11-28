@@ -21,6 +21,7 @@
 #include <cmath>
 #include <dlfcn.h>
 #include <fstream>
+#include <list>
 #include <optional>
 #include <sstream>
 
@@ -163,19 +164,30 @@ CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::Det
     return caches.detail.front().path;
 }
 
-// A layer projected onto the plane, kept for the projection in use (and the globe's turn).
+// A layer projected onto the plane, kept for the last few projections used (with the globe's turn): the view's, and the globe's
+// turn's picture of the world (MapTurn.mm, Equirectangular) beside the globe's, so neither throws the other's away.
 // On the globe, shapes are cut where they go behind (adif::projectShape).
 CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRank) {
     ADIF_ASSERT_MAIN("the base map's projected paths used (projectedLayer)");
-    static std::map<std::tuple<int, int>, CGPathRef> cache;
-    static std::tuple<int, long, long> cachedFor{-1, 0, 0};
-    std::tuple<int, long, long> key{(int)pr.kind(), std::lround(pr.centerLat() * 1e6), std::lround(pr.centerLon() * 1e6)};
-    if (key != cachedFor) {
-        for (auto &kv : cache) CGPathRelease(kv.second);
-        cache.clear();
-        cachedFor = key;
+    using Key = std::tuple<int, long, long>;
+    struct Kept {
+        Key key;
+        std::map<std::tuple<int, int>, CGPathRef> paths;
+    };
+    constexpr size_t kProjections = 3;  // the view's projection, the turn's, and the one before (a flat map and the globe, say)
+    static std::list<Kept> kept;        // the newest first
+    Key key{(int)pr.kind(), std::lround(pr.centerLat() * 1e6), std::lround(pr.centerLon() * 1e6)};
+    auto at = std::find_if(kept.begin(), kept.end(), [&](const Kept &k) { return k.key == key; });
+    if (at == kept.end()) {
+        kept.push_front(Kept{key, {}});
+        if (kept.size() > kProjections) {
+            for (auto &kv : kept.back().paths) CGPathRelease(kv.second);
+            kept.pop_back();
+        }
+    } else if (at != kept.begin()) {
+        kept.splice(kept.begin(), kept, at);
     }
-    CGPathRef &p = cache[{(int)l, maxRank}];
+    CGPathRef &p = kept.front().paths[{(int)l, maxRank}];
     if (p) return p;
     MAP_INTERVAL("projectedLayer");
     bool polygons = l == adif::MapLayer::Land110 || l == adif::MapLayer::Land50 || l == adif::MapLayer::Lakes110 || l == adif::MapLayer::Lakes50;
@@ -239,7 +251,8 @@ struct GestureStep {
 // only the layers that show it: markChanges:), held while a gesture is under way.
 - (void)setNeedsDisplay:(BOOL)flag {
     if (flag) {
-        _groundMarked = YES;  // the ground drawn again too, not only placed
+        _groundMarked = YES;    // the ground drawn again too, not only placed
+        ++_turnLogGeneration;  // and the globe's turn's picture is behind
         return [self markLayers:mapview::kAllPictureLayers];
     }
     for (NSView *v in _pictureLayerViews) [v setNeedsDisplay:NO];
@@ -247,20 +260,21 @@ struct GestureStep {
 
 - (void)setNeedsDisplayInRect:(NSRect)rect {
     _groundMarked = YES;
+    ++_turnLogGeneration;
     [self markLayers:mapview::kAllPictureLayers];
 }
 
-// Drawn now, as the view's own drawing was (the picture placed, then its layers drawn): AppKit doesn't display a layer-backed
+// Drawn now, as the view's own drawing was (the marks placed, then the layers drawn): AppKit doesn't display a layer-backed
 // subview for its parent's display (measured).
 - (void)displayIfNeeded {
     [super displayIfNeeded];
-    [_pictureMove displayIfNeeded];
+    [_marksMove displayIfNeeded];
     [self displayLayers:NO];
 }
 
 - (void)display {
     [super display];
-    [_pictureMove display];
+    [_marksMove display];
     [self displayLayers:YES];
 }
 
@@ -696,6 +710,7 @@ struct GestureStep {
 // Only the layers that draw from the fields that changed (MapLayerTable.h's lookChanges).
 - (void)setLook:(ADIFMapLook)look {
     mapview::PictureLayers changed = mapview::lookChanges(_look, look);
+    if (changed & mapview::kTurnedLayers) ++_turnGeneration;
     _look = look;
     [self markLayers:changed];
 }
@@ -770,6 +785,41 @@ struct GestureStep {
     double lat = std::clamp(_pr.centerLat() - dy, -90.0, 90.0);
     double lon = _pr.centerLon() - dx / std::max(std::cos(_pr.centerLat() * M_PI / 180), 0.2);
     _pr = adif::Projector(adif::Projection::Globe, lat, lon);
+    [self viewChanged];
+}
+
+// The globe turned so the place under view point `from` comes under `to` (a drag's or a trackpad pan's step: the surface follows the
+// pointer), north kept up: the centre (lat, lon) solved for by Newton's method on the projection's forward (adif_projection.cpp),
+// from rotateBy:'s turn. Where it can't be (`from` off the disc, or no centre with north up puts the place there, near a pole),
+// rotateBy:'s turn, exact at the disc's centre.
+- (void)turnFrom:(NSPoint)from to:(NSPoint)to {
+    double fx, fy, tx, ty, lon, lat;
+    [self viewToPlane:from x:&fx y:&fy];
+    [self viewToPlane:to x:&tx y:&ty];
+    double radius = 180 / M_PI;  // the disc's, in plane units
+    double clat = std::clamp(_pr.centerLat() - (ty - fy), -90.0, 90.0);
+    double clon = _pr.centerLon() - (tx - fx) / std::max(std::cos(_pr.centerLat() * M_PI / 180), 0.2);
+    bool solved = false;
+    if (_pr.inverse(fx, fy, &lon, &lat) && std::hypot(tx, ty) < radius * 0.999) {
+        auto at = [&](double a, double o, double *x, double *y) { return adif::Projector(adif::Projection::Globe, a, o).forward(lon, lat, x, y); };
+        double a = clat, o = clon;
+        for (int i = 0; i < 12 && !solved; ++i) {
+            double x, y, xa, ya, xo, yo;
+            const double h = 1e-6;
+            if (!at(a, o, &x, &y) || !at(a + h, o, &xa, &ya) || !at(a, o + h, &xo, &yo)) break;
+            double ex = x - tx, ey = y - ty;
+            if (std::hypot(ex, ey) < 1e-9) {
+                solved = true;
+                break;
+            }
+            double j11 = (xa - x) / h, j12 = (xo - x) / h, j21 = (ya - y) / h, j22 = (yo - y) / h, det = j11 * j22 - j12 * j21;
+            if (!(std::fabs(det) > 1e-12)) break;
+            a -= (j22 * ex - j12 * ey) / det, o -= (j11 * ey - j21 * ex) / det;
+            if (!(a > -90 && a < 90) || !std::isfinite(o)) break;  // north can't stay up there: the pole is in the way
+        }
+        if (solved) clat = a, clon = o;
+    }
+    _pr = adif::Projector(adif::Projection::Globe, clat, clon);
     [self viewChanged];
 }
 
@@ -1862,6 +1912,7 @@ struct GestureStep {
 }
 
 - (void)hoverAtWindowPoint:(NSPoint)at {
+    [self pointerOverMap];
     // Over one of the controls floating on the map (beside it in its superview), the map has
     // nothing under the pointer.
     NSView *top = self.window.contentView;
@@ -1877,6 +1928,11 @@ struct GestureStep {
     [self markChanges:mapview::kChangeHover];  // hover's own layer: no map layer is drawn for it
     [self placeHoverRings];
     if (self.onHover) self.onHover(h);
+}
+
+// The pointer over the map: what a gesture would show made ahead, if it is behind, once the pointer rests a moment (MapTurn.mm).
+- (void)pointerOverMap {
+    if ([self gesturePartsBehind]) [self gestureWillComeLater];
 }
 
 - (void)mouseExited:(NSEvent *)event {
@@ -1917,7 +1973,10 @@ struct GestureStep {
     double ppu = [self ppu];
     _dragged = YES;
     [[NSCursor closedHandCursor] set];
-    if ([self globe]) return [self rotateBy:event.deltaX / ppu y:-event.deltaY / ppu];  // the surface moves with the pointer
+    if ([self globe]) {  // the surface follows the pointer: the place under it stays under it
+        NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+        return [self turnFrom:NSMakePoint(at.x - event.deltaX, at.y + event.deltaY) to:at];
+    }
     _cx -= event.deltaX / ppu;
     _cy += event.deltaY / ppu;
     [self viewChanged];
@@ -1964,7 +2023,7 @@ struct GestureStep {
     if (!moves) return;
     if (pan) {
         double ppu = [self ppu];
-        if ([self globe]) return [self rotateBy:event.scrollingDeltaX / ppu y:-event.scrollingDeltaY / ppu];
+        if ([self globe]) return [self turnFrom:NSMakePoint(p.x - event.scrollingDeltaX, p.y + event.scrollingDeltaY) to:p];  // as a drag
         _cx -= event.scrollingDeltaX / ppu;
         _cy += event.scrollingDeltaY / ppu;
         [self viewChanged];

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's picture as layers (MapLayerTable.h): a view for each, drawn by its drawRect: only when it is marked (what it shows
-// changed), the moved ones in the picture's mover, hover and the chrome above the picture's frame; under them the ground, a layer of
-// the Map's own drawn asynchronously over the view and a margin round it; and each layer's drawing, its parts in the drawing's order.
-// By Night the moved layers are drawn as one, the map layer's, recoloured as one picture; hover, the selection and the chrome each on
-// its own.
+// changed), the surface's and the marks' in the picture's frame (the marks' in their mover), hover and the chrome above it; under them
+// the ground, a layer of the Map's own drawn asynchronously over the view and a margin round it; and each layer's drawing, its parts
+// in the drawing's order. By Night the surface's and the marks' layers are drawn as one, the map layer's, recoloured as one picture;
+// hover, the selection and the chrome each on its own.
 //
 // Hosting:  ADIFMapView's subviews (MapView.h, the category Picture); the pointer passes through them to the view.
-// See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for the mover; docs/WINDOWING_ARCHITECTURE.md, G5.
+// See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for a gesture; docs/WINDOWING_ARCHITECTURE.md, G5.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -50,13 +50,14 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 - (void)drawRect:(NSRect)dirty {
     [self.map drawPictureLayer:self.pictureLayer];
 }
-// AppKit's marks as well as the Map's: held while a gesture is under way, so the picture it moves stays the one drawn.
+// AppKit's marks as well as the Map's: held while a gesture is under way, drawn at its end (but for its steps' surface, and the
+// marks at a pause).
 - (void)setNeedsDisplay:(BOOL)flag {
-    if (flag && self.map.gesturing) return [self.map markLayers:layerBit(self.pictureLayer)];
+    if (flag && self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
     [super setNeedsDisplay:flag];
 }
 - (void)setNeedsDisplayInRect:(NSRect)rect {
-    if (self.map.gesturing) return [self.map markLayers:layerBit(self.pictureLayer)];
+    if (self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
     [super setNeedsDisplayInRect:rect];
 }
 @end
@@ -101,7 +102,7 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     for (const PictureLayerSpec &spec : pictureLayers()) {
         NSView *v = nil;
         if (spec.layer == PictureLayer::Ground) {  // placed by placeGround, not by its size's following the view's
-            ADIFMapGroundView *ground = [[ADIFMapGroundView alloc] initWithFrame:NSInsetRect(_pictureMove.bounds, -kMargin, -kMargin)];
+            ADIFMapGroundView *ground = [[ADIFMapGroundView alloc] initWithFrame:NSInsetRect(_pictureFrame.bounds, -kMargin, -kMargin)];
             ADIFMapGroundLayer *layer = [ADIFMapGroundLayer layer];
             layer.map = self;
             layer.drawsAsynchronously = YES;
@@ -110,7 +111,7 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
             ground.wantsLayer = YES;
             v = ground;
         } else {
-            ADIFMapLayerView *layerView = [[ADIFMapLayerView alloc] initWithFrame:_pictureMove.bounds];
+            ADIFMapLayerView *layerView = [[ADIFMapLayerView alloc] initWithFrame:_pictureFrame.bounds];
             layerView.map = self;
             layerView.pictureLayer = spec.layer;
             if (@available(macOS 14.0, *)) layerView.clipsToBounds = YES;  // before 14, views clip to their bounds
@@ -118,7 +119,8 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         }
         if (spec.layer != PictureLayer::Ground) v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         v.identifier = [@"map.layer." stringByAppendingString:@(spec.name)];
-        if (spec.moved) [_pictureMove addSubview:v];
+        if (spec.follows == Follows::Drawn) [_pictureFrame addSubview:v positioned:NSWindowBelow relativeTo:_marksMove];
+        else if (spec.follows == Follows::Moved) [_marksMove addSubview:v];
         else [self addSubview:v positioned:NSWindowAbove relativeTo:views.lastObject.superview == self ? views.lastObject : _pictureFrame];
         [views addObject:v];
     }
@@ -244,8 +246,15 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 
 #pragma mark - Marks
 
+- (BOOL)holdsMarks {
+    return self.gesturing && !_markNow;
+}
+
 - (void)markChanges:(uint32_t)changes {
     if (changes & kChangeDetail) _groundMarked = YES;  // Map Detail's paths in the base map: the ground drawn again, not only placed
+    // The globe's turn draws the map's and the sky's parts for any view: the log, Map Detail and IOTA's list leave its picture a little
+    // behind (MapTurn.mm; the sky's clock by its own ten minutes; the spots' heat and the aurora as they were when it was drawn).
+    if (changes & (kChangeLog | kChangeDetail)) ++_turnLogGeneration;
     [self markLayers:layersShowing(changes)];
 }
 
@@ -253,7 +262,7 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     ADIF_ASSERT_MAIN("the Map's picture marked");
     if (!layers || !_pictureLayerViews) return;
     if (paletteAt(_look.palette).night && (layers & kDrawnByMapAtNight)) layers = (layers & ~kDrawnByMapAtNight) | layerBit(PictureLayer::Map);
-    if (self.gesturing) {  // held: drawn when the gesture ends
+    if (self.holdsMarks) {  // held: drawn when the gesture ends
         _gesture.held |= layers;
         return;
     }
@@ -321,7 +330,7 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 // outline) and what MapDrawCtx carries. NO (nothing saved) when the view can't show the map yet.
 - (BOOL)beginParts:(MapDrawCtx &)d {
     CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
-    if (![self prepareFrame:d in:self.bounds]) return NO;
+    if (![self prepareFrame:d in:[self partsArea]]) return NO;
     CGContextSaveGState(ctx);
     CGContextClipToRect(ctx, NSRectToCGRect(d.b));
     CGContextSaveGState(ctx);
@@ -344,10 +353,10 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
             return [self inFrame:^{
                 MAP_INTERVAL("layer.map");
                 MapDrawCtx m;
-                if ([self groundIsWhole] && !_drawingOne) {  // the ground has the base map, terrain and all
+                if ([self groundIsWhole] && !_drawingOne && !_drawingTurn) {  // the ground has the base map, terrain and all
                     if (![self beginParts:m]) return;
                 } else {
-                    [self prepareFrame:m in:self.bounds];
+                    [self prepareFrame:m in:[self partsArea]];
                     [self drawBase:m];
                     if (!m.ctx) return;  // no room yet: the background only
                 }
@@ -505,8 +514,9 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 }
 
 // The credit line follows what the map and markers layers drew (Map Detail's tiles, the parks' outlines): the chrome is marked when
-// it changes.
+// it changes. Not for the globe's turn's pictures (MapTurn.mm), which aren't what the view shows.
 - (void)creditChanged {
+    if (_drawingTurn) return;
     if (![[self creditLine] isEqualToString:_creditDrawn ?: @""]) [self markLayers:layerBit(PictureLayer::Chrome)];
 }
 
@@ -525,11 +535,12 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         [self drawParts:layer];
     }
     ++_layerDraws[(size_t)layer];
-    if (_gesture.settling && !(self.layersMarked & kMovedLayers)) {  // the sharp frame a gesture's end asked for
+    if (_gesture.settling && !(self.layersMarked & kFrameLayers)) {  // the sharp frame a gesture's end asked for
         _gesture.settling = false;
         MAP_INTERVAL_END("gestureSettle", _gesture.settleStart);
     }
     if (layer == PictureLayer::Hover || layer == PictureLayer::Live) [self placeHoverRings];  // where the spot is now
+    if (layer == PictureLayer::Map) [self gestureWillComeLater];  // what the next gesture needs, made while the Map is still
 }
 
 // The picture as one, into the current graphics context as the view shows it (Export PNG and Copy): every layer's parts in order,
@@ -590,6 +601,17 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         [rep drawInRect:b fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:NO hints:nil];
     else
         [rep drawInRect:b];
+}
+
+// Layers' parts, by day and unlit, over `area` by a transform of their own (a tile of the globe's turn's pictures, MapTurn.mm).
+- (void)drawLayers:(PictureLayers)layers in:(NSRect)area transform:(const mapview::ViewTransform &)xf {
+    [self inFrame:^{
+        for (const PictureLayerSpec &spec : pictureLayers())
+            if (layers & layerBit(spec.layer)) [self drawParts:spec.layer];
+    }
+        transform:xf
+         litHover:ADIFMapHit()
+      litSelected:ADIFMapHit()];
 }
 
 #pragma mark - For the tests

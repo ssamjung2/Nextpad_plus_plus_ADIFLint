@@ -225,6 +225,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapPropagation.mm
         src/plugin/Panels/Map/MapRelief.mm
         src/plugin/Panels/Map/MapShortcuts.mm
+        src/plugin/Panels/Map/MapTurn.mm
         src/plugin/Panels/Map/MapView.mm
         src/plugin/Panels/Map/MapWindow.mm
         src/plugin/Panels/Map/OperatingStyles.mm
@@ -348,7 +349,7 @@ if(NOT ADIF_SANITIZE)
         third_party/nextpad
         third_party/scintilla/include)
     target_link_libraries(ADIFLint PRIVATE adif_adx adif_tqsl "-framework Cocoa" "-framework Security"
-        "-framework UniformTypeIdentifiers" "-framework Network" "-framework CoreImage" "-framework QuartzCore")
+        "-framework UniformTypeIdentifiers" "-framework Network" "-framework CoreImage" "-framework QuartzCore" "-framework Metal")
     target_compile_definitions(ADIFLint PRIVATE ADIFLINT_VERSION="${PROJECT_VERSION}")
     target_compile_options(ADIFLint PRIVATE ${WARNINGS} $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     # A method declared in a class's interface and never implemented, or a protocol's required one, fails the build.
