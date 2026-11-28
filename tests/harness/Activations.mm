@@ -198,6 +198,8 @@ void profiles() {
         CHECK([certs.titleOfSelectedItem isEqualToString:@"The Station Location's own"], "no certificate chosen yet: %s",
               certs.titleOfSelectedItem.UTF8String);
         choose(@"Refresh List");
+        // TQSL's files are read on the status snapshot's queue, after any snapshot already being made: waited for, not a fixed time.
+        waitUntil([&] { return [certs itemWithTitle:@"W9CLB (serial 4242)"] != nil; });
         NSString *titles = [certs.itemTitles componentsJoinedByString:@" | "];
         CHECK([titles containsString:@"K9OLD (serial 55)"] && [titles containsString:@"KW9D (serial 77)"] && [titles containsString:@"W9CLB (serial 4242)"] &&
                   [certs itemWithTitle:@"W9CLB (serial 4242)"].toolTip.length > 0,
