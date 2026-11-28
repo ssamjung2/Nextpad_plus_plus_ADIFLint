@@ -286,6 +286,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/ApplicationsPage.mm
         src/plugin/Settings/Pages/DatabasePage.mm
         src/plugin/Settings/Pages/EditorPage.mm
+        src/plugin/Settings/Pages/LintingPage.mm
         src/plugin/Settings/Pages/MapDisplayPage.mm
         src/plugin/Settings/Pages/MapPage.mm
         src/plugin/Settings/Pages/PotaPage.mm

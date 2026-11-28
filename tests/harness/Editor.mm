@@ -328,7 +328,7 @@ void checkLogOnOpen() {
     auto setOnOpen = [&](BOOL on) {
         run("Settings...");
         NSWindow *ow = settingsWindow();
-        openSettingsGroup(ow, @"settings.editor");
+        openSettingsGroup(ow, @"settings.checklog");
         NSSwitch *s = ow ? (NSSwitch *)viewWithIdentifier(ow.contentView, @"settings.checkonopen.switch") : nil;
         if (s) {
             s.state = on ? NSControlStateValueOn : NSControlStateValueOff;
@@ -338,7 +338,7 @@ void checkLogOnOpen() {
     };
     run("Settings...");
     NSWindow *ow = settingsWindow();
-    openSettingsGroup(ow, @"settings.editor");
+    openSettingsGroup(ow, @"settings.checklog");
     NSSwitch *onOpen = ow ? (NSSwitch *)viewWithIdentifier(ow.contentView, @"settings.checkonopen.switch") : nil;
     CHECK(onOpen && onOpen.state == NSControlStateValueOff, "Check Log when a file opens: off at first");
     closeSettings();
@@ -363,15 +363,15 @@ void checkLogOnOpen() {
 
 #pragma mark - The ADIF version the checks follow
 
-// The ADIF version the checks follow (Settings, Editor)
+// The ADIF version the checks follow (Settings, Linting)
 void adifVersion() {
     run("Settings...");
     NSWindow *sw2 = settingsWindow();
-    openSettingsGroup(sw2, @"settings.editor");
+    openSettingsGroup(sw2, @"settings.adifversion");
     NSPopUpButton *ver = (NSPopUpButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.popup");
     [sw2.contentView layoutSubtreeIfNeeded];
-    CHECK(overlaps(sw2.contentView) == 0, "Settings with the Editor card open does not overlap (%d)", overlaps(sw2.contentView));
-    snapshot(sw2, "settings-editor");
+    CHECK(overlaps(sw2.contentView) == 0, "Settings with the Linting page open does not overlap (%d)", overlaps(sw2.contentView));
+    snapshot(sw2, "settings-linting");
     CHECK(ver && ver.numberOfItems == 18 && [ver.titleOfSelectedItem hasPrefix:@"ADIF 3.1.8 (the newest"] &&
               [[ver itemAtIndex:1].title isEqualToString:@"The version each log declares (ADIF_VER)"] &&
               [[ver itemAtIndex:17].title isEqualToString:@"ADIF 3.0.2 (2012-06-09)"],
@@ -399,9 +399,9 @@ void adifVersion() {
     [(NSButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.check") performClick:nil];
     NSTextField *adifUpdate = (NSTextField *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.update");
     waitUntil([&] { return [adifUpdate.stringValue containsString:@"is the newest"]; });
-    NSButton *weekly = (NSButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.weekly");
+    NSSwitch *weekly = (NSSwitch *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.weekly");
     CHECK([adifUpdate.stringValue hasPrefix:@"ADIF 3.1.8 is the newest (looked "] && [adifUpdate.stringValue hasSuffix:@"ADIF Lint has it."] &&
-              weekly.state == NSControlStateValueOn,
+              [weekly isKindOfClass:NSSwitch.class] && weekly.state == NSControlStateValueOn,
           "Check Now: adif.org.uk says 3.1.8 is the newest, which ADIF Lint has (%s)", adifUpdate.stringValue.UTF8String);
     std::string saved = H.doc;
     H.doc = "log\n<ADIF_VER:5>3.1.3\n<EOH>\n<CALL:4>W1AW <QSO_DATE:8>20261006 <TIME_ON:4>2300 <BAND:3>20m <MODE:2>CW "
@@ -417,8 +417,8 @@ void adifVersion() {
           "checked against ADIF 3.1.3, POTA_REF is too new: %s", vh.c_str());
     NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@"adifVersion=3.1.3\n"] &&
-              [labelContaining(sw2.contentView, @"of 5 on") containsString:@"ADIF 3.1.3"],
-          "the version is kept, and the Editor card says it");
+              [labelContaining(viewWithIdentifier(sw2.contentView, @"settings.adifversion"), @"ADIF 3.1.3") isEqualToString:@"ADIF 3.1.3"],
+          "the version is kept, and Linting's ADIF Version card says it");
     [ver selectItemAtIndex:0];
     [ver sendAction:ver.action to:ver.target];
     pump(0.3);

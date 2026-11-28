@@ -72,7 +72,7 @@ enum class FlagDefault { off, on, onUnless0 };
 /// The Settings pages that edit keys (settingspage::all()'s keys, Settings/PageTable.mm).
 namespace page {
 inline constexpr const char *none = "";
-inline constexpr const char *station = "station", *editor = "editor", *preferences = "application",
+inline constexpr const char *station = "station", *editor = "editor", *linting = "linting", *preferences = "application",
                              *accounts = "accounts", *applications = "applications", *sync = "sync", *database = "database",
                              *map = "map", *mapDisplay = "map-display", *qsoData = "data", *pota = "pota", *spotSources = "spot-sources";
 }  // namespace page
@@ -386,7 +386,7 @@ inline constexpr FlagDefault kOff = FlagDefault::off, kOn = FlagDefault::on, kOn
 inline constexpr Kind kSetting = Kind::setting, kView = Kind::view, kInternal = Kind::internal;
 inline constexpr Type kText = Type::text, kChoice = Type::choice, kList = Type::list, kJson = Type::json;
 
-// MARK: - The editor (Settings → Editor, the menu): the head, written first
+// MARK: - The editor (Settings → Editor and Linting, the menu): the head, written first
 
 /// Check ADI files while typing (the menu's Check ADI Files While Typing).
 inline constexpr Flag autoValidate{"autoValidate", kOn, kSetting, Owner::editor, page::editor, panel::menu};
@@ -397,9 +397,9 @@ inline constexpr Flag autocomplete{"autocomplete", kOn, kSetting, Owner::editor,
 /// Count a field's length in characters, not bytes.
 inline constexpr Flag countCharacters{"countCharacters", kOff, kSetting, Owner::editor, page::editor, panel::none};
 /// Check ADX (XML) files against the ADX schemas.
-inline constexpr Flag checkAdx{"checkAdx", kOn, kSetting, Owner::editor, page::editor, panel::none};
+inline constexpr Flag checkAdx{"checkAdx", kOn, kSetting, Owner::editor, page::linting, panel::none};
 /// Open an ADI file's Check Log when the file opens.
-inline constexpr Flag checkLogOnOpen{"checkLogOnOpen", kOff, kSetting, Owner::editor, page::editor, panel::none};
+inline constexpr Flag checkLogOnOpen{"checkLogOnOpen", kOff, kSetting, Owner::editor, page::linting, panel::none};
 /// The Record Panel wanted (the menu's Record Panel, Settings → Editor's switch).
 inline constexpr Flag recordPanel{"recordPanel", kOff, kSetting, Owner::recordPanel, page::editor, panel::menu};
 /// New QSO copies the station fields it doesn't list (QSO Fields).
@@ -410,12 +410,12 @@ inline constexpr Text qsoFields{"qsoFields", kList, "", ",", kSetting, Owner::qs
 // MARK: - The checks and the ADIF specification
 
 /// The ADIF version the checks follow: "" the newest, "file" each log's ADIF_VER, or a version ("3.1.4").
-inline constexpr Text adifVersion{"adifVersion", kChoice, "", "|file|3.1.x", kSetting, Owner::checks, page::editor, panel::none};
+inline constexpr Text adifVersion{"adifVersion", kChoice, "", "|file|3.1.x", kSetting, Owner::checks, page::linting, panel::none};
 /// Look for a newer ADIF specification each week.
-inline constexpr Flag adifCheckWeekly{"adifCheckWeekly", kOnUnless0, kSetting, Owner::specUpdate, page::editor, panel::none};
+inline constexpr Flag adifCheckWeekly{"adifCheckWeekly", kOnUnless0, kSetting, Owner::specUpdate, page::linting, panel::none};
 /// When it last looked (seconds since 1970).
 inline constexpr Number adifCheckedAt{"adifCheckedAt", 0, unbounded, kInternal, Owner::specUpdate, page::none, panel::none};
-/// What it found, as Settings → Editor says it.
+/// What it found, as Settings → Linting says it.
 inline constexpr Text adifUpdateNote{"adifUpdateNote", kText, "", "", kInternal, Owner::specUpdate, page::none, panel::none};
 
 // MARK: - The Record Panel

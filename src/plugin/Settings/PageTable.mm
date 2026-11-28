@@ -6,6 +6,7 @@
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/DatabasePage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
@@ -28,8 +29,11 @@ const std::vector<Entry> &all() {
         {@"station", N(@"You"), N(@"Station & Profiles"),
          N(@"Your station's callsign, grid square and logs folder, and station profiles for the places, rigs and callsigns you operate from."),
          @"antenna.radiowaves.left.and.right", ADIFStationPage.class},
-        {@"editor", N(@"Logging"), N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete, the Record Panel and ADIF compatibility."),
-         @"square.and.pencil", ADIFEditorPage.class},
+        {@"editor", N(@"Logging"), N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete and the Record Panel."), @"square.and.pencil",
+         ADIFEditorPage.class},
+        {@"linting", N(@"Logging"), N(@"Linting"),
+         N(@"What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."),
+         @"checkmark.seal", ADIFLintingPage.class},
         {@"accounts", N(@"Connections"), N(@"Online Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",
          ADIFAccountsPage.class},
         {@"spot-sources", N(@"Connections"), N(@"Spot Sources"),

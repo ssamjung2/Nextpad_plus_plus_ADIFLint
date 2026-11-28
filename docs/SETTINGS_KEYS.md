@@ -35,13 +35,13 @@ The columns:
 | `colour` | setting | flag | on |  | Editor | editor |  |  |  |  |
 | `autocomplete` | setting | flag | on |  | Editor | editor |  |  |  |  |
 | `countCharacters` | setting | flag | off |  | Editor | editor |  |  |  |  |
-| `checkAdx` | setting | flag | on |  | Editor | editor |  |  |  |  |
-| `checkLogOnOpen` | setting | flag | off |  | Editor | editor |  |  |  |  |
+| `checkAdx` | setting | flag | on |  | Editor | linting |  |  |  |  |
+| `checkLogOnOpen` | setting | flag | off |  | Editor | linting |  |  |  |  |
 | `recordPanel` | setting | flag | off |  | Record Panel | editor | Menu |  |  |  |
 | `qsoCarryHidden` | setting | flag | on |  | QSO (New QSO) |  | QSO Fields |  |  |  |
 | `qsoFields` | setting | list |  | separator "," | QSO (New QSO) |  | QSO Fields |  |  |  |
-| `adifVersion` | setting | choice |  | \|file\|3.1.x | Checks (ADIF version) | editor |  |  |  |  |
-| `adifCheckWeekly` | setting | flag | on unless 0 |  | ADIF specification updates | editor |  |  |  |  |
+| `adifVersion` | setting | choice |  | \|file\|3.1.x | Checks (ADIF version) | linting |  |  |  |  |
+| `adifCheckWeekly` | setting | flag | on unless 0 |  | ADIF specification updates | linting |  |  |  |  |
 | `adifCheckedAt` | internal | number | 0 |  | ADIF specification updates |  |  |  |  |  |
 | `adifUpdateNote` | internal | text |  |  | ADIF specification updates |  |  |  |  |  |
 | `panelSort` | view state | text |  |  | Record Panel |  | Record Panel |  |  |  |

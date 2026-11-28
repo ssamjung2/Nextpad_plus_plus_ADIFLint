@@ -98,6 +98,9 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
                          : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"station"
                          : [ident hasPrefix:@"settings.editor"] ? @"editor"
+                         : [ident hasPrefix:@"settings.adifversion"] || [ident hasPrefix:@"settings.adx"] || [ident hasPrefix:@"settings.checklog"] ||
+                                 [ident hasPrefix:@"settings.checkonopen"] || [ident hasPrefix:@"settings.rules"]
+                             ? @"linting"
                          : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.account."] ? @"accounts"
                          : [ident hasPrefix:@"settings.country"] || [ident hasPrefix:@"settings.lotwusers"] || [ident hasPrefix:@"settings.iota"] ? @"data"
                          : [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] ? @"pota"

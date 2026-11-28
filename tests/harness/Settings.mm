@@ -36,8 +36,8 @@ void search() {
           NSStringFromRect(searchRect).UTF8String, NSStringFromRect(listRect).UTF8String);
     search.stringValue = @"ADIF version";
     [search sendAction:search.action to:search.target];
-    NSView *editorPage = viewWithIdentifier(setW.contentView, @"settings.page.editor");
-    bool editorFound = !editorPage.hidden && viewWithIdentifier(editorPage, @"settings.adifversion") != nil;
+    NSView *lintingPage = viewWithIdentifier(setW.contentView, @"settings.page.linting");
+    bool lintingFound = !lintingPage.hidden && viewWithIdentifier(lintingPage, @"settings.adifversion") != nil;
     search.stringValue = @"PSKReporter";
     [search sendAction:search.action to:search.target];
     NSView *spotsPage = viewWithIdentifier(setW.contentView, @"settings.page.spot-sources");
@@ -86,8 +86,8 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    NSArray<NSString *> *categories = @[ @"station", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
-                                         @"map", @"database", @"map-display", @"application" ];
+    NSArray<NSString *> *categories = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data",
+                                         @"pota", @"map", @"database", @"map-display", @"application" ];
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
@@ -96,9 +96,9 @@ void search() {
         sidebarComplete &= row != nil && viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:category]) != nil;
         sidebarSized &= row && NSWidth(row.textField.frame) > 0;
     }
-    CHECK(sidebarComplete && editorFound && spotsFound,
-          "Settings sidebar: six dedicated categories and search navigates to matching editor and spot-source settings (complete %d, editor %d, spots %d; card anywhere %d, editor hidden %d, feedback '%s')",
-          sidebarComplete, editorFound, spotsFound, viewWithIdentifier(setW.contentView, @"settings.adifversion") != nil, editorPage.hidden,
+    CHECK(sidebarComplete && lintingFound && spotsFound,
+          "Settings sidebar: six dedicated categories and search navigates to matching linting and spot-source settings (complete %d, linting %d, spots %d; card anywhere %d, linting hidden %d, feedback '%s')",
+          sidebarComplete, lintingFound, spotsFound, viewWithIdentifier(setW.contentView, @"settings.adifversion") != nil, lintingPage.hidden,
           ((NSTextField *)viewWithIdentifier(setW.contentView, @"settings.search.feedback")).stringValue.UTF8String);
     NSView *settingsRoot = viewWithIdentifier(setW.contentView, @"settings");
     NSView *sidebar = viewWithIdentifier(setW.contentView, @"settings.sidebar");
@@ -118,7 +118,7 @@ void search() {
               "Settings: all %zu switches are the mini size (Map Display's %zu); not: %s", (size_t)switches.count, (size_t)display.count,
               [other componentsJoinedByString:@", "].UTF8String);
     }
-    {  // The switch rows (toggleRow: a setting's name, then its switch), Editor's seven and Map Display's 14: each switch named by
+    {  // The switch rows (toggleRow: a setting's name, then its switch), Editor's five, Linting's three and Map Display's 14: each switch named by
        // its row's name for VoiceOver, and the name read by search however it wraps (the search's own results: one is the row's
        // switch); then two found by searching, each shown in view on its page; and an explanation (it wraps) still not found by its
        // words.
@@ -145,10 +145,11 @@ void search() {
             }
             return out;
         };
-        const std::vector<Row> editorRows = rowsOf(@"settings.page.editor"), displayRows = rowsOf(@"settings.page.map-display");
+        const std::vector<Row> editorRows = rowsOf(@"settings.page.editor"), lintingRows = rowsOf(@"settings.page.linting"),
+                               displayRows = rowsOf(@"settings.page.map-display");
         std::string unnamed, unread;
         int wraps = 0;
-        for (const std::vector<Row> *rows : {&editorRows, &displayRows})
+        for (const std::vector<Row> *rows : {&editorRows, &lintingRows, &displayRows})
             for (const Row &r : *rows) {
                 NSString *name = r.name.stringValue;
                 if (![r.toggle.accessibilityLabel isEqualToString:name])
@@ -156,19 +157,20 @@ void search() {
                 if (!finds(name, r.toggle)) unread += std::string(" ") + name.UTF8String + ";";
                 wraps += r.name.lineBreakMode == NSLineBreakByWordWrapping;
             }
-        CHECK(editorRows.size() == 7 && displayRows.size() == 14 && unnamed.empty(),
-              "Settings' switch rows: Editor's %zu and Map Display's %zu switches each named for VoiceOver by its row's name (not:%s)",
-              editorRows.size(), displayRows.size(), unnamed.empty() ? " none" : unnamed.c_str());
-        CHECK(editorRows.size() == 7 && displayRows.size() == 14 && unread.empty() && wraps == 21,
-              "Settings' search reads each switch row's name, which wraps (%d of 21): Editor's and Map Display's found by their names "
+        CHECK(editorRows.size() == 5 && lintingRows.size() == 3 && displayRows.size() == 14 && unnamed.empty(),
+              "Settings' switch rows: Editor's %zu, Linting's %zu and Map Display's %zu switches each named for VoiceOver by its row's name "
               "(not:%s)",
+              editorRows.size(), lintingRows.size(), displayRows.size(), unnamed.empty() ? " none" : unnamed.c_str());
+        CHECK(editorRows.size() == 5 && lintingRows.size() == 3 && displayRows.size() == 14 && unread.empty() && wraps == 22,
+              "Settings' search reads each switch row's name, which wraps (%d of 22): Editor's, Linting's and Map Display's found by their "
+              "names (not:%s)",
               wraps, unread.empty() ? " none" : unread.c_str());
         auto shownInView = [&](NSString *query, NSString *page) {  // searched for: its page shown, the row with that name in view
             search.stringValue = query;
             [search sendAction:search.action to:search.target];
             [setW.contentView layoutSubtreeIfNeeded];
             NSView *p = viewWithIdentifier(setW.contentView, page);
-            for (const std::vector<Row> *rows : {&editorRows, &displayRows})
+            for (const std::vector<Row> *rows : {&editorRows, &lintingRows, &displayRows})
                 for (const Row &r : *rows) {
                     if (![r.name.stringValue isEqualToString:query]) continue;
                     NSClipView *clip = r.name.enclosingScrollView.contentView;
@@ -181,7 +183,7 @@ void search() {
         bool colour = shownInView(@"Colour ADIF syntax", @"settings.page.editor");
         bool hatch = shownInView(@"Hatch what isn't confirmed", @"settings.page.map-display");
         NSTextField *feedback = (NSTextField *)viewWithIdentifier(setW.contentView, @"settings.search.feedback");
-        search.stringValue = @"ADIF's XML form";  // Editor's ADX explanation: "ADX is ADIF's XML form. With this on, ..."
+        search.stringValue = @"ADIF's XML form";  // Linting's ADX explanation: "ADX is ADIF's XML form. With this on, ..."
         [search sendAction:search.action to:search.target];
         NSString *explanation = [feedback.stringValue copy];
         CHECK(colour && hatch && [explanation isEqualToString:@"No matching settings."],
@@ -191,7 +193,40 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    {  // The sidebar's order, under its headings: Station & Profiles; Editor; Online Accounts, Spot Sources, Applications and Sync; QSO
+    {  // Linting: the ADIF version's popup, the weekly look a switch (one control for on and off: HIG, Toggles), Check Now, ADX's
+       // switch, Check Log when a log opens, and the rules' link, which opens docs/RULES.md on the project's page (logged here, not
+       // opened); none of them left on Editor, which keeps its own five switches.
+        NSView *linting = madeSettingsPage(@"linting"), *editor = madeSettingsPage(@"editor");
+        std::string off;
+        for (NSString *c in @[ @"settings.adifversion.popup", @"settings.adifversion.weekly", @"settings.adifversion.check", @"settings.adx.switch",
+                               @"settings.checkonopen.switch", @"settings.rules.link" ]) {
+            if (!viewWithIdentifier(linting, c)) off += std::string(" ") + c.UTF8String + " (not on Linting)";
+            if (viewWithIdentifier(editor, c)) off += std::string(" ") + c.UTF8String + " (on Editor)";
+        }
+        for (NSString *c in @[ @"settings.editor.validate", @"settings.editor.colour", @"settings.editor.autocomplete", @"settings.editor.characters",
+                               @"settings.recordpanel.switch" ])
+            if (!viewWithIdentifier(editor, c) || viewWithIdentifier(linting, c)) off += std::string(" ") + c.UTF8String + " (not Editor's)";
+        NSSwitch *weekly = (NSSwitch *)viewWithIdentifier(linting, @"settings.adifversion.weekly");
+        bool weeklySwitch = [weekly isKindOfClass:NSSwitch.class] &&
+                            weekly.state == (iniValue("adifCheckWeekly") == "0" ? NSControlStateValueOff : NSControlStateValueOn) &&
+                            [weekly.accessibilityLabel isEqualToString:@"Look for new ADIF versions each week (adif.org.uk)"] &&
+                            [weekly.target respondsToSelector:weekly.action];
+        NSButton *link = (NSButton *)viewWithIdentifier(linting, @"settings.rules.link");
+        NSString *urlLog = [tmp stringByAppendingPathComponent:@"rules-link.log"];
+        setenv("ADIFLINT_TEST_URL_LOG", urlLog.UTF8String, 1);
+        [link performClick:nil];
+        unsetenv("ADIFLINT_TEST_URL_LOG");
+        NSString *opened = [[NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil] ?: @""
+            stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
+        [[NSFileManager defaultManager] removeItemAtPath:urlLog error:nil];
+        bool linked = [link isKindOfClass:NSButton.class] && [link.title isEqualToString:@"The rules ADIF Lint checks"] &&
+                      [opened isEqualToString:@"opened https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/RULES.md"];
+        CHECK(off.empty() && weeklySwitch && linked,
+              "Linting: the ADIF version, the weekly look, Check Now, ADX, Check Log when a log opens and the rules' link on it, Editor's five "
+              "switches on Editor (not:%s); the weekly look a switch (%d); the rules' link %s",
+              off.empty() ? " none" : off.c_str(), weeklySwitch, opened.UTF8String);
+    }
+    {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Online Accounts, Spot Sources, Applications and Sync; QSO
        // Data, POTA, Map, Database and Map Display; Preferences. Accounts named Online Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
@@ -212,7 +247,7 @@ void search() {
                 [rows addObject:[heading stringByAppendingString:@":"]];
                 if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
             }
-            NSString *want = @"You: station Logging: editor Connections: accounts spot-sources applications sync Data & Display: data pota "
+            NSString *want = @"You: station Logging: editor linting Connections: accounts spot-sources applications sync Data & Display: data pota "
                              @"map database map-display App: application";
             CHECK([[rows componentsJoinedByString:@" "] isEqualToString:want] && unlike.empty(),
                   "the sidebar's headings and their pages: %s; each heading a group row, open, never chosen (not:%s)",
@@ -237,7 +272,7 @@ void search() {
             std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
-                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
+                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
                 @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
                 @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
             };
@@ -249,7 +284,7 @@ void search() {
                 [starts addObject:@(std::round(NSMinX([name convertRect:name.bounds toView:nil])))];
             }
             bool outline = [list.accessibilityRole isEqualToString:NSAccessibilityOutlineRole] && list.accessibilityRows.count == (NSUInteger)list.numberOfRows;
-            CHECK(once == "editor" && twice == "accounts" && back == "editor" && typed == "map-display" && outline && unnamed.empty() &&
+            CHECK(once == "editor" && twice == "linting" && back == "editor" && typed == "map-display" && outline && unnamed.empty() &&
                       starts.count == 1,
                   "The sidebar from the keyboard: Down shows %s, Down %s, Up %s, typing Map D %s; VoiceOver: an outline of its %ld rows (%d), "
                   "each page's named by its title (not:%s); the names start at one x (%lu)",
@@ -1275,7 +1310,7 @@ void lazy() {
         NSOutlineView *sidebar = (NSOutlineView *)viewWithIdentifier(fw.contentView, @"settings.sidebar");
         NSUInteger nav = 0;
         for (NSInteger r = 0; r < sidebar.numberOfRows; ++r) nav += ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]];
-        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 12 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
+        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 13 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
                   [[sidebar itemAtRow:sidebar.selectedRow] isEqual:@"station"],
               "Settings made: its sidebar (%lu pages), heading, scroll view and search field, and no page (%lu made)", (unsigned long)nav,
               (unsigned long)pages.arrangedSubviews.count);
@@ -1291,8 +1326,8 @@ void lazy() {
           "Settings opens 720 points wide, its least width (%.0f, least %.0f)", NSWidth(w.contentView.frame), w.contentMinSize.width);
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
-    NSArray<NSString *> *keys = @[ @"station", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota", @"map",
-                                   @"database", @"map-display", @"application" ];
+    NSArray<NSString *> *keys = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
+                                   @"map", @"database", @"map-display", @"application" ];
     for (NSString *key in keys) {
         bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
         showSettingsPage(key);
@@ -1305,7 +1340,7 @@ void lazy() {
         showSettingsPage(key);
         if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
     {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among

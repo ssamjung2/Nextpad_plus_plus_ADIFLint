@@ -441,7 +441,7 @@ std::string joinItems(const std::vector<std::string> &items, char sep) {
 
 const std::vector<const Spec *> &all() {
     static const std::vector<const Spec *> list = {
-        // The editor (Settings → Editor, the menu): the head, written first
+        // The editor (Settings → Editor and Linting, the menu): the head, written first
         &autoValidate.spec, &colour.spec, &autocomplete.spec, &countCharacters.spec, &checkAdx.spec, &checkLogOnOpen.spec, &recordPanel.spec,
         &qsoCarryHidden.spec, &qsoFields.spec,
         // The checks and the ADIF specification

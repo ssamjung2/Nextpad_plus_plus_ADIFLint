@@ -253,7 +253,7 @@ void cmdCheckLog() {
             plan(false);
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Show:"), chk.show, filter, chk.group ]];
-        // The specification to check against: the same choice as Settings → Editor, so the marks agree.
+        // The specification to check against: the same choice as Settings → Linting, so the marks agree.
         chk.version = ADIFPopup(@[]);
         chk.version.identifier = @"checklog.version";
         for (const auto &[value, title] : adifVersionChoices()) {

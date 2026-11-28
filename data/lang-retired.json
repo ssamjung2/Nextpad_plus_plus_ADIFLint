@@ -801,6 +801,38 @@
     "ko": "{n} byte|{n} bytes"
    }
   },
+  "{on} of {all} on · ADIF {version}": {
+   "translations": {
+    "de": "{on} von {all} an · ADIF {version}",
+    "es": "{on} de {all} activadas · ADIF {version}",
+    "fr": "{on} sur {all} activées · ADIF {version}",
+    "ja": "{all} 件中 {on} 件オン · ADIF {version}",
+    "ko": "{all}개 중 {on}개 켬 · ADIF {version}"
+   },
+   "after": {
+    "de": "{on} of {all} on",
+    "es": "{on} of {all} on",
+    "fr": "{on} of {all} on",
+    "ja": "{on} of {all} on",
+    "ko": "{on} of {all} on"
+   }
+  },
+  "{on} of {all} on · each log's ADIF_VER": {
+   "translations": {
+    "de": "{on} von {all} an · ADIF_VER jedes Logs",
+    "es": "{on} de {all} activadas · el ADIF_VER de cada log",
+    "fr": "{on} sur {all} activées · l'ADIF_VER de chaque journal",
+    "ja": "{all} 件中 {on} 件オン · 各ログの ADIF_VER",
+    "ko": "{all}개 중 {on}개 켬 · 각 로그의 ADIF_VER"
+   },
+   "after": {
+    "de": "{on} of {all} on · ADIF {version}",
+    "es": "{on} of {all} on · ADIF {version}",
+    "fr": "{on} of {all} on · ADIF {version}",
+    "ja": "{on} of {all} on · ADIF {version}",
+    "ko": "{on} of {all} on · ADIF {version}"
+   }
+  },
   "{records} changed or were in another document, so their status was not set.": {
    "translations": {
     "de": "{records} haben sich geändert oder waren in einem anderen Dokument, daher wurde ihr Status nicht gesetzt.",

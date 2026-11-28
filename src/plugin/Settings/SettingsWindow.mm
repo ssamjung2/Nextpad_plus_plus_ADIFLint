@@ -16,6 +16,7 @@
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
@@ -485,6 +486,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
 - (ADIFEditorPage *)editor {
     return (ADIFEditorPage *)_pages[@"editor"];
+}
+
+- (ADIFLintingPage *)linting {
+    return (ADIFLintingPage *)_pages[@"linting"];
 }
 
 - (ADIFPreferencesPage *)preferences {
@@ -1117,7 +1122,7 @@ void ensureSettings() {
     NSString *language = ADIFString(settings::uiLanguage.get());
     [gSettings forPage:@"application" set:@"language" by:^(ADIFPreferencesPage *p) { [p setLanguage:language]; }];
     NSString *version = ADIFString(settings::adifVersion.get());
-    [gSettings forPage:@"editor" set:@"version chosen" by:^(ADIFEditorPage *p) { [p setAdifVersion:version]; }];
+    [gSettings forPage:@"linting" set:@"version chosen" by:^(ADIFLintingPage *p) { [p setAdifVersion:version]; }];
     refreshMapDetail();
 }
 
@@ -1164,8 +1169,8 @@ void refreshSettingsOptions() {
         [p setEditorValidate:validate colour:colour autocomplete:autocomplete characters:characters];
     }];
     BOOL adx = settings::checkAdx.get(), onOpen = settings::checkLogOnOpen.get(), panel = adifhost::recordPanelShown();
-    [gSettings forPage:@"editor" set:@"adx" by:^(ADIFEditorPage *p) { [p setAdxCheck:adx]; }];
-    [gSettings forPage:@"editor" set:@"check on open" by:^(ADIFEditorPage *p) { [p setCheckLogOnOpen:onOpen]; }];
+    [gSettings forPage:@"linting" set:@"adx" by:^(ADIFLintingPage *p) { [p setAdxCheck:adx]; }];
+    [gSettings forPage:@"linting" set:@"check on open" by:^(ADIFLintingPage *p) { [p setCheckLogOnOpen:onOpen]; }];
     [gSettings forPage:@"editor" set:@"record panel" by:^(ADIFEditorPage *p) { [p setRecordPanel:panel]; }];
 }
 
@@ -1199,11 +1204,11 @@ void recordPanelChanged(bool shown) {
 
 void adifVersionChosen(const std::string &choice) {
     NSString *version = ADIFString(choice);
-    [gSettings forPage:@"editor" set:@"version chosen" by:^(ADIFEditorPage *p) { [p setAdifVersion:version]; }];
+    [gSettings forPage:@"linting" set:@"version chosen" by:^(ADIFLintingPage *p) { [p setAdifVersion:version]; }];
 }
 
 void adifVersionsChanged() {
-    [gSettings forPage:@"editor" set:@"versions known" by:^(ADIFEditorPage *p) { [p refreshAdifVersions]; }];
+    [gSettings forPage:@"linting" set:@"versions known" by:^(ADIFLintingPage *p) { [p refreshAdifVersions]; }];
 }
 
 void languageChanged() {
