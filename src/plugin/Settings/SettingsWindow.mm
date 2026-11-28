@@ -58,7 +58,7 @@ using namespace settingsinternal;
 namespace {
 
 constexpr CGFloat kWindowWidth = 720;         // the window's one width: it opens at it, can't be narrower, and every page fits it
-constexpr CGFloat kSidebarWidth = 210;        // the sidebar's one width: the pages keep the room they had beside the button sidebar
+constexpr CGFloat kSidebarWidth = 210;        // the sidebar's one width: room for the pages' names in every language
 constexpr CGFloat kSidebarSymbolSize = 15;    // a page's symbol in its row
 constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are centred in, so that the names start at one x
 
@@ -238,7 +238,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     // at the top of the sidebar when filtering content or navigation there", Search fields): its results take the sidebar's place.
     _searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    _searchField.placeholderString = T(@"Search");  // as System Settings' sidebar says it: "Search Settings" was cut short there
+    _searchField.placeholderString = T(@"Search");  // as System Settings' sidebar field says it: a longer one is cut short there
     _searchField.identifier = @"settings.search";
     _searchField.delegate = self;
     _searchField.target = self;
@@ -452,9 +452,9 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return key ? [self page:key] : nil;
 }
 
-// The page chosen made, before the window is shown. Shown the first time, the keyboard goes to the page's first field, as it did
-// when the sidebar was buttons: AppKit gives it to a window's first key view, which would now be the sidebar's list (a list takes
-// the keyboard), before the page. A page with no field gives it to the list.
+// The page chosen made, before the window is shown. Shown the first time, the keyboard goes to the page's first field: AppKit would
+// give it to the window's first key view, the sidebar's list (a list takes the keyboard), which comes before the page. A page with
+// no field gives it to the list.
 - (void)showChosenPage {
     if (!_pages[_selectedCategory]) [self selectCategory:_selectedCategory];
     if (_window && !_window.visible) _window.initialFirstResponder = [self firstKeyViewIn:_categoryPages[_selectedCategory]] ?: _sidebar;
@@ -670,7 +670,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return index == NSNotFound ? nil : T(_categoryTitles[index]);
 }
 
-// A row chosen (a click, the arrow keys, type-select): its page shown, as the sidebar's buttons showed it.
+// A row chosen (a click, the arrow keys, type-select): its page shown.
 - (void)outlineViewSelectionDidChange:(NSNotification *)notification {
     if (_following) return;
     id item = [_sidebar itemAtRow:_sidebar.selectedRow];
