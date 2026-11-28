@@ -100,7 +100,7 @@ about 6):
 | H6b | One vocabulary, second pass: the old names section 10.1 and decision 8 leave (the Map's look as "style", against operating styles; Map Appearance and Style Options in names and comments; the dock vocabulary G1 retires), by script, once wave 6 and the clean-up have removed what they remove | G1, G25 | Done 2026-11-23 (base47; by script, run again by the lead on the tree h8m2a left; what was more than a rename went to H6c) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the script's second run changes nothing; every check's message and the ini as base45's in every mode; `layer_check` fails on a retired name put back (five mutations) |
 | H6c | The panel by its id (G1's rest): the console, the panel table, the window host and the harness name a panel by its id, never a number (`ADIFDockItem` retired); the panels' `window` fields asked of their host (the Map's with h8m3); `ADIFHostPanel` and `ADIFHostWindow` private to the window host | G1, G26 | Done 2026-11-23 (base47; made from base45 with H6b's change, its two Map lines by its script on the merged tree) | base47: 15 of 15 but one timing failure in a new gesture check (1,800 of 1,801), which passed in two reruns of the harness, 1,801 of 1,801 each (h8m2b's to make firm); the ids' check added; every check's message and the ini as before in every mode, one message reworded ("each by its own panel id"); every panel window's properties, the plugin's menus and the console frames' menus dumped, identical; the Debug harness with no main-thread check fired |
 | “Elmer” Operating Aids | The foundation's first check: Operating Aids renamed “Elmer” Operating Aids (the owner's name), the smallest real change through the panel table, counting the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (the owner's exception: a visible rename) | — | Done 2026-11-24 (base48) | base48: 15 of 15, 1,802 of 1,802 (the titles' check added); the entry (title and tip), the five tables, one place beyond (the window's title, now from the entry), five sentences and four harness lines; the owner's two decisions (the aids' heading without the style, the window's least width 300); the titles' check added, in every language; every check's message and the ini as before but those that name the panel; two mutations caught |
-| J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H | |
+| J | HIG conformance, and (the owner's direction, 2026-11-19) each panel's and window's presentation realigned with HIG and Settings' design where it presents better; the owner's Settings plan's page layout (its section 3, reconciled first with today's 13 pages: Sync, Applications, Database and Map Display came after it was written, and some of its keys are gone), its rows and download cards (section 5) and the panels' gear buttons (R20); the toolbar built once, as `NSToolbar` with three groups and a More menu, together with K (G9, decision 7) | G7 to G12, G24 | After H. **j0**, the census and plan: done 2026-11-25 (`j0-report.md`: the HIG census, the Settings plan reconciled with today's 13 pages, the toolbar with K, the steps, and 20 decisions; the owner's answers of 2026-11-25, `j-decisions.md`: 19 as recommended, D11 changed, D8 and D13 provisional until a rendered preview is approved). Then in steps: **J1**, Settings per HIG (D1, D2's headings and order, D3, D4, D18, S1, S2): done 2026-11-28 (base50: a split view whose source-list sidebar holds the 13 pages under five headings, search at its top, one width of 720 points that every page fits, the title naming the page, the page shown last remembered); J2a, J2b, J3a, J3b, K1, J4, J5, J6 (its preview first, D13) and K5 beside the Map's steps; K2 (its preview first, D8), J7, K3 and K6 after h8m3; then J8 and J9 | 15 of 15 at the first run, 1,819 of 1,819 (containment 567, unopened 95, layout versions 90), `adif_tests` 2,394, the build with no warnings |
 | K | Native adoption (the toolbar with J's, once) | G9 | With and after J | |
 | Proof | The foundation's proof: two features built on the new base, **“Elmer” Operating Aids**' blocks layout (BACKLOG.md's Elmer items; the rename comes earlier, after H6b) and an **Interactive Map** feature chosen with the owner when the step starts; each counts the places it touched against WINDOWING_ARCHITECTURE.md 10.6 (a panel: its table entry and its view controller; a layer: its type and entry; a setting: its declaration), and anything beyond that is recorded and paid off | — | Last, before Exit (the owner's, 2026-11-19) | |
 | Review | The end-of-spike review (the owner's, 2026-11-17): what each step built, checked for improvement and integration (much of it built by agents). Its last part (the owner's, 2026-11-20) is **comments and documentation**, to CONTRIBUTING.md's "Comments and documentation": the screen files first (`Panels/`, `Settings/`, `Tools/`, and the `UI/` and `Windowing/` they are built from), then the rest of `src/` and the tests. Each file gets its licence line (`SPDX-License-Identifier: GPL-3.0-or-later`, the owner's, 2026-11-20) and a short block of key facts at its top, a `///` comment on each declaration in its header, and sections marked for Xcode's jump bar (`#pragma mark` in the plugin, `// MARK:` in the portable core). Comments say why and carry no history. Only comments change: each file's tokens are the same before and after (comments aside), and the suite is as before. Clang's `-Wdocumentation` is turned on and clean, and a `comment_check` test keeps the standard: the licence line and a block on every file, none of the old `// ──` banners, no spike history in comments | — | After the proof, before Exit | |
@@ -148,6 +148,8 @@ integration, not only for faults.
 | The panel by its id (H6c) | Opus 5.5 | Opus 5.5 |
 | “Elmer” Operating Aids (elmer) | Opus 5.5 | Opus 5.5 |
 | The Interactive Map drawn as cached layers (h8m2b) | Opus 5.5 | Opus 5.5 |
+| Phase J's census and plan (j0) | Opus 5.5 | Opus 5.5 (the decisions page for the owner) |
+| Settings per Apple's guidelines (j1) | Opus 5.5 (cut off by the weekly usage limit 2026-11-25 to 11-27, then resumed) | Opus 5.5 |
 
 ## Log
 
@@ -1683,6 +1685,47 @@ integration, not only for faults.
     (15,687 against 15,696, the chrome); the Debug harness with no main-thread check fired. The agent's suite: 15 of 15
     three times. On the merged tree: 15 of 15 but one failure of a new check, `InteractiveMap.pictureLayers`' "no layer left stale" (the chrome 2 to 6 bytes; 1,809 of 1,810), which passed in two reruns of the harness, 1,810 of 1,810 each (h8m2c's to make firm). The owner by hand: 11 items (`h8m2b-report.md`), among them hover's
     outline, the chrome staying put, the edges, the terrain, Night's fringes and memory. Snapshot base49.
+- **2026-11-25. Phase J's census and plan (j0; `j0-report.md`).** No code. The HIG and AppKit rules J follows, each cited
+  with its date (S1 to S6 for Settings, SB1 to SB3 for sidebars, SF1 for search, L1, TY1 and the toolbar's); every window's,
+  panel's and toolbar's state against them; the owner's Settings plan reconciled with today's 13 pages (its section 3's
+  eleven under five headings, Sync, Applications, Database and Map Display placed); the toolbar's work with K; the steps (J1,
+  J2a, J2b, J3a, J3b, K1, J4, J5, J6 and K5 beside the Map's steps; K2, J7, K3 and K6 after h8m3; J8, J9); and 20 decisions.
+  Two bugs found on the way (Follow-ups). The owner answered on a page of their own the same day (`j-decisions.md`): 19 as
+  recommended; D11 changed (the QSL-synced status and the log's name and count to the Map's status bar, space weather and
+  the watch-list bell kept in the toolbar); D8 (the Map's toolbar in three groups) and D13 (task windows as normal windows)
+  provisional, each built only after a rendered preview is approved, no toolbar section dropped and no way of placing a task
+  window lost without the owner's say.
+- **2026-11-28. Settings per Apple's guidelines (j1; `j1-report.md`).** From base49, eight commits on `spike/windowing`
+  (one per change, the owner's rule of 2026-11-25), the agent cut off by the weekly usage limit from 2026-11-25 to 11-27.
+  - **The split view (D1):** the window's content an `NSSplitViewController`; the sidebar (210 points, not collapsible) a
+    source-list `NSOutlineView`, which gives the arrow keys, type-select, VoiceOver's outline and the sidebar's selection;
+    the pages' names in one column (L1). HIG's model for Settings, a toolbar of panes (S5), doesn't hold 13 pages: the
+    reason is written where the split view is made. The keyboard still lands on the page's first field at the open.
+  - **The headings (D2's order only):** You (Station, Profiles), Logging (Editor), Connections (Online Accounts, Spot
+    Sources, Applications, Sync), Data & Display (QSO Data, POTA, Map, Database, Map Display), App (Preferences), from the
+    page table's new `group`; no page merged, split or renamed (J2a, J2b). Four strings new in the five tables.
+  - **One width (D3, S3):** 720 points, the window's opening and least width; Profiles' six buttons, Database's backup and
+    logbook buttons wrap (`ADIFWrapRow`) and a spot source's subtitle wraps, so none widens it (base grew it to 744 and
+    758); Spot Configuration's own window keeps its 400 points (base grew it to 525). Resizable (long pages scroll); no
+    minimise, zoom dimmed, no full screen.
+  - **Search at the sidebar's top (D4, SF1),** its results in the list's place as h11b made them; its placeholder "Search"
+    ("Search Settings" was cut short in French; retired).
+  - **The title names the page (S1);** the Window menu keeps "ADIF Lint Settings". **The page shown last (S2):** a new
+    view-state key, `settingsPage` (default `station`), read when Settings is made and written as a page is shown; only that
+    page is made at the open. Every deep link lands where it did.
+  - **The heading (D18, TY1, SB2):** a 36-point tile of the accent colour behind the page's symbol, the title in Title 1
+    (22 points), the sidebar's symbols in the accent colour; tokens `theme::kHeadingTile`, `title1()`, `accent()`.
+  - **A harness fix:** "Refresh List: TQSL's certificates listed" waited a fixed 0.1 s and failed (with the 7 checks after
+    it) in 4 of 6 whole runs, never alone: the certificates came 0.17 s after Refresh List. It now waits for them, its
+    message the same. Base passed it with the same wait; why J1's runs left less margin isn't known (h8m2c ran beside).
+  - **Tests:** 7 checks added and 2 fixture lines (1,810 to 1,819), `adif_tests` 2,394 (the key's pin); three messages
+    changed with their checks (the sidebar's label widths, its order, the search field's place) and five that quote the
+    window's title or a width; every other message as base's in every mode; the ini as base's but `settingsPage`; four
+    mutations caught (the title not following the page, the page not remembered, a page wider than 720, a group out of
+    order); Release clean at every commit, the Debug harness with no main-thread check fired. The owner's preview:
+    `j1/sheet.html`, every page before and after (the harness's window is never active, so the accent shows grey there).
+    The agent's suite: 15 of 15 three times on the last commit. On the merged tree: 15 of 15 at the first run, 1,819 of 1,819 (containment 567, unopened 95, layout versions 90), `adif_tests` 2,394, the build with no warnings. The owner by hand: 10
+    items (`j1-report.md`, section 6). Snapshot base50.
 
 ## Follow-ups found on the way
 
@@ -2056,6 +2099,13 @@ under the ground rules.
   show the old heading ("Operating Aids (Social)"), to be made again with `tools/docs-screenshots.sh`; the other
   session's `PANEL_PRESENTATIONS.md` (its line on the rename) and `LAYOUT_STENCILS_PLAN.md` name the panel by its old
   name.
+- **From Phase J's census (j0; `j0-report.md`, section 3).** Two bugs, after the spike or in their J step: the Offline
+  Mode alert (`Foundation/Network.mm:39-45`); "Add N Queued QSOs" (`SyncActivity.mm:239`).
+- **From Settings per HIG (j1; `j1-report.md`, sections 2.3 and 5).** For J3a: Editor's ADIF version pop-up cuts its
+  longest choice short in German, Spanish, French and Japanese (as on base, whatever the window's width). For J2a: a
+  remembered page J2 retires (`profiles`, `pota`, `map`, `application`) opens at Station; map each to its merged page, with
+  the alias table `selectCategory:` will use. For the Review: the guide's pictures of Settings, made again with
+  `tools/docs-screenshots.sh`; the TQSL check's lost margin (above), cause not found.
 - **The comments the panel-by-id step left (the Review).** `h6c-report.md`, section 10: "docks itself", "docks
   into its place", "What has docked" and "an undocked window" in `Console.h` and `Console.mm`, "while docked" in
   `SectionPanels.mm`; `Console.mm`'s `// ──` banners (CONTRIBUTING asks for `#pragma mark -`); and the two class

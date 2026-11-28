@@ -40,7 +40,7 @@ The spike's Settings steps (sp1 to sp3b, 2026-11-18) replaced the 4,900-line `Se
 
 ## 3. Target information architecture
 
-Sidebar: five group headings (not selectable), eleven pages. Search field stays in the title bar.
+Sidebar: five group headings (not selectable), eleven pages. Search field at the top of the sidebar (since J1, 2026-11-28: HIG's "Include search at the top of the sidebar when filtering content or navigation there"; it was in the title bar).
 
 | Group | Page key | Title | Sections | Source of content |
 |---|---|---|---|---|
@@ -261,7 +261,7 @@ Tasks: R20 gear links; R21 reset per page; R22 export and import; regenerate scr
 | Lazy build | Open each deep link as the first action after launch; show Spot Sources and Your Station in their panels before opening Settings |
 | Async status | Open Settings with 0, 1 and many accounts; with the Keychain locked; with TQSL not installed; with an unreadable `ADIFLint-integrations.json` |
 | Search | Every label in every language against the old search; a query matching an account name; a query in a non-English language |
-| Layout | `lang_layout` across all languages at the minimum window size (640 × 420) and at 720 × 700 |
+| Layout | `lang_layout` across all languages at the window's one width, 720 points (its least size 720 × 420 since J1, 2026-11-28; it was 640 × 420), and at 720 × 700 |
 | Two-way sync | For every key edited in a panel and in Settings: change in panel, observe in Settings; change in Settings, observe in panel |
 | Regression | Welcome flow on first run; account add, test, reorder by drag and by keyboard, remove; profile add, duplicate, use, remove; map region download and removal |
 | Accessibility | VoiceOver reads group headings, page titles, each row's label and note, each search result; full keyboard navigation of sidebar and results list |
@@ -300,11 +300,11 @@ Filled in by h12a (2026-11-22, base42 against its change, in the harness: 22 acc
 
 ## 12. Placement in the windowing spike
 
-| This plan | Spike step | State (2026-11-22) |
+| This plan | Spike step | State (2026-11-28) |
 |---|---|---|
 | Phase 2's split of `SettingsPanel.mm` by page; the page table (part of R1) | Settings pages steps sp1 to sp3b | Done 2026-11-18 |
 | Phase 0's key inventory (section 3.1's kinds, where each key is edited, section 3's keys confirmed); the registry (4.1); `docs/SETTINGS_KEYS.md` | H11, first half (h11a) | Done 2026-11-21 (base40): 305 declarations in `src/core/adif_settings.h`; `docs/SETTINGS_KEYS.md` |
 | Search from the declarations, its results list, dynamic names (R14 to R17); a panel and Settings in step (3.1); each setting's page declared for R21 and R22; `SETTINGS_KEYS.md` kept equal to the code | H11, second half (h11b) | Done 2026-11-22 (base42): search from each page class's table with no page built, its results list in the sidebar's place; one `ADIFSettingChangedNotification`; each setting's page and Resets in its declaration; `SETTINGS_KEYS.md` checked by `adif_tests` |
 | Phase 0's timings; Phase 1 (R9 to R13); lazy pages (R4 to R8); deep links from the registry (R1, R18, R19's lookup) | H12's first half (h12a, with G20) | Done 2026-11-22 (base44): pages made when first needed, none at the open; a status snapshot on its own queue, attributes only; "Checking..." until it arrives; `showSetting(ident)`; section 9 filled in; the window's least width left for J |
-| Phase 3 (the layout), Phase 4 (download cards), section 5's conventions, R20's gear buttons, Phase 6 step 1 | J | After H |
+| Phase 3 (the layout), Phase 4 (download cards), section 5's conventions, R20's gear buttons, Phase 6 step 1 | J, in steps from the owner's decisions of 2026-11-25 (J1; J2a, J2b; J3a, J3b) | J1 done 2026-11-28 (base50): the window per HIG, a split view whose source-list sidebar holds today's 13 pages under section 3's five headings, search at its top, one width of 720 points that every page fits in five languages, the title naming the page, the page shown last remembered (`settingsPage`). Next: J2a and J2b, the pages merged and renamed into section 3's eleven; J3a and J3b, the rows and download cards |
 | Phase 5, R21's buttons, R22, Phase 6 step 2 | After the spike | — |

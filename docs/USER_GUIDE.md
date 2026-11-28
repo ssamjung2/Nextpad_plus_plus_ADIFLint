@@ -2751,20 +2751,30 @@ Rules for every source:
 
 ## Settings
 
-Settings is a window of its own, **ADIF Lint Settings** (it was a card in the Map's selected
-panel): **Settings…** in the ADIF Lint menu, the gear in the Map's header, and every "add one in
-Settings" open it, at the section that needs you. A sidebar, as in macOS System Settings, lists
-thirteen categories, each with its icon: **Station** (with your callsign and grid under it),
-**Profiles**, **Editor**, **Preferences** (Night Mode, Offline Mode, Slow Network Connection, Language and Keyboard
-Shortcuts; it was **Application**), **Online Accounts**, **Applications** (the programs Sync Activity listens to), **Sync**
-(where their QSOs go, and when: see [Sync](#sync)), **Database** (local logbooks, recorded spots and backups), **Map**,
-**Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)), **QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was **Data**), **POTA** and **Spot Sources**. Select one to see
-its settings alone. Settings that can be turned on or off are cards with a switch in the heading
+Settings is a window of its own (it was a card in the Map's selected panel): **Settings…** in the
+ADIF Lint menu, the gear in the Map's header, and every "add one in Settings" open it, at the
+section that needs you; otherwise it opens at the page you saw last, after a restart too. Its
+title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**. A sidebar,
+as in macOS System Settings, lists thirteen pages under five headings, each page with its icon:
+
+- **You:** **Station** (with your callsign and grid under it) and **Profiles**.
+- **Logging:** **Editor**.
+- **Connections:** **Online Accounts**, **Spot Sources**, **Applications** (the programs Sync
+  Activity listens to) and **Sync** (where their QSOs go, and when: see [Sync](#sync)).
+- **Data & Display:** **QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was
+  **Data**), **POTA**, **Map**, **Database** (local logbooks, recorded spots and backups) and
+  **Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
+- **App:** **Preferences** (Night Mode, Offline Mode, Slow Network Connection, Language and
+  Keyboard Shortcuts; it was **Application**).
+
+Click a page, or move through them with the arrow keys or by typing a page's name, to see its
+settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
+it has no minimise button. Settings that can be turned on or off are cards with a switch in the heading
 (**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
 for data that is there and ready to use, **Downloading** only while a download runs, **Not
 installed** when it is missing; for an account, **Saved**, **Signed in** after a successful Test
 Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking...** for a moment the first time
-Settings opens, while the Keychain is asked in the background). The search field, at the top right of the window, lists the
+Settings opens, while the Keychain is asked in the background). The search field, at the top of the sidebar, lists the
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
 Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into
 the list, and Escape goes back. It finds account credentials and provider options too, and
