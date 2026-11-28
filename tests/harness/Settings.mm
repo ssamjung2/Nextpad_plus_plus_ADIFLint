@@ -1380,6 +1380,50 @@ void lazy() {
         showSettingsPage(@"station");
     }
 
+    {  // A page's older key leads to it (the Settings plan's R19), from each way in: showSetting (profiles at the profiles' group, in view,
+       // the keyboard in no field above it; application at General; a page's own key too), selectCategory:, and a page an older build
+       // remembered (settingsPage): shown, made alone, and kept under its key now.
+        std::string said;
+        auto at = [&](std::string how, NSString *want) {
+            NSString *shown = settingsPageShown();
+            bool ok = [shown isEqualToString:want] && [settingsPageChosen() isEqualToString:want] && settingsWindow().visible;
+            said += " " + how + " " + (shown.UTF8String ?: "none") + (ok ? "" : std::string(" (not ") + want.UTF8String + ")") + ";";
+            return ok;
+        };
+        forgetAtStation();
+        openLink(@"setting:profiles");
+        NSWindow *sw = settingsWindow();
+        [sw.contentView layoutSubtreeIfNeeded];
+        NSStackView *group = (NSStackView *)viewWithIdentifier(sw.contentView, @"settings.profiles");
+        NSView *heading = group.arrangedSubviews.firstObject;
+        NSClipView *clip = group.enclosingScrollView.contentView;
+        bool inView = heading && clip && NSContainsRect([clip convertRect:clip.bounds toView:nil], [heading convertRect:heading.bounds toView:nil]);
+        std::string keyboard = sw ? keyboardIn(sw) : "none (no window)";
+        bool all = at("setting:profiles", @"station") && inView && keyboard.rfind("NSWindow", 0) == 0;
+        said += std::string(" its profiles ") + (inView ? "in view" : "not in view") + ", the keyboard " + keyboard + ";";
+        openLink(@"setting:application");
+        all &= at("setting:application", @"general");
+        openLink(@"setting:station");
+        all &= at("setting:station", @"station");
+        openLink(@"setting:general");
+        all &= at("setting:general", @"general");
+        for (NSString *old in @[ @"profiles", @"application" ]) {
+            ((void (*)(id, SEL, NSString *))objc_msgSend)(settingsObject(), NSSelectorFromString(@"selectCategory:"), old);
+            all &= at(std::string("selectCategory:") + old.UTF8String, [old isEqualToString:@"profiles"] ? @"station" : @"general");
+        }
+        for (NSArray<NSString *> *r in @[ @[ @"profiles", @"station" ], @[ @"application", @"general" ] ]) {
+            forgetSettings(false);
+            openLink([@"remember:" stringByAppendingString:r[0]]);
+            std::string was = iniValue("settingsPage");
+            runItem("Settings...");
+            std::string made = madePages(), kept = iniValue("settingsPage");
+            all &= at("remembered " + was, r[1]) && made == r[1].UTF8String && kept == r[1].UTF8String;
+            said += " made " + made + ", kept " + kept + ";";
+        }
+        showSettingsPage(@"station");
+        CHECK(all, "A page's older key leads to it (R19):%s", said.c_str());
+    }
+
     // What is set for a page not made yet, set when it is made (R7): Data's statuses and its buttons in their headings, set at the
     // open; Offline Mode switched with General not made, shown when it is.
     forgetAtStation();

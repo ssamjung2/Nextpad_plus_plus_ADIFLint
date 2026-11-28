@@ -45,7 +45,7 @@
 @property(nonatomic, readonly) ADIFPotaPage *pota;
 @property(nonatomic, readonly) ADIFSpotSourcesPage *spotSources;
 - (ADIFSettingsPage *)pageWithGroup:(NSString *)ident;  // the page that registers a group, made (nil: none does)
-- (void)selectCategory:(NSString *)key;  // the page shown, made if it isn't
+- (void)selectCategory:(NSString *)key;  // the page shown, made if it isn't; an older key's page, at its group (R19)
 - (void)summarize;                                                 // what each group's heading says, at a glance
 - (void)setSubtitle:(NSString *)subtitle ofPage:(NSString *)key;  // a second line under a page's name in the sidebar
 - (void)showWelcome;                   // first run: a welcome, and Your Station open

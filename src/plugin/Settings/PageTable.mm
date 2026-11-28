@@ -1,5 +1,5 @@
 // The page table (SettingsPage.h's all()): Settings' pages in the sidebar's order, each with its key, group, title, about, symbol and
-// page.
+// page; and the keys pages had before (aliases()), which still lead to them.
 #import "Settings/SettingsPage.h"
 
 #import "Settings/Pages/AccountsPage.h"
@@ -66,6 +66,29 @@ const std::vector<Entry> &all() {
     };
     static const std::vector<Entry> entries(std::begin(table), std::end(table));
     return entries;
+}
+
+const std::vector<Alias> &aliases() {
+    // Profiles, merged into Station & Profiles, at its profiles; Preferences, titled General with its key.
+    static const std::vector<Alias> table = {
+        {@"profiles", @"station", @"settings.profiles"},
+        {@"application", @"general", nil},
+    };
+    return table;
+}
+
+NSString *pageFor(NSString *key) {
+    for (const Alias &a : aliases())
+        if ([a.key isEqualToString:key]) key = a.page;
+    for (const Entry &e : all())
+        if ([e.key isEqualToString:key]) return e.key;  // the table's own string, which the sidebar knows its row by
+    return nil;
+}
+
+NSString *groupFor(NSString *key) {
+    for (const Alias &a : aliases())
+        if ([a.key isEqualToString:key]) return a.group;
+    return nil;
 }
 
 }  // namespace settingspage

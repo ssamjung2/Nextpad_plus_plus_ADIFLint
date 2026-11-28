@@ -380,10 +380,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [self forPage:@"data" set:@"countryButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
     [self forPage:@"pota" set:@"potaButton" by:^(ADIFPotaPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
     [self forPage:@"data" set:@"iotaButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
-    // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"); its
-    // page is made when the window is about to be shown (showChosenPage), no other.
-    NSString *remembered = ADIFString(settings::settingsPage.get());
-    [self chooseCategory:[_categoryKeys containsObject:remembered] ? remembered : @"station"];
+    // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"), a page's
+    // older key as the page it is now, which is kept under its own key once shown; its page is made when the window is about to be
+    // shown (showChosenPage), no other.
+    [self chooseCategory:settingspage::pageFor(ADIFString(settings::settingsPage.get())) ?: @"station"];
     [self summarize];
     // The statuses: asked for again when the accounts change; when they arrive, the pages made show them.
     __weak ADIFSettingsWindow *weakSelf = self;
@@ -532,9 +532,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return _settingsScroll;
 }
 
-- (void)selectCategory:(NSString *)key {
-    NSUInteger index = [_categoryKeys indexOfObject:key];
-    if (index == NSNotFound) return;
+// A page shown, by its key or an older one (R19: an old key's page, at the group its settings are in now).
+- (void)selectCategory:(NSString *)name {
+    NSString *key = settingspage::pageFor(name);
+    if (!key) return;
     [self page:key];
     // POTA Parks belongs to both Data and POTA: its one card goes to the page shown (Data's last, POTA's first).
     if ([key isEqualToString:@"data"] || [key isEqualToString:@"pota"]) {
@@ -553,6 +554,10 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [_settingsScroll layoutSubtreeIfNeeded];
     [_settingsScroll.contentView scrollToPoint:NSZeroPoint];
     [_settingsScroll reflectScrolledClipView:_settingsScroll.contentView];
+    if (NSString *group = settingspage::groupFor(name)) {  // in view, the keyboard in no field above it
+        [self openGroup:group];
+        [_view.window makeFirstResponder:nil];
+    }
 }
 
 // The page chosen: its row selected in the sidebar, its name in the heading, its view the one shown (once made).
@@ -977,10 +982,14 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 }
 
 // A setting by its identifier (a group's, or a control's: R18), shown as a search result is: its page, the control in view with the
-// keyboard on it, or the group. NO: no page's table has it.
+// keyboard on it, or the group; or a page by its key, or an older one (R19). NO: no page's table has it, and no page is called so.
 - (BOOL)showSetting:(NSString *)ident {
     NSString *key = settingssearch::pageOf(ident);
-    if (!key) return NO;
+    if (!key) {
+        if (!settingspage::pageFor(ident)) return NO;
+        [self selectCategory:ident];
+        return YES;
+    }
     [self selectCategory:key];
     ADIFSettingsPage *page = _pages[key];
     NSView *control = [self viewIdentified:ident in:page.view];
@@ -1019,7 +1028,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
 // A deep link, by name, as its caller makes it: "settings:<source>" (openSettings), "account:<id>", "profiles:<name>",
 // "facts:<name>", "welcome" (the first run's: openSettings(-1), then showWelcome), "setting:<ident>" (showSetting), "spotSources",
-// "station" (the section panels), and "closePanels" (both closed).
+// "station" (the section panels), "closePanels" (both closed); and "remember:<key>", the page shown last as an older build kept it
+// (settingsPage), for a Settings made after.
 + (void)openForTests:(NSString *)link {
     NSRange colon = [link rangeOfString:@":"];
     NSString *kind = colon.location == NSNotFound ? link : [link substringToIndex:colon.location];
@@ -1032,6 +1042,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     else if ([kind isEqualToString:@"spotSources"]) settingswindow::openSpotSources();
     else if ([kind isEqualToString:@"station"]) settingswindow::openStation();
     else if ([kind isEqualToString:@"closePanels"]) settingswindow::closeSpotSources(), settingswindow::closeStation();
+    else if ([kind isEqualToString:@"remember"]) settings::settingsPage.set(arg);
     else if ([kind isEqualToString:@"welcome"]) {
         settingswindow::openSettings(-1);
         settingswindow::showWelcome();
@@ -1153,7 +1164,7 @@ void openSettings(NSInteger source) {
 bool showSetting(const std::string &ident) {
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "showSetting", ident.c_str());
     NSString *name = ADIFString(ident);
-    if (!settingssearch::pageOf(name)) return false;
+    if (!settingssearch::pageOf(name) && !settingspage::pageFor(name)) return false;
     NSWindow *w = shownWindow();
     [w makeKeyAndOrderFront:nil];
     [gSettings refresh];
