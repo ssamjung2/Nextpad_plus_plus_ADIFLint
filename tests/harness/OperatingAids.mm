@@ -193,7 +193,7 @@ void aids() {
                   said.find("K1ABC DE KW9D R TNX FER CALL RST ") == 0 && said.find("NAME {MYNAME} {MYNAME}") != std::string::npos &&
                   [viewWithIdentifier(pw.contentView, row(report)).toolTip containsString:@"{MYNAME}"],
               "Scripts: CW's, K1ABC and KW9D written out; {MYNAME} not known yet, and said so (%s)", said.c_str());
-        // Station Facts, from the menu: Settings' Profiles, at New QSO's profile's facts.
+        // Station Facts, from the menu: Settings' Station & Profiles, at New QSO's profile's facts.
         option(@"Station Facts");
         pump(0.2);
         NSWindow *setWin = settingsWindow();
@@ -204,7 +204,7 @@ void aids() {
             [findButton(pcard, @"Save") performClick:nil];
             pump(0.3);
         };
-        NSView *profilesPage = setWin ? viewWithIdentifier(setWin.contentView, @"settings.page.profiles") : nil;
+        NSView *profilesPage = setWin ? viewWithIdentifier(setWin.contentView, @"settings.page.station") : nil;
         bool forPortable = setWin.visible && profilesPage && !profilesPage.hidden && pcard &&
                            !viewWithIdentifier(pcard, @"profile.body").hidden &&
                            [factBox(@"profile.field.MY_RIG").stringValue isEqualToString:@"Elecraft T1"] &&

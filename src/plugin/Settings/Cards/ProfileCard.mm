@@ -2,7 +2,7 @@
 // (StatusSnapshot.h), read once for every card, never on the main thread.
 #import "Settings/SettingsInternal.h"
 #import "Settings/StatusSnapshot.h"
-#import "Settings/Pages/ProfilesPage.h"
+#import "Settings/Pages/StationPage.h"
 
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
@@ -59,7 +59,7 @@ static std::string trimmedStd(NSString *s) {
     NSButton *_save, *_revert, *_use, *_makeDefault, *_duplicate, *_remove;
 }
 
-- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFProfilesPage *)owner {
+- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFStationPage *)owner {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
     self.owner = owner;

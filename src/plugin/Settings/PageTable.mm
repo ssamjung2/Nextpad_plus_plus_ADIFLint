@@ -10,7 +10,6 @@
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
 #import "Settings/Pages/PreferencesPage.h"
-#import "Settings/Pages/ProfilesPage.h"
 #import "Settings/Pages/QsoDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
@@ -26,11 +25,9 @@ const std::vector<Entry> &all() {
     // Settings plan's pages will be: each one's key, group, title, description, symbol and page, together so they stay in step. POTA
     // Parks shows on Data too: its card moves to whichever of the two is open (selectCategory).
     static const Entry table[] = {
-        {@"station", N(@"You"), N(@"Station"), N(@"Station identity, callsign, grid square and logs folder."), @"antenna.radiowaves.left.and.right",
-         ADIFStationPage.class},
-        {@"profiles", N(@"You"), N(@"Profiles"),
-         N(@"Station profiles for the places, rigs and callsigns you operate from, with each one's LoTW signing and logbook accounts."),
-         @"rectangle.stack.person.crop", ADIFProfilesPage.class},
+        {@"station", N(@"You"), N(@"Station & Profiles"),
+         N(@"Your station's callsign, grid square and logs folder, and station profiles for the places, rigs and callsigns you operate from."),
+         @"antenna.radiowaves.left.and.right", ADIFStationPage.class},
         {@"editor", N(@"Logging"), N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete, the Record Panel and ADIF compatibility."),
          @"square.and.pencil", ADIFEditorPage.class},
         {@"accounts", N(@"Connections"), N(@"Online Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",

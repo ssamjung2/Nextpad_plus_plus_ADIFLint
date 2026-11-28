@@ -30,7 +30,7 @@ void adifVersionsChanged();  // the versions the tables know now (a newer one re
 void languageChanged();  // the language setting (uiLanguage) or Nextpad++'s changed
 void showWelcome();  // first run: a welcome, and Your Station open
 void openAccount(const std::string &integration);  // at the account card of a catalog id
-void openProfiles(const std::string &profile, bool facts);  // at its Profiles: the profile named opened (or the list), at its Station Facts
+void openProfiles(const std::string &profile, bool facts);  // at its profiles: the profile named opened (or the list), at its Station Facts
 
 // Settings/SectionPanels.mm: Spot Configuration (Settings' Spots section) and Your Station as panels of their own.
 bool spotSourcesShown();

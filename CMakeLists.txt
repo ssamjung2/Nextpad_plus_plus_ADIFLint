@@ -290,7 +290,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Settings/Pages/MapPage.mm
         src/plugin/Settings/Pages/PotaPage.mm
         src/plugin/Settings/Pages/PreferencesPage.mm
-        src/plugin/Settings/Pages/ProfilesPage.mm
         src/plugin/Settings/Pages/QsoDataPage.mm
         src/plugin/Settings/Pages/SpotSourcesPage.mm
         src/plugin/Settings/Pages/StationPage.mm

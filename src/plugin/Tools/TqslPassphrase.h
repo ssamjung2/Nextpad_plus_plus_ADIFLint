@@ -1,4 +1,4 @@
-// A station profile's TQSL certificate (Settings → Profiles, LoTW Uploads): TQSL's callsign
+// A station profile's TQSL certificate (Settings → Station & Profiles, LoTW Uploads): TQSL's callsign
 // certificates on this Mac to choose from, and the chosen one's passphrase. Choosing a certificate
 // whose key has a passphrase asks for it on a sheet, tests it against the certificate's own key
 // (adif_tqsl.h) and keeps it in the Keychain by callsign (Lookup.h), never in the profiles file.

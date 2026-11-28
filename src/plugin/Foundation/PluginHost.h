@@ -149,7 +149,7 @@ void setEditorOption(long option, bool on);
 bool recordPanelShown();
 void lookupAccountsChanged(bool startWithDefault);
 void enrichAccountChanged(long source);
-// A TQSL certificate chosen for a station profile (Settings → Profiles): its passphrase asked for on a sheet over parent when its
+// A TQSL certificate chosen for a station profile (Settings → Station & Profiles): its passphrase asked for on a sheet over parent when its
 // key needs one, or when ask (Tools/TqslPassphrase.h); done gets YES when it is ready to sign with, NO when the sheet was cancelled.
 void ensureTqslPassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool ask, void (^done)(bool ready));
 

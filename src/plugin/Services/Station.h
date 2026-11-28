@@ -17,7 +17,7 @@ std::vector<adif::StationProfile> profiles();  // from ADIFLint-profiles.adi in 
 // scripts follow. False when the file could not be written.
 bool saveProfiles(const std::vector<adif::StationProfile> &list);
 std::string profilesFile();  // its path ("" when Nextpad++ gives no config folder)
-void cmdStationProfiles();   // Settings, at its Profiles
+void cmdStationProfiles();   // Settings, at its station profiles
 // Station Facts (what Operating Aids' scripts say of your station: name, QTH, rig, antenna, power,
 // licensed, age, weather, club, a line about it): Settings' Profiles, at New QSO's profile's facts.
 void cmdStationFacts();

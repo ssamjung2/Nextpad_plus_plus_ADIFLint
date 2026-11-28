@@ -20,7 +20,6 @@
 #import "Settings/Pages/MapPage.h"
 #import "Settings/Pages/PotaPage.h"
 #import "Settings/Pages/PreferencesPage.h"
-#import "Settings/Pages/ProfilesPage.h"
 #import "Settings/Pages/QsoDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
@@ -357,8 +356,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [main.widthAnchor constraintGreaterThanOrEqualToConstant:360].active = YES;
     [main.heightAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
 
-    // The window's content: a split view, the sidebar and the page. HIG's Settings model is a toolbar of panes; Settings has 13
-    // pages in five groups, more than a toolbar holds, so it uses the sidebar System Settings uses, with its groups' headings (HIG,
+    // The window's content: a split view, the sidebar and the page. HIG's Settings model is a toolbar of panes; Settings has more
+    // pages than a toolbar holds, in five groups, so it uses the sidebar System Settings uses, with its groups' headings (HIG,
     // Sidebars). The sidebar keeps one width and can't be hidden: Settings has no other way to its pages.
     NSViewController *sidebarController = [[NSViewController alloc] init];
     sidebarController.view = sidebarPane;
@@ -423,14 +422,14 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
         [self.accounts reloadAccountFields];
         [self.accounts rebuildAccounts];
     }
-    if (page == self.profiles) [self.profiles rebuildProfiles];
+    if (page == self.station) [self.station rebuildProfiles];
     [page summarizeGroups];
     for (NSString *what in _pendingOrder[key]) _pending[key][what](page);
     [_pending removeObjectForKey:key];
     [_pendingOrder removeObjectForKey:key];
     [self.accounts endPass];
     // Its statuses: the session's last snapshot shown at once, a new one asked for.
-    if (page == self.accounts || page == self.profiles || page == self.spotSources) settingsstatus::request();
+    if (page == self.accounts || page == self.station || page == self.spotSources) settingsstatus::request();
     return page;
 }
 
@@ -482,10 +481,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
 - (ADIFStationPage *)station {
     return (ADIFStationPage *)_pages[@"station"];
-}
-
-- (ADIFProfilesPage *)profiles {
-    return (ADIFProfilesPage *)_pages[@"profiles"];
 }
 
 - (ADIFEditorPage *)editor {
@@ -926,7 +921,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [self.accounts reloadAccountFields];
     [self.accounts rebuildAccounts];
     if (!self.accounts) spotfeeds::accountsChanged();  // as the Accounts page's rebuild tells the spot feeds, at each open
-    [self.profiles rebuildProfiles];
+    [self.station rebuildProfiles];
     [self summarize];
     [self.accounts endPass];
 }
@@ -936,7 +931,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     SIGNPOST_INTERVAL(signposts::settings(), "statusArrived");
     [self.accounts beginPass];
     [self.accounts statusArrived];
-    [self.profiles statusArrived];
+    [self.station statusArrived];
     if (!self.accounts) [self.spotSources accountsChanged];  // the Accounts page's rebuild tells it otherwise
     [self summarize];
     [self.accounts endPass];
@@ -1227,7 +1222,7 @@ void openAccount(const std::string &integration) {
 void openProfiles(const std::string &profile, bool facts) {
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "openProfiles", profile.c_str());
     [shownWindow() makeKeyAndOrderFront:nil];
-    [(ADIFProfilesPage *)[gSettings page:@"profiles"] showProfile:ADIFString(profile) facts:facts];
+    [(ADIFStationPage *)[gSettings page:@"station"] showProfile:ADIFString(profile) facts:facts];
 }
 
 }  // namespace settingswindow

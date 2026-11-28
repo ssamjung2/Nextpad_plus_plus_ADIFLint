@@ -689,6 +689,22 @@
     "ko": "Show who hears"
    }
   },
+  "Station identity, callsign, grid square and logs folder.": {
+   "translations": {
+    "de": "Stationsidentität, Rufzeichen, Locator und Log-Ordner.",
+    "es": "Identidad de estación, indicativo, cuadrícula y carpeta de registros.",
+    "fr": "Identité de la station, indicatif, locator et dossier des journaux.",
+    "ja": "局の識別情報、コールサイン、グリッドスクエア、ログフォルダー。",
+    "ko": "국 식별 정보, 콜사인, 그리드 스퀘어 및 로그 폴더."
+   },
+   "after": {
+    "de": "Spot Sources",
+    "es": "Spot Sources",
+    "fr": "Spot Sources",
+    "ja": "Spot Sources",
+    "ko": "Spot Sources"
+   }
+  },
   "Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose. They are OpenStreetMap's (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), cut from Protomaps' newest daily build (protomaps.com) and kept on this Mac; the Map draws only from what is kept here. Check Size reads the build's index for the region and says what it would take (a city is about 10 MB with streets and buildings, a state hundreds); Download fetches it.": {
    "translations": {
     "de": "Straßen, Gebäude, Landnutzung, Gewässer und Ortsnamen auf der Karte beim Hineinzoomen, für die Regionen, die Sie wählen. Sie stammen von OpenStreetMap (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), aus dem neuesten täglichen Build von Protomaps (protomaps.com) geschnitten und auf diesem Mac aufbewahrt; die Karte zeichnet nur aus dem, was hier liegt. Größe prüfen liest den Index des Builds für die Region und sagt, was es bräuchte (eine Stadt etwa 10 MB mit Straßen und Gebäuden, ein Bundesstaat Hunderte); Herunterladen holt es.",

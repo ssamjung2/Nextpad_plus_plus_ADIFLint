@@ -89,9 +89,9 @@ void profiles() {
     [[NSFileManager defaultManager] createDirectoryAtPath:work withIntermediateDirectories:YES attributes:nil error:nil];
     run("Settings...");
     NSWindow *sw = settingsWindow();
-    showSettingsPage(@"profiles");
+    showSettingsPage(@"station");
     pump(0.1);
-    NSView *profilesPage = viewWithIdentifier(sw.contentView, @"settings.page.profiles");
+    NSView *profilesPage = viewWithIdentifier(sw.contentView, @"settings.page.station");
     CHECK(profilesPage && !profilesPage.hidden, "Settings opens at its Profiles");
     [(NSButton *)viewWithIdentifier(sw.contentView, @"settings.profiles.add") performClick:nil];
     pump(0.1);

@@ -242,7 +242,7 @@ The columns:
 | `stationCall` | setting | text |  |  | Your Station | station | station |  |  |  |
 | `stationGrid` | setting | text |  |  | Your Station | station | station |  |  |  |
 | `logsFolder` | setting | text |  |  | Your Station | station | Worked Before |  |  |  |
-| `profileDefault` | setting | text |  |  | Profiles | profiles |  |  |  |  |
+| `profileDefault` | setting | text |  |  | Profiles | station |  |  |  |  |
 | `activationActive` | view state | flag | off |  | Activations |  | Start Activation |  |  |  |
 | `activationProgram` | setting | text |  |  | Activations |  | Start Activation |  |  |  |
 | `activationRefs` | view state | list |  | separator "," | Activations |  | Start Activation |  |  |  |

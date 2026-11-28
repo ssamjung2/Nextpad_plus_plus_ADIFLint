@@ -12,7 +12,7 @@
 
 #include <string>
 
-@class ADIFAccountsPage, ADIFProfilesPage;
+@class ADIFAccountsPage, ADIFStationPage;
 
 // An account's state as Settings shows it: what the last action on it left.
 typedef NS_ENUM(NSInteger, ADIFAccountState) {
@@ -88,13 +88,13 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 - (void)setExpanded:(BOOL)expanded;
 @end
 
-// A station profile's card on the Profiles page: its name and callsign, pills for what it is used for, and, opened, its
+// A station profile's card on the Station & Profiles page: its name and callsign, pills for what it is used for, and, opened, its
 // station fields, Station Facts, LoTW signing and logbook accounts, kept when Save is pressed.
 @interface ADIFProfileCard : ADIFSettingsCard <NSTextFieldDelegate, NSComboBoxDelegate>
 @property(nonatomic, copy) NSString *profileName;  // as saved: the profile the card edits
-@property(nonatomic, weak) ADIFProfilesPage *owner;
+@property(nonatomic, weak) ADIFStationPage *owner;
 @property(nonatomic, readonly) BOOL expanded;
-- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFProfilesPage *)owner;
+- (instancetype)initWithProfile:(const adif::StationProfile &)profile owner:(ADIFStationPage *)owner;
 - (void)loadProfile:(const adif::StationProfile &)profile chosen:(BOOL)chosen;  // its fields and pills, as saved
 // The profile with the card's fields laid on it; NO, with *problem and the field to fix, when one can't be kept.
 - (BOOL)apply:(adif::StationProfile *)profile problem:(NSString **)problem field:(NSView **)field;

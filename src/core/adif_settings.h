@@ -72,7 +72,7 @@ enum class FlagDefault { off, on, onUnless0 };
 /// The Settings pages that edit keys (settingspage::all()'s keys, Settings/PageTable.mm).
 namespace page {
 inline constexpr const char *none = "";
-inline constexpr const char *station = "station", *profiles = "profiles", *editor = "editor", *preferences = "application",
+inline constexpr const char *station = "station", *editor = "editor", *preferences = "application",
                              *accounts = "accounts", *applications = "applications", *sync = "sync", *database = "database",
                              *map = "map", *mapDisplay = "map-display", *qsoData = "data", *pota = "pota", *spotSources = "spot-sources";
 }  // namespace page
@@ -796,7 +796,7 @@ inline constexpr Text stationGrid{"stationGrid", kText, "", "", kSetting, Owner:
 /// The folder of your logs (Worked Before's index, an activation's log).
 inline constexpr Text logsFolder{"logsFolder", kText, "", "", kSetting, Owner::station, page::station, panel::workedBefore};
 /// The default station profile (its name).
-inline constexpr Text profileDefault{"profileDefault", kText, "", "", kSetting, Owner::profiles, page::profiles, panel::none};
+inline constexpr Text profileDefault{"profileDefault", kText, "", "", kSetting, Owner::profiles, page::station, panel::none};
 /// An activation running: on, its program, its references (",") and its log; where new activations' logs go (else logsFolder).
 inline constexpr Flag activationActive{"activationActive", kOff, kView, Owner::activations, page::none, panel::startActivation};
 inline constexpr Text activationProgram{"activationProgram", kText, "", "", kSetting, Owner::activations, page::none, panel::startActivation};

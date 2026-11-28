@@ -86,8 +86,8 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    NSArray<NSString *> *categories = @[ @"station", @"profiles", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data",
-                                         @"pota", @"map", @"database", @"map-display", @"application" ];
+    NSArray<NSString *> *categories = @[ @"station", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
+                                         @"map", @"database", @"map-display", @"application" ];
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
@@ -191,7 +191,7 @@ void search() {
         search.stringValue = @"PSKReporter";
         [search sendAction:search.action to:search.target];
     }
-    {  // The sidebar's order, under its headings: Station and Profiles; Editor; Online Accounts, Spot Sources, Applications and Sync; QSO
+    {  // The sidebar's order, under its headings: Station & Profiles; Editor; Online Accounts, Spot Sources, Applications and Sync; QSO
        // Data, POTA, Map, Database and Map Display; Preferences. Accounts named Online Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
@@ -212,7 +212,7 @@ void search() {
                 [rows addObject:[heading stringByAppendingString:@":"]];
                 if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
             }
-            NSString *want = @"You: station profiles Logging: editor Connections: accounts spot-sources applications sync Data & Display: data pota "
+            NSString *want = @"You: station Logging: editor Connections: accounts spot-sources applications sync Data & Display: data pota "
                              @"map database map-display App: application";
             CHECK([[rows componentsJoinedByString:@" "] isEqualToString:want] && unlike.empty(),
                   "the sidebar's headings and their pages: %s; each heading a group row, open, never chosen (not:%s)",
@@ -237,7 +237,7 @@ void search() {
             std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
-                @"station" : @"Station", @"profiles" : @"Profiles", @"editor" : @"Editor", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
+                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"application" : @"Preferences", @"accounts" : @"Online Accounts",
                 @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
                 @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
             };
@@ -249,7 +249,7 @@ void search() {
                 [starts addObject:@(std::round(NSMinX([name convertRect:name.bounds toView:nil])))];
             }
             bool outline = [list.accessibilityRole isEqualToString:NSAccessibilityOutlineRole] && list.accessibilityRows.count == (NSUInteger)list.numberOfRows;
-            CHECK(once == "profiles" && twice == "editor" && back == "profiles" && typed == "map-display" && outline && unnamed.empty() &&
+            CHECK(once == "editor" && twice == "accounts" && back == "editor" && typed == "map-display" && outline && unnamed.empty() &&
                       starts.count == 1,
                   "The sidebar from the keyboard: Down shows %s, Down %s, Up %s, typing Map D %s; VoiceOver: an outline of its %ld rows (%d), "
                   "each page's named by its title (not:%s); the names start at one x (%lu)",
@@ -1275,7 +1275,7 @@ void lazy() {
         NSOutlineView *sidebar = (NSOutlineView *)viewWithIdentifier(fw.contentView, @"settings.sidebar");
         NSUInteger nav = 0;
         for (NSInteger r = 0; r < sidebar.numberOfRows; ++r) nav += ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]];
-        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 13 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
+        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 12 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
                   [[sidebar itemAtRow:sidebar.selectedRow] isEqual:@"station"],
               "Settings made: its sidebar (%lu pages), heading, scroll view and search field, and no page (%lu made)", (unsigned long)nav,
               (unsigned long)pages.arrangedSubviews.count);
@@ -1291,8 +1291,8 @@ void lazy() {
           "Settings opens 720 points wide, its least width (%.0f, least %.0f)", NSWidth(w.contentView.frame), w.contentMinSize.width);
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
-    NSArray<NSString *> *keys = @[ @"station", @"profiles", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
-                                   @"map", @"database", @"map-display", @"application" ];
+    NSArray<NSString *> *keys = @[ @"station", @"editor", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota", @"map",
+                                   @"database", @"map-display", @"application" ];
     for (NSString *key in keys) {
         bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
         showSettingsPage(key);
@@ -1305,7 +1305,7 @@ void lazy() {
         showSettingsPage(key);
         if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,profiles,editor,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,application",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
     {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among
@@ -1400,8 +1400,8 @@ void lazy() {
         {@"settings:-7", "map-display", "NSPopUpButton settings.mapdisplay.palette"},
         {@"settings:3", "accounts", "NSSecureTextField account.secret"},
         {@"account:qrz-xml", "accounts", "NSTextField account.user"},
-        {@"profiles:", "profiles", "NSWindow"},
-        {@"facts:Portable", "profiles", "NSTextField profile.fact.NAME"},
+        {@"profiles:", "station", "NSWindow"},
+        {@"facts:Portable", "station", "NSTextField profile.fact.NAME"},
         {@"setting:settings.mapdetail", "map", "NSWindow"},
     };
     std::string wrong;
@@ -1436,6 +1436,49 @@ void lazy() {
                      (![station.identifier isEqualToString:@"settings.panel.station"] || keyboardIn(station) == "NSTextField settings.station.call");
     CHECK(spotsOk && stationOk, "Spot Configuration and Your Station open as panels before Settings has: their sections there, the keyboard where "
           "base42 put it, their pages alone made (%s; %s), Settings not shown", spotsMade.c_str(), madePages().c_str());
+    {  // Station & Profiles: one page, Your Station (the default station) above Station Profiles, their Add in its heading; with Your
+       // Station in its panel, the page keeps the profiles. The first run's welcome lands there, Your Station's callsign with the
+       // keyboard (the Settings plan's Phase 3); Station Profiles' link at the profiles' group, its heading in view, the keyboard in no
+       // field above it.
+        openLink(@"closePanels");
+        pump(0.2);
+        forgetAtStation();
+        openLink(@"settings:-1");
+        openLink(@"station");  // Your Station in its panel, Settings showing its page
+        w = settingsWindow();
+        NSView *page = viewWithIdentifier(w.contentView, @"settings.page.station");
+        NSView *kept = viewWithIdentifier(page, @"settings.profiles");
+        bool panelKept = viewWithIdentifier(page, @"settings.station.away") && !viewWithIdentifier(page, @"settings.station.call") && kept &&
+                         !kept.hiddenOrHasHiddenAncestor;
+        openLink(@"closePanels");
+        pump(0.2);
+        forgetAtStation();
+        openLink(@"welcome");
+        w = settingsWindow();
+        [w.contentView layoutSubtreeIfNeeded];
+        page = viewWithIdentifier(w.contentView, @"settings.page.station");
+        NSStackView *yours = (NSStackView *)viewWithIdentifier(page, @"settings.station"), *theirs = (NSStackView *)viewWithIdentifier(page, @"settings.profiles");
+        NSRect above = [yours convertRect:yours.bounds toView:nil], below = [theirs convertRect:theirs.bounds toView:nil];
+        bool onePage = [settingsPageShown() isEqualToString:@"station"] && yours && theirs && NSMinY(above) >= NSMaxY(below) - 0.5 &&
+                       viewWithIdentifier(theirs.arrangedSubviews.firstObject, @"settings.profiles.add") != nil;
+        std::string welcomed = keyboardIn(w);
+        bool welcome = !viewWithIdentifier(page, @"settings.welcome").hidden && welcomed == "NSTextField settings.station.call";
+        forgetAtStation();
+        openLink(@"profiles:");
+        w = settingsWindow();
+        [w.contentView layoutSubtreeIfNeeded];
+        theirs = (NSStackView *)viewWithIdentifier(viewWithIdentifier(w.contentView, @"settings.page.station"), @"settings.profiles");
+        NSView *heading = theirs.arrangedSubviews.firstObject;
+        NSClipView *clip = theirs.enclosingScrollView.contentView;
+        std::string linked = keyboardIn(w);
+        bool inView = [settingsPageShown() isEqualToString:@"station"] && heading && clip &&
+                      NSContainsRect([clip convertRect:clip.bounds toView:nil], [heading convertRect:heading.bounds toView:nil]);
+        CHECK(onePage && panelKept && welcome && inView && linked.rfind("NSWindow", 0) == 0,
+              "Station & Profiles: one page, Your Station above Station Profiles with Add in its heading (%d), the profiles kept while Your "
+              "Station is in its panel (%d); the first run's welcome there, the keyboard %s; Station Profiles' link at the profiles, their "
+              "heading in view (%d), the keyboard %s",
+              onePage, panelKept, welcomed.c_str(), inView, linked.c_str());
+    }
     forgetAtStation();
 }
 
@@ -1480,7 +1523,7 @@ void statuses() {
           "the main thread (%s)",
           first.UTF8String, pillOf(@"settings.account.qrz-xml").UTF8String, reads.empty() ? "none" : reads.c_str());
     // Profiles: the certificates read once for the open, off the main thread, whatever the number of profiles.
-    showSettingsPage(@"profiles");
+    showSettingsPage(@"station");
     waitUntil([] { return stillChecking() == 0; });
     pump(0.2);
     uint64_t t3 = mach_absolute_time();
@@ -1539,7 +1582,7 @@ void statuses() {
     [NSFileManager.defaultManager moveItemAtPath:certs1 toPath:away error:nil];
     forgetSettings(true);
     runItem("Settings...");
-    showSettingsPage(@"profiles");
+    showSettingsPage(@"station");
     w = settingsWindow();
     bool noTqsl = waitUntil([] { return stillChecking() == 0; });
     NSPopUpButton *popup = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"profile.certificate");

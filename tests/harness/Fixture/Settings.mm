@@ -96,7 +96,7 @@ std::string mapDisplayGroupsOpen(NSString *dir) { return iniValue("mapStyleGroup
 // Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...).
 void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
-                         : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"profiles"
+                         : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"station"
                          : [ident hasPrefix:@"settings.editor"] ? @"editor"
                          : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.account."] ? @"accounts"
                          : [ident hasPrefix:@"settings.country"] || [ident hasPrefix:@"settings.lotwusers"] || [ident hasPrefix:@"settings.iota"] ? @"data"

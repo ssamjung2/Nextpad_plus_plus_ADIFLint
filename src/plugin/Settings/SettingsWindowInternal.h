@@ -7,7 +7,7 @@
 
 #import "Settings/SettingsWindow.h"
 
-@class ADIFSettingsPage, ADIFStationPage, ADIFProfilesPage, ADIFEditorPage, ADIFPreferencesPage, ADIFAccountsPage, ADIFApplicationsPage,
+@class ADIFSettingsPage, ADIFStationPage, ADIFEditorPage, ADIFPreferencesPage, ADIFAccountsPage, ADIFApplicationsPage,
     ADIFSyncPage, ADIFMapPage, ADIFMapDisplayPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
 
 // ADIF Lint Settings: a sidebar of the pages, searchable settings, and a page for each entry of the page table
@@ -33,7 +33,6 @@
 // The pages made, for what the window and the pages ask of each other: nil until a page is made, so a page told of another's change
 // tells it only once it is made (and one made later fills itself). `page:` makes one.
 @property(nonatomic, readonly) ADIFStationPage *station;
-@property(nonatomic, readonly) ADIFProfilesPage *profiles;
 @property(nonatomic, readonly) ADIFEditorPage *editor;
 @property(nonatomic, readonly) ADIFPreferencesPage *preferences;
 @property(nonatomic, readonly) ADIFAccountsPage *accounts;
