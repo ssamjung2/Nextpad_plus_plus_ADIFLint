@@ -684,6 +684,53 @@ void gestures() {
               before.UTF8String);
     }
 
+    // The globe zooms out to 0.25 (the zoom shown so, in its label's room), and no further; the flat maps to 1. A Home view set at 0.25
+    // on the globe comes back at 0.25 there and at 1 on a flat map; a projection chosen from the globe at 0.25 shows the world at 1.
+    {
+        NSTextField *label = nil;
+        NSMutableArray *labels = [NSMutableArray array];
+        collect(mapw.contentView, NSTextField.class, labels);
+        for (NSTextField *f in labels)
+            if ([f.stringValue hasSuffix:@"×"]) label = f;
+        auto zoomOut = [&](int pinches) {
+            [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseBegan, inside)];
+            for (int i = 0; i < pinches; ++i) [(id)mapView magnifyWithEvent:pinch(-0.5, NSEventPhaseChanged, inside)];
+            [(id)mapView magnifyWithEvent:pinch(0, NSEventPhaseEnded, inside)];
+            settle();
+            return ((NSNumber *)[mapView valueForKey:@"zoom"]).doubleValue;
+        };
+        pick(proj, [proj itemAtIndex:3].title);
+        settle();
+        double globe = zoomOut(4), globeAgain = zoomOut(2);
+        std::string shownGlobe = zoomShown();
+        bool fits = label && label.intrinsicContentSize.width <= NSWidth(label.frame) + 0.5;
+        NSButton *homeButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.home");
+        NSMenu *homeMenu = homeButton.menu;
+        [homeMenu.delegate menuNeedsUpdate:homeMenu];
+        [homeMenu performActionForItemAtIndex:0];  // Set Home View to This
+        [findButton(mapw.contentView, @"World") performClick:nil];
+        settle();
+        std::string world = zoomShown();
+        [homeButton performClick:nil];
+        settle();
+        std::string homeGlobe = zoomShown();
+        pick(proj, @"Equirectangular");
+        settle();
+        std::string fromGlobe = zoomShown();
+        [homeButton performClick:nil];
+        settle();
+        std::string homeFlat = zoomShown();
+        double flat = zoomOut(4);
+        [homeMenu.delegate menuNeedsUpdate:homeMenu];
+        [homeMenu performActionForItemAtIndex:1];  // Forget Home View
+        CHECK(globe == 0.25 && globeAgain == 0.25 && shownGlobe == "0.25×" && fits && world == "1.0×" && homeGlobe == "0.25×" &&
+                  fromGlobe == "1.0×" && homeFlat == "1.0×" && flat == 1,
+              "the globe zooms out to 0.25 (%g, again %g; shown %s, in its label's room %d) and no further; the World button 1 (%s); a Home "
+              "view set at 0.25 back at %s on the globe; Equirectangular chosen from there at %s, the Home view there at %s; the flat map "
+              "out to %g",
+              globe, globeAgain, shownGlobe.c_str(), fits, world.c_str(), homeGlobe.c_str(), fromGlobe.c_str(), homeFlat.c_str(), flat);
+    }
+
     setHook(nullptr);
     for (const auto &[b, state] : boxesWas)
         if (b.state != state) setBox(b, state == NSControlStateValueOn);

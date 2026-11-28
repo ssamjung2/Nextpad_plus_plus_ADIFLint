@@ -576,7 +576,7 @@ struct GestureStep {
 }
 
 - (void)showLon:(double)lon lat:(double)lat zoom:(double)zoom {
-    _zoom = std::clamp(std::isfinite(zoom) ? zoom : 1.0, 1.0, kMaxZoom);
+    _zoom = std::clamp(std::isfinite(zoom) ? zoom : 1.0, [self minZoom], kMaxZoom);  // a Home view saved on the globe, on a flat map
     [self centerOnLon:lon lat:lat];
 }
 
@@ -747,6 +747,12 @@ struct GestureStep {
 
 - (BOOL)globe {
     return _pr.kind() == adif::Projection::Globe;
+}
+
+// The zoom the view goes out to: on the globe a quarter (the whole Earth small, with the space round it), the flat maps their whole
+// world (1). A fit (fitPlaneWest) keeps 1 on the globe too: what it fits is shown as large as the view lets it.
+- (double)minZoom {
+    return [self globe] ? 0.25 : 1.0;
 }
 
 // The globe turns rather than pans: the place at plane point (x, y) becomes the centre.
@@ -961,7 +967,7 @@ struct GestureStep {
 - (void)zoomBy:(double)factor at:(NSPoint)p {
     double x, y;
     [self viewToPlane:p x:&x y:&y];
-    double z = std::clamp(_zoom * factor, 1.0, std::max([self maxZoomHere], _zoom));
+    double z = std::clamp(_zoom * factor, [self minZoom], std::max([self maxZoomHere], _zoom));
     if (z == _zoom) return;
     if ([self globe]) {  // turn toward the pointer so the place under it stays about there
         double f = z / _zoom;

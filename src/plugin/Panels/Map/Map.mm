@@ -246,7 +246,9 @@ std::string flagged(int dxcc, const std::string &text) {
 
 void updateZoomLabel() {
     double z = mw.view.zoom;
-    mw.zoomLabel.stringValue = z < 10 ? [NSString stringWithFormat:@"%.1f×", z] : [NSString stringWithFormat:@"%.0f×", z];
+    mw.zoomLabel.stringValue = z < 1    ? [NSString stringWithFormat:@"%.2f×", z]  // the globe out to 0.25×
+                               : z < 10 ? [NSString stringWithFormat:@"%.1f×", z]
+                                        : [NSString stringWithFormat:@"%.0f×", z];
 }
 
 // The map's projection; the globe is centred on home, else on the log's squares.

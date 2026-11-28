@@ -519,6 +519,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (BOOL)globe;
 - (void)turnTo:(double)x y:(double)y;
 - (void)rotateBy:(double)dx y:(double)dy;
+/// The least zoom: 0.25 on the globe, 1 on the flat maps.
+- (double)minZoom;
 - (BOOL)atHome;
 - (void)clampCenter;
 - (NSPoint)planeToView:(double)x y:(double)y;
