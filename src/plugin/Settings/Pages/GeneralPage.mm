@@ -45,8 +45,11 @@ NSString *languageShown() {
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.night", nil, N(@"Night Mode"), nil, &settings::nightMode.spec},
+        {@"settings.night", @"settings.night.switch", N(@"Night Mode"), nil, &settings::nightMode.spec},
         {@"settings.offline", nil, N(@"Offline Mode"), nil, &settings::offline.spec},
+        {@"settings.offline", @"settings.offline.switch", N(@"Offline Mode"), nil, &settings::offline.spec},
         {@"settings.slownet", nil, N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
+        {@"settings.slownet", @"settings.slownet.switch", N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
         {@"settings.language", nil, N(@"Language"), nil, nullptr, true, nil, ^NSString * { return languageShown(); }},  // its heading sums up the language chosen
         {@"settings.language", @"settings.language.popup", N(@"Language"), nil, &settings::uiLanguage.spec, true, nil, ^NSString * { return languageShown(); }},
         {@"settings.keyboard", nil, N(@"Keyboard Shortcuts")},
@@ -201,30 +204,34 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [self summarize];
 }
 
+// Each of the three switches below (Offline Mode, Slow Network Connection, Night Mode) is a row of its card, its explanation the row's
+// note (the Settings plan's section 5: one setting a row, its control at the trailing edge), not a control in the card's heading.
 - (NSStackView *)offlineSection {
-    _offline = [self toggleWithAction:@selector(offlineToggled:)];  // in the card's heading
+    _offline = [self toggleWithAction:@selector(offlineToggled:)];
     _offline.identifier = @"settings.offline.switch";
-    _offline.accessibilityLabel = T(@"Work offline: make no network requests");
-    NSTextField *help = wrapping(@"For off-grid operating, or to be sure nothing is sent. Callbook lookups, spots, uploads (TQSL "
-                                 @"too), imports from the online services, downloads and web pages are refused while it is on; "
-                                 @"everything that works on this Mac's files goes on, and Sync Activity still hears the programs on "
-                                 @"this Mac.",
-                                 NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(groupTitle(@"settings.offline"), @"wifi.slash", @[ help ], @"settings.offline", YES, _offline);
+    NSString *help = T(@"For off-grid operating, or to be sure nothing is sent. Callbook lookups, spots, uploads (TQSL "
+                       @"too), imports from the online services, downloads and web pages are refused while it is on; "
+                       @"everything that works on this Mac's files goes on, and Sync Activity still hears the programs on "
+                       @"this Mac.");
+    return sectionGroup(groupTitle(@"settings.offline"), @"wifi.slash",
+                        @[ settingRow(label(@"settings.offline", @"settings.offline.switch"), help, nil, @[ _offline ]) ], @"settings.offline", YES,
+                        nil);
 }
 
 // Slow Network Connection: the small requests operating needs, none of the heavy ones (Network.h).
 - (NSStackView *)slowNetworkSection {
     _slowNetwork = [self toggleWithAction:@selector(slowNetworkToggled:)];
     _slowNetwork.identifier = @"settings.slownet.switch";
-    _slowNetwork.accessibilityLabel = T(@"Slow network connection: only the requests operating needs");
     _slowNetwork.state = ADIFSlowNetwork() ? NSControlStateValueOn : NSControlStateValueOff;
-    NSView *help = explained(@"For a slow or metered link (a phone's hotspot, a satellite link): callbook lookups, uploads and Sync, imports you "
-                             @"ask for, and the spot list from Spothole and ClubsOTA every five minutes go on; the heavy downloads wait.",
-                             @"Left out while it is on: DX cluster connections and PSKReporter's reports, Map Detail and park-outline "
-                             @"downloads, space weather, and the LoTW user list's weekly update. Turn it off when you're on a faster "
-                             @"connection, and they pick up where they left off.");
-    return sectionGroup(groupTitle(@"settings.slownet"), @"tortoise", @[ help ], @"settings.slownet", YES, _slowNetwork);
+    ADIFSettingRow *row = settingRow(label(@"settings.slownet", @"settings.slownet.switch"),
+                                     T(@"For a slow or metered link (a phone's hotspot, a satellite link): callbook lookups, uploads and Sync, "
+                                       @"imports you ask for, and the spot list from Spothole and ClubsOTA every five minutes go on; the heavy "
+                                       @"downloads wait."),
+                                     @"Left out while it is on: DX cluster connections and PSKReporter's reports, Map Detail and park-outline "
+                                     @"downloads, space weather, and the LoTW user list's weekly update. Turn it off when you're on a faster "
+                                     @"connection, and they pick up where they left off.",
+                                     @[ _slowNetwork ]);
+    return sectionGroup(groupTitle(@"settings.slownet"), @"tortoise", @[ row ], @"settings.slownet", YES, nil);
 }
 
 - (void)slowNetworkToggled:(NSSwitch *)sender {
@@ -253,11 +260,13 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
             if (me) me->_night.state = ADIFNightMode() ? NSControlStateValueOn : NSControlStateValueOff;
         });
     }
-    NSView *help = explained(@"Red on black, to keep your night vision: the Map in its Night palette, and every window drawn red: ADIF Lint's, "
-                             @"Nextpad++'s editor and its other windows, and each one opened while it is on.",
-                             @"Title bars and the menu bar are drawn by macOS, outside any app: for the whole screen, add macOS's Color Filters "
-                             @"(System Settings, Accessibility, Display, Color Filters: Color Tint, red).");
-    return sectionGroup(groupTitle(@"settings.night"), @"moon.stars", @[ help ], @"settings.night", YES, _night);
+    ADIFSettingRow *row = settingRow(label(@"settings.night", @"settings.night.switch"),
+                                     T(@"Red on black, to keep your night vision: the Map in its Night palette, and every window drawn red: ADIF "
+                                       @"Lint's, Nextpad++'s editor and its other windows, and each one opened while it is on."),
+                                     @"Title bars and the menu bar are drawn by macOS, outside any app: for the whole screen, add macOS's Color "
+                                     @"Filters (System Settings, Accessibility, Display, Color Filters: Color Tint, red).",
+                                     @[ _night ]);
+    return sectionGroup(groupTitle(@"settings.night"), @"moon.stars", @[ row ], @"settings.night", YES, nil);
 }
 
 - (void)nightToggled:(NSSwitch *)sender {

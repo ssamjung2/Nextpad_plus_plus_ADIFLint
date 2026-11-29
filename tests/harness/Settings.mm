@@ -171,6 +171,32 @@ void search() {
               "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
               off.empty() ? " none" : off.c_str());
     }
+    {  // Switches that were in a card's heading are rows of their cards (the Settings plan's section 5, one setting a row): each in
+       // a settingRow in its group's body, not in its heading, named for VoiceOver by its row's name, its action the page's as before
+       // (what each writes and does: General's Night Mode and Slow Network checks below, OfflineMode, Reference Data's).
+        struct Former {
+            NSString *page, *group, *control;
+        };
+        const std::vector<Former> formers = {{@"general", @"settings.night", @"settings.night.switch"},
+                                             {@"general", @"settings.offline", @"settings.offline.switch"},
+                                             {@"general", @"settings.slownet", @"settings.slownet.switch"},
+                                             {@"data", @"settings.parks", @"settings.outlines.switch"}};
+        std::string off, seen;
+        for (const Former &f : formers) {
+            NSView *page = madeSettingsPage(f.page);
+            NSStackView *group = (NSStackView *)viewWithIdentifier(page, f.group);
+            NSSwitch *t = (NSSwitch *)viewWithIdentifier(page, f.control);
+            NSStackView *row = settingRowOf(t);
+            NSView *heading = [group isKindOfClass:NSStackView.class] ? group.arrangedSubviews.firstObject : nil;
+            bool ok = [t isKindOfClass:NSSwitch.class] && row && [row isDescendantOf:group] && heading && ![t isDescendantOf:heading] &&
+                      [t.accessibilityLabel isEqualToString:settingRowName(row).stringValue] && t.action && [t.target respondsToSelector:t.action];
+            seen += std::string(seen.empty() ? "" : ", ") + [f.control substringFromIndex:9].UTF8String + " (" +
+                    (settingRowName(row).stringValue.UTF8String ?: "no row") + ")";
+            if (!ok) off += std::string(" ") + f.control.UTF8String;
+        }
+        CHECK(off.empty(), "The switches that were in a card's heading, each a row of its card: %s (not:%s)", seen.c_str(),
+              off.empty() ? " none" : off.c_str());
+    }
     {  // Settings' button rows at the trailing edge (the owner's D5): each button's right edge on its group's, whatever its page.
         NSDictionary<NSString *, NSArray<NSString *> *> *rows = @{
             @"linting" : @[ @"settings.adifversion.check", @"settings.rules.link" ],
