@@ -141,6 +141,16 @@ std::vector<DisplayRow> displayRows() {
 // Map Display's Reset to Defaults, at the page's foot.
 NSString *const kResetTitle = N(@"Reset to Defaults");
 
+// The choices whose name doesn't say enough by itself: their tooltip's words are their row's note too (a note only
+// where the name isn't enough, in today's words). The rest keep them as their control's tooltip only.
+bool noted(NSString *ident) {
+    static NSSet<NSString *> *const kNoted = [NSSet setWithArray:@[
+        @"settings.mapdisplay.shade", @"settings.mapdisplay.strength", @"settings.mapdisplay.arcs", @"settings.mapdisplay.spotlines",
+        @"settings.mapdisplay.parkoutlines", @"settings.mapdisplay.reference", @"settings.mapdisplay.spotlight"
+    ]];
+    return [kNoted containsObject:ident];
+}
+
 }  // namespace
 
 @implementation ADIFMapDisplayPage {
@@ -204,11 +214,9 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
     for (NSString *name in @[ @"spotters", @"spotlines", @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr", @"spotfade", @"spotrate" ])
         if (NSControl *c = [self controlNamed:name]) c.enabled = s.spots;
     // A row's name is dimmed with its control, as a checkbox's title was.
-    for (const auto &[c, control] : _controls) {
-        NSStackView *row = [control.superview isKindOfClass:NSStackView.class] ? (NSStackView *)control.superview : nil;
-        if (NSTextField *name = [row.arrangedSubviews.firstObject isKindOfClass:NSTextField.class] ? row.arrangedSubviews.firstObject : nil)
-            name.textColor = control.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
-    }
+    for (const auto &[c, control] : _controls)
+        if ([control.superview isKindOfClass:ADIFSettingRow.class])
+            ((ADIFSettingRow *)control.superview).name.textColor = control.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
 }
 
 // Each control as its setting is saved, and each group's heading its popups' choices.
@@ -239,12 +247,19 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
     auto group = [&](NSString *ident, NSString *title, NSString *symbol) {
         groups.push_back({ident, title, symbol, [NSMutableArray array], [NSMutableArray array]});
     };
+    // A group's rows with a hairline between each two (the Settings plan's section 5), none after a note over the rows it heads.
+    BOOL headed = NO;  // the last view added is a note over the rows after it
+    auto put = [&](NSView *v, BOOL row) {
+        if (row && groups.back().views.count && !headed) [groups.back().views addObject:settingsRule()];
+        [groups.back().views addObject:v];
+        headed = !row;
+    };
     auto note = [&](NSString *text) {  // a label over the switches after it
         NSTextField *t = ADIFLabel(text);
         t.identifier = [[@"settings.mapdisplay." stringByAppendingString:groups.back().ident] stringByAppendingString:@".note"];
         t.font = theme::small();
         t.textColor = theme::faint();
-        [groups.back().views addObject:t];
+        put(t, NO);
     };
     auto add = [&](const DisplayChoice &c) {
         NSControl *control;
@@ -256,7 +271,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
                 [page write:^{ number->set(pop.indexOfSelectedItem); }];  // the Map: applyLook(); fillLook(); fillPrograms(); (the swatches)
             });
             control = pop;
-            [groups.back().views addObject:field(T(c.title), pop)];  // its name beside it, as Settings sets a row
+            put(settingRow(T(c.title), noted(c.ident) ? T(c.tip) : nil, nil, @[ steady(pop) ]), YES);  // Settings' row, its name beside it
             [groups.back().popups addObject:pop];
         } else {
             NSSwitch *toggle = [self toggleWithAction:nil];  // Settings' mini switch; its action is the block's
@@ -266,10 +281,7 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
                 [page write:^{ flag->set(toggle.state == NSControlStateValueOn); }];  // the Map: applyLook(); fillLook();
             });
             control = toggle;
-            NSStackView *row = toggleRow(T(c.title), toggle);  // VoiceOver's name for the switch, as the checkbox's title was
-            // Pointed at, its name explains itself as the checkbox's title did.
-            ((NSTextField *)row.arrangedSubviews.firstObject).toolTip = T(c.tip);
-            [groups.back().views addObject:row];
+            put(settingRow(T(c.title), noted(c.ident) ? T(c.tip) : nil, nil, @[ toggle ]), YES);  // VoiceOver's name for the switch: its row's
         }
         control.identifier = c.ident;
         control.toolTip = T(c.tip);
@@ -283,7 +295,8 @@ NSString *const kResetTitle = N(@"Reset to Defaults");
             // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
             _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (General).", NSFont.smallSystemFontSize, theme::faint());
             _nightNote.identifier = @"settings.mapdisplay.nightnote";
-            [groups.back().views addObject:_nightNote];
+            put(_nightNote, NO);
+            headed = NO;
         }
     }
     NSButton *reset = [NSButton buttonWithTitle:T(kResetTitle) target:nil action:nil];

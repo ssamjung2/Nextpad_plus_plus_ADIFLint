@@ -156,7 +156,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general" ];
+        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general", @"map-display" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -243,7 +243,7 @@ void search() {
               "Settings: all %zu switches are the mini size (Map Display's %zu); not: %s", (size_t)switches.count, (size_t)display.count,
               [other componentsJoinedByString:@", "].UTF8String);
     }
-    {  // The switch rows (toggleRow: a setting's name, then its switch), Editor's five, Linting's three and Map Display's 14: each switch named by
+    {  // The switch rows (settingRow: a setting's name, then its switch), Editor's five, Linting's three and Map Display's 14: each switch named by
        // its row's name for VoiceOver, and the name read by search however it wraps (the search's own results: one is the row's
        // switch); then two found by searching, each shown in view on its page; and an explanation (it wraps) still not found by its
        // words.
@@ -265,7 +265,7 @@ void search() {
             collect(viewWithIdentifier(setW.contentView, page), NSSwitch.class, found);
             for (NSSwitch *t in found) {
                 NSStackView *row = [t.superview isKindOfClass:NSStackView.class] ? (NSStackView *)t.superview : nil;
-                NSTextField *name = settingRowName(row) ?: (NSTextField *)row.arrangedSubviews.firstObject;  // settingRow's, or toggleRow's
+                NSTextField *name = settingRowName(row);
                 if (row && [name isKindOfClass:NSTextField.class] && !name.editable) out.push_back({row, name, t});
             }
             return out;

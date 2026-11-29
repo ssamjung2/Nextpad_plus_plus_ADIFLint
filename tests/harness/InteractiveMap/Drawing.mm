@@ -97,11 +97,11 @@ void drawing() {
             collect(page, NSSwitch.class, switches);
             auto inRow = [&](NSControl *c) {
                 NSStackView *row = [c.superview isKindOfClass:NSStackView.class] ? (NSStackView *)c.superview : nil;
-                NSTextField *name = row && [row.arrangedSubviews.firstObject isKindOfClass:NSTextField.class] ? row.arrangedSubviews.firstObject : nil;
+                NSTextField *name = settingRowName(row);  // Settings' row: its name over its note
                 NSRect n = [name convertRect:name.bounds toView:nil], at = [c convertRect:c.bounds toView:nil];
                 NSRect whole = [row convertRect:row.bounds toView:nil];
                 bool ok = row && row.orientation == NSUserInterfaceLayoutOrientationHorizontal && name.stringValue.length && NSMaxX(n) <= NSMinX(at) &&
-                          std::fabs(NSMidY(n) - NSMidY(at)) < 2 && std::fabs(NSMaxX(at) - NSMaxX(whole)) < 1 &&
+                          std::fabs(NSMidY(whole) - NSMidY(at)) < 2 && std::fabs(NSMaxX(at) - NSMaxX(whole)) < 1 &&
                           ([c isKindOfClass:NSSwitch.class] ? c.controlSize == NSControlSizeMini : std::fabs(NSWidth(at) - 260) < 0.5);
                 if (!ok) off += std::string(" ") + (c.identifier.UTF8String ?: "?");
             };
