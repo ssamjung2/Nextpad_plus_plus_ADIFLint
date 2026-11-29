@@ -159,7 +159,7 @@ bool noted(NSString *ident) {
     std::vector<std::pair<DisplayChoice, NSControl *>> _controls;
     // Each group's identifier, with the popups whose choices its heading sums up.
     std::vector<std::pair<NSString *, NSArray<NSPopUpButton *> *>> _groupPopups;
-    NSTextField *_nightNote;  // under the palette while Night Mode is on: why it can't be chosen
+    NSTextField *_labelsNote;  // "Labels show", over the five label switches: dimmed with them
     NSUInteger _filled;       // how many times the controls were filled again (choiceChanged: below)
 }
 
@@ -203,20 +203,21 @@ bool noted(NSString *ident) {
     } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
     [self fillChoices];
     if (NSPopUpButton *p = (NSPopUpButton *)[self controlNamed:@"palette"]) [p selectItemAtIndex:settings::mapPalette.get()];
-    for (NSString *name in @[ @"line", @"width", @"strength" ])
-        if (NSControl *c = [self controlNamed:name]) c.enabled = s.paths;
-    if (NSControl *c = [self controlNamed:@"arcs"]) c.enabled = s.paths || s.spots;  // the spots' lines arch too
-    if (NSControl *c = [self controlNamed:@"rings"]) c.enabled = !opportunities::stationHome().empty();  // the Map's home
-    if (NSControl *c = [self controlNamed:@"suntime"]) c.enabled = s.dayNight || s.greyLine;
-    if (NSControl *c = [self controlNamed:@"palette"]) c.enabled = !ADIFNightMode();  // Night Mode sets it
-    _nightNote.hidden = !ADIFNightMode();                                             // and says so
-    if (NSControl *c = [self controlNamed:@"parkoutlines"]) c.enabled = !parkoutlines::all().empty();
+    // A choice the Map can't show now is dimmed, its row saying why (Settings' rule, ADIFSettingRow's setAvailable:reason:), in the
+    // words the plugin already has for it where it has them (the palette's Night Mode, the Map's own "your grid first").
+    auto available = [&](NSString *name, bool on, NSString *why) {
+        NSControl *c = [self controlNamed:name];
+        if ([c.superview isKindOfClass:ADIFSettingRow.class]) [(ADIFSettingRow *)c.superview setAvailable:on reason:why];
+    };
+    for (NSString *name in @[ @"line", @"width", @"strength" ]) available(name, s.paths, T(@"With the Map's Contact paths on (in its sidebar)."));
+    available(@"arcs", s.paths || s.spots, T(@"With the Map's Contact paths or Show Spots on (in its sidebar)."));  // the spots' lines arch too
+    available(@"rings", !opportunities::stationHome().empty(), T(@"your grid first (Settings)"));  // round the Map's home
+    available(@"suntime", s.dayNight || s.greyLine, T(@"With Day and night or Grey line on (above)."));
+    available(@"palette", !ADIFNightMode(), T(@"Night Mode sets the Night (red) palette while it is on (General)."));  // Night Mode sets it
+    available(@"parkoutlines", !parkoutlines::all().empty(), T(@"No park outlines downloaded yet (Settings, Reference Data, Park outlines)."));
     for (NSString *name in @[ @"spotters", @"spotlines", @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr", @"spotfade", @"spotrate" ])
-        if (NSControl *c = [self controlNamed:name]) c.enabled = s.spots;
-    // A row's name is dimmed with its control, as a checkbox's title was.
-    for (const auto &[c, control] : _controls)
-        if ([control.superview isKindOfClass:ADIFSettingRow.class])
-            ((ADIFSettingRow *)control.superview).name.textColor = control.enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
+        available(name, s.spots, T(@"With the Map's Show Spots on (in its sidebar)."));
+    _labelsNote.textColor = s.spots ? theme::faint() : NSColor.disabledControlTextColor;  // over the label switches, dimmed with them
 }
 
 // Each control as its setting is saved, and each group's heading its popups' choices.
@@ -260,6 +261,7 @@ bool noted(NSString *ident) {
         t.font = theme::small();
         t.textColor = theme::faint();
         put(t, NO);
+        _labelsNote = t;
     };
     auto add = [&](const DisplayChoice &c) {
         NSControl *control;
@@ -292,11 +294,9 @@ bool noted(NSString *ident) {
         else if (r.note) note(r.title);
         else add(r.choice.front());
         if (!r.choice.empty() && [r.choice.front().ident isEqualToString:@"settings.mapdisplay.palette"]) {
-            // Under the palette while Night Mode is on (fillDisplay): the reason it can't be chosen, as the switch is on another page.
-            _nightNote = ui::wrapping(@"Night Mode sets the Night (red) palette while it is on (General).", NSFont.smallSystemFontSize, theme::faint());
-            _nightNote.identifier = @"settings.mapdisplay.nightnote";
-            put(_nightNote, NO);
-            headed = NO;
+            // The palette's note says only why it can't be chosen while Night Mode is on (fillDisplay): its identifier is the Night
+            // line's that was under it.
+            ((ADIFSettingRow *)[self controlNamed:@"palette"].superview).note.identifier = @"settings.mapdisplay.nightnote";
         }
     }
     NSButton *reset = [NSButton buttonWithTitle:T(kResetTitle) target:nil action:nil];

@@ -57,6 +57,44 @@ static std::string rowsUnlike(NSView *page) {
     return off;
 }
 
+// Settings' rule for a row that can't be used now (ADIFSettingRow's setAvailable:reason:): each row of the page whose control is off is
+// dimmed, its name and its note, and its note (and its tooltip) says why; a row whose controls are on is not. The dimmed rows by their
+// controls' identifiers in `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
+static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
+    std::string off;
+    NSMutableArray *stacks = [NSMutableArray array];
+    collect(page, NSStackView.class, stacks);
+    for (NSStackView *row in stacks) {
+        if (settingRowOf(row) != row) continue;
+        NSMutableArray *controls = [NSMutableArray array];
+        for (NSView *c in (NSArray *)[row valueForKey:@"controls"]) collect(c, NSControl.class, controls);
+        bool off_ = false;
+        NSString *ident = nil;
+        for (NSControl *c in controls) {
+            if (c.hidden || ([c isKindOfClass:NSTextField.class] && !((NSTextField *)c).editable)) continue;  // a pill, a label: not a control
+            off_ |= !c.enabled;
+            ident = ident ?: c.identifier;
+        }
+        NSTextField *name = settingRowName(row), *note = settingRowNote(row);
+        NSString *why = [row valueForKey:@"reason"];
+        bool available = [[row valueForKey:@"available"] boolValue];
+        std::string what = std::string(" ") + ([ident substringFromIndex:ident.length > 9 ? 9 : 0].UTF8String ?: "?");
+        if (off_ != !available) off += what + (off_ ? " (off, not dimmed)" : " (dimmed, not off)");
+        if (available) continue;
+        *dimmed += what;
+        if (![name.textColor isEqual:NSColor.disabledControlTextColor] || ![note.textColor isEqual:NSColor.disabledControlTextColor])
+            off += what + " (its name or note bright)";
+        if (!why.length || note.hidden || ![note.stringValue isEqualToString:why] || ![row.toolTip isEqualToString:why]) off += what + " (no reason shown)";
+    }
+    if (NSView *labels = viewWithIdentifier(page, @"settings.mapdisplay.spots.note")) {
+        bool all = true;
+        for (NSString *n in @[ @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr" ])
+            all &= !((NSControl *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:n])).enabled;
+        if (all != [((NSTextField *)labels).textColor isEqual:NSColor.disabledControlTextColor]) off += " spots.note (Labels show not dimmed with its switches)";
+    }
+    return off;
+}
+
 void search() {
     welcomeMade();
     NSWindow *setW = windowIdentified(@"settings.window");
@@ -170,6 +208,12 @@ void search() {
         CHECK(off.empty(), "Settings' rows alike on %s: a 13-point medium name, a 12-point secondary note, the control at the trailing edge "
               "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
               off.empty() ? " none" : off.c_str());
+    }
+    {  // Settings' rule for a row that can't be used now: Map Display's (the Map not opened yet in the run, its spots and its lines off), each
+       // dimmed row's name and note dimmed and the note saying why, the rest not; "Labels show" dimmed with its five switches.
+        std::string dimmed, off = dimmedUnlike(madeSettingsPage(@"map-display"), &dimmed);
+        CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed and its note saying why: map-display:%s (not:%s)",
+              dimmed.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Switches that were in a card's heading are rows of their cards (the Settings plan's section 5, one setting a row): each in
        // a settingRow in its group's body, not in its heading, named for VoiceOver by its row's name, its action the page's as before
