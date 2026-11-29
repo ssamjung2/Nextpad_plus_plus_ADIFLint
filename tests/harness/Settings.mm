@@ -194,7 +194,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general", @"map-display" ];
+        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general", @"map-display", @"database" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -224,7 +224,9 @@ void search() {
         const std::vector<Former> formers = {{@"general", @"settings.night", @"settings.night.switch"},
                                              {@"general", @"settings.offline", @"settings.offline.switch"},
                                              {@"general", @"settings.slownet", @"settings.slownet.switch"},
-                                             {@"data", @"settings.parks", @"settings.outlines.switch"}};
+                                             {@"data", @"settings.parks", @"settings.outlines.switch"},
+                                             {@"database", @"settings.database.data", @"settings.db.spots.switch"},
+                                             {@"database", @"settings.database.data", @"settings.db.backup.switch"}};
         std::string off, seen;
         for (const Former &f : formers) {
             NSView *page = madeSettingsPage(f.page);
@@ -251,6 +253,8 @@ void search() {
             {@"linting", @[ @"settings.adifversion.check" ]},
             {@"linting", @[ @"settings.rules.link" ]},
             {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},
+            {@"database", @[ @"settings.db.spots.clear" ]},
+            {@"database", @[ @"settings.db.backup.now", @"settings.db.backup.restore", @"settings.db.backup.show", @"settings.db.backup.check" ]},
         };
         std::string off, seen;
         NSString *shownWas = settingsPageShown();
@@ -259,14 +263,15 @@ void search() {
             showSettingsPage(r.page);
             [setW.contentView layoutSubtreeIfNeeded];
             NSView *body = viewWithIdentifier(page, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
-            CGFloat right = NSWidth(body.bounds);
+            CGFloat right = NSWidth(body.bounds), line = CGFLOAT_MAX;  // a row too narrow for its buttons wraps: each line trails
             std::string said;
             for (NSString *ident in r.buttons.reverseObjectEnumerator) {
                 NSView *b = viewWithIdentifier(page, ident);
                 NSRect at = [b convertRect:b.bounds toView:body];
-                bool trailing = b && body && b.superview.superview == body && NSMaxX(at) <= right + 0.5 &&
-                                right - NSMaxX(at) < (ident == r.buttons.lastObject ? 1.5 : 13);
-                right = NSMinX(at);
+                bool lineEnd = ident == r.buttons.lastObject || std::fabs(NSMidY(at) - line) > 2;
+                if (lineEnd) right = NSWidth(body.bounds);
+                bool trailing = b && body && b.superview.superview == body && NSMaxX(at) <= right + 0.5 && right - NSMaxX(at) < (lineEnd ? 1.5 : 13);
+                right = NSMinX(at), line = NSMidY(at);
                 said.insert(0, std::string([ident substringFromIndex:9].UTF8String) + (said.empty() ? "" : " "));
                 if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
             }
@@ -694,7 +699,7 @@ void search() {
         showSettingsPage(@"database");
         NSView *dbPage = viewWithIdentifier(setW.contentView, @"settings.page.database");
         CHECK(dbPage && !dbPage.hidden && viewWithIdentifier(dbPage, @"settings.database.none") &&
-                  viewWithIdentifier(dbPage, @"settings.db.card.db.spots") && viewWithIdentifier(dbPage, @"settings.db.card.db.backup"),
+                  viewWithIdentifier(dbPage, @"settings.db.spots.switch") && viewWithIdentifier(dbPage, @"settings.db.backup.switch"),
               "Database: no logbook yet; Recorded Spots and Backup & Restore");
         [(NSButton *)viewWithIdentifier(dbPage, @"settings.database.add") performClick:nil];
         pump(0.1);
