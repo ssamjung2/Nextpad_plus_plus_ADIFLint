@@ -87,7 +87,7 @@ void search() {
         [search sendAction:search.action to:search.target];
     }
     NSArray<NSString *> *categories = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data",
-                                         @"pota", @"map", @"database", @"map-display", @"general" ];
+                                         @"database", @"map-display", @"general" ];
     bool sidebarComplete = true;
     bool sidebarSized = true;
     for (NSString *category in categories) {
@@ -226,8 +226,8 @@ void search() {
               "switches on Editor (not:%s); the weekly look a switch (%d); the rules' link %s",
               off.empty() ? " none" : off.c_str(), weeklySwitch, opened.UTF8String);
     }
-    {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Accounts, Spot Sources, Applications and Sync; QSO Data,
-       // POTA, Map, Database and Map Display; General. Accounts named Accounts.
+    {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Accounts, Spot Sources, Applications and Sync;
+       // Reference Data, Database and Map Display; General. Accounts named Accounts.
         NSArray<NSString *> *order = settingsSidebarPages();
         NSString *accountsTitle = settingsNavRow(@"accounts").textField.stringValue ?: @"";
         CHECK([[order componentsJoinedByString:@","] isEqualToString:[categories componentsJoinedByString:@","]] &&
@@ -247,8 +247,8 @@ void search() {
                 [rows addObject:[heading stringByAppendingString:@":"]];
                 if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
             }
-            NSString *want = @"You: station Logging: editor linting Connections: accounts spot-sources applications sync Data & Display: data pota "
-                             @"map database map-display App: general";
+            NSString *want = @"You: station Logging: editor linting Connections: accounts spot-sources applications sync Data & Display: data "
+                             @"database map-display App: general";
             CHECK([[rows componentsJoinedByString:@" "] isEqualToString:want] && unlike.empty(),
                   "the sidebar's headings and their pages: %s; each heading a group row, open, never chosen (not:%s)",
                   [rows componentsJoinedByString:@" "].UTF8String, unlike.empty() ? " none" : unlike.c_str());
@@ -273,8 +273,8 @@ void search() {
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
                 @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General", @"accounts" : @"Accounts",
-                @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map" : @"Map", @"map-display" : @"Map Display",
-                @"data" : @"QSO Data", @"pota" : @"POTA", @"spot-sources" : @"Spot Sources"
+                @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map-display" : @"Map Display",
+                @"data" : @"Reference Data", @"spot-sources" : @"Spot Sources"
             };
             std::string unnamed;
             NSMutableSet<NSNumber *> *starts = [NSMutableSet set];  // where each name starts, in the window: one x, whatever the symbol
@@ -343,12 +343,27 @@ void search() {
             CHECK(off.empty(), "Each page's heading: a 36-point tile of the accent colour, its name in Title 1, 22 points bold; the sidebar's "
                   "symbols in the sidebar's accent colour (not:%s)", off.empty() ? " none" : off.c_str());
         }
-        // POTA Parks shows on Data and on POTA: its card goes to the page open.
-        showSettingsPage(@"data");
-        bool parksOnData = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.data"), @"settings.pota") != nil;
-        showSettingsPage(@"pota");
-        bool parksOnPota = viewWithIdentifier(viewWithIdentifier(setW.contentView, @"settings.page.pota"), @"settings.pota") != nil;
-        CHECK(parksOnData && parksOnPota, "POTA Parks is on Data (%d) and on POTA (%d)", parksOnData, parksOnPota);
+        {  // Reference Data: what QSO Data, POTA and Map held, each dataset once (POTA Parks no longer moves between two pages), in the
+           // Settings plan's order; nothing of it on another page.
+            showSettingsPage(@"data");
+            NSView *page = viewWithIdentifier(setW.contentView, @"settings.page.data");
+            NSMutableArray<NSString *> *found = [NSMutableArray array];
+            NSMutableArray *views = [NSMutableArray array];
+            collect(page, NSView.class, views);
+            for (NSView *v in views)
+                if ([@[ @"settings.country", @"settings.lotwusers", @"settings.iota", @"settings.pota", @"settings.outlines", @"settings.mapdetail" ]
+                        containsObject:v.identifier])
+                    [found addObject:v.identifier];
+            int elsewhere = 0;
+            for (NSString *key in categories)
+                if (![key isEqualToString:@"data"])
+                    for (NSString *ident in @[ @"settings.country", @"settings.pota", @"settings.outlines", @"settings.mapdetail" ])
+                        elsewhere += viewWithIdentifier(viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:key]), ident) != nil;
+            NSString *order = [found componentsJoinedByString:@" "];
+            CHECK([order isEqualToString:@"settings.country settings.lotwusers settings.iota settings.pota settings.outlines settings.mapdetail"] &&
+                      elsewhere == 0,
+                  "Reference Data holds the six datasets, each once, in order (%s); none on another page (%d)", order.UTF8String, elsewhere);
+        }
         // General: Night Mode's switch; Editor: the Record Panel's.
         showSettingsPage(@"general");
         NSSwitch *night = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.night.switch");
@@ -1162,9 +1177,6 @@ void results() {
         ++entries;
         NSView *page = viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:e[0]]);
         NSArray<NSString *> *parts = [e[1] componentsSeparatedByString:@"/"];
-        // POTA Parks: the one card POTA and Data share, on whichever of the two was shown last (selectCategory:).
-        if (([parts[0] isEqualToString:@"settings.pota"] || [parts[0] hasPrefix:@"settings.pota."]) && !viewWithIdentifier(page, @"settings.pota"))
-            page = viewWithIdentifier(setW.contentView, @"settings.page.data");
         NSView *v = viewWithIdentifier(page, parts[0]);
         if (v && parts.count > 1) v = viewWithIdentifier(v, parts[1]);
         NSMutableSet<NSString *> *shown = [NSMutableSet set];
@@ -1338,7 +1350,7 @@ void lazy() {
         NSOutlineView *sidebar = (NSOutlineView *)viewWithIdentifier(fw.contentView, @"settings.sidebar");
         NSUInteger nav = 0;
         for (NSInteger r = 0; r < sidebar.numberOfRows; ++r) nav += ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]];
-        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 13 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
+        CHECK(pages && pages.arrangedSubviews.count == 0 && nav == 11 && viewWithIdentifier(fw.contentView.superview, @"settings.search") &&
                   [[sidebar itemAtRow:sidebar.selectedRow] isEqual:@"station"],
               "Settings made: its sidebar (%lu pages), heading, scroll view and search field, and no page (%lu made)", (unsigned long)nav,
               (unsigned long)pages.arrangedSubviews.count);
@@ -1354,21 +1366,19 @@ void lazy() {
           "Settings opens 720 points wide, its least width (%.0f, least %.0f)", NSWidth(w.contentView.frame), w.contentMinSize.width);
     std::string unmade, unkept;
     NSMutableDictionary<NSString *, NSView *> *views = [NSMutableDictionary dictionary];
-    NSArray<NSString *> *keys = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"pota",
-                                   @"map", @"database", @"map-display", @"general" ];
+    NSArray<NSString *> *keys = @[ @"station", @"editor", @"linting", @"accounts", @"spot-sources", @"applications", @"sync", @"data", @"database",
+                                   @"map-display", @"general" ];
     for (NSString *key in keys) {
-        bool before = madePages().find(key.UTF8String) != std::string::npos || [key isEqualToString:@"pota"];  // POTA comes with Data
         showSettingsPage(key);
         NSView *page = viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]);
         if (!page || page.hidden) unmade += std::string(" ") + key.UTF8String;
-        (void)before;
         views[key] = page;
     }
     for (NSString *key in keys) {
         showSettingsPage(key);
         if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,pota,map,database,map-display,general",
+    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,database,map-display,general",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
     {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among
@@ -1509,7 +1519,7 @@ void lazy() {
         {@"account:qrz-xml", "accounts", "NSTextField account.user"},
         {@"profiles:", "station", "NSWindow"},
         {@"facts:Portable", "station", "NSTextField profile.fact.NAME"},
-        {@"setting:settings.mapdetail", "map", "NSWindow"},
+        {@"setting:settings.mapdetail", "data", "NSWindow"},
     };
     std::string wrong;
     for (const Link &l : links) {

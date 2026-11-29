@@ -690,6 +690,7 @@
   "Every spot of a new DXCC entity (New DXCC)": "새 DXCC 엔티티의 모든 스팟(새 DXCC)",
   "Every station spotted now, as the spots' own filters allow": "지금 스팟된 모든 국 (스팟 자체 필터에 따라)",
   "Everything": "전체",
+  "Everything ADIF Lint downloads and keeps on this Mac. Each set shows its status and one action.": "ADIF Lint가 내려받아 이 Mac에 보관하는 모든 데이터입니다. 각 데이터에 상태와 동작 하나가 표시됩니다.",
   "Everything is uploaded.": "모두 업로드되었습니다.",
   "Everywhere": "전체",
   "Expected: {names}.": "예상: {names}.",
@@ -1025,6 +1026,7 @@
   "Prompt Style": "표시 스타일",
   "QTH:": "QTH:",
   "Red": "빨간색",
+  "Reference Data": "참조 데이터",
   "Remove Clock": "시계 제거",
   "Removed {n} script.|Removed {n} scripts.": {
    "other": "스크립트 {n}개를 제거했습니다."
@@ -3463,7 +3465,6 @@
   "Normal": "보통",
   "Detailed": "자세히",
   "Installed": "설치됨",
-  "POTA parks and their outlines for the Map.": "지도용 POTA 공원과 그 윤곽.",
   "ADIF Version": "ADIF 버전",
   "Search results": "검색 결과",
   "{page} › {group}": "{page} › {group}",
@@ -3475,7 +3476,6 @@
   "Sign-in failed": "로그인 실패",
   "Not saved": "저장 안 됨",
   "Check the log when a file opens": "파일을 열 때 로그 검사",
-  "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": "지도 세부 정보는 확대할 때 거리, 건물, 지명을 지도에 표시합니다. 기록하거나 활성화하는 지역을 내려받으세요. 각 지역은 이 Mac에 보관되므로 지도가 네트워크 연결 없이 빠르게 그립니다. 세부 수준을 고르세요. 세부 정보가 많을수록 내려받는 용량이 커집니다.",
   "streets and buildings": "거리와 건물",
   "roads and towns": "도로와 마을",
   "main roads": "주요 도로",

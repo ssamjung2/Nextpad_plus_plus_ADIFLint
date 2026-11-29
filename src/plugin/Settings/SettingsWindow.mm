@@ -19,9 +19,7 @@
 #import "Settings/Pages/GeneralPage.h"
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
-#import "Settings/Pages/MapPage.h"
-#import "Settings/Pages/PotaPage.h"
-#import "Settings/Pages/QsoDataPage.h"
+#import "Settings/Pages/ReferenceDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
 #import "Settings/Pages/SyncPage.h"
@@ -377,9 +375,9 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
 
     for (NSUInteger i = 0; i < _categoryKeys.count; ++i) _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
     // The main button of each reference-data group sits in its heading, beside the status pill (when its page is made).
-    [self forPage:@"data" set:@"countryButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
-    [self forPage:@"pota" set:@"potaButton" by:^(ADIFPotaPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
-    [self forPage:@"data" set:@"iotaButton" by:^(ADIFQsoDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
+    [self forPage:@"data" set:@"countryButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
+    [self forPage:@"data" set:@"potaButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
+    [self forPage:@"data" set:@"iotaButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
     // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"), a page's
     // older key as the page it is now, which is kept under its own key once shown; its page is made when the window is about to be
     // shown (showChosenPage), no other.
@@ -497,16 +495,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return (ADIFGeneralPage *)_pages[@"general"];
 }
 
-- (ADIFQsoDataPage *)qsoData {
-    return (ADIFQsoDataPage *)_pages[@"data"];
-}
-
-- (ADIFPotaPage *)pota {
-    return (ADIFPotaPage *)_pages[@"pota"];
-}
-
-- (ADIFMapPage *)map {
-    return (ADIFMapPage *)_pages[@"map"];
+- (ADIFReferenceDataPage *)referenceData {
+    return (ADIFReferenceDataPage *)_pages[@"data"];
 }
 
 - (ADIFMapDisplayPage *)mapDisplay {
@@ -538,18 +528,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     NSString *key = settingspage::pageFor(name);
     if (!key) return;
     [self page:key];
-    // POTA Parks belongs to both Data and POTA: its one card goes to the page shown (Data's last, POTA's first).
-    if ([key isEqualToString:@"data"] || [key isEqualToString:@"pota"]) {
-        NSView *parks = [self groupNamed:@"settings.pota"];
-        NSStackView *page = _categoryPages[key];
-        if (parks && page && parks.superview != page) {
-            if ([parks.superview isKindOfClass:NSStackView.class]) [(NSStackView *)parks.superview removeArrangedSubview:parks];
-            [parks removeFromSuperview];
-            if ([key isEqualToString:@"data"]) [page addArrangedSubview:parks];
-            else [page insertArrangedSubview:parks atIndex:0];
-            [parks.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
-        }
-    }
     [self chooseCategory:key];
     settings::settingsPage.set(ADIFStd(key));  // shown again when Settings next opens, after a relaunch too
     [_settingsScroll layoutSubtreeIfNeeded];
@@ -958,7 +936,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [self refresh];
     if (source == -3) {  // country data
         [self openGroup:@"settings.country"];
-        [self focusSetting:self.qsoData.countryUpdate];
+        [self focusSetting:self.referenceData.countryUpdate];
         return;
     }
     if (source == -4) {  // spots
@@ -1121,10 +1099,10 @@ void ensureSettings() {
         (void)applications::instances();
     }
     NSString *country = ADIFCountryDataStatus(), *lotw = ADIFLotwUsersStatus(), *iota = ADIFIotaGroupsStatus(), *pota = ADIFPotaParksStatus();
-    [gSettings forPage:@"data" set:@"country" by:^(ADIFQsoDataPage *p) { [p setCountryStatus:country ok:YES]; }];
-    [gSettings forPage:@"data" set:@"lotw" by:^(ADIFQsoDataPage *p) { [p setLotwUsersStatus:lotw ok:YES]; }];
-    [gSettings forPage:@"data" set:@"iota" by:^(ADIFQsoDataPage *p) { [p setIotaStatus:iota ok:YES]; }];
-    [gSettings forPage:@"pota" set:@"pota" by:^(ADIFPotaPage *p) { [p setPotaStatus:pota ok:YES]; }];
+    [gSettings forPage:@"data" set:@"country" by:^(ADIFReferenceDataPage *p) { [p setCountryStatus:country ok:YES]; }];
+    [gSettings forPage:@"data" set:@"lotw" by:^(ADIFReferenceDataPage *p) { [p setLotwUsersStatus:lotw ok:YES]; }];
+    [gSettings forPage:@"data" set:@"iota" by:^(ADIFReferenceDataPage *p) { [p setIotaStatus:iota ok:YES]; }];
+    [gSettings forPage:@"data" set:@"pota" by:^(ADIFReferenceDataPage *p) { [p setPotaStatus:pota ok:YES]; }];
     NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get()), *folder = ADIFString(settings::logsFolder.get());
     [gSettings forPage:@"station" set:@"station" by:^(ADIFStationPage *p) { [p setStationCall:call grid:grid logsFolder:folder]; }];
     if (!gSettings.station) [gSettings summarize];  // as the station's being set would: Station's line in the sidebar
@@ -1186,9 +1164,10 @@ void refreshSettingsOptions() {
     [gSettings forPage:@"editor" set:@"record panel" by:^(ADIFEditorPage *p) { [p setRecordPanel:panel]; }];
 }
 
-// Settings → Map Detail: the regions to choose from, and the ones downloaded; worked out when its page is made, if it isn't.
+// Settings → Reference Data, Map Detail: the regions to choose from, and the ones downloaded; worked out when its page is made, if it
+// isn't.
 void refreshMapDetail() {
-    [gSettings forPage:@"map" set:@"mapDetail" by:^(ADIFMapPage *page) {
+    [gSettings forPage:@"data" set:@"mapDetail" by:^(ADIFReferenceDataPage *page) {
         std::array<double, 4> box{};
         NSMutableArray *choices = [NSMutableArray array], *levels = [NSMutableArray array], *have = [NSMutableArray array];
         for (const mapdetail::Choice &c : mapdetail::choices(mapdetail::shownArea(&box))) [choices addObject:@[ @(c.id.c_str()), @(c.name.c_str()) ]];

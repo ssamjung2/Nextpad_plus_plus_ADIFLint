@@ -313,8 +313,8 @@ The columns:
 | `dbLastBackupEpoch` | internal | number | 0 |  | Database |  |  |  |  |  |
 | `dbPath` | setting | text |  |  | Database |  |  |  |  |  |
 | `countryRelease` | internal | text |  |  | Country data |  |  |  |  |  |
-| `outlinesLocation` | setting | text |  |  | Park outlines | pota |  |  |  |  |
-| `parkOutlinesOn` | setting | flag | on unless 0 |  | Park outlines | pota |  |  |  |  |
+| `outlinesLocation` | setting | text |  |  | Park outlines | data |  |  |  |  |
+| `parkOutlinesOn` | setting | flag | on unless 0 |  | Park outlines | data |  |  |  |  |
 | `uiLanguage` | setting | text |  |  | Preferences | general |  |  |  |  |
 | `nightMode` | setting | flag | off |  | Preferences | general | Menu, Operating Aids |  |  |  |
 | `offline` | setting | flag | off |  | Preferences | general | Menu, Operating Aids |  |  |  |

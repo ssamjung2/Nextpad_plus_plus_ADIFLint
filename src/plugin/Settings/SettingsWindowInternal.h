@@ -8,7 +8,7 @@
 #import "Settings/SettingsWindow.h"
 
 @class ADIFSettingsPage, ADIFStationPage, ADIFEditorPage, ADIFLintingPage, ADIFGeneralPage, ADIFAccountsPage, ADIFApplicationsPage,
-    ADIFSyncPage, ADIFMapPage, ADIFMapDisplayPage, ADIFQsoDataPage, ADIFPotaPage, ADIFSpotSourcesPage;
+    ADIFSyncPage, ADIFMapDisplayPage, ADIFReferenceDataPage, ADIFSpotSourcesPage;
 
 // ADIF Lint Settings: a sidebar of the pages, searchable settings, and a page for each entry of the page table
 // (settingspage::all, Settings/Pages/), with the window round them.
@@ -39,10 +39,8 @@
 @property(nonatomic, readonly) ADIFAccountsPage *accounts;
 @property(nonatomic, readonly) ADIFApplicationsPage *applications;
 @property(nonatomic, readonly) ADIFSyncPage *sync;
-@property(nonatomic, readonly) ADIFMapPage *map;
 @property(nonatomic, readonly) ADIFMapDisplayPage *mapDisplay;
-@property(nonatomic, readonly) ADIFQsoDataPage *qsoData;
-@property(nonatomic, readonly) ADIFPotaPage *pota;
+@property(nonatomic, readonly) ADIFReferenceDataPage *referenceData;
 @property(nonatomic, readonly) ADIFSpotSourcesPage *spotSources;
 - (ADIFSettingsPage *)pageWithGroup:(NSString *)ident;  // the page that registers a group, made (nil: none does)
 - (void)selectCategory:(NSString *)key;  // the page shown, made if it isn't; an older key's page, at its group (R19)

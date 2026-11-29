@@ -74,7 +74,7 @@ namespace page {
 inline constexpr const char *none = "";
 inline constexpr const char *station = "station", *editor = "editor", *linting = "linting", *general = "general",
                              *accounts = "accounts", *applications = "applications", *sync = "sync", *database = "database",
-                             *map = "map", *mapDisplay = "map-display", *qsoData = "data", *pota = "pota", *spotSources = "spot-sources";
+                             *mapDisplay = "map-display", *referenceData = "data", *spotSources = "spot-sources";
 }  // namespace page
 
 /// The panels (adif_layout.h's ids) and the windows (by name) that edit keys, and the menu.
@@ -930,8 +930,8 @@ inline constexpr Text dbPath{"dbPath", kText, "", "", kSetting, Owner::database,
 /// The country data's release, as its file said it.
 inline constexpr Text countryRelease{"countryRelease", kText, "", "", kInternal, Owner::countryData, page::none, panel::none};
 /// The park outlines' location downloaded for (POTA's, "US-CO"); shown on the map.
-inline constexpr Text outlinesLocation{"outlinesLocation", kText, "", "", kSetting, Owner::parkOutlines, page::pota, panel::none};
-inline constexpr Flag parkOutlinesOn{"parkOutlinesOn", kOnUnless0, kSetting, Owner::parkOutlines, page::pota, panel::none};
+inline constexpr Text outlinesLocation{"outlinesLocation", kText, "", "", kSetting, Owner::parkOutlines, page::referenceData, panel::none};
+inline constexpr Flag parkOutlinesOn{"parkOutlinesOn", kOnUnless0, kSetting, Owner::parkOutlines, page::referenceData, panel::none};
 
 // MARK: - General (the Settings page)
 

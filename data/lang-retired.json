@@ -353,6 +353,22 @@
     "ko": "Data & Awards"
    }
   },
+  "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": {
+   "translations": {
+    "de": "Kartendetails zeigen beim Hineinzoomen Straßen, Gebäude und Ortsnamen auf der Karte. Laden Sie die Regionen herunter, aus denen Sie loggen oder die Sie aktivieren. Jede wird auf diesem Mac gespeichert, sodass die Karte sie schnell und ohne Netzwerkverbindung zeichnet. Wählen Sie eine Detailstufe; mehr Detail bedeutet einen größeren Download.",
+    "es": "Los detalles del mapa añaden calles, edificios y nombres de lugar al mapa al acercar. Descargue las regiones donde registra o activa. Cada una se guarda en este Mac, así que el mapa la dibuja rápido y sin conexión de red. Elija un nivel de detalle; más detalle significa una descarga más grande.",
+    "fr": "Le détail de la carte ajoute les rues, les bâtiments et les noms de lieux à la carte lorsque vous zoomez. Téléchargez les régions où vous faites vos QSO ou vous activez. Chacune est conservée sur ce Mac : la carte la dessine rapidement, sans connexion réseau. Choisissez un niveau de détail ; plus de détail signifie un téléchargement plus volumineux.",
+    "ja": "地図の詳細は、拡大したときに道路、建物、地名を地図に表示します。ログを記録または運用する地域をダウンロードしてください。各地域はこの Mac に保存されるため、ネットワーク接続なしで地図が速く描画されます。詳細レベルを選んでください。詳細なほどダウンロードは大きくなります。",
+    "ko": "지도 세부 정보는 확대할 때 거리, 건물, 지명을 지도에 표시합니다. 기록하거나 활성화하는 지역을 내려받으세요. 각 지역은 이 Mac에 보관되므로 지도가 네트워크 연결 없이 빠르게 그립니다. 세부 수준을 고르세요. 세부 정보가 많을수록 내려받는 용량이 커집니다."
+   },
+   "after": {
+    "de": "Check the log when a file opens",
+    "es": "Check the log when a file opens",
+    "fr": "Check the log when a file opens",
+    "ja": "Check the log when a file opens",
+    "ko": "Check the log when a file opens"
+   }
+  },
   "Marks the stations that upload to LoTW, with their last upload, in New QSO's lookup line and the Spots window. It uses ARRL's list of LoTW users (lotw.arrl.org, about 6 MB, updated weekly), downloaded when you press Update and again when a week old.": {
    "translations": {
     "de": "Kennzeichnet die Stationen, die zu LoTW hochladen, mit ihrem letzten Upload, in der Suchzeile von Neues QSO und im Fenster Spots. Verwendet ARRLs Liste der LoTW-Nutzer (lotw.arrl.org, etwa 6 MB, wöchentlich aktualisiert), geladen, wenn Sie auf Aktualisieren drücken, und erneut, wenn sie eine Woche alt ist.",
@@ -511,6 +527,22 @@
     "fr": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
     "ja": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
+   }
+  },
+  "POTA parks and their outlines for the Map.": {
+   "translations": {
+    "de": "POTA-Parks und ihre Umrisse für die Karte.",
+    "es": "Parques POTA y sus contornos para el mapa.",
+    "fr": "Parcs POTA et leurs contours pour la carte.",
+    "ja": "POTAパークとその輪郭（マップ用）。",
+    "ko": "지도용 POTA 공원과 그 윤곽."
+   },
+   "after": {
+    "de": "Installed",
+    "es": "Installed",
+    "fr": "Installed",
+    "ja": "Installed",
+    "ko": "Installed"
    }
   },
   "Places POTA parks on the Map's POTA layer: with Show, a badge (a tree in a circle) at each park you've hunted or activated, at the park itself; with Overlay, a smaller badge or a dot at each park you haven't worked; and the Map's Parks in View lists them. Download fetches POTA's list of parks (pota.app, about 9.5 MB: every park's name and place) into the plugin's settings folder on this Mac; download again for new parks. ADIF Lint isn't affiliated with Parks on the Air.": {

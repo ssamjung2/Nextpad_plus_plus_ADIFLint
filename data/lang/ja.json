@@ -690,6 +690,7 @@
   "Every spot of a new DXCC entity (New DXCC)": "新しいDXCCエンティティのすべてのスポット(新DXCC)",
   "Every station spotted now, as the spots' own filters allow": "今スポットされているすべての局 (スポットのフィルタの範囲で)",
   "Everything": "すべて",
+  "Everything ADIF Lint downloads and keeps on this Mac. Each set shows its status and one action.": "ADIF Lint がダウンロードしてこの Mac に保存するすべてのデータ。それぞれに状態と操作が1つ表示されます。",
   "Everything is uploaded.": "すべてアップロード済みです。",
   "Everywhere": "すべての地域",
   "Expected: {names}.": "期待される要素: {names}。",
@@ -1025,6 +1026,7 @@
   "Prompt Style": "表示スタイル",
   "QTH:": "QTH:",
   "Red": "赤",
+  "Reference Data": "参照データ",
   "Remove Clock": "時計を削除",
   "Removed {n} script.|Removed {n} scripts.": {
    "other": "スクリプトを {n} 件削除しました。"
@@ -3463,7 +3465,6 @@
   "Normal": "標準",
   "Detailed": "詳細",
   "Installed": "インストール済み",
-  "POTA parks and their outlines for the Map.": "POTAパークとその輪郭（マップ用）。",
   "ADIF Version": "ADIFバージョン",
   "Search results": "検索結果",
   "{page} › {group}": "{page} › {group}",
@@ -3475,7 +3476,6 @@
   "Sign-in failed": "サインインに失敗",
   "Not saved": "未保存",
   "Check the log when a file opens": "ファイルを開くときにログをチェック",
-  "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": "地図の詳細は、拡大したときに道路、建物、地名を地図に表示します。ログを記録または運用する地域をダウンロードしてください。各地域はこの Mac に保存されるため、ネットワーク接続なしで地図が速く描画されます。詳細レベルを選んでください。詳細なほどダウンロードは大きくなります。",
   "streets and buildings": "道路と建物",
   "roads and towns": "道路と町",
   "main roads": "主要道路",

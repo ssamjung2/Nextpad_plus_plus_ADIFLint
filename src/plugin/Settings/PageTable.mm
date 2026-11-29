@@ -9,9 +9,7 @@
 #import "Settings/Pages/GeneralPage.h"
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/Pages/MapDisplayPage.h"
-#import "Settings/Pages/MapPage.h"
-#import "Settings/Pages/PotaPage.h"
-#import "Settings/Pages/QsoDataPage.h"
+#import "Settings/Pages/ReferenceDataPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/Pages/StationPage.h"
 #import "Settings/Pages/SyncPage.h"
@@ -23,8 +21,7 @@ namespace settingspage {
 
 const std::vector<Entry> &all() {
     // The pages, in the sidebar's order, under five headings (You, Logging, Connections, Data & Display, App), each page where the
-    // Settings plan's pages will be: each one's key, group, title, description, symbol and page, together so they stay in step. POTA
-    // Parks shows on Data too: its card moves to whichever of the two is open (selectCategory).
+    // Settings plan's pages will be: each one's key, group, title, description, symbol and page, together so they stay in step.
     static const Entry table[] = {
         {@"station", N(@"You"), N(@"Station & Profiles"),
          N(@"Your station's callsign, grid square and logs folder, and station profiles for the places, rigs and callsigns you operate from."),
@@ -46,14 +43,9 @@ const std::vector<Entry> &all() {
          N(@"What happens to the QSOs your applications log: the log they go into, a local logbook, and the online logbooks that get "
            @"them, each when you choose."),
          @"arrow.triangle.2.circlepath", ADIFSyncPage.class},
-        {@"data", N(@"Data & Display"), N(@"QSO Data"), N(@"What QSOs are checked and filled in from: country data, LoTW users, IOTA groups and POTA parks."),
-         @"cylinder.split.1x2", ADIFQsoDataPage.class},
-        {@"pota", N(@"Data & Display"), N(@"POTA"), N(@"POTA parks and their outlines for the Map."), @"leaf", ADIFPotaPage.class},
-        {@"map", N(@"Data & Display"), N(@"Map"),
-         N(@"Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or "
-           @"activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; "
-           @"more detail means a bigger download."),
-         @"map", ADIFMapPage.class},
+        {@"data", N(@"Data & Display"), N(@"Reference Data"),
+         N(@"Everything ADIF Lint downloads and keeps on this Mac. Each set shows its status and one action."), @"cylinder.split.1x2",
+         ADIFReferenceDataPage.class},
         {@"database", N(@"Data & Display"), N(@"Database"),
          N(@"ADIF Lint's own database on this Mac: local logbooks, the spots it records, and backups of them."), @"externaldrive",
          ADIFDatabasePage.class},

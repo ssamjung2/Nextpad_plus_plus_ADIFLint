@@ -20,7 +20,7 @@ void openSettings(NSInteger source);  // at a source's section (-1: the page sho
 /// one ("profiles": the profiles, on Station & Profiles). false: no page has it (nothing opened).
 bool showSetting(const std::string &ident);
 void refreshSettingsOptions();  // the editor's switches, as they are now
-void refreshMapDetail();  // Settings → Map Detail: the regions to choose from, and the ones downloaded
+void refreshMapDetail();  // Settings → Reference Data, Map Detail: the regions to choose from, and the ones downloaded
 
 // What the shell tells Settings. Each does nothing while Settings hasn't been made, but openAccount and openProfiles, which make
 // it; told a page not made yet, Settings keeps the latest and sets it when the page is made.

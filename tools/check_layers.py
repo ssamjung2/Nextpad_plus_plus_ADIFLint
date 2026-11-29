@@ -413,7 +413,8 @@ RETIRED = {
     'panelOf': 'the panel\'s id (panels::Spec\'s id)', 'itemName': 'the panel\'s title (panels::find(id)->title)',
     'gStaticMapWindow': 'gStaticMapHost.window', 'gQsoDetailsWindow': 'gQsoDetailsHost.window',
     # Settings' pages merged and renamed (the Settings plan's section 3): a page's class is its page's.
-    'ADIFProfilesPage': 'ADIFStationPage', 'ADIFPreferencesPage': 'ADIFGeneralPage',
+    'ADIFProfilesPage': 'ADIFStationPage', 'ADIFPreferencesPage': 'ADIFGeneralPage', 'ADIFQsoDataPage': 'ADIFReferenceDataPage',
+    'ADIFPotaPage': 'ADIFReferenceDataPage', 'ADIFMapPage': 'ADIFReferenceDataPage',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}
@@ -440,7 +441,9 @@ RETIRED_IDENTIFIERS.update({i.rsplit('.', 1)[-1]: i.rsplit('.', 1)[-1].lower() f
 # A Settings page merged into another or given a new key: its sidebar row and its page are the new one's (the old key resolves there:
 # Settings/PageTable.mm).
 RETIRED_IDENTIFIERS.update({'settings.nav.profiles': 'settings.nav.station', 'settings.page.profiles': 'settings.page.station',
-                            'settings.nav.application': 'settings.nav.general', 'settings.page.application': 'settings.page.general'})
+                            'settings.nav.application': 'settings.nav.general', 'settings.page.application': 'settings.page.general',
+                            'settings.nav.pota': 'settings.nav.data', 'settings.page.pota': 'settings.page.data',
+                            'settings.nav.map': 'settings.nav.data', 'settings.page.map': 'settings.page.data'})
 RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.'}
 # Any view identifier is lower case (10.1: <surface>.<part>[.<detail>]), a new one too: a string literal in src/plugin or tests/harness
 # that begins as one and has a capital, unless its capitals are data (ADIF's continent codes and field names, the station facts'
@@ -461,7 +464,8 @@ RETIRED_FILES = {'Workspace': 'Windowing/Console', 'NewQsoPanel': 'Panels/Qso/Qs
                  'ToolWindow': 'Tools/TaskWindow, UI/RecordsTable', 'Monitor': 'Services/Capture, Panels/SyncActivity',
                  'Dockable': 'Windowing/WindowHost', 'SettingsPanel': 'Settings/SettingsWindow', 'QsoFieldsPanel': 'Panels/Qso/QsoFieldsWindow',
                  'EnrichPanel': 'Tools/EnrichLogWindow', 'ProfilesPage': 'Settings/Pages/StationPage',
-                 'PreferencesPage': 'Settings/Pages/GeneralPage'}
+                 'PreferencesPage': 'Settings/Pages/GeneralPage', 'QsoDataPage': 'Settings/Pages/ReferenceDataPage',
+                 'PotaPage': 'Settings/Pages/ReferenceDataPage', 'MapPage': 'Settings/Pages/ReferenceDataPage'}
 
 
 def vocabulary_check():
