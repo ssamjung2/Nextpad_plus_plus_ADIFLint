@@ -156,7 +156,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"editor", @"linting" ];
+        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -197,23 +197,36 @@ void search() {
         CHECK(off.empty(), "The switches that were in a card's heading, each a row of its card: %s (not:%s)", seen.c_str(),
               off.empty() ? " none" : off.c_str());
     }
-    {  // Settings' button rows at the trailing edge (the owner's D5): each button's right edge on its group's, whatever its page.
-        NSDictionary<NSString *, NSArray<NSString *> *> *rows = @{
-            @"linting" : @[ @"settings.adifversion.check", @"settings.rules.link" ],
+    {  // Settings' button rows at the trailing edge: each row's last button's right edge on its group's, the others close
+       // up to it on its left, whatever its page's width.
+        struct ButtonRow {
+            NSString *page;
+            NSArray<NSString *> *buttons;  // in the row's order
+        };
+        const std::vector<ButtonRow> rows = {
+            {@"linting", @[ @"settings.adifversion.check" ]},
+            {@"linting", @[ @"settings.rules.link" ]},
+            {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},
         };
         std::string off, seen;
         NSString *shownWas = settingsPageShown();
-        for (NSString *key in [rows.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-            NSView *page = madeSettingsPage(key);
-            showSettingsPage(key);
+        for (const ButtonRow &r : rows) {
+            NSView *page = madeSettingsPage(r.page);
+            showSettingsPage(r.page);
             [setW.contentView layoutSubtreeIfNeeded];
-            for (NSString *ident in rows[key]) {
-                NSView *b = viewWithIdentifier(page, ident), *body = b.superview.superview;  // its row, then the group's body it is in
+            NSView *body = viewWithIdentifier(page, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
+            CGFloat right = NSWidth(body.bounds);
+            std::string said;
+            for (NSString *ident in r.buttons.reverseObjectEnumerator) {
+                NSView *b = viewWithIdentifier(page, ident);
                 NSRect at = [b convertRect:b.bounds toView:body];
-                bool trailing = b && body && std::fabs(NSMaxX(at) - NSWidth(body.bounds)) < 1.5 && NSMinX(at) > NSWidth(body.bounds) / 2;
-                seen += std::string(seen.empty() ? "" : ", ") + [ident substringFromIndex:9].UTF8String;
+                bool trailing = b && body && b.superview.superview == body && NSMaxX(at) <= right + 0.5 &&
+                                right - NSMaxX(at) < (ident == r.buttons.lastObject ? 1.5 : 13);
+                right = NSMinX(at);
+                said.insert(0, std::string([ident substringFromIndex:9].UTF8String) + (said.empty() ? "" : " "));
                 if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
             }
+            seen += std::string(seen.empty() ? "" : "; ") + said;
         }
         showSettingsPage(shownWas);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());

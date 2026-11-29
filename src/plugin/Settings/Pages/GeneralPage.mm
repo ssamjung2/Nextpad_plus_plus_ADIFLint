@@ -182,12 +182,13 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     }
     _language.target = self;
     _language.action = @selector(languageChosen:);
-    NSTextField *help = wrapping(@"The language of ADIF Lint's menu, windows and messages. The translations were drafted by Claude, "
-                                 @"an AI, and are waiting for review by native speakers; anything not yet translated shows in "
-                                 @"English, and so does the User Guide. The menu and new messages change at once; windows ADIF "
-                                 @"Lint has already shown change when Nextpad++ starts again.",
-                                 NSFont.smallSystemFontSize, theme::faint());
-    return sectionGroup(groupTitle(@"settings.language"), @"globe", @[ help, field(label(@"settings.language", @"settings.language.popup"), _language) ],
+    // Its explanation is the row's note: when a choice shows, and who drafted the translations.
+    NSString *help = T(@"The language of ADIF Lint's menu, windows and messages. The translations were drafted by Claude, "
+                       @"an AI, and are waiting for review by native speakers; anything not yet translated shows in "
+                       @"English, and so does the User Guide. The menu and new messages change at once; windows ADIF "
+                       @"Lint has already shown change when Nextpad++ starts again.");
+    return sectionGroup(groupTitle(@"settings.language"), @"globe",
+                        @[ settingRow(label(@"settings.language", @"settings.language.popup"), help, nil, @[ steady(_language) ]) ],
                         @"settings.language", YES, nil);
 }
 
@@ -314,8 +315,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     change.identifier = @"settings.keyboard.change";
     NSButton *remove = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.remove") target:self action:@selector(shortcutRemove:)];
     remove.identifier = @"settings.keyboard.remove";
-    NSStackView *buttons = [NSStackView stackViewWithViews:@[ add, change, remove ]];
-    buttons.spacing = 8;
+    ADIFWrapRow *buttons = trailingButtons(@[ add, change, remove ]);  // under the list, at its trailing edge (Settings' button rows)
     _shortcutsStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _shortcutsStatus.identifier = @"settings.keyboard.status";
     if (!_shortcutsObserver) {
