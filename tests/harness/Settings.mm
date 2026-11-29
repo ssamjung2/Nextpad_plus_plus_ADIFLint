@@ -1228,6 +1228,30 @@ void results() {
     }
     type(@"");
     CHECK(former, "Search finds each page by the title it had:%s", formerly.c_str());
+    {  // The titles Reference Data's pages had (QSO Data, POTA, Map) find it, at the group their settings are in now; Return shows it for
+       // QSO Data and Map (POTA's first result is Spot Sources' Spothole, as before); Map Display's own results for Map stay, its page
+       // among them.
+        std::string said;
+        bool all = true;
+        for (NSArray<NSString *> *want in @[ @[ @"QSO Data", @"settings.lookups" ], @[ @"POTA", @"settings.parks" ], @[ @"Map", @"settings.mapdetail" ] ]) {
+            bool inList = false;
+            int display = 0;
+            for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0])) {
+                inList = inList || ([r[0] isEqualToString:@"data"] && [r[1] isEqualToString:want[1]] && [r[2] isEqualToString:@"Reference Data"]);
+                display += [r[0] isEqualToString:@"map-display"];
+            }
+            search.stringValue = want[0];
+            [search sendAction:search.action to:search.target];
+            NSString *shown = settingsPageShown();
+            bool ok = inList && [shown isEqualToString:[want[0] isEqualToString:@"POTA"] ? @"spot-sources" : @"data"];
+            all &= ok;
+            said += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " + (shown.UTF8String ?: "none") +
+                    ([want[0] isEqualToString:@"Map"] ? ", Map Display's " + std::to_string(display) + " listed too" : "") + ";";
+            all &= ![want[0] isEqualToString:@"Map"] || display > 0;
+        }
+        type(@"");
+        CHECK(all, "Search finds Reference Data by the titles its pages had:%s", said.c_str());
+    }
     CHECK(listed && intoList && chosen && backUp && emptyBack && none,
           "Search's results: typed, a list in the sidebar's place, its rows a title with its page and group (%d: '%s', '%s'); Down into it "
           "(%d); Return chooses: Map Display, Grey line in view with the keyboard on it, the sidebar back (%d); Up back to the field (%d); "
