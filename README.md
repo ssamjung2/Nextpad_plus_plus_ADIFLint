@@ -329,7 +329,7 @@ management, analysis, integrations and preferences open from compact submenus.
 | Enrich Log… | Fill missing station details from QRZ.com or HamQTH, or DXCC, zones and continent from country data (offline) |
 | Sync Activity… | Add the QSOs WSJT-X, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT, GridTracker and other programs log to a log you choose, as they log them, and see what arrived from each; the programs, and the radio New QSO follows (Hamlib rigctld, MacLoggerDX or N1MM Logger+, read-only), are in Settings → Applications |
 | **Help & About** | |
-| Settings… | Your station, profiles, editor options, language, offline mode, keyboard shortcuts, country data, LoTW users, POTA parks and their outlines, IOTA groups, Map Detail, spot sources, and accounts for the online services |
+| Settings… | Your station, profiles, editor options, language, offline mode, keyboard shortcuts, reference data (country data, LoTW users, POTA parks and their outlines, IOTA groups, map regions), spot sources, and accounts for the online services |
 | About ADIF Lint… | Version, licence and links |
 
 Import…, Export… and Enrich Log… open the window you used last; the popup at its top switches to
@@ -373,15 +373,15 @@ your Mac.
 | Spothole, for the Map | `spothole.app` | Map → Spots → Show, with Spothole ticked in Settings → Spots (it is at first): every 2 minutes while the Map is open | The programs asked for and the time of the last spot received (never a login) |
 | DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | Map → Spots → Show, with DX cluster ticked: a telnet connection to each node that is on, while the Map is open | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
 | PSKReporter | `retrieve.pskreporter.info` | Map → Spots → Show, with PSKReporter on (it is at first) and ticked: no more than every 5 minutes while the Map is open | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
-| Country files | `www.country-files.com` | Settings → Country Data → Update | Nothing but the request |
-| LoTW user list | `lotw.arrl.org` | Settings → LoTW Users → Update, and weekly while it is on | Nothing but the request |
-| POTA park list | `pota.app` | Settings → POTA Parks → Download | Nothing but the request |
-| Park outlines: OpenStreetMap | `overpass-api.de` | Settings → POTA Parks → Park Outlines → Download | A query for the areas tagged with POTA references in the location's box |
+| Country files | `www.country-files.com` | Settings → Reference Data → Country data → Update | Nothing but the request |
+| LoTW user list | `lotw.arrl.org` | Settings → Reference Data → LoTW users → Update, and weekly while it is on | Nothing but the request |
+| POTA park list | `pota.app` | Settings → Reference Data → POTA parks → Download | Nothing but the request |
+| Park outlines: OpenStreetMap | `overpass-api.de` | Settings → Reference Data → Park outlines → Manage... → Download | A query for the areas tagged with POTA references in the location's box |
 | Park outlines: pota-map.info | `pota-map.info` | the same, for Austria, Czechia, Denmark, Germany, Luxembourg and Switzerland | Nothing but the request |
 | Park outlines: PAD-US | `edits.nationalmap.gov` (USGS) | the same, for US locations | Queries for the units named like the location's parks |
-| IOTA group list | `www.iota-world.org` | Settings → IOTA Groups → Download | Nothing but the request |
-| Protomaps build list | `build-metadata.protomaps.dev` | Settings → Map Detail → Check Size | Nothing but the request |
-| Protomaps build | `build.protomaps.com` | Settings → Map Detail: Check Size (the region's index), Download (its tiles) | The byte ranges asked for |
+| IOTA group list | `www.iota-world.org` | Settings → Reference Data → IOTA groups → Download | Nothing but the request |
+| Protomaps build list | `build-metadata.protomaps.dev` | Settings → Reference Data → Offline map regions → Manage... → Check Size | Nothing but the request |
+| Protomaps build | `build.protomaps.com` | Settings → Reference Data → Offline map regions: Check Size (the region's index), Download (its tiles) | The byte ranges asked for |
 | NOAA SWPC space weather | `services.swpc.noaa.gov` | Map → Space weather, once you tick Get space weather from NOAA SWPC, and Map → Aurora: every 15 minutes while the Map is open | Nothing but the request |
 
 - **Credentials** are stored only in your macOS Keychain ("ADIF Lint: …" items), never in

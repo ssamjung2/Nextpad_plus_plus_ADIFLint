@@ -220,7 +220,10 @@ Also run, before a pull request that touches the plugin or the core:
   whether a secret is saved by its attributes, never by reading it. A page sits under the
   sidebar's heading its page-table entry names (`group`, `Settings/PageTable.mm`); a page renamed
   or merged keeps its old key there as an alias (`settingspage::aliases`, with its old title for
-  search), and nothing compares page keys by hand. Settings has one width, 720 points: every page's rows fit it in every language (the harness's "One width"
+  search), and nothing compares page keys by hand. A new row is `settingRow` (its name without a
+  colon, a note under it where the name isn't enough); a downloaded dataset's row is `downloadRow`,
+  its pill and action set through `showRow`, and a dataset in parts shows them under its row with
+  Manage.... Settings has one width, 720 points: every page's rows fit it in every language (the harness's "One width"
   check walks every page), a row of buttons wrapping (`ADIFWrapRow`) rather than widening the
   window.
 - **Host limits:** Nextpad++ ignores plugin default shortcuts, `NPPM_SETSTATUSBAR` does

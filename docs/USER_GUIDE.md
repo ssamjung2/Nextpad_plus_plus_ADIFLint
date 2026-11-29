@@ -465,7 +465,7 @@ it while it is closed), a row each:
 - **Local time**: the time where the station is, from the country file's standard time for
   its entity ("15:08 (UTC+1)": no daylight saving time, and a large country spans several
   zones).
-- **QSL**: with the LoTW users list downloaded (Settings → **LoTW Users**), whether the station uploads to LoTW ("LoTW user
+- **QSL**: with the LoTW users list downloaded (Settings → Reference Data → **LoTW users**), whether the station uploads to LoTW ("LoTW user
   (last upload 2026-09-30)").
 - **Worked before**: the call in this log on other bands, modes or days, and in the logs
   folder Worked Before searches (when, band and mode).
@@ -479,7 +479,7 @@ call takes back what the last lookup filled, unless you edited it.
 In **POTA_REF** and **MY_POTA_REF**, type part of a park's name or reference ("yellowstone",
 "us-12", "lake park") and the field's list offers the parks it could be, nearest your grid
 first and inactive parks last; choosing one puts its reference in. After a comma, the next
-park the same way (a two-fer). It needs POTA's park list (Settings → POTA Parks).
+park the same way (a two-fer). It needs POTA's park list (Settings → Reference Data → POTA parks).
 
 ### “Elmer” Operating Aids
 
@@ -1800,9 +1800,10 @@ its layer shows):
   renamed its programs in 2024 and kept the numbers (K-, G-, OA-, TG-, T7-, TA-) find the
   park under its new name (US-, GB-, PE-, GT-, SM-, TR-). Programs that were renumbered (the
   US territories, GI, GM and GW) and Canada's old VE- (now Venezuela's) don't, and stay at
-  the QSO's grid as triangles. Download the park list first in Settings → POTA Parks.
+  the QSO's grid as triangles. Download the park list first in Settings → Reference Data → POTA parks.
 
-  With **Park Outlines** downloaded for a location (Settings → POTA Parks), parks there are
+  With **Park outlines** downloaded for a location (Settings → Reference Data → Park outlines,
+  under **Manage...**), parks there are
   drawn as their outlines once they are a few points across: filled in the badge's colours
   for a park you worked (with Worked), outlined in the park colour for one you haven't (with
   All). Pointing anywhere inside a park finds it, and its description says where the
@@ -1817,7 +1818,7 @@ its layer shows):
   groups in the log's IOTA field are filled in (more strongly when a QSO is confirmed), the
   rest dashed; labels give each group's reference, and its name where the box is wide
   enough. Point at a box for its name and QSOs, click it to list them. The group list isn't
-  included with ADIF Lint: download it first in Settings → IOTA Groups.
+  included with ADIF Lint: download it first in Settings → Reference Data → IOTA groups.
 
 The CQ and ITU zones come from HB9HIL's
 [hamradio-zones-geojson](https://github.com/HB9HIL/hamradio-zones-geojson) (MIT; the files
@@ -2184,7 +2185,8 @@ notifications.
 
 For the places you choose, the Map can show OpenStreetMap's detail when you zoom in:
 streets and roads with their names, buildings, parks and other land use, water, rail, and
-the names of towns and neighbourhoods. Download a region in **Settings → Map Detail**:
+the names of towns and neighbourhoods. Download a region in **Settings → Reference Data**: press
+**Manage...** on **Offline map regions**, then:
 
 1. Choose the region: **The area shown on the Map** (open the Map and show it first), a US
    state, or a country.
@@ -2199,13 +2201,14 @@ the names of towns and neighbourhoods. Download a region in **Settings → Map D
    megabyte) and says what the download would take: about 12 MB for 25 by 17 km around
    Madison, Wisconsin, with streets and buildings, hundreds of megabytes for a state. A region too large for
    that much detail is refused; choose less detail or a smaller region.
-4. **Download** fetches it (**Stop** ends it, keeping nothing).
+4. **Download** fetches it. While it checks or downloads, the row's button is **Stop**, which ends it,
+   keeping nothing.
 
 The Map draws the detail over its own maps, wherever a downloaded region has it, from about
 100× zoom in (in a window of the usual size), and zooms in up to 16,384× there (elsewhere up to 1,024×). It follows the
 palette, Night (red) included, and the credit "© OpenStreetMap contributors" shows in the
 corner whenever the detail does, in an exported PNG too. Each region you have is a card in
-**Settings → Map**, marked **Installed**, with its detail level and its size, and **Remove**;
+**Settings → Reference Data** (under **Manage...**), marked **Installed**, with its detail level and its size, and **Remove**;
 downloading the same region again replaces it.
 
 Where it comes from: the regions are cut from [Protomaps](https://protomaps.com)' daily
@@ -2767,18 +2770,21 @@ as in macOS System Settings, lists thirteen pages under five headings, each page
 - **Logging:** **Editor** and **Linting** (what the checks follow, which was in Editor).
 - **Connections:** **Accounts** (it was **Online Accounts**), **Spot Sources**, **Applications** (the programs Sync
   Activity listens to) and **Sync** (where their QSOs go, and when: see [Sync](#sync)).
-- **Data & Display:** **QSO Data** (country data, LoTW users, IOTA groups and POTA parks; it was
-  **Data**), **POTA**, **Map**, **Database** (local logbooks, recorded spots and backups) and
-  **Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
+- **Data & Display:** **Reference Data** (country data, LoTW users, IOTA groups, POTA parks, park
+  outlines and the offline map regions; it was three pages, **QSO Data**, **POTA** and **Map**),
+  **Database** (local logbooks, recorded spots and backups) and **Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
 - **App:** **General** (Night Mode, Offline Mode, Slow Network Connection, Language and
   Keyboard Shortcuts; it was **Preferences**).
 
 Click a page, or move through them with the arrow keys or by typing a page's name, to see its
 settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
 it has no minimise button. Settings that can be turned on or off are cards with a switch in the heading
-(**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
-for data that is there and ready to use, **Downloading** only while a download runs, **Not
-installed** when it is missing; for an account, **Saved**, **Signed in** after a successful Test
+(**Accounts**, **Offline Mode**). In Reference Data each dataset is a row: its name, what it is for, a
+status pill and one button. The pill says **Installed** for data that is there and ready to use,
+**Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
+download didn't come, with the reason under the row; park outlines and map regions say how many you
+have ("2 locations"). The button is **Download** or **Update**, **Stop** while map regions download, or
+**Manage...** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**, **Signed in** after a successful Test
 Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking...** for a moment the first time
 Settings opens, while the Keychain is asked in the background). The search field, at the top of the sidebar, lists the
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
@@ -2875,27 +2881,32 @@ DX cluster node or ClubsOTA.
     backup back, after saving the database as it is among the backups, so a restore can be undone; its switch backs up
     each day, keeping the newest seven in the `Backups` folder beside it; **Check and Compact** checks the file and frees
     unused space.
-- **Country Data:** the AD1C country file in use. **Update** downloads the newest Big CTY
+- **Reference Data:** the downloaded data ADIF Lint checks and draws with, in three groups:
+  **Lookups** (country data, LoTW users, IOTA groups), **Parks** (POTA parks, park outlines and
+  **Show park outlines on the Map**) and **Map detail** (the offline map regions). Searching **QSO
+  Data**, **POTA** or **Map**, the pages it was, finds it. The datasets:
+- **Country data:** the AD1C country file in use. **Update** downloads the newest Big CTY
   release from country-files.com into the plugin config folder.
-- **LoTW Users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
+- **LoTW users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
   last upload (`lotw.arrl.org`, about 6 MB, updated weekly). The list is in use whenever it is
   downloaded: in the QSO panel's lookup line, the Spots window's LoTW column and the Log Table's
   optional LoTW column. It is downloaded again when a week old. No terms of use for the list
   were found; it is only fetched when you press Download, or when a downloaded copy is a week old.
-- **POTA Parks** (on both the Data and POTA pages): **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
+- **POTA parks:** **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
   about 9.5 MB: every park's reference, name, location and place) for the Map's POTA
   overlay; download again for new parks. It is only fetched when you press Download. ADIF
   Lint isn't affiliated with Parks on the Air.
 
-  **Park Outlines** downloads the parks' boundaries for one POTA location at a time (type or
+  **Park outlines** downloads the parks' boundaries for one POTA location at a time: press
+  **Manage...** on its row for the location (type or
   pick it, such as `US-IL`, `DE-HE` or `VK-NSW`; it starts at the location of the park
   nearest your grid; the line under it says how many parks it has and what you have of it)
   and keeps them in the plugin config folder's `parks` folder.   Each location you have is a card: **Installed** in its heading, how many of its parks have an
   outline ("2 of 3 parks have an outline (OSM 1, PAD-US 1)."), its **i** with the sources, its
   size and the day it was downloaded along the bottom in smaller type, and **Remove** at its lower
   right. Under them, a line sums them all up
-  ("3 locations, 2.4 MB: 412 of 590 parks have an outline (70%)."). The switch in the heading
-  shows or hides the outlines on the Map; with it off, the cards are greyed out. Download a
+  ("3 locations, 2.4 MB: 412 of 590 parks have an outline (70%)."). **Show park outlines on the
+  Map**, the row under it, shows or hides the outlines on the Map; with it off, the cards are greyed out. Download a
   location again to update it; its card says **Downloading** while it runs. Three sources, each only when you press Download:
   - **OpenStreetMap**: areas tagged with the park's reference
     (`communication:amateur_radio:pota`), through the Overpass API. About 9,700 parks are
@@ -2915,8 +2926,8 @@ DX cluster node or ClubsOTA.
 
   An exact reference wins over a match by name, and OpenStreetMap's over pota-map.info's. A
   state takes from a few seconds to a minute or two, and a few hundred KB to a few MB.
-- **Map Detail:** OpenStreetMap streets and buildings for the regions you download (see
-  [Map Detail](#map-detail-streets-and-buildings)). Each region you have is a card: its outline,
+- **Offline map regions** (Map detail): OpenStreetMap streets and buildings for the regions you download (see
+  [Map Detail](#map-detail-streets-and-buildings)). Under **Manage...**, each region you have is a card: its outline,
   its detail (**Basic**, **Normal** or **Detailed**) with what that level holds, **Installed** in
   its heading, its size along the bottom, and **Remove** at the lower right. The top card's
   **i** gives the credits and licence, and its description follows the **Detail** control.
@@ -3002,7 +3013,7 @@ DX cluster node or ClubsOTA.
   - **HRDLog.net On Air** (with its account): not spots, but your frequency, mode and rig shown on
     hrdlog.net; its switch offers **My frequency, on HRDLog.net On Air** in Spot when logging. It
     has nothing to set; **Account...** opens the account.
-- **IOTA Groups:** **Download** fetches IOTA's list of island groups (`iota-world.org`,
+- **IOTA groups** (in Reference Data): **Download** fetches IOTA's list of island groups (`iota-world.org`,
   about 290 KB) for the Map's IOTA overlay; download again to update it. The list is
   © RSGB and IOTA Ltd, who allow downloading it for personal non-commercial use, so it
   isn't included with ADIF Lint and is only fetched when you press Download.
@@ -3063,8 +3074,8 @@ nothing is sent:
   weather and aurora (NOAA SWPC);
 - the QSO panel's Spot when logging (its boxes are dimmed);
 - uploads, TQSL included, and imports from LoTW, QRZ.com Logbook and eQSL;
-- the downloads in Settings (country data, LoTW users, POTA parks and their outlines, IOTA
-  groups, Map Detail),
+- the downloads in Settings → Reference Data (country data, LoTW users, POTA parks and their
+  outlines, IOTA groups, map regions),
   and the weekly LoTW users refresh;
 - web pages ADIF Lint would open in your browser (About's links, pota.app's uploads and spot
   pages, the Map's Help and NOAA SWPC links).
