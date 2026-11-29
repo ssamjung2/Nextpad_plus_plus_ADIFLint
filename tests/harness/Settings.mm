@@ -939,7 +939,18 @@ void lotwUsers() {
     NSView *section = sw ? viewWithIdentifier(sw.contentView, @"settings.lotwusers") : nil;
     NSButton *update = section ? (NSButton *)viewWithIdentifier(section, @"settings.lotwusers.update") : nil;
     CHECK(update && [update.title isEqualToString:@"Download"], "LoTW users: not downloaded at first, with Download");
-    [update performClick:nil];
+    // As a click does, but with no run of the run loop for the click's highlight, in which the fixture's answer can come first.
+    [update sendAction:update.action to:update.target];
+    {  // While it downloads (the fixture's answer not in yet), its pill says so, in the busy colour.
+        NSMutableArray *pills = [NSMutableArray array];
+        collect(section, NSClassFromString(@"ADIFStatusPill"), pills);
+        NSTextField *pill = nil;
+        for (NSTextField *p in pills)
+            if (!p.hiddenOrHasHiddenAncestor) pill = p;
+        bool busy = pill && [pill.stringValue isEqualToString:@"Downloading"] && [[pill valueForKey:@"busy"] boolValue];
+        CHECK(busy, "LoTW users: while the list downloads, its pill says %s, in the busy colour (%d)", pill ? pill.stringValue.UTF8String : "nothing",
+              busy);
+    }
     waitUntil([&] { return [labelContaining(section, @"calls") length] > 0; });
     CHECK([labelContaining(section, @"5 calls, downloaded") length] > 0, "the list downloaded: %s",
           labelContaining(section, @"calls").UTF8String);

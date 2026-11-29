@@ -305,6 +305,11 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     if ([pill isKindOfClass:ADIFStatusPill.class]) pill.positive = positive;
 }
 
+- (void)markGroup:(NSString *)ident busy:(BOOL)busy {
+    ADIFStatusPill *pill = (ADIFStatusPill *)self->_groupSummaries[ident];
+    if ([pill isKindOfClass:ADIFStatusPill.class]) pill.busy = busy;
+}
+
 // A group's main button goes in its heading, beside its status pill, as a row's action does in System Settings.
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident {
     NSStackView *body = _groupBodies[ident];

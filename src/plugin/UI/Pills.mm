@@ -52,8 +52,12 @@ using ui::settingsGlyph;
     _failed = failed;
     [self refreshTint];
 }
+- (void)setBusy:(BOOL)busy {
+    _busy = busy;
+    [self refreshTint];
+}
 - (NSColor *)statusTint {
-    return self.failed ? theme::error() : self.positive ? theme::fine() : theme::faint();
+    return self.failed ? theme::error() : self.busy ? theme::accent() : self.positive ? theme::fine() : theme::faint();
 }
 - (void)refreshTint {
     self.textColor = self.statusTint;
@@ -64,6 +68,11 @@ using ui::settingsGlyph;
     size.width += 16;  // the capsule's rounded ends
     size.height += 2;
     return size;
+}
+// The capsule fills its frame and draws its text inset itself, so its frame is its place in a layout: a text field's own 2-point
+// insets would put the capsule's ends past the place it was given (clipped at a row's trailing edge).
+- (NSEdgeInsets)alignmentRectInsets {
+    return NSEdgeInsetsZero;
 }
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];

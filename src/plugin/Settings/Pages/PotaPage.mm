@@ -259,10 +259,11 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 // What its groups' headings say (Settings' summarize).
 - (void)summarizeGroups {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
-    // Each reference set's heading: Downloading while its download runs, else Installed once it is here.
+    // Each reference set's heading: Downloading while its download runs (in the busy colour), else Installed once it is here.
     auto reference = ^(NSString *ident, BOOL busy, BOOL have) {
         say(ident, busy ? T(@"Downloading") : have ? T(@"Installed") : T(@"Not installed"));
         [self markGroup:ident positive:have && !busy];
+        [self markGroup:ident busy:busy];
     };
     BOOL outlinesShown = parkoutlines::shown();
     say(@"settings.outlines", outlinesShown ? T(@"On") : T(@"Off"));

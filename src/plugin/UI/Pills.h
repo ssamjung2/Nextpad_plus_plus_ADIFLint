@@ -14,6 +14,9 @@ NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize);
 @interface ADIFStatusPill : NSTextField
 @property(nonatomic) BOOL positive;
 @property(nonatomic) BOOL failed;  // a problem, in red; takes precedence over positive
+/// Work under way (a download), in the accent colour: its text says what ("Downloading"), the colour that it is still going. Failed
+/// takes precedence over it, and it over positive.
+@property(nonatomic) BOOL busy;
 + (instancetype)pill;
 @end
 

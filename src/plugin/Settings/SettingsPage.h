@@ -25,6 +25,8 @@
 - (NSStackView *)groupNamed:(NSString *)ident;
 - (void)say:(NSString *)text ofGroup:(NSString *)ident;            // the summary in a group's heading (hidden when empty)
 - (void)markGroup:(NSString *)ident positive:(BOOL)positive;
+/// A group's pill in the busy colour while its work (a download) runs.
+- (void)markGroup:(NSString *)ident busy:(BOOL)busy;
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident;
 - (void)summarizeGroups;            // what its groups' headings say, at a glance (Settings' summarize asks each page)
 - (void)revealMatch:(NSView *)match;  // a setting search found on this page, shown: nothing more by default
