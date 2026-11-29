@@ -45,9 +45,11 @@ const settingssearch::Entries &entries() {
         {@"settings.pota", @"settings.pota.update", N(@"Download"), N(@"Update")},
         {@"settings.outlines", nil, N(@"Park outlines")},
         {@"settings.outlines", @"settings.outlines.location", @"", nil, &settings::outlinesLocation.spec, true, N(@"POTA location, such as US-IL")},
+        {@"settings.outlines", @"settings.outlines.manage", N(@"Manage...")},
         {@"settings.outlines", @"settings.outlines.download", N(@"Download")},
         {@"settings.mapdetail", nil, N(@"Map detail")},
         {@"settings.mapregions", nil, N(@"Offline map regions")},
+        {@"settings.mapregions", @"settings.mapregions.manage", N(@"Manage...")},
         {@"settings.mapregions", @"settings.mapdetail.region", N(@"Region"), nil, nullptr, true, nil, nil, true},
         {@"settings.mapregions", @"settings.mapdetail.level", N(@"Detail"), nil, nullptr, true, nil, nil, true},
         {@"settings.mapregions", @"settings.mapdetail.check", N(@"Check Size")},
@@ -142,6 +144,7 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
     NSStackView *_outlinesCards;  // a card for each location downloaded
     NSTextField *_outlinesNone, *_outlinesStatus, *_outlinesSummary;
     NSStackView *_outlinesParts;  // under its row: the location to download, a card for each location downloaded, all summed up
+    NSButton *_outlinesManage, *_detailManage;  // each shows and hides its dataset's parts (Manage...)
     size_t _outlinesHave;         // the locations downloaded, as the cards show them
     NSTextField *_detailWhat;                            // what the detail level chosen holds
     NSArray<NSString *> *_detailWhats;                   // each level's, from Basic
@@ -299,10 +302,12 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
     _outlinesParts.spacing = 10;
     _outlinesParts.detachesHiddenViews = YES;
     _outlinesParts.identifier = @"settings.outlines.parts";
+    _outlinesParts.hidden = YES;  // until Manage... shows them
     for (NSView *v in _outlinesParts.arrangedSubviews) [v.widthAnchor constraintEqualToAnchor:_outlinesParts.widthAnchor].active = YES;
+    _outlinesManage = [self manageButton:@"settings.outlines.manage"];
     [self fillOutlines];
     return downloadRow(@"settings.outlines", T(groupTitle(@"settings.outlines")), T(@"Boundaries drawn on the Map, by location."), kOutlinesDetails,
-                       @[], _outlinesStatus, _outlinesParts);
+                       @[ _outlinesManage ], _outlinesStatus, _outlinesParts);
 }
 
 // The locations to choose from (the park list's), the one to offer (the last chosen, else your
@@ -516,12 +521,55 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
     _detailParts.spacing = 10;
     _detailParts.detachesHiddenViews = YES;
     _detailParts.identifier = @"settings.mapdetail.parts";
+    _detailParts.hidden = YES;  // until Manage... shows them
+    _detailManage = [self manageButton:@"settings.mapregions.manage"];
     for (NSView *v in _detailParts.arrangedSubviews) {
         [v.widthAnchor constraintEqualToAnchor:_detailParts.widthAnchor].active = YES;
         [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
     }
     return downloadRow(@"settings.mapregions", T(groupTitle(@"settings.mapregions")), T(@"Streets and place names when zoomed in, without a connection."),
-                       kRegionsDetails, @[ _detailStop ], _detailStatus, _detailParts);
+                       kRegionsDetails, @[ _detailManage, _detailStop ], _detailStatus, _detailParts);
+}
+
+#pragma mark - Manage...: a dataset's parts, under its row
+
+// A dataset in parts (park outlines by location, Map Detail's regions) is managed in place: Manage... shows its parts under its row
+// (today's location or region choices and a card for each part) and hides them again; the button stays pressed while they show. In
+// place rather than in a sheet: choosing a part, checking it and downloading it, then watching it come, is input given again and again
+// with its results watched (HIG, Sheets: "Use a panel instead of a sheet if people need to repeatedly provide input and observe
+// results"), and a download that takes minutes would hold a sheet over the whole window; Settings' account cards open in place too.
+- (NSButton *)manageButton:(NSString *)ident {
+    NSButton *manage = [NSButton buttonWithTitle:T(@"Manage...") target:self action:@selector(manage:)];
+    [manage setButtonType:NSButtonTypePushOnPushOff];  // pressed while its parts show
+    manage.identifier = ident;
+    manage.accessibilityExpanded = NO;
+    return manage;
+}
+
+- (void)manage:(NSButton *)sender {
+    [self showParts:sender == _outlinesManage ? _outlinesParts : _detailParts open:sender.state == NSControlStateValueOn];
+}
+
+// A dataset's parts shown or hidden, its Manage... pressed as they are; shown, brought into view.
+- (void)showParts:(NSStackView *)parts open:(BOOL)open {
+    NSButton *manage = parts == _outlinesParts ? _outlinesManage : _detailManage;
+    manage.state = open ? NSControlStateValueOn : NSControlStateValueOff;
+    manage.accessibilityExpanded = open;
+    if (parts.hidden == !open) return;
+    parts.hidden = !open;
+    if (!open) return;
+    [self.view layoutSubtreeIfNeeded];
+    [parts scrollRectToVisible:parts.bounds];
+}
+
+// Found by search or a deep link: a control among a dataset's parts, or the dataset's row (or the Map detail group, which holds only
+// the regions), shows the parts.
+- (void)revealMatch:(NSView *)match {
+    if (!match) return;
+    NSView *outlines = [self groupNamed:@"settings.outlines"], *regions = [self groupNamed:@"settings.mapregions"];
+    if (match == outlines || [match isDescendantOf:_outlinesParts]) [self showParts:_outlinesParts open:YES];
+    if (match == regions || match == [self groupNamed:@"settings.mapdetail"] || [match isDescendantOf:_detailParts])
+        [self showParts:_detailParts open:YES];
 }
 
 // The zoom of the detail segment chosen (nil until the levels are known).
@@ -650,7 +698,8 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
 // A dataset's row as things are now (the Settings plan's section 5): its pill says Downloading, in the busy colour, while its download
 // runs; Failed, in red, when its last download failed (the reason under the row, in red too); else Installed (in green: for a dataset
 // in parts, how many) or Not installed. A dataset of one file has one action: Download when it is absent, Update when it is here, and
-// none while it downloads, since its download can't be stopped (its service keeps nothing to cancel).
+// none while it downloads, since its download can't be stopped (its service keeps nothing to cancel). One in parts is managed in place:
+// its action is Manage... (park outlines' even while one downloads: it can't be stopped either).
 - (void)showRow:(NSString *)ident have:(BOOL)have busy:(BOOL)busy failed:(BOOL)failed parts:(NSString *)parts action:(NSButton *)action {
     [self say:busy ? T(@"Downloading") : failed ? T(@"Failed") : have ? (parts ?: T(@"Installed")) : T(@"Not installed") ofGroup:ident];
     [self markGroup:ident positive:have && !busy && !failed];
@@ -661,13 +710,14 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
     action.hidden = busy;
 }
 
-// Map Detail's regions' row: the regions downloaded; Stop its one action while a check or a download runs (Map Detail's can be
-// stopped: mapdetail::stop).
+// Map Detail's regions' row: the regions downloaded; its one action Manage..., or Stop while a check or a download runs (Map Detail's
+// can be stopped: mapdetail::stop).
 - (void)showRegions {
     NSInteger regions = (NSInteger)_detailRegionCards.arrangedSubviews.count - 1;  // less the line that says none
     BOOL busy = _detailBusy || mapdetail::busy();
     [self showRow:@"settings.mapregions" have:regions > 0 busy:busy failed:_detailFailed parts:TP(@"{n} region", @"{n} regions", regions) action:nil];
     _detailStop.hidden = !busy;
+    _detailManage.hidden = busy;
 }
 
 // What its rows say (Settings' summarize).

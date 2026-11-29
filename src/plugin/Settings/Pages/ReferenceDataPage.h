@@ -2,14 +2,15 @@
 
 // Settings' Reference Data page: what ADIF Lint downloads and keeps on this Mac, in the Settings plan's three groups: Lookups (country
 // data, LoTW users, IOTA groups), Parks (POTA's parks and their outlines) and Map detail (Map Detail's regions). Each dataset is a
-// row alike (the plan's section 5): its name and purpose, a status pill and one action, its status under it.
+// row alike (the plan's section 5): its name and purpose, a status pill and one action, its status under it; a dataset in parts
+// shows them under its row with Manage....
 //
 // Hosting:     a page of the Settings window (Settings/PageTable.mm, key data), made the first time it is needed.
 // Identifiers: the groups settings.lookups, settings.parks, settings.mapdetail; the rows settings.country (.update), settings.lotwusers
-//              (.update), settings.iota (.update), settings.pota (.update), settings.outlines (.status; its parts .parts: .location,
-//              .download, .cards, .card, .remove, .none, .summary) and .switch's row, settings.mapregions (its action
-//              settings.mapdetail.stop, its status settings.mapdetail.status; its parts settings.mapdetail.parts: .region, .level,
-//              .check, .download, .regions, .none, .region.<path>).
+//              (.update), settings.iota (.update), settings.pota (.update), settings.outlines (.manage, .status; its parts .parts:
+//              .location, .download, .cards, .card, .remove, .none, .summary) and .switch's row, settings.mapregions (.manage, and
+//              settings.mapdetail.stop while busy; its status settings.mapdetail.status; its parts settings.mapdetail.parts: .region,
+//              .level, .check, .download, .regions, .none, .region.<path>).
 // Settings:    outlinesLocation, parkOutlinesOn.
 // Network:     each download goes through its service (Services/Country, LotwUsers, IotaGroups, PotaParks, ParkOutlines, MapDetail).
 // See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, section 3 and Phase 4.

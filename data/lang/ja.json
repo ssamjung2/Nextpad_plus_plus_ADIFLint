@@ -990,6 +990,7 @@
   "Log: {name} (open)": "ログ: {name} (開いています)",
   "Logged {call} as record {n}.": "{call} をレコード {n} として記録しました。",
   "Lookups": "照会",
+  "Manage...": "管理...",
   "Map detail": "マップの詳細",
   "Minimal": "ミニマル",
   "Modes:": "モード:",

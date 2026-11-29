@@ -1827,12 +1827,52 @@ void referenceData() {
     CHECK(off.empty(), "Reference Data's rows alike: a 13-point medium name with an i, a 12-point secondary purpose, the pill and the action "
           "trailing (not:%s)", off.empty() ? " none" : off.c_str());
     CHECK(seen == "Country data: Installed (green), Update; LoTW users: Not installed (plain), Download; IOTA groups: Not installed (plain), "
-                  "Download; POTA parks: Not installed (plain), Download; Park outlines: Not installed (plain), no action; Offline map regions: "
-                  "Not installed (plain), no action",
+                  "Download; POTA parks: Not installed (plain), Download; Park outlines: Not installed (plain), Manage...; Offline map regions: "
+                  "Not installed (plain), Manage...",
           "Reference Data's rows before their downloads: %s", seen.c_str());
     DataRow outlines = dataRow(w, @"settings.outlines");
     CHECK([outlines.status.stringValue isEqualToString:@"Download POTA's park list first."] && !outlines.statusRed(),
           "Park outlines, before POTA's park list: its status says to download the list first (%s)", outlines.status.stringValue.UTF8String);
+    {  // Manage...: a dataset's parts (the outlines' location and cards, the regions' choices and cards) hidden under its row until it is
+       // pressed, then shown, the button pressed and said expanded; pressed again, hidden. A search result and a deep link to a control
+       // among them show them too.
+        std::string said;
+        bool all = true;
+        for (NSArray<NSString *> *d in @[ @[ @"settings.outlines", @"settings.outlines.manage", @"settings.outlines.parts", @"settings.outlines.location" ],
+                                          @[ @"settings.mapregions", @"settings.mapregions.manage", @"settings.mapdetail.parts", @"settings.mapdetail.region" ] ]) {
+            NSButton *manage = (NSButton *)viewWithIdentifier(w.contentView, d[1]);
+            NSView *parts = viewWithIdentifier(w.contentView, d[2]), *control = viewWithIdentifier(w.contentView, d[3]);
+            bool closed = parts.hidden && manage.state == NSControlStateValueOff && !manage.accessibilityExpanded;
+            [manage performClick:nil];
+            [w.contentView layoutSubtreeIfNeeded];
+            bool open = !parts.hidden && !control.hiddenOrHasHiddenAncestor && manage.state == NSControlStateValueOn && manage.accessibilityExpanded &&
+                        [dataRow(w, d[0]).action isEqual:manage];
+            [manage performClick:nil];
+            bool closedAgain = parts.hidden && manage.state == NSControlStateValueOff;
+            all &= closed && open && closedAgain;
+            said += std::string(" ") + [d[0] substringFromIndex:9].UTF8String + (closed ? " hidden" : " shown") + (open ? ", Manage... shows them" : ", not shown") +
+                    (closedAgain ? ", and hides them" : ", not hidden again") + ";";
+        }
+        NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
+        search.stringValue = @"Check Size";
+        [search sendAction:search.action to:search.target];
+        [w.contentView layoutSubtreeIfNeeded];
+        bool searched = !viewWithIdentifier(w.contentView, @"settings.mapdetail.parts").hidden &&
+                        w.firstResponder == viewWithIdentifier(w.contentView, @"settings.mapdetail.check");
+        search.stringValue = @"";
+        [search sendAction:search.action to:search.target];
+        [(NSButton *)viewWithIdentifier(w.contentView, @"settings.mapregions.manage") performClick:nil];
+        openLink(@"setting:settings.outlines.location");
+        [w.contentView layoutSubtreeIfNeeded];
+        // (the location's field is off until POTA's park list is in, as here: so in view, the keyboard not in it)
+        NSView *where = viewWithIdentifier(w.contentView, @"settings.outlines.location");
+        NSClipView *clip = where.enclosingScrollView.contentView;
+        bool linked = !viewWithIdentifier(w.contentView, @"settings.outlines.parts").hidden && clip &&
+                      NSContainsRect([clip convertRect:clip.bounds toView:nil], [where convertRect:where.bounds toView:nil]);
+        [(NSButton *)viewWithIdentifier(w.contentView, @"settings.outlines.manage") performClick:nil];
+        CHECK(all && searched && linked, "Manage...:%s search's Check Size shows the regions' parts, the keyboard on it (%d); the link to the "
+              "outlines' location shows theirs, the field in view (%d)", said.c_str(), searched, linked);
+    }
     closeSettings();
 }
 
@@ -1979,8 +2019,8 @@ void downloads() {
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ADIFMapDetailChanged" object:nil];  // as Map Detail posts it
         run("Settings...");
         std::string regionGone = dataRow(w, @"settings.mapregions").said();
-        CHECK(reopened == "Installed (green), Update" && regionDuring == "Downloading (busy), Stop" && regionAfter == "1 region (green), no action" &&
-                  regionGone == "Not installed (plain), no action",
+        CHECK(reopened == "Installed (green), Update" && regionDuring == "Downloading (busy), Stop" && regionAfter == "1 region (green), Manage..." &&
+                  regionGone == "Not installed (plain), Manage...",
               "A download under way as the window closes: LoTW users %s while closed, %s when it opens again; Map Detail's region %s when "
               "opened mid-download, %s once it is in; removed while closed: %s", closedDuring.c_str(), reopened.c_str(), regionDuring.c_str(),
               regionAfter.c_str(), regionGone.c_str());

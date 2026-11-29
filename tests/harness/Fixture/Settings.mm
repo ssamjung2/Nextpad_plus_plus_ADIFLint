@@ -93,7 +93,8 @@ std::string iniValue(const std::string &key, NSString *dir) {
 }
 // The ini's mapStyleGroupsOpen: the cards Map Appearance remembered open, reserved since Map Display's groups are always open.
 std::string mapDisplayGroupsOpen(NSString *dir) { return iniValue("mapStyleGroupsOpen", dir); }
-// Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...).
+// Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...); a dataset's in parts on
+// Reference Data (park outlines, Map Detail's regions) with its parts shown, as its Manage... shows them.
 void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
                          : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"station"
@@ -110,6 +111,12 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
                          : [ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."] ? @"applications"
                                                                   : @"general";
     if (w) showSettingsPage(category);
+    NSString *manage = [ident hasPrefix:@"settings.outlines"] ? @"settings.outlines.manage"
+                       : [ident hasPrefix:@"settings.mapdetail"] || [ident hasPrefix:@"settings.mapregions"] ? @"settings.mapregions.manage"
+                                                                                                             : nil;
+    NSButton *button = manage && w ? (NSButton *)viewWithIdentifier(w.contentView, manage) : nil;
+    if (button.state == NSControlStateValueOff && !button.hidden) [button performClick:nil];
+    [w.contentView layoutSubtreeIfNeeded];
 }
 // An account's card, by its identifier ("settings.account.qrz-xml", or "settings.account.qrz-logbook.W1AW" for a log's): in
 // Settings' lists, or in Add Account's sheet (".new" for the one being set up).

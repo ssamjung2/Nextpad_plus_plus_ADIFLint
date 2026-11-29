@@ -867,6 +867,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [_view layoutSubtreeIfNeeded];
     NSView *group = [self groupNamed:ident];
     if (group) {
+        [[self pageWithGroup:ident] revealMatch:group];  // its page shows what it holds (a dataset's parts, Reference Data)
         [_settingsScroll layoutSubtreeIfNeeded];
         [group scrollRectToVisible:group.bounds];
     }

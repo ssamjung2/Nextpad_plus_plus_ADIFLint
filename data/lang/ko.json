@@ -990,6 +990,7 @@
   "Log: {name} (open)": "로그: {name}(열림)",
   "Logged {call} as record {n}.": "{call}을(를) 레코드 {n}(으)로 기록했습니다.",
   "Lookups": "조회",
+  "Manage...": "관리...",
   "Map detail": "지도 세부 정보",
   "Minimal": "미니멀",
   "Modes:": "모드:",

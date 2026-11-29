@@ -35,6 +35,7 @@ void mapDetail() {
         [findButton(mapw.contentView, @"World") performClick:nil];
         run("Settings...");
         NSWindow *setw = settingsWindow();
+        openSettingsGroup(setw, @"settings.mapdetail");  // its regions' parts shown, as Manage... shows them
         NSPopUpButton *region = (NSPopUpButton *)viewWithIdentifier(setw.contentView, @"settings.mapdetail.region");
         NSSegmentedControl *level = (NSSegmentedControl *)viewWithIdentifier(setw.contentView, @"settings.mapdetail.level");
         NSView *regionCards = viewWithIdentifier(setw.contentView, @"settings.mapdetail.regions");

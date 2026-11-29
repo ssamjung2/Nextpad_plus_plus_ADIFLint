@@ -996,6 +996,7 @@
   "Log: {name} (open)": "Journal : {name} (ouvert)",
   "Logged {call} as record {n}.": "{call} enregistré comme enregistrement {n}.",
   "Lookups": "Recherches",
+  "Manage...": "Gérer...",
   "Map detail": "Détails de la carte",
   "Minimal": "Minimaliste",
   "Modes:": "Modes :",

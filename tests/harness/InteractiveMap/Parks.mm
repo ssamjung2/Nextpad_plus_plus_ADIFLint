@@ -388,6 +388,7 @@ void pota() {
         std::string fixtures = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", outDir.UTF8String, 1);
         run("Settings...");
+        openSettingsGroup(psw, @"settings.outlines");  // its parts shown, as Manage... shows them
         NSComboBox *where = (NSComboBox *)viewWithIdentifier(psw.contentView, @"settings.outlines.location");
         NSTextField *outlinesStatus = (NSTextField *)viewWithIdentifier(psw.contentView, @"settings.outlines.status");
         NSTextField *outlinesSummary = (NSTextField *)viewWithIdentifier(psw.contentView, @"settings.outlines.summary");

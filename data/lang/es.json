@@ -996,6 +996,7 @@
   "Log: {name} (open)": "Log: {name} (abierto)",
   "Logged {call} as record {n}.": "Se registró {call} como registro {n}.",
   "Lookups": "Consultas",
+  "Manage...": "Gestionar...",
   "Map detail": "Detalle del mapa",
   "Minimal": "Minimalista",
   "Modes:": "Modos:",
