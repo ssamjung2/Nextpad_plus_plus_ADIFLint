@@ -22,6 +22,41 @@ static void welcomeMade() { waitUntil([] { return windowIdentified(@"settings.wi
 
 #pragma mark - Search, switches and pages
 
+// Each setting's control on a page in Settings' row (the Settings plan's section 5, settingRow): a 13-point medium name, a 12-point note
+// in the secondary colour (dimmed with its row), the control at the row's trailing edge, a popup, a field or a segmented control at 260
+// points, a switch the mini size. What isn't so, by its identifier (a closed card's rows by their fonts alone).
+static std::string rowsUnlike(NSView *page) {
+    std::string off;
+    NSMutableArray *views = [NSMutableArray array];
+    collect(page, NSControl.class, views);
+    for (NSControl *c in views) {
+        bool setting = [c isKindOfClass:NSSwitch.class] || ([c isKindOfClass:NSPopUpButton.class] && !((NSPopUpButton *)c).pullsDown) ||
+                       [c isKindOfClass:NSSegmentedControl.class] || ([c isKindOfClass:NSTextField.class] && ((NSTextField *)c).editable);
+        if (!setting || [c.superview isKindOfClass:NSTableCellView.class]) continue;
+        NSStackView *row = settingRowOf(c);
+        NSTextField *name = settingRowName(row), *note = settingRowNote(row);
+        std::string what = std::string(" ") + (c.identifier.UTF8String ?: NSStringFromClass(c.class).UTF8String);
+        if (!row) {
+            off += what + " (no row)";
+            continue;
+        }
+        NSDictionary *traits = [name.font.fontDescriptor objectForKey:NSFontTraitsAttribute];
+        bool available = [[row valueForKey:@"available"] boolValue];
+        if (!name.stringValue.length || std::fabs(name.font.pointSize - 13) > 0.1 || std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) > 0.05)
+            off += what + " (its name)";
+        if (std::fabs(note.font.pointSize - 12) > 0.1 ||
+            (!note.hidden && ![note.textColor isEqual:available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor]))
+            off += what + " (its note)";
+        NSView *held = c;  // the row's own view that holds it (a segmented control in a stack of its own: the stack)
+        while (held.superview && held.superview != row) held = held.superview;
+        bool sized = [c isKindOfClass:NSSwitch.class] ? c.controlSize == NSControlSizeMini : held != c || std::fabs(NSWidth(c.frame) - 260) < 0.5;
+        if (!sized) off += what + " (its size)";
+        if (!c.hiddenOrHasHiddenAncestor && NSWidth(row.bounds) > 0 && std::fabs(NSMaxX(held.frame) - NSWidth(row.bounds)) > 1.5)
+            off += what + " (not trailing)";
+    }
+    return off;
+}
+
 void search() {
     welcomeMade();
     NSWindow *setW = windowIdentified(@"settings.window");
@@ -120,6 +155,22 @@ void search() {
         CHECK(colons.empty(), "No label on Settings' %zu pages ends in a colon (not:%s)", (size_t)categories.count,
               colons.empty() ? " none" : colons.c_str());
     }
+    {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
+        NSArray<NSString *> *reworked = @[ @"editor" ];
+        std::string off;
+        NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
+        for (NSString *key in reworked) {
+            NSView *page = madeSettingsPage(key);
+            showSettingsPage(key);
+            [setW.contentView layoutSubtreeIfNeeded];
+            std::string unlike = rowsUnlike(page);
+            if (!unlike.empty()) off += std::string(" ") + key.UTF8String + ":" + unlike + ";";
+        }
+        showSettingsPage(shownWas);
+        CHECK(off.empty(), "Settings' rows alike on %s: a 13-point medium name, a 12-point secondary note, the control at the trailing edge "
+              "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
+              off.empty() ? " none" : off.c_str());
+    }
     {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them,
        // its checkboxes before Settings' own look).
         NSMutableArray *switches = [NSMutableArray array], *display = [NSMutableArray array];
@@ -154,7 +205,7 @@ void search() {
             collect(viewWithIdentifier(setW.contentView, page), NSSwitch.class, found);
             for (NSSwitch *t in found) {
                 NSStackView *row = [t.superview isKindOfClass:NSStackView.class] ? (NSStackView *)t.superview : nil;
-                NSTextField *name = (NSTextField *)row.arrangedSubviews.firstObject;
+                NSTextField *name = settingRowName(row) ?: (NSTextField *)row.arrangedSubviews.firstObject;  // settingRow's, or toggleRow's
                 if (row && [name isKindOfClass:NSTextField.class] && !name.editable) out.push_back({row, name, t});
             }
             return out;

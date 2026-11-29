@@ -61,6 +61,15 @@ NSTableCellView *settingsNavRow(NSString *key) {
         if ([[sidebar itemAtRow:r] isEqual:key]) return [sidebar viewAtColumn:0 row:r makeIfNecessary:YES];
     return nil;
 }
+// A setting's row, as Settings makes it (ADIFSettingRow, the plugin's): the row round a view, its name and its note.
+NSStackView *settingRowOf(NSView *view) {
+    Class row = NSClassFromString(@"ADIFSettingRow");
+    for (NSView *v = view; v; v = v.superview)
+        if (row && [v isKindOfClass:row]) return (NSStackView *)v;
+    return nil;
+}
+NSTextField *settingRowName(NSStackView *row) { return settingRowOf(row) == row && row ? [row valueForKey:@"name"] : nil; }
+NSTextField *settingRowNote(NSStackView *row) { return settingRowOf(row) == row && row ? [row valueForKey:@"note"] : nil; }
 // Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map Display
 // alone, chosen in the sidebar and named in the heading, the keyboard on its first control, the palette popup (its group is always
 // open). What it shows, in `said`.

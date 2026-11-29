@@ -90,16 +90,6 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
                                   @"Check Size reads the build's index for the region and says what it would take: a city is about 10 MB with "
                                   @"streets and buildings, a state hundreds.";
 
-// A group's rows, with a hairline between them (the Settings plan's section 5: an inset card of rows).
-NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
-    NSMutableArray<NSView *> *out = [NSMutableArray array];
-    for (NSView *row in rows) {
-        if (out.count) [out addObject:settingsRule()];
-        [out addObject:row];
-    }
-    return out;
-}
-
 }  // namespace
 
 // A region's outline, drawn to fit its box with its proportions kept.

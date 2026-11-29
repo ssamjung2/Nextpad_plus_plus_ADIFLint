@@ -332,6 +332,11 @@ NSString *settingsPageChosen();
 NSArray<NSString *> *settingsSidebarPages();
 /// A page's row in the sidebar (settings.nav.<key>, the row's cell), made if it isn't; nil when the sidebar has none.
 NSTableCellView *settingsNavRow(NSString *key);
+/// A setting's row (settingRow's ADIFSettingRow): the row a control is in (itself, or the nearest view round it that is one; nil: none),
+/// its name and its note (nil when the view isn't one).
+NSStackView *settingRowOf(NSView *view);
+NSTextField *settingRowName(NSStackView *row);
+NSTextField *settingRowNote(NSStackView *row);
 /// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map
 /// Display alone, chosen in the sidebar and named in the heading, the keyboard on its palette popup. What it shows, in `said`.
 bool settingsAtMapDisplay(std::string *said);

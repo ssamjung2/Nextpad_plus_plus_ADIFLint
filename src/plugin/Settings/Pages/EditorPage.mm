@@ -52,14 +52,15 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
         s.tag = (NSInteger)i;
         s.identifier = idents[i];
         [switches addObject:s];
-        [rows addObject:toggleRow(label(@"settings.editor", idents[i]), s)];
+        [rows addObject:settingRow(label(@"settings.editor", idents[i]), nil, nil, @[ s ])];
     }
     _editorBoxes = switches;
     _recordPanel = [self toggleWithAction:@selector(editorOption:)];
     _recordPanel.tag = 6;
     _recordPanel.identifier = @"settings.recordpanel.switch";
-    [rows addObject:toggleRow(label(@"settings.editor", @"settings.recordpanel.switch"), _recordPanel)];
-    return sectionGroup(groupTitle(@"settings.editor"), @"pencil", rows, @"settings.editor", YES, nil);
+    [rows addObject:settingRow(label(@"settings.editor", @"settings.recordpanel.switch"), nil, nil, @[ _recordPanel ])];
+    // Each a row of the Settings plan's section 5, a hairline between them; each name says what its switch does, so none has a note.
+    return sectionGroup(groupTitle(@"settings.editor"), @"pencil", withRules(rows), @"settings.editor", YES, nil);
 }
 
 - (void)editorOption:(NSSwitch *)sender {

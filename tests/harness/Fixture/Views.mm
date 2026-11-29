@@ -66,7 +66,7 @@ NSPopUpButton *findPopup(NSView *v) {
 // The switch in the row of the setting named `title` (a toggle row: its name, then its switch).
 NSSwitch *toggleBeside(NSView *v, NSString *title) {
     if ([v isKindOfClass:NSTextField.class] && [((NSTextField *)v).stringValue isEqualToString:title])
-        for (NSView *sibling in v.superview.subviews)
+        for (NSView *sibling in (settingRowName(settingRowOf(v)) == v ? settingRowOf(v) : v.superview).subviews)  // a settingRow's name: its row's
             if ([sibling isKindOfClass:NSSwitch.class]) return (NSSwitch *)sibling;
     for (NSView *child in v.subviews)
         if (NSSwitch *found = toggleBeside(child, title)) return found;

@@ -14,6 +14,10 @@
 
 using namespace settingsinternal;
 
+@interface ADIFSettingRow ()
+- (instancetype)initWithName:(NSString *)label note:(NSString *)note details:(NSString *)details controls:(NSArray<NSView *> *)controls;
+@end
+
 namespace settingsinternal {
 
 // A settings group has a persistent heading and a flat body; a push button goes in a row of its own size.
@@ -125,46 +129,20 @@ NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
     return row;
 }
 
-// A setting's row (SettingsInternal.h): the name on one line with its i right after it, the note under it wrapping at the width left,
-// leading; the controls trailing, at their own size.
-NSStackView *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls) {
-    NSTextField *name = [NSTextField labelWithString:label ?: @""];
-    name.font = theme::body(NSFontWeightMedium);
-    name.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSView *title = name;
-    if (details.length) {
-        NSStackView *named = [NSStackView stackViewWithViews:@[ name, [ADIFInfoButton infoWithDetails:details] ]];
-        named.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-        named.alignment = NSLayoutAttributeCenterY;
-        named.spacing = 6;
-        title = named;
-    }
-    NSStackView *column = [NSStackView stackViewWithViews:@[ title ]];
-    column.orientation = NSUserInterfaceLayoutOrientationVertical;
-    column.alignment = NSLayoutAttributeLeading;
-    column.spacing = 2;
-    if (note.length) {
-        NSTextField *line = ADIFWrappingLabel();
-        line.stringValue = note;
-        line.font = [NSFont systemFontOfSize:12];
-        line.textColor = NSColor.secondaryLabelColor;
-        [column addArrangedSubview:line];
-        [line.widthAnchor constraintEqualToAnchor:column.widthAnchor].active = YES;
-    }
-    [title.widthAnchor constraintLessThanOrEqualToAnchor:column.widthAnchor].active = YES;  // the name its own width, the i beside it
-    [column setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];  // it takes the row's room
-    [column setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *row = [NSStackView stackViewWithViews:@[ column ]];
-    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    row.distribution = NSStackViewDistributionFill;
-    row.alignment = NSLayoutAttributeCenterY;
-    row.spacing = 12;
-    row.detachesHiddenViews = YES;  // an action not offered now takes no room
-    for (NSView *control in controls) {
-        [control setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [control setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [row addArrangedSubview:control];
-    }
+// A setting's row (SettingsInternal.h): the name over its note, leading, wrapping at the width left (a name with an i: one line, the
+// i right after it); the controls trailing, at their own size.
+ADIFSettingRow *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls) {
+    return [[ADIFSettingRow alloc] initWithName:label note:note details:details controls:controls];
+}
+
+NSView *steady(NSView *control) {
+    [control.widthAnchor constraintEqualToConstant:260].active = YES;
+    return control;
+}
+
+ADIFWrapRow *trailingButtons(NSArray<NSView *> *buttons) {
+    ADIFWrapRow *row = [ADIFWrapRow buttonRow];
+    for (NSView *b in buttons) [row addTrailing:b];
     return row;
 }
 
@@ -203,6 +181,15 @@ NSBox *settingsRule() {
     rule.boxType = NSBoxSeparator;
     rule.translatesAutoresizingMaskIntoConstraints = NO;
     return rule;
+}
+
+NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
+    NSMutableArray<NSView *> *out = [NSMutableArray array];
+    for (NSView *row in rows) {
+        if (out.count) [out addObject:settingsRule()];
+        [out addObject:row];
+    }
+    return out;
 }
 
 // A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).
@@ -304,6 +291,91 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 @end
 
 @implementation ADIFAreaButton
+@end
+
+@implementation ADIFSettingRow {
+    NSString *_ownNote;  // what the note says while the row is available
+}
+
+- (instancetype)initWithName:(NSString *)label note:(NSString *)note details:(NSString *)details controls:(NSArray<NSView *> *)controls {
+    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
+    _controls = [controls copy] ?: @[];
+    _available = YES;
+    _ownNote = [note copy] ?: @"";
+    NSView *title;
+    NSLayoutConstraint *titleWidth;
+    if (details.length) {  // one line, the i right after it
+        _name = [NSTextField labelWithString:label ?: @""];
+        _name.lineBreakMode = NSLineBreakByTruncatingTail;
+        NSStackView *named = [NSStackView stackViewWithViews:@[ _name, [ADIFInfoButton infoWithDetails:details] ]];
+        named.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        named.alignment = NSLayoutAttributeCenterY;
+        named.spacing = 6;
+        title = named;
+    } else {  // as long as it needs, on as many lines as the room left asks
+        _name = ADIFWrappingLabel();
+        _name.stringValue = label ?: @"";
+        title = _name;
+    }
+    _name.font = theme::body(NSFontWeightMedium);
+    _note = ADIFWrappingLabel();
+    _note.font = [NSFont systemFontOfSize:12];
+    _note.textColor = NSColor.secondaryLabelColor;
+    _note.stringValue = _ownNote;
+    _note.hidden = _ownNote.length == 0;
+    NSStackView *column = [NSStackView stackViewWithViews:@[ title, _note ]];
+    column.orientation = NSUserInterfaceLayoutOrientationVertical;
+    column.alignment = NSLayoutAttributeLeading;
+    column.spacing = 2;
+    column.detachesHiddenViews = YES;
+    [_note.widthAnchor constraintEqualToAnchor:column.widthAnchor].active = YES;
+    titleWidth = details.length ? [title.widthAnchor constraintLessThanOrEqualToAnchor:column.widthAnchor]  // the name its own width
+                                : [title.widthAnchor constraintEqualToAnchor:column.widthAnchor];
+    titleWidth.active = YES;
+    [column setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];  // it takes the row's room
+    [column setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [self addArrangedSubview:column];
+    self.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    self.distribution = NSStackViewDistributionFill;
+    self.alignment = NSLayoutAttributeCenterY;
+    self.spacing = 12;
+    self.detachesHiddenViews = YES;  // an action not offered now takes no room
+    for (NSView *control in _controls) {
+        [control setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [control setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+        if ([control isKindOfClass:NSSwitch.class]) control.accessibilityLabel = label;  // VoiceOver's name for it
+        [self addArrangedSubview:control];
+    }
+    return self;
+}
+
+- (void)setNoteText:(NSString *)text {
+    _ownNote = [text copy] ?: @"";
+    if (_available) {
+        _note.stringValue = _ownNote;
+        _note.hidden = _ownNote.length == 0;
+    }
+}
+
+// Every control of the row, those inside a control's own stack too (a folder's path and its Choose...).
+static void enable(NSView *v, BOOL on) {
+    if ([v isKindOfClass:NSControl.class] && ![v isKindOfClass:NSTextField.class]) ((NSControl *)v).enabled = on;
+    else if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).editable) ((NSTextField *)v).enabled = on;
+    else
+        for (NSView *sub in v.subviews) enable(sub, on);
+}
+
+- (void)setAvailable:(BOOL)available reason:(NSString *)reason {
+    _available = available;
+    _reason = available ? nil : [reason copy];
+    for (NSView *control in _controls) enable(control, available);
+    _name.textColor = available ? NSColor.labelColor : NSColor.disabledControlTextColor;
+    _note.textColor = available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor;
+    _note.stringValue = available || !reason.length ? _ownNote : reason;
+    _note.hidden = _note.stringValue.length == 0;
+    self.toolTip = available ? nil : reason;
+}
+
 @end
 
 @implementation ADIFSettingsPage {
