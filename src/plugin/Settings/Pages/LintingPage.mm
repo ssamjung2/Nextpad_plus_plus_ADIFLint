@@ -85,8 +85,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     // What the version does, under its name: the row's note (the Settings plan's section 5).
     NSString *help = T(@"The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint "
                        @"writes declare. Choose an older one when your logs must suit a program that reads it: fields and "
-                       @"values that came later are marked, with the version that brought them. The version each log "
-                       @"declares checks every log against its own ADIF_VER. Check Log offers the same choice.");
+                       @"values that came later are marked, with the version that brought them. Each log's ADIF_VER checks "
+                       @"every log against the version it declares. Check Log offers the same choice.");
     // Newer versions: adif.org.uk looked at each week (or now); one published is read into the checks (SpecUpdate.h). One switch
     // turns the weekly look on and off (HIG, Toggles).
     _adifUpdate = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());

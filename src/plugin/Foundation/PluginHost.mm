@@ -197,7 +197,7 @@ std::vector<std::pair<std::string, std::string>> adifVersionChoices() {
     const adif::SpecVersion *versions = adif::specVersions(&n);
     std::vector<std::pair<std::string, std::string>> out;
     out.push_back({"", trf("ADIF {version} (the newest)", {{"version", versions[n - 1].name}})});
-    out.push_back({"file", tr("The version each log declares (ADIF_VER)")});
+    out.push_back({"file", tr("Each log's ADIF_VER")});  // short, so that every choice shows whole in Settings' 260 points in every language
     for (size_t i = n - 1; i-- > 0;)
         out.push_back({versions[i].name, versions[i].date ? trf("ADIF {version} ({date})", {{"version", versions[i].name}, {"date", versions[i].date}})
                                                          : trf("ADIF {version}", {{"version", versions[i].name}})});

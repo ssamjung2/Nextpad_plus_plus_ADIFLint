@@ -312,6 +312,50 @@ void search() {
               "Linting: the ADIF version, the weekly look, Check Now, ADX, Check Log when a log opens and the rules' link on it, Editor's five "
               "switches on Editor (not:%s); the weekly look a switch (%d); the rules' link %s",
               off.empty() ? " none" : off.c_str(), weeklySwitch, opened.UTF8String);
+        {  // The ADIF version popup's choices each whole at its 260 points in every language: each choice as that language's table
+           // words it (the plugin's tables, beside it), one choice to a popup, measured as AppKit sizes one.
+            NSPopUpButton *ver = (NSPopUpButton *)viewWithIdentifier(linting, @"settings.adifversion.popup");
+            NSString *shownWas = settingsPageShown();  // the page laid out, to measure against the popup's width as shown
+            showSettingsPage(@"linting");
+            [setW.contentView layoutSubtreeIfNeeded];
+            NSString *dir = getenv("ADIFLINT_LANG_DIR") ? @(getenv("ADIFLINT_LANG_DIR"))
+                                                        : [@(argv[1]).stringByDeletingLastPathComponent stringByAppendingPathComponent:@"lang"];
+            std::string cut;
+            CGFloat widest = 0;
+            NSString *widestSaid = @"";
+            for (NSString *code in @[ @"en", @"de", @"es", @"fr", @"ja", @"ko" ]) {
+                NSData *json = [NSData dataWithContentsOfFile:[dir stringByAppendingFormat:@"/%@.json", code]];
+                NSDictionary *table = json ? [NSJSONSerialization JSONObjectWithData:json options:0 error:nil][@"strings"] : @{};
+                if (![code isEqualToString:@"en"] && !table.count) cut += std::string(" ") + code.UTF8String + " (no table)";
+                auto tr = [&](NSString *key, NSDictionary *fill) {
+                    NSString *t = table[key] ?: key;
+                    for (NSString *k in fill) t = [t stringByReplacingOccurrencesOfString:[NSString stringWithFormat:@"{%@}", k] withString:fill[k]];
+                    return t;
+                };
+                for (NSInteger i = 0; i < ver.numberOfItems; ++i) {
+                    NSString *value = [ver itemAtIndex:i].representedObject ?: @"", *title = [ver itemAtIndex:i].title;
+                    NSRange open = [title rangeOfString:@"("], close = [title rangeOfString:@")" options:NSBackwardsSearch];
+                    NSString *inside = open.location != NSNotFound && close.location != NSNotFound
+                                           ? [title substringWithRange:NSMakeRange(NSMaxRange(open), close.location - NSMaxRange(open))] : nil;
+                    NSString *version = [[title componentsSeparatedByString:@" "] count] > 1 ? [title componentsSeparatedByString:@" "][1] : @"";
+                    NSString *shown = [value isEqualToString:@"file"] ? tr(@"Each log's ADIF_VER", @{})
+                                      : !value.length ? tr(@"ADIF {version} (the newest)", @{@"version" : version})
+                                      : inside ? tr(@"ADIF {version} ({date})", @{@"version" : version, @"date" : inside})
+                                               : tr(@"ADIF {version}", @{@"version" : version});
+                    if ([code isEqualToString:@"en"]) shown = title;
+                    NSPopUpButton *one = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+                    [one addItemWithTitle:shown];
+                    one.font = ver.font;
+                    CGFloat need = one.intrinsicContentSize.width;
+                    if (need > widest) widest = need, widestSaid = [NSString stringWithFormat:@"%@ '%@'", code, shown];
+                    if (need > NSWidth(ver.frame) + 0.5) cut += std::string(" ") + code.UTF8String + " '" + shown.UTF8String + "' (" + std::to_string((int)need) + ")";
+                }
+            }
+            showSettingsPage(shownWas);
+            CHECK(ver.numberOfItems > 2 && std::fabs(NSWidth(ver.frame) - 260) < 0.5 && cut.empty(),
+                  "The ADIF version popup's choices whole at its %.0f points in en, de, es, fr, ja and ko: the widest %s, %.0f (not:%s)",
+                  NSWidth(ver.frame), widestSaid.UTF8String, widest, cut.empty() ? " none" : cut.c_str());
+        }
     }
     {  // The sidebar's order, under its headings: Station & Profiles; Editor and Linting; Accounts, Spot Sources, Applications and Sync;
        // Reference Data, Database and Map Display; General. Accounts named Accounts.

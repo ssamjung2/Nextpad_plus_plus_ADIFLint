@@ -1249,6 +1249,38 @@
     "ko": "Thanks, and your call"
    }
   },
+  "The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint writes declare. Choose an older one when your logs must suit a program that reads it: fields and values that came later are marked, with the version that brought them. The version each log declares checks every log against its own ADIF_VER. Check Log offers the same choice.": {
+   "translations": {
+    "de": "Die ADIF-Version, nach der Problemmarkierungen, Log prüfen und die Autovervollständigung gehen und die die von ADIF Lint geschriebenen Logs angeben. Wählen Sie eine ältere, wenn Ihre Logs zu einem Programm passen müssen, das sie liest: Später hinzugekommene Felder und Werte werden markiert, mit der Version, die sie brachte. „Die Version, die jedes Log angibt“ prüft jedes Log nach seinem eigenen ADIF_VER. Log prüfen bietet dieselbe Wahl.",
+    "es": "La versión de ADIF que siguen las marcas de problemas, Comprobar el log y el autocompletado, y la que declaran los logs que escribe ADIF Lint. Elige una más antigua si tus logs deben servir a un programa que la lee: los campos y valores que llegaron después se marcan, con la versión que los trajo. La versión que declara cada log comprueba cada log según su propio ADIF_VER. Comprobar el log ofrece la misma elección.",
+    "fr": "La version d'ADIF que suivent les marques de problèmes, Vérifier le journal et l'autocomplétion, et celle que déclarent les journaux écrits par ADIF Lint. Choisissez-en une plus ancienne quand vos journaux doivent convenir à un programme qui la lit : les champs et valeurs venus plus tard sont marqués, avec la version qui les a apportés. La version que déclare chaque journal vérifie chaque journal selon son propre ADIF_VER. Vérifier le journal propose le même choix.",
+    "ja": "問題の印、ログのチェック、自動補完が従う ADIF のバージョンで、ADIF Lint が書くログもこのバージョンを宣言します。ログを読むプログラムが古いバージョンを使う場合は古いものを選んでください: その後に加わったフィールドと値は、加わったバージョンとともに印が付きます。 「各ログが宣言するバージョン」を選ぶと、各ログをそのログ自身の ADIF_VER でチェックします。「ログをチェック」でも同じ選択ができます。",
+    "ko": "문제 표시, 로그 검사, 자동 완성이 따르는 ADIF 버전이며, ADIF Lint가 쓰는 로그도 이 버전을 표시합니다. 로그를 읽을 프로그램이 이전 버전을 쓴다면 이전 버전을 고르세요: 그 뒤에 나온 필드와 값은 추가된 버전과 함께 표시됩니다. 각 로그가 선언한 버전을 고르면 모든 로그를 그 로그의 ADIF_VER에 맞춰 검사합니다. 로그 검사에서도 같은 선택을 할 수 있습니다."
+   },
+   "after": {
+    "de": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
+    "es": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
+    "fr": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
+    "ja": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
+    "ko": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)"
+   }
+  },
+  "The version each log declares (ADIF_VER)": {
+   "translations": {
+    "de": "Die Version, die jedes Log angibt (ADIF_VER)",
+    "es": "La versión que declara cada log (ADIF_VER)",
+    "fr": "La version que déclare chaque journal (ADIF_VER)",
+    "ja": "各ログが宣言するバージョン (ADIF_VER)",
+    "ko": "각 로그가 선언한 버전 (ADIF_VER)"
+   },
+   "after": {
+    "de": "The schema {schema} could not be applied (libxml2 error {code}).",
+    "es": "The schema {schema} could not be applied (libxml2 error {code}).",
+    "fr": "The schema {schema} could not be applied (libxml2 error {code}).",
+    "ja": "The schema {schema} could not be applied (libxml2 error {code}).",
+    "ko": "The schema {schema} could not be applied (libxml2 error {code})."
+   }
+  },
   "WSJT-X (FT8, FT4...)": {
    "translations": {
     "de": "WSJT-X (FT8, FT4...)",

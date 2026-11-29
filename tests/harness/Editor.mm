@@ -373,7 +373,7 @@ void adifVersion() {
     CHECK(overlaps(sw2.contentView) == 0, "Settings with the Linting page open does not overlap (%d)", overlaps(sw2.contentView));
     snapshot(sw2, "settings-linting");
     CHECK(ver && ver.numberOfItems == 18 && [ver.titleOfSelectedItem hasPrefix:@"ADIF 3.1.8 (the newest"] &&
-              [[ver itemAtIndex:1].title isEqualToString:@"The version each log declares (ADIF_VER)"] &&
+              [[ver itemAtIndex:1].title isEqualToString:@"Each log's ADIF_VER"] &&
               [[ver itemAtIndex:17].title isEqualToString:@"ADIF 3.0.2 (2012-06-09)"],
           "the ADIF versions offered: %s", ver.titleOfSelectedItem.UTF8String);
     // Open Log... and Save Log As...: ADIF Lint's own, with the log formats (Nextpad++'s dialogs can't be told).
