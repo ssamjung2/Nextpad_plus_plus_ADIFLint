@@ -36,6 +36,17 @@
 //           the globe's turn's pictures at once at each of ADIFLINT_BENCH_TEXTURE_ZOOMS ("0.25,1,2,4"): their time and their tiles'
 //           (in the notes). Before a scenario's steps the benchmark waits for what the Map makes ahead for a gesture (the globe's
 //           turn's pictures), as a person looks at the map before dragging it; how long it took and its longest tile are in the notes.
+//           Each scenario counts its steps drawn and those the globe's turn showed (turned), how far the globe's middle turned before
+//           the first step drawn (turnedUntil, degrees), and the main thread's longest hold in the run loop between its steps
+//           (holdLongest: the slices of what the Map makes meanwhile, its timers, the run loop's commits). The set "reach" turns the
+//           globe at 0.25, 0.5 and 1x by held arrow keys (30 repeats at the key repeat's interval, NSEvent's keyRepeatInterval, or
+//           ADIFLINT_BENCH_KEY_GAP seconds) and by a drag half way round (8 points a step from the map's middle); the set "making"
+//           chooses the globe from a flat map with its layers on and runs the run loop until the turn's pictures are made: how long,
+//           and the longest hold meanwhile (the globe's first frame, timed as its one step, apart). ADIFLINT_BENCH_FOOTPRINT=1 adds the
+//           memory after each scenario by store: the footprint tool's categories (fp:IOSurface, the layers' backing stores; fp:IOKit and
+//           the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture layer's backing store
+//           and the turn's textures), MB. ADIFLINT_BENCH_SHOWN=1 with ADIFLINT_BENCH_PICTURES keeps each settled picture as the window
+//           server shows it too (NAME.shown.rgba).
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -396,6 +407,7 @@ double quantile(std::vector<double> v, double q) {
 struct Step {
     double handler = 0, display = 0, commit = 0;
     bool drew = false;
+    bool turned = false;  // the globe turned on the GPU (its turnStep interval), not drawn
     std::map<std::string, double> intervals;
     double total() const { return handler + display + commit; }
 };
@@ -494,8 +506,75 @@ Step timed(const std::function<void()> &handle) {
         bool shown = i.start >= t1 && i.end <= t2;
         s.intervals[(shown ? "" : "handler:") + std::string(i.name)] += ms(i.end - i.start);
         if (shown && !std::strcmp(i.name, "drawRect")) s.drew = true;
+        if (!std::strcmp(i.name, "turnStep")) s.turned = true;
     }
     return s;
+}
+
+// The main thread's holds while the run loop runs between steps (and while the Map makes what a gesture needs): each stretch from the
+// run loop's entry or waking to its going to sleep or leaving, the timers, the sources and Core Animation's commit in it. The steps'
+// own handling, display and commit are timed apart (`timed`), outside the run loop.
+struct Holds {
+    bool on = false;
+    uint64_t since = 0;
+    double longest = 0;
+    size_t count = 0, over50 = 0;
+    void reset() { since = 0, longest = 0, count = 0, over50 = 0; }
+};
+Holds gHolds;
+void holdBegins(CFRunLoopObserverRef, CFRunLoopActivity, void *) {
+    if (gHolds.on) gHolds.since = mach_absolute_time();
+}
+void holdEnds(CFRunLoopObserverRef, CFRunLoopActivity, void *) {
+    if (!gHolds.on || !gHolds.since) return;
+    double d = ms(mach_absolute_time() - gHolds.since);
+    gHolds.since = 0;
+    ++gHolds.count;
+    gHolds.longest = std::max(gHolds.longest, d);
+    if (d > 50) ++gHolds.over50;
+}
+void watchHolds() {
+    static bool made = false;
+    if (made) return;
+    made = true;
+    // The start first of all the run loop's observers, the end last (after Core Animation's commit, which is one of them).
+    CFRunLoopObserverRef begin = CFRunLoopObserverCreate(nullptr, kCFRunLoopEntry | kCFRunLoopAfterWaiting, true, LONG_MIN, holdBegins, nullptr);
+    CFRunLoopObserverRef end = CFRunLoopObserverCreate(nullptr, kCFRunLoopBeforeWaiting | kCFRunLoopExit, true, LONG_MAX, holdEnds, nullptr);
+    CFRunLoopAddObserver(CFRunLoopGetMain(), begin, kCFRunLoopCommonModes);
+    CFRunLoopAddObserver(CFRunLoopGetMain(), end, kCFRunLoopCommonModes);
+}
+
+// The process's memory by the footprint tool's categories (its dirty column, MB; IOSurface holds the layers' backing stores, IOKit and
+// IOAccelerator the GPU's textures), those of 1 MB or more (ADIFLINT_BENCH_FOOTPRINT).
+std::map<std::string, double> footprintByCategory() {
+    std::map<std::string, double> out;
+    std::string cmd = "/usr/bin/footprint -f bytes " + std::to_string(getpid()) + " 2>/dev/null";
+    FILE *p = popen(cmd.c_str(), "r");
+    if (!p) return out;
+    char line[512];
+    while (fgets(line, sizeof line, p)) {
+        unsigned long long dirty = 0, clean = 0, reclaimable = 0, regions = 0;
+        char category[256] = {0};
+        if (std::sscanf(line, " %llu B %llu B %llu B %llu %255[^\n]", &dirty, &clean, &reclaimable, &regions, category) == 5 && dirty >= 1048576 &&
+            std::strcmp(category, "TOTAL") != 0)
+            out[category] = (double)dirty / 1048576.0;
+    }
+    pclose(p);
+    return out;
+}
+
+// The Map's own stores, as its test hooks give them ("name MB, name MB"): its picture layers' backing stores and the turn's textures.
+std::map<std::string, double> storesOf(NSString *hook) {
+    std::map<std::string, double> out;
+    SEL sel = NSSelectorFromString(hook);
+    if (![mapView respondsToSelector:sel]) return out;
+    NSString *said = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, sel);
+    for (NSString *item in [said componentsSeparatedByString:@", "]) {
+        NSRange space = [item rangeOfString:@" " options:NSBackwardsSearch];
+        if (space.location == NSNotFound) continue;
+        out[[item substringToIndex:space.location].UTF8String] = [item substringFromIndex:space.location + 1].doubleValue;
+    }
+    return out;
 }
 
 void showView(double lon, double lat, double zoom) {
@@ -578,8 +657,19 @@ struct Scenario {
 
 // A gesture, with an end of its own (not hover, a key pressed once, the spots' tick or a setting).
 bool gesture(const Scenario &s) {
-    return s.gesture == "drag" || s.gesture == "pan" || s.gesture == "pinch" || s.gesture == "wheel" || s.gesture == "keys" ||
-           s.gesture == "pinchin" || s.gesture == "pinchout";
+    return s.gesture == "drag" || s.gesture == "halfdrag" || s.gesture == "pan" || s.gesture == "pinch" || s.gesture == "wheel" ||
+           s.gesture == "keys" || s.gesture == "pinchin" || s.gesture == "pinchout";
+}
+
+// The place at the middle of the map view (on the globe, where it is turned), and how far apart two places are (degrees of arc).
+void middlePlace(double *lon, double *lat) {
+    NSPoint m = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
+    *lon = *lat = NAN;
+    ((BOOL (*)(id, SEL, NSPoint, double *, double *))objc_msgSend)(mapView, NSSelectorFromString(@"lonLatAt:lon:lat:"), m, lon, lat);
+}
+double arc(double lon1, double lat1, double lon2, double lat2) {
+    double r = M_PI / 180, c = std::sin(lat1 * r) * std::sin(lat2 * r) + std::cos(lat1 * r) * std::cos(lat2 * r) * std::cos((lon2 - lon1) * r);
+    return std::acos(std::clamp(c, -1.0, 1.0)) / r;
 }
 
 // Where each zoom looks: the world; the eastern US and the Atlantic; around home (Map Detail from 12x); the globe out past 1x, home
@@ -607,6 +697,13 @@ struct Result {
     std::string hovered;  // the hover set: what the pointer is on, as the Map's hover line says
     std::string caches;   // ADIFLINT_BENCH_CACHES: what the Map keeps after the scenario
     double footprint = NAN;  // the process's memory after the scenario (phys_footprint, MB: its layers' backing stores among it)
+    size_t turned = 0;         // steps the globe's turn showed (not drawn)
+    double turnedUntil = NAN;  // the globe: degrees its middle turned before the first step drawn (all of them: none drawn)
+    double degrees = NAN;      // and in all
+    double holdLongest = NAN;  // the main thread's longest hold between the steps (or, "making", while the pictures were made), ms
+    size_t holdsOver50 = 0;
+    double made = NAN;  // "making": from the globe chosen until its pictures are made, ms
+    std::map<std::string, double> memory;  // ADIFLINT_BENCH_FOOTPRINT: "fp:" the footprint tool's categories, "store:" the Map's own, MB
 };
 
 // The hover set's place for the pointer: the first point, on a grid over what the controls leave clear, where the Map's hover line
@@ -629,9 +726,45 @@ NSPoint hoverTarget(const std::string &wanted, std::string *said) {
     return NSMakePoint(NAN, NAN);
 }
 
+// The set "making": the globe chosen from a flat map (Mercator, its layers on), its first frame drawn at once (the scenario's one
+// step), then the run loop run until the turn's pictures are made, as a person looks at the globe after choosing it: how long that
+// took, and the main thread's longest hold meanwhile.
+Result making(const Scenario &s, Result r) {
+    SEL behind = NSSelectorFromString(@"gesturePartsBehind");
+    if (![mapView respondsToSelector:behind]) return r;
+    projection("mercator");
+    palette(s.night);
+    layers(s.layers);
+    Scenario flat = s;
+    flat.projection = "mercator", flat.zoom = 1;
+    place(flat);
+    pump(0.6);  // the flat map drawn, and the globe's pictures let go of (a moment after it is drawn)
+    ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));  // its times since, cleared
+    r.steps.push_back(timed([&] {
+        projection("globe");
+        place(s);
+    }));
+    gHolds.reset();
+    gHolds.on = true;
+    uint64_t t0 = mach_absolute_time();
+    pump(0.35);  // the making begins a moment after the frame
+    bool made = waitUntil([&] { return !((BOOL (*)(id, SEL))objc_msgSend)(mapView, behind); }, 90);
+    r.made = ms(mach_absolute_time() - t0);
+    gHolds.on = false;
+    r.holdLongest = gHolds.longest, r.holdsOver50 = gHolds.over50;
+    NSString *tiles = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));
+    char said[160];
+    std::snprintf(said, sizeof said, "%s in %.0f ms; holds %zu, the longest %.1f ms, %zu over 50 ms; ", made ? "made" : "NOT MADE", r.made,
+                  gHolds.count, gHolds.longest, gHolds.over50);
+    r.caches = said + std::string(tiles.UTF8String);
+    return r;
+}
+
 Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     Result r;
     r.scenario = s, r.name = s.name(qsos), r.load = loadAverage();
+    watchHolds();
+    if (s.gesture == "making") return making(s, r);
     projection(s.projection);
     palette(s.night);
     layers(s.layers);
@@ -694,6 +827,14 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         std::replace(file.begin(), file.end(), '/', '_');
         std::ofstream(std::string(dir) + "/" + file + ".rgba", std::ios::binary)
             .write((const char *)rep.bitmapData, (std::streamsize)(rep.bytesPerRow * rep.pixelsHigh));
+        // And, ADIFLINT_BENCH_SHOWN=1, as the window server shows it (NAME.shown.rgba): what Core Animation composites, filters and all,
+        // which a picture drawn through a parent can't show.
+        if (getenv("ADIFLINT_BENCH_SHOWN")) {
+            [mapView displayIfNeeded];
+            [NSClassFromString(@"CATransaction") flush];
+            NSData *shown = interactivemap::mapShown();
+            std::ofstream(std::string(dir) + "/" + file + ".shown.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
+        }
     }
     NSPoint mid = mapMiddle();
     bool globe = s.projection == "globe";
@@ -706,9 +847,18 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     NSPoint from = interactivemap::pointFor(globe ? -100 : -95, 33), to = interactivemap::pointFor(globe ? -75 : -70, 46);
     int half = stepsWanted / 2, fingers = stepsWanted * 2 / 3;  // steps there, then back; a pan's fingers, then its momentum
     auto step = [&](int i) -> std::function<void()> {
-        int sign = i < half || s.set == "ends" || s.set == "sharp" ? 1 : -1;
+        int sign = i < half || s.set == "ends" || s.set == "sharp" || s.set == "reach" ? 1 : -1;
         // (The set "sharp" drags from the map's middle, as a hand grabs the globe; the others from a fixed place on the screen.)
         if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign, s.set == "sharp" ? middleOnScreen : CGPointMake(400, 400))]; };
+        // A drag half way round the globe: east, 8 points a step, the pointer at the disc's middle (a degree a step at 1x; a made event
+        // there, the map's middle being off the screen when the window is larger than it).
+        if (s.gesture == "halfdrag")
+            return [=] {
+                ADIFBenchEvent *e = [[ADIFBenchEvent alloc] init];
+                e.real = dragEvent(8, 0);
+                e.locationInWindow = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)) toView:nil];
+                [mapView mouseDragged:(NSEvent *)e];
+            };
         if (s.gesture == "pan") {  // fingers down (began, then changed), lifted (ended), then the momentum (began, changed)
             int phase = i == 0 ? 1 : i < fingers ? 2 : i == fingers ? 4 : 0, momentum = i <= fingers ? 0 : i == fingers + 1 ? 1 : 2;
             int dx = i == fingers ? 0 : -8 * sign, dy = i == fingers ? 0 : -3 * sign;
@@ -760,19 +910,36 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     };
     View drawnAt = viewNow();
     int steps = warm.total() > 2000 ? std::max(2, stepsWanted / 12) : warm.total() > 400 ? std::max(2, stepsWanted / 3) : stepsWanted;
-    if (s.set == "pinch") steps = stepsWanted;  // a large pinch is all of its steps, however long a frame
+    if (s.set == "pinch" || s.set == "reach") steps = stepsWanted;  // a large pinch is all of its steps, however long a frame
+    if (s.gesture == "halfdrag") steps = 400;  // as many as turn the globe's middle 180 degrees (below), 400 at most
     half = steps / 2, fingers = steps * 2 / 3;
     static const double gap = getenv("ADIFLINT_BENCH_GAP") ? std::atof(getenv("ADIFLINT_BENCH_GAP")) : 0;
-    if (gap > 0) pump(gap);  // what the view's setting up queued (the list's refill among it) lands before the first step
+    // A held key's repeats come at the key repeat's interval (System Settings' Key repeat rate: NSEvent's keyRepeatInterval), the set
+    // "reach"'s; ADIFLINT_BENCH_KEY_GAP to choose another.
+    static const double keyGap = getenv("ADIFLINT_BENCH_KEY_GAP") ? std::atof(getenv("ADIFLINT_BENCH_KEY_GAP")) : NSEvent.keyRepeatInterval;
+    double stepGap = s.set == "reach" && s.gesture == "keys" ? keyGap : gap;
+    if (stepGap > 0) pump(stepGap);  // what the view's setting up queued (the list's refill among it) lands before the first step
     gRefills.clear();
     std::string turnDuring;  // the set "sharp": the turn's state at its last step
+    double lon0 = NAN, lat0 = NAN;
+    middlePlace(&lon0, &lat0);
+    r.degrees = 0;
+    gHolds.reset();
+    gHolds.on = true;
     uint64_t first = mach_absolute_time();
     for (int i = 0; i < steps; ++i) {
-        if (gap > 0 && i > 0) pump(gap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
+        if (stepGap > 0 && i > 0) pump(stepGap);  // a frame on its own, as the one after a gesture ends, not one of a run of frames
         Step st = timed(step(i));
         r.drew += st.drew;
+        r.turned += st.turned;
         if (st.drew) drawnAt = viewNow();
+        if (st.drew && std::isnan(r.turnedUntil)) r.turnedUntil = r.degrees;
+        double lon1, lat1;
+        middlePlace(&lon1, &lat1);
+        if (std::isfinite(lon0) && std::isfinite(lon1)) r.degrees += arc(lon0, lat0, lon1, lat1);
+        lon0 = lon1, lat0 = lat1;
         r.steps.push_back(st);
+        if (s.gesture == "halfdrag" && r.degrees >= 180) steps = i + 1;  // half way round: the last step
         // Part-way through a gesture whose end is its own event (a drag, a pan's fingers, a pinch), what the window server shows
         // (NAME.during.rgba, the map view's pixels, 8 bits RGBA): the moved or turned picture, which no picture drawn through a
         // parent can show (the globe's turn is the GPU's).
@@ -792,7 +959,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     uint64_t last = mach_absolute_time(), endCommitted = last;
     if (gesture(s)) {
         std::function<void()> endEvent;
-        if (s.gesture == "drag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
+        if (s.gesture == "drag" || s.gesture == "halfdrag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
         if (s.gesture == "pan") endEvent = [] { [mapView scrollWheel:panEvent(0, 0, 0, 3)]; };
         if (s.gesture.rfind("pinch", 0) == 0) endEvent = [=] { [(id)mapView magnifyWithEvent:pinchEvent(0, mid, NSEventPhaseEnded)]; };
         if (s.gesture == "keys") endEvent = [] { [mapView keyUp:keyEvent(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)]; };
@@ -821,6 +988,9 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (r.ended) r.endLatency = ms(endCommitted - last);
         if (r.end.drew) drawnAt = viewNow();
     }
+    gHolds.on = false;
+    r.holdLongest = gHolds.longest, r.holdsOver50 = gHolds.over50;
+    if (std::isnan(r.turnedUntil) && r.turned) r.turnedUntil = r.degrees;  // none drawn: turned all the way
     bool shownAtView = drawnAt == viewNow();
     // The list's refill, queued by the steps' view changes (a sixth of a second after the first, or after the gesture's end), and
     // when it began.
@@ -950,7 +1120,8 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
             }
         }
     if (sets.count("frames"))  // the frames that aren't a gesture's: a single step (as a gesture's end draws), hover, the spots' tick, a
-                               // setting; and a single step by Night (the heavy set on the smallest log only: seconds a frame)
+                               // setting; and by Night a single step, the tick and hover (the heavy set's step and tick on the smallest
+                               // log only: seconds a frame)
         for (const std::string &l : {"default", "spots", "heavy"})
             for (const std::string &p : {"equirect", "globe"}) {
                 double z = p == "globe" ? 1 : 4;
@@ -959,6 +1130,9 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 if (l == "heavy") out.push_back({"frames", l, p, "hover", z, false});
                 if (l != "spots") out.push_back({"frames", l, p, "setting", z, false});
                 if (l == "default" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "press", z, true});
+                // by Night too: the spots' tick and hover (the heavy set's tick on the smallest log only)
+                if (l == "spots" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "tick", z, true});
+                if (l == "heavy") out.push_back({"frames", l, p, "hover", z, true});
             }
     if (sets.count("pinch"))  // a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night
         for (const std::string &l : {"default", "heavy"})
@@ -991,6 +1165,19 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 out.push_back({"sharp", l, "globe", "drag", z, false});
     if (sets.count("texture"))
         for (const std::string &l : {"default", "heavy"}) out.push_back({"texture", l, "globe", "texture", 1, false});
+    // "reach", how far the globe's turn goes before a step is drawn: held arrow keys (30 repeats at the key repeat's interval) and a drag
+    // half way round, at 0.25, 0.5 and 1x, by day and by Night (heavy by Night on the smallest log only: seconds a drawn step).
+    if (sets.count("reach"))
+        for (const std::string &l : {"default", "heavy"})
+            for (bool night : {false, true}) {
+                if (night && l == "heavy" && qsos > 10000) continue;
+                for (double z : {0.25, 0.5, 1.0})
+                    for (const std::string &g : {"keys", "halfdrag"}) out.push_back({"reach", l, "globe", g, z, night});
+            }
+    // "making", the globe chosen from a flat map and its turn's pictures made: the time, and the main thread's longest hold.
+    if (sets.count("making"))
+        for (const std::string &l : {"default", "heavy"})
+            for (double z : {0.25, 1.0}) out.push_back({"making", l, "globe", "making", z, false});
     if (sets.count("globe"))  // the globe turned and zoomed: at 0.25 (its floor), 1x and 4x, a drag, a pan, held keys, a pinch, a key once
         for (const std::string &l : {"default", "heavy"})
             for (double z : {0.25, 1.0, 4.0})
@@ -1035,9 +1222,9 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
     for (const std::string &l : setup) md << "- " << l << "\n";
     md << "\nFrame: the step's event handled, the map displayed (drawRect) and committed, in ms; budget 16.7 ms at 60 Hz, 8.3 ms at "
           "120 Hz. Top layers: the intervals' medians inside the frame.\n\n";
-    md << "| Scenario | Frames drawn | Median | p95 | Worst | drawRect median | Handler median | Refill | Top intervals (median ms) | End "
-          "(drawn) | End latency | Refill at (during) |\n";
-    md << "|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+    md << "| Scenario | Frames drawn | Turned | Median | p95 | Worst | drawRect median | Handler median | Refill | Top intervals (median ms) | End "
+          "(drawn) | End latency | Refill at (during) | Longest hold |\n";
+    md << "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     for (const Result &r : results) {
         const Scenario &s = r.scenario;
         std::string prefix = r.name + "\t" + r.name.substr(0, r.name.find('/')) + "\t" + s.set + "\t" + s.layers + "\t" + s.projection + "\t" +
@@ -1080,13 +1267,23 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
         tsv << prefix << "refillAt\t1\t" << num(r.refillAt, 3) << "\t\t\t\n";
         tsv << prefix << "footprintMB\t1\t" << num(r.footprint, 1) << "\t\t\t\n";
         tsv << prefix << "refillsDuring\t1\t" << r.refillsDuring << "\t\t\t\n";
+        tsv << prefix << "drawn\t1\t" << r.drew << "\t\t\t\n";
+        tsv << prefix << "turned\t1\t" << r.turned << "\t\t\t\n";
+        tsv << prefix << "turnedUntil\t1\t" << num(r.turnedUntil, 1) << "\t\t\t\n";
+        tsv << prefix << "degrees\t1\t" << num(r.degrees, 1) << "\t\t\t\n";
+        tsv << prefix << "holdLongest\t1\t" << num(r.holdLongest, 3) << "\t\t\t\n";
+        tsv << prefix << "holdsOver50\t1\t" << r.holdsOver50 << "\t\t\t\n";
+        if (!std::isnan(r.made)) tsv << prefix << "made\t1\t" << num(r.made, 1) << "\t\t\t\n";
+        for (const auto &[name, mb] : r.memory) tsv << prefix << name << "\t1\t" << num(mb, 1) << "\t\t\t\n";
         std::sort(top.rbegin(), top.rend());
         std::string tops;
         for (size_t i = 0; i < top.size() && i < 4; ++i) tops += (i ? ", " : "") + top[i].second + " " + num(top[i].first, 1);
-        md << "| " << r.name << " | " << r.drew << "/" << r.steps.size() << " | " << num(t.median, 1) << " | " << num(t.p95, 1) << " | "
+        md << "| " << r.name << " | " << r.drew << "/" << r.steps.size() << " | " << r.turned
+           << (std::isnan(r.turnedUntil) ? "" : " (" + num(r.turnedUntil, 0) + " of " + num(r.degrees, 0) + " degrees)") << " | "
+           << num(t.median, 1) << " | " << num(t.p95, 1) << " | "
            << num(t.worst, 1) << " | " << num(draw.median, 1) << " | " << num(hand.median, 2) << " | " << num(r.refill, 1) << " | " << tops
            << " | " << (r.ended ? num(r.end.total(), 1) + (r.end.drew ? " (drawn)" : "") : "") << " | " << num(r.endLatency, 1) << " | "
-           << num(r.refillAt, 1) << " (" << r.refillsDuring << ") |\n";
+           << num(r.refillAt, 1) << " (" << r.refillsDuring << ") | " << num(r.holdLongest, 1) << " |\n";
     }
     bool notes = std::any_of(results.begin(), results.end(),
                              [](const Result &r) { return !r.hovered.empty() || !r.caches.empty() || !r.endPictures.empty(); });
@@ -1182,6 +1379,7 @@ void benchmark() {
             }
             setup.push_back("POTA park list (generated): " + std::to_string(kParks) + " parks; the harness's own fixture has 7");
             setup.push_back("Load average at the start: " + loadAverage());
+            setup.push_back("The key repeat's interval (NSEvent keyRepeatInterval): " + num(NSEvent.keyRepeatInterval * 1000, 1) + " ms");
         }
         setup.push_back(std::to_string(qsos) + " QSOs on the map: " + std::string(interactivemap::mapSummary().UTF8String ?: ""));
         for (const Scenario &s : scenarios(sets, qsos)) {
@@ -1198,15 +1396,22 @@ void benchmark() {
                 if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &n) == KERN_SUCCESS)
                     r.footprint = (double)vm.phys_footprint / 1048576.0;
             }
+            if (getenv("ADIFLINT_BENCH_FOOTPRINT")) {  // and by store: the footprint tool's categories, the Map's own stores
+                for (const auto &[name, mb] : footprintByCategory()) r.memory["fp:" + name] = mb;
+                for (NSString *hook : @[ @"pictureStoresForTests", @"turnStoresForTests", @"reliefStoresForTests" ])
+                    for (const auto &[name, mb] : storesOf(hook)) r.memory["store:" + name] = mb;
+            }
             Stats t = stats([&] {
                 std::vector<double> v;
                 for (const Step &st : r.steps) v.push_back(st.total());
                 return v;
             }());
-            std::printf("%-58s drew %zu/%zu  median %8.2f  p95 %8.2f  worst %8.2f ms  refill %6.1f  end %8.2f%s  latency %8.2f  refill at %7.1f (%zu)"
-                        "  load %s%s%s\n",
-                        name.c_str(), r.drew, r.steps.size(), t.median, t.p95, t.worst, r.refill, r.ended ? r.end.total() : NAN, r.end.drew ? "*" : " ",
-                        r.endLatency, r.refillAt, r.refillsDuring, r.load.c_str(), r.endPictures.empty() ? "" : "  pictures: ", r.endPictures.c_str());
+            std::printf("%-58s drew %zu/%zu turned %zu  median %8.2f  p95 %8.2f  worst %8.2f ms  refill %6.1f  end %8.2f%s  latency %8.2f  refill at "
+                        "%7.1f (%zu)  hold %7.1f  load %s%s%s%s%s\n",
+                        name.c_str(), r.drew, r.steps.size(), r.turned, t.median, t.p95, t.worst, r.refill, r.ended ? r.end.total() : NAN,
+                        r.end.drew ? "*" : " ", r.endLatency, r.refillAt, r.refillsDuring, r.holdLongest, r.load.c_str(),
+                        r.endPictures.empty() ? "" : "  pictures: ", r.endPictures.c_str(), s.set == "making" ? "  " : "",
+                        s.set == "making" ? r.caches.c_str() : "");
             std::fflush(stdout);
             results.push_back(std::move(r));
         }

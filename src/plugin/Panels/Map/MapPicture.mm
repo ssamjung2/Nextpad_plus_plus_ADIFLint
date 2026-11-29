@@ -623,4 +623,18 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     return [out componentsJoinedByString:@", "];
 }
 
+// Each layer's backing store, estimated: its bounds in device pixels at 4 bytes a pixel (the AppKit layers' contents read RGBA8;
+// the ground's its default format), when its layer holds contents; a hidden layer's said apart ("NAME.hidden").
+- (NSString *)pictureStoresForTests {
+    NSMutableArray *out = [NSMutableArray array];
+    CGFloat s = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 2;
+    for (const PictureLayerSpec &spec : pictureLayers()) {
+        NSView *v = [self pictureLayerView:spec.layer];
+        double pixels = std::ceil(NSWidth(v.bounds) * s) * std::ceil(NSHeight(v.bounds) * s);
+        double mb = v.layer.contents ? pixels * 4 / 1048576.0 : 0;
+        [out addObject:[NSString stringWithFormat:@"%s%s %.1f", spec.name, v.hidden ? ".hidden" : "", mb]];
+    }
+    return [out componentsJoinedByString:@", "];
+}
+
 @end

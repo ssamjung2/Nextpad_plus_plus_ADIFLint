@@ -13,7 +13,10 @@
 # once, hover, the spots' tick, a setting; "pinch", a large pinch in and out, flat and on the globe; "globe", the globe turned and
 # zoomed at 0.25, 1x and 4x; "zooms", a drag and a pinch at each of a list of zooms, the globe's and the flat map's; "sharp", the
 # globe dragged at each zoom, its last step's frame and its end's sharp one kept with ADIFLINT_BENCH_PICTURES, the marks hidden;
-# "texture", the globe's turn's pictures made at once, their tiles' times), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),
+# "texture", the globe's turn's pictures made at once, their tiles' times; "reach", held arrow keys at the key repeat's interval and
+# a drag half way round on the globe at 0.25, 0.5 and 1x, its steps turned and drawn; "making", the globe chosen from a flat map and
+# its turn's pictures made, with the main thread's longest hold), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),
+# ADIFLINT_BENCH_FOOTPRINT=1 (the memory by store after each scenario),
 # ADIFLINT_BENCH_ONLY (scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (60). Run it with
 # nothing else busy: the load average is recorded for each scenario.
 set -eu

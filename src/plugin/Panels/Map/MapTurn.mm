@@ -757,6 +757,13 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     return [NSString stringWithFormat:@"%.1f ms; %@", took, [self turnTilesForTests]];
 }
 
+// The turn's textures' memory (MB, Metal's allocatedSize: mipmaps and all): the world's, the region's and the one being drawn.
+- (NSString *)turnStoresForTests {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    auto mb = [](ADIFMapTurnPicture *p) { return p.texture ? (double)p.texture.allocatedSize / 1048576.0 : 0.0; };
+    return [NSString stringWithFormat:@"turn.world %.1f, turn.region %.1f, turn.drawing %.1f", mb(t.world), mb(t.region), mb(t.drawing)];
+}
+
 // The tiles' and the slices' times (ms) since this was last asked: how many, the median, the longest and the tiles' sum.
 - (NSString *)turnTilesForTests {
     std::vector<double> v = gTileTimes, w = gSliceTimes;

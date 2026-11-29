@@ -655,6 +655,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawLayers:(mapview::PictureLayers)layers in:(NSRect)area transform:(const mapview::ViewTransform &)xf;
 /// Each picture layer's drawings since the view was made ("map 3, sky 0, ..."). For the harness's checks of what a change draws.
 - (NSString *)layerDrawsForTests;
+/// Each picture layer's backing store, estimated in MB ("map 19.8, sky.hidden 0.0, ..."): its pixels at 4 bytes when its layer holds
+/// contents. For the benchmark's memory by store.
+- (NSString *)pictureStoresForTests;
 @end
 
 // The picture and its gestures (MapGesture.mm): the frame that moves and scales the picture's layers, the layers round it, and a
@@ -706,6 +709,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSString *)makeTurnForTests;
 /// The tiles' and the slices' times since this was last asked: how many, the median, the longest (ms). For the benchmark.
 - (NSString *)turnTilesForTests;
+/// The turn's textures' memory in MB ("turn.world 280.0, turn.region 132.0, turn.drawing 0.0"). For the benchmark's memory by store.
+- (NSString *)turnStoresForTests;
 /// The area the layers' parts draw over: the view's bounds, or the tile's while one is drawn.
 - (NSRect)partsArea;
 /// What a gesture on the globe would show, made ahead a moment after the Map has drawn and while it is still (its pictures, drawn a
