@@ -156,7 +156,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"editor" ];
+        NSArray<NSString *> *reworked = @[ @"editor", @"linting" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -170,6 +170,27 @@ void search() {
         CHECK(off.empty(), "Settings' rows alike on %s: a 13-point medium name, a 12-point secondary note, the control at the trailing edge "
               "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
               off.empty() ? " none" : off.c_str());
+    }
+    {  // Settings' button rows at the trailing edge (the owner's D5): each button's right edge on its group's, whatever its page.
+        NSDictionary<NSString *, NSArray<NSString *> *> *rows = @{
+            @"linting" : @[ @"settings.adifversion.check", @"settings.rules.link" ],
+        };
+        std::string off, seen;
+        NSString *shownWas = settingsPageShown();
+        for (NSString *key in [rows.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+            NSView *page = madeSettingsPage(key);
+            showSettingsPage(key);
+            [setW.contentView layoutSubtreeIfNeeded];
+            for (NSString *ident in rows[key]) {
+                NSView *b = viewWithIdentifier(page, ident), *body = b.superview.superview;  // its row, then the group's body it is in
+                NSRect at = [b convertRect:b.bounds toView:body];
+                bool trailing = b && body && std::fabs(NSMaxX(at) - NSWidth(body.bounds)) < 1.5 && NSMinX(at) > NSWidth(body.bounds) / 2;
+                seen += std::string(seen.empty() ? "" : ", ") + [ident substringFromIndex:9].UTF8String;
+                if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
+            }
+        }
+        showSettingsPage(shownWas);
+        CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them,
        // its checkboxes before Settings' own look).
@@ -226,8 +247,9 @@ void search() {
               "Settings' switch rows: Editor's %zu, Linting's %zu and Map Display's %zu switches each named for VoiceOver by its row's name "
               "(not:%s)",
               editorRows.size(), lintingRows.size(), displayRows.size(), unnamed.empty() ? " none" : unnamed.c_str());
-        CHECK(editorRows.size() == 5 && lintingRows.size() == 3 && displayRows.size() == 14 && unread.empty() && wraps == 22,
-              "Settings' search reads each switch row's name, which wraps (%d of 22): Editor's, Linting's and Map Display's found by their "
+        CHECK(editorRows.size() == 5 && lintingRows.size() == 3 && displayRows.size() == 14 && unread.empty(),
+              "Settings' search reads each switch row's name, wrapping or not (%d of 22 wrap; one with an i is one line): Editor's, Linting's and "
+              "Map Display's found by their "
               "names (not:%s)",
               wraps, unread.empty() ? " none" : unread.c_str());
         auto shownInView = [&](NSString *query, NSString *page) {  // searched for: its page shown, the row with that name in view

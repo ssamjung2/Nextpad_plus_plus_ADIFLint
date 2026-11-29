@@ -82,11 +82,11 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     }
     _adifVersion.target = self;
     _adifVersion.action = @selector(adifVersionChosen:);
-    NSTextField *help = wrapping(@"The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint "
-                                 @"writes declare. Choose an older one when your logs must suit a program that reads it: fields and "
-                                 @"values that came later are marked, with the version that brought them. The version each log "
-                                 @"declares checks every log against its own ADIF_VER. Check Log offers the same choice.",
-                                 NSFont.smallSystemFontSize, theme::faint());
+    // What the version does, under its name: the row's note (the Settings plan's section 5).
+    NSString *help = T(@"The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint "
+                       @"writes declare. Choose an older one when your logs must suit a program that reads it: fields and "
+                       @"values that came later are marked, with the version that brought them. The version each log "
+                       @"declares checks every log against its own ADIF_VER. Check Log offers the same choice.");
     // Newer versions: adif.org.uk looked at each week (or now); one published is read into the checks (SpecUpdate.h). One switch
     // turns the weekly look on and off (HIG, Toggles).
     _adifUpdate = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
@@ -95,25 +95,31 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _adifWeekly.identifier = @"settings.adifversion.weekly";
     _adifWeekly.toolTip = T(@"Reads adif.org.uk's latest release number once a week; a new version's files are downloaded, read into the checks "
                             @"and tried on its own test QSOs. Not offline or on a slow connection.");
-    NSStackView *weeklyRow = toggleRow(label(@"settings.adifversion", @"settings.adifversion.weekly"), _adifWeekly);
+    NSStackView *weeklyRow = settingRow(label(@"settings.adifversion", @"settings.adifversion.weekly"), nil, nil, @[ _adifWeekly ]);
     _adifCheck = [NSButton buttonWithTitle:label(@"settings.adifversion", @"settings.adifversion.check") target:self action:@selector(adifCheckNow:)];
     _adifCheck.identifier = @"settings.adifversion.check";
     if (!_adifUpdateObserver) {
         __weak ADIFLintingPage *weakSelf = self;
         _adifUpdateObserver = ui::observeOnMain(ADIFSpecUpdateChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAdifUpdate]; });
     }
+    // The version and the weekly look, each a row; Check Now on a row of its own at the trailing edge (Settings' button rows), what is
+    // known of newer versions under it (its reason too while a look runs and Check Now is off).
+    NSArray<NSView *> *rows = withRules(@[ settingRow(label(@"settings.adifversion", @"settings.adifversion.popup"), help, nil, @[ steady(_adifVersion) ]),
+                                           weeklyRow ]);
     _adifVersionGroup = sectionGroup(groupTitle(@"settings.adifversion"), @"doc.text",
-                                     @[ field(label(@"settings.adifversion", @"settings.adifversion.popup"), _adifVersion), help, weeklyRow, _adifCheck,
-                                        _adifUpdate ],
+                                     [rows arrayByAddingObjectsFromArray:@[ trailingButtons(@[ _adifCheck ]), _adifUpdate ]],
                                      @"settings.adifversion", YES, nil);
     [self fillAdifUpdate];
     _adxSwitch = [self toggleWithAction:@selector(lintingOption:)];
     _adxSwitch.tag = 4;
     _adxSwitch.identifier = @"settings.adx.switch";
+    // Its explanation is the switch's note, its details behind the i beside its name.
     _adxGroup = sectionGroup(groupTitle(@"settings.adx"), @"doc.richtext",
-                             @[ explained(@"ADX is ADIF's XML form. With this on, .adx and other XML files are checked against the ADX schemas.",
-                                          @"ADX is defined by the ADIF specification (adif.org). Off, XML files are not checked and their problem marks are removed."),
-                                toggleRow(label(@"settings.adx", @"settings.adx.switch"), _adxSwitch) ],
+                             @[ settingRow(label(@"settings.adx", @"settings.adx.switch"),
+                                           T(@"ADX is ADIF's XML form. With this on, .adx and other XML files are checked against the ADX schemas."),
+                                           @"ADX is defined by the ADIF specification (adif.org). Off, XML files are not checked and their problem marks are "
+                                           @"removed.",
+                                           @[ _adxSwitch ]) ],
                              @"settings.adx", YES, nil);
 }
 
@@ -122,8 +128,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _checkOnOpen = [self toggleWithAction:@selector(lintingOption:)];
     _checkOnOpen.tag = 5;
     _checkOnOpen.identifier = @"settings.checkonopen.switch";
-    return sectionGroup(groupTitle(@"settings.checklog"), @"checklist", @[ toggleRow(label(@"settings.checklog", @"settings.checkonopen.switch"), _checkOnOpen) ],
-                        @"settings.checklog", YES, nil);
+    return sectionGroup(groupTitle(@"settings.checklog"), @"checklist",
+                        @[ settingRow(label(@"settings.checklog", @"settings.checkonopen.switch"), nil, nil, @[ _checkOnOpen ]) ], @"settings.checklog",
+                        YES, nil);
 }
 
 // The rules ADIF Lint checks: what each finding's code names, and a link to their list, to read (nothing on it is set here).
@@ -136,7 +143,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     link.bordered = NO;
     link.contentTintColor = NSColor.linkColor;  // AppKit: "Use this color for links in your app"
     link.toolTip = T(@"docs/RULES.md, on the project's page in your browser");
-    return sectionGroup(groupTitle(@"settings.rules"), @"list.bullet.rectangle", @[ help, link ], @"settings.rules", YES, nil);
+    return sectionGroup(groupTitle(@"settings.rules"), @"list.bullet.rectangle", @[ help, trailingButtons(@[ link ]) ], @"settings.rules", YES, nil);
 }
 
 - (void)openRules:(id)sender {
