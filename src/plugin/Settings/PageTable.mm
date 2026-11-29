@@ -63,10 +63,14 @@ const std::vector<Entry> &all() {
 const std::vector<Alias> &aliases() {
     // Profiles, merged into Station & Profiles, at its profiles; Preferences, titled General with its key; Online Accounts, titled
     // Accounts. The old titles have no translation (each language showed them in English), so search finds them as they were shown.
+    // POTA and Map, merged into Reference Data: POTA at its Parks, Map (which held Map Detail) at its Map detail. The Settings plan's
+    // later Map page (display defaults, section 3) will take the key map back.
     static const std::vector<Alias> table = {
         {@"profiles", @"station", @"settings.profiles", N(@"Profiles")},
         {@"application", @"general", nil, N(@"Preferences")},
         {nil, @"accounts", nil, N(@"Online Accounts")},
+        {@"pota", @"data", @"settings.parks", nil},
+        {@"map", @"data", @"settings.mapdetail", nil},
     };
     return table;
 }

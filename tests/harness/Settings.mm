@@ -1461,6 +1461,51 @@ void lazy() {
         showSettingsPage(@"station");
         CHECK(all, "A page's older key leads to it (R19):%s", said.c_str());
     }
+    {  // Reference Data's older keys (R19): pota at its Parks group, map at its Map detail group (the regions' parts shown, as the Map
+       // page showed them), each in view, from a deep link and from selectCategory:; and a page an older build remembered (settingsPage):
+       // Reference Data, made alone, and kept under its key now.
+        std::string said;
+        bool all = true;
+        auto at = [&](std::string how, NSString *group) {
+            NSWindow *sw = settingsWindow();
+            [sw.contentView layoutSubtreeIfNeeded];
+            NSStackView *g = (NSStackView *)viewWithIdentifier(sw.contentView, group);
+            NSView *heading = g.arrangedSubviews.firstObject;
+            NSClipView *clip = g.enclosingScrollView.contentView;
+            bool inView = heading && clip && NSContainsRect([clip convertRect:clip.bounds toView:nil], [heading convertRect:heading.bounds toView:nil]);
+            bool parts = !viewWithIdentifier(sw.contentView, @"settings.mapdetail.parts").hidden;
+            NSString *shown = settingsPageShown();
+            bool ok = [shown isEqualToString:@"data"] && [settingsPageChosen() isEqualToString:@"data"] && sw.visible && inView &&
+                      parts == [group isEqualToString:@"settings.mapdetail"];
+            said += " " + how + " " + (shown.UTF8String ?: "none") + (inView ? ", in view" : ", not in view") + (parts ? ", the regions shown" : "") +
+                    (ok ? "" : " (wrong)") + ";";
+            if (parts) [(NSButton *)viewWithIdentifier(sw.contentView, @"settings.mapregions.manage") performClick:nil];  // hidden again
+            return ok;
+        };
+        forgetAtStation();
+        openLink(@"setting:pota");
+        all &= at("setting:pota", @"settings.parks");
+        showSettingsPage(@"station");
+        openLink(@"setting:map");
+        all &= at("setting:map", @"settings.mapdetail");
+        for (NSArray<NSString *> *r in @[ @[ @"pota", @"settings.parks" ], @[ @"map", @"settings.mapdetail" ] ]) {
+            showSettingsPage(@"station");
+            ((void (*)(id, SEL, NSString *))objc_msgSend)(settingsObject(), NSSelectorFromString(@"selectCategory:"), r[0]);
+            all &= at(std::string("selectCategory:") + r[0].UTF8String, r[1]);
+        }
+        for (NSString *old in @[ @"pota", @"map" ]) {
+            forgetSettings(false);
+            openLink([@"remember:" stringByAppendingString:old]);
+            std::string was = iniValue("settingsPage");
+            runItem("Settings...");
+            std::string made = madePages(), kept = iniValue("settingsPage");
+            bool ok = [settingsPageShown() isEqualToString:@"data"] && made == "data" && kept == "data";
+            all &= ok;
+            said += " remembered " + was + " " + (settingsPageShown().UTF8String ?: "none") + ", made " + made + ", kept " + kept + (ok ? "" : " (wrong)") + ";";
+        }
+        showSettingsPage(@"station");
+        CHECK(all, "Reference Data's older keys lead to it (R19):%s", said.c_str());
+    }
 
     // What is set for a page not made yet, set when it is made (R7): Data's statuses and its buttons in their headings, set at the
     // open; Offline Mode switched with General not made, shown when it is.
