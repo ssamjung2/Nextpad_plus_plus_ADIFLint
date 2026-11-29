@@ -106,6 +106,20 @@ void search() {
     CHECK(sidebarSized, "Settings sidebar category labels have visible widths (content %.1f, root %.1f, sidebar %.1f, Station %.1f, Editor %.1f)",
           NSWidth(setW.contentView.bounds), NSWidth(settingsRoot.frame), NSWidth(sidebar.frame),
           NSWidth(stationNav.frame), NSWidth(editorNav.frame));
+    {  // No label on any of Settings' pages ends in a colon (the Settings plan's section 5: "no trailing colons on row labels"): every
+       // page, made, and each label in it, shown or not (a closed card's rows too).
+        std::string colons;
+        for (NSString *category in categories) {
+            NSMutableArray *labels = [NSMutableArray array];
+            collect(madeSettingsPage(category), NSTextField.class, labels);
+            for (NSTextField *f in labels) {
+                NSString *text = [f.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                if (!f.editable && [text hasSuffix:@":"]) colons += std::string(" ") + category.UTF8String + " '" + text.UTF8String + "';";
+            }
+        }
+        CHECK(colons.empty(), "No label on Settings' %zu pages ends in a colon (not:%s)", (size_t)categories.count,
+              colons.empty() ? " none" : colons.c_str());
+    }
     {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them,
        // its checkboxes before Settings' own look).
         NSMutableArray *switches = [NSMutableArray array], *display = [NSMutableArray array];

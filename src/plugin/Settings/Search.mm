@@ -18,7 +18,7 @@ NSString *title(const Entries &table, NSString *group, NSString *control) {
 NSString *label(const Entries &table, NSString *group, NSString *control) {
     for (const Entry &e : table)
         if ([e.group isEqualToString:group] && (control ? [e.control isEqualToString:control] : !e.control))
-            return e.colon ? TF(@"{label}:", @{@"label" : T(e.title)}) : T(e.title);
+            return T(e.title);
     return @"";
 }
 
@@ -64,7 +64,7 @@ std::vector<Result> find(NSString *query) {
         Entries entries = [p.page searchEntries];
         NSString *page = T(p.title);
         for (const Entry &e : entries) {
-            NSString *title = !e.translated ? e.title : e.colon ? TF(@"{label}:", @{@"label" : T(e.title)}) : T(e.title);
+            NSString *title = e.translated ? T(e.title) : e.title;
             if (!has(title, query) && !has(e.keywords ? T(e.keywords) : nil, query) && !has(e.hint ? T(e.hint) : nil, query) &&
                 !has(e.shown ? e.shown() : nil, query))
                 continue;

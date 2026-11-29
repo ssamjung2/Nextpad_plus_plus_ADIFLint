@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "About:": {
+   "translations": {
+    "de": "Über:",
+    "es": "Sobre:",
+    "fr": "À propos :",
+    "ja": "紹介:",
+    "ko": "소개:"
+   },
+   "after": {
+    "de": "About your station",
+    "es": "About your station",
+    "fr": "About your station",
+    "ja": "About your station",
+    "ko": "About your station"
+   }
+  },
   "Accounts and API keys for the online services. They are saved in your macOS Keychain (items named \"ADIF Lint: ...\"), never in a file, and a saved password is never shown here.": {
    "translations": {
     "de": "Konten und API-Schlüssel für die Online-Dienste. Sie werden im macOS-Schlüsselbund gesichert (Objekte namens „ADIF Lint: ...“), nie in einer Datei, und ein gesichertes Passwort wird hier nie angezeigt.",
@@ -31,6 +47,22 @@
     "fr": "Account:",
     "ja": "Account:",
     "ko": "Account:"
+   }
+  },
+  "Age:": {
+   "translations": {
+    "de": "Alter:",
+    "es": "Edad:",
+    "fr": "Âge :",
+    "ja": "年齢:",
+    "ko": "나이:"
+   },
+   "after": {
+    "de": "Age##person",
+    "es": "Age##person",
+    "fr": "Age##person",
+    "ja": "Age##person",
+    "ko": "Age##person"
    }
   },
   "By layer: dots, triangles, diamonds": {
@@ -95,6 +127,38 @@
     "fr": "Choose a log file another program adds QSOs to",
     "ja": "Choose a log file another program adds QSOs to",
     "ko": "Choose a log file another program adds QSOs to"
+   }
+  },
+  "Club:": {
+   "translations": {
+    "de": "Club:",
+    "es": "Club:",
+    "fr": "Club :",
+    "ja": "クラブ:",
+    "ko": "클럽:"
+   },
+   "after": {
+    "de": "Club Log",
+    "es": "Club Log",
+    "fr": "Club Log",
+    "ja": "Club Log",
+    "ko": "Club Log"
+   }
+  },
+  "Contacts:": {
+   "translations": {
+    "de": "Kontakte:",
+    "es": "Contactos:",
+    "fr": "Contacts :",
+    "ja": "交信相手:",
+    "ko": "교신 상대:"
+   },
+   "after": {
+    "de": "Contacts in View ({n})",
+    "es": "Contacts in View ({n})",
+    "fr": "Contacts in View ({n})",
+    "ja": "Contacts in View ({n})",
+    "ko": "Contacts in View ({n})"
    }
   },
   "Country data, LoTW users, award references and service accounts.": {
@@ -369,6 +433,22 @@
     "ko": "Data & Awards"
    }
   },
+  "Grid squares:": {
+   "translations": {
+    "de": "Locator-Felder:",
+    "es": "Cuadrículas:",
+    "fr": "Carrés locator :",
+    "ja": "グリッドスクエア:",
+    "ko": "그리드 스퀘어:"
+   },
+   "after": {
+    "de": "Grid squares",
+    "es": "Grid squares",
+    "fr": "Grid squares",
+    "ja": "Grid squares",
+    "ko": "Grid squares"
+   }
+  },
   "IOTA Groups": {
    "translations": {
     "de": "IOTA-Gruppen",
@@ -383,6 +463,118 @@
     "fr": "IOTA (islands)",
     "ja": "IOTA (islands)",
     "ko": "IOTA (islands)"
+   }
+  },
+  "Labels show:": {
+   "translations": {
+    "de": "Beschriftungen zeigen:",
+    "es": "Las etiquetas muestran:",
+    "fr": "Les étiquettes montrent :",
+    "ja": "ラベルの内容:",
+    "ko": "레이블 내용:"
+   },
+   "after": {
+    "de": "Labels show",
+    "es": "Labels show",
+    "fr": "Labels show",
+    "ja": "Labels show",
+    "ko": "Labels show"
+   }
+  },
+  "Language:": {
+   "translations": {
+    "de": "Sprache:",
+    "es": "Idioma:",
+    "fr": "Langue :",
+    "ja": "言語:",
+    "ko": "언어:"
+   },
+   "after": {
+    "de": "Language",
+    "es": "Language",
+    "fr": "Language",
+    "ja": "Language",
+    "ko": "Language"
+   }
+  },
+  "Legend layout:": {
+   "translations": {
+    "de": "Anordnung der Legende:",
+    "es": "Disposición de la leyenda:",
+    "fr": "Disposition de la légende :",
+    "ja": "凡例の配置:",
+    "ko": "범례 배치:"
+   },
+   "after": {
+    "de": "Last heard",
+    "es": "Last heard",
+    "fr": "Last heard",
+    "ja": "Last heard",
+    "ko": "Last heard"
+   }
+  },
+  "Legend:": {
+   "translations": {
+    "de": "Legende:",
+    "es": "Leyenda:",
+    "fr": "Légende :",
+    "ja": "凡例:",
+    "ko": "범례:"
+   },
+   "after": {
+    "de": "Legend layout",
+    "es": "Legend layout",
+    "fr": "Legend layout",
+    "ja": "Legend layout",
+    "ko": "Legend layout"
+   }
+  },
+  "Licensed:": {
+   "translations": {
+    "de": "Lizenziert:",
+    "es": "Licencia:",
+    "fr": "Licence :",
+    "ja": "免許取得:",
+    "ko": "면허 취득:"
+   },
+   "after": {
+    "de": "Licensed",
+    "es": "Licensed",
+    "fr": "Licensed",
+    "ja": "Licensed",
+    "ko": "Licensed"
+   }
+  },
+  "Line:": {
+   "translations": {
+    "de": "Linie:",
+    "es": "Línea:",
+    "fr": "Ligne :",
+    "ja": "線:",
+    "ko": "선:"
+   },
+   "after": {
+    "de": "Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF.",
+    "es": "Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF.",
+    "fr": "Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF.",
+    "ja": "Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF.",
+    "ko": "Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF."
+   }
+  },
+  "Lines:": {
+   "translations": {
+    "de": "Linien:",
+    "es": "Líneas:",
+    "fr": "Lignes :",
+    "ja": "線:",
+    "ko": "선:"
+   },
+   "after": {
+    "de": "Lines to contacts",
+    "es": "Lines to contacts",
+    "fr": "Lines to contacts",
+    "ja": "Lines to contacts",
+    "ko": "Lines to contacts"
    }
   },
   "LoTW Users": {
@@ -431,6 +623,22 @@
     "fr": "Check the log when a file opens",
     "ja": "Check the log when a file opens",
     "ko": "Check the log when a file opens"
+   }
+  },
+  "Map text:": {
+   "translations": {
+    "de": "Kartentext:",
+    "es": "Texto del mapa:",
+    "fr": "Texte de la carte :",
+    "ja": "マップの文字:",
+    "ko": "지도 글자:"
+   },
+   "after": {
+    "de": "Map centre",
+    "es": "Map centre",
+    "fr": "Map centre",
+    "ja": "Map centre",
+    "ko": "Map centre"
    }
   },
   "Marks the stations that upload to LoTW, with their last upload, in New QSO's lookup line and the Spots window. It uses ARRL's list of LoTW users (lotw.arrl.org, about 6 MB, updated weekly), downloaded when you press Update and again when a week old.": {
@@ -593,6 +801,22 @@
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
    }
   },
+  "Other areas:": {
+   "translations": {
+    "de": "Andere Gebiete:",
+    "es": "Otras zonas:",
+    "fr": "Autres zones :",
+    "ja": "他の地域:",
+    "ko": "다른 지역:"
+   },
+   "after": {
+    "de": "Other",
+    "es": "Other",
+    "fr": "Other",
+    "ja": "Other",
+    "ko": "Other"
+   }
+  },
   "POTA Parks": {
    "translations": {
     "de": "POTA-Parks",
@@ -625,6 +849,22 @@
     "ko": "Installed"
    }
   },
+  "Palette:": {
+   "translations": {
+    "de": "Palette:",
+    "es": "Paleta:",
+    "fr": "Palette :",
+    "ja": "パレット:",
+    "ko": "팔레트:"
+   },
+   "after": {
+    "de": "Palette",
+    "es": "Palette",
+    "fr": "Palette",
+    "ja": "Palette",
+    "ko": "Palette"
+   }
+  },
   "Park Outlines": {
    "translations": {
     "de": "Park-Umrisse",
@@ -639,6 +879,22 @@
     "fr": "Park",
     "ja": "Park",
     "ko": "Park"
+   }
+  },
+  "Parks with an outline:": {
+   "translations": {
+    "de": "Parks mit Umriss:",
+    "es": "Parques con contorno:",
+    "fr": "Parcs avec un contour :",
+    "ja": "輪郭のある公園:",
+    "ko": "윤곽이 있는 공원:"
+   },
+   "after": {
+    "de": "Parks on the Air",
+    "es": "Parks on the Air",
+    "fr": "Parks on the Air",
+    "ja": "Parks on the Air",
+    "ko": "Parks on the Air"
    }
   },
   "Places POTA parks on the Map's POTA layer: with Show, a badge (a tree in a circle) at each park you've hunted or activated, at the park itself; with Overlay, a smaller badge or a dot at each park you haven't worked; and the Map's Parks in View lists them. Download fetches POTA's list of parks (pota.app, about 9.5 MB: every park's name and place) into the plugin's settings folder on this Mac; download again for new parks. ADIF Lint isn't affiliated with Parks on the Air.": {
@@ -673,6 +929,22 @@
     "ko": "POTA activators: a park you've hunted"
    }
   },
+  "QTH:": {
+   "translations": {
+    "de": "QTH:",
+    "es": "QTH:",
+    "fr": "QTH :",
+    "ja": "QTH:",
+    "ko": "QTH:"
+   },
+   "after": {
+    "de": "QTH",
+    "es": "QTH",
+    "fr": "QTH",
+    "ja": "QTH",
+    "ko": "QTH"
+   }
+  },
   "Received: RR73": {
    "translations": {
     "de": "Erhalten: RR73",
@@ -687,6 +959,22 @@
     "fr": "QTH:",
     "ja": "QTH:",
     "ko": "QTH:"
+   }
+  },
+  "Reference layers:": {
+   "translations": {
+    "de": "Bezugsebenen:",
+    "es": "Capas de referencia:",
+    "fr": "Calques de référence :",
+    "ja": "参照レイヤー:",
+    "ko": "참조 레이어:"
+   },
+   "after": {
+    "de": "Reference",
+    "es": "Reference",
+    "fr": "Reference",
+    "ja": "Reference",
+    "ko": "Reference"
    }
   },
   "Removed from your Keychain.": {
@@ -801,6 +1089,22 @@
     "ko": "Accounts for the online services ADIF Lint looks up and uploads to."
    }
   },
+  "Shape:": {
+   "translations": {
+    "de": "Form:",
+    "es": "Forma:",
+    "fr": "Forme :",
+    "ja": "形:",
+    "ko": "모양:"
+   },
+   "after": {
+    "de": "Settings...",
+    "es": "Settings...",
+    "fr": "Settings...",
+    "ja": "Settings...",
+    "ko": "Settings..."
+   }
+  },
   "Show LoTW users": {
    "translations": {
     "de": "LoTW-Nutzer zeigen",
@@ -817,6 +1121,22 @@
     "ko": "Show All"
    }
   },
+  "Size:": {
+   "translations": {
+    "de": "Größe:",
+    "es": "Tamaño:",
+    "fr": "Taille :",
+    "ja": "サイズ:",
+    "ko": "크기:"
+   },
+   "after": {
+    "de": "Situation",
+    "es": "Situation",
+    "fr": "Situation",
+    "ja": "Situation",
+    "ko": "Situation"
+   }
+  },
   "Social: the Map, with New QSO, Operating Aids and QSO Details beside it": {
    "translations": {
     "de": "Gespräch: die Karte, daneben Neues QSO, Betriebshilfen und QSO-Details",
@@ -831,6 +1151,22 @@
     "fr": "Show who hears",
     "ja": "Show who hears",
     "ko": "Show who hears"
+   }
+  },
+  "Spotters:": {
+   "translations": {
+    "de": "Spotter:",
+    "es": "Spotters:",
+    "fr": "Spotters :",
+    "ja": "スポッター:",
+    "ko": "스포터:"
+   },
+   "after": {
+    "de": "Spotter",
+    "es": "Spotter",
+    "fr": "Spotter",
+    "ja": "Spotter",
+    "ko": "Spotter"
    }
   },
   "Station identity, callsign, grid square and logs folder.": {
@@ -865,6 +1201,38 @@
     "ko": "Streets and buildings (zoom 15)"
    }
   },
+  "Strength:": {
+   "translations": {
+    "de": "Stärke:",
+    "es": "Intensidad:",
+    "fr": "Intensité :",
+    "ja": "濃さ:",
+    "ko": "진하기:"
+   },
+   "after": {
+    "de": "Streets and buildings (zoom 15)",
+    "es": "Streets and buildings (zoom 15)",
+    "fr": "Streets and buildings (zoom 15)",
+    "ja": "Streets and buildings (zoom 15)",
+    "ko": "Streets and buildings (zoom 15)"
+   }
+  },
+  "Sun at:": {
+   "translations": {
+    "de": "Sonne zu:",
+    "es": "Sol a las:",
+    "fr": "Soleil à :",
+    "ja": "太陽の時刻:",
+    "ko": "태양 기준:"
+   },
+   "after": {
+    "de": "Sun at {grid}: up {deg}°",
+    "es": "Sun at {grid}: up {deg}°",
+    "fr": "Sun at {grid}: up {deg}°",
+    "ja": "Sun at {grid}: up {deg}°",
+    "ko": "Sun at {grid}: up {deg}°"
+   }
+  },
   "Thanks, in free text (13 characters at most)": {
    "translations": {
     "de": "Danke, als freier Text (höchstens 13 Zeichen)",
@@ -895,6 +1263,38 @@
     "fr": "Violet",
     "ja": "Violet",
     "ko": "Violet"
+   }
+  },
+  "Weather:": {
+   "translations": {
+    "de": "Wetter:",
+    "es": "Tiempo:",
+    "fr": "Météo :",
+    "ja": "天気:",
+    "ko": "날씨:"
+   },
+   "after": {
+    "de": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens",
+    "es": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens",
+    "fr": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens",
+    "ja": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens",
+    "ko": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"
+   }
+  },
+  "Width:": {
+   "translations": {
+    "de": "Breite:",
+    "es": "Grosor:",
+    "fr": "Épaisseur :",
+    "ja": "太さ:",
+    "ko": "굵기:"
+   },
+   "after": {
+    "de": "Why it's interesting",
+    "es": "Why it's interesting",
+    "fr": "Why it's interesting",
+    "ja": "Why it's interesting",
+    "ko": "Why it's interesting"
    }
   },
   "none downloaded": {
@@ -943,6 +1343,22 @@
     "fr": "{have} of {n} park has an outline ({from}).",
     "ja": "{have} of {n} park has an outline ({from}).",
     "ko": "{have} of {n} park has an outline ({from})."
+   }
+  },
+  "{label}:": {
+   "translations": {
+    "de": "{label}:",
+    "es": "{label}:",
+    "fr": "{label} :",
+    "ja": "{label}:",
+    "ko": "{label}:"
+   },
+   "after": {
+    "de": "{labels} for {qsos}, {pages}.",
+    "es": "{labels} for {qsos}, {pages}.",
+    "fr": "{labels} for {qsos}, {pages}.",
+    "ja": "{labels} for {qsos}, {pages}.",
+    "ko": "{labels} for {qsos}, {pages}."
    }
   },
   "{n} calls, downloaded {date} (off).": {

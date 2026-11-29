@@ -39,17 +39,17 @@ namespace {
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.station", nil, N(@"Your Station")},
-        {@"settings.station", @"settings.station.call", N(@"Callsign:"), nil, &settings::stationCall.spec, true, N(@"e.g. KW9D"),
+        {@"settings.station", @"settings.station.call", N(@"Callsign"), nil, &settings::stationCall.spec, true, N(@"e.g. KW9D"),
          ^NSString * { return @(settings::stationCall.get().c_str()); }},
-        {@"settings.station", @"settings.station.grid", N(@"Grid:"), nil, &settings::stationGrid.spec, true, N(@"e.g. EN52"),
+        {@"settings.station", @"settings.station.grid", N(@"Grid"), nil, &settings::stationGrid.spec, true, N(@"e.g. EN52"),
          ^NSString * { return @(settings::stationGrid.get().c_str()); }},
-        {@"settings.station", @"settings.station.folder", N(@"Logs folder:"), nil, &settings::logsFolder.spec, true, nil,
+        {@"settings.station", @"settings.station.folder", N(@"Logs folder"), nil, &settings::logsFolder.spec, true, nil,
          ^NSString * {
              NSString *folder = @(settings::logsFolder.get().c_str());
              return folder.length ? folder.stringByAbbreviatingWithTildeInPath : T(@"(none)");
          }},
         {@"settings.station", @"settings.station.folder.choose", N(@"Choose...")},
-        {@"settings.station", @"settings.station.profile", N(@"Profile in use:"), nil, &settings::qsoProfile.spec},
+        {@"settings.station", @"settings.station.profile", N(@"Profile in use"), nil, &settings::qsoProfile.spec},
         {@"settings.station", @"settings.station.save", N(@"Save")},
         {@"settings.profiles", nil, N(@"Station Profiles")},
         {@"settings.profiles", @"settings.profiles.add", N(@"Add...")},

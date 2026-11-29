@@ -44,15 +44,15 @@ const settingssearch::Entries &entries() {
         {@"settings.spots", @"settings.spots.chevron.psk", @"PSKReporter", nil, &settings::spotsPsk.spec, false},
         {@"settings.spots", @"settings.spots.card.psk", N(@"Who hears whom, on the digital modes")},
         {@"settings.spots", @"settings.spots.pskquery", N(@"Reports"), nil, &settings::spotsPskQuery.spec, true, nil,
-         ^NSString * { return T(pskQueries()[(NSUInteger)std::clamp(spotfeeds::config().pskQuery, 0, 3)]); }, true},
-        {@"settings.spots", @"settings.spots.pskcall", N(@"Callsign:"), nil, &settings::spotsPskCall.spec, true, N(@"your callsign (Your Station)")},
-        {@"settings.spots", @"settings.spots.pskarea", N(@"State or section"), nil, &settings::spotsPskArea.spec, true, N(@"from your grid square"), nil, true},
-        {@"settings.spots", @"settings.spots.email", N(@"Your email"), nil, &settings::spotsPskEmail.spec, true, N(@"optional"), nil, true},
+         ^NSString * { return T(pskQueries()[(NSUInteger)std::clamp(spotfeeds::config().pskQuery, 0, 3)]); }},
+        {@"settings.spots", @"settings.spots.pskcall", N(@"Callsign"), nil, &settings::spotsPskCall.spec, true, N(@"your callsign (Your Station)")},
+        {@"settings.spots", @"settings.spots.pskarea", N(@"State or section"), nil, &settings::spotsPskArea.spec, true, N(@"from your grid square")},
+        {@"settings.spots", @"settings.spots.email", N(@"Your email"), nil, &settings::spotsPskEmail.spec, true, N(@"optional")},
         {@"settings.spots", @"settings.spots.save", N(@"Save")},
         {@"settings.spots", @"settings.spots.chevron.clubsota", @"ClubsOTA", nil, &settings::spotsClubsota.spec, false},
         {@"settings.spots", @"settings.spots.card.clubsota", N(@"Park activations, from an independent club programme")},
         {@"settings.spots", @"settings.spots.clubsotawhich", N(@"Spots"), nil, &settings::spotsClubsotaBoard.spec, true, nil,
-         ^NSString * { return T(clubsotaBoards()[spotfeeds::config().clubsotaBoard ? 1 : 0]); }, true},
+         ^NSString * { return T(clubsotaBoards()[spotfeeds::config().clubsotaBoard ? 1 : 0]); }},
         {@"settings.spots", @"settings.spots.account.clubsota", N(@"Account...")},
         {@"settings.spots", @"settings.spots.clubsota.remove", N(@"Remove")},
         {@"settings.spots", @"settings.spots.chevron.hrdlog", @"HRDLog.net On Air", nil, &settings::spotsHrdlog.spec, false},
@@ -133,8 +133,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [_commands setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *commandsRow = [NSStackView stackViewWithViews:@[ _commands, _insert ]];
     commandsRow.spacing = 6;
-    _view = [NSStackView stackViewWithViews:@[ field(colon(T(@"Name")), _name), field(colon(T(@"Node")), _nodeBox), field(colon(T(@"Login")), _login),
-                                               field(colon(T(@"Then send")), commandsRow), _noSkimmer ]];
+    _view = [NSStackView stackViewWithViews:@[ field(T(@"Name"), _name), field(T(@"Node"), _nodeBox), field(T(@"Login"), _login),
+                                               field(T(@"Then send"), commandsRow), _noSkimmer ]];
     _view.orientation = NSUserInterfaceLayoutOrientationVertical;
     _view.alignment = NSLayoutAttributeLeading;
     _view.spacing = 8;

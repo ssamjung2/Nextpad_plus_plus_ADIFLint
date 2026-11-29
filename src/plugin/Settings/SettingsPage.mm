@@ -95,9 +95,6 @@ NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *
     return sectionGroup(title, symbol, views, identifier, NO, nil);
 }
 
-// "Callsign:" in the language in use (French puts a space before the colon).
-NSString *colon(NSString *label) { return TF(@"{label}:", @{@"label" : label}); }
-
 // A field's name beside its control, as System Settings sets a row: the name leading, the control at the trailing
 // edge at a steady width.
 NSStackView *field(NSString *label, NSView *control) {

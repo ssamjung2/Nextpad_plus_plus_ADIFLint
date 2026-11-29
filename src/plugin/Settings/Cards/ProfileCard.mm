@@ -29,7 +29,7 @@ static NSString *const kProfileFieldTitles[] = {N(@"Callsign"), N(@"Operator"), 
 static NSString *const kProfileFieldHints[] = {N(@"e.g. KW9D"),  N(@"If someone else operates"), N(@"e.g. EN52wa"), N(@"e.g. IN"),
                                                N(@"e.g. Marion"), N(@"e.g. KX2"), N(@"e.g. End-fed half-wave"), N(@"Watts, e.g. 5")};
 // Station Facts: what Operating Aids' scripts say that ADIF has no field for (adif::kStationFacts' order).
-static NSString *const kFactTitles[] = {N(@"Name:"), N(@"QTH:"), N(@"Licensed:"), N(@"Age:"), N(@"Weather:"), N(@"Club:"), N(@"About:")};
+static NSString *const kFactTitles[] = {N(@"Name"), N(@"QTH"), N(@"Licensed"), N(@"Age##person"), N(@"Weather"), N(@"Club"), N(@"About")};
 static NSString *const kFactHints[] = {N(@"As you give it, e.g. Andy"), N(@"e.g. Indianapolis, Indiana"), N(@"The year, e.g. 1998"),
                                        N(@"Only if you like to give it"), N(@"e.g. Sunny, 15 C"),        N(@"e.g. Indianapolis DX Club"),
                                        N(@"A line for the About script")};
@@ -146,12 +146,12 @@ static std::string trimmedStd(NSString *s) {
     // Station: its name and the fields New QSO writes into each QSO.
     [parts addObject:cardHeading(N(@"Station"))];
     _name = [self box:@"Such as Home, Portable or Club" identifier:@"profile.name"];
-    [parts addObject:field(colon(T(@"Profile name")), _name)];
+    [parts addObject:field(T(@"Profile name"), _name)];
     for (size_t i = 0; i < std::size(adif::kProfileFields); ++i) {
         NSTextField *f = [self box:kProfileFieldHints[i] identifier:[@"profile.field." stringByAppendingString:@(adif::kProfileFields[i])]];
         f.toolTip = TF(@"{field}, written with each QSO", @{@"field" : @(adif::kProfileFields[i])});
         [_fieldBoxes addObject:f];
-        [parts addObject:field(colon(T(kProfileFieldTitles[i])), f)];
+        [parts addObject:field(T(kProfileFieldTitles[i]), f)];
     }
     // Station Facts: what the scripts say, never written into a QSO.
     _factsHeading = cardHeading(N(@"Station Facts"));
@@ -172,13 +172,13 @@ static std::string trimmedStd(NSString *s) {
     _tqslLocation.identifier = @"profile.tqsllocation";
     _tqslLocation.target = self;
     _tqslLocation.action = @selector(changed:);
-    [parts addObject:field(colon(T(@"TQSL Location")), _tqslLocation)];
+    [parts addObject:field(T(@"TQSL Location"), _tqslLocation)];
     // TQSL's certificates; choosing one whose key has a passphrase asks for it.
     _certificate = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _certificate.identifier = @"profile.certificate";
     _certificate.target = self;
     _certificate.action = @selector(certificateChosen:);
-    [parts addObject:field(colon(T(@"TQSL Certificate")), _certificate)];
+    [parts addObject:field(T(@"TQSL Certificate"), _certificate)];
     _certificateNote = [NSTextField wrappingLabelWithString:@""];
     _certificateNote.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     _certificateNote.textColor = theme::faint();
@@ -207,7 +207,7 @@ static std::string trimmedStd(NSString *s) {
             popup.identifier = [@"profile.link." stringByAppendingString:ADIFString(in->id)];
             [_linkPopups addObject:popup];
             _linkIntegrations.push_back(in->id);
-            [parts addObject:field(colon(T(ADIFString(in->name))), popup)];
+            [parts addObject:field(T(ADIFString(in->name)), popup)];
         }
     }
     _status = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());

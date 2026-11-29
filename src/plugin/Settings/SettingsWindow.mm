@@ -750,7 +750,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     for (const settingspage::Entry &p : settingspage::all()) {
         settingssearch::Entries entries = [p.page searchEntries];
         for (const settingssearch::Entry &e : entries) {
-            NSString *title = !e.translated ? e.title : e.colon ? TF(@"{label}:", @{@"label" : T(e.title)}) : T(e.title);
+            NSString *title = e.translated ? T(e.title) : e.title;
             [out addObject:@[ p.key, e.control ?: e.group ?: @"", title ?: @"", e.hint ? T(e.hint) : @"", e.keywords ? T(e.keywords) : @"" ]];
         }
     }

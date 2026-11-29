@@ -20,8 +20,8 @@ namespace {
 const settingssearch::Entries &cardTable() {
     static const settingssearch::Entries table = {
         {@"account", @"account.capability.none", N(@"Sign-in only in this version of ADIF Lint")},
-        {@"account", @"account.log", N(@"Log callsign"), nil, nullptr, true, nil, nil, true},
-        {@"account", @"account.user", N(@"Username"), nil, nullptr, true, nil, nil, true},
+        {@"account", @"account.log", N(@"Log callsign"), nil, nullptr, true},
+        {@"account", @"account.user", N(@"Username"), nil, nullptr, true},
         {@"account", @"account.save", N(@"Save")},
         {@"account", @"account.test", N(@"Test Sign-In")},
         {@"account", @"account.remove", N(@"Remove")},
@@ -39,11 +39,11 @@ settingssearch::Entries accountCardEntries(const Integration &in, NSString *card
     const settingssearch::Entries &table = cardTable();
     settingssearch::Entries out = {{@"settings.accounts", card, title, nil, nullptr, false}};
     if (!integrations::capabilities(in)) out.push_back({@"settings.accounts", at(@"account.capability.none"), table[0].title});
-    out.push_back({@"settings.accounts", at(@"account.log"), table[1].title, nil, nullptr, true, nil, nil, true});
+    out.push_back({@"settings.accounts", at(@"account.log"), table[1].title, nil, nullptr, true});
     NSString *user = in.userLabel.empty() ? table[2].title : ADIFString(in.userLabel), *secret = ADIFString(in.secretLabel);
     out.push_back({@"settings.accounts", at(@"account.user"), user, nil, nullptr, true,
-                   in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : user, nil, true});
-    out.push_back({@"settings.accounts", at(@"account.secret"), secret, nil, nullptr, true, nil, nil, true});
+                   in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : user});
+    out.push_back({@"settings.accounts", at(@"account.secret"), secret, nil, nullptr, true});
     for (size_t i = 3; i < table.size(); ++i) out.push_back({@"settings.accounts", at(table[i].control), table[i].title});
     return out;
 }
@@ -242,7 +242,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _userField.placeholderString = in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : userLabel;
     _userField.delegate = self;
     _userField.identifier = @"account.user";
-    _userRow = field(colon(userLabel), _userField);
+    _userRow = field(userLabel, _userField);
     _userRow.hidden = in.credential == adif::integrations::CredentialKind::ApiKey;
     _userRow.identifier = @"account.userrow";
 
@@ -250,7 +250,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _secretField.placeholderString = secretLabel;
     _secretField.delegate = self;
     _secretField.identifier = @"account.secret";
-    _secretRow = field(colon(secretLabel), _secretField);
+    _secretRow = field(secretLabel, _secretField);
 
     _failure = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _failure.identifier = @"account.failure";

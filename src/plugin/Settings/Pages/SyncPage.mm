@@ -233,7 +233,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         name.target = self, name.action = @selector(syncRenamed:);
         ((NSTextFieldCell *)name.cell).sendsActionOnEndEditing = YES;
         [name.widthAnchor constraintEqualToConstant:240].active = YES;
-        add(field(colon(T(@"Name")), name));
+        add(field(T(@"Name"), name));
 
         // ── From ──
         add(ui::syncHeading(@"From"));
@@ -292,14 +292,14 @@ std::string idPart(NSView *v, NSUInteger n) {
                 fieldName.target = self, fieldName.action = @selector(syncStepEdited:);
                 ((NSTextFieldCell *)fieldName.cell).sendsActionOnEndEditing = YES;
                 [fieldName.widthAnchor constraintEqualToConstant:200].active = YES;
-                [stepBody addObject:field(colon(T(@"Field")), fieldName)];
+                [stepBody addObject:field(T(@"Field"), fieldName)];
                 if (st.kind == "add") {
                     NSTextField *value = [NSTextField textFieldWithString:ADIFString(st.value)];
                     value.identifier = ident([stepPrefix stringByAppendingString:@".value"]);
                     value.target = self, value.action = @selector(syncStepEdited:);
                     ((NSTextFieldCell *)value.cell).sendsActionOnEndEditing = YES;
                     [value.widthAnchor constraintEqualToConstant:200].active = YES;
-                    [stepBody addObject:field(colon(T(@"Value")), value)];
+                    [stepBody addObject:field(T(@"Value"), value)];
                     NSButton *replace = [NSButton checkboxWithTitle:T(@"Replace a value the QSO has") target:self action:@selector(syncStepEdited:)];
                     replace.identifier = ident([stepPrefix stringByAppendingString:@".replace"]);
                     replace.state = st.replace ? NSControlStateValueOn : NSControlStateValueOff;
@@ -370,7 +370,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         books.target = self, books.action = @selector(syncLogbookChosen:);
         add([self syncSubCard:[key stringByAppendingString:@".to.logbook"] title:T(@"Local logbook") subtitle:bookName symbol:@"books.vertical" toggle:nil
                         about:T(@"A logbook in ADIF Lint's own database (Settings, Database) that gets each QSO too.")
-                         body:@[ field(colon(T(@"Logbook")), books) ]]);
+                         body:@[ field(T(@"Logbook"), books) ]]);
         for (const std::string &acct : accounts) {
             const adif::sync::Destination *dest = nullptr;
             for (const adif::sync::Destination &d : p.destinations)
@@ -404,7 +404,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             add([self syncSubCard:[NSString stringWithFormat:@"%@.to.%@", key, a] title:ADIFString(in ? in->name : acct)
                          subtitle:dest && dest->on ? syncTimingTitle(chosen) : T(@"Off") symbol:@"icloud.and.arrow.up" toggle:toggle
                             about:ADIFString(adif::sync::limitsFor(acct).source)
-                             body:@[ field(colon(T(@"When")), timing), holdRow, line ]]);
+                             body:@[ field(T(@"When"), timing), holdRow, line ]]);
         }
 
         NSStackView *buttons = [NSStackView stackViewWithViews:@[]];

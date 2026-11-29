@@ -59,25 +59,25 @@ std::vector<DisplayRow> displayRows() {
     auto note = [&](NSString *text) { rows.push_back({nil, text, nil, true, {}}); };
     auto add = [&](const DisplayChoice &c) { rows.push_back({nil, nil, nil, false, {c}}); };
     group(@"colours", N(@"Colours"), @"paintpalette");
-    add({settings::mapPalette, @"settings.mapdisplay.palette", kPaletteTitles, N(@"Palette:"),
+    add({settings::mapPalette, @"settings.mapdisplay.palette", kPaletteTitles, N(@"Palette"),
          N(@"Colour-blind safe: colours that stay apart for red-green and blue-yellow colour blindness. Light: for printing. Night (red): red on "
          @"black, to keep your night vision")});
     group(@"markers", N(@"Markers"), @"mappin.and.ellipse");
-    add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size:"), nil});
-    add({settings::mapMarkerShape, @"settings.mapdisplay.shape", @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape:"),
+    add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size"), nil});
+    add({settings::mapMarkerShape, @"settings.mapdisplay.shape", @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape"),
          N(@"By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the other programs (WWFF, SOTA, IOTA and the rest) "
          @"as diamonds. With All squares, contacts shown as dots are squares too")});
-    add({settings::mapContactMarker, @"settings.mapdisplay.contact", @[ N(@"Pins"), N(@"Dots"), N(@"Crosshairs") ], N(@"Contacts:"), nil});
+    add({settings::mapContactMarker, @"settings.mapdisplay.contact", @[ N(@"Pins"), N(@"Dots"), N(@"Crosshairs") ], N(@"Contacts"), nil});
     group(@"areas", N(@"Worked areas"), @"square.grid.3x3.fill");
-    add({settings::mapSquareFill, @"settings.mapdisplay.fill", @[ N(@"Solid##fill"), N(@"See-through"), N(@"Outlines") ], N(@"Grid squares:"), nil});
-    add({settings::mapAreaShade, @"settings.mapdisplay.shade", @[ N(@"Light##shade"), N(@"Medium##shade"), N(@"Strong##shade") ], N(@"Other areas:"),
+    add({settings::mapSquareFill, @"settings.mapdisplay.fill", @[ N(@"Solid##fill"), N(@"See-through"), N(@"Outlines") ], N(@"Grid squares"), nil});
+    add({settings::mapAreaShade, @"settings.mapdisplay.shade", @[ N(@"Light##shade"), N(@"Medium##shade"), N(@"Strong##shade") ], N(@"Other areas"),
          N(@"How strongly worked countries, states, counties and zones are shaded")});
     add({settings::mapHatch, @"settings.mapdisplay.hatch", N(@"Hatch what isn't confirmed"),
          N(@"Worked squares, countries and areas not yet confirmed get diagonal lines, so confirmation shows without relying on colour")});
     group(@"lines", N(@"Lines to contacts"), @"line.diagonal");
-    add({settings::mapLineStyle, @"settings.mapdisplay.line", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line:"), nil});
-    add({settings::mapLineWidth, @"settings.mapdisplay.width", @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width:"), nil});
-    add({settings::mapLineOpacity, @"settings.mapdisplay.strength", @[ N(@"Faint"), N(@"Medium##strength"), N(@"Solid##strength") ], N(@"Strength:"),
+    add({settings::mapLineStyle, @"settings.mapdisplay.line", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line"), nil});
+    add({settings::mapLineWidth, @"settings.mapdisplay.width", @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width"), nil});
+    add({settings::mapLineOpacity, @"settings.mapdisplay.strength", @[ N(@"Faint"), N(@"Medium##strength"), N(@"Solid##strength") ], N(@"Strength"),
          N(@"Each line is its contact's marker colour; this is how strongly it shows")});
     add({settings::mapArcs, @"settings.mapdisplay.arcs", N(@"Arch over the globe"),
          N(@"On the globe, draw each line as an arch rising over it (for looks: the true path, and the beam heading, is the straight line "
@@ -85,14 +85,14 @@ std::vector<DisplayRow> displayRows() {
     group(@"spots", N(@"Spots"), @"antenna.radiowaves.left.and.right");
     // Spotters: when never chosen, as mapSpotters said when the page was made (the Map asks each time it draws).
     add({settings::mapSpotterStyle, @"settings.mapdisplay.spotters",
-         @[ N(@"Hidden##spotters"), N(@"Faint grey"), N(@"Markers"), N(@"Markers and calls") ], N(@"Spotters:"),
+         @[ N(@"Hidden##spotters"), N(@"Faint grey"), N(@"Markers"), N(@"Markers and calls") ], N(@"Spotters"),
          N(@"The stations that heard the spots (a cluster's spotters, RBN skimmers; for PSKReporter, you), each a triangle. Point at a "
          @"spot or a spotter for its lines"),
          spottersFallback()});
     add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotlines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
-         N(@"Lines:"),
+         N(@"Lines"),
          N(@"The lines from the spotters (the Spots layer's Overlay). The spot under the pointer always shows its lines in its own colour")});
-    note(N(@"Labels show:"));
+    note(N(@"Labels show"));
     add({settings::mapSpotLabelMode, @"settings.mapdisplay.spotmode", N(@"Mode"), N(@"Under each spot's call (the Spots layer's Labels): its mode")});
     add({settings::mapSpotLabelFreq, @"settings.mapdisplay.spotfreq", N(@"Frequency"), N(@"Under each spot's call: its frequency in kHz")});
     add({settings::mapSpotLabelAge, @"settings.mapdisplay.spotage", N(@"Time since spotted"),
@@ -106,7 +106,7 @@ std::vector<DisplayRow> displayRows() {
     add({settings::mapSpotRate, @"settings.mapdisplay.spotrate", N(@"Show the spot rate"),
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
     group(@"parks", N(@"POTA parks"), @"leaf");
-    add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
+    add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline"),
          N(@"For the parks whose outlines you downloaded (Settings, Reference Data, Park outlines): a badge on the outline, or the outline "
          @"and the park's label alone once it is big enough to see (zoomed further out, the badge again)")});
     group(@"sun", N(@"Sun"), @"sun.max");
@@ -115,20 +115,20 @@ std::vector<DisplayRow> displayRows() {
     add({settings::mapGreyLine, @"settings.mapdisplay.greyline", N(@"Grey line"),
          N(@"The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for "
          @"long-distance openings")});
-    add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at:"),
+    add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});
     group(@"map", N(@"On the map"), @"map");
     add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
-         N(@"Reference layers:"),
+         N(@"Reference layers"),
          N(@"How strongly the grid, the overlays' lines and names, and the distance rings show: subtle or faint, your QSOs, parks and "
          @"spots stand out from them")});
     add({settings::mapLegend, @"settings.mapdisplay.legend",
          @[ N(@"Off##legend"), N(@"Top right"), N(@"Bottom left"), N(@"Top left"), N(@"Bottom right") ],
-         N(@"Legend:"),
+         N(@"Legend"),
          N(@"The key to the map's colours and markers; click a spot's kind or band, or another program, in it to hide or show those. Drag it to another corner")});
-    add({settings::mapLegendLayout, @"settings.mapdisplay.legendlayout", @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout:"),
+    add({settings::mapLegendLayout, @"settings.mapdisplay.legendlayout", @[ N(@"Column"), N(@"Across the map") ], N(@"Legend layout"),
          N(@"A column in its corner, or a band across the map's top or bottom edge")});
-    add({settings::mapTextSize, @"settings.mapdisplay.textsize", @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text:"),
+    add({settings::mapTextSize, @"settings.mapdisplay.textsize", @[ N(@"Standard##text"), N(@"Large##text") ], N(@"Map text"),
          N(@"How big the map's labels, legend, tags and information box are")});
     add({settings::mapFlags, @"settings.mapdisplay.flags", N(@"Country flags"),
          N(@"A flag before each DXCC entity and station: in the list's Country and DXCC entity columns and the selected panel's title")});

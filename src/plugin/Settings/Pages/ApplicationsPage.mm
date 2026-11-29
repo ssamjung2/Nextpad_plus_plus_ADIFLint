@@ -172,15 +172,15 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             NSTextField *port = text(@"port", i.port > 0 ? [NSString stringWithFormat:@"%d", i.port] : @"", [NSString stringWithFormat:@"%d", a->port],
                                      T(@"The port it sends to; empty is its usual one"));
             [port.widthAnchor constraintEqualToConstant:80].active = YES;
-            [body addObject:field(colon(T(@"Port")), port)];
+            [body addObject:field(T(@"Port"), port)];
         }
         if (a->protocol == Protocol::WsjtxUdp)
-            [body addObject:field(colon(T(@"Multicast group")),
+            [body addObject:field(T(@"Multicast group"),
                                   text(@"multicast", ADIFString(i.multicast), T(@"none: this Mac only"),
                                        T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs hear it too; "
                                          @"the same group as in its UDP Server setting")))];
         if (a->protocol == Protocol::Rigctld)
-            [body addObject:field(colon(T(@"Address")), text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
+            [body addObject:field(T(@"Address"), text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
                                                             T(@"rigctld's host and port (4532 unless started with -t)")))];
         if (a->protocol == Protocol::FileWatch) {
             NSTextField *path = wrapping(i.path.empty() ? @"" : ADIFString(i.path).stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize,
@@ -190,7 +190,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             choose.identifier = [prefix stringByAppendingString:@".choose"];
             NSStackView *row = [NSStackView stackViewWithViews:@[ path, choose ]];
             row.spacing = 8;
-            [body addObject:field(colon(T(@"File")), row)];
+            [body addObject:field(T(@"File"), row)];
         }
         if (a->protocol == Protocol::N1mmUdp || a->protocol == Protocol::MacLoggerUdp) {
             NSButton *radio = [ADIFWrappingCheckbox boxWithTitle:@"New QSO follows its radio" target:nil action:nil];

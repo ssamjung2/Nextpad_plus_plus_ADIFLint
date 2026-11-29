@@ -42,8 +42,7 @@ const settingssearch::Entries &entries() {
              for (int d : kKeepDays)
                  if (d == localdb::keepDays()) return keepTitle(d);
              return keepTitle(30);
-         },
-         true},
+         }},
         {@"settings.database.data", @"settings.db.spots.clear", N(@"Clear Recorded Spots")},
         {@"settings.database.data", @"settings.db.chevron.db.backup", N(@"Backup & Restore"), nil, &settings::dbAutoBackup.spec},
         {@"settings.database.data", @"settings.db.backup.now", N(@"Back Up Now...")},
@@ -209,7 +208,7 @@ static NSString *byteText(long long bytes) {
             stringByAppendingString:b.callsign.empty() ? @"" : ADIFString(" · " + b.callsign)];
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(b.name) subtitle:subtitle symbol:@"book.closed" toggle:nil
             pills:@[] about:TF(@"Made {date}. Sync can keep QSOs here as it does in a log file.", @{@"date" : ADIFString(b.created.substr(0, 10))})
-            details:nil body:@[ field(colon(T(@"Name")), name), row, danger ]];
+            details:nil body:@[ field(T(@"Name"), name), row, danger ]];
         card.statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
         _dbBookCards[key] = card;
         [_dbBooks addArrangedSubview:card];

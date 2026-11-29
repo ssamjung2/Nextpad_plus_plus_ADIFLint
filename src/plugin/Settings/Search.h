@@ -26,7 +26,6 @@ struct Entry {
     bool translated = true;  ///< false: a name from data (an account's, a profile's, a source's), searched as it is
     NSString *hint = nil;    ///< a field's placeholder, English (N()), which the page shows in it; found as the field
     NSString *(^shown)(void) = nil;  ///< what the control shows now (a field's text, a popup's choice), found as the control; nil none
-    bool colon = false;      ///< its label is shown with a colon after it, in the language's way ("Region:", "Région :")
 };
 
 /// A page's entries, in the order it shows them: its static table's rows (`table`), and where it shows items made from data (its

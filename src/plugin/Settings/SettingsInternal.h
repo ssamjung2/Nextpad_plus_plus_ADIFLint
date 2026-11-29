@@ -31,7 +31,6 @@ using ui::settingsGlyph;  // UI/Pills.h: a category's symbol
 // SettingsPage.mm: the rows, sections and cards the pages are made of.
 NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control);
 NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier);
-NSString *colon(NSString *label);
 NSStackView *field(NSString *label, NSView *control);
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle);
 /// A setting's row as the Settings plan's section 5 draws one: its name (13 pt, medium; no colon), with `details` an i beside it, and

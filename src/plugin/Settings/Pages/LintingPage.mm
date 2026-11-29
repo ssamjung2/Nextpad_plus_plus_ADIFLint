@@ -29,7 +29,7 @@ NSString *const kRulesUrl = @"https://github.com/ssamjung2/Nextpad_plus_plus_ADI
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.adifversion", nil, N(@"ADIF Version")},
-        {@"settings.adifversion", @"settings.adifversion.popup", N(@"Check against:"), nil, &settings::adifVersion.spec, true, nil,
+        {@"settings.adifversion", @"settings.adifversion.popup", N(@"Check against"), nil, &settings::adifVersion.spec, true, nil,
          ^NSString * {
              for (const auto &[value, title] : adifhost::adifVersionChoices())
                  if (value == settings::adifVersion.get()) return @(title.c_str());

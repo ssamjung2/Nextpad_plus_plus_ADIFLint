@@ -48,7 +48,7 @@ const settingssearch::Entries &entries() {
         {@"settings.offline", nil, N(@"Offline Mode"), nil, &settings::offline.spec},
         {@"settings.slownet", nil, N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
         {@"settings.language", nil, N(@"Language"), nil, nullptr, true, nil, ^NSString * { return languageShown(); }},  // its heading sums up the language chosen
-        {@"settings.language", @"settings.language.popup", N(@"Language:"), nil, &settings::uiLanguage.spec, true, nil, ^NSString * { return languageShown(); }},
+        {@"settings.language", @"settings.language.popup", N(@"Language"), nil, &settings::uiLanguage.spec, true, nil, ^NSString * { return languageShown(); }},
         {@"settings.keyboard", nil, N(@"Keyboard Shortcuts")},
         {@"settings.keyboard", @"settings.keyboard.add", N(@"Add...")},
         {@"settings.keyboard", @"settings.keyboard.change", N(@"Change...")},
