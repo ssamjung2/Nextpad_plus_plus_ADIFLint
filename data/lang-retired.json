@@ -353,6 +353,54 @@
     "ko": "Data & Awards"
    }
   },
+  "IOTA Groups": {
+   "translations": {
+    "de": "IOTA-Gruppen",
+    "es": "Grupos IOTA",
+    "fr": "Groupes IOTA",
+    "ja": "IOTA グループ",
+    "ko": "IOTA 그룹"
+   },
+   "after": {
+    "de": "IOTA (islands)",
+    "es": "IOTA (islands)",
+    "fr": "IOTA (islands)",
+    "ja": "IOTA (islands)",
+    "ko": "IOTA (islands)"
+   }
+  },
+  "LoTW Users": {
+   "translations": {
+    "de": "LoTW-Nutzer",
+    "es": "Usuarios de LoTW",
+    "fr": "Utilisateurs LoTW",
+    "ja": "LoTW ユーザー",
+    "ko": "LoTW 사용자"
+   },
+   "after": {
+    "de": "LoTW (last upload)",
+    "es": "LoTW (last upload)",
+    "fr": "LoTW (last upload)",
+    "ja": "LoTW (last upload)",
+    "ko": "LoTW (last upload)"
+   }
+  },
+  "Map Detail": {
+   "translations": {
+    "de": "Kartendetails",
+    "es": "Detalle del mapa",
+    "fr": "Détails de la carte",
+    "ja": "マップの詳細",
+    "ko": "지도 세부 정보"
+   },
+   "after": {
+    "de": "Interactive Map",
+    "es": "Interactive Map",
+    "fr": "Interactive Map",
+    "ja": "Interactive Map",
+    "ko": "Interactive Map"
+   }
+  },
   "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": {
    "translations": {
     "de": "Kartendetails zeigen beim Hineinzoomen Straßen, Gebäude und Ortsnamen auf der Karte. Laden Sie die Regionen herunter, aus denen Sie loggen oder die Sie aktivieren. Jede wird auf diesem Mac gespeichert, sodass die Karte sie schnell und ohne Netzwerkverbindung zeichnet. Wählen Sie eine Detailstufe; mehr Detail bedeutet einen größeren Download.",
@@ -529,6 +577,22 @@
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
    }
   },
+  "POTA Parks": {
+   "translations": {
+    "de": "POTA-Parks",
+    "es": "Parques POTA",
+    "fr": "Parcs POTA",
+    "ja": "POTA の公園",
+    "ko": "POTA 공원"
+   },
+   "after": {
+    "de": "POTA",
+    "es": "POTA",
+    "fr": "POTA",
+    "ja": "POTA",
+    "ko": "POTA"
+   }
+  },
   "POTA parks and their outlines for the Map.": {
    "translations": {
     "de": "POTA-Parks und ihre Umrisse für die Karte.",
@@ -543,6 +607,22 @@
     "fr": "Installed",
     "ja": "Installed",
     "ko": "Installed"
+   }
+  },
+  "Park Outlines": {
+   "translations": {
+    "de": "Park-Umrisse",
+    "es": "Contornos de parques",
+    "fr": "Contours des parcs",
+    "ja": "公園の輪郭",
+    "ko": "공원 윤곽"
+   },
+   "after": {
+    "de": "Park",
+    "es": "Park",
+    "fr": "Park",
+    "ja": "Park",
+    "ko": "Park"
    }
   },
   "Places POTA parks on the Map's POTA layer: with Show, a badge (a tree in a circle) at each park you've hunted or activated, at the park itself; with Overlay, a smaller badge or a dot at each park you haven't worked; and the Map's Parks in View lists them. Download fetches POTA's list of parks (pota.app, about 9.5 MB: every park's name and place) into the plugin's settings folder on this Mac; download again for new parks. ADIF Lint isn't affiliated with Parks on the Air.": {
@@ -799,6 +879,22 @@
     "fr": "Violet",
     "ja": "Violet",
     "ko": "Violet"
+   }
+  },
+  "none downloaded": {
+   "translations": {
+    "de": "keine heruntergeladen",
+    "es": "ninguna descargada",
+    "fr": "aucune téléchargée",
+    "ja": "ダウンロードなし",
+    "ko": "다운로드한 것 없음"
+   },
+   "after": {
+    "de": "none",
+    "es": "none",
+    "fr": "none",
+    "ja": "none",
+    "ko": "none"
    }
   },
   "{have} of {n} park has an outline ({from}).": {

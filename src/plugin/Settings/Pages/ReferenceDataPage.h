@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' Reference Data page: what ADIF Lint downloads and keeps on this Mac. Country data, LoTW users and IOTA groups (the
-// lookups), POTA's parks and their outlines (the parks), and Map Detail's regions.
+// Settings' Reference Data page: what ADIF Lint downloads and keeps on this Mac, in the Settings plan's three groups: Lookups (country
+// data, LoTW users, IOTA groups), Parks (POTA's parks and their outlines) and Map detail (Map Detail's regions). Each dataset is a
+// row alike (the plan's section 5): its name and purpose, a status pill and one action, its status under it.
 //
 // Hosting:     a page of the Settings window (Settings/PageTable.mm, key data), made the first time it is needed.
-// Identifiers: settings.country (.update), settings.lotwusers (.update), settings.iota (.update), settings.pota (.update),
-//              settings.outlines (.location, .download, .status, .cards, .card, .remove, .none, .summary, .switch), settings.mapdetail
-//              (.region, .level, .check, .download, .stop, .status, .regions, .none, .region.<path>).
+// Identifiers: the groups settings.lookups, settings.parks, settings.mapdetail; the rows settings.country (.update), settings.lotwusers
+//              (.update), settings.iota (.update), settings.pota (.update), settings.outlines (.status; its parts .parts: .location,
+//              .download, .cards, .card, .remove, .none, .summary) and .switch's row, settings.mapregions (its action
+//              settings.mapdetail.stop, its status settings.mapdetail.status; its parts settings.mapdetail.parts: .region, .level,
+//              .check, .download, .regions, .none, .region.<path>).
 // Settings:    outlinesLocation, parkOutlinesOn.
 // Network:     each download goes through its service (Services/Country, LotwUsers, IotaGroups, PotaParks, ParkOutlines, MapDetail).
 // See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, section 3 and Phase 4.
@@ -15,8 +18,8 @@
 #import "Settings/SettingsPage.h"
 
 @interface ADIFReferenceDataPage : ADIFSettingsPage
-/// Their groups' main buttons, which Settings puts in the headings; Country data's is the one its link focuses.
-@property(nonatomic, readonly) NSButton *countryUpdate, *iotaUpdate, *potaUpdate;
+/// Country data's action (Update, or Download), which Settings' link to the country data focuses.
+@property(nonatomic, readonly) NSButton *countryUpdate;
 /// What a download said (the status it shows), and whether it worked; also the status as it is now, when Settings is made.
 - (void)setCountryStatus:(NSString *)text ok:(BOOL)ok;
 - (void)setLotwUsersStatus:(NSString *)text ok:(BOOL)ok;

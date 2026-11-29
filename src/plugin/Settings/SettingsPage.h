@@ -27,6 +27,8 @@
 - (void)markGroup:(NSString *)ident positive:(BOOL)positive;
 /// A group's pill in the busy colour while its work (a download) runs.
 - (void)markGroup:(NSString *)ident busy:(BOOL)busy;
+/// A group's pill in red when what it covers failed (a download: its reason is under it).
+- (void)markGroup:(NSString *)ident failed:(BOOL)failed;
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident;
 - (void)summarizeGroups;            // what its groups' headings say, at a glance (Settings' summarize asks each page)
 - (void)revealMatch:(NSView *)match;  // a setting search found on this page, shown: nothing more by default

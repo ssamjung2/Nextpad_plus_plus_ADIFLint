@@ -128,6 +128,78 @@ NSStackView *toggleRow(NSString *label, NSSwitch *toggle) {
     return row;
 }
 
+// A setting's row (SettingsInternal.h): the name on one line with its i right after it, the note under it wrapping at the width left,
+// leading; the controls trailing, at their own size.
+NSStackView *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls) {
+    NSTextField *name = [NSTextField labelWithString:label ?: @""];
+    name.font = theme::body(NSFontWeightMedium);
+    name.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSView *title = name;
+    if (details.length) {
+        NSStackView *named = [NSStackView stackViewWithViews:@[ name, [ADIFInfoButton infoWithDetails:details] ]];
+        named.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        named.alignment = NSLayoutAttributeCenterY;
+        named.spacing = 6;
+        title = named;
+    }
+    NSStackView *column = [NSStackView stackViewWithViews:@[ title ]];
+    column.orientation = NSUserInterfaceLayoutOrientationVertical;
+    column.alignment = NSLayoutAttributeLeading;
+    column.spacing = 2;
+    if (note.length) {
+        NSTextField *line = ADIFWrappingLabel();
+        line.stringValue = note;
+        line.font = [NSFont systemFontOfSize:12];
+        line.textColor = NSColor.secondaryLabelColor;
+        [column addArrangedSubview:line];
+        [line.widthAnchor constraintEqualToAnchor:column.widthAnchor].active = YES;
+    }
+    [title.widthAnchor constraintLessThanOrEqualToAnchor:column.widthAnchor].active = YES;  // the name its own width, the i beside it
+    [column setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];  // it takes the row's room
+    [column setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *row = [NSStackView stackViewWithViews:@[ column ]];
+    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row.distribution = NSStackViewDistributionFill;
+    row.alignment = NSLayoutAttributeCenterY;
+    row.spacing = 12;
+    row.detachesHiddenViews = YES;  // an action not offered now takes no room
+    for (NSView *control in controls) {
+        [control setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [control setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [row addArrangedSubview:control];
+    }
+    return row;
+}
+
+// A dataset's row (SettingsInternal.h): its settingRow with the pill and the actions, then its status and its parts under it.
+NSStackView *downloadRow(NSString *ident, NSString *name, NSString *purpose, NSString *details, NSArray<NSButton *> *actions,
+                         NSTextField *status, NSView *parts) {
+    ADIFStatusPill *pill = [ADIFStatusPill pill];  // empty: the group's summary, which the page fills (say:ofGroup:)
+    NSStackView *row = settingRow(name, purpose, details, [@[ pill ] arrayByAddingObjectsFromArray:actions]);
+    NSStackView *block = [NSStackView stackViewWithViews:@[ row ]];
+    block.orientation = NSUserInterfaceLayoutOrientationVertical;
+    block.alignment = NSLayoutAttributeLeading;
+    block.spacing = 8;
+    block.detachesHiddenViews = YES;
+    block.identifier = ident;
+    NSStackView *under = [[NSStackView alloc] initWithFrame:NSZeroRect];  // its status, then its parts: the group's body
+    under.orientation = NSUserInterfaceLayoutOrientationVertical;
+    under.alignment = NSLayoutAttributeLeading;
+    under.spacing = 10;
+    under.detachesHiddenViews = YES;
+    NSMutableArray<NSView *> *below = [NSMutableArray array];
+    if (status) [below addObject:status];
+    if (parts) [below addObject:parts];
+    for (NSView *v in below) {
+        [under addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:under.widthAnchor].active = YES;
+        [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    }
+    [block addArrangedSubview:under];
+    for (NSView *v in @[ row, under ]) [v.widthAnchor constraintEqualToAnchor:block.widthAnchor].active = YES;
+    return block;
+}
+
 // A hairline between a page's sections.
 NSBox *settingsRule() {
     NSBox *rule = [NSBox new];
@@ -308,6 +380,11 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 - (void)markGroup:(NSString *)ident busy:(BOOL)busy {
     ADIFStatusPill *pill = (ADIFStatusPill *)self->_groupSummaries[ident];
     if ([pill isKindOfClass:ADIFStatusPill.class]) pill.busy = busy;
+}
+
+- (void)markGroup:(NSString *)ident failed:(BOOL)failed {
+    ADIFStatusPill *pill = (ADIFStatusPill *)self->_groupSummaries[ident];
+    if ([pill isKindOfClass:ADIFStatusPill.class]) pill.failed = failed;
 }
 
 // A group's main button goes in its heading, beside its status pill, as a row's action does in System Settings.

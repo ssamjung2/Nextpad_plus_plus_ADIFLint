@@ -1733,4 +1733,260 @@ void statuses() {
     doneWithSettings();
 }
 
+#pragma mark - Reference Data: a row for each dataset
+
+namespace {
+
+// A dataset's row on Reference Data as a person reads it (the Settings plan's section 5): its name and the purpose under it, the i
+// beside the name, its pill (its text and colour), the one action shown in it, and its status under it.
+struct DataRow {
+    NSStackView *row = nil;
+    NSTextField *name = nil, *purpose = nil, *pill = nil, *status = nil;
+    NSButton *action = nil;  // the action shown (none while a download that can't be stopped runs)
+    bool info = false;
+    bool flag(NSString *key) const { return pill && [[pill valueForKey:key] boolValue]; }
+    // The pill's colour: red (failed), busy (the accent: a download runs), green (installed), plain (not installed).
+    std::string tint() const { return flag(@"failed") ? "red" : flag(@"busy") ? "busy" : flag(@"positive") ? "green" : "plain"; }
+    bool busy() const { return [pill.stringValue isEqualToString:@"Downloading"]; }
+    // "Downloading (busy), no action"; "Installed (green), Update"
+    std::string said() const {
+        return std::string(pill.stringValue.UTF8String ?: "no pill") + " (" + tint() + "), " +
+               (action ? action.title.UTF8String : "no action");
+    }
+    // Its status under it in red, as its pill when that says Failed.
+    bool statusRed() const { return status && !status.hidden && [status.textColor isEqual:NSColor.systemRedColor]; }
+};
+
+DataRow dataRow(NSWindow *w, NSString *ident) {
+    DataRow r;
+    NSStackView *block = (NSStackView *)viewWithIdentifier(w.contentView, ident);
+    if (![block isKindOfClass:NSStackView.class] || block.arrangedSubviews.count < 1) return r;
+    r.row = (NSStackView *)block.arrangedSubviews.firstObject;
+    if (![r.row isKindOfClass:NSStackView.class]) return DataRow();
+    NSMutableArray *texts = [NSMutableArray array];
+    collect(r.row.arrangedSubviews.firstObject, NSTextField.class, texts);
+    r.name = texts.count > 0 ? texts[0] : nil;
+    r.purpose = texts.count > 1 ? texts[1] : nil;
+    r.info = infoButtonIn(r.row.arrangedSubviews.firstObject) != nil;
+    for (NSView *v in r.row.arrangedSubviews) {
+        if ([v isKindOfClass:NSClassFromString(@"ADIFStatusPill")]) r.pill = (NSTextField *)v;
+        else if ([v isKindOfClass:NSButton.class] && !v.hidden) r.action = (NSButton *)v;
+    }
+    NSStackView *under = block.arrangedSubviews.count > 1 ? (NSStackView *)block.arrangedSubviews[1] : nil;
+    for (NSView *v in [under isKindOfClass:NSStackView.class] ? under.arrangedSubviews : @[])
+        if (!r.status && [v isKindOfClass:NSTextField.class]) r.status = (NSTextField *)v;
+    return r;
+}
+
+// A click as a person makes one, its action sent before any answer can come (no run of the run loop between).
+void press(NSButton *b) {
+    if (b.enabled && !b.hiddenOrHasHiddenAncestor) [b sendAction:b.action to:b.target];
+}
+
+}  // namespace
+
+void referenceData() {
+    // Reference Data before any download of the run but the country file's: its three groups and their rows, each row alike.
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    showSettingsPage(@"data");
+    [w.contentView layoutSubtreeIfNeeded];
+    NSArray<NSString *> *rows = @[ @"settings.country", @"settings.lotwusers", @"settings.iota", @"settings.pota", @"settings.outlines", @"settings.mapregions" ];
+    std::string groups;
+    for (NSString *g in @[ @"settings.lookups", @"settings.parks", @"settings.mapdetail" ]) {
+        NSStackView *group = (NSStackView *)viewWithIdentifier(w.contentView, g);
+        NSString *heading = @"?";
+        for (NSView *v in ((NSStackView *)group.arrangedSubviews.firstObject).arrangedSubviews)
+            if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).stringValue.length && ![v isKindOfClass:NSClassFromString(@"ADIFStatusPill")])
+                heading = ((NSTextField *)v).stringValue;
+        groups += std::string(groups.empty() ? "" : "; ") + heading.UTF8String + ":";
+        for (NSString *r in rows)
+            if (viewWithIdentifier(group, r)) groups += std::string(" ") + [r substringFromIndex:9].UTF8String;
+        if (viewWithIdentifier(group, @"settings.outlines.switch")) groups += " (the outlines' switch)";
+    }
+    CHECK(groups == "Lookups: country lotwusers iota; Parks: pota outlines (the outlines' switch); Map detail: mapregions",
+          "Reference Data's three groups, each a card of rows: %s", groups.c_str());
+    // Each row as the plan's section 5 has it: a 13-point medium name (no colon) with an i, a 12-point secondary purpose under it, the
+    // pill and the action at the trailing edge.
+    std::string off, seen;
+    for (NSString *ident in rows) {
+        DataRow r = dataRow(w, ident);
+        NSDictionary *traits = [r.name.font.fontDescriptor objectForKey:NSFontTraitsAttribute];
+        bool medium = std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) < 0.05;
+        bool named = r.name && std::fabs(r.name.font.pointSize - 13) < 0.1 && medium && ![r.name.stringValue hasSuffix:@":"] && r.info;
+        bool purposed = r.purpose.stringValue.length && std::fabs(r.purpose.font.pointSize - 12) < 0.1 &&
+                        [r.purpose.textColor isEqual:NSColor.secondaryLabelColor];
+        NSView *last = r.action ?: r.pill;
+        bool trailing = r.pill && std::fabs(NSMaxX(last.frame) - NSWidth(r.row.bounds)) < 1.5 &&
+                        NSMinX(r.pill.frame) > NSMaxX([r.name convertRect:r.name.bounds toView:r.row]);
+        if (!named || !purposed || !trailing)
+            off += std::string(" ") + [ident substringFromIndex:9].UTF8String + (named ? "" : " (its name)") + (purposed ? "" : " (its purpose)") +
+                   (trailing ? "" : " (its pill and action)");
+        seen += std::string(seen.empty() ? "" : "; ") + (r.name.stringValue.UTF8String ?: "?") + ": " + r.said();
+    }
+    CHECK(off.empty(), "Reference Data's rows alike: a 13-point medium name with an i, a 12-point secondary purpose, the pill and the action "
+          "trailing (not:%s)", off.empty() ? " none" : off.c_str());
+    CHECK(seen == "Country data: Installed (green), Update; LoTW users: Not installed (plain), Download; IOTA groups: Not installed (plain), "
+                  "Download; POTA parks: Not installed (plain), Download; Park outlines: Not installed (plain), no action; Offline map regions: "
+                  "Not installed (plain), no action",
+          "Reference Data's rows before their downloads: %s", seen.c_str());
+    DataRow outlines = dataRow(w, @"settings.outlines");
+    CHECK([outlines.status.stringValue isEqualToString:@"Download POTA's park list first."] && !outlines.statusRed(),
+          "Park outlines, before POTA's park list: its status says to download the list first (%s)", outlines.status.stringValue.UTF8String);
+    closeSettings();
+}
+
+void downloads() {
+    // Each dataset in each state the fixtures give, by its row's action as a person uses it (never the network): present, busy, failed
+    // (Offline Mode's refusal, the reason under the row) and present again; the parts' downloads, Stop and Remove; and a download under
+    // way when the window closes, its result shown when it opens again. Kept out of App Nap meanwhile, as an application a person is
+    // using is: late in a whole run with the display asleep, the run loop woke too seldom for Map Detail's check (a dozen answers through
+    // it) to end within its wait (h12a's "held at Checking...").
+    id<NSObject> awake = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical
+                                                                      reason:@"Settings.downloads"];
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    openSettingsGroup(w, @"settings.lookups");
+    auto settle = [&](NSString *ident) { waitUntil([&] { return !dataRow(w, ident).busy(); }, 40); };
+    std::string said;
+    for (NSString *ident in @[ @"settings.country", @"settings.lotwusers", @"settings.iota", @"settings.pota" ]) {
+        DataRow r = dataRow(w, ident);
+        if ([r.action.title isEqualToString:@"Download"]) {  // alone, the Settings surface downloads none before
+            press(r.action);
+            settle(ident);
+        }
+        std::string present = dataRow(w, ident).said();
+        press(dataRow(w, ident).action);
+        DataRow busy = dataRow(w, ident);
+        std::string during = busy.said() + (busy.statusRed() ? ", in red" : "");
+        settle(ident);
+        std::string updated = dataRow(w, ident).said();
+        runItem("Offline Mode");
+        press(dataRow(w, ident).action);
+        settle(ident);
+        DataRow refused = dataRow(w, ident);
+        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"] ? ", its reason under it in red"
+                                                                                                                                         : ", no reason");
+        runItem("Offline Mode");
+        press(dataRow(w, ident).action);
+        settle(ident);
+        said += std::string(said.empty() ? "" : "; ") + [ident substringFromIndex:9].UTF8String + ": " + present + " | " + during + " | " + updated +
+                " | " + failed + " | " + dataRow(w, ident).said();
+    }
+    CHECK(said == "country: Installed (green), Update | Downloading (busy), no action | Installed (green), Update | Failed (red), Update, its reason under it "
+                  "in red | Installed (green), Update; lotwusers: Installed (green), Update | Downloading (busy), no action | Installed (green), Update | "
+                  "Failed (red), Update, its reason under it in red | Installed (green), Update; iota: Installed (green), Update | Downloading (busy), no "
+                  "action | Installed (green), Update | Failed (red), Update, its reason under it in red | Installed (green), Update; pota: Installed "
+                  "(green), Update | Downloading (busy), no action | Installed (green), Update | Failed (red), Update, its reason under it in red | "
+                  "Installed (green), Update",
+          "Each dataset of one file by its row's action: present, then Update (busy at once, no action: it can't be stopped), present, refused "
+          "offline (Failed), present again: %s", said.c_str());
+
+    {  // Park outlines: a location downloaded (busy, then a location), refused offline (Failed, the reason kept under the row), removed.
+        openSettingsGroup(w, @"settings.outlines");
+        NSString *outDir = [tmp stringByAppendingPathComponent:@"outline-fixtures-rows"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:[outDir stringByAppendingPathComponent:@"outlines"] withIntermediateDirectories:YES
+                                                   attributes:nil
+                                                        error:nil];
+        [@"{\"version\":0.6,\"elements\":[{\"type\":\"way\",\"id\":1,\"geometry\":[{\"lat\":41.03,\"lon\":-74.63},{\"lat\":41.03,\"lon\":-74.57},"
+         @"{\"lat\":41.08,\"lon\":-74.57},{\"lat\":41.03,\"lon\":-74.63}],\"tags\":{\"communication:amateur_radio:pota\":\"US-2001\"}}]}"
+            writeToFile:[outDir stringByAppendingPathComponent:@"outlines/interpreter"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        [@"{\"features\":[]}" writeToFile:[outDir stringByAppendingPathComponent:@"outlines/query"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        std::string fixtures = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
+        setenv("ADIFLINT_FAKE_LOOKUP_DIR", outDir.UTF8String, 1);
+        NSComboBox *where = (NSComboBox *)viewWithIdentifier(w.contentView, @"settings.outlines.location");
+        NSButton *download = (NSButton *)viewWithIdentifier(w.contentView, @"settings.outlines.download");
+        where.stringValue = @"US-NJ";
+        [where sendAction:where.action to:where.target];
+        std::string before = dataRow(w, @"settings.outlines").said();
+        press(download);
+        std::string during = dataRow(w, @"settings.outlines").said();
+        settle(@"settings.outlines");
+        std::string after = dataRow(w, @"settings.outlines").said();
+        bool card = viewWithIdentifier(w.contentView, @"settings.outlines.card") != nil;
+        setenv("ADIFLINT_FAKE_LOOKUP_DIR", fixtures.c_str(), 1);
+        runItem("Offline Mode");
+        press(download);
+        DataRow refused = dataRow(w, @"settings.outlines");
+        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"] ? ", its reason under it in red"
+                                                                                                                                         : ", no reason");
+        runItem("Offline Mode");
+        press((NSButton *)viewWithIdentifier(w.contentView, @"settings.outlines.remove"));
+        DataRow removed = dataRow(w, @"settings.outlines");
+        CHECK(card && ![[NSFileManager defaultManager] fileExistsAtPath:[tmp stringByAppendingPathComponent:@"parks/US-NJ.outlines"]],
+              "Park outlines by its row: %s | %s | %s (a card %d) | %s | removed: %s", before.c_str(), during.c_str(), after.c_str(), card,
+              failed.c_str(), removed.said().c_str());
+    }
+    {  // Map Detail's regions: checked (busy, Stop its action), downloaded (busy, then a region), refused offline (Failed), stopped,
+       // removed.
+        openSettingsGroup(w, @"settings.mapdetail");
+        NSPopUpButton *region = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.region");
+        NSSegmentedControl *level = (NSSegmentedControl *)viewWithIdentifier(w.contentView, @"settings.mapdetail.level");
+        NSTextField *status = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.mapdetail.status");
+        NSButton *check = (NSButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.check");
+        NSButton *download = (NSButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.download");
+        auto says = [&](NSString *text) { return waitUntil([&] { return [status.stringValue containsString:text]; }, 40); };
+        [region selectItemAtIndex:[region indexOfItemWithRepresentedObject:@"state:WI"]];
+        level.selectedSegment = 2;
+        [level sendAction:level.action to:level.target];
+        std::string before = dataRow(w, @"settings.mapregions").said();
+        press(check);
+        std::string checking = dataRow(w, @"settings.mapregions").said();
+        bool checked = says(@"Press Download");
+        std::string ready = dataRow(w, @"settings.mapregions").said();
+        press(download);
+        std::string during = dataRow(w, @"settings.mapregions").said();
+        bool downloaded = says(@"Downloaded Wisconsin");
+        std::string after = dataRow(w, @"settings.mapregions").said();
+        runItem("Offline Mode");
+        press(check);
+        says(@"Offline mode is on");
+        DataRow refused = dataRow(w, @"settings.mapregions");
+        std::string failed = refused.said() + (refused.statusRed() ? ", its reason under it in red" : ", no reason");
+        runItem("Offline Mode");
+        press(check);
+        press(dataRow(w, @"settings.mapregions").action);  // Stop, while it checks
+        std::string stopped = dataRow(w, @"settings.mapregions").said() + " '" + (status.stringValue.UTF8String ?: "") + "'";
+        press(findButton(viewWithIdentifier(w.contentView, @"settings.mapdetail.regions"), @"Remove"));
+        bool removed = says(@"Removed.");
+        CHECK(checked && downloaded && removed,
+              "Map Detail's regions by its row: %s | checking: %s | %s | downloading: %s | %s | %s | stopped: %s | removed: %s", before.c_str(),
+              checking.c_str(), ready.c_str(), during.c_str(), after.c_str(), failed.c_str(), stopped.c_str(), dataRow(w, @"settings.mapregions").said().c_str());
+    }
+    {  // R7: a download under way when the window closes, its result shown when the window opens again (the page lives on with it);
+       // one still under way, shown under way; and a region removed while the window is closed, gone when it opens.
+        press(dataRow(w, @"settings.lotwusers").action);
+        doneWithSettings();
+        std::string closedDuring = dataRow(w, @"settings.lotwusers").said();
+        settle(@"settings.lotwusers");
+        run("Settings...");
+        DataRow lotw = dataRow(w, @"settings.lotwusers");
+        std::string reopened = lotw.said() + (lotw.status.hidden || [lotw.status.stringValue hasPrefix:@"Downloading"] ? ", its status not in" : "");
+        NSTextField *status = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.mapdetail.status");
+        press((NSButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.check"));
+        waitUntil([&] { return [status.stringValue containsString:@"Press Download"]; }, 40);
+        press((NSButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.download"));
+        doneWithSettings();
+        run("Settings...");
+        std::string regionDuring = dataRow(w, @"settings.mapregions").said();
+        doneWithSettings();
+        waitUntil([&] { return [status.stringValue containsString:@"Downloaded"]; }, 40);
+        run("Settings...");
+        std::string regionAfter = dataRow(w, @"settings.mapregions").said();
+        doneWithSettings();
+        for (NSString *f in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[tmp stringByAppendingPathComponent:@"maps"] error:nil])
+            if ([f hasSuffix:@".pmtiles"]) [[NSFileManager defaultManager] removeItemAtPath:[[tmp stringByAppendingPathComponent:@"maps"] stringByAppendingPathComponent:f] error:nil];
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"ADIFMapDetailChanged" object:nil];  // as Map Detail posts it
+        run("Settings...");
+        std::string regionGone = dataRow(w, @"settings.mapregions").said();
+        CHECK(reopened == "Installed (green), Update" && regionDuring == "Downloading (busy), Stop" && regionAfter == "1 region (green), no action" &&
+                  regionGone == "Not installed (plain), no action",
+              "A download under way as the window closes: LoTW users %s while closed, %s when it opens again; Map Detail's region %s when "
+              "opened mid-download, %s once it is in; removed while closed: %s", closedDuring.c_str(), reopened.c_str(), regionDuring.c_str(),
+              regionAfter.c_str(), regionGone.c_str());
+    }
+    closeSettings();
+    [NSProcessInfo.processInfo endActivity:awake];
+}
+
 }  // namespace settings

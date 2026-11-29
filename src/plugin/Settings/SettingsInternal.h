@@ -34,6 +34,16 @@ NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *
 NSString *colon(NSString *label);
 NSStackView *field(NSString *label, NSView *control);
 NSStackView *toggleRow(NSString *label, NSSwitch *toggle);
+/// A setting's row as the Settings plan's section 5 draws one: its name (13 pt, medium; no colon), with `details` an i beside it, and
+/// under the name a line saying what it does (`note`, 12 pt, secondary; nil: none), leading; its controls at the trailing edge, in
+/// order. The row's views are its own arranged views (the name's column, then each control), so a group can take it as its heading.
+NSStackView *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls);
+/// A dataset's row on Reference Data (section 5's download card): settingRow's name, purpose and i, then a status pill (empty, for
+/// the page to fill) and its actions (one shown at a time), trailing; under it, its status (what is installed, how a download goes,
+/// why one failed), then, for a dataset with parts, the parts (`parts`, nil: none). Identified `ident`: its page registers it as a
+/// group, so the pill is the group's summary (say:ofGroup:, markGroup:...) and a link to it brings it into view.
+NSStackView *downloadRow(NSString *ident, NSString *name, NSString *purpose, NSString *details, NSArray<NSButton *> *actions,
+                         NSTextField *status, NSView *parts);
 NSBox *settingsRule();  // a hairline between a page's sections
 using ui::wrapping;  // UI/Controls.h
 NSView *explainedLabel(NSTextField *t, NSString *details);

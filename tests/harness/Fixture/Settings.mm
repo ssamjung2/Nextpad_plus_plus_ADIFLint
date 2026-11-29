@@ -103,7 +103,8 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
                              ? @"linting"
                          : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.account."] ? @"accounts"
                          : [ident hasPrefix:@"settings.country"] || [ident hasPrefix:@"settings.lotwusers"] || [ident hasPrefix:@"settings.iota"] ||
-                                 [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] || [ident hasPrefix:@"settings.mapdetail"]
+                                 [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] || [ident hasPrefix:@"settings.mapdetail"] ||
+                                 [ident hasPrefix:@"settings.lookups"] || [ident hasPrefix:@"settings.parks"] || [ident hasPrefix:@"settings.mapregions"]
                              ? @"data"
                          : [ident hasPrefix:@"settings.spots"] ? @"spot-sources"
                          : [ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."] ? @"applications"

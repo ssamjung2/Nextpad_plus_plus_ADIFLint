@@ -374,10 +374,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _view = _split.view;
 
     for (NSUInteger i = 0; i < _categoryKeys.count; ++i) _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
-    // The main button of each reference-data group sits in its heading, beside the status pill (when its page is made).
-    [self forPage:@"data" set:@"countryButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.countryUpdate ofGroup:@"settings.country"]; }];
-    [self forPage:@"data" set:@"potaButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.potaUpdate ofGroup:@"settings.pota"]; }];
-    [self forPage:@"data" set:@"iotaButton" by:^(ADIFReferenceDataPage *p) { [p putInHeader:p.iotaUpdate ofGroup:@"settings.iota"]; }];
     // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"), a page's
     // older key as the page it is now, which is kept under its own key once shown; its page is made when the window is about to be
     // shown (showChosenPage), no other.

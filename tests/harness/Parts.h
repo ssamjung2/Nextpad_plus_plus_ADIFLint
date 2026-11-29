@@ -36,6 +36,11 @@ void accounts();
 void countryFile();
 /// LoTW users downloaded, then in New QSO's lookup line.
 void lotwUsers();
+/// Reference Data before the run's downloads: its three groups, a row for each dataset, each row alike (name, purpose, pill, action).
+void referenceData();
+/// Each dataset in each state the fixtures give, by its row's action: busy, present, failed with its reason, the parts' downloads, Stop
+/// and Remove; a download under way when the window closes, shown when it opens again.
+void downloads();
 /// A setting changed: the registry's one notification, once a change and none for a value written as it was; a Reset's, once; a
 /// panel and Settings in step.
 void changes();

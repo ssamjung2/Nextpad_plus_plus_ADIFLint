@@ -95,6 +95,7 @@ const std::vector<Mode> &modes() {
         {"SyncActivity", "capture", syncactivity::capture, {"NewQso.logging"}},
         {"Contest", "fieldDay", contest::fieldDay, {}},
         {"Exports", "labels", exports::labels, {}},
+        {"Settings", "referenceData", settings::referenceData, {}},
         {"Settings", "lotwUsers", settings::lotwUsers, {}},
         {"InteractiveMap", "opening", interactivemap::opening, {"Settings.countryFile"}},
         {"MapDisplay", "button", mapdisplay::button, {"InteractiveMap.opening"}},
@@ -138,6 +139,7 @@ const std::vector<Mode> &modes() {
         {"Settings", "results", settings::results, {}},
         {"Settings", "lazy", settings::lazy, {"Activations.profiles"}},
         {"Settings", "statuses", settings::statuses, {"Activations.profiles"}},
+        {"Settings", "downloads", settings::downloads, {}},
         }, false},
     };
     return all;
