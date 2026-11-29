@@ -753,7 +753,7 @@
   "Fixed {lengths} (one undo step).": "{lengths}을(를) 고쳤습니다(실행 취소 한 번으로 되돌림).",
   "Focus Map": "지도만 보기",
   "Font": "서체",
-  "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": "윤곽을 다운로드한 공원(설정, POTA 공원, 공원 윤곽): 윤곽 위에 배지를 그리거나, 볼 수 있을 만큼 커지면 윤곽과 공원 레이블만 표시(더 축소하면 다시 배지)",
+  "For the parks whose outlines you downloaded (Settings, Reference Data, Park outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": "윤곽을 다운로드한 공원(설정, 참조 데이터, 공원 윤곽): 윤곽 위에 배지를 그리거나, 볼 수 있을 만큼 커지면 윤곽과 공원 레이블만 표시(더 축소하면 다시 배지)",
   "For this log": "이 로그 기준",
   "For {style}, {mode}": "{style}, {mode}용",
   "Forget Home View (Your Station)": "홈 보기 지우기(내 국)",

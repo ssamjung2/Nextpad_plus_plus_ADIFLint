@@ -29,7 +29,7 @@ namespace logtable::internal {
 
 Table table;
 
-// The LoTW column: asked for in the headings' menu, and only while Settings → LoTW Users is on.
+// The LoTW column: asked for in the headings' menu, and only while LoTW users is installed (Settings → Reference Data).
 static bool tableLotwWanted() { return ADIFLotwUsersOn() && settings::tableLotw.get(); }
 
 // Hidden columns and the sort, kept in ADIFLint.ini.

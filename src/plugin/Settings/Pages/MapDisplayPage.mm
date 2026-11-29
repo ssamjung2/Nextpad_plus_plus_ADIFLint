@@ -107,7 +107,7 @@ std::vector<DisplayRow> displayRows() {
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
     group(@"parks", N(@"POTA parks"), @"leaf");
     add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline:"),
-         N(@"For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline "
+         N(@"For the parks whose outlines you downloaded (Settings, Reference Data, Park outlines): a badge on the outline, or the outline "
          @"and the park's label alone once it is big enough to see (zoomed further out, the badge again)")});
     group(@"sun", N(@"Sun"), @"sun.max");
     add({settings::mapDayNight, @"settings.mapdisplay.daynight", N(@"Day and night"),

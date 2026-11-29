@@ -1,5 +1,5 @@
 // Map Detail: OpenStreetMap's streets, buildings, land use, water and place names on the Map
-// when zoomed in, for the regions the user downloads in Settings → Map Detail. Each region is
+// when zoomed in, for the regions the user downloads in Settings → Reference Data → Map detail. Each region is
 // cut from Protomaps' newest daily planet build (build.protomaps.com, listed in
 // build-metadata.protomaps.dev/builds.json, read 2026-10-18) by byte ranges, as `pmtiles
 // extract` does it (adif_pmtiles.h), and kept on this Mac in <config>/maps/ as
@@ -34,7 +34,7 @@ std::vector<Choice> choices(bool mapOpen);
 // Where "view" finds the longitudes and latitudes the Map shows (west, south, east, north); false when there is no area to
 // download (the Map's shownArea, set up by ADIFLint.mm).
 void setShownAreaHandler(bool (^handler)(std::array<double, 4> *box));
-bool shownArea(std::array<double, 4> *box);  // that area, through the handler (Settings → Map Detail's list); false with none set
+bool shownArea(std::array<double, 4> *box);  // that area, through the handler (Settings → Reference Data, the regions' list); false with none set
 
 // How much detail: the highest zoom kept. Its word is the Detail control's name for it; its name and what it holds are for a
 // region's card and the Detail control's description; its title is its tooltip, with the zoom.

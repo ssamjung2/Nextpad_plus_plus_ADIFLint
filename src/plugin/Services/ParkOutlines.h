@@ -1,4 +1,4 @@
-// POTA park outlines for the Map (Settings → POTA Parks → Park Outlines). For one POTA location
+// POTA park outlines for the Map (Settings → Reference Data → Park outlines). For one POTA location
 // at a time (US-IL, DE-HE, VK-NSW...), downloaded only when asked, from
 // - OpenStreetMap through Overpass: areas tagged with the park's reference (ODbL);
 // - pota-map.info, for AT, CH, CZ, DE, DK and LU (its own files per location);
@@ -44,7 +44,7 @@ const std::vector<adif::ParkOutline> &all();
 const adif::ParkOutline *find(const std::string &ref);
 size_t generation();  // counts the changes: a download or a removal
 
-// Whether the Map draws park outlines (Settings, POTA Parks, Park Outlines): on until turned off. A change posts
+// Whether the Map draws park outlines (Settings, Reference Data, Parks): on until turned off. A change posts
 // ADIFSettingChangedNotification (parkOutlinesOn).
 bool shown();
 void setShown(bool on);

@@ -337,6 +337,22 @@
     "ko": "Field Day: received, RR73"
    }
   },
+  "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": {
+   "translations": {
+    "de": "Für die Parks, deren Umrisse Sie heruntergeladen haben (Einstellungen, POTA-Parks, Park-Umrisse): ein Abzeichen auf dem Umriss, oder nur der Umriss und die Beschriftung des Parks, sobald er groß genug zu sehen ist (weiter herausgezoomt wieder das Abzeichen)",
+    "es": "Para los parques cuyos contornos has descargado (Ajustes, Parques POTA, Contornos de parques): una insignia sobre el contorno, o solo el contorno y la etiqueta del parque en cuanto se ve lo bastante grande (al alejar, de nuevo la insignia)",
+    "fr": "Pour les parcs dont vous avez téléchargé les contours (Réglages, Parcs POTA, Contours des parcs) : un badge sur le contour, ou le contour et l'étiquette du parc seuls dès qu'il est assez grand pour être vu (en dézoomant, de nouveau le badge)",
+    "ja": "輪郭をダウンロードした公園 (設定、POTA の公園、公園の輪郭) について: 輪郭の上にバッジを置くか、十分な大きさで見えるときは輪郭と公園のラベルだけを表示 (さらに縮小するとバッジに戻る)",
+    "ko": "윤곽을 다운로드한 공원(설정, POTA 공원, 공원 윤곽): 윤곽 위에 배지를 그리거나, 볼 수 있을 만큼 커지면 윤곽과 공원 레이블만 표시(더 축소하면 다시 배지)"
+   },
+   "after": {
+    "de": "Font",
+    "es": "Font",
+    "fr": "Font",
+    "ja": "Font",
+    "ko": "Font"
+   }
+  },
   "Geographic data and map detail downloads.": {
    "translations": {
     "de": "Geografische Daten und Downloads für Kartendetails.",

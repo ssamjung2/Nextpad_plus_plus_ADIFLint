@@ -753,7 +753,7 @@
   "Fixed {lengths} (one undo step).": "{lengths} を修正しました (1 回の取り消しで元に戻せます)。",
   "Focus Map": "地図のみ",
   "Font": "フォント",
-  "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": "輪郭をダウンロードした公園 (設定、POTA の公園、公園の輪郭) について: 輪郭の上にバッジを置くか、十分な大きさで見えるときは輪郭と公園のラベルだけを表示 (さらに縮小するとバッジに戻る)",
+  "For the parks whose outlines you downloaded (Settings, Reference Data, Park outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": "輪郭をダウンロードした公園 (設定、参照データ、公園の輪郭) について: 輪郭の上にバッジを置くか、十分な大きさで見えるときは輪郭と公園のラベルだけを表示 (さらに縮小するとバッジに戻る)",
   "For this log": "このログでは",
   "For {style}, {mode}": "{style}、{mode} 用",
   "Forget Home View (Your Station)": "ホームビューを解除(自局)",

@@ -1,5 +1,5 @@
 // The country table (AD1C's cty.csv) for Enrich from Country Data and New QSO:
-// the copy downloaded by Settings → Country Data → Update (in the plugin config
+// the copy downloaded by Settings → Reference Data → Country data → Update (in the plugin config
 // folder), else the copy installed next to ADIFLint.dylib.
 #pragma once
 

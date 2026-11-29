@@ -152,11 +152,11 @@ NSString *stepTitle(const adif::sync::Step &st) {
 }
 NSString *stepAbout(const adif::sync::Step &st) {
     if (st.kind == "station") return T(@"The fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG...) from the station profile for its STATION_CALLSIGN, else the active profile.");
-    if (st.kind == "country") return T(@"DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix (Country Data), where the QSO has none.");
+    if (st.kind == "country") return T(@"DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix (Country data, in Reference Data), where the QSO has none.");
     if (st.kind == "park")
         return T(@"The POTA or WWFF park the other station is activating: from its newest spot on the band, up to an hour before the QSO "
                  @"(POTA_REF or WWFF_REF, SIG and SIG_INFO), or from SIG and SIG_INFO. A POTA park's grid square and state are added "
-                 @"where the QSO has none (POTA Parks, in QSO Data).");
+                 @"where the QSO has none (POTA parks, in Reference Data).");
     if (st.kind == "program")
         return T(@"SOTA, IOTA, GMA and the other programs: the summit, island or reference the other station is activating, from its "
                  @"newest spot on the band (SOTA_REF, IOTA, SIG and SIG_INFO), or from SIG and SIG_INFO.");
