@@ -94,11 +94,6 @@ NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *
     return group;
 }
 
-// A flat section: a heading, then its settings.
-NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier) {
-    return sectionGroup(title, symbol, views, identifier, NO, nil);
-}
-
 // A field's name beside its control, as System Settings sets a row: the name leading, the control at the trailing
 // edge at a steady width.
 NSStackView *field(NSString *label, NSView *control) {

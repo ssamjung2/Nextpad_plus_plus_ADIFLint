@@ -228,7 +228,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"editor", @"linting", @"general", @"map-display", @"database" ];
+        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -248,6 +248,17 @@ void search() {
         std::string dimmed, off = dimmedUnlike(madeSettingsPage(@"map-display"), &dimmed);
         CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed and its note saying why: map-display:%s (not:%s)",
               dimmed.c_str(), off.empty() ? " none" : off.c_str());
+    }
+    {  // Station & Profiles under one hairline, the heading's: the page's first section shown (the welcome hidden but on the first run, Your
+       // Station) has no rule over it.
+        NSStackView *page = (NSStackView *)madeSettingsPage(@"station");
+        std::string over;  // what is shown over Your Station
+        for (NSView *v in page.arrangedSubviews) {
+            if ([v.identifier isEqualToString:@"settings.station"]) break;
+            if (!v.hidden) over += std::string(" ") + ([v isKindOfClass:NSBox.class] ? "a rule" : v.identifier.UTF8String ?: "?");
+        }
+        CHECK(over.find("a rule") == std::string::npos,
+              "Station & Profiles: one hairline at its top, the heading's (over Your Station:%s)", over.empty() ? " nothing" : over.c_str());
     }
     {  // Switches that were in a card's heading are rows of their cards (the Settings plan's section 5, one setting a row): each in
        // a settingRow in its group's body, not in its heading, named for VoiceOver by its row's name, its action the page's as before
@@ -284,6 +295,7 @@ void search() {
             NSArray<NSString *> *buttons;  // in the row's order
         };
         const std::vector<ButtonRow> rows = {
+            {@"station", @[ @"settings.station.save" ]},
             {@"linting", @[ @"settings.adifversion.check" ]},
             {@"linting", @[ @"settings.rules.link" ]},
             {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},

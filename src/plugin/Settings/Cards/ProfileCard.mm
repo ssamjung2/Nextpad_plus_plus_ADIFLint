@@ -146,12 +146,12 @@ static std::string trimmedStd(NSString *s) {
     // Station: its name and the fields New QSO writes into each QSO.
     [parts addObject:cardHeading(N(@"Station"))];
     _name = [self box:@"Such as Home, Portable or Club" identifier:@"profile.name"];
-    [parts addObject:field(T(@"Profile name"), _name)];
+    [parts addObject:settingRow(T(@"Profile name"), nil, nil, @[ steady(_name) ])];
     for (size_t i = 0; i < std::size(adif::kProfileFields); ++i) {
         NSTextField *f = [self box:kProfileFieldHints[i] identifier:[@"profile.field." stringByAppendingString:@(adif::kProfileFields[i])]];
         f.toolTip = TF(@"{field}, written with each QSO", @{@"field" : @(adif::kProfileFields[i])});
         [_fieldBoxes addObject:f];
-        [parts addObject:field(T(kProfileFieldTitles[i]), f)];
+        [parts addObject:settingRow(T(kProfileFieldTitles[i]), nil, nil, @[ steady(f) ])];
     }
     // Station Facts: what the scripts say, never written into a QSO.
     _factsHeading = cardHeading(N(@"Station Facts"));
@@ -162,7 +162,7 @@ static std::string trimmedStd(NSString *s) {
     for (size_t i = 0; i < std::size(adif::kStationFacts); ++i) {
         NSTextField *f = [self box:kFactHints[i] identifier:[@"profile.fact." stringByAppendingString:@(adif::kStationFacts[i])]];
         [_factBoxes addObject:f];
-        [parts addObject:field(T(kFactTitles[i]), f)];
+        [parts addObject:settingRow(T(kFactTitles[i]), nil, nil, @[ steady(f) ])];
     }
     // LoTW uploads: the TQSL Station Location and certificate they sign with.
     [parts addObject:cardHeading(N(@"LoTW Uploads"))];
@@ -172,13 +172,13 @@ static std::string trimmedStd(NSString *s) {
     _tqslLocation.identifier = @"profile.tqsllocation";
     _tqslLocation.target = self;
     _tqslLocation.action = @selector(changed:);
-    [parts addObject:field(T(@"TQSL Location"), _tqslLocation)];
+    [parts addObject:settingRow(T(@"TQSL Location"), nil, nil, @[ steady(_tqslLocation) ])];
     // TQSL's certificates; choosing one whose key has a passphrase asks for it.
     _certificate = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _certificate.identifier = @"profile.certificate";
     _certificate.target = self;
     _certificate.action = @selector(certificateChosen:);
-    [parts addObject:field(T(@"TQSL Certificate"), _certificate)];
+    [parts addObject:settingRow(T(@"TQSL Certificate"), nil, nil, @[ steady(_certificate) ])];
     _certificateNote = [NSTextField wrappingLabelWithString:@""];
     _certificateNote.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     _certificateNote.textColor = theme::faint();
@@ -207,7 +207,7 @@ static std::string trimmedStd(NSString *s) {
             popup.identifier = [@"profile.link." stringByAppendingString:ADIFString(in->id)];
             [_linkPopups addObject:popup];
             _linkIntegrations.push_back(in->id);
-            [parts addObject:field(T(ADIFString(in->name)), popup)];
+            [parts addObject:settingRow(T(ADIFString(in->name)), nil, nil, @[ steady(popup) ])];
         }
     }
     _status = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
@@ -223,10 +223,8 @@ static std::string trimmedStd(NSString *s) {
     _makeDefault.toolTip = T(@"Make this the default profile: the one in use each time Nextpad++ starts");
     _duplicate = [NSButton buttonWithTitle:T(@"Duplicate") target:self action:@selector(duplicateTapped:)];
     _remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(removeTapped:)];
-    // On as many lines as the card's width needs: the page fits Settings' one width.
-    ADIFWrapRow *footer = [ADIFWrapRow buttonRow];
-    for (NSButton *b in @[ _save, _revert, _use, _makeDefault, _duplicate ]) [footer addLeading:b];
-    [footer addTrailing:_remove];
+    // At the trailing edge (Settings' button rows), on as many lines as the card's width needs: the page fits Settings' one width.
+    ADIFWrapRow *footer = trailingButtons(@[ _save, _revert, _use, _makeDefault, _duplicate, _remove ]);
     [parts addObject:footer];
 
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];

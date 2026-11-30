@@ -47,7 +47,6 @@ namespace settingsinternal {
 using ui::settingsGlyph;  // UI/Pills.h: a category's symbol
 // SettingsPage.mm: the rows, sections and cards the pages are made of.
 NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control);
-NSStackView *sectionStack(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier);
 NSStackView *field(NSString *label, NSView *control);
 /// A setting's row as the Settings plan's section 5 draws one: its name (13 pt, medium; no colon; it wraps, but one with `details`, an
 /// i beside it, is one line), and under the name a line saying what it does (`note`, 12 pt, secondary; nil: none), leading; its

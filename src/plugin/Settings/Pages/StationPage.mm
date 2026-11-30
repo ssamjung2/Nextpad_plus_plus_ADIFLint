@@ -59,6 +59,10 @@ const settingssearch::Entries &entries() {
 NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
 NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
 
+// What the profile in use chooses: its row's note, and its control's tooltip.
+NSString *const kProfileInUseTip = N(@"The station fields New QSO writes: the log's own (its last QSO's), or a profile's. The default profile "
+                                     @"(Station Profiles, below) is the one in use when Nextpad++ starts.");
+
 }  // namespace
 
 static std::string upperAscii(std::string s) {
@@ -101,7 +105,16 @@ static std::string trimmed(std::string_view s) {
         if (!panel) return;
         for (ADIFProfileCard *card in panel->_profileCards) [card refreshAccounts];
     });
-    return @[ _welcome, stationGroup, profilesGroup ];
+    return @[ stationGroup, profilesGroup ];
+}
+
+// The first run's welcome over Your Station, with no rule of its own: hidden but on the first run, a rule after it showed as a second
+// hairline under the heading's.
+- (void)loadView {
+    [super loadView];
+    NSStackView *page = (NSStackView *)self.view;
+    [page insertArrangedSubview:_welcome atIndex:0];
+    [_welcome.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
 }
 
 - (NSStackView *)stationSection {
@@ -121,7 +134,7 @@ static std::string trimmed(std::string_view s) {
     folder.spacing = 8;
     NSButton *save = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.save") target:self action:@selector(saveStation:)];
     save.identifier = @"settings.station.save";
-    ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ save ]];
+    ADIFWrapRow *buttons = trailingButtons(@[ save ]);  // Settings' button rows trail
     // The profile in use, as the Map's workflows are chosen: a segment each (a popup when there are many).
     _stationProfileRow = [NSStackView stackViewWithViews:@[]];
     _stationProfileRow.identifier = @"settings.station.profilerow";
@@ -138,11 +151,16 @@ static std::string trimmed(std::string_view s) {
     NSTextField *help = wrapping(@"Used when a log doesn't say: New QSO fills STATION_CALLSIGN and MY_GRIDSQUARE from them "
                                  @"in a new log, and the exports use the callsign. Worked Before searches the logs folder.",
                                  NSFont.smallSystemFontSize, theme::faint());
-    auto row = [&](NSString *control, NSView *view) { return field(label(@"settings.station", control), view); };
-    return sectionStack(groupTitle(@"settings.station"), @"person.crop.circle",
-                        @[ help, row(@"settings.station.call", _stationCall), row(@"settings.station.grid", _stationGrid), row(@"settings.station.folder", folder),
-                           row(@"settings.station.profile", _stationProfileRow), buttons, _stationStatus ],
-                        @"settings.station");
+    // A card of rows (the Settings plan's section 5), each control at Settings' 260 points; the profile in use says what it chooses (its
+    // tooltip's words) under its name, the others' names say enough.
+    auto row = [&](NSString *control, NSView *view, NSString *note) { return settingRow(label(@"settings.station", control), note, nil, @[ steady(view) ]); };
+    NSArray<NSView *> *rows = withRules(@[
+        row(@"settings.station.call", _stationCall, nil), row(@"settings.station.grid", _stationGrid, nil), row(@"settings.station.folder", folder, nil),
+        row(@"settings.station.profile", _stationProfileRow, T(kProfileInUseTip))
+    ]);
+    return sectionGroup(groupTitle(@"settings.station"), @"person.crop.circle",
+                        [[@[ help ] arrayByAddingObjectsFromArray:rows] arrayByAddingObjectsFromArray:@[ buttons, _stationStatus ]], @"settings.station",
+                        YES, nil);
 }
 
 // The profile in use: "Log's Own" (the log's own station fields), then each profile; a segment each, as the Map's
@@ -155,8 +173,7 @@ static std::string trimmed(std::string_view s) {
     for (const adif::StationProfile &p : list) [names addObject:ADIFString(p.name)];
     NSInteger chosen = station::chosenProfile();
     std::string fallback = station::defaultProfile();
-    NSString *tip = T(@"The station fields New QSO writes: the log's own (its last QSO's), or a profile's. The default profile (Station "
-                      @"Profiles, below) is the one in use when Nextpad++ starts.");
+    NSString *tip = T(kProfileInUseTip);
     if (list.size() <= 5) {
         NSSegmentedControl *seg = [NSSegmentedControl segmentedControlWithLabels:names trackingMode:NSSegmentSwitchTrackingSelectOne target:self
                                                                           action:@selector(stationProfileChosen:)];
