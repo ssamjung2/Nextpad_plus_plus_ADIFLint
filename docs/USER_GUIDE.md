@@ -297,7 +297,7 @@ code, its section, the formats it applies to and an example that breaks it;
 
 Settings → Linting → **Check against**, and the same menu in Check Log, chooses the ADIF
 version: **ADIF 3.1.8 (the newest)**, which moves on to newer versions as ADIF Lint learns
-them, **The version each log declares**, which checks every log against its own ADIF_VER
+them, **Each log's ADIF_VER**, which checks every log against its own ADIF_VER
 (the newest when it has none ADIF Lint knows, with a note), or any older one back to 3.0.2
 (3.0.0 and 3.0.1 were never published). Choose an older one when your logs must suit a
 program that reads that version, or each log's own to see whether it keeps the version it
@@ -2227,12 +2227,13 @@ your own use; if you pass them on, the licence goes with them.
 the Style Options card in the selected panel): the header's palette button, **Map Display...**, opens Settings at
 it, wherever the Map is, and **Settings… → Map Display** does too. Its settings are in
 groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
-for the lines); each choice is a menu beside its name, or a switch for what is on or off, dimmed while it
-can't be used. Each choice applies at once and is kept; **Reset to Defaults**, at the right of the page's foot, puts them all
+for the lines); each choice is a menu at the right of its name, or a switch for what is on or off. A choice that
+can't be used now is dimmed, and the line under its name says why: Contact paths or Show Spots off in the Map's
+sidebar, no park outlines downloaded, Day and night and Grey line off, no grid yet, or Night Mode on. Each choice applies at once and is kept; **Reset to Defaults**, at the right of the page's foot, puts them all
 back (the layers stay as they are).
 
-- **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and a line under the
-  palette says so.
+- **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and the line under
+  **Palette** says so.
 - **Markers**: size; shape **By layer** (DXCC entities as dots, POTA parks as triangles, the other programs as
   diamonds, as its tooltip says), **All circles** or **All squares** (contacts shown as dots then square too);
   contacts as pins, dots or crosshairs.
@@ -2763,7 +2764,7 @@ Settings is a window of its own (it was a card in the Map's selected panel): **S
 ADIF Lint menu, the gear in the Map's header, and every "add one in Settings" open it, at the
 section that needs you; otherwise it opens at the page you saw last, after a restart too. Its
 title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**. A sidebar,
-as in macOS System Settings, lists thirteen pages under five headings, each page with its icon:
+as in macOS System Settings, lists eleven pages under five headings, each page with its icon:
 
 - **You:** **Station & Profiles** (with your callsign and grid under it; it was two pages,
   **Station** and **Profiles**).
@@ -2778,8 +2779,11 @@ as in macOS System Settings, lists thirteen pages under five headings, each page
 
 Click a page, or move through them with the arrow keys or by typing a page's name, to see its
 settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
-it has no minimise button. Settings that can be turned on or off are cards with a switch in the heading
-(**Accounts**, **Offline Mode**). In Reference Data each dataset is a row: its name, what it is for, a
+it has no minimise button. Each setting is a row: its name, a line under it where the name isn't enough, and its
+control at the right. A switch is a row of its own (only Accounts' cards keep theirs in the heading). A row that
+can't be used now is dimmed, and the line under its name says why. A group's buttons sit at its right, and a
+question about something that can't be taken back (Database's **Delete...** and **Restore...**) comes down from
+the window's title bar as a sheet. In Reference Data each dataset is a row: its name, what it is for, a
 status pill and one button. The pill says **Installed** for data that is there and ready to use,
 **Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
 download didn't come, with the reason under the row; park outlines and map regions say how many you
@@ -2808,7 +2812,9 @@ DX cluster node or ClubsOTA.
 - **Your Station:** your callsign and grid, used where a log doesn't say: the QSO panel fills
   STATION_CALLSIGN and MY_GRIDSQUARE from them in a new log, distances are measured from the
   grid, and the activation and Cabrillo exports offer the callsign. Also the logs folder
-  Worked Before searches.
+  Worked Before searches. The callsign and grid are kept as you leave each field (Return, Tab or a
+  click elsewhere), with no Save button; a grid that isn't one is refused in red and left for you to
+  correct.
 - **Station Profiles** (on the same page, under Your Station): your station profiles, a card each (see
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
@@ -2842,7 +2848,7 @@ DX cluster node or ClubsOTA.
   Check Log opens the first time the file is opened). **Rules** links to **The rules ADIF Lint
   checks**, the list on the project's page (in your browser; not with Offline Mode on). With
   **Look for new ADIF versions each week (adif.org.uk)** on (it is at first; a switch), ADIF Lint reads adif.org.uk's latest release number once a
-  week (and when you press **Check Now**), never offline or on a slow connection. When a newer
+  week (and when you press **Check Now**, on its own row under the switch), never offline or on a slow connection. When a newer
   version is out, it downloads that release's files (its JSON export and its test QSOs), and,
   when the release is final ("Released"), adds its new fields, enumerations, values and bands to
   the checks as the newest version, then checks its test QSOs against it and says how they did.
@@ -2852,7 +2858,7 @@ DX cluster node or ClubsOTA.
 - **Language:** the language of ADIF Lint's menu, windows and messages (see
   [Language](#language)).
 - **Night Mode:** red on black, to keep your night vision (see [Night mode](#night-mode)).
-- **Offline Mode:** **Work offline** makes no network requests at all (see
+- **Offline Mode:** its switch makes no network requests at all (see
   [Offline mode](#offline-mode)).
 - **Slow Network Connection:** for a slow or metered link (a phone's hotspot, a satellite link).
   Callbook lookups, uploads and Sync, imports you ask for, and the spot list from Spothole and
@@ -2872,13 +2878,13 @@ DX cluster node or ClubsOTA.
   folder):
   - **Local Logbooks**, a card each. **Add…** makes one, its card open to name it. A logbook keeps each QSO once (the
     same call, date, minute, band and mode). **Add the Open Log's QSOs** copies the open log into it; **Export as
-    ADIF…** writes it as an ADIF file; **Delete…** asks first. Sync will send QSOs to a local logbook as it does to a
+    ADIF…** writes it as an ADIF file; **Delete…** asks first, in a sheet on the Settings window. Sync will send QSOs to a local logbook as it does to a
     log file.
   - **Recorded Spots**: its switch records the spots the Map's spot sources bring (each once, at most every 10 seconds,
     while the Map shows spots); **Keep them** says for how long (a day to a year, or for ever), and older ones go each
     hour. **Clear Recorded Spots** empties them.
-  - **Backup & Restore**: **Back Up Now…** saves a copy of the whole database where you choose; **Restore…** puts a
-    backup back, after saving the database as it is among the backups, so a restore can be undone; its switch backs up
+  - **Backup & Restore**: **Back Up Now…** saves a copy of the whole database where you choose; **Restore…** (it asks
+    first, in a sheet) puts a backup back, after saving the database as it is among the backups, so a restore can be undone; its switch backs up
     each day, keeping the newest seven in the `Backups` folder beside it; **Check and Compact** checks the file and frees
     unused space.
 - **Reference Data:** the downloaded data ADIF Lint checks and draws with, in three groups:
@@ -3066,7 +3072,7 @@ parameters of their HTTPS address, as those services document it.
 
 ### Offline mode
 
-**Offline Mode** (**Settings → General → Offline Mode → Work offline**) stops every network request ADIF Lint makes, for off-grid operating or to be sure
+**Offline Mode** (**Settings → General → Offline Mode**, its switch) stops every network request ADIF Lint makes, for off-grid operating or to be sure
 nothing is sent:
 
 - callbook lookups (the QSO panel, Enrich) and sign-in tests;

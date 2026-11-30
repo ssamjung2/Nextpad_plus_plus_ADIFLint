@@ -221,7 +221,12 @@ Also run, before a pull request that touches the plugin or the core:
   sidebar's heading its page-table entry names (`group`, `Settings/PageTable.mm`); a page renamed
   or merged keeps its old key there as an alias (`settingspage::aliases`, with its old title for
   search), and nothing compares page keys by hand. A new row is `settingRow` (its name without a
-  colon, a note under it where the name isn't enough); a downloaded dataset's row is `downloadRow`,
+  colon, a note under it where the name isn't enough, its control trailing: a pop-up or field
+  `steady` at 260 points, a switch mini). A switch is a row of its own, never a heading's control. A
+  row that can't be used now is `setAvailable:NO reason:`: dimmed whole, its note saying why, in words
+  the plugin already has where it can. A group's buttons are `trailingButtons`. No label ends in a
+  colon (the harness checks every page). A question in Settings is a sheet on its window, a
+  destructive button marked `hasDestructiveAction`. A downloaded dataset's row is `downloadRow`,
   its pill and action set through `showRow`, and a dataset in parts shows them under its row with
   Manage.... Settings has one width, 720 points: every page's rows fit it in every language (the harness's "One width"
   check walks every page), a row of buttons wrapping (`ADIFWrapRow`) rather than widening the
