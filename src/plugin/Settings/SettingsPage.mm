@@ -120,6 +120,20 @@ NSView *steady(NSView *control) {
     return control;
 }
 
+NSStackView *withNoteBelow(ADIFSettingRow *row) {
+    NSTextField *note = row.note;
+    NSStackView *column = (NSStackView *)note.superview;
+    [column removeArrangedSubview:note];
+    [note removeFromSuperview];
+    NSStackView *unit = [NSStackView stackViewWithViews:@[ row, note ]];
+    unit.orientation = NSUserInterfaceLayoutOrientationVertical;
+    unit.alignment = NSLayoutAttributeLeading;
+    unit.spacing = 4;
+    unit.detachesHiddenViews = YES;
+    for (NSView *v in @[ row, note ]) [v.widthAnchor constraintEqualToAnchor:unit.widthAnchor].active = YES;
+    return unit;
+}
+
 ADIFWrapRow *trailingButtons(NSArray<NSView *> *buttons) {
     ADIFWrapRow *row = [ADIFWrapRow buttonRow];
     for (NSView *b in buttons) [row addTrailing:b];

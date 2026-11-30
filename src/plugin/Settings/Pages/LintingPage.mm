@@ -104,7 +104,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     }
     // The version and the weekly look, each a row; Check Now on a row of its own at the trailing edge (Settings' button rows), what is
     // known of newer versions under it (its reason too while a look runs and Check Now is off).
-    NSArray<NSView *> *rows = withRules(@[ settingRow(label(@"settings.adifversion", @"settings.adifversion.popup"), help, nil, @[ steady(_adifVersion) ]),
+    NSArray<NSView *> *rows = withRules(@[ withNoteBelow(settingRow(label(@"settings.adifversion", @"settings.adifversion.popup"), help, nil,
+                                                                    @[ steady(_adifVersion) ])),
                                            weeklyRow ]);
     _adifVersionGroup = sectionGroup(groupTitle(@"settings.adifversion"), @"doc.text",
                                      [rows arrayByAddingObjectsFromArray:@[ trailingButtons(@[ _adifCheck ]), _adifUpdate ]],

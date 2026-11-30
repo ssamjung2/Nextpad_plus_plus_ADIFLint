@@ -188,7 +188,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
                        @"English, and so does the User Guide. The menu and new messages change at once; windows ADIF "
                        @"Lint has already shown change when Nextpad++ starts again.");
     return sectionGroup(groupTitle(@"settings.language"), @"globe",
-                        @[ settingRow(label(@"settings.language", @"settings.language.popup"), help, nil, @[ steady(_language) ]) ],
+                        @[ withNoteBelow(settingRow(label(@"settings.language", @"settings.language.popup"), help, nil, @[ steady(_language) ])) ],
                         @"settings.language", YES, nil);
 }
 

@@ -273,7 +273,8 @@ bool noted(NSString *ident) {
                 [page write:^{ number->set(pop.indexOfSelectedItem); }];  // the Map: applyLook(); fillLook(); fillPrograms(); (the swatches)
             });
             control = pop;
-            put(settingRow(T(c.title), noted(c.ident) ? T(c.tip) : nil, nil, @[ steady(pop) ]), YES);  // Settings' row, its name beside it
+            // Settings' row, its name beside it, its note (or why it is dimmed) under the row
+            put(withNoteBelow(settingRow(T(c.title), noted(c.ident) ? T(c.tip) : nil, nil, @[ steady(pop) ])), YES);
             [groups.back().popups addObject:pop];
         } else {
             NSSwitch *toggle = [self toggleWithAction:nil];  // Settings' mini switch; its action is the block's

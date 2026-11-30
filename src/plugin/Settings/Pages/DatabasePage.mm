@@ -142,7 +142,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _dbFile = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _dbFile.identifier = @"settings.database.file";
     // The buttons at the trailing edge (Settings' button rows), on as many lines as the card's width needs.
-    NSArray<NSView *> *rows = [withRules(@[ spots, _dbKeepRow ]) arrayByAddingObject:trailingButtons(@[ clear ])];
+    NSArray<NSView *> *rows = [withRules(@[ spots, withNoteBelow(_dbKeepRow) ]) arrayByAddingObject:trailingButtons(@[ clear ])];
     rows = [[rows arrayByAddingObject:settingsRule()] arrayByAddingObjectsFromArray:@[
         backups, trailingButtons(@[ backup, restore, show, check ]), _dbBackupStatus
     ]];

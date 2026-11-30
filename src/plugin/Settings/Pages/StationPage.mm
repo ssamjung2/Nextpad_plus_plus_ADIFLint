@@ -167,7 +167,9 @@ static std::string trimmed(std::string_view s) {
                                  NSFont.smallSystemFontSize, theme::faint());
     // A card of rows (the Settings plan's section 5), each control at Settings' 260 points; the profile in use says what it chooses (its
     // tooltip's words) under its name, the others' names say enough.
-    auto row = [&](NSString *control, NSView *view, NSString *note) { return settingRow(label(@"settings.station", control), note, nil, @[ steady(view) ]); };
+    auto row = [&](NSString *control, NSView *view, NSString *note) {
+        return withNoteBelow(settingRow(label(@"settings.station", control), note, nil, @[ steady(view) ]));
+    };
     NSArray<NSView *> *rows = withRules(@[
         row(@"settings.station.call", _stationCall, nil), row(@"settings.station.grid", _stationGrid, nil), row(@"settings.station.folder", folder, nil),
         row(@"settings.station.profile", _stationProfileRow, T(kProfileInUseTip))

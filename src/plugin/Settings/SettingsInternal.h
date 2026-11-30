@@ -56,6 +56,10 @@ NSStackView *field(NSString *label, NSView *control);
 ADIFSettingRow *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls);
 /// A popup's, a field's or a segmented control's width in a row: Settings' steady 260 points, so that a page's controls line up.
 NSView *steady(NSView *control);
+/// A row with a control at Settings' 260 points (a popup, a field) and its note under the whole row rather than in the name's column,
+/// which beside such a control is too narrow for more than a few words: the row and its note, for a group's views. The note is still
+/// the row's (`note`): what it says, and why the row is dimmed (setAvailable:reason:).
+NSStackView *withNoteBelow(ADIFSettingRow *row);
 /// A row of buttons at the trailing edge of its group (Settings' button rows trail; task windows' lead), in the order given, wrapping
 /// onto further lines when the group is too narrow for them.
 ADIFWrapRow *trailingButtons(NSArray<NSView *> *buttons);

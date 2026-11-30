@@ -508,7 +508,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     // The region and the detail, each a setting's row (dimmed, saying why, while a check or a download runs: setMapDetailState:).
     _detailRegionRow = settingRow(label(@"settings.mapregions", @"settings.mapdetail.region"), nil, nil, @[ steady(_detailRegion) ]);
     _detailLevelRow = settingRow(label(@"settings.mapregions", @"settings.mapdetail.level"), nil, nil, @[ steady(_detailLevel) ]);
-    _detailParts = [NSStackView stackViewWithViews:@[ _detailWhat, _detailRegionRow, _detailLevelRow, buttons, _detailRegionCards ]];
+    _detailParts = [NSStackView stackViewWithViews:@[ _detailWhat, withNoteBelow(_detailRegionRow), withNoteBelow(_detailLevelRow), buttons,
+                                                      _detailRegionCards ]];
     _detailParts.orientation = NSUserInterfaceLayoutOrientationVertical;
     _detailParts.alignment = NSLayoutAttributeLeading;
     _detailParts.spacing = 10;
