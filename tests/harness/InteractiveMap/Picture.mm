@@ -3,9 +3,9 @@
 // The Interactive Map's picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h): each a view of its own, drawn only when what
 // it shows changes. Hover draws hover's layer and no map layer; a change draws the layers that show it and no other (Map Detail's
 // regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while a gesture moves the
-// map under them, and are where they were after; a pan within the margin shows the land the ground holds there, not the ocean alone;
-// and after each change the screen shows what drawing every layer again shows (no layer left stale), read from the window server's
-// own picture of the window.
+// map under them, and are where they were after; a pan within the margin shows the land the map draws there, not the ocean alone (the
+// ground, only a margin with the terrain off, hidden); after each change the screen shows what drawing every layer again shows (no
+// layer left stale), read from the window server's own picture of the window.
 //
 // Needs:    the Map open (after gestures).
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
@@ -280,8 +280,8 @@ void pictureLayers() {
         }
         CHECK(only, "a change draws the layers that show it and no other (%s)", seen.c_str());
     }
-    {  // Map Detail's regions downloaded or removed (none here): every layer shown is drawn again, the ground with them (its base map
-       // takes Map Detail's paths from 12x: drawn again where it is, not only placed).
+    {  // Map Detail's regions downloaded or removed (none here): every layer shown is drawn again, the ground with them when it shows
+       // (its base map takes Map Detail's paths from 12x: drawn again where it is, not only placed; with the terrain off, hidden).
         settle();
         reset();
         ((void (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"osmChanged"));
@@ -290,7 +290,8 @@ void pictureLayers() {
         for (const char *l : kLayers)
             if (!layerView(l).hidden) shown += (shown.empty() ? "" : " ") + std::string(l);
         std::string drawn = drawnLayers();
-        CHECK(drawn == shown && gDraws["layer.ground"] == 1, "Map Detail's regions changed: every layer shown drawn again, the ground too (%s; shown: %s)",
+        bool ground = layerView("ground").hidden ? gDraws["layer.ground"] == 0 : gDraws["layer.ground"] == 1;
+        CHECK(drawn == shown && ground, "Map Detail's regions changed: every layer shown drawn again, the ground too when it shows (%s; shown: %s)",
               drawn.c_str(), shown.c_str());
     }
     {  // The chrome stays where it is during a gesture, under which the map moves (the marks moved with it); after it, where it was.
@@ -325,8 +326,8 @@ void pictureLayers() {
               under, outside, stayed, moved, during, NSEqualRects(legend, legendAfter), gDraws["layer.chrome"]);
         east();
     }
-    {  // The margin: a drag that uncovers the view's west edge shows the land there (the ground placed by whole pixels, the map drawn for
-       // the view), not the ocean.
+    {  // The margin: a drag that uncovers the view's west edge shows the land there (the map drawn for the view at the step; the ground,
+       // with the terrain off only a margin the map covers, hidden and holding nothing), not the ocean.
         settle();
         NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
         NSPoint inside = [mapView convertPoint:mid toView:nil];
@@ -339,16 +340,15 @@ void pictureLayers() {
         [mapView displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
         std::array<int, 4> uncovered = shownPixel(mapShown(), edge);
-        CGPoint inGround = [ground.layer convertPoint:NSPointToCGPoint(edge) fromLayer:mapView.layer];
-        bool reached = !ground.hidden && CGRectContainsPoint(ground.layer.bounds, inGround) && ground.layer.contents != nil;
+        bool reached = ground.hidden && ground.layer.contents == nil && gDraws["layer.map"] >= 1;
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
         settle();
         NSData *after = mapShown();  // the same place, now drawn sharp where the drag left the view
         std::array<int, 4> land = shownPixel(after, edge);
         std::array<int, 4> ocean = shownPixel(after, [mapView convertPoint:pointFor(-72.5, 38.2) fromView:nil]);  // off Delaware
         CHECK(reached && ocean[0] >= 0 && pixelGap(uncovered, land) <= 4 && pixelGap(uncovered, ocean) > 20,
-              "a drag within the margin: the west edge it uncovers shows the land, the ground reaching there (%d), as the settled map shows "
-              "it (%d %d %d against %d %d %d), not the ocean (%d %d %d)",
+              "a drag within the margin: the west edge it uncovers shows the land, the map drawn for the view there, the ground hidden (%d), "
+              "as the settled map shows it (%d %d %d against %d %d %d), not the ocean (%d %d %d)",
               reached, uncovered[0], uncovered[1], uncovered[2], land[0], land[1], land[2], ocean[0], ocean[1], ocean[2]);
         east();
     }

@@ -136,7 +136,8 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 }
 
 // Each layer shown or hidden by what it has to draw: hidden, it is neither drawn nor kept (its backing store); by Night the moved
-// layers are the map layer's, and the ground isn't drawn (its margin by day only).
+// layers are the map layer's. The ground shows only while it is the base map (the terrain on a flat map): else the map layer, opaque,
+// covers it at rest and is drawn for the view at each of a gesture's steps, so its margin would never show.
 - (void)showLayers {
     bool night = paletteAt(_look.palette).night;
     const ADIFMapLook &l = _look;
@@ -144,11 +145,14 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         NSView *v = [self pictureLayerView:layer];
         if (v.hidden == hidden) return;
         v.hidden = hidden;
-        if (hidden) return;
+        if (hidden) {
+            if (layer == PictureLayer::Ground) v.layer.contents = nil, _ground = GroundPlace();  // a layer of the Map's own: its store let go
+            return;
+        }
         if (layer == PictureLayer::Ground) _ground = GroundPlace(), [self placeGround];  // what it held is of another time: drawn now
         else [v setNeedsDisplay:YES];
     };
-    hide(PictureLayer::Ground, night);
+    hide(PictureLayer::Ground, ![self groundIsWhole]);
     hide(PictureLayer::Sky, night || !(l.dayNight || l.greyLine || l.aurora || (l.spotHeat && l[kLayerSpots].show)));
     hide(PictureLayer::Lines, night || !(l.paths || l[kLayerCities].overlay));
     hide(PictureLayer::SpotLines, night || !l[kLayerSpots].show);
