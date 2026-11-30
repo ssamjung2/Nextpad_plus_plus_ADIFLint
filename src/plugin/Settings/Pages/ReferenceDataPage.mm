@@ -55,6 +55,9 @@ const settingssearch::Entries &entries() {
         {@"settings.mapregions", @"settings.mapdetail.check", N(@"Check Size")},
         {@"settings.mapregions", @"settings.mapdetail.download", N(@"Download")},
         {@"settings.mapregions", @"settings.mapdetail.stop", N(@"Stop")},
+        // Parks' switch (its own row since it left the outlines' heading), last: shown before Map detail, but listed after it, so that a
+        // search for "Map" still finds Map detail first.
+        {@"settings.parks", @"settings.outlines.switch", N(@"Show park outlines on the Map"), nil, &settings::parkOutlinesOn.spec},
     };
     return table;
 }
@@ -156,7 +159,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
                 *outlines = [self outlinesSection], *regions = [self mapDetailSection];
     // Park outlines shown on the Map or not: a setting, not a download, so a row of its own under the outlines' (it was in their
     // card's heading).
-    NSStackView *shown = settingRow(T(@"Show park outlines on the Map"), nil, nil, @[ _outlinesOn ]);
+    NSStackView *shown = settingRow(label(@"settings.parks", @"settings.outlines.switch"), nil, nil, @[ _outlinesOn ]);
     NSStackView *lookups = sectionGroup(groupTitle(@"settings.lookups"), @"magnifyingglass", withRules(@[ country, lotw, iota ]), @"settings.lookups", YES, nil);
     NSStackView *parks = sectionGroup(groupTitle(@"settings.parks"), @"leaf", withRules(@[ pota, outlines, shown ]), @"settings.parks", YES, nil);
     NSStackView *maps = sectionGroup(groupTitle(@"settings.mapdetail"), @"map", @[ regions ], @"settings.mapdetail", YES, nil);
@@ -285,7 +288,6 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _outlinesSummary.identifier = @"settings.outlines.summary";
     _outlinesOn = [self toggleWithAction:@selector(outlinesToggled:)];  // its own row, under the outlines' (sections)
     _outlinesOn.identifier = @"settings.outlines.switch";
-    _outlinesOn.accessibilityLabel = T(@"Show park outlines on the Map");
     _outlinesOn.state = parkoutlines::shown() ? NSControlStateValueOn : NSControlStateValueOff;
     _outlinesParts = [NSStackView stackViewWithViews:@[ outlinesRow, _outlinesCards, _outlinesSummary ]];
     _outlinesParts.orientation = NSUserInterfaceLayoutOrientationVertical;

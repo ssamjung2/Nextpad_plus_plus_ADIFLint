@@ -262,6 +262,30 @@ void search() {
         CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed and its note saying why: map-display:%s (not:%s)",
               dimmed.c_str(), off.empty() ? " none" : off.c_str());
     }
+    {  // Search finds each switch of the six pages and Reference Data by its row's name, which is also its name for VoiceOver (its entry
+       // names it: the switches that were in a card's heading too), the result the switch; and "Map" still finds Map detail first.
+        id finder = search.target;
+        SEL results = NSSelectorFromString(@"settingsResultsFor:");
+        std::string unfound;
+        size_t switches = 0;
+        for (NSString *key in @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"data" ]) {
+            NSMutableArray *found = [NSMutableArray array];
+            collect(madeSettingsPage(key), NSSwitch.class, found);
+            for (NSSwitch *t in found) {
+                ++switches;
+                NSString *name = settingRowName(settingRowOf(t)).stringValue;
+                bool listed = false;
+                for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, name ?: @""))
+                    listed |= [r[1] isEqualToString:t.identifier ?: @""];
+                if (!listed || ![t.accessibilityLabel isEqualToString:name]) unfound += std::string(" ") + (t.identifier.UTF8String ?: "?");
+            }
+        }
+        NSArray<NSArray<NSString *> *> *map = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, @"Map");
+        NSString *first = map.count ? [NSString stringWithFormat:@"%@ %@", map[0][0], map[0][1]] : @"none";
+        CHECK(unfound.empty() && [first isEqualToString:@"data settings.mapdetail"],
+              "Search finds each of the %zu switches on the six pages and Reference Data by its row's name, its VoiceOver name (not:%s); "
+              "\"Map\" first finds %s", switches, unfound.empty() ? " none" : unfound.c_str(), first.UTF8String);
+    }
     {  // Station & Profiles under one hairline, the heading's: the page's first section shown (the welcome hidden but on the first run, Your
        // Station) has no rule over it.
         NSStackView *page = (NSStackView *)madeSettingsPage(@"station");
