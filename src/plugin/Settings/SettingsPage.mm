@@ -20,13 +20,14 @@ using namespace settingsinternal;
 
 namespace settingsinternal {
 
-// A settings group has a persistent heading and a flat body; a push button goes in a row of its own size.
+// A settings group has a persistent heading and a flat body; a push button goes in a row of its own, at the trailing edge.
 NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
     for (NSView *v in views) {
-        // A push button sits in a row of its own size, not stretched across the card; checkboxes and popups fill it.
+        // A push button sits in a row of its own size at the trailing edge (Settings' button rows trail), not stretched across the
+        // card; checkboxes and popups fill it.
         bool push = [v isKindOfClass:NSButton.class] && ![v isKindOfClass:ADIFWrappingCheckbox.class] && ![v isKindOfClass:NSPopUpButton.class];
-        [parts addObject:push ? [ADIFWrapRow rowWithViews:@[ v ]] : v];
+        [parts addObject:push ? trailingButtons(@[ v ]) : v];
     }
     NSStackView *body = [[NSStackView alloc] initWithFrame:NSZeroRect];
     body.detachesHiddenViews = YES;

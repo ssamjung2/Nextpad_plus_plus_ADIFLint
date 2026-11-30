@@ -129,9 +129,9 @@ using namespace settingsinternal;
     [parts addObjectsFromArray:bodyViews ?: @[]];
     [parts addObject:_statusLine];
     for (NSView *part in parts) {
-        // A push button keeps its own size; the rest fill the card.
+        // A push button keeps its own size, at the trailing edge (Settings' button rows trail); the rest fill the card.
         bool push = [part isKindOfClass:NSButton.class] && ![part isKindOfClass:ADIFWrappingCheckbox.class] && ![part isKindOfClass:NSPopUpButton.class];
-        NSView *v = push ? [ADIFWrapRow rowWithViews:@[ part ]] : part;
+        NSView *v = push ? trailingButtons(@[ part ]) : part;
         [_body addArrangedSubview:v];
         [v.widthAnchor constraintEqualToAnchor:_body.widthAnchor].active = YES;
     }

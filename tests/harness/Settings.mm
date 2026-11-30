@@ -372,6 +372,7 @@ void search() {
             NSString *page;
             NSArray<NSString *> *buttons;  // in the row's order
             NSString *manage = nil;        // the Manage... that shows them (Reference Data's parts), pressed before and after
+            NSString *card = nil;          // the card they are in, opened before and closed after
         };
         const std::vector<ButtonRow> rows = {
             {@"linting", @[ @"settings.adifversion.check" ]},
@@ -381,6 +382,8 @@ void search() {
             {@"database", @[ @"settings.db.backup.now", @"settings.db.backup.restore", @"settings.db.backup.show", @"settings.db.backup.check" ]},
             {@"data", @[ @"settings.outlines.location", @"settings.outlines.download" ], @"settings.outlines.manage"},
             {@"data", @[ @"settings.mapdetail.check", @"settings.mapdetail.download" ], @"settings.mapregions.manage"},
+            {@"spot-sources", @[ @"settings.spots.save" ], nil, @"settings.spots.card.psk"},
+            {@"spot-sources", @[ @"settings.spots.account.hrdlog" ], nil, @"settings.spots.card.hrdlog"},
         };
         std::string off, seen;
         NSString *shownWas = settingsPageShown();
@@ -388,6 +391,9 @@ void search() {
             NSView *page = madeSettingsPage(r.page);
             showSettingsPage(r.page);
             if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
+            NSView *card = r.card ? viewWithIdentifier(page, r.card) : nil;
+            bool wasOpen = card && [[card valueForKey:@"expanded"] boolValue];
+            if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), YES);
             [setW.contentView layoutSubtreeIfNeeded];
             NSView *body = viewWithIdentifier(page, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
             CGFloat right = NSWidth(body.bounds), line = CGFLOAT_MAX;  // a row too narrow for its buttons wraps: each line trails
@@ -404,6 +410,7 @@ void search() {
             }
             seen += std::string(seen.empty() ? "" : "; ") + said;
             if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
+            if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), wasOpen);
         }
         showSettingsPage(shownWas);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
