@@ -1218,17 +1218,25 @@ void accounts() {
         // The heading's menu moves a card a step, and the list keeps the order.
         NSString *firstId = ((NSView *)list.arrangedSubviews[0]).identifier;
         NSString *secondId = ((NSView *)list.arrangedSubviews[1]).identifier;
-        NSMutableArray *handles = [NSMutableArray array];
-        collect(viewWithIdentifier(list, firstId), NSClassFromString(@"ADIFCardGrip"), handles);
-        [handles.firstObject performSelector:@selector(moveDown:) withObject:nil];
-        pump(0.3);
+        auto menuMove = [&](NSString *ident, NSString *title) {
+            NSMutableArray *heads = [NSMutableArray array];
+            collect(viewWithIdentifier(list, ident), NSClassFromString(@"ADIFCardLiftHeader"), heads);
+            NSMenu *menu = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+            if ([menu indexOfItemWithTitle:title] >= 0) [menu performActionForItemAtIndex:[menu indexOfItemWithTitle:title]];
+            pump(0.3);
+        };
+        menuMove(firstId, @"Move Down");
         CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:secondId] &&
                   [((NSView *)list.arrangedSubviews[1]).identifier isEqualToString:firstId] && [accountsOrder() hasPrefix:@"hamqth qrz-xml"],
               "Move Down: %s steps down below %s", firstId.UTF8String, secondId.UTF8String);
-        [handles.firstObject performSelector:@selector(moveUp:) withObject:nil];
-        pump(0.3);
+        menuMove(firstId, @"Move Up");
         CHECK([((NSView *)list.arrangedSubviews[0]).identifier isEqualToString:firstId] && [accountsOrder() hasPrefix:@"qrz-xml hamqth"],
               "Move Up: %s is first again", firstId.UTF8String);
+        {  // Without a pointer (HIG, Accessibility: "Let people use the keyboard alone"): the heading's keys and menu, VoiceOver's actions on the
+           // card, each move said; the accounts file's order after a key move the one a drag writes; the order left as it was.
+            std::string said, off = cardMovesUnlike(sw, list, @"account.title", [&] { return std::string(accountsOrder().UTF8String); }, &said);
+            CHECK(off.empty(), "Accounts' cards moved without a pointer: %s (not:%s)", said.c_str(), off.empty() ? " none" : off.c_str());
+        }
         closeSettings();
 
     }

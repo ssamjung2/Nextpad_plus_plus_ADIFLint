@@ -219,7 +219,12 @@ void spots() {
         collect(c2, NSImageView.class, imgs);
         for (NSView *v in imgs)
             if ([NSStringFromClass(v.class) isEqualToString:@"ADIFCardGrip"]) grip2 = v;
-        if (grip2) [grip2 performSelector:@selector(moveToTop:) withObject:nil];
+        if (grip2) {  // its heading's menu: Move to Top (the moves without a pointer are the card's)
+            NSMutableArray *heads = [NSMutableArray array];
+            collect(c2, NSClassFromString(@"ADIFCardLiftHeader"), heads);
+            NSMenu *moves = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+            if ([moves indexOfItemWithTitle:@"Move to Top"] >= 0) [moves performActionForItemAtIndex:[moves indexOfItemWithTitle:@"Move to Top"]];
+        }
         pump(0.3);
         NSString *ini2 = @(::ini().c_str());
         NSString *p1 = [viewWithIdentifier(setw.contentView, @"settings.spots.capability.cluster.spotting") valueForKey:@"title"],
@@ -232,6 +237,11 @@ void spots() {
               "a node from the list that wants a password isn't posted to at first (%d); moved to the top, a node is Used "
               "for spotting (%s / %s)",
               readOnly, p2.UTF8String, p1.UTF8String);
+        {  // Spot Sources' cards moved without a pointer (Settings' rule for a reorderable list), here where their order is kept
+           // already (spotsOrder), so that ADIFLint.ini is as before: the order left as it was.
+            std::string said, off = cardMovesUnlike(setw, cards, @"source.title", [&] { return iniValue("spotsOrder"); }, &said);
+            CHECK(off.empty(), "Spot Sources' cards moved without a pointer: %s (not:%s)", said.c_str(), off.empty() ? " none" : off.c_str());
+        }
         [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.c2.remove") performClick:nil];
         pump(0.3);
         CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c2") &&

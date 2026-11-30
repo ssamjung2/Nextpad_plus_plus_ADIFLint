@@ -82,6 +82,11 @@ void capture() {
         [aset.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(aset.contentView) == 0, "Applications does not overlap");
         snapshot(aset, "settings-applications");
+        // Without a pointer: the cards' keys and menu, VoiceOver's actions on the card, each move said; the applications' order after a
+        // key move the one a drag writes, and left as it was.
+        std::string said, off = cardMovesUnlike(aset, (NSStackView *)viewWithIdentifier(aset.contentView, @"settings.applications.cards"),
+                                                @"source.title", [&] { return iniValue("applications"); }, &said);
+        CHECK(off.empty(), "Applications' cards moved without a pointer: %s (not:%s)", said.c_str(), off.empty() ? " none" : off.c_str());
     }
     [findButton(mw.contentView, @"Start") performClick:nil];
     pump(0.2);

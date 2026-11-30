@@ -14,6 +14,7 @@ using namespace settingsinternal;
 @implementation ADIFSourceCard {
     ADIFCardLiftHeader *_header;
     ADIFCardGrip *_grip;
+    NSTextField *_titleLabel;
     NSButton *_chevron;
     NSStackView *_root, *_body;
     BOOL _expanded;
@@ -40,18 +41,16 @@ using namespace settingsinternal;
     __weak ADIFSourceCard *card = self;
 
     _grip = [[ADIFCardGrip alloc] initWithFrame:NSZeroRect];
-    _grip.onMove = ^(ADIFCardMove move) { [ADIFCardColumn move:card by:move]; };
     _grip.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new];
     _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
     _grip.contentTintColor = theme::faint();
     _grip.toolTip = T(@"Drag to set the order");
-    _grip.accessibilityLabel = T(@"Drag to set the order");
     [_grip.widthAnchor constraintEqualToConstant:12].active = YES;
     NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
     icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular];
     icon.contentTintColor = theme::faint();
     [icon.widthAnchor constraintEqualToConstant:22].active = YES;
-    NSTextField *titleLabel = [NSTextField labelWithString:title];
+    NSTextField *titleLabel = _titleLabel = [NSTextField labelWithString:title];
     titleLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     titleLabel.identifier = @"source.title";
@@ -78,7 +77,7 @@ using namespace settingsinternal;
     _header.translatesAutoresizingMaskIntoConstraints = NO;
     _header.grip = _grip;
     _header.onClick = ^{ [card toggleExpanded:nil]; };
-    _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
+    _header.menuMaker = ^NSMenu * { return [ADIFCardColumn moveMenuFor:card]; };  // none for a card in a plain list (Database, Sync)
     _header.onDragBegin = ^(NSPoint windowPoint) { [ADIFCardColumn beginDragOf:card at:windowPoint]; };
     _header.onDragMove = ^(NSEvent *event) { [ADIFCardColumn dragOf:card event:event]; };
     _header.onDragEnd = ^{ [ADIFCardColumn endDragOf:card]; };
@@ -171,12 +170,22 @@ using namespace settingsinternal;
     [self setExpanded:!_expanded];
 }
 
-- (NSMenu *)moveMenu {
-    NSMenu *menu = [[NSMenu alloc] init];
-    [[menu addItemWithTitle:T(@"Move Up") action:@selector(moveUp:) keyEquivalent:@""] setTarget:_grip];
-    [[menu addItemWithTitle:T(@"Move Down") action:@selector(moveDown:) keyEquivalent:@""] setTarget:_grip];
-    [[menu addItemWithTitle:T(@"Move to Top") action:@selector(moveToTop:) keyEquivalent:@""] setTarget:_grip];
-    return menu;
+// For VoiceOver the card is one thing, named by its title, with its moves in the list as its actions (only those it can make now:
+// none in a plain list) and the keys that make them as its help; its heading, pills and settings are inside it.
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityGroupRole;
+}
+- (NSString *)accessibilityLabel {
+    return _titleLabel.stringValue;
+}
+- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
+    return [ADIFCardColumn moveActionsFor:self];
+}
+- (NSString *)accessibilityHelp {
+    return [ADIFCardColumn moveActionsFor:self].count ? T(@"Option-Up Arrow and Option-Down Arrow move this card") : nil;
 }
 
 // While dragged, its place in the list: a gap with a dashed edge, as an account card's (see there).

@@ -5,6 +5,8 @@
 #import "Foundation/Timers.h"
 #import "Foundation/L10n.h"
 
+#include <objc/message.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -1189,10 +1191,71 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
     if ([column dropCard:card] && column.onDropped) column.onDropped(card);
 }
 
-// The heading's menu (and VoiceOver's actions): a step up or down, or to the top.
-+ (void)move:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move {
+#pragma mark Moving a card without a pointer (the gap look)
+
+static NSString *gLastMoveSaid;  // what the last move without a pointer said to VoiceOver
+
++ (NSString *)lastMoveSaid {
+    return gLastMoveSaid;
+}
+
+// The keyboard, the heading's menu and VoiceOver's actions: a step up or down, or to an end. The order is kept as a drop keeps it, and
+// the card's new place is said: an announcement, as VoiceOver would otherwise say nothing of a move it didn't see (AppKit:
+// NSAccessibilityAnnouncementRequestedNotification, posted for the application, with its priority).
++ (BOOL)move:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move {
     ADIFCardColumn *column = columnOf(card);
-    if (!gLifted && [column moveCard:card by:move] && column.onDropped) column.onDropped(card);
+    if (gLifted || ![column moveCard:card by:move]) return NO;
+    if (column.onDropped) column.onDropped(card);
+    gLastMoveSaid = [self positionOf:card];
+    NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
+                                                @{NSAccessibilityAnnouncementKey : gLastMoveSaid, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    return YES;
+}
+
++ (NSString *)positionOf:(ADIFCard *)card {
+    NSArray<ADIFCard *> *shown = [columnOf(card) shownCards];
+    NSUInteger at = [shown indexOfObject:card];
+    return TF(@"{name}, position {n} of {count}",
+              @{@"name" : card.accessibilityLabel ?: @"", @"n" : @(at == NSNotFound ? 0 : at + 1), @"count" : @(shown.count)});
+}
+
+// The four moves, in the menu's and VoiceOver's order.
+static const struct {
+    NSString *title;
+    ADIFCardMove move;
+} kMoves[] = {{N(@"Move Up"), ADIFCardMoveUp}, {N(@"Move Down"), ADIFCardMoveDown}, {N(@"Move to Top"), ADIFCardMoveToTop},
+              {N(@"Move to Bottom"), ADIFCardMoveToBottom}};
+
++ (NSMenu *)moveMenuFor:(ADIFCard<ADIFDraggableCard> *)card {
+    ADIFCardColumn *column = columnOf(card);
+    if (!column) return nil;
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+    menu.autoenablesItems = NO;  // each item's state as it is made: the menu is made afresh each time it is shown
+    for (const auto &m : kMoves) {
+        NSMenuItem *item = [menu addItemWithTitle:T(m.title) action:@selector(moveFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.tag = m.move;
+        item.representedObject = card;
+        item.enabled = !gLifted && [column canMoveCard:card by:m.move];
+    }
+    return menu;
+}
+
++ (void)moveFromMenu:(NSMenuItem *)item {
+    [self move:item.representedObject by:(ADIFCardMove)item.tag];
+}
+
++ (NSArray<NSAccessibilityCustomAction *> *)moveActionsFor:(ADIFCard<ADIFDraggableCard> *)card {
+    ADIFCardColumn *column = columnOf(card);
+    if (!column || gLifted) return @[];
+    NSMutableArray<NSAccessibilityCustomAction *> *actions = [NSMutableArray array];
+    __weak ADIFCard<ADIFDraggableCard> *weak = card;
+    for (const auto &m : kMoves) {
+        if (![column canMoveCard:card by:m.move]) continue;
+        ADIFCardMove move = m.move;
+        [actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:T(m.title) handler:^BOOL { return [ADIFCardColumn move:weak by:move]; }]];
+    }
+    return actions;
 }
 
 @end
@@ -1200,6 +1263,45 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
 @implementation ADIFCardLiftHeader {
     NSPoint _down;
     BOOL _dragging;
+}
+// The card this heading heads: the nearest view round it that opens and closes (an account's, a source's, a profile's).
+- (ADIFCard *)card {
+    for (NSView *v = self.superview; v; v = v.superview)
+        if ([v isKindOfClass:ADIFCard.class] && [v respondsToSelector:@selector(expanded)]) return (ADIFCard *)v;
+    return nil;
+}
+- (BOOL)cardOpen {
+    ADIFCard *card = [self card];
+    return card && ((BOOL (*)(id, SEL))objc_msgSend)(card, @selector(expanded));
+}
+- (BOOL)acceptsFirstResponder {
+    return self.onClick != nil;  // a heading that opens its card; not a card being set up (Add Account's)
+}
+- (BOOL)canBecomeKeyView {  // a Tab stop with keyboard navigation on, as every control is (HIG, Keyboards: Full Keyboard Access)
+    return self.onClick != nil && NSApp.isFullKeyboardAccessEnabled && !self.hiddenOrHasHiddenAncestor;
+}
+- (void)keyDown:(NSEvent *)event {
+    unsigned short k = event.keyCode;
+    NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
+    ADIFCard *card = [self card];
+    if (mods == NSEventModifierFlagOption && (k == 126 || k == 125)) {  // Option-Up, Option-Down
+        if ([card conformsToProtocol:@protocol(ADIFDraggableCard)])
+            [ADIFCardColumn move:(ADIFCard<ADIFDraggableCard> *)card by:k == 126 ? ADIFCardMoveUp : ADIFCardMoveDown];
+    } else if (!mods && (k == 49 || k == 36 || k == 76)) {  // Space, Return, Enter
+        if (self.onClick) self.onClick();
+    } else if (!mods && k == 124 && ![self cardOpen]) {  // Right Arrow opens
+        if (self.onClick) self.onClick();
+    } else if (!mods && k == 123 && [self cardOpen]) {  // Left Arrow closes
+        if (self.onClick) self.onClick();
+    } else {
+        [super keyDown:event];
+    }
+}
+- (NSRect)focusRingMaskBounds {
+    return self.bounds;
+}
+- (void)drawFocusRingMask {
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, -4, -4) xRadius:8 yRadius:8] fill];
 }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event {
     return YES;
@@ -1239,25 +1341,8 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
 }
-- (void)moveBy:(ADIFCardMove)move {
-    if (self.onMove) self.onMove(move);
-}
-- (void)moveUp:(id)sender {
-    [self moveBy:ADIFCardMoveUp];
-}
-- (void)moveDown:(id)sender {
-    [self moveBy:ADIFCardMoveDown];
-}
-- (void)moveToTop:(id)sender {
-    [self moveBy:ADIFCardMoveToTop];
-}
-- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
-    __weak ADIFCardGrip *grip = self;
-    return @[
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Up") handler:^BOOL { [grip moveUp:nil]; return YES; }],
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move Down") handler:^BOOL { [grip moveDown:nil]; return YES; }],
-        [[NSAccessibilityCustomAction alloc] initWithName:T(@"Move to Top") handler:^BOOL { [grip moveToTop:nil]; return YES; }],
-    ];
+- (BOOL)isAccessibilityElement {
+    return NO;  // a picture of what dragging does; the card itself has the moves
 }
 @end
 

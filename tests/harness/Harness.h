@@ -359,6 +359,13 @@ NSString *integrationId(NSInteger source);
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
 /// An account's card opened, as a click on its chevron does, if it is closed.
 void openAccount(const SettingsRow &r);
+/// A reorderable list of Settings' cards (Accounts', Spot Sources', Applications': an ADIFCardColumn) moved without a pointer, each
+/// card's title found by `titleIdent` ("account.title", "source.title"): the heading's menu at each end (Move Up, Move Down, Move to Top,
+/// Move to Bottom, each off at its end; no keys shown), VoiceOver's actions on the card only (those it can make; none on its grip or
+/// heading), the heading taking the keyboard, Option-Down and Option-Up, each move's position said; the stored order after a key move
+/// (`stored()`) the one a drag to the same place writes; then Move to Bottom and VoiceOver's Move to Top. The list and its stored order
+/// left as found. What isn't so, returned ("" none); what was done, in `said`.
+std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said);
 
 /// The Map's Map Display... button (map.display.open), which opens Settings at its Map Display page; set when the Map first opens.
 extern NSButton *mapDisplayButton;

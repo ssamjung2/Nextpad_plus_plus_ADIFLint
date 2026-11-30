@@ -163,6 +163,132 @@ void openAccount(const SettingsRow &r) {
     if (body && body.hidden) [(NSButton *)viewWithIdentifier(r.box, @"account.chevron") performClick:nil];
 }
 
+std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
+    NSMutableArray<NSView *> *cards = [NSMutableArray array];
+    for (NSView *v in list.arrangedSubviews)
+        if (!v.hidden && [v isKindOfClass:NSClassFromString(@"ADIFCard")]) [cards addObject:v];
+    if (cards.count < 3) return " (fewer than three cards)";
+    std::string off, was = stored();
+    NSArray<NSView *> *order = [cards copy];
+    auto index = [&](NSView *card) { return (NSInteger)[list.arrangedSubviews indexOfObject:card]; };
+    auto first = [&](NSView *root, NSString *cls) -> NSView * {
+        NSMutableArray *found = [NSMutableArray array];
+        collect(root, NSClassFromString(cls), found);
+        return found.firstObject;
+    };
+    auto heading = [&](NSView *card) { return first(card, @"ADIFCardLiftHeader"); };
+    auto titleOf = [&](NSView *card) { return ((NSTextField *)viewWithIdentifier(card, titleIdent)).stringValue ?: @""; };
+    auto menuOf = [&](NSView *card) {
+        NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                        windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+        return [heading(card) menuForEvent:click];
+    };
+    // Its items as "Move Up on, Move Down off, …", and whether any shows a key (none should: a context menu, HIG).
+    auto menuSays = [&](NSMenu *menu) {
+        std::string out;
+        for (NSMenuItem *mi in menu.itemArray) {
+            out += std::string(out.empty() ? "" : ", ") + mi.title.UTF8String + (mi.enabled ? " on" : " off");
+            if (mi.keyEquivalent.length) out += " (a key)";
+        }
+        return out;
+    };
+    auto choose = [&](NSView *card, NSString *title) {
+        NSMenu *menu = menuOf(card);
+        NSInteger at = [menu indexOfItemWithTitle:title];
+        if (at < 0 || ![menu itemAtIndex:at].enabled) return false;
+        [menu performActionForItemAtIndex:at];
+        pump(0.3);
+        return true;
+    };
+    auto actionsOf = [&](NSView *v) {
+        std::string out;
+        for (NSAccessibilityCustomAction *a in v.accessibilityCustomActions ?: @[]) out += std::string(out.empty() ? "" : ", ") + a.name.UTF8String;
+        return out;
+    };
+    auto said_ = [&]() { return std::string([[NSClassFromString(@"ADIFCardColumn") valueForKey:@"lastMoveSaid"] UTF8String] ?: ""); };
+    auto position = [&](NSView *card, NSUInteger n) {
+        return std::string(titleOf(card).UTF8String) + ", position " + std::to_string(n) + " of " + std::to_string(cards.count);
+    };
+    // The menu at each end and in the middle.
+    std::string top = menuSays(menuOf(cards.firstObject)), middle = menuSays(menuOf(cards[1])), bottom = menuSays(menuOf(cards.lastObject));
+    if (top != "Move Up off, Move Down on, Move to Top off, Move to Bottom on") off += " (the first card's menu: " + top + ")";
+    if (middle != "Move Up on, Move Down on, Move to Top on, Move to Bottom on") off += " (a middle card's menu: " + middle + ")";
+    if (bottom != "Move Up on, Move Down off, Move to Top on, Move to Bottom off") off += " (the last card's menu: " + bottom + ")";
+    // VoiceOver: the card is one element, named by its title, with the moves it can make; its grip and heading have none.
+    for (NSView *card in @[ cards.firstObject, cards.lastObject ]) {
+        std::string want = card == cards.firstObject ? "Move Down, Move to Bottom" : "Move Up, Move to Top";
+        NSView *grip = first(card, @"ADIFCardGrip");
+        if (actionsOf(card) != want || !card.isAccessibilityElement || ![card.accessibilityLabel isEqualToString:titleOf(card)])
+            off += " (VoiceOver on " + std::string(titleOf(card).UTF8String) + ": " + actionsOf(card) + ")";
+        if ((grip && (grip.isAccessibilityElement || !actionsOf(grip).empty())) || !actionsOf(heading(card)).empty())
+            off += " (actions on " + std::string(titleOf(card).UTF8String) + "'s grip or heading)";
+    }
+    // The keyboard: the first card's heading takes it; Option-Down moves the card a step, Option-Up back.
+    NSView *card0 = cards.firstObject, *card1 = cards[1], *head = heading(card0);
+    NSResponder *keyboardWas = w.firstResponder;
+    bool takes = head.acceptsFirstResponder && head.canBecomeKeyView == NSApp.isFullKeyboardAccessEnabled && [w makeFirstResponder:head] &&
+                 w.firstResponder == head;  // a Tab stop with keyboard navigation on
+    auto key = [&](unsigned short code) {
+        unichar c = code == 126 ? NSUpArrowFunctionKey : NSDownArrowFunctionKey;
+        NSString *s = [NSString stringWithCharacters:&c length:1];
+        [w sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad |
+                                                   NSEventModifierFlagFunction timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
+                                         context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:code]];
+        pump(0.3);
+    };
+    key(125);
+    std::string keyOrder = stored(), downSaid = said_();
+    bool down = index(card0) == index(card1) + 1 && downSaid == position(card0, 2) && w.firstResponder == head;
+    key(126);
+    bool up = index(card0) < index(card1) && stored() == was && said_() == position(card0, 1);
+    bool editing = [keyboardWas isKindOfClass:NSTextView.class] && ((NSTextView *)keyboardWas).fieldEditor;
+    [w makeFirstResponder:editing ? (NSResponder *)((NSTextView *)keyboardWas).delegate : keyboardWas];
+    if (!takes) off += " (the heading doesn't take the keyboard)";
+    if (!down || !up) off += " (Option-Down " + std::string(down ? "ok" : "not") + " (" + downSaid + "), Option-Up " + (up ? "ok" : "not") + ")";
+    // The same place by a drag: the second card dragged above the first, as a person drags it (the window's events).
+    NSRect frameWas = w.frame;
+    [w setFrame:NSMakeRect(NSMinX(frameWas), NSMinY(frameWas), NSWidth(frameWas), 1700) display:NO];  // both cards in view: no scrolling
+    [w.contentView layoutSubtreeIfNeeded];
+    [card1 scrollRectToVisible:card1.bounds];
+    [card0 scrollRectToVisible:card0.bounds];
+    [w.contentView layoutSubtreeIfNeeded];
+    auto mouse = [&](NSEventType type, NSPoint p) {
+        return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
+                                   context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+    };
+    NSView *title = viewWithIdentifier(card1, titleIdent);
+    NSRect t = [title convertRect:title.bounds toView:nil];
+    NSPoint p = NSMakePoint(NSMidX(t), NSMidY(t));
+    [w sendEvent:mouse(NSEventTypeLeftMouseDown, p)];
+    for (int i = 0; i < 60 && index(card1) > index(card0); ++i) {
+        NSRect target = [card0 convertRect:card0.bounds toView:nil];
+        p.y = MIN(p.y + 24, NSMaxY(target) + 8);
+        [w sendEvent:mouse(NSEventTypeLeftMouseDragged, p)];
+        pump(0.02);
+    }
+    [w sendEvent:mouse(NSEventTypeLeftMouseUp, p)];
+    pump(0.4);
+    std::string dragOrder = stored();
+    if (dragOrder != keyOrder) off += " (Option-Down kept '" + keyOrder + "', the drag '" + dragOrder + "')";
+    choose(card0, @"Move to Top");
+    [w setFrame:frameWas display:NO];
+    [w.contentView layoutSubtreeIfNeeded];
+    // Move to Bottom, then VoiceOver's Move to Top.
+    bool bottomed = choose(card0, @"Move to Bottom") && index(card0) > index(order.lastObject) && said_() == position(card0, cards.count);
+    NSAccessibilityCustomAction *toTop = nil;
+    for (NSAccessibilityCustomAction *a in card0.accessibilityCustomActions)
+        if ([a.name isEqualToString:@"Move to Top"]) toTop = a;
+    bool topped = toTop && toTop.handler() && index(card0) == index(card1) - 1 && said_() == position(card0, 1);
+    pump(0.3);
+    if (!bottomed || !topped) off += std::string(" (Move to Bottom ") + (bottomed ? "ok" : "not") + ", VoiceOver's Move to Top " + (topped ? "ok" : "not") + ")";
+    for (NSUInteger i = 0; i < order.count; ++i)
+        if (index(order[i]) != index(order.firstObject) + (NSInteger)i) off += " (not left in its order)";
+    if (stored() != was) off += " (its stored order not as found: '" + stored() + "', was '" + was + "')";
+    *said = std::to_string(cards.count) + " cards; the first's menu " + top + "; the last's " + bottom + "; VoiceOver on the first: " +
+            actionsOf(card0) + "; Option-Down said '" + downSaid + "', kept as the drag keeps it";
+    return off;
+}
+
 #pragma mark - Map Display
 NSButton *mapDisplayButton;
 // Map Display: Settings' page (it was the Map's Map Appearance panel, the Style Options card before), opened by the Map's button;

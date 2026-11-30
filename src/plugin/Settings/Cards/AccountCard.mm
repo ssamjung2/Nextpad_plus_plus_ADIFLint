@@ -134,7 +134,6 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
     _grip.contentTintColor = theme::faint();
     _grip.toolTip = T(@"Drag to set the order");
-    _grip.accessibilityLabel = T(@"Drag to set the order");
     [_grip.widthAnchor constraintEqualToConstant:12].active = YES;
 
     _icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:ADIFString(in.symbol) accessibilityDescription:nil] ?: [NSImage new]];
@@ -190,13 +189,9 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _header.identifier = @"account.header";
     _header.grip = _grip;
     __weak ADIFAccountCard *card = self;
-    _grip.onMove = ^(ADIFCardMove move) {
-        ADIFAccountCard *c = card;
-        if (!c.isNew) [ADIFCardColumn move:c by:move];
-    };
     if (!self.inSheet) {
         _header.onClick = ^{ [card toggleExpanded:nil]; };
-        _header.menuMaker = ^NSMenu * { return [card moveMenu]; };
+        _header.menuMaker = ^NSMenu * { return [ADIFCardColumn moveMenuFor:card]; };  // none for one being set up: it is in no list
     }
     if (!self.inSheet && !self.isNew) {
         _header.onDragBegin = ^(NSPoint windowPoint) {
@@ -318,14 +313,22 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     ]];
 }
 
-// The heading's menu: the moves, for those who would rather not drag.
-- (NSMenu *)moveMenu {
-    if (self.isNew || self.inSheet) return nil;
-    NSMenu *menu = [[NSMenu alloc] init];
-    [[menu addItemWithTitle:T(@"Move Up") action:@selector(moveUp:) keyEquivalent:@""] setTarget:_grip];
-    [[menu addItemWithTitle:T(@"Move Down") action:@selector(moveDown:) keyEquivalent:@""] setTarget:_grip];
-    [[menu addItemWithTitle:T(@"Move to Top") action:@selector(moveToTop:) keyEquivalent:@""] setTarget:_grip];
-    return menu;
+// For VoiceOver the card is one thing, named as its heading names it, with its moves in the list as its actions (only those it can
+// make now) and the keys that make them as its help; its heading, pills and fields are inside it.
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityGroupRole;
+}
+- (NSString *)accessibilityLabel {
+    return _title.stringValue;
+}
+- (NSArray<NSAccessibilityCustomAction *> *)accessibilityCustomActions {
+    return [ADIFCardColumn moveActionsFor:self];
+}
+- (NSString *)accessibilityHelp {
+    return [ADIFCardColumn moveActionsFor:self].count ? T(@"Option-Up Arrow and Option-Down Arrow move this card") : nil;
 }
 
 // While dragged, its place in the list: a gap with a dashed edge, where it will drop. Its contents are made transparent,
