@@ -666,13 +666,27 @@ struct GestureStep {
     return {worked, confirmed};
 }
 
+// The window sets these whenever the log or a filter is read again, changed or not: a value that didn't change marks nothing.
 - (void)setParkPlaces:(const adif::ParkPlaces &)places named:(const std::string &)name {
+    if (places.locations == _parkPlaces.locations && places.counties == _parkPlaces.counties && name == _parkPlacesName) return;
     _parkPlaces = places, _parkPlacesName = name;
     _parksPlacedFor = {};
     [self markChanges:mapview::kChangeParks];
 }
 
+namespace {
+// Every field of the Filters (adif_world.h's MapFilter), for a filter set again unchanged.
+auto filterFields(const adif::MapFilter &f) {
+    return std::tie(f.band, f.mode, f.from, f.to, f.confirmed, f.records, f.problemGroups, f.withinKm, f.homeLat, f.homeLon, f.continents, f.dxcc,
+                    f.cq, f.itu, f.states, f.counties, f.regions, f.potaLocations);
+}
+static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) * 2 + sizeof(std::set<int>) * 4 + sizeof(double) * 3 +
+                                              sizeof(std::set<std::string>) * 5,
+              "a field added to MapFilter: add it to filterFields");
+}  // namespace
+
 - (void)setParkFilter:(const adif::MapFilter &)filter on:(BOOL)on {
+    if (filterFields(filter) == filterFields(_parkFilter) && on == _filterParks) return;
     _parkFilter = filter, _filterParks = on;
     _parksPlacedFor = {};
     [self markChanges:mapview::kChangeParks];
@@ -1222,6 +1236,7 @@ struct GestureStep {
 }
 
 - (void)setQsosPerBand:(std::map<std::string, size_t>)counts {
+    if (counts == _qsosPerBand) return;  // set at every refresh of the log, changed or not
     _qsosPerBand = counts;
     ++_qsosPerBandGeneration;
     [self markChanges:mapview::kChangeLog];  // the colour-blind safe palette's band colours

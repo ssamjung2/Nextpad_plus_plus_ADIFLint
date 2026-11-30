@@ -5,7 +5,8 @@
 // regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while a gesture moves the
 // map under them, and are where they were after; a pan within the margin shows the land the map draws there, not the ocean alone (the
 // ground, only a margin with the terrain off, hidden); after each change the screen shows what drawing every layer again shows (no
-// layer left stale), read from the window server's own picture of the window.
+// layer left stale), read from the window server's own picture of the window; the band counts, the parks' filter and park places
+// set again unchanged draw nothing.
 //
 // Needs:    the Map open (after gestures).
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
@@ -19,6 +20,9 @@
 
 #include <dlfcn.h>
 #include <map>
+
+#include "adif_world.h"
+#include "adif_worked.h"
 
 namespace interactivemap {
 
@@ -413,6 +417,41 @@ void pictureLayers() {
         CHECK(whole, "after each change (a QSO added, the palettes, a box, a square chosen, hover, a pan, a drag, the document back), "
                      "the screen shows what drawing every layer again shows, to within 2 levels a sample (%s)",
               seen.empty() ? "each the same" : seen.c_str());
+    }
+    {  // Set again unchanged, the log's band counts, the parks' filter and park places mark nothing; set changed, their layers.
+        using Counts = std::map<std::string, size_t>;
+        auto counts = [] { return ((Counts (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"qsosPerBand")); };
+        auto setCounts = [](const Counts &c) { ((void (*)(id, SEL, Counts))objc_msgSend)(mapView, NSSelectorFromString(@"setQsosPerBand:"), c); };
+        auto setFilter = [](const adif::MapFilter &f) {
+            ((void (*)(id, SEL, const adif::MapFilter &, BOOL))objc_msgSend)(mapView, NSSelectorFromString(@"setParkFilter:on:"), f, NO);
+        };
+        auto setPlaces = [](const adif::ParkPlaces &p, const std::string &name) {
+            ((void (*)(id, SEL, const adif::ParkPlaces &, const std::string &))objc_msgSend)(mapView, NSSelectorFromString(@"setParkPlaces:named:"), p,
+                                                                                            name);
+        };
+        auto drawsAfter = [&](const std::function<void()> &set) {
+            settle();
+            reset();
+            set();
+            settle();
+            return drawnLayers();
+        };
+        Counts was = counts(), more = was;
+        more["2190m"] += 1;
+        adif::MapFilter filter;
+        filter.potaLocations = {"US-ZZ"};
+        adif::ParkPlaces places;
+        places.locations = {"US-ZZ"};
+        std::string sameCounts = drawsAfter([&] { setCounts(was); }), changedCounts = drawsAfter([&] { setCounts(more); });
+        drawsAfter([&] { setCounts(was); });
+        std::string changedFilter = drawsAfter([&] { setFilter(filter); }), sameFilter = drawsAfter([&] { setFilter(filter); });
+        std::string changedPlaces = drawsAfter([&] { setPlaces(places, "US-ZZ"); }), samePlaces = drawsAfter([&] { setPlaces(places, "US-ZZ"); });
+        drawsAfter([&] { setPlaces(adif::ParkPlaces(), ""); });  // as Parks left them: everywhere
+        CHECK(sameCounts == "none" && sameFilter == "none" && samePlaces == "none" && changedCounts.find("markers") != std::string::npos &&
+                  changedFilter.find("markers") != std::string::npos && changedPlaces.find("markers") != std::string::npos,
+              "set again unchanged, the band counts, the parks' filter and the park places draw nothing (%s; %s; %s); changed, their layers "
+              "(%s; %s; %s)",
+              sameCounts.c_str(), sameFilter.c_str(), samePlaces.c_str(), changedCounts.c_str(), changedFilter.c_str(), changedPlaces.c_str());
     }
     setHook(nullptr);
     [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
