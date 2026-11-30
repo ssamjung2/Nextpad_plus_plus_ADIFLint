@@ -92,6 +92,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     NSMutableArray<ADIFCapabilityPill *> *_capabilities;  // what the service does in ADIF Lint, each with its state
     ADIFWrapRow *_capabilityRow;
     NSSwitch *_toggle;
+    ADIFSettingRow *_switchRow;  // its switch, the first row of its body, named as the card
     NSStackView *_root, *_body;
     NSView *_logRow, *_userRow, *_secretRow;
     NSTextField *_logField, *_userField;
@@ -178,7 +179,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _capabilityRow.identifier = @"account.capabilities";
     _statePill = [ADIFStatusPill pill];
     _toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
-    _toggle.controlSize = NSControlSizeMini;  // a card's switch: small, in proportion to its heading, as every card's is
+    _toggle.controlSize = NSControlSizeMini;  // Settings' switch: the mini size every switch in Settings is
     _toggle.target = self;
     _toggle.action = @selector(toggled:);
     _disclosure = disclosureButton(self, @selector(toggleExpanded:), @"");
@@ -216,8 +217,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     [head addView:_disclosure inGravity:NSStackViewGravityLeading];
     [head addView:_icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
-    [head addView:_statePill inGravity:NSStackViewGravityTrailing];
-    [head addView:_toggle inGravity:NSStackViewGravityTrailing];
+    [head addView:_statePill inGravity:NSStackViewGravityTrailing];  // On or Off shows here while the card is closed: its pill
     [head addView:_grip inGravity:NSStackViewGravityTrailing];
     [_header addSubview:head];
     [_header addSubview:_capabilityRow];
@@ -287,7 +287,11 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     purposeLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     purposeLabel.textColor = theme::faint();
     [purposeLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSView *purpose = explainedLabel(purposeLabel, T(ADIFString(in.help)));
+    // In the list, the account's switch is the body's first row (one setting a row, the Settings plan's section 5; not in the heading:
+    // the pill there says Off while it is off), named as the card, the service's purpose under it and its help behind the i. Setting one
+    // up, the purpose alone (it has no switch until it is saved).
+    NSView *purpose = self.inSheet ? explainedLabel(purposeLabel, T(ADIFString(in.help)))
+                                   : (_switchRow = settingRow(@"", purposeText, T(ADIFString(in.help)), @[ _toggle ]));
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
     _body.translatesAutoresizingMaskIntoConstraints = NO;
     _body.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -386,7 +390,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
                                                                                           : user ?: @"";
     _subtitle.hidden = _subtitle.stringValue.length == 0;
     _toggle.state = on ? NSControlStateValueOn : NSControlStateValueOff;
-    _toggle.accessibilityLabel = _disclosure.accessibilityLabel = _title.stringValue;
+    _switchRow.name.stringValue = _toggle.accessibilityLabel = _disclosure.accessibilityLabel = _title.stringValue;
 
     NSString *text;
     BOOL failed = NO, positive = NO;

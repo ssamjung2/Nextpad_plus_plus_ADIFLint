@@ -328,6 +328,7 @@ void search() {
                     (settingRowName(row).stringValue.UTF8String ?: "no row") + ")";
             if (!ok) off += std::string(" ") + f.control.UTF8String;
         }
+        cardSwitchesUnlike(@[ @"accounts" ], &seen, &off);
         CHECK(off.empty(), "The switches that were in a card's heading, each a row of its card: %s (not:%s)", seen.c_str(),
               off.empty() ? " none" : off.c_str());
     }

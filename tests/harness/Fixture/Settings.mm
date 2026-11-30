@@ -202,6 +202,42 @@ std::string settingRowsUnlike(NSView *page) {
     return off;
 }
 
+void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::string *off) {
+    for (NSString *key in pages) {
+        NSView *page = madeSettingsPage(key);
+        NSMutableArray *headings = [NSMutableArray array], *switches = [NSMutableArray array];
+        collect(page, NSClassFromString(@"ADIFCardLiftHeader"), headings);
+        size_t inHeading = 0, cards = 0;
+        for (NSView *h in headings) {
+            NSMutableArray *found = [NSMutableArray array];
+            collect(h, NSSwitch.class, found);
+            inHeading += found.count;
+        }
+        collect(page, NSSwitch.class, switches);
+        for (NSSwitch *t in switches) {
+            NSView *card = t.superview;
+            while (card && ![card respondsToSelector:NSSelectorFromString(@"expanded")]) card = card.superview;
+            if (!card) continue;  // the page's own switch, not a card's
+            ++cards;
+            NSStackView *row = settingRowOf(t);
+            NSString *name = settingRowName(row).stringValue;
+            if (!row || !name.length || ![t.accessibilityLabel isEqualToString:name] || ![name isEqualToString:card.accessibilityLabel] || !t.action ||
+                ![t.target respondsToSelector:t.action])
+                *off += std::string(" ") + key.UTF8String + ":" + (t.identifier.UTF8String ?: "?") + " (" + (name.UTF8String ?: "no row") + ")";
+            // Closed, the card still shows whether it is on: its heading says Off (its pill, or the line under its name) while it is off.
+            NSMutableArray *heads = [NSMutableArray array], *labels = [NSMutableArray array];
+            collect(card, NSClassFromString(@"ADIFCardLiftHeader"), heads);
+            collect(heads.firstObject, NSTextField.class, labels);
+            bool saysOff = false;
+            for (NSTextField *f in labels) saysOff |= !f.hidden && [f.stringValue isEqualToString:@"Off"];
+            if (saysOff != (t.state == NSControlStateValueOff))
+                *off += std::string(" ") + key.UTF8String + ":" + (t.identifier.UTF8String ?: "?") + (saysOff ? " (on, its heading says Off)" : " (off, its heading doesn't say so)");
+        }
+        if (inHeading) *off += std::string(" ") + key.UTF8String + ": " + std::to_string(inHeading) + " in a heading";
+        *seen += std::string("; ") + key.UTF8String + ": " + std::to_string(cards) + " cards' switches";
+    }
+}
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)

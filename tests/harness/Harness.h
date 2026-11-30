@@ -362,6 +362,11 @@ void openAccount(const SettingsRow &r);
 /// Each setting's control under `page` in Settings' row (settingRow): a 13-point medium name, a 12-point secondary note, the control
 /// trailing, popups, fields and segments 260 points, switches mini; a card's heading's controls left out. What isn't so ("" none).
 std::string settingRowsUnlike(NSView *page);
+/// The cards' switches on Settings' pages of cards (`pages`: accounts, spot-sources, applications, sync): each a row of its card's body
+/// (settingRow), named as its card, VoiceOver's name for it the row's, its action wired; none in a card's heading; the card's heading
+/// saying Off (its pill, or the line under its name) while the switch is off, and not while it is on. Each page's count
+/// added to `seen` ("; accounts: 17 cards' switches"), what isn't so to `off`.
+void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::string *off);
 /// A reorderable list of Settings' cards (Accounts', Spot Sources', Applications': an ADIFCardColumn) moved without a pointer, each
 /// card's title found by `titleIdent` ("account.title", "source.title"): the heading's menu at each end (Move Up, Move Down, Move to Top,
 /// Move to Bottom, each off at its end; no keys shown), VoiceOver's actions on the card only (those it can make; none on its grip or
