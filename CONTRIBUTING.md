@@ -143,7 +143,12 @@ Also run, before a pull request that touches the plugin or the core:
   footprint (`footprintMB`); an end's picture also says whether the screen held every layer whole ("held whole").
   The sets `pinch` and `globe` time large pinches and the globe's gestures, `zooms` a drag and a pinch at each of a
   list of zooms, `sharp` keeps the globe's turned frame and its end's sharp frame at each zoom for comparing, and
-  `texture` times the making of the globe's pictures; a scenario waits for those pictures first. The gestures'
+  `texture` times the making of the globe's pictures; a scenario waits for those pictures first. The set `reach`
+  counts how far the globe's turn goes before a step is drawn (held arrow keys at the key repeat's interval, or
+  `ADIFLINT_BENCH_KEY_GAP` seconds, and a drag half way round), `making` times the globe's pictures made after it
+  is chosen and the main thread's longest hold meanwhile (`holdLongest`). `ADIFLINT_BENCH_FOOTPRINT=1` adds the
+  memory by store (the footprint tool's categories and the Map's own stores), and `ADIFLINT_BENCH_SHOWN=1` with
+  `ADIFLINT_BENCH_PICTURES` keeps each settled picture as the window server shows it as well. The gestures'
   checks are the harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers` (its "no layer
   left stale" check counts a sample more than 2 levels apart), which reads the window server's picture of the
   Map's window and, like the benchmark, needs the display awake (it keeps it so).
