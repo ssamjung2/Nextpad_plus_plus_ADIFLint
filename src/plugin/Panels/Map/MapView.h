@@ -246,6 +246,13 @@ struct PlaneShape;  // MapCaches.h: a shape's pieces kept on the plane
 /// (valid for this frame and the next: don't release it).
 CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
                          double east, double north, const std::function<bool(int)> &keep);
+/// A base map layer's path for a tile of the globe's turn's pictures (MapTurn.mm): its pieces projected once for `caches`' projection,
+/// thinned to its tolerance (MapCaches::thin) and cut to the tile's box on the plane (cutPieces). The caller releases it.
+CGPathRef turnBasePath(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double minX, double minY, double maxX,
+                       double maxY);
+/// That layer's pieces projected into `caches` for `pr` shape by shape until `deadline` (seconds of CLOCK_UPTIME_RAW; one shape at
+/// least): true once all are.
+bool keepTurnBase(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double deadline);
 
 /// The Night palette's colour for one pixel of the map drawn by day (premultiplied RGBA, 8 bits a sample, in place): the reds of its
 /// brightness. The one formula the picture's recolouring and the gesture's margins (MapGesture.mm) both use.
@@ -707,10 +714,15 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSString *)turnForTests;
 /// The pictures made now, every tile at once, and how long it took (the harness's: it waits for no run loop).
 - (NSString *)makeTurnForTests;
-/// The tiles' and the slices' times since this was last asked: how many, the median, the longest (ms). For the benchmark.
+/// The pieces' and the slices' times since this was last asked: how many, the median, the longest (ms). For the benchmark.
 - (NSString *)turnTilesForTests;
 /// The turn's textures' memory in MB ("turn.world 280.0, turn.region 132.0, turn.drawing 0.0"). For the benchmark's memory by store.
 - (NSString *)turnStoresForTests;
+/// The region being made ahead during a gesture finished now, every piece at once (as if the run loop had the time): NO when none is
+/// under way. For the harness.
+- (BOOL)finishTurnAheadForTests;
+/// A block run after each slice of the turn's pictures' making (nil: none). For the harness.
+- (void)setTurnSliceHookForTests:(void (^)(void))hook;
 /// The area the layers' parts draw over: the view's bounds, or the tile's while one is drawn.
 - (NSRect)partsArea;
 /// What a gesture on the globe would show, made ahead a moment after the Map has drawn and while it is still (its pictures, drawn a
@@ -718,6 +730,14 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)gestureWillComeLater;
 /// Whether what a gesture would show (the turn's pictures) is behind what the Map shows: made ahead when the pointer is over the map.
 - (BOOL)gesturePartsBehind;
+/// A gesture's step on the globe taken (turned or drawn): the region's picture made again, in slices between the steps, where the turn
+/// is heading (from the last two steps), or round the view's middle once the gesture pauses.
+- (void)turnStepTaken;
+/// A step on the globe about to be shown: the region made ahead taken for the turn once it is made and covers the view where the
+/// region shown doesn't (the one it replaces kept in its place).
+- (void)takeTurnAhead;
+/// A gesture on the globe ended: the region being made for it given up (made again round the view at rest), its memory let go.
+- (void)turnGestureEnded;
 @end
 
 // The terrain (MapRelief.mm).
@@ -739,6 +759,14 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawBase:(MapDrawCtx &)d;
 - (void)drawGridLines:(MapDrawCtx &)d;
 - (void)drawDxccLand:(MapDrawCtx &)d;
+/// The shapes the map layer's parts keep on the plane for the projection (MapCaches.h: the worked land, the worked areas, the
+/// overlays' outlines) projected as those parts project them, until `deadline` (seconds of CLOCK_UPTIME_RAW; one shape at least):
+/// YES once all are kept, so a drawing after it projects none at once.
+- (BOOL)keepShapesUntil:(double)deadline;
+/// Whether an overlay's outlines are drawn (its Overlay box; the counties' from 2.5x).
+- (BOOL)outlines:(adif::Overlay)o;
+/// How many of the worked land's regions and the worked areas meet `area`, the plane drawn by `xf` (from the shapes kept).
+- (size_t)turnedItemsIn:(NSRect)area transform:(const mapview::ViewTransform &)xf;
 - (void)drawOverlays:(MapDrawCtx &)d;
 - (void)drawIota:(MapDrawCtx &)d;
 - (void)drawCities:(MapDrawCtx &)d;
@@ -781,7 +809,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (bool)spotterLit:(size_t)j;  // so, or a spotter of such a spot
 - (void)drawSpotLines:(MapDrawCtx &)d;
 - (void)drawChosenPath:(MapDrawCtx &)d;
-- (void)hatch:(NSBezierPath *)path;
+- (void)hatch:(NSBezierPath *)path within:(NSRect)whole;
 - (void)drawSpots:(MapDrawCtx &)d;
 - (void)drawSpotters:(MapDrawCtx &)d;
 - (void)drawSpotterAt:(NSPoint)p radius:(double)r lit:(BOOL)lit dark:(BOOL)dark faint:(BOOL)faint;

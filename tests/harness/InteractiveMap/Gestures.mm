@@ -6,7 +6,9 @@
 // drawn move where the steps' numbers put them (hidden past twice their scale, and on the globe); hover isn't worked out and the list
 // isn't filled. At the end the marks are drawn once, sharp, the picture one drawn with nothing kept would be, hover is worked out again
 // and the list is filled once. Every way a gesture ends: its own end, a quiet time, a momentum's, and what can't wait (the projection
-// changed, a resize, the Map put away, a command); what arrives meanwhile (a QSO, the spots) is drawn in the end's one frame.
+// changed, a resize, the Map put away, a command); what arrives meanwhile (a QSO, the spots) is drawn in the end's one frame. On the
+// globe, held arrow keys turned on the GPU once the region's picture is made again between their repeats, and drawn where they run
+// past it; the turn's pictures made in slices, the run loop's other work done between two.
 //
 // Needs:    the Map open on the map log (after caches), its list shown.
 // Leaves:   the projection, the palette and the view as they were (Equirectangular, by day, the world).
@@ -682,6 +684,69 @@ void gestures() {
         end = sharpAtEnd(draws);
         CHECK(draws == 1 && end.empty(), "the globe pinched, ended: drawn once (%d), the picture shown unmoved, at the view as it is, the one "
               "drawn with nothing kept (%s)", draws, end.empty() ? "yes" : end.c_str());
+
+        // Held arrow keys at 1x: each repeat turns the globe some 8 to 14 degrees, past what one region's picture covers within a
+        // few; between the repeats (the region begun at each step finished, as the run loop's time between two repeats would) the
+        // region is made again where the turn is heading, and most repeats are turned, not drawn (one the region made ahead doesn't
+        // cover yet is drawn: how far ahead it is made depends on the time the last one took). Repeats with no time between them run
+        // past it and are drawn, sharp, as the threshold asks.
+        auto finishAhead = [] { ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"finishTurnAheadForTests")); };
+        auto aheadMade = [&] {
+            std::string s = turned();
+            size_t at = s.find("ahead: made ");
+            return at == std::string::npos ? -1L : std::atol(s.c_str() + at + 12);
+        };
+        [findButton(mapw.contentView, @"World") performClick:nil];
+        settle();
+        bool madeAtRest = waitUntil([&] { return !behind(); }, 30);
+        [mapView keyDown:key(NSRightArrowFunctionKey, false)];  // its first press, drawn at once
+        settle();
+        madeAtRest = madeAtRest && waitUntil([&] { return !behind(); }, 30);
+        reset();
+        long made0 = aheadMade();
+        int repeats = 12, turnedRepeats = 0, drawnRepeats = 0;
+        for (int i = 0; i < repeats; ++i) {
+            int turns = count("turnStep"), maps = count("layer.map");
+            [mapView keyDown:key(NSRightArrowFunctionKey, true)];
+            settle();
+            turnedRepeats += count("turnStep") > turns, drawnRepeats += count("layer.map") > maps;
+            finishAhead();  // between the repeats: the region made ahead, if one is under way
+        }
+        long madeDuring = aheadMade() - made0;
+        // Eight more with nothing between them (some 60 to 110 degrees): the turn runs past its pictures, and a step is drawn.
+        int mapsBefore = count("layer.map");
+        for (int i = 0; i < 8; ++i) [mapView keyDown:key(NSRightArrowFunctionKey, true)];
+        settle();
+        int drawnPast = count("layer.map") - mapsBefore;
+        [mapView keyUp:key(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)];
+        settle();
+        CHECK(madeAtRest && turnedRepeats > drawnRepeats && madeDuring >= 2 && drawnPast >= 1,
+              "held arrow keys on the globe: the region made again between the repeats (%ld times), %d of %d repeats turned on the GPU, "
+              "%d drawn; eight with no time between them run past it, %d drawn sharp",
+              madeDuring, turnedRepeats, repeats, drawnRepeats, drawnPast);
+
+        // The world's picture made in slices (Mercator, then the globe: its first after the globe is chosen), each a turn of the run
+        // loop, what the run loop has to do handled between two of them (a block on the main queue queued in the first slice).
+        pick(proj, @"Mercator");
+        settle();
+        pump(0.5);  // a moment after the flat map is drawn: the globe's pictures let go
+        __block int slices = 0, slicesWhenRun = -1;
+        __block bool queued = false;
+        ((void (*)(id, SEL, void (^)(void)))objc_msgSend)(mapView, NSSelectorFromString(@"setTurnSliceHookForTests:"), ^{
+            ++slices;
+            if (queued || turned().find("drawing world") == std::string::npos) return;  // the world's under way, after its first slice
+            queued = true;
+            int queuedAt = slices;
+            dispatch_async(dispatch_get_main_queue(), ^{ slicesWhenRun = slices - queuedAt; });
+        });
+        pick(proj, [proj itemAtIndex:3].title);
+        settle();
+        int slicesAtStart = slices;
+        bool worldMade = waitUntil([&] { return !behind(); }, 60) && turned().find("picture none") == std::string::npos;
+        ((void (*)(id, SEL, void (^)(void)))objc_msgSend)(mapView, NSSelectorFromString(@"setTurnSliceHookForTests:"), nil);
+        CHECK(worldMade && slices - slicesAtStart >= 4 && queued && slicesWhenRun == 0,
+              "the globe chosen: its pictures made in slices (%d), a block queued during the world's handled before its next slice (%d slices "
+              "between)", slices - slicesAtStart, slicesWhenRun);
     }
 
     // A large zoom on a flat map: the map's features drawn for the view at each step (never scaled); the marks scaled with the picture,

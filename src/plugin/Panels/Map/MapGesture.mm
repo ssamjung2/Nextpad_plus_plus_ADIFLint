@@ -5,7 +5,8 @@
 //   - The surface (the ground, the map and the sky layers: the map's features, the terrain, day and night, the grey line, the aurora)
 //     follows each step drawn again for the view as it is (marked at the step, drawn in the run loop's turn: one drawing a display frame
 //     however many events came). On the globe the turn (MapTurn.mm) shows it instead, turned on the GPU, while its pictures cover the view
-//     at the sharpness kept; a step they don't cover draws the surface.
+//     at the sharpness kept; a step they don't cover draws the surface; meanwhile the region's picture is made again, between the
+//     steps, where the turn is heading.
 //   - The marks (the lines, the spot lines, the markers, live, the selection) are moved and scaled by their mover's transform with the
 //     picture on the flat maps, hidden while scaled past twice and drawn for the view when a zoom pauses; on the globe hidden.
 //   - At its end the layers the gesture left behind the view are drawn once, sharp: the marks, hover and the chrome, the surface if a
@@ -301,13 +302,16 @@ void stillLayer(CALayer *l) {
     if (_gesture.globe) {
         // Turned on the GPU while its pictures cover the view; a step they don't (zoomed past them, or the region's left behind) draws
         // the surface, and the turn comes back when they cover it again. The marks stay hidden.
+        [self takeTurnAhead];  // the region made ahead, once it suits the view better than the one shown
         if (_gesture.turned && ![self turnCovers]) [self endTurn], _gesture.turned = false;
         else if (!_gesture.turned && [self turnCoversBy:kTurnAgain] && [self beginTurn]) _gesture.turned = true;
         if (_gesture.turned) {
             ++_gesture.turnedSteps;
-            return [self showTurn];
+            [self showTurn];
+        } else {
+            [self drawForStep:kSurfaceLayers];
         }
-        return [self drawForStep:kSurfaceLayers];
+        return [self turnStepTaken];  // the region's picture made again where the turn is heading, between the steps
     }
     [self drawForStep:kSurfaceLayers];
     // The marks where the view's numbers now put them, hidden while scaled past the factor.
@@ -347,6 +351,7 @@ void stillLayer(CALayer *l) {
     if (_gesture.cut) _groundMarked = YES;  // the ground drawn again from the whole image, wherever it is placed
     bool draw = changed != 0;
     if (_gesture.turned) [self endTurn];  // hidden in the commit that shows the sharp frame
+    if (_gesture.globe) [self turnGestureEnded];
     [_gesturePause invalidate];
     _gesturePause = nil;
     uint64_t start = _gesture.start;

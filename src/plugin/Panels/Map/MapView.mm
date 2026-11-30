@@ -205,6 +205,37 @@ CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRan
     return p;
 }
 
+bool keepTurnBase(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double deadline) {
+    ADIF_ASSERT_MAIN("the turn's base map kept (keepTurnBase)");
+    if (ProjectionKey k = projectionKey(pr); k != caches.baseFor) caches.base.clear(), caches.baseNext.clear(), caches.baseFor = k;
+    size_t &next = caches.baseNext[{(int)l, maxRank}], count = adif::layerShapeCount(l);
+    if (next >= count) return true;
+    MAP_INTERVAL("projectedLayer");
+    std::vector<adif::ShapePiece> &pieces = caches.base[{(int)l, maxRank}];
+    bool polygons = l == adif::MapLayer::Land110 || l == adif::MapLayer::Land50 || l == adif::MapLayer::Lakes110 || l == adif::MapLayer::Lakes50;
+    for (; next < count; ++next) {
+        if (adif::layerShapeRank(l, next) > maxRank) continue;
+        for (adif::ShapePiece &piece : thinnedPieces(adif::projectShape(pr, adif::layerShape(l, next), polygons, false), caches.thin))
+            pieces.push_back(std::move(piece));
+        if ((double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9 >= deadline) return ++next >= count;
+    }
+    return true;
+}
+
+CGPathRef turnBasePath(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double minX, double minY, double maxX,
+                       double maxY) {
+    ADIF_ASSERT_MAIN("the turn's base map used (turnBasePath)");
+    keepTurnBase(caches, pr, l, maxRank, INFINITY);
+    CGMutablePathRef m = CGPathCreateMutable();
+    for (const adif::ShapePiece &piece : cutPieces(caches.base[{(int)l, maxRank}], minX, minY, maxX, maxY)) {
+        for (size_t k = 0; k < piece.pts.size(); ++k)
+            if (k == 0) CGPathMoveToPoint(m, nullptr, piece.pts[k].first, piece.pts[k].second);
+            else CGPathAddLineToPoint(m, nullptr, piece.pts[k].first, piece.pts[k].second);
+        if (piece.closed) CGPathCloseSubpath(m);
+    }
+    return m;
+}
+
 }  // namespace mapview
 
 namespace {
@@ -910,6 +941,28 @@ struct GestureStep {
 }
 
 - (void)appendPieces:(const std::vector<adif::ShapePiece> &)pieces to:(NSBezierPath *)path transform:(const mapview::ViewTransform &)xf {
+    if (_drawingTurn) {  // a tile of the globe's turn's pictures: only what reaches it, and a margin past the strokes (cutPieces)
+        NSRect r = NSInsetRect([self partsArea], -4, -4);
+        std::vector<adif::ShapePiece> inView;
+        inView.reserve(pieces.size());
+        for (const adif::ShapePiece &piece : pieces) {
+            adif::ShapePiece v;
+            v.closed = piece.closed;
+            v.pts.reserve(piece.pts.size());
+            for (const auto &[x, y] : piece.pts) {
+                NSPoint p = xf.toView(x, y);
+                v.pts.emplace_back(p.x, p.y);
+            }
+            inView.push_back(std::move(v));
+        }
+        for (const adif::ShapePiece &piece : mapview::cutPieces(inView, NSMinX(r), NSMinY(r), NSMaxX(r), NSMaxY(r))) {
+            for (size_t k = 0; k < piece.pts.size(); ++k)
+                if (k == 0) [path moveToPoint:NSMakePoint(piece.pts[k].first, piece.pts[k].second)];
+                else [path lineToPoint:NSMakePoint(piece.pts[k].first, piece.pts[k].second)];
+            if (piece.closed) [path closePath];
+        }
+        return;
+    }
     for (const adif::ShapePiece &piece : pieces) {
         for (size_t k = 0; k < piece.pts.size(); ++k) {
             NSPoint v = xf.toView(piece.pts[k].first, piece.pts[k].second);
@@ -1295,7 +1348,7 @@ struct GestureStep {
     for (const auto &ring : a.rings) {
         std::vector<std::pair<double, double>> run;
         auto flush = [&]() {
-            if (run.size() > 1) shape.add(adif::projectShape(_pr, run, false, true));
+            if (run.size() > 1) shape.add(mapview::thinnedPieces(adif::projectShape(_pr, run, false, true), [self caches].thin));
             run.clear();
         };
         size_t n = ring.size();

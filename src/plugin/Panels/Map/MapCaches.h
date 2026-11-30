@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <list>
+#include <map>
 #include <set>
 #include <string>
 #include <tuple>
@@ -48,6 +49,104 @@ struct PlaneShape {
         return n;
     }
 };
+
+/// Pieces thinned for a picture whose texels are `tolerance` apart on the plane, at most (the globe's turn's pictures, MapTurn.mm:
+/// half a texel): a point nearer than that to the one kept before it is left out, each piece's last point kept, and a closed piece
+/// left with fewer than three left out. 0: the pieces as they are (every frame of the view's own).
+inline std::vector<adif::ShapePiece> thinnedPieces(std::vector<adif::ShapePiece> &&pieces, double tolerance) {
+    if (!(tolerance > 0)) return std::move(pieces);
+    std::vector<adif::ShapePiece> out;
+    out.reserve(pieces.size());
+    for (adif::ShapePiece &p : pieces) {
+        adif::ShapePiece kept;
+        kept.closed = p.closed;
+        for (size_t i = 0; i < p.pts.size(); ++i) {
+            const auto &[x, y] = p.pts[i];
+            bool last = i + 1 == p.pts.size();
+            if (kept.pts.empty() || last || std::hypot(x - kept.pts.back().first, y - kept.pts.back().second) >= tolerance)
+                kept.pts.push_back(p.pts[i]);
+        }
+        if (kept.pts.size() >= (kept.closed ? 3u : 2u)) out.push_back(std::move(kept));
+    }
+    return out;
+}
+
+/// Pieces cut to a box (minX, minY, maxX, maxY): a closed piece to the part of it inside (Sutherland and Hodgman's clip, edge by
+/// edge), an open one to its runs inside (each segment cut to the box, Liang and Barsky's). For the globe's turn's pictures, drawn a
+/// tile at a time (MapTurn.mm), so a tile draws the points it shows and not every point of each shape that reaches it: the box is the
+/// tile and a margin past what the strokes and their anti-aliasing reach, so the edges the cut makes are never seen.
+inline std::vector<adif::ShapePiece> cutPieces(const std::vector<adif::ShapePiece> &pieces, double minX, double minY, double maxX, double maxY) {
+    using P = std::pair<double, double>;
+    std::vector<adif::ShapePiece> out;
+    for (const adif::ShapePiece &p : pieces) {
+        if (p.pts.empty()) continue;
+        double lo[2] = {p.pts[0].first, p.pts[0].second}, hi[2] = {lo[0], lo[1]};
+        for (const P &q : p.pts)
+            lo[0] = std::min(lo[0], q.first), hi[0] = std::max(hi[0], q.first), lo[1] = std::min(lo[1], q.second), hi[1] = std::max(hi[1], q.second);
+        if (hi[0] < minX || lo[0] > maxX || hi[1] < minY || lo[1] > maxY) continue;  // wholly outside
+        if (lo[0] >= minX && hi[0] <= maxX && lo[1] >= minY && hi[1] <= maxY) {  // wholly inside
+            out.push_back(p);
+            continue;
+        }
+        if (p.closed) {
+            std::vector<P> poly = p.pts, next;
+            for (int edge = 0; edge < 4 && !poly.empty(); ++edge) {
+                auto inside = [&](const P &q) {
+                    return edge == 0 ? q.first >= minX : edge == 1 ? q.first <= maxX : edge == 2 ? q.second >= minY : q.second <= maxY;
+                };
+                auto cross = [&](const P &a, const P &b) {
+                    double t = edge < 2 ? ((edge == 0 ? minX : maxX) - a.first) / (b.first - a.first)
+                                        : ((edge == 2 ? minY : maxY) - a.second) / (b.second - a.second);
+                    return P{a.first + (b.first - a.first) * t, a.second + (b.second - a.second) * t};
+                };
+                next.clear();
+                for (size_t i = 0; i < poly.size(); ++i) {
+                    const P &a = poly[i], &b = poly[(i + 1) % poly.size()];
+                    bool ia = inside(a), ib = inside(b);
+                    if (ia) next.push_back(a);
+                    if (ia != ib) next.push_back(cross(a, b));
+                }
+                poly.swap(next);
+            }
+            if (poly.size() >= 3) out.push_back({std::move(poly), true});
+            continue;
+        }
+        adif::ShapePiece run;
+        for (size_t i = 0; i + 1 < p.pts.size(); ++i) {
+            P a = p.pts[i], b = p.pts[i + 1];
+            double t0 = 0, t1 = 1, dx = b.first - a.first, dy = b.second - a.second;
+            bool keep = true;
+            for (auto [pp, qq] :
+                 {std::pair{-dx, a.first - minX}, std::pair{dx, maxX - a.first}, std::pair{-dy, a.second - minY}, std::pair{dy, maxY - a.second}}) {
+                if (pp == 0) {
+                    if (qq < 0) keep = false;
+                    continue;
+                }
+                double r = qq / pp;
+                if (pp < 0) t0 = std::max(t0, r);
+                else t1 = std::min(t1, r);
+            }
+            if (!keep || t0 > t1) {
+                if (run.pts.size() > 1) out.push_back(std::move(run));
+                run = {};
+                continue;
+            }
+            P s{a.first + dx * t0, a.second + dy * t0}, e{a.first + dx * t1, a.second + dy * t1};
+            if (run.pts.empty() || run.pts.back() != s) {
+                if (run.pts.size() > 1) out.push_back(std::move(run));
+                run = {};
+                run.pts.push_back(s);
+            }
+            run.pts.push_back(e);
+            if (t1 < 1) {
+                out.push_back(std::move(run));
+                run = {};
+            }
+        }
+        if (run.pts.size() > 1) out.push_back(std::move(run));
+    }
+    return out;
+}
 
 /// What shapes kept on the plane were projected with: the projection and, on the globe, where it is turned (a flat map's centre
 /// changes nothing, but it is kept too: it changes only with home).
@@ -179,6 +278,14 @@ struct MapCaches {
     std::unordered_map<uint64_t, OverlayName> overlayNames;  // (overlay << 32) | area
     KeptLegendSums legend;
     KeptPrograms programs;
+    /// The plane units its shapes on the plane are thinned to (thinnedPieces): 0, the view's own; the globe's turn's pictures, half
+    /// their texel (a set of their own for each).
+    double thin = 0;
+    /// The base map's layers' pieces (projectedLayer's, thinned), by layer and rank, for one projection: the globe's turn's pictures'
+    /// own, cut to each tile (cutPieces) where the view's frames draw projectedLayer's whole paths.
+    ProjectionKey baseFor;
+    std::map<std::pair<int, int>, std::vector<adif::ShapePiece>> base;
+    std::map<std::pair<int, int>, size_t> baseNext;  // the next of a layer's shapes to project (all: its count)
     MapCaches() = default;
     MapCaches(const MapCaches &) = delete;  // it owns Map Detail's paths
     MapCaches &operator=(const MapCaches &) = delete;

@@ -15,9 +15,14 @@
 // the region's picture where it is there and not magnified, else the world's (Catmull-Rom over the level the footprint needs, the GPU's
 // anisotropic reads where the footprint is drawn out); each step's coverage (turnCovers) checks the same at points over the view, and
 // where the pictures don't hold it the gesture draws the surface's layers again instead (MapGesture.mm).
-// Making: each picture is drawn in tiles, a few at a time in the run loop's default mode while the Map is still (makeTurnSlice: at most
-// kSliceBudget a turn of the run loop, a tile at least), never during a gesture; a gesture that begins before they are ready draws the
-// layers at each step.
+// Making: each picture is drawn in pieces, a few at a time in the run loop's default mode (makeTurnSlice: at most kSliceBudget a turn
+// of the run loop, a piece at least, so an event waits for one slice at most): first the shapes its parts keep on the plane projected
+// for its projection, a few at a time, then tiles, each split until it is a piece's work (drawTurnPieces). While the Map is still,
+// both pictures; during a gesture on the globe, the region's again, round where the turn is heading (keepTurnAhead: from its last
+// two steps, as far ahead as the last region took to make; round the view's middle when the gesture pauses), in slices of
+// kGestureSlice between its steps, the turn going on from it once it is made and covers the view where the region shown doesn't
+// (takeTurnAhead: the one it replaces kept, so a gesture that turns back takes it again). A step the pictures don't cover is drawn,
+// sharp.
 //
 // Hosting:   a layer-hosting view in the picture's frame, over the marks' mover (MapGesture.mm), its Metal layer shown only while a
 //            gesture turns the globe.
@@ -26,7 +31,8 @@
 //            the step's GPU time, an atomic the tests' hook reads.
 // Memory:    the world's picture at most kWorldMost x kWorldMost / 2 texels and the region's (the view and its margin at kRegionDensity
 //            times its pixels), each with its mipmaps (a third more), BGRA 8 bits; while one is drawn again, the old one too until the
-//            new one is done; both let go when the globe isn't shown.
+//            new one is done (during a gesture, the region made ahead beside the one shown, with a kept drawing of its own, let go at
+//            the gesture's end); both let go when the globe isn't shown.
 // See:       Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm; docs/WINDOWING_ARCHITECTURE.md, G5.
 
 #import "Panels/Map/MapView.h"
@@ -37,6 +43,8 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <simd/simd.h>
+
+#include "adif_geo.h"
 
 #include <algorithm>
 #include <atomic>
@@ -56,9 +64,24 @@ constexpr double kWorldHeadroom = 1.25;
 // The region's: the view and this margin each way (points; the ground's), at this many times the view's pixels (a pinch in by half
 // again, and the turn's foreshortening, before it is magnified).
 constexpr double kRegionMargin = 256, kRegionDensity = 1.5;
-// Drawn in tiles this many texels square, as many as fit in this long a turn of the run loop (one tile at least).
-constexpr int kTile = 512;
-constexpr double kSliceBudget = 0.006;
+// Drawn in pieces: first the shapes the parts keep on the plane, projected a slice's time at a time (MapLayers.mm's keepShapesUntil:;
+// all at once, the heavy layers' took over a second, report h8m2d), then tiles, from a grid kTile texels square, each split in four
+// (down to kLeastTile) while it has more texels than the pieces so far drew in kPieceTime, or meets more than kItemsPerPiece of the
+// worked land and areas (each drawn whole: at 0.25x, where the US is a hundred texels across, its 3,000 worked counties took 180 to
+// 205 ms in one tile). Each tile draws its shapes cut to itself (MapCaches.h's cutPieces) and thinned to half its texel. As many
+// pieces as fit in a slice: kSliceBudget a turn of the run loop while the Map is still, kGestureSlice between a gesture's steps (one
+// piece at least). A picture's pieces are as large as its kind's pieces lately drew in kPieceTime (the fewest texels a recent piece's
+// part of the map would take that long for, twice that allowed at each picture after it; the first ever kFirstPiece texels), and
+// grow over cheap parts of the map (the ocean) to kPieceGrowth times that at most: begun at kTile, a quarter of the disc at 0.25x was
+// one piece of 70 to 117 ms, each region made during a gesture began so again, and a tile of land after a run of the ocean's took as
+// long (report h8m2d).
+constexpr int kTile = 512, kLeastTile = 32;
+constexpr double kFirstPiece = 128 * 128, kPieceGrowth = 8;
+constexpr size_t kItemsPerPiece = 150;
+constexpr double kSliceBudget = 0.006, kGestureSlice = 0.004, kPieceTime = 0.006;
+// A gesture on the globe with no step this long (or twice the time between its last two) has paused: the region is made again round
+// the view's middle.
+constexpr double kTurnPause = 0.1;
 // The sharpness kept: texels a device pixel at least inside this share of the disc's radius (60 degrees from its middle, foreshortened
 // less than twice; a hundredth under one for rounding), and only from the region's picture, drawn in the view's own projection (the
 // world's, Equirectangular, draws a border along a parallel as a curve where the globe draws a chord, and thins the strokes that run
@@ -220,9 +243,11 @@ TurnGpu &gpu() {
     return g;
 }
 
-// For the tests' and the benchmark's hooks: the tiles' and the slices' times since they were last read (ms), the last step's GPU time
-// (ms).
+// For the tests' and the benchmark's hooks: the pieces' and the slices' times since they were last read (ms), the last step's GPU time
+// (ms), the regions made and given up during gestures (since the view was made), and a hook run after each slice (the harness's).
 std::vector<double> gTileTimes, gSliceTimes;
+size_t gAheadMade = 0, gAheadBegun = 0, gAheadDropped = 0;
+void (^gAfterSlice)(void) = nil;
 NSString *gShort = @"";  // the last point the coverage found short (view points, which part, each picture's texels a pixel)
 std::atomic<double> gGpuMs{0};
 
@@ -231,6 +256,11 @@ simd_float4 colour(unsigned hex, float a = 1) {
 }
 
 double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; }
+
+// Degrees of arc between two places (adif_geo.h's great circle, on its sphere of 6,371 km).
+double arcBetween(double lat1, double lon1, double lat2, double lon2) {
+    return adif::greatCircleKm(lat1, lon1, lat2, lon2) / 6371.0 * 180 / M_PI;
+}
 
 }  // namespace
 
@@ -249,10 +279,18 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
 @property(nonatomic) NSRect area;                           // the region's: the view's points it covers
 @property(nonatomic) NSSize viewSize;                       // the region's: the view's size then
 @property(nonatomic) double density;                        // texels a point (the world's: a point of the view's at its zoom)
-@property(nonatomic) int next, columns, rows;               // while drawn: the next tile, and the tiles across and down
+@property(nonatomic) BOOL ahead;                            // the region's, made during a gesture round where the turn is heading
+// While drawn: its shapes kept on the plane (its first pieces), and the time its pieces took (ms); made: all of it drawn.
+@property(nonatomic) BOOL prepared, made;
+@property(nonatomic) double cost;
 @end
 
-@implementation ADIFMapTurnPicture
+@implementation ADIFMapTurnPicture {
+@public
+    std::vector<std::array<int, 4>> tiles;  // its tiles left to draw (left, top from the top, width, height; texels), the next last
+    double texelsPerPiece;                  // as many as its pieces so far drew in kPieceTime
+    double mostPerPiece;                    // and at most (kPieceGrowth times what it began at)
+}
 @end
 
 // The turn's view, its pictures and the one being drawn, and the last frame's numbers.
@@ -260,6 +298,7 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
 @property(nonatomic, strong) NSView *view;              // layer-hosting; its root a plain layer, the Metal layer under it
 @property(nonatomic, strong) CAMetalLayer *metal;       // hidden but while a gesture turns the globe
 @property(nonatomic, strong) ADIFMapTurnPicture *world, *region, *drawing;
+@property(nonatomic, strong) ADIFMapTurnPicture *ahead;  // the region's being made during a gesture
 @property(nonatomic) double shownLat, shownLon, shownRadius;  // the last frame's: where the globe was turned, the disc's radius (points)
 @property(nonatomic) NSPoint shownCentre;                // and its centre, in the view
 @property(nonatomic) BOOL shownRegion;                   // and whether the region's picture was bound
@@ -268,6 +307,15 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
 @implementation ADIFMapTurn {
 @public
     std::shared_ptr<ReliefShown> relief;  // the region's drawing's own terrain (the view's own kept as it is)
+    // The region's kept drawing (thinned to its texel: MapCaches.h), and a region's made ahead during a gesture, with its terrain (its
+    // projection is turned elsewhere than the view's).
+    std::shared_ptr<MapCaches> regionCaches, aheadCaches;
+    std::shared_ptr<ReliefShown> aheadRelief;
+    // The gesture's last two steps (where the globe was turned, and when), and what the last region took to make (ms of its pieces).
+    double lastLat, lastLon, lastAt, lastPpu, prevLat, prevLon, prevAt, prevPpu;
+    bool hasLast, hasPrev;
+    double regionCost;
+    double texelsLately[2];  // the region's and the world's: texels a piece lately drew in kPieceTime (0: none yet)
 }
 @end
 
@@ -300,7 +348,9 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     metal.pixelFormat = MTLPixelFormatBGRA8Unorm;
     metal.opaque = YES;
     metal.presentsWithTransaction = YES;  // a step's picture shown in the run loop's commit, with the rest of the window's changes
-    metal.maximumDrawableCount = 2;
+    // Three (Core Animation's own count): with two, a turn shown again after drawn steps found one held as the hidden layer's
+    // contents and the other not yet given back, and its step waited for nextDrawable's timeout, a second (report h8m2d).
+    metal.maximumDrawableCount = 3;
     metal.anchorPoint = CGPointZero;
     metal.hidden = YES;
     metal.actions = @{@"hidden" : NSNull.null, @"bounds" : NSNull.null, @"position" : NSNull.null, @"contents" : NSNull.null};
@@ -454,16 +504,12 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
 
 #pragma mark - Drawing a picture
 
-// A tile of a picture: the turned layers' parts drawn into a bitmap of their own, by day and unlit, the background and the ocean left
-// clear for the shader; the world's in the Equirectangular projection with its own kept drawing, the region's in the view's own (its
-// kept drawing shared, its terrain sampled apart); then copied into the texture. What the parts leave for the view's own frames is kept.
-- (void)drawTurnTile:(ADIFMapTurnPicture *)p turn:(ADIFMapTurn *)t left:(int)left top:(int)top width:(int)tw height:(int)th {
-    CGContextRef bitmap = CGBitmapContextCreate(nullptr, (size_t)tw, (size_t)th, 8, (size_t)tw * 4, [self turnSpace],
-                                                kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-    if (!bitmap) return;
-    CGContextScaleCTM(bitmap, p.density, p.density);  // the parts' sizes in points, as on the screen
-    NSRect area = NSMakeRect(0, 0, tw / p.density, th / p.density);
-    double tileX = left / p.density, tileY = ((double)p.texture.height - top - th) / p.density;  // its lower left in the picture's points
+// The Map's drawing set for one of the turn's pictures, `draw` run, and the view's put back: the world's in the Equirectangular
+// projection, the region's in the view's own (its terrain sampled apart) or, made ahead during a gesture, in the globe turned where the
+// turn is heading (its terrain its own); each with a kept drawing of its own, its shapes thinned to half its texel (a picture of the
+// whole disc at 0.25x drew every country's and county's every point, to no difference but its time: its pieces took 60 to 1,900 ms,
+// report h8m2d). What the parts leave for the view's own frames is kept.
+- (void)inTurnPicture:(ADIFMapTurnPicture *)p turn:(ADIFMapTurn *)t draw:(void(NS_NOESCAPE ^)(void))draw {
     adif::Projector view = _pr;
     std::shared_ptr<MapCaches> caches = _caches;
     std::shared_ptr<ReliefShown> relief = _reliefShown;
@@ -472,27 +518,59 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     int osmZoom = _osmZoom;
     NSRect frameArea = _frameArea;
     double zoom = _zoom;
-    mapview::ViewTransform xf;
-    if (p.region) {
-        _reliefShown = t->relief;
-        NSRect b = self.bounds;
-        xf = {NSMidX(b) - NSMinX(p.area) - tileX, NSMidY(b) - NSMinY(p.area) - tileY, _cx, _cy, p.ppu};
+    double thin = 0.5 / (p.density * p.ppu);  // half a texel, in plane units
+    auto own = [&](std::shared_ptr<MapCaches> &c) {
+        if (!c || c->thin != thin) c = std::make_shared<MapCaches>(), c->thin = thin;
+        return c;
+    };
+    if (p.region && p.ahead) {
+        _pr = adif::Projector(adif::Projection::Globe, p.lat, p.lon);
+        _caches = own(t->aheadCaches), _reliefShown = t->aheadRelief, _zoom = p.zoom;
+    } else if (p.region) {
+        _caches = own(t->regionCaches), _reliefShown = t->relief;
     } else {
         _pr = adif::Projector(adif::Projection::Equirectangular);
-        if (!_turnCaches) _turnCaches = std::make_shared<MapCaches>();
-        _caches = _turnCaches, _zoom = p.zoom;
-        double cx = -180 + (tileX + NSWidth(area) / 2) / p.ppu, cy = -90 + (tileY + NSHeight(area) / 2) / p.ppu;
-        xf = {NSMidX(area), NSMidY(area), cx, cy, p.ppu};
+        _caches = own(_turnCaches), _zoom = p.zoom;
     }
-    _drawingTurn = YES, _drawingOne = YES, _turnArea = area;  // the map layer draws the base map itself, as one drawing of it all does
-    [NSGraphicsContext saveGraphicsState];
-    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:NO];
-    [self drawLayers:kTurnedLayers in:area transform:xf];
-    [NSGraphicsContext restoreGraphicsState];
-    if (p.region) t->relief = _reliefShown;
+    _drawingTurn = YES, _drawingOne = YES;  // the map layer draws the base map itself, as one drawing of it all does
+    draw();
+    if (p.region && p.ahead) t->aheadRelief = _reliefShown;
+    else if (p.region) t->relief = _reliefShown;
     _pr = view, _caches = caches, _reliefShown = relief, _entityDot = entityDot, _osmDrawn = osmDrawn, _osmZoom = osmZoom;
     _frameArea = frameArea, _zoom = zoom;
     _drawingTurn = NO, _drawingOne = drawingOne;
+}
+
+// A tile's area (in its own points, its lower left at 0, 0) and the plane drawn into it.
+- (mapview::ViewTransform)turnTile:(ADIFMapTurnPicture *)p left:(int)left top:(int)top width:(int)tw height:(int)th area:(NSRect *)area {
+    *area = NSMakeRect(0, 0, tw / p.density, th / p.density);
+    double tileX = left / p.density, tileY = ((double)p.texture.height - top - th) / p.density;  // its lower left in the picture's points
+    if (p.region) {
+        NSRect b = self.bounds;
+        return {NSMidX(b) - NSMinX(p.area) - tileX, NSMidY(b) - NSMinY(p.area) - tileY, _cx, _cy, p.ppu};
+    }
+    double cx = -180 + (tileX + NSWidth(*area) / 2) / p.ppu, cy = -90 + (tileY + NSHeight(*area) / 2) / p.ppu;
+    return {NSMidX(*area), NSMidY(*area), cx, cy, p.ppu};
+}
+
+// A tile of a picture: the turned layers' parts drawn into a bitmap of their own, by day and unlit, the background and the ocean left
+// clear for the shader; then copied into the texture.
+- (void)drawTurnTile:(ADIFMapTurnPicture *)p turn:(ADIFMapTurn *)t left:(int)left top:(int)top width:(int)tw height:(int)th {
+    CGContextRef bitmap = CGBitmapContextCreate(nullptr, (size_t)tw, (size_t)th, 8, (size_t)tw * 4, [self turnSpace],
+                                                kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    if (!bitmap) return;
+    CGContextScaleCTM(bitmap, p.density, p.density);  // the parts' sizes in points, as on the screen
+    NSRect area;
+    mapview::ViewTransform xf = [self turnTile:p left:left top:top width:tw height:th area:&area];
+    [self inTurnPicture:p
+                   turn:t
+                   draw:^{
+                       _turnArea = area;
+                       [NSGraphicsContext saveGraphicsState];
+                       NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:NO];
+                       [self drawLayers:kTurnedLayers in:area transform:xf];
+                       [NSGraphicsContext restoreGraphicsState];
+                   }];
     [p.texture replaceRegion:MTLRegionMake2D((NSUInteger)left, (NSUInteger)top, (NSUInteger)tw, (NSUInteger)th)
                  mipmapLevel:0
                    withBytes:CGBitmapContextGetData(bitmap)
@@ -500,8 +578,9 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     CGContextRelease(bitmap);
 }
 
-// A picture begun for the view as it is: its texture made (drawn tile by tile), its key the Map's now. Nil when there is no room.
-- (ADIFMapTurnPicture *)beginTurnPicture:(BOOL)region {
+// A picture begun (its texture made, drawn piece by piece), its key the Map's now: the world's for the view as it is, or the region's
+// for the globe turned to `lat`, `lon` (the view's middle, or ahead of it during a gesture). Nil when there is no room.
+- (ADIFMapTurnPicture *)beginTurnPicture:(BOOL)region lat:(double)lat lon:(double)lon {
     TurnGpu &g = gpu();
     ADIFMapTurnPicture *p = [ADIFMapTurnPicture new];
     p.region = region, p.generation = _turnGeneration, p.logGeneration = _turnLogGeneration, p.palette = _look.palette;
@@ -515,7 +594,8 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
         NSRect area = NSIntersectionRect(NSInsetRect(b, -kRegionMargin, -kRegionMargin), disc);
         if (NSIsEmptyRect(area)) return nil;
         area = NSMakeRect(std::floor(NSMinX(area)), std::floor(NSMinY(area)), std::ceil(NSWidth(area)), std::ceil(NSHeight(area)));
-        p.lat = _pr.centerLat(), p.lon = _pr.centerLon(), p.viewSize = b.size, p.density = p.scale * kRegionDensity, p.area = area;
+        p.lat = lat, p.lon = lon, p.viewSize = b.size, p.density = p.scale * kRegionDensity, p.area = area;
+        p.ahead = self.gesturing || lat != _pr.centerLat() || lon != _pr.centerLon();  // during a gesture the view's own may move on
         width = (int)std::ceil(NSWidth(area) * p.density), height = (int)std::ceil(NSHeight(area) * p.density);
         if (width > 16384 || height > 16384) return nil;  // Metal's largest on this GPU family (report h8m2c, "Apple facts used")
     } else {
@@ -534,36 +614,80 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     td.storageMode = [g.device supportsFamily:MTLGPUFamilyApple1] ? MTLStorageModeShared : MTLStorageModeManaged;
     p.texture = [g.device newTextureWithDescriptor:td];
     if (!p.texture) return nil;
-    p.columns = (width + kTile - 1) / kTile, p.rows = (height + kTile - 1) / kTile;
+    for (int top = (height - 1) / kTile * kTile; top >= 0; top -= kTile)  // the grid, the first (top left) last: drawn first
+        for (int left = (width - 1) / kTile * kTile; left >= 0; left -= kTile)
+            p->tiles.push_back({left, top, std::min(kTile, width - left), std::min(kTile, height - top)});
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    double *lately = t ? &t->texelsLately[region ? 0 : 1] : nullptr;
+    p->texelsPerPiece = lately && *lately > 0 ? *lately : kFirstPiece;
+    p->mostPerPiece = std::min((double)kTile * kTile, p->texelsPerPiece * kPieceGrowth);
+    if (lately && *lately > 0) *lately = std::min((double)kTile * kTile, *lately * 2);  // what was dense lately may be past
     return p;
 }
 
-// Tiles of the picture being drawn, until `deadline` (one at least); done, its mipmaps made and it put in its place. YES when done.
-- (BOOL)drawTurnTiles:(ADIFMapTurn *)t until:(double)deadline {
-    ADIFMapTurnPicture *p = t.drawing;
+- (ADIFMapTurnPicture *)beginTurnPicture:(BOOL)region {
+    return [self beginTurnPicture:region lat:_pr.centerLat() lon:_pr.centerLon()];
+}
+
+// Pieces of picture `p` until `deadline` (one at least), each about `piece` seconds: its shapes kept on the plane first, then its
+// tiles; done, its mipmaps made. YES when done.
+- (BOOL)drawTurnPieces:(ADIFMapTurnPicture *)p turn:(ADIFMapTurn *)t until:(double)deadline piece:(double)piece {
+    if (p.made) return YES;
     // The parts' own intervals (layer.map among them) not told to the timing hook: they are this picture's, not a frame's.
     mapview::TimingHook hook = mapview::timingHook;
     mapview::timingHook = nullptr;
-    int count = p.columns * p.rows, width = (int)p.texture.width, height = (int)p.texture.height;
-    while (p.next < count) {
+    auto done = [&] { return p.prepared && p->tiles.empty(); };
+    do {
         double t0 = nowSeconds();
-        int left = p.next % p.columns * kTile, top = p.next / p.columns * kTile;
-        [self drawTurnTile:p turn:t left:left top:top width:std::min(kTile, width - left) height:std::min(kTile, height - top)];
-        gTileTimes.push_back((nowSeconds() - t0) * 1000);
-        p.next = p.next + 1;
-        if (nowSeconds() >= deadline) break;
-    }
+        if (!p.prepared) {
+            __block BOOL kept = NO;
+            [self inTurnPicture:p turn:t draw:^{ kept = [self keepShapesUntil:std::min(deadline, t0 + piece)]; }];
+            p.prepared = kept;
+        } else {
+            auto [left, top, tw, th] = p->tiles.back();
+            auto items = [&](int x, int y, int w, int h) {
+                NSRect area;
+                mapview::ViewTransform xf = [self turnTile:p left:x top:y width:w height:h area:&area];
+                __block size_t n = 0;
+                [self inTurnPicture:p turn:t draw:^{ n = [self turnedItemsIn:area transform:xf]; }];
+                return n;
+            };
+            // Split while it has more texels than the pieces drew in kPieceTime, or meets too many shapes (each drawn whole, but cut
+            // to the tile: cutPieces, so a quarter of a large one draws only what of it reaches the quarter).
+            bool split = std::max(tw, th) > kLeastTile && ((double)tw * th > p->texelsPerPiece || items(left, top, tw, th) > kItemsPerPiece);
+            if (split) {
+                p->tiles.pop_back();  // in four, the top left last: drawn first
+                int w1 = (tw + 1) / 2, h1 = (th + 1) / 2;
+                for (auto [x, y, w, h] : std::initializer_list<std::array<int, 4>>{
+                         {left + w1, top + h1, tw - w1, th - h1}, {left, top + h1, w1, th - h1}, {left + w1, top, tw - w1, h1}, {left, top, w1, h1}})
+                    if (w > 0 && h > 0) p->tiles.push_back({x, y, w, h});
+                continue;
+            }
+            p->tiles.pop_back();
+            [self drawTurnTile:p turn:t left:left top:top width:tw height:th];
+            double took = nowSeconds() - t0;  // the next tiles no larger than the pieces drew in kPieceTime
+            if (took > kPieceTime) p->texelsPerPiece = std::max((double)kLeastTile * kLeastTile, (double)tw * th * kPieceTime / took);
+            else if (took < kPieceTime / 3) p->texelsPerPiece = std::min(p->mostPerPiece, p->texelsPerPiece * 2);
+            // What the next picture of its kind begins at: the fewest texels a piece lately would draw in kPieceTime, from pieces of
+            // kFirstPiece texels or more (a smaller one's time is mostly what any piece costs, the parts' own, not its texels').
+            double &lately = t->texelsLately[p.region ? 0 : 1], fit = (double)tw * th * kPieceTime / std::max(took, 1e-6);
+            if ((double)tw * th >= kFirstPiece)
+                lately = std::clamp(lately > 0 ? std::min(lately, fit) : fit, (double)kLeastTile * kLeastTile, (double)kTile * kTile);
+        }
+        double took = (nowSeconds() - t0) * 1000;
+        gTileTimes.push_back(took);
+        p.cost = p.cost + took;
+    } while (!done() && nowSeconds() < deadline);
     mapview::timingHook = hook;
-    if (p.next < count) return NO;
+    if (!done()) return NO;
     TurnGpu &g = gpu();
     id<MTLCommandBuffer> cb = [g.queue commandBuffer];  // the mipmaps, on the GPU, before the first step's drawing (one queue)
     id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
     [blit generateMipmapsForTexture:p.texture];
     [blit endEncoding];
     [cb commit];
-    if (p.region) t.region = p;
-    else t.world = p;
-    t.drawing = nil;
+    if (p.region) t->regionCost = p.cost;
+    p.made = YES;
     return YES;
 }
 
@@ -576,7 +700,7 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     ADIF_ASSERT_MAIN("the globe's turn's pictures made ahead");
     ADIFMapTurn *t = (ADIFMapTurn *)_turn;
     if (![self globe]) {
-        if (t) t.world = t.region = t.drawing = nil, t->relief.reset();
+        if (t) t.world = t.region = t.drawing = nil, t->relief.reset(), t->regionCaches.reset();
         _turnCaches.reset();
         return;
     }
@@ -604,23 +728,116 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     [self performSelector:@selector(makeTurnSlice) withObject:nil afterDelay:0 inModes:@[ NSDefaultRunLoopMode ]];
 }
 
-// A slice of the picture being drawn, then the next; none during a gesture, or when what it is drawn for changed (begun again a moment
-// after the Map is next still).
+// A slice of the picture being drawn, then the next: while the Map is still the one prepareGestureParts began, during a gesture on the
+// globe the region's made ahead (keepTurnAhead). None when what it is drawn for changed (begun again a moment after the Map is next
+// still, or at the gesture's next step).
 - (void)makeTurnSlice {
     ADIFMapTurn *t = (ADIFMapTurn *)_turn;
-    ADIFMapTurnPicture *p = t.drawing;
-    if (!p || self.gesturing || !self.window || self.isHiddenOrHasHiddenAncestor || ![self globe]) return;
+    if (!t || !self.window || self.isHiddenOrHasHiddenAncestor || ![self globe]) return;
+    BOOL during = self.gesturing;
+    ADIFMapTurnPicture *p = during ? t.ahead : t.drawing;
+    if (!p || p.made) return;
     BOOL same = p.generation == _turnGeneration && p.palette == _look.palette && p.scale == [self turnScale] && p.sky == [self skyNow] &&
-                [p.space isEqualToString:[self turnSpaceName]] && (!p.region || [self regionSuitsView:p]);
+                [p.space isEqualToString:[self turnSpaceName]] &&
+                (during ? NSEqualSizes(p.viewSize, self.bounds.size) : !p.region || [self regionSuitsView:p]);
     if (!same) {
+        if (during) return (void)(t.ahead = nil, ++gAheadDropped);
         t.drawing = nil;
         return [self gestureWillComeLater];
     }
     double start = nowSeconds();
-    BOOL done = [self drawTurnTiles:t until:start + kSliceBudget];
+    double budget = during ? kGestureSlice : kSliceBudget;
+    BOOL done = [self drawTurnPieces:p turn:t until:start + budget piece:budget];
     gSliceTimes.push_back((nowSeconds() - start) * 1000);
+    if (gAfterSlice) gAfterSlice();
     if (!done) return [self turnSliceLater];
+    if (during) return [self takeTurnAhead];  // the turn goes on from it once it suits the view better (takeTurnAhead)
+    if (p.region) t.region = p;
+    else t.world = p;
+    t.drawing = nil;
     [self performSelector:@selector(prepareGestureParts) withObject:nil afterDelay:0 inModes:@[ NSDefaultRunLoopMode ]];  // the next one
+}
+
+#pragma mark - Kept ahead during a gesture
+
+// How far the globe's middle can turn (degrees of arc) from where the region's picture was drawn before the turn can't show it: some
+// 10 degrees while the region holds the whole disc (its inner circle seen past kLeastTexels foreshortened, kInner), less zoomed in,
+// where its margin (kRegionMargin points round the view) runs out first. Short of what turnCovers allows, for the steps between.
+- (double)turnReach {
+    double perDegree = [self ppu];  // points a degree of arc at the disc's middle
+    return std::min(10.0, 0.8 * kRegionMargin / std::max(perDegree, 1e-9));
+}
+
+- (void)turnStepTaken {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    if (!t || !_gesture.globe) return;
+    if (t->hasLast) t->prevLat = t->lastLat, t->prevLon = t->lastLon, t->prevAt = t->lastAt, t->prevPpu = t->lastPpu, t->hasPrev = true;
+    t->lastLat = _pr.centerLat(), t->lastLon = _pr.centerLon(), t->lastAt = nowSeconds(), t->lastPpu = [self ppu], t->hasLast = true;
+    // Paused once no step has come for twice the time between the last two (a key's repeats keep their own pace), kTurnPause at least.
+    double pause = t->hasPrev ? std::clamp(2 * (t->lastAt - t->prevAt), kTurnPause, 0.5) : kTurnPause;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(turnPaused) object:nil];
+    [self performSelector:@selector(turnPaused) withObject:nil afterDelay:pause inModes:@[ NSDefaultRunLoopMode ]];
+    [self keepTurnAhead:YES];
+}
+
+- (void)turnPaused {
+    if (self.gesturing && _gesture.globe) [self keepTurnAhead:NO];
+}
+
+// The region's picture made again during a gesture on the globe, where the turn is heading: from the last two steps, as far on as the
+// last region took to make (its pieces' time, the steps between taking some of the run loop), or, paused (`moving` NO), round the
+// view's middle; none while the region drawn is near enough. One under way is kept while the view is still coming to it.
+- (void)keepTurnAhead:(BOOL)moving {
+    ADIF_ASSERT_MAIN("the globe's turn kept ahead");
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    if (!t || !gpu().device || !self.window || ![self globe] || !t->hasLast) return;
+    double reach = [self turnReach], lat = t->lastLat, lon = t->lastLon, ppu = [self ppu];
+    if (moving && t->hasPrev && t->lastPpu != t->prevPpu) return;  // zooming: made for the zoom it pauses at
+    double toLat = lat, toLon = lon;
+    if (double dt = t->lastAt - t->prevAt; moving && t->hasPrev && dt > 0 && dt < 0.5) {
+        // The step at which it will be made (its pieces take some of the run loop between the steps, the steps the rest), and as many
+        // past it as it covers each way; the steps' own turn carried on in latitude and longitude, as the arrow keys and a drag turn it.
+        double step = arcBetween(t->prevLat, t->prevLon, lat, lon), make = std::max(t->regionCost, 1.0) / 1000 * 1.5;
+        double steps = std::max(1.0, std::ceil(make / dt)) + (step > 0 ? std::floor(reach / step) : 0);
+        if (step > 0) steps = std::min(steps, std::max(1.0, 6 * reach / step));  // not past the far side's reach
+        double dLon = std::remainder(lon - t->prevLon, 360.0), dLat = lat - t->prevLat;
+        toLat = std::clamp(lat + dLat * steps, -89.0, 89.0), toLon = std::remainder(lon + dLon * steps, 360.0);
+    }
+    auto suits = [&](ADIFMapTurnPicture *r) {
+        return r.texture && r.ppu == ppu && NSEqualSizes(r.viewSize, self.bounds.size) && [self turnPicture:r showsLookWithLog:NO];
+    };
+    if (suits(t.region) && arcBetween(t.region.lat, t.region.lon, toLat, toLon) <= reach / 2) return;
+    if (ADIFMapTurnPicture *a = t.ahead) {
+        double now = arcBetween(a.lat, a.lon, lat, lon), before = t->hasPrev ? arcBetween(a.lat, a.lon, t->prevLat, t->prevLon) : now;
+        if (a.ppu == ppu && (now <= reach || (moving && now < before))) return a.made ? (void)0 : [self turnSliceLater];
+        t.ahead = nil, ++gAheadDropped;  // the view went past it, or away
+    }
+    if (t.drawing.region) t.drawing = nil;  // a region left off for the gesture: for where it began
+    if ((t.ahead = [self beginTurnPicture:YES lat:toLat lon:toLon])) ++gAheadBegun, [self turnSliceLater];
+}
+
+// The region made ahead taken for the turn once it is made and covers the view where the region shown doesn't (turnCovers; called at
+// each step on the globe before its pictures are asked whether they cover it, and when it is made). The one it replaces is kept, made,
+// in its place: a gesture that turns back takes it again when it covers the view once more (or lets it go once it has gone away from
+// it, keepTurnAhead).
+- (void)takeTurnAhead {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    ADIFMapTurnPicture *a = t.ahead, *r = t.region;
+    if (!a.made) return;
+    BOOL shown = r.texture && r.ppu == a.ppu && NSEqualSizes(r.viewSize, a.viewSize) && [self turnPicture:r showsLookWithLog:NO];
+    if (shown && [self turnCovers]) return;
+    t.region = a;
+    if (shown && ![self turnCovers]) return (void)(t.region = r);  // neither covers it: the one shown kept
+    t.ahead = shown ? r : nil, ++gAheadMade;
+}
+
+- (void)turnGestureEnded {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(turnPaused) object:nil];
+    if (!t) return;
+    if (t.ahead) t.ahead = nil, ++gAheadDropped;
+    t->aheadCaches.reset(), t->aheadRelief.reset();
+    t->hasLast = t->hasPrev = false;
 }
 
 - (void)gestureWillComeLater {
@@ -732,11 +949,15 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     auto size = [](ADIFMapTurnPicture *p) {
         return p.texture ? [NSString stringWithFormat:@"%lux%lu", (unsigned long)p.texture.width, (unsigned long)p.texture.height] : @"none";
     };
-    NSString *drawing = t.drawing ? [NSString stringWithFormat:@"%@ %d of %d", size(t.drawing), t.drawing.next, t.drawing.columns * t.drawing.rows] : @"none";
+    NSString *drawing = t.drawing ? [NSString stringWithFormat:@"%@ %@ %@", t.drawing.region ? @"region" : @"world", size(t.drawing),
+                                                               t.drawing.prepared ? @"tiles" : @"shapes"]
+                                  : @"none";
     return [NSString stringWithFormat:@"shown %d, picture %@, region %@, drawing %@, last frame: turned to %.6f %.6f, radius %.4f, centre "
-                                      @"%.4f %.4f, region %d; covers %d (last short: %@); gpu %.3f ms",
+                                      @"%.4f %.4f, region %d; covers %d (last short: %@); gpu %.3f ms; ahead: made %zu, begun %zu, "
+                                      @"given up %zu, drawing %@",
                                       !t.metal.hidden, size(t.world), size(t.region), drawing, t.shownLat, t.shownLon, t.shownRadius,
-                                      t.shownCentre.x, t.shownCentre.y, t.shownRegion, [self turnCovers], gShort, gGpuMs.load()];
+                                      t.shownCentre.x, t.shownCentre.y, t.shownRegion, [self turnCovers], gShort, gGpuMs.load(), gAheadMade,
+                                      gAheadBegun, gAheadDropped, t.ahead ? @"yes" : @"no"];
 }
 
 // The pictures made now, every tile at once (for the harness, which waits for no run loop): what prepareGestureParts begins, to the end.
@@ -748,7 +969,12 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     std::vector<double> all;
     for (int k = 0; k < 3; ++k) {
         [self prepareGestureParts];
-        while (t.drawing) [self drawTurnTiles:t until:0];
+        while (ADIFMapTurnPicture *p = t.drawing)
+            if ([self drawTurnPieces:p turn:t until:0 piece:kSliceBudget]) {
+                if (p.region) t.region = p;
+                else t.world = p;
+                t.drawing = nil;
+            }
         all.insert(all.end(), gTileTimes.begin(), gTileTimes.end());
         gTileTimes.clear();
     }
@@ -764,14 +990,31 @@ double nowSeconds() { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1
     return [NSString stringWithFormat:@"turn.world %.1f, turn.region %.1f, turn.drawing %.1f", mb(t.world), mb(t.region), mb(t.drawing)];
 }
 
-// The tiles' and the slices' times (ms) since this was last asked: how many, the median, the longest and the tiles' sum.
+// The pieces' and the slices' times (ms) since this was last asked: how many, the median, the longest and the pieces' sum.
 - (NSString *)turnTilesForTests {
     std::vector<double> v = gTileTimes, w = gSliceTimes;
     gTileTimes.clear(), gSliceTimes.clear();
     std::sort(v.begin(), v.end()), std::sort(w.begin(), w.end());
-    return [NSString stringWithFormat:@"tiles %zu: median %.1f, longest %.1f, sum %.1f; slices %zu: median %.1f, longest %.1f", v.size(),
+    return [NSString stringWithFormat:@"pieces %zu: median %.1f, longest %.1f, sum %.1f; slices %zu: median %.1f, longest %.1f", v.size(),
                                       v.empty() ? 0.0 : v[v.size() / 2], v.empty() ? 0.0 : v.back(), std::accumulate(v.begin(), v.end(), 0.0),
                                       w.size(), w.empty() ? 0.0 : w[w.size() / 2], w.empty() ? 0.0 : w.back()];
+}
+
+// The region being made ahead during a gesture, finished now, every piece at once (the harness's: as if the run loop had the time
+// between two steps). NO when none is under way.
+- (BOOL)finishTurnAheadForTests {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    ADIFMapTurnPicture *p = t.ahead;
+    if (!p || !self.gesturing) return NO;
+    while (![self drawTurnPieces:p turn:t until:0 piece:kGestureSlice]) {
+    }
+    [self takeTurnAhead];
+    return YES;
+}
+
+// A block run after each slice of the making (nil: none). For the harness's check that the run loop goes on between slices.
+- (void)setTurnSliceHookForTests:(void (^)(void))hook {
+    gAfterSlice = [hook copy];
 }
 
 @end

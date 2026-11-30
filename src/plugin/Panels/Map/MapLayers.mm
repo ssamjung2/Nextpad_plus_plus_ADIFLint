@@ -212,7 +212,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             for (const auto &[name, qsos] : _areaQsos[l])
                 if (size_t i = index.byName(name); i != adif::AreaIndex::npos)
                     if (auto [it, fresh] = kept.shapes.try_emplace(id(i)); fresh)
-                        for (const auto &ring : index.area(i).rings) it->second.add(adif::projectShape(_pr, ring, true, false));
+                        for (const auto &ring : index.area(i).rings)
+                            it->second.add(thinnedPieces(adif::projectShape(_pr, ring, true, false), [self caches].thin));
         }
         for (const auto &[name, qsos] : _areaQsos[l]) {
             size_t i = index.byName(name);
@@ -236,7 +237,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             static const CGFloat kShade[] = {0.22, 0.38, 0.55};
             [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_look.areaShade, 0, 2)]] setFill];
             [region fill];
-            if (_look.hatch && !_areaAgg[l][name].confirmed) [self hatch:region];
+            if (_look.hatch && !_areaAgg[l][name].confirmed) [self hatch:region within:_drawingTurn ? shape.boundsIn(xf) : region.bounds];
             region.lineWidth = lit ? 2 : 0.8;
             region.lineJoinStyle = NSLineJoinStyleRound;
             [[c colorWithAlphaComponent:0.9] setStroke];
@@ -372,33 +373,45 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGContextRestoreGState(ctx);
     } else {  // the 1:110m and 1:50m maps
         bool fine = _zoom >= 3;
+        // The view's frames: projectedLayer's whole paths. A tile of the globe's turn's pictures: its own pieces, thinned to half its
+        // texel and cut to the tile (turnBasePath), so it strokes the borders it shows and not every border of the world.
+        std::vector<CGPathRef> cut;
+        double x0, y0, x1, y1;
+        xf.toPlane(NSMakePoint(NSMinX(b) - 4, NSMinY(b) - 4), &x0, &y0);
+        xf.toPlane(NSMakePoint(NSMaxX(b) + 4, NSMaxY(b) + 4), &x1, &y1);
+        auto base = [&](adif::MapLayer l, int rank) {
+            if (!_drawingTurn) return projectedLayer(_pr, l, rank);
+            cut.push_back(turnBasePath([self caches], _pr, l, rank, x0, y0, x1, y1));
+            return (CGPathRef)cut.back();
+        };
         setFill(ctx, pal.land);
-        CGPathRef land = projectedLayer(_pr, fine ? adif::MapLayer::Land50 : adif::MapLayer::Land110);
+        CGPathRef land = base(fine ? adif::MapLayer::Land50 : adif::MapLayer::Land110, 99);
         CGContextAddPath(ctx, land);
         CGContextEOFillPath(ctx);
         if (!d.margin) [self drawRelief:ctx land:land];
         setFill(ctx, pal.ocean);  // lakes: the ocean's colour; their islands stay land
-        CGContextAddPath(ctx, projectedLayer(_pr, fine ? adif::MapLayer::Lakes50 : adif::MapLayer::Lakes110));
+        CGContextAddPath(ctx, base(fine ? adif::MapLayer::Lakes50 : adif::MapLayer::Lakes110, 99));
         CGContextEOFillPath(ctx);
         setStroke(ctx, pal.river, 0.85);
         CGContextSetLineWidth(ctx, (_zoom >= 8 ? 1.0 : 0.7) / ppu);
         CGContextSetLineJoin(ctx, kCGLineJoinRound);
-        CGContextAddPath(ctx, projectedLayer(_pr, adif::MapLayer::Rivers50, _zoom < 2 ? 2 : _zoom < 4 ? 4 : 6));
+        CGContextAddPath(ctx, base(adif::MapLayer::Rivers50, _zoom < 2 ? 2 : _zoom < 4 ? 4 : 6));
         CGContextStrokePath(ctx);
         if (_zoom >= 2.5) {  // states and provinces: US, Canada, Australia, Russia...
             CGFloat dash[] = {(CGFloat)(3 / ppu), (CGFloat)(2 / ppu)};
             CGContextSetLineDash(ctx, 0, dash, 2);
             setStroke(ctx, pal.border, 0.4);
             CGContextSetLineWidth(ctx, 0.5 / ppu);
-            CGContextAddPath(ctx, projectedLayer(_pr, adif::MapLayer::States50));
+            CGContextAddPath(ctx, base(adif::MapLayer::States50, 99));
             CGContextStrokePath(ctx);
             CGContextSetLineDash(ctx, 0, nullptr, 0);
         }
         setStroke(ctx, pal.border, _zoom >= 2 ? 0.6 : 0.35);
         CGContextSetLineWidth(ctx, (_zoom >= 4 ? 0.9 : 0.6) / ppu);
-        CGContextAddPath(ctx, projectedLayer(_pr, adif::MapLayer::Borders50));
+        CGContextAddPath(ctx, base(adif::MapLayer::Borders50, 99));
         CGContextStrokePath(ctx);
         CGContextRestoreGState(ctx);
+        for (CGPathRef p : cut) CGPathRelease(p);
     }
     if (globe && !_drawingTurn) {  // the edge turns away into shadow, so the globe looks round (the turn's shader shades its own)
         NSGradient *edge = [[NSGradient alloc] initWithColors:@[ [NSColor colorWithCalibratedWhite:0 alpha:0], [NSColor colorWithCalibratedWhite:0 alpha:pal.dark ? 0.38 : 0.18] ]];
@@ -473,7 +486,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             for (const ADIFMapEntity &e : _entities)
                 for (const adif::RingRef &ref : e.land)
                     if (const auto *pts = ring(ref))
-                        if (auto [it, fresh] = kept.shapes.try_emplace(id(ref)); fresh) it->second.add(adif::projectShape(_pr, *pts, true, false));
+                        if (auto [it, fresh] = kept.shapes.try_emplace(id(ref)); fresh)
+                            it->second.add(thinnedPieces(adif::projectShape(_pr, *pts, true, false), [self caches].thin));
         }
         ViewTransform xf = [self viewTransform];
         for (size_t i = 0; i < _entities.size(); ++i) {
@@ -495,8 +509,16 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (!_litOnly) _entityDot[i] = false;
             if (!NSIntersectsRect(r, b)) continue;
             NSBezierPath *region = [NSBezierPath bezierPath];
-            for (const adif::RingRef &ref : e.land)
-                if (ring(ref)) [self appendPieces:kept.shapes.find(id(ref))->second.pieces to:region transform:xf];
+            // A tile of the globe's turn's pictures (MapTurn.mm): only the rings that reach it (an entity's islands each moved, cut
+            // and appended at every tile took 30 to 110 ms a tile at 0.25x, report h8m2d). A ring away from the tile changes nothing
+            // in it: its box holds none of the tile's points, so neither their even-odd count.
+            NSRect reach = NSInsetRect(b, -4, -4);
+            for (const adif::RingRef &ref : e.land) {
+                if (!ring(ref)) continue;
+                const PlaneShape &s = kept.shapes.find(id(ref))->second;
+                if (!_drawingTurn || (s.hasPoints && boxesMeet(s.boundsIn(xf), reach))) [self appendPieces:s.pieces to:region transform:xf];
+            }
+            if (_drawingTurn && region.isEmpty) continue;
             NSColor *c = [self colorFor:_entityAgg[i] entity:YES];
             if (_litOnly) {  // picked out over the layer's own: its outline
                 region.lineWidth = 2;
@@ -509,12 +531,105 @@ bool boxesMeet(NSRect a, NSRect b) {
             static const CGFloat kShade[] = {0.25, 0.42, 0.6};
             [[c colorWithAlphaComponent:lit ? 0.62 : kShade[std::clamp(_look.areaShade, 0, 2)]] setFill];
             [region fill];
-            if (_look.hatch && !_entityAgg[i].confirmed) [self hatch:region];
+            if (_look.hatch && !_entityAgg[i].confirmed) [self hatch:region within:_drawingTurn ? r : region.bounds];
             region.lineWidth = lit ? 2 : 1;
             region.lineJoinStyle = NSLineJoinStyleRound;
             [[c colorWithAlphaComponent:0.95] setStroke];
             [region stroke];
         }
+    }
+}
+
+// The shapes the map layer's parts keep on the plane for the projection, each projected as the part that draws it projects it when one
+// is missing (drawDxccLand's rings, drawWorkedAreas' regions, drawOverlays' outlines, in that order), until `deadline` (seconds of
+// CLOCK_UPTIME_RAW; one shape at least): YES once every one is kept. A part projects them all at once when one is missing: on the
+// heavy layers over a second for a projection the view hasn't drawn (the globe's turn's pictures, MapTurn.mm, which call this first,
+// a few at a time).
+- (BOOL)keepShapesUntil:(double)deadline {
+    MapCaches &caches = [self caches];
+    auto late = [&] { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9 >= deadline; };
+    if (_look[kLayerCountries].show) {
+        const OverlayCache &land = overlay(adif::Overlay::Subunits);
+        KeptOnPlane<uint64_t> &kept = caches.land;
+        kept.use(_pr);
+        for (const ADIFMapEntity &e : _entities)
+            for (const adif::RingRef &ref : e.land) {
+                if (ref.area >= land.areas.size() || ref.ring >= land.areas[ref.area].rings.size()) continue;
+                auto [it, fresh] = kept.shapes.try_emplace((uint64_t)ref.area << 32 | (uint64_t)ref.ring);
+                if (!fresh) continue;
+                it->second.add(thinnedPieces(adif::projectShape(_pr, land.areas[ref.area].rings[ref.ring], true, false), caches.thin));
+                if (late()) return NO;
+            }
+    }
+    KeptOnPlane<uint64_t> &areas = caches.areas;
+    areas.use(_pr);
+    for (MapLayerId l : {kLayerCq, kLayerItu, kLayerStates, kLayerCounties}) {
+        if (!_look[l].show) continue;
+        const adif::AreaIndex &index = adif::areaIndex(layerOverlay(l));
+        for (const auto &[name, qsos] : _areaQsos[l])
+            if (size_t i = index.byName(name); i != adif::AreaIndex::npos)
+                if (auto [it, fresh] = areas.shapes.try_emplace((uint64_t)layerOverlay(l) << 32 | (uint64_t)i); fresh) {
+                    for (const auto &ring : index.area(i).rings)
+                        it->second.add(thinnedPieces(adif::projectShape(_pr, ring, true, false), caches.thin));
+                    if (late()) return NO;
+                }
+    }
+    // The base map's layers as drawBase draws them at this zoom (a turn's picture's own: turnBasePath).
+    if (_drawingTurn && !(_zoom >= kDetailZoom && !mapDetail().empty())) {
+        bool fine = _zoom >= 3;
+        std::vector<std::pair<adif::MapLayer, int>> base = {{fine ? adif::MapLayer::Land50 : adif::MapLayer::Land110, 99},
+                                                           {fine ? adif::MapLayer::Lakes50 : adif::MapLayer::Lakes110, 99},
+                                                           {adif::MapLayer::Rivers50, _zoom < 2 ? 2 : _zoom < 4 ? 4 : 6},
+                                                           {adif::MapLayer::Borders50, 99}};
+        if (_zoom >= 2.5) base.emplace_back(adif::MapLayer::States50, 99);
+        for (const auto &[l, rank] : base)
+            if (!keepTurnBase(caches, _pr, l, rank, deadline)) return NO;
+    }
+    caches.outlines.use(_pr);
+    for (adif::Overlay o : {adif::Overlay::Countries, adif::Overlay::UsStates, adif::Overlay::ItuZones, adif::Overlay::CqZones, adif::Overlay::UsCounties}) {
+        if (![self outlines:o]) continue;
+        for (const adif::OverlayArea &a : overlay(o).areas) {
+            bool kept = caches.outlines.shapes.count((uint64_t)(uintptr_t)&a) > 0;
+            [self outlineShape:a];
+            if (!kept && late()) return NO;
+        }
+    }
+    return YES;
+}
+
+// How many of the worked land's regions and worked areas (each drawn whole: their fills and outlines) meet `area` drawn by `xf`, from
+// the shapes kept (keepShapesUntil: first): what a piece of the globe's turn's pictures (MapTurn.mm) would draw of them.
+- (size_t)turnedItemsIn:(NSRect)area transform:(const mapview::ViewTransform &)xf {
+    MapCaches &caches = [self caches];
+    size_t n = 0;
+    if (_look[kLayerCountries].show)
+        for (const ADIFMapEntity &e : _entities)
+            for (const adif::RingRef &ref : e.land)
+                if (auto it = caches.land.shapes.find((uint64_t)ref.area << 32 | (uint64_t)ref.ring); it != caches.land.shapes.end())
+                    if (it->second.hasPoints && boxesMeet(it->second.boundsIn(xf), area)) {
+                        ++n;
+                        break;
+                    }
+    for (MapLayerId l : {kLayerCq, kLayerItu, kLayerStates, kLayerCounties}) {
+        if (!_look[l].show) continue;
+        const adif::AreaIndex &index = adif::areaIndex(layerOverlay(l));
+        for (const auto &[name, qsos] : _areaQsos[l])
+            if (size_t i = index.byName(name); i != adif::AreaIndex::npos)
+                if (auto it = caches.areas.shapes.find((uint64_t)layerOverlay(l) << 32 | (uint64_t)i); it != caches.areas.shapes.end())
+                    n += it->second.hasPoints && boxesMeet(it->second.boundsIn(xf), area);
+    }
+    return n;
+}
+
+// Whether an overlay is outlined (its Overlay box; the counties' from 2.5x: the whole world would be a grey mesh).
+- (BOOL)outlines:(adif::Overlay)o {
+    switch (o) {
+        case adif::Overlay::Countries: return _look[kLayerCountries].overlay;
+        case adif::Overlay::UsStates: return _look[kLayerStates].overlay;
+        case adif::Overlay::ItuZones: return _look[kLayerItu].overlay;
+        case adif::Overlay::CqZones: return _look[kLayerCq].overlay;
+        case adif::Overlay::UsCounties: return _look[kLayerCounties].overlay && _zoom >= 2.5;
+        default: return NO;
     }
 }
 
@@ -532,12 +647,12 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGFloat width, labelSize, minPixels;
     };
     const OverlayStyle overlayStyles[] = {
-        {_look[kLayerCountries].overlay, _look[kLayerCountries].labels, adif::Overlay::Countries, [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
-        {_look[kLayerStates].overlay, _look[kLayerStates].labels, adif::Overlay::UsStates, [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
-        {_look[kLayerItu].overlay, _look[kLayerItu].labels, adif::Overlay::ItuZones, pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
-        {_look[kLayerCq].overlay, _look[kLayerCq].labels, adif::Overlay::CqZones, pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
-        // US counties from 2.5x: the whole world would be a grey mesh.
-        {_look[kLayerCounties].overlay && _zoom >= 2.5, _look[kLayerCounties].labels, adif::Overlay::UsCounties, [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
+        {(bool)[self outlines:adif::Overlay::Countries], _look[kLayerCountries].labels, adif::Overlay::Countries, [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
+        {(bool)[self outlines:adif::Overlay::UsStates], _look[kLayerStates].labels, adif::Overlay::UsStates, [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
+        {(bool)[self outlines:adif::Overlay::ItuZones], _look[kLayerItu].labels, adif::Overlay::ItuZones, pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
+        {(bool)[self outlines:adif::Overlay::CqZones], _look[kLayerCq].labels, adif::Overlay::CqZones, pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
+        // US counties from 2.5x (outlines:).
+        {(bool)[self outlines:adif::Overlay::UsCounties], _look[kLayerCounties].labels, adif::Overlay::UsCounties, [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
     };
     // City names come before county names (Milwaukee the city, not the county, by its dot): with
     // both shown, the counties' names wait for the cities and go only where they're clear of them.
@@ -561,7 +676,12 @@ bool boxesMeet(NSRect a, NSRect b) {
                 for (const adif::OverlayArea &a : oc.areas) [self outlineShape:a];
             }
             NSBezierPath *lines = [NSBezierPath bezierPath];
-            for (const adif::OverlayArea &a : oc.areas) [self appendPieces:[self outlineShape:a].pieces to:lines transform:xf];
+            // A tile of the globe's turn's pictures (MapTurn.mm): only the outlines that reach it (each cut to it: cutPieces), which it
+            // shows within a level of the whole path's stroke (its picture is resampled for each step, never compared).
+            NSRect reach = NSInsetRect(b, -2 * os.width, -2 * os.width);
+            for (const adif::OverlayArea &a : oc.areas)
+                if (const PlaneShape &shape = [self outlineShape:a]; !_drawingTurn || boxesMeet(shape.boundsIn(xf), reach))
+                    [self appendPieces:shape.pieces to:lines transform:xf];
             lines.lineWidth = os.width;
             lines.lineJoinStyle = NSLineJoinStyleRound;
             [[os.color colorWithAlphaComponent:os.color.alphaComponent * d.ref] setStroke];
@@ -904,7 +1024,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             } else {
                 [[c colorWithAlphaComponent:alpha] setFill];
                 [cell fill];
-                if (_look.hatch && !_squareAgg[i].confirmed) [self hatch:cell];
+                if (_look.hatch && !_squareAgg[i].confirmed) [self hatch:cell within:cell.bounds];
                 if (pal.dark && darkColour(c)) {  // a dark square (60m's navy) needs an edge on a dark map
                     cell.lineWidth = 1;
                     [[NSColor colorWithCalibratedWhite:1 alpha:0.5] setStroke];
@@ -1922,8 +2042,10 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // faint grey (Map Display). The lines of the spot or spotter under the pointer or chosen show
 // in the spot's colour while Show is on, Overlay or not, on top.
 // Diagonal lines across a worked area not yet confirmed: its confirmation told by more than colour.
-- (void)hatch:(NSBezierPath *)path {
-    NSRect r = path.bounds;
+// The lines from the corner of `whole` (the path's bounds; for a tile of the globe's turn's pictures, the whole shape's, its path cut
+// to the tile: the same lines in every tile).
+- (void)hatch:(NSBezierPath *)path within:(NSRect)whole {
+    NSRect r = whole;
     if (r.size.width < 4 || r.size.height < 3) return;  // too small for a line through it
     [NSGraphicsContext saveGraphicsState];
     [path addClip];
