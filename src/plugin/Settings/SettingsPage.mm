@@ -12,6 +12,8 @@
 #import "Windowing/Panels.h"
 #import "Foundation/L10n.h"
 
+#include <objc/message.h>
+
 using namespace settingsinternal;
 
 @interface ADIFSettingRow ()
@@ -524,7 +526,12 @@ static void enable(NSView *v, BOOL on) {
 - (void)summarizeGroups {
 }
 
+// A match inside a card (an account's field, a source's switch, a pipeline's part) shows with its card opened, and the cards round it.
 - (void)revealMatch:(NSView *)match {
+    for (NSView *v = match.superview; v && v != self.view; v = v.superview)
+        if ([v respondsToSelector:@selector(setExpanded:)] && [v respondsToSelector:@selector(expanded)] &&
+            !((BOOL (*)(id, SEL))objc_msgSend)(v, @selector(expanded)))
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(v, @selector(setExpanded:), YES);
 }
 
 + (settingssearch::Entries)searchEntries {

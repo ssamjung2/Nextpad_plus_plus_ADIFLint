@@ -37,7 +37,8 @@ namespace settingsinternal {
 settingssearch::Entries accountCardEntries(const Integration &in, NSString *card, NSString *title) {
     auto at = [&](NSString *control) { return [NSString stringWithFormat:@"%@/%@", card, control]; };
     const settingssearch::Entries &table = cardTable();
-    settingssearch::Entries out = {{@"settings.accounts", card, title, nil, nullptr, false}};
+    // Its name is its switch's (a row named as the card): search finds the switch by it, and shows it with the card opened.
+    settingssearch::Entries out = {{@"settings.accounts", at(@"account.switch"), title, nil, nullptr, false}};
     if (!integrations::capabilities(in)) out.push_back({@"settings.accounts", at(@"account.capability.none"), table[0].title});
     out.push_back({@"settings.accounts", at(@"account.log"), table[1].title, nil, nullptr, true});
     NSString *user = in.userLabel.empty() ? table[2].title : ADIFString(in.userLabel), *secret = ADIFString(in.secretLabel);

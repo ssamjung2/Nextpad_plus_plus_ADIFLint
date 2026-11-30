@@ -31,7 +31,7 @@
 - (void)markGroup:(NSString *)ident failed:(BOOL)failed;
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident;
 - (void)summarizeGroups;            // what its groups' headings say, at a glance (Settings' summarize asks each page)
-- (void)revealMatch:(NSView *)match;  // a setting search or a deep link found on this page (or a group opened), shown: nothing more by default
+- (void)revealMatch:(NSView *)match;  // a setting search or a deep link found on this page (or a group opened), shown: the cards round it opened
 /// What search finds on the page, in the order it shows it, without the page being made (Search.h): its table's entries, and the
 /// names of the items it shows from data. None by default.
 + (settingssearch::Entries)searchEntries;

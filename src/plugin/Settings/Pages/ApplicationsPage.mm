@@ -539,7 +539,7 @@ static std::string chooseWatchedFile() {
         const adif::apps::App *a = adif::apps::find(i.app);
         if (!a) continue;
         int nth = ++seen[i.app];
-        out.push_back({@"settings.applications", [@"settings.apps.disclosure.app." stringByAppendingString:ADIFString(i.id)],
+        out.push_back({@"settings.applications", [NSString stringWithFormat:@"settings.apps.%@.switch", ADIFString(i.id)],  // its switch, named as it
                        nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name), nil, nullptr, false});
     }
     return out;

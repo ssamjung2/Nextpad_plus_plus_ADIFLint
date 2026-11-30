@@ -35,13 +35,14 @@ const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.spots", nil, N(@"Configured Sources")},
         {@"settings.spots", @"settings.spots.add", N(@"Add...")},
-        // Each card: its name (its disclosure triangle opens it), the line under it, then what it holds.
-        {@"settings.spots", @"settings.spots.disclosure.spothole", @"SpotHole", nil, &settings::spotsSpothole.spec, false},
+        // Each card: its name, which is its switch's (a row named as the card: search finds the switch by it, and shows it with the
+        // card opened), the line under it, then what it holds.
+        {@"settings.spots", @"settings.spots.spothole", @"SpotHole", nil, &settings::spotsSpothole.spec, false},
         {@"settings.spots", @"settings.spots.card.spothole", N(@"POTA, WWFF, GMA and other programs, and DX clusters")},
         {@"settings.spots", @"settings.spots.spotholeprograms", @"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)",
          nil, &settings::spotsSpotholePrograms.spec},
         {@"settings.spots", @"settings.spots.spotholedx", @"Plain DX spots: the DX clusters it reads", nil, &settings::spotsSpotholeDx.spec},
-        {@"settings.spots", @"settings.spots.disclosure.psk", @"PSKReporter", nil, &settings::spotsPsk.spec, false},
+        {@"settings.spots", @"settings.spots.psk", @"PSKReporter", nil, &settings::spotsPsk.spec, false},
         {@"settings.spots", @"settings.spots.card.psk", N(@"Who hears whom, on the digital modes")},
         {@"settings.spots", @"settings.spots.pskquery", N(@"Reports"), nil, &settings::spotsPskQuery.spec, true, nil,
          ^NSString * { return T(pskQueries()[(NSUInteger)std::clamp(spotfeeds::config().pskQuery, 0, 3)]); }},
@@ -49,13 +50,13 @@ const settingssearch::Entries &entries() {
         {@"settings.spots", @"settings.spots.pskarea", N(@"State or section"), nil, &settings::spotsPskArea.spec, true, N(@"from your grid square")},
         {@"settings.spots", @"settings.spots.email", N(@"Your email"), nil, &settings::spotsPskEmail.spec, true, N(@"optional")},
         {@"settings.spots", @"settings.spots.save", N(@"Save")},
-        {@"settings.spots", @"settings.spots.disclosure.clubsota", @"ClubsOTA", nil, &settings::spotsClubsota.spec, false},
+        {@"settings.spots", @"settings.spots.clubsota", @"ClubsOTA", nil, &settings::spotsClubsota.spec, false},
         {@"settings.spots", @"settings.spots.card.clubsota", N(@"Park activations, from an independent club programme")},
         {@"settings.spots", @"settings.spots.clubsotawhich", N(@"Spots"), nil, &settings::spotsClubsotaBoard.spec, true, nil,
          ^NSString * { return T(clubsotaBoards()[spotfeeds::config().clubsotaBoard ? 1 : 0]); }},
         {@"settings.spots", @"settings.spots.account.clubsota", N(@"Account...")},
         {@"settings.spots", @"settings.spots.clubsota.remove", N(@"Remove")},
-        {@"settings.spots", @"settings.spots.disclosure.hrdlog", @"HRDLog.net On Air", nil, &settings::spotsHrdlog.spec, false},
+        {@"settings.spots", @"settings.spots.hrdlog", @"HRDLog.net On Air", nil, &settings::spotsHrdlog.spec, false},
         {@"settings.spots", @"settings.spots.card.hrdlog", N(@"Your frequency, mode and rig, as you log")},
         {@"settings.spots", @"settings.spots.account.hrdlog", N(@"Account...")},
     };
@@ -367,7 +368,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     NSMutableDictionary<NSString *, ADIFSourceCard *> *made = [NSMutableDictionary dictionary];
 
     _spotsPills[@"spothole"] = @[ sourcePill(spots, spotsSymbol, @"settings.spots.capability.spothole.spots") ];
-    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.disclosure.spothole")
+    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spothole")
         subtitle:label(@"settings.spots", @"settings.spots.card.spothole")
         symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole pills:_spotsPills[@"spothole"]
         about:T(@"Spothole gathers spots from the DX clusters and from outdoor programs (POTA, WWFF, GMA, WWBOTA, IOTA and many more) in one "
@@ -377,7 +378,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
 
     _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
-    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.disclosure.psk")
+    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.psk")
         subtitle:label(@"settings.spots", @"settings.spots.card.psk")
         symbol:@"waveform.path.ecg" toggle:_spotsPsk pills:_spotsPills[@"psk"]
         about:T(@"Reception reports, not spots: programs such as WSJT-X send what they decode, by themselves (in WSJT-X, Settings, Reporting, "
@@ -452,7 +453,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
             [buttons addObject:b];
         }
         if (buttons.count) [body addObject:trailingButtons(buttons)];
-        made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.disclosure.clubsota")
+        made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.clubsota")
             subtitle:label(@"settings.spots", @"settings.spots.card.clubsota")
             symbol:@"leaf" toggle:_spotsClubsota pills:pills
             about:account ? T(@"Spots of park activations from ClubsOTA, an independent club awards programme, every minute. With its account, "
@@ -467,7 +468,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         _spotsPills[@"hrdlog"] = @[ sourcePill(N(@"On Air"), @"megaphone", @"settings.spots.capability.hrdlog.spotting") ];
         NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.account.hrdlog") target:self action:@selector(spotsAccount:)];
         b.identifier = @"settings.spots.account.hrdlog";
-        made[@"hrdlog"] = [[ADIFSourceCard alloc] initWithKey:@"hrdlog" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.disclosure.hrdlog")
+        made[@"hrdlog"] = [[ADIFSourceCard alloc] initWithKey:@"hrdlog" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.hrdlog")
             subtitle:label(@"settings.spots", @"settings.spots.card.hrdlog")
             symbol:@"dot.radiowaves.up.forward" toggle:_spotsHrdlog pills:_spotsPills[@"hrdlog"]
             about:T(@"Not spots: HRDLog.net On Air shows your frequency, mode and rig on hrdlog.net while you operate. New QSO offers it in Spot "
@@ -875,12 +876,6 @@ static std::string nodeIdOf(NSButton *b) {
     if (_spotsCards) [self fillSpots];  // ClubsOTA's and HRDLog.net's spot cards follow their accounts
 }
 
-// A setting search found here: a source's setting opens its card.
-- (void)revealMatch:(NSView *)match {
-    for (NSString *key in _spotCards)
-        if (match && [match isDescendantOf:_spotCards[key]]) [_spotCards[key] setExpanded:YES];
-}
-
 // What its group's heading says (Settings' summarize).
 - (void)summarizeGroups {
     auto say = ^(NSString *ident, NSString *text) { [self say:text ofGroup:ident]; };
@@ -910,14 +905,14 @@ static std::string nodeIdOf(NSButton *b) {
     std::string card;
     for (size_t i = 2; i < table.size(); ++i) {
         NSString *control = table[i].control;
-        NSString *disclosure = @"settings.spots.disclosure.";  // a card's own entry: its name, by its disclosure triangle
-        if ([control hasPrefix:disclosure]) card = ADIFStd([control substringFromIndex:disclosure.length]);
+        for (NSString *key in @[ @"spothole", @"psk", @"clubsota", @"hrdlog" ])  // a card's own entry: its name, by its switch
+            if ([control isEqualToString:[@"settings.spots." stringByAppendingString:key]]) card = ADIFStd(key);
         cards[card].push_back(table[i]);
     }
     spotfeeds::Config c = spotfeeds::config();
     for (const spotfeeds::ClusterNode &n : c.clusters)
-        cards["node." + n.id] = {{@"settings.spots", [@"settings.spots.disclosure.node." stringByAppendingString:ADIFString(n.id)], ADIFString(n.label()),
-                                  nil, nullptr, false}};
+        cards["node." + n.id] = {{@"settings.spots", [@"settings.spots.switch." stringByAppendingString:ADIFString(n.id)], ADIFString(n.label()), nil,
+                                  nullptr, false}};
     settingssearch::Entries out(table.begin(), table.begin() + 2);
     for (NSString *key in spotOrder(naturalSpotKeys(c)))
         for (const settingssearch::Entry &e : cards[ADIFStd(key)])

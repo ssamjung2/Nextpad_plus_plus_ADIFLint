@@ -314,28 +314,32 @@ void search() {
         CHECK(off.empty() && !once.empty(), "A group whose rows are all dimmed for one reason says it once, under the group, each row's tooltip "
               "carrying it:%s (not:%s)", once.c_str(), off.empty() ? " none" : off.c_str());
     }
-    {  // Search finds each switch of the six pages and Reference Data by its row's name, which is also its name for VoiceOver (its entry
-       // names it: the switches that were in a card's heading too), the result the switch; and "Map" still finds Map detail first.
+    {  // Search finds each switch of every page by its row's name, which is also its name for VoiceOver (its entry names it: the switches
+       // that were in a card's heading too, a card's by the card's name, which its row has), the result the switch (a card's, as
+       // "<card>/<switch>" where its cards share the switch's identifier); and "Map" still finds Map detail first.
         id finder = search.target;
         SEL results = NSSelectorFromString(@"settingsResultsFor:");
         std::string unfound;
         size_t switches = 0;
-        for (NSString *key in @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"data" ]) {
+        for (NSString *key in categories) {
             NSMutableArray *found = [NSMutableArray array];
             collect(madeSettingsPage(key), NSSwitch.class, found);
             for (NSSwitch *t in found) {
                 ++switches;
                 NSString *name = settingRowName(settingRowOf(t)).stringValue;
+                NSView *card = t.superview;  // the card it is in, if its identifier is the card's own ("account.switch")
+                while (card && ![card.identifier hasPrefix:@"settings.account."]) card = card.superview;
+                NSString *path = card ? [NSString stringWithFormat:@"%@/%@", card.identifier, t.identifier] : nil;
                 bool listed = false;
                 for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, name ?: @""))
-                    listed |= [r[1] isEqualToString:t.identifier ?: @""];
+                    listed |= [r[1] isEqualToString:t.identifier ?: @"?"] || (path && [r[1] isEqualToString:path]);  // a page's own result names no control
                 if (!listed || ![t.accessibilityLabel isEqualToString:name]) unfound += std::string(" ") + (t.identifier.UTF8String ?: "?");
             }
         }
         NSArray<NSArray<NSString *> *> *map = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, @"Map");
         NSString *first = map.count ? [NSString stringWithFormat:@"%@ %@", map[0][0], map[0][1]] : @"none";
         CHECK(unfound.empty() && [first isEqualToString:@"data settings.mapdetail"],
-              "Search finds each of the %zu switches on the six pages and Reference Data by its row's name, its VoiceOver name (not:%s); "
+              "Search finds each of the %zu switches on Settings' pages by its row's name, its VoiceOver name (not:%s); "
               "\"Map\" first finds %s", switches, unfound.empty() ? " none" : unfound.c_str(), first.UTF8String);
     }
     {  // Station & Profiles under one hairline, the heading's: the page's first section shown (the welcome hidden but on the first run, Your
