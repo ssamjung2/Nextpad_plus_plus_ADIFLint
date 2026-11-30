@@ -234,7 +234,8 @@ void search() {
               "down, AppKit's, named by its card (%s) (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts", @"spot-sources" ];
+        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts", @"spot-sources",
+                                           @"applications" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -348,13 +349,7 @@ void search() {
     }
     {  // Settings' button rows at the trailing edge: each row's last button's right edge on its group's, the others close
        // up to it on its left, whatever its page's width.
-        struct ButtonRow {
-            NSString *page;
-            NSArray<NSString *> *buttons;  // in the row's order
-            NSString *manage = nil;        // the Manage... that shows them (Reference Data's parts), pressed before and after
-            NSString *card = nil;          // the card they are in, opened before and closed after
-        };
-        const std::vector<ButtonRow> rows = {
+        const std::vector<SettingsButtonRow> rows = {
             {@"linting", @[ @"settings.adifversion.check" ]},
             {@"linting", @[ @"settings.rules.link" ]},
             {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},
@@ -367,34 +362,7 @@ void search() {
             {@"spot-sources", @[ @"settings.spots.account.hrdlog" ], nil, @"settings.spots.card.hrdlog"},
             {@"spot-sources", @[ @"settings.spots.account.clubsota" ], nil, @"settings.spots.card.clubsota"},
         };
-        std::string off, seen;
-        NSString *shownWas = settingsPageShown();
-        for (const ButtonRow &r : rows) {
-            NSView *page = madeSettingsPage(r.page);
-            showSettingsPage(r.page);
-            if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
-            NSView *card = r.card ? viewWithIdentifier(page, r.card) : nil;
-            bool wasOpen = card && [[card valueForKey:@"expanded"] boolValue];
-            if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), YES);
-            [setW.contentView layoutSubtreeIfNeeded];
-            NSView *body = viewWithIdentifier(page, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
-            CGFloat right = NSWidth(body.bounds), line = CGFLOAT_MAX;  // a row too narrow for its buttons wraps: each line trails
-            std::string said;
-            for (NSString *ident in r.buttons.reverseObjectEnumerator) {
-                NSView *b = viewWithIdentifier(page, ident);
-                NSRect at = [b convertRect:b.bounds toView:body];
-                bool lineEnd = ident == r.buttons.lastObject || std::fabs(NSMidY(at) - line) > 2;
-                if (lineEnd) right = NSWidth(body.bounds);
-                bool trailing = b && body && b.superview.superview == body && NSMaxX(at) <= right + 0.5 && right - NSMaxX(at) < (lineEnd ? 1.5 : 13);
-                right = NSMinX(at), line = NSMidY(at);
-                said.insert(0, std::string([ident substringFromIndex:9].UTF8String) + (said.empty() ? "" : " "));
-                if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
-            }
-            seen += std::string(seen.empty() ? "" : "; ") + said;
-            if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
-            if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), wasOpen);
-        }
-        showSettingsPage(shownWas);
+        std::string seen, off = buttonRowsUnlike(setW, rows, &seen);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them,

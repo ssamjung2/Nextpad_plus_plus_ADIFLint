@@ -82,6 +82,15 @@ void capture() {
         [aset.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(aset.contentView) == 0, "Applications does not overlap");
         snapshot(aset, "settings-applications");
+        {  // Each application's settings a row of Settings' (its Port, Multicast group, File...), its Save and Remove at its card's
+           // trailing edge.
+            std::string seen, off = settingRowsUnlike(appsPage);
+            off += buttonRowsUnlike(aset, {{@"applications", @[ @"settings.apps.a1.save", @"settings.apps.a1.remove" ], nil, @"settings.apps.card.app.a1"},
+                                           {@"applications", @[ @"settings.apps.a5.save", @"settings.apps.a5.remove" ], nil, @"settings.apps.card.app.a5"}},
+                                    &seen);
+            CHECK(off.empty(), "Applications' cards: each setting a row alike, their buttons at the trailing edge: %s (not:%s)", seen.c_str(),
+                  off.empty() ? " none" : off.c_str());
+        }
         // Without a pointer: the cards' keys and menu, VoiceOver's actions on the card, each move said; the applications' order after a
         // key move the one a drag writes, and left as it was.
         std::string said, off = cardMovesUnlike(aset, (NSStackView *)viewWithIdentifier(aset.contentView, @"settings.applications.cards"),

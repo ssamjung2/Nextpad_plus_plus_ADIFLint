@@ -46,7 +46,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSMutableDictionary<NSString *, ADIFSourceCard *> *_appCards;              // by key, "app.<id>"
     NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *_appPills;
     NSMutableDictionary<NSString *, NSDictionary<NSString *, NSControl *> *> *_appFields;  // each card's fields, by instance id
-    NSButton *_appsAdd, *_appsRemote, *_appsFollow;
+    NSButton *_appsAdd;
+    NSSwitch *_appsRemote, *_appsFollow;
     NSWindow *_appsAddSheet;                                                  // Add Application
     id _appsObserver, _appsRadioObserver;
 }
@@ -76,26 +77,25 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _appsCards.onDropped = ^(ADIFCard *) { [panel appCardsReordered]; };  // the order is kept when dropped, not while dragging
     _appsAdd = [NSButton buttonWithTitle:label(@"settings.applications", @"settings.applications.add") target:self action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
-    // Plain checkboxes, side by side: a wrapping one needs a width a row doesn't give it (its height follows its width).
-    _appsRemote = [NSButton checkboxWithTitle:label(@"settings.applications", @"settings.applications.remote") target:self
-                                       action:@selector(appsOptionChanged:)];
+    // Two settings for every application, each a row with its switch (on or off: the Settings plan's section 5), what each does under
+    // its name in its tooltip's words (D5: the names alone don't say that another computer's program could log, or whose radio).
+    _appsRemote = [self toggleWithAction:@selector(appsOptionChanged:)];
     _appsRemote.identifier = @"settings.applications.remote";
     _appsRemote.toolTip = T(@"Listen on every network address, not only this Mac's: for a program on another computer. Anyone on the network "
                             @"could then send QSOs to the log.");
-    _appsFollow = [NSButton checkboxWithTitle:label(@"settings.applications", @"settings.applications.follow") target:self
-                                       action:@selector(appsOptionChanged:)];
+    _appsFollow = [self toggleWithAction:@selector(appsOptionChanged:)];
     _appsFollow.identifier = @"settings.applications.follow";
     _appsFollow.toolTip = T(@"When the radio's frequency or mode changes, New QSO's FREQ, BAND, MODE and SUBMODE take the new ones. The radio is "
                             @"rigctld's when it is on, else N1MM Logger+'s or MacLoggerDX's with New QSO follows its radio ticked.");
-    NSStackView *options = [NSStackView stackViewWithViews:@[ _appsRemote, _appsFollow ]];
-    options.spacing = 18;
+    NSArray<NSView *> *options = withRules(@[ settingRow(label(@"settings.applications", @"settings.applications.remote"), _appsRemote.toolTip, nil, @[ _appsRemote ]),
+                                              settingRow(label(@"settings.applications", @"settings.applications.follow"), _appsFollow.toolTip, nil, @[ _appsFollow ]) ]);
     if (!_appsObserver) {
         __weak ADIFApplicationsPage *weakSelf = self;
         _appsObserver = ui::observe(ADIFApplicationsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
         _appsRadioObserver = ui::observe(ADIFRadioChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
     }
-    _appsView = sectionGroup(groupTitle(@"settings.applications"), @"macwindow.on.rectangle", @[ help, options, _appsCards ], @"settings.applications", NO,
-                             _appsAdd);
+    _appsView = sectionGroup(groupTitle(@"settings.applications"), @"macwindow.on.rectangle",
+                             [[@[ help ] arrayByAddingObjectsFromArray:options] arrayByAddingObject:_appsCards], @"settings.applications", NO, _appsAdd);
     [self fillApps];
     return _appsView;
 }
@@ -171,26 +171,29 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         if (a->protocol != Protocol::FileWatch && a->protocol != Protocol::Rigctld) {
             NSTextField *port = text(@"port", i.port > 0 ? [NSString stringWithFormat:@"%d", i.port] : @"", [NSString stringWithFormat:@"%d", a->port],
                                      T(@"The port it sends to; empty is its usual one"));
-            [port.widthAnchor constraintEqualToConstant:80].active = YES;
-            [body addObject:field(T(@"Port"), port)];
+            [body addObject:settingRow(T(@"Port"), nil, nil, @[ steady(port) ])];  // Settings' rows: the name, its field at 260 points
         }
         if (a->protocol == Protocol::WsjtxUdp)
-            [body addObject:field(T(@"Multicast group"),
-                                  text(@"multicast", ADIFString(i.multicast), T(@"none: this Mac only"),
-                                       T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs hear it too; "
-                                         @"the same group as in its UDP Server setting")))];
+            [body addObject:settingRow(T(@"Multicast group"), nil, nil,
+                                       @[ steady(text(@"multicast", ADIFString(i.multicast), T(@"none: this Mac only"),
+                                                      T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs "
+                                                        @"hear it too; the same group as in its UDP Server setting"))) ])];
         if (a->protocol == Protocol::Rigctld)
-            [body addObject:field(T(@"Address"), text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
-                                                            T(@"rigctld's host and port (4532 unless started with -t)")))];
+            [body addObject:settingRow(T(@"Address"), nil, nil, @[ steady(text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
+                                                                           T(@"rigctld's host and port (4532 unless started with -t)"))) ])];
         if (a->protocol == Protocol::FileWatch) {
-            NSTextField *path = wrapping(i.path.empty() ? @"" : ADIFString(i.path).stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize,
-                                         NSColor.labelColor);
+            // The file's name, cut in its middle when long (its whole path in its tooltip), and Choose..., as Your Station's Logs folder.
+            NSString *shown = i.path.empty() ? @"" : ADIFString(i.path).stringByAbbreviatingWithTildeInPath;
+            NSTextField *path = [NSTextField labelWithString:shown];
+            path.lineBreakMode = NSLineBreakByTruncatingMiddle;
+            path.toolTip = shown.length ? shown : nil;
+            [path setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
             path.identifier = [prefix stringByAppendingString:@".path"];
             NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(appChooseFile:)];
             choose.identifier = [prefix stringByAppendingString:@".choose"];
             NSStackView *row = [NSStackView stackViewWithViews:@[ path, choose ]];
             row.spacing = 8;
-            [body addObject:field(T(@"File"), row)];
+            [body addObject:settingRow(T(@"File"), nil, nil, @[ steady(row) ])];
         }
         if (a->protocol == Protocol::N1mmUdp || a->protocol == Protocol::MacLoggerUdp) {
             NSButton *radio = [ADIFWrappingCheckbox boxWithTitle:@"New QSO follows its radio" target:nil action:nil];
@@ -200,16 +203,16 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             fields[@"radio"] = radio;
             [body addObject:radio];
         }
-        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        NSMutableArray<NSView *> *buttons = [NSMutableArray array];  // at the card's trailing edge (D5)
         if (a->protocol != Protocol::FileWatch) {
             NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(appSave:)];
             save.identifier = [prefix stringByAppendingString:@".save"];
-            [buttons addView:save inGravity:NSStackViewGravityLeading];
+            [buttons addObject:save];
         }
         NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(appRemove:)];
         remove.identifier = [prefix stringByAppendingString:@".remove"];
-        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
-        [body addObject:buttons];
+        [buttons addObject:remove];
+        [body addObject:trailingButtons(buttons)];
         _appFields[idStr] = fields;
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:title subtitle:appWhere(i, *a) symbol:@(a->symbol) toggle:toggle
                                                              pills:pills about:T(@(a->summary)) details:T(@(a->setup)) body:body];

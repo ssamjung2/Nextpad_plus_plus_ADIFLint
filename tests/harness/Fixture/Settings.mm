@@ -238,6 +238,40 @@ void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::stri
     }
 }
 
+std::string buttonRowsUnlike(NSWindow *w, const std::vector<SettingsButtonRow> &rows, std::string *seen) {
+    std::string off;
+    NSString *shownWas = settingsPageShown();
+    for (const SettingsButtonRow &r : rows) {
+        NSView *page = madeSettingsPage(r.page);
+        showSettingsPage(r.page);
+        if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
+        NSView *card = r.card ? viewWithIdentifier(page, r.card) : nil;
+        bool wasOpen = card && [[card valueForKey:@"expanded"] boolValue];
+        if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), YES);
+        [w.contentView layoutSubtreeIfNeeded];
+        NSView *within = card ?: page;  // a card's buttons are found in it: each card has its own of the same names
+        NSView *body = viewWithIdentifier(within, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
+        CGFloat right = NSWidth(body.bounds), line = CGFLOAT_MAX;  // a row too narrow for its buttons wraps: each line trails
+        std::string said;
+        for (NSString *ident in r.buttons.reverseObjectEnumerator) {
+            NSView *b = viewWithIdentifier(within, ident);
+            NSRect at = [b convertRect:b.bounds toView:body];
+            bool lineEnd = ident == r.buttons.lastObject || std::fabs(NSMidY(at) - line) > 2;
+            if (lineEnd) right = NSWidth(body.bounds);
+            bool trailing = b && body && b.superview.superview == body && NSMaxX(at) <= right + 0.5 && right - NSMaxX(at) < (lineEnd ? 1.5 : 13);
+            right = NSMinX(at), line = NSMidY(at);
+            NSString *shown = [ident hasPrefix:@"settings."] ? [ident substringFromIndex:9] : ident;
+            said.insert(0, std::string(shown.UTF8String) + (said.empty() ? "" : " "));
+            if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
+        }
+        *seen += std::string(seen->empty() ? "" : "; ") + said;
+        if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
+        if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), wasOpen);
+    }
+    showSettingsPage(shownWas);
+    return off;
+}
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)

@@ -359,6 +359,16 @@ NSString *integrationId(NSInteger source);
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
 /// An account's card opened, as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r);
+/// A row of buttons in Settings (its page, its buttons in order; the Manage... that shows them, or the card they are in, opened first).
+struct SettingsButtonRow {
+    NSString *page;
+    NSArray<NSString *> *buttons;
+    NSString *manage = nil;
+    NSString *card = nil;
+};
+/// Each row of buttons at its group's (or card's) trailing edge: its last button's right edge on the body's, the others close up to it
+/// on its left, each line of a row that wraps the same. What isn't so ("" none); the rows, in `seen`.
+std::string buttonRowsUnlike(NSWindow *w, const std::vector<SettingsButtonRow> &rows, std::string *seen);
 /// Each setting's control under `page` in Settings' row (settingRow): a 13-point medium name, a 12-point secondary note, the control
 /// trailing, popups, fields and segments 260 points, switches mini; a card's heading's controls left out. What isn't so ("" none).
 std::string settingRowsUnlike(NSView *page);
