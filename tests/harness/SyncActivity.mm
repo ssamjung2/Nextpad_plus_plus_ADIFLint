@@ -353,6 +353,11 @@ void capture() {
                   [syncIni() containsString:@"sync.p1.source.0=a1\n"] && logKept && [syncIni() containsString:@"sync.p1.to.1.target=qrz-logbook\n"] &&
                   [syncIni() containsString:@"sync.p1.to.2.target=clublog\n"] && [syncIni() containsString:@"sync.p1.to.2.timing=as-logged\n"],
               "the pipeline is kept in ADIFLint.ini as each change is made");
+        {  // The cards' switches (each application's, the pipeline's, each online logbook's): a row of its card named as it, none in a heading.
+            std::string seen, off;
+            cardSwitchesUnlike(@[ @"applications", @"sync" ], &seen, &off);
+            CHECK(off.empty(), "Applications' and Sync's switches, each a row of its card%s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
+        }
         {  // A pipeline's settings each a row of Settings' (its Name, a step's Field and Value, the logbook, an online logbook's When and
            // Wait), its buttons at the trailing edge of its card and its parts.
             NSView *syncPage = viewWithIdentifier(aset.contentView, @"settings.page.sync");

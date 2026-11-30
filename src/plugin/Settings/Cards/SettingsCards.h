@@ -66,8 +66,8 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 @end
 
 // A spot source's card on Spot Sources, made as an account's is: a heading (its disclosure triangle, its symbol, name and a
-// line about it, its state, its switch and the handle to drag it by) with its pills under it, opening to what it does, in plain words,
-// and its settings. Dragging the cards sets their order: New QSO posts its spots to the first DX cluster node that takes
+// line about it, its state and the handle to drag it by) with its pills under it, opening to its switch (a row named as the card, what it
+// does in plain words under it) and its settings. Dragging the cards sets their order: New QSO posts its spots to the first DX cluster node that takes
 // them (Used for spotting), as Look up uses the first callbook account.
 @interface ADIFSourceCard : ADIFSettingsCard <ADIFDraggableCard>
 @property(nonatomic, readonly) NSString *key;  // spothole, psk, node.<id>, clubsota, hrdlog

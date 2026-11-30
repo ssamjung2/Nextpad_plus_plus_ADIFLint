@@ -68,8 +68,7 @@ using namespace settingsinternal;
     [titles setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _statePill = [ADIFStatusPill pill];
     _statePill.identifier = [base stringByAppendingFormat:@"state.%@", key];
-    toggle.controlSize = NSControlSizeMini;  // in proportion to the heading, as an account card's switch is
-    toggle.accessibilityLabel = title;
+    toggle.controlSize = NSControlSizeMini;  // Settings' switch: the mini size every switch in Settings is
     _disclosure = disclosureButton(self, @selector(toggleExpanded:), title);
     _disclosure.identifier = [base stringByAppendingFormat:@"disclosure.%@", key];
 
@@ -91,8 +90,7 @@ using namespace settingsinternal;
     [head addView:_disclosure inGravity:NSStackViewGravityLeading];
     [head addView:icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
-    [head addView:_statePill inGravity:NSStackViewGravityTrailing];
-    if (toggle) [head addView:toggle inGravity:NSStackViewGravityTrailing];
+    [head addView:_statePill inGravity:NSStackViewGravityTrailing];  // On or Off shows here while the card is closed: its pill
     [head addView:_grip inGravity:NSStackViewGravityTrailing];
     _grip.hidden = [key hasPrefix:@"db."] || [key hasPrefix:@"sync."];  // the database's and Sync's cards keep their own order
     ADIFWrapRow *pillRow = [ADIFWrapRow rowWithViews:pills ?: @[]];
@@ -115,7 +113,10 @@ using namespace settingsinternal;
     aboutLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     aboutLabel.textColor = theme::faint();
     [aboutLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSView *aboutView = details.length ? explainedLabel(aboutLabel, details) : aboutLabel;
+    // Its switch, when it has one, is its body's first row (one setting a row, the Settings plan's section 5; not in the heading, whose
+    // pill says Off while it is off), named as the card, what it is and does under it and the details behind the i; VoiceOver names the
+    // switch by the row, the card's title, as before. A card with no switch (a logbook's, a pipeline's part) opens to what it is.
+    NSView *aboutView = toggle ? settingRow(title, about, details, @[ toggle ]) : details.length ? explainedLabel(aboutLabel, details) : aboutLabel;
     _statusLine = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _statusLine.identifier = [base stringByAppendingFormat:@"status.%@", key];
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
