@@ -50,7 +50,6 @@ const settingssearch::Entries &entries() {
          }},
         {@"settings.station", @"settings.station.folder.choose", N(@"Choose...")},
         {@"settings.station", @"settings.station.profile", N(@"Profile in use"), nil, &settings::qsoProfile.spec},
-        {@"settings.station", @"settings.station.save", N(@"Save")},
         {@"settings.profiles", nil, N(@"Station Profiles")},
         {@"settings.profiles", @"settings.profiles.add", N(@"Add...")},
     };
@@ -84,6 +83,7 @@ static std::string trimmed(std::string_view s) {
     NSMutableArray<ADIFProfileCard *> *_profileCards;
     NSTextField *_profilesEmpty, *_profilesStatus;
     id _accountsObserver;
+    id _closingObserver;  // a window closing while Your Station's callsign or grid is being typed: kept
 }
 
 - (NSArray<NSView *> *)sections {
@@ -124,6 +124,23 @@ static std::string trimmed(std::string_view s) {
     _stationGrid.placeholderString = settingssearch::hint(entries(), @"settings.station", @"settings.station.grid");
     _stationCall.identifier = @"settings.station.call";
     _stationGrid.identifier = @"settings.station.grid";
+    // Kept as typed, when the field is left (Return, Tab, a click elsewhere, the window closed), as every other setting in Settings is
+    // kept when it changes; the grid checked then (HIG, Text fields: "Validate fields when it makes sense … it's best to validate when
+    // people switch to another field").
+    for (NSTextField *f in @[ _stationCall, _stationGrid ]) {
+        f.target = self;
+        f.action = @selector(stationEdited:);
+        ((NSTextFieldCell *)f.cell).sendsActionOnEndEditing = YES;
+    }
+    if (!_closingObserver) {
+        __weak ADIFStationPage *weakSelf = self;
+        _closingObserver = ui::observe(NSWindowWillCloseNotification, nil, self, ^(NSNotification *note) {
+            ADIFStationPage *me = weakSelf;
+            NSWindow *w = note.object;
+            id editing = [w.firstResponder isKindOfClass:NSTextView.class] ? ((NSTextView *)w.firstResponder).delegate : nil;
+            if (me && (editing == me->_stationCall || editing == me->_stationGrid)) [w makeFirstResponder:nil];  // what was typed is kept
+        });
+    }
     _logsFolder = [NSTextField labelWithString:@""];
     _logsFolder.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [_logsFolder setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
@@ -132,9 +149,6 @@ static std::string trimmed(std::string_view s) {
     choose.identifier = @"settings.station.folder.choose";
     NSStackView *folder = [NSStackView stackViewWithViews:@[ _logsFolder, choose ]];
     folder.spacing = 8;
-    NSButton *save = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.save") target:self action:@selector(saveStation:)];
-    save.identifier = @"settings.station.save";
-    ADIFWrapRow *buttons = trailingButtons(@[ save ]);  // Settings' button rows trail
     // The profile in use, as the Map's workflows are chosen: a segment each (a popup when there are many).
     _stationProfileRow = [NSStackView stackViewWithViews:@[]];
     _stationProfileRow.identifier = @"settings.station.profilerow";
@@ -159,7 +173,7 @@ static std::string trimmed(std::string_view s) {
         row(@"settings.station.profile", _stationProfileRow, T(kProfileInUseTip))
     ]);
     return sectionGroup(groupTitle(@"settings.station"), @"person.crop.circle",
-                        [[@[ help ] arrayByAddingObjectsFromArray:rows] arrayByAddingObjectsFromArray:@[ buttons, _stationStatus ]], @"settings.station",
+                        [[@[ help ] arrayByAddingObjectsFromArray:rows] arrayByAddingObject:_stationStatus], @"settings.station",
                         YES, nil);
 }
 
@@ -224,17 +238,31 @@ static std::string trimmed(std::string_view s) {
               logsFolder:ADIFString(dir)];
 }
 
-- (void)saveStation:(id)sender {
-    NSString *callText = _stationCall.stringValue, *gridText = _stationGrid.stringValue;
-    std::string call = upperAscii(trimmed(callText.UTF8String ?: "")), grid = trimmed(gridText.UTF8String ?: "");
-    if (!grid.empty() && !adif::isAdifGridSquare(grid)) {
-        [self setStationStatus:@"The grid is a 4, 6 or 8 character Maidenhead locator, such as EN52 or EN52wa." ok:NO];
-        return;
+// The callsign or the grid, left after typing: kept upper case (a grid's square, its subsquare as typed), or, a grid that isn't one,
+// refused with the reason and left as typed to be put right. Left unchanged, nothing is said.
+- (void)stationEdited:(NSTextField *)sender {
+    std::string typed = trimmed(sender.stringValue.UTF8String ?: "");
+    if (sender == _stationGrid) {
+        if (!typed.empty() && !adif::isAdifGridSquare(typed)) {
+            [self setStationStatus:@"The grid is a 4, 6 or 8 character Maidenhead locator, such as EN52 or EN52wa." ok:NO];
+            return;
+        }
+        if (typed.size() >= 2) typed = upperAscii(typed.substr(0, 4)) + typed.substr(4);
+        if (typed == settings::stationGrid.get()) {
+            _stationGrid.stringValue = ADIFString(typed);
+            return;
+        }
+        settings::stationGrid.set(typed);
+    } else {
+        typed = upperAscii(typed);
+        if (typed == settings::stationCall.get()) {
+            _stationCall.stringValue = ADIFString(typed);
+            return;
+        }
+        settings::stationCall.set(typed);
     }
-    if (grid.size() >= 2) grid = upperAscii(grid.substr(0, 4)) + grid.substr(4);
-    settings::stationCall.set(call);
-    settings::stationGrid.set(grid);
-    [self setStationCall:ADIFString(call) grid:ADIFString(grid) logsFolder:ADIFString(settings::logsFolder.get())];
+    [self setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
+              logsFolder:ADIFString(settings::logsFolder.get())];
     [self setStationStatus:@"Saved." ok:YES];
 }
 

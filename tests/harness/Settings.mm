@@ -295,7 +295,6 @@ void search() {
             NSArray<NSString *> *buttons;  // in the row's order
         };
         const std::vector<ButtonRow> rows = {
-            {@"station", @[ @"settings.station.save" ]},
             {@"linting", @[ @"settings.adifversion.check" ]},
             {@"linting", @[ @"settings.rules.link" ]},
             {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},
@@ -828,7 +827,7 @@ void welcome() {   // The welcome: Settings, with Your Station at the top.
         snapshot(sw, "settings-welcome");
         CHECK(overlaps(sw.contentView) == 0, "Settings does not overlap (%d)", overlaps(sw.contentView));
     }
-    // Your Station: saved upper case; a bad grid is refused.
+    // Your Station: kept as typed when a field is left (its action, as leaving it sends), upper case; a bad grid is refused.
     NSMutableArray *fields = [NSMutableArray array];
     collect(sw.contentView, NSTextField.class, fields);
     NSTextField *callField = nil, *gridField = nil;
@@ -836,22 +835,24 @@ void welcome() {   // The welcome: Settings, with Your Station at the top.
         if ([f.placeholderString isEqualToString:@"e.g. KW9D"]) callField = f;
         if ([f.placeholderString isEqualToString:@"e.g. EN52"]) gridField = f;
     }
-    NSButton *save = sw ? findButton(sw.contentView, @"Save") : nil;  // the first Save: Your Station's
+    auto leave = [](NSTextField *f) { [f sendAction:f.action to:f.target]; };  // as leaving the field sends it (sendsActionOnEndEditing)
     callField.stringValue = @"kw9d";
+    leave(callField);
     gridField.stringValue = @"EN5";
-    [save performClick:nil];
+    leave(gridField);
     NSTextField *stationStatus = (NSTextField *)viewWithIdentifier(sw.contentView, @"settings.station.status");
     CHECK(labelContaining(sw.contentView, @"Maidenhead locator") != nil,
           "a bad grid is refused (status=%s hidden=%d)", stationStatus.stringValue.UTF8String, stationStatus.hidden);
     gridField.stringValue = @"en52";
-    [save performClick:nil];
+    leave(gridField);
     NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@"stationCall=KW9D\n"] && [ini containsString:@"stationGrid=EN52\n"] &&
               [ini containsString:@"firstRunDone=1\n"],
           "Your Station saved: %s", ini.UTF8String);
     callField.stringValue = @"";  // later tests log into logs that name their own station
+    leave(callField);
     gridField.stringValue = @"";
-    [save performClick:nil];
+    leave(gridField);
     closeSettings();
 }
 

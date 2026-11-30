@@ -560,9 +560,8 @@ void uploads() {
         NSWindow *sw = settingsWindow();
         openSettingsGroup(sw, @"settings.station");
         NSTextField *field = sw ? (NSTextField *)viewWithIdentifier(sw.contentView, @"settings.station.call") : nil;
-        NSView *station = sw ? viewWithIdentifier(sw.contentView, @"settings.station") : nil;
         field.stringValue = call;
-        [findButton(station ?: sw.contentView, @"Save") performClick:nil];
+        [field sendAction:field.action to:field.target];  // kept as typed, as leaving the field does
         closeSettings();
     };
     setStationCall(@"KW9D");

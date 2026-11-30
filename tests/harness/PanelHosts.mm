@@ -775,7 +775,7 @@ void panelHosts() {
         NSString *field;    // a field in it to type in
         NSString *menuItem; // its Panels menu item
         NSString *window;   // its own window's identifier
-        bool saves;         // its Save saves what is typed (Your Station's)
+        bool saves;         // what is typed is kept when the field is left (Your Station's)
     };
     const Section spotsSection{"Spot Configuration", @"settings.spots", @"settings.spots.spothole", @"settings.spots.pskcall",
                                @"org.nextpad.adiflint.panels.spotsources", @"settings.panel.spotsources", false};
@@ -821,7 +821,7 @@ void panelHosts() {
         return std::string(where.UTF8String) + (settingsHas([s.group stringByAppendingString:@".away"]) ? ", Settings' note" : ", no note");
     };
     // Its controls work where they are: a field takes the keyboard of the window the panel is in and is typed in (a key, then
-    // text); Your Station's Save saves what was typed. Each put back after (the field, its card closed again, the setting).
+    // text); Your Station keeps what was typed when the field is left. Each put back after (the field, its card closed again, the setting).
     auto works = [&](const Section &s, NSView *panel) -> std::string {
         NSWindow *in = panel.window;
         NSTextField *field = (NSTextField *)viewWithIdentifier(panel, s.field);
@@ -839,12 +839,11 @@ void panelHosts() {
         [editor insertText:@"9TYP" replacementRange:NSMakeRange(NSNotFound, 0)];
         std::string out = editor && [field.stringValue isEqualToString:@"K9TYP"] ? "typed" : "not typed";
         if (s.saves) {
-            [findButton(panel, @"Save") performClick:nil];
+            [in makeFirstResponder:nil];  // the field left: what was typed kept (Your Station keeps it as typed)
             NSTextField *status = (NSTextField *)viewWithIdentifier(panel, @"settings.station.status");
             out += iniValue("stationCall") == "K9TYP" && [status.stringValue isEqualToString:@"Saved."] ? ", saved" : ", not saved";
-            [in makeFirstResponder:nil];
             field.stringValue = was;
-            [findButton(panel, @"Save") performClick:nil];
+            [field sendAction:field.action to:field.target];  // as leaving it sends
             if (iniValue("stationCall") != savedWas) out += " (not put back)";
         } else {
             [in makeFirstResponder:nil];
