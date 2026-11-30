@@ -95,21 +95,6 @@ NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *
     return group;
 }
 
-// A field's name beside its control, as System Settings sets a row: the name leading, the control at the trailing
-// edge at a steady width.
-NSStackView *field(NSString *label, NSView *control) {
-    NSTextField *name = [NSTextField labelWithString:label];
-    NSView *spacer = [NSView new];
-    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [control.widthAnchor constraintEqualToConstant:260].active = YES;
-    NSStackView *row = [NSStackView stackViewWithViews:@[ name, spacer, control ]];
-    row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    row.alignment = NSLayoutAttributeCenterY;
-    row.spacing = 12;
-    for (NSView *v in @[ name, control ]) [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
-    return row;
-}
-
 // A setting's row (SettingsInternal.h): the name over its note, leading, wrapping at the width left (a name with an i: one line, the
 // i right after it); the controls trailing, at their own size.
 ADIFSettingRow *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls) {

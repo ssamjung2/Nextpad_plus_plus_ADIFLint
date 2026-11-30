@@ -353,6 +353,20 @@ void capture() {
                   [syncIni() containsString:@"sync.p1.source.0=a1\n"] && logKept && [syncIni() containsString:@"sync.p1.to.1.target=qrz-logbook\n"] &&
                   [syncIni() containsString:@"sync.p1.to.2.target=clublog\n"] && [syncIni() containsString:@"sync.p1.to.2.timing=as-logged\n"],
               "the pipeline is kept in ADIFLint.ini as each change is made");
+        {  // A pipeline's settings each a row of Settings' (its Name, a step's Field and Value, the logbook, an online logbook's When and
+           // Wait), its buttons at the trailing edge of its card and its parts.
+            NSView *syncPage = viewWithIdentifier(aset.contentView, @"settings.page.sync");
+            NSString *card = @"settings.sync.card.sync.p1";
+            std::string seen, off = settingRowsUnlike(syncPage);
+            off += buttonRowsUnlike(aset, {{@"sync", @[ @"settings.sync.p1.sendnow", @"settings.sync.p1.remove" ], nil, card},
+                                           {@"sync", @[ @"settings.sync.p1.log.choose", @"settings.sync.p1.log.useopen" ], nil, [card stringByAppendingString:@".to.log"]},
+                                           {@"sync", @[ @"settings.sync.p1.step.0.up", @"settings.sync.p1.step.0.down", @"settings.sync.p1.step.0.remove" ], nil,
+                                            [card stringByAppendingString:@".step.0"]},
+                                           {@"sync", @[ @"settings.sync.p1.steps.add" ], nil, card}},
+                                    &seen);
+            CHECK(off.empty(), "Sync's pipeline: each setting a row alike, its buttons at the trailing edge of its card and parts: %s (not:%s)",
+                  seen.c_str(), off.empty() ? " none" : off.c_str());
+        }
         std::string uploadsBefore = uploadsLog();
         sendUdp(base, wsjtxQsoLogged("9A5SYN", "FT8", 14074000, (13 * 3600) * 1000));
         sendUdp(base, wsjtxMessage(12) + qString("<call:6>9A5SYN <mode:3>FT8 <qso_date:8>20261009 <time_on:6>130000 <band:3>20m "

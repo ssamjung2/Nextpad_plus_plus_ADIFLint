@@ -235,7 +235,7 @@ void search() {
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
         NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts", @"spot-sources",
-                                           @"applications" ];
+                                           @"applications", @"sync" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -361,6 +361,7 @@ void search() {
             {@"spot-sources", @[ @"settings.spots.save" ], nil, @"settings.spots.card.psk"},
             {@"spot-sources", @[ @"settings.spots.account.hrdlog" ], nil, @"settings.spots.card.hrdlog"},
             {@"spot-sources", @[ @"settings.spots.account.clubsota" ], nil, @"settings.spots.card.clubsota"},
+            {@"sync", @[ @"settings.sync.startstop", @"settings.sync.activity" ]},
         };
         std::string seen, off = buttonRowsUnlike(setW, rows, &seen);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());

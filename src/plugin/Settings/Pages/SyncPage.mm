@@ -50,7 +50,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSStackView *_syncView, *_syncCards;                       // Sync: the pipelines' cards
     NSMutableDictionary<NSString *, ADIFSourceCard *> *_syncCardsByKey;  // "sync.<id>"
     NSMutableDictionary<NSString *, NSString *> *_syncLogs;    // each pipeline's log as chosen, until Save
-    NSButton *_syncStart, *_syncAuto, *_syncAdd;
+    NSButton *_syncStart, *_syncAdd;
+    NSSwitch *_syncAuto;
     NSTextField *_syncState;
     NSArray *_syncObserver;
 }
@@ -77,12 +78,14 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     help.identifier = @"settings.sync.help";
     _syncStart = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.startstop") target:self action:@selector(syncStartStop:)];
     _syncStart.identifier = @"settings.sync.startstop";
-    _syncAuto = [NSButton checkboxWithTitle:label(@"settings.sync", @"settings.sync.autostart") target:self action:@selector(syncAutoChanged:)];
+    // Start when Nextpad++ starts: a setting, a row with its switch (the Settings plan's section 5); Start Sync and Sync Activity...: actions,
+    // at the trailing edge (D5).
+    _syncAuto = [self toggleWithAction:@selector(syncAutoChanged:)];
     _syncAuto.identifier = @"settings.sync.autostart";
+    ADIFSettingRow *autoRow = settingRow(label(@"settings.sync", @"settings.sync.autostart"), nil, nil, @[ _syncAuto ]);
     NSButton *activity = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.activity") target:self action:@selector(syncShowActivity:)];
     activity.identifier = @"settings.sync.activity";
-    NSStackView *controls = [NSStackView stackViewWithViews:@[ _syncStart, _syncAuto, activity ]];
-    controls.spacing = 14;
+    ADIFWrapRow *controls = trailingButtons(@[ _syncStart, activity ]);
     _syncState = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _syncState.identifier = @"settings.sync.state";
     _syncCards = cardList(@"settings.sync.cards");
@@ -105,7 +108,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
             }),
         ];
     }
-    _syncView = sectionGroup(groupTitle(@"settings.sync"), @"arrow.triangle.2.circlepath", @[ help, controls, _syncState, _syncCards ], @"settings.sync", NO, _syncAdd);
+    _syncView = sectionGroup(groupTitle(@"settings.sync"), @"arrow.triangle.2.circlepath", @[ help, autoRow, controls, _syncState, _syncCards ], @"settings.sync",
+                             NO, _syncAdd);
     [self rebuildSyncCards];
     [self fillSyncStatus];
     return _syncView;
@@ -232,8 +236,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         name.identifier = ident(@"name");
         name.target = self, name.action = @selector(syncRenamed:);
         ((NSTextFieldCell *)name.cell).sendsActionOnEndEditing = YES;
-        [name.widthAnchor constraintEqualToConstant:240].active = YES;
-        add(field(T(@"Name"), name));
+        add(settingRow(T(@"Name"), nil, nil, @[ steady(name) ]));  // Settings' rows here: each field or popup at 260 points
 
         // ── From ──
         add(ui::syncHeading(@"From"));
@@ -291,22 +294,19 @@ std::string idPart(NSView *v, NSUInteger n) {
                 fieldName.identifier = ident([stepPrefix stringByAppendingString:@".name"]);
                 fieldName.target = self, fieldName.action = @selector(syncStepEdited:);
                 ((NSTextFieldCell *)fieldName.cell).sendsActionOnEndEditing = YES;
-                [fieldName.widthAnchor constraintEqualToConstant:200].active = YES;
-                [stepBody addObject:field(T(@"Field"), fieldName)];
+                [stepBody addObject:settingRow(T(@"Field"), nil, nil, @[ steady(fieldName) ])];
                 if (st.kind == "add") {
                     NSTextField *value = [NSTextField textFieldWithString:ADIFString(st.value)];
                     value.identifier = ident([stepPrefix stringByAppendingString:@".value"]);
                     value.target = self, value.action = @selector(syncStepEdited:);
                     ((NSTextFieldCell *)value.cell).sendsActionOnEndEditing = YES;
-                    [value.widthAnchor constraintEqualToConstant:200].active = YES;
-                    [stepBody addObject:field(T(@"Value"), value)];
+                    [stepBody addObject:settingRow(T(@"Value"), nil, nil, @[ steady(value) ])];
                     NSButton *replace = [NSButton checkboxWithTitle:T(@"Replace a value the QSO has") target:self action:@selector(syncStepEdited:)];
                     replace.identifier = ident([stepPrefix stringByAppendingString:@".replace"]);
                     replace.state = st.replace ? NSControlStateValueOn : NSControlStateValueOff;
                     [stepBody addObject:replace];
                 }
             }
-            NSStackView *moves = [NSStackView stackViewWithViews:@[]];
             NSButton *up = [NSButton buttonWithTitle:T(@"Move Up") target:self action:@selector(syncMoveStep:)];
             up.identifier = ident([stepPrefix stringByAppendingString:@".up"]);
             up.enabled = i > 0;
@@ -315,10 +315,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             down.enabled = i + 1 < p.steps.size();
             NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Step") target:self action:@selector(syncRemoveStep:)];
             remove.identifier = ident([stepPrefix stringByAppendingString:@".remove"]);
-            [moves addView:up inGravity:NSStackViewGravityLeading];
-            [moves addView:down inGravity:NSStackViewGravityLeading];
-            [moves addView:remove inGravity:NSStackViewGravityTrailing];
-            [stepBody addObject:moves];
+            [stepBody addObject:trailingButtons(@[ up, down, remove ])];
             add([self syncSubCard:[NSString stringWithFormat:@"%@.step.%zu", key, i]
                             title:[NSString stringWithFormat:@"%zu. %@", i + 1, stepTitle(st)]
                          subtitle:st.kind == "add" && !st.value.empty() ? [@"= " stringByAppendingString:ADIFString(st.value)] : nil
@@ -335,7 +332,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         }
         addStep.target = self, addStep.action = @selector(syncAddStep:);
         addStep.toolTip = T(@"Steps run in order on each QSO before it goes into the log. A kind may come more than once (several fields added, say).");
-        add(addStep);
+        add(trailingButtons(@[ addStep ]));  // a menu of the steps to add: an action, at the trailing edge
 
         // ── To: the log, a local logbook, the online logbooks ──
         add(ui::syncHeading(@"To"));
@@ -347,8 +344,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         choose.identifier = ident(@"log.choose");
         NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:self action:@selector(syncUseOpenLog:)];
         useOpen.identifier = ident(@"log.useopen");
-        NSStackView *logButtons = [NSStackView stackViewWithViews:@[ choose, useOpen ]];
-        logButtons.spacing = 8;
+        ADIFWrapRow *logButtons = trailingButtons(@[ choose, useOpen ]);
         add([self syncSubCard:[key stringByAppendingString:@".to.log"] title:T(@"Log") subtitle:logPath.length ? logPath.lastPathComponent : T(@"No log chosen yet")
                        symbol:@"doc.text" toggle:nil
                         about:T(@"The log its QSOs go into, always: it keeps the record of what was sent. A local log file it takes QSOs from can be its "
@@ -370,7 +366,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         books.target = self, books.action = @selector(syncLogbookChosen:);
         add([self syncSubCard:[key stringByAppendingString:@".to.logbook"] title:T(@"Local logbook") subtitle:bookName symbol:@"books.vertical" toggle:nil
                         about:T(@"A logbook in ADIF Lint's own database (Settings, Database) that gets each QSO too.")
-                         body:@[ field(T(@"Logbook"), books) ]]);
+                         body:@[ settingRow(T(@"Logbook"), nil, nil, @[ steady(books) ]) ]]);
         for (const std::string &acct : accounts) {
             const adif::sync::Destination *dest = nullptr;
             for (const adif::sync::Destination &d : p.destinations)
@@ -397,25 +393,23 @@ std::string idPart(NSView *v, NSUInteger n) {
             ((NSTextFieldCell *)hold.cell).sendsActionOnEndEditing = YES;
             hold.toolTip = T(@"Minutes to wait after a QSO before sending it, so that a correction made in the program reaches the log first");
             [hold.widthAnchor constraintEqualToConstant:48].active = YES;
-            NSStackView *holdRow = [NSStackView stackViewWithViews:@[ ADIFLabel(@"Wait"), hold, ADIFLabel(@"minutes after a QSO before sending it") ]];
+            // "Wait [n] minutes after a QSO before sending it": a row named Wait, the field and its sentence together as its control.
+            NSStackView *holdRow = [NSStackView stackViewWithViews:@[ hold, ADIFLabel(@"minutes after a QSO before sending it") ]];
             holdRow.spacing = 6;
             NSTextField *line = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
             line.identifier = ident([@"status." stringByAppendingString:a]);
             add([self syncSubCard:[NSString stringWithFormat:@"%@.to.%@", key, a] title:ADIFString(in ? in->name : acct)
                          subtitle:dest && dest->on ? syncTimingTitle(chosen) : T(@"Off") symbol:@"icloud.and.arrow.up" toggle:toggle
                             about:ADIFString(adif::sync::limitsFor(acct).source)
-                             body:@[ field(T(@"When"), timing), holdRow, line ]]);
+                             body:@[ settingRow(T(@"When"), nil, nil, @[ steady(timing) ]), settingRow(T(@"Wait"), nil, nil, @[ holdRow ]), line ]]);
         }
 
-        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
         NSButton *now = [NSButton buttonWithTitle:T(@"Send Now") target:self action:@selector(syncSendNow:)];
         now.identifier = ident(@"sendnow");
         now.toolTip = T(@"Send every online logbook its waiting QSOs now, whatever their timing, within each service's limits");
         NSButton *remove = [NSButton buttonWithTitle:T(@"Remove Pipeline") target:self action:@selector(syncRemove:)];
         remove.identifier = ident(@"remove");
-        [buttons addView:now inGravity:NSStackViewGravityLeading];
-        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
-        add(buttons);
+        add(trailingButtons(@[ now, remove ]));
 
         NSSwitch *toggle = [self toggleWithAction:@selector(syncToggled:)];
         toggle.identifier = ident(@"switch");
@@ -503,7 +497,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     [self fillSyncStatus];
 }
 
-- (void)syncAutoChanged:(NSButton *)sender {
+- (void)syncAutoChanged:(NSSwitch *)sender {
     settings::monitorAutoStart.set(sender.state == NSControlStateValueOn);
 }
 
