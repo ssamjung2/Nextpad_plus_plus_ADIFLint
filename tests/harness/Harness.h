@@ -359,6 +359,9 @@ NSString *integrationId(NSInteger source);
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
 /// An account's card opened, as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r);
+/// Each setting's control under `page` in Settings' row (settingRow): a 13-point medium name, a 12-point secondary note, the control
+/// trailing, popups, fields and segments 260 points, switches mini; a card's heading's controls left out. What isn't so ("" none).
+std::string settingRowsUnlike(NSView *page);
 /// A reorderable list of Settings' cards (Accounts', Spot Sources', Applications': an ADIFCardColumn) moved without a pointer, each
 /// card's title found by `titleIdent` ("account.title", "source.title"): the heading's menu at each end (Move Up, Move Down, Move to Top,
 /// Move to Bottom, each off at its end; no keys shown), VoiceOver's actions on the card only (those it can make; none on its grip or

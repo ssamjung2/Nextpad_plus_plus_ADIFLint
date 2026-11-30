@@ -22,41 +22,6 @@ static void welcomeMade() { waitUntil([] { return windowIdentified(@"settings.wi
 
 #pragma mark - Search, switches and pages
 
-// Each setting's control on a page in Settings' row (the Settings plan's section 5, settingRow): a 13-point medium name, a 12-point note
-// in the secondary colour (dimmed with its row), the control at the row's trailing edge, a popup, a field or a segmented control at 260
-// points, a switch the mini size. What isn't so, by its identifier (a closed card's rows by their fonts alone).
-static std::string rowsUnlike(NSView *page) {
-    std::string off;
-    NSMutableArray *views = [NSMutableArray array];
-    collect(page, NSControl.class, views);
-    for (NSControl *c in views) {
-        bool setting = [c isKindOfClass:NSSwitch.class] || ([c isKindOfClass:NSPopUpButton.class] && !((NSPopUpButton *)c).pullsDown) ||
-                       [c isKindOfClass:NSSegmentedControl.class] || ([c isKindOfClass:NSTextField.class] && ((NSTextField *)c).editable);
-        if (!setting || [c.superview isKindOfClass:NSTableCellView.class]) continue;
-        NSStackView *row = settingRowOf(c);
-        NSTextField *name = settingRowName(row), *note = settingRowNote(row);
-        std::string what = std::string(" ") + (c.identifier.UTF8String ?: NSStringFromClass(c.class).UTF8String);
-        if (!row) {
-            off += what + " (no row)";
-            continue;
-        }
-        NSDictionary *traits = [name.font.fontDescriptor objectForKey:NSFontTraitsAttribute];
-        bool available = [[row valueForKey:@"available"] boolValue];
-        if (!name.stringValue.length || std::fabs(name.font.pointSize - 13) > 0.1 || std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) > 0.05)
-            off += what + " (its name)";
-        if (std::fabs(note.font.pointSize - 12) > 0.1 ||
-            (!note.hidden && ![note.textColor isEqual:available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor]))
-            off += what + " (its note)";
-        NSView *held = c;  // the row's own view that holds it (a segmented control in a stack of its own: the stack)
-        while (held.superview && held.superview != row) held = held.superview;
-        bool sized = [c isKindOfClass:NSSwitch.class] ? c.controlSize == NSControlSizeMini : held != c || std::fabs(NSWidth(c.frame) - 260) < 0.5;
-        if (!sized) off += what + " (its size)";
-        if (!c.hiddenOrHasHiddenAncestor && NSWidth(row.bounds) > 0 && std::fabs(NSMaxX(held.frame) - NSWidth(row.bounds)) > 1.5)
-            off += what + " (not trailing)";
-    }
-    return off;
-}
-
 // Settings' rule for a row that can't be used now (ADIFSettingRow's setAvailable:reason:): each row of the page whose control is off is
 // dimmed, its name and its note, and its note (and its tooltip) says why; a row whose controls are on is not. The dimmed rows by their
 // controls' identifiers in `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
@@ -269,14 +234,14 @@ void search() {
               "down, AppKit's, named by its card (%s) (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database" ];  // the six
+        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
             NSView *page = madeSettingsPage(key);
             showSettingsPage(key);
             [setW.contentView layoutSubtreeIfNeeded];
-            std::string unlike = rowsUnlike(page);
+            std::string unlike = settingRowsUnlike(page);
             if (!unlike.empty()) off += std::string(" ") + key.UTF8String + ":" + unlike + ";";
         }
         showSettingsPage(shownWas);
@@ -287,7 +252,7 @@ void search() {
             NSButton *manage = (NSButton *)viewWithIdentifier(page, @"settings.mapregions.manage");
             [manage performClick:nil];
             [setW.contentView layoutSubtreeIfNeeded];
-            std::string unlike = rowsUnlike(viewWithIdentifier(page, @"settings.mapdetail.parts"));
+            std::string unlike = settingRowsUnlike(viewWithIdentifier(page, @"settings.mapdetail.parts"));
             [manage performClick:nil];
             if (!unlike.empty()) off += " data:" + unlike + ";";
             showSettingsPage(shownWas);
@@ -382,6 +347,7 @@ void search() {
             {@"database", @[ @"settings.db.backup.now", @"settings.db.backup.restore", @"settings.db.backup.show", @"settings.db.backup.check" ]},
             {@"data", @[ @"settings.outlines.location", @"settings.outlines.download" ], @"settings.outlines.manage"},
             {@"data", @[ @"settings.mapdetail.check", @"settings.mapdetail.download" ], @"settings.mapregions.manage"},
+            {@"accounts", @[ @"account.save", @"account.test", @"account.remove" ], nil, @"settings.account.qrz-xml"},
             {@"spot-sources", @[ @"settings.spots.save" ], nil, @"settings.spots.card.psk"},
             {@"spot-sources", @[ @"settings.spots.account.hrdlog" ], nil, @"settings.spots.card.hrdlog"},
         };

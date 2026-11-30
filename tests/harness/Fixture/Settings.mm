@@ -163,6 +163,45 @@ void openAccount(const SettingsRow &r) {
     if (body && body.hidden) [(NSButton *)viewWithIdentifier(r.box, @"account.disclosure") performClick:nil];
 }
 
+// Each setting's control on a page in Settings' row (the Settings plan's section 5, settingRow): a 13-point medium name, a 12-point note
+// in the secondary colour (dimmed with its row), the control at the row's trailing edge, a popup, a field or a segmented control at 260
+// points, a switch the mini size. What isn't so, by its identifier (a closed card's rows by their fonts alone). A control in a card's
+// heading isn't a row's (a switch there: "The switches that were in a card's heading").
+std::string settingRowsUnlike(NSView *page) {
+    std::string off;
+    NSMutableArray *views = [NSMutableArray array];
+    collect(page, NSControl.class, views);
+    for (NSControl *c in views) {
+        bool setting = [c isKindOfClass:NSSwitch.class] || ([c isKindOfClass:NSPopUpButton.class] && !((NSPopUpButton *)c).pullsDown) ||
+                       [c isKindOfClass:NSSegmentedControl.class] || ([c isKindOfClass:NSTextField.class] && ((NSTextField *)c).editable);
+        if (!setting || [c.superview isKindOfClass:NSTableCellView.class]) continue;
+        bool heading = false;  // a card's heading's control: the header switches check's
+        for (NSView *v = c.superview; v && !heading; v = v.superview) heading = [v isKindOfClass:NSClassFromString(@"ADIFCardLiftHeader")];
+        if (heading) continue;
+        NSStackView *row = settingRowOf(c);
+        NSTextField *name = settingRowName(row), *note = settingRowNote(row);
+        std::string what = std::string(" ") + (c.identifier.UTF8String ?: NSStringFromClass(c.class).UTF8String);
+        if (!row) {
+            off += what + " (no row)";
+            continue;
+        }
+        NSDictionary *traits = [name.font.fontDescriptor objectForKey:NSFontTraitsAttribute];
+        bool available = [[row valueForKey:@"available"] boolValue];
+        if (!name.stringValue.length || std::fabs(name.font.pointSize - 13) > 0.1 || std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) > 0.05)
+            off += what + " (its name)";
+        if (std::fabs(note.font.pointSize - 12) > 0.1 ||
+            (!note.hidden && ![note.textColor isEqual:available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor]))
+            off += what + " (its note)";
+        NSView *held = c;  // the row's own view that holds it (a segmented control in a stack of its own: the stack)
+        while (held.superview && held.superview != row) held = held.superview;
+        bool sized = [c isKindOfClass:NSSwitch.class] ? c.controlSize == NSControlSizeMini : held != c || std::fabs(NSWidth(c.frame) - 260) < 0.5;
+        if (!sized) off += what + " (its size)";
+        if (!c.hiddenOrHasHiddenAncestor && NSWidth(row.bounds) > 0 && std::fabs(NSMaxX(held.frame) - NSWidth(row.bounds)) > 1.5)
+            off += what + " (not trailing)";
+    }
+    return off;
+}
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)

@@ -234,7 +234,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _logField = [NSTextField textFieldWithString:@""];
     _logField.delegate = self;
     _logField.identifier = @"account.log";
-    _logRow = field(cardLabel(@"account.log"), _logField);
+    _logRow = settingRow(cardLabel(@"account.log"), nil, nil, @[ steady(_logField) ]);
     _logRow.identifier = @"account.logrow";
 
     NSString *userLabel = in.userLabel.empty() ? T(settingssearch::title(cardTable(), @"account", @"account.user")) : T(ADIFString(in.userLabel));
@@ -243,7 +243,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _userField.placeholderString = in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : userLabel;
     _userField.delegate = self;
     _userField.identifier = @"account.user";
-    _userRow = field(userLabel, _userField);
+    _userRow = settingRow(userLabel, nil, nil, @[ steady(_userField) ]);
     _userRow.hidden = in.credential == adif::integrations::CredentialKind::ApiKey;
     _userRow.identifier = @"account.userrow";
 
@@ -251,7 +251,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _secretField.placeholderString = secretLabel;
     _secretField.delegate = self;
     _secretField.identifier = @"account.secret";
-    _secretRow = field(secretLabel, _secretField);
+    _secretRow = settingRow(secretLabel, nil, nil, @[ steady(_secretField) ]);
 
     _failure = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
     _failure.identifier = @"account.failure";
@@ -264,21 +264,21 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _cancel = [NSButton buttonWithTitle:T(@"Back") target:self action:@selector(cancelTapped:)];
     _remove = [NSButton buttonWithTitle:cardLabel(@"account.remove") target:self action:@selector(removeTapped:)];
     _remove.identifier = @"account.remove";
-    // Save and Test Sign-In lead the card's lower edge, Remove is at its lower right; setting one up, Test Sign-In leads and
-    // Back and Add Account are at the lower right, as a sheet's buttons are.
-    NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    footer.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    footer.alignment = NSLayoutAttributeCenterY;
-    footer.spacing = 8;
-    footer.detachesHiddenViews = YES;
+    // In the list, Save, Test Sign-In and Remove at the card's trailing edge, as Settings' button rows are; setting one up in Add
+    // Account, Test Sign-In leads and Back and Add Account are at the lower right, as a sheet's buttons are.
+    NSView *footer;
     if (self.isNew) {
-        [footer addView:_test inGravity:NSStackViewGravityLeading];
-        [footer addView:_cancel inGravity:NSStackViewGravityTrailing];
-        [footer addView:_save inGravity:NSStackViewGravityTrailing];
+        NSStackView *sheetButtons = [[NSStackView alloc] initWithFrame:NSZeroRect];
+        sheetButtons.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        sheetButtons.alignment = NSLayoutAttributeCenterY;
+        sheetButtons.spacing = 8;
+        sheetButtons.detachesHiddenViews = YES;
+        [sheetButtons addView:_test inGravity:NSStackViewGravityLeading];
+        [sheetButtons addView:_cancel inGravity:NSStackViewGravityTrailing];
+        [sheetButtons addView:_save inGravity:NSStackViewGravityTrailing];
+        footer = sheetButtons;
     } else {
-        [footer addView:_save inGravity:NSStackViewGravityLeading];
-        [footer addView:_test inGravity:NSStackViewGravityLeading];
-        [footer addView:_remove inGravity:NSStackViewGravityTrailing];
+        footer = trailingButtons(@[ _save, _test, _remove ]);
     }
 
     NSString *purposeText = T(ADIFString(in.purpose));
