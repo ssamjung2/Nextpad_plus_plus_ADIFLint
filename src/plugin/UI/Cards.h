@@ -121,7 +121,6 @@ typedef NS_ENUM(NSInteger, ADIFCardDragLook) {
 // keyboard and its menu, and the card's VoiceOver actions move it, through the column the card is in (the one it was lifted
 // from, while it is lifted). A card in no column (a database's or Sync's, in a plain list) isn't moved and has no moves to
 // offer. The column's owner keeps the order (onDropped), the same for a drag and for a move without a pointer.
-@property(nonatomic, weak) NSScrollView *scrollView;           // held past its edge, a drag scrolls it (Settings': its own)
 @property(nonatomic, copy) void (^onOrderChanged)(void);       // while dragging, the cards moved
 @property(nonatomic, copy) void (^onDropped)(ADIFCard *card);  // dropped or moved: keep the order
 + (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)windowPoint;  // a stale lifted card is dropped first, in its own column

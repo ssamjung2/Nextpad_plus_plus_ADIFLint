@@ -1177,12 +1177,12 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
     [column liftCard:card at:point];
 }
 
-// The pointer moved: the picture follows it up and down, the list scrolls at its edges, and the cards make room where it
-// would drop.
+// The pointer moved: the picture follows it up and down, the list scrolls at its edges (the scroll view it is in now: Settings', or a
+// section panel's while its section is lent there), and the cards make room where it would drop.
 + (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card event:(NSEvent *)event {
     ADIFCardColumn *column = columnOf(card);
     NSPoint point = [column convertPoint:event.locationInWindow fromView:nil];
-    if ([column dragCard:card to:point event:event scrolling:column.scrollView] && column.onOrderChanged) column.onOrderChanged();
+    if ([column dragCard:card to:point event:event scrolling:column.enclosingScrollView] && column.onOrderChanged) column.onOrderChanged();
 }
 
 // Dropped: the picture settles into the gap, the card shows again, and the order is kept.

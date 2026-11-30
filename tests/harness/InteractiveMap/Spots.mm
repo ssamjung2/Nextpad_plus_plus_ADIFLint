@@ -242,6 +242,58 @@ void spots() {
             std::string said, off = cardMovesUnlike(setw, cards, @"source.title", [&] { return iniValue("spotsOrder"); }, &said);
             CHECK(off.empty(), "Spot Sources' cards moved without a pointer: %s (not:%s)", said.c_str(), off.empty() ? " none" : off.c_str());
         }
+        {  // A card dragged past the bottom of Spot Configuration (the section lent to a panel) scrolls the panel's own view, never
+           // Settings' (Settings at its longest page, Map Display, at its top); the card put back first after.
+            NSMenuItem *item = nil;
+            std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                for (NSMenuItem *mi in m.itemArray) {
+                    if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.spotsources"]) item = mi;
+                    if (mi.submenu) seek(mi.submenu);
+                }
+            };
+            seek(NSApp.mainMenu);
+            showSettingsPage(@"map-display");
+            NSClipView *settingsClip = viewWithIdentifier(setw.contentView, @"settings.page.map-display").enclosingScrollView.contentView;
+            [settingsClip scrollToPoint:NSZeroPoint];
+            NSPoint settingsWas = settingsClip.bounds.origin;
+            if (item) [item.menu performActionForItemAtIndex:[item.menu indexOfItem:item]];
+            pump(0.3);
+            NSWindow *pw = windowIdentified(@"settings.panel.spotsources");
+            NSStackView *lent = (NSStackView *)viewWithIdentifier(pw.contentView, @"settings.spots.cards");
+            NSView *first = lent.arrangedSubviews.firstObject, *title = viewWithIdentifier(first, @"source.title");
+            NSClipView *panelClip = lent.enclosingScrollView.contentView;
+            [pw setContentSize:NSMakeSize(340, 300)];
+            [pw.contentView layoutSubtreeIfNeeded];
+            [panelClip scrollToPoint:NSZeroPoint];
+            NSPoint panelWas = panelClip.bounds.origin;
+            auto mouse = [&](NSEventType type, NSPoint p) {
+                return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                      windowNumber:pw.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+            };
+            NSRect t = [title convertRect:title.bounds toView:nil];
+            NSPoint p = NSMakePoint(NSMidX(t), NSMidY(t));
+            [pw sendEvent:mouse(NSEventTypeLeftMouseDown, p)];
+            for (int i = 0; i < 40; ++i) {  // down past the panel's bottom edge, and held there
+                p.y = MAX(p.y - 30, -20.0);
+                [pw sendEvent:mouse(NSEventTypeLeftMouseDragged, p)];
+                pump(0.02);
+            }
+            [pw sendEvent:mouse(NSEventTypeLeftMouseUp, p)];
+            pump(0.4);
+            bool panelScrolled = panelClip.bounds.origin.y != panelWas.y, settingsStill = NSEqualPoints(settingsClip.bounds.origin, settingsWas);
+            NSMutableArray *heads = [NSMutableArray array];
+            collect(first, NSClassFromString(@"ADIFCardLiftHeader"), heads);
+            NSMenu *moves = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+            if ([moves indexOfItemWithTitle:@"Move to Top"] >= 0 && [moves itemAtIndex:[moves indexOfItemWithTitle:@"Move to Top"]].enabled)
+                [moves performActionForItemAtIndex:[moves indexOfItemWithTitle:@"Move to Top"]];
+            bool back = lent.arrangedSubviews.firstObject == first;
+            [pw performClose:nil];
+            pump(0.3);
+            showSettingsPage(@"spot-sources");
+            CHECK(pw && panelScrolled && settingsStill && back,
+                  "A card dragged past Spot Configuration's bottom edge scrolls its own panel (%d), not Settings (%d); put back first (%d)",
+                  panelScrolled, settingsStill, back);
+        }
         [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.c2.remove") performClick:nil];
         pump(0.3);
         CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c2") &&

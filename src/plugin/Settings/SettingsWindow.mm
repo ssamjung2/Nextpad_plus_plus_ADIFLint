@@ -408,10 +408,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     for (NSUInteger i = 0; i < index; ++i) at += _pages[_categoryKeys[i]] != nil;
     [_pagesStack insertArrangedSubview:view atIndex:at];
     [view.widthAnchor constraintEqualToAnchor:_pagesStack.widthAnchor].active = YES;
-    // A card dragged in Accounts, Spot Sources or Applications and held past the edge scrolls the pages (from a section panel too).
-    if ([key isEqualToString:@"accounts"]) self.accounts.accountList.scrollView = _settingsScroll;
-    if ([key isEqualToString:@"spot-sources"]) self.spotSources.spotsCards.scrollView = _settingsScroll;
-    if ([key isEqualToString:@"applications"]) self.applications.appsCards.scrollView = _settingsScroll;
     [self.accounts beginPass];
     if (page == self.spotSources) [self.spotSources fillSpots];
     if (page == self.accounts) {
