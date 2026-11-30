@@ -23,7 +23,8 @@ static void welcomeMade() { waitUntil([] { return windowIdentified(@"settings.wi
 #pragma mark - Search, switches and pages
 
 // Settings' rule for a row that can't be used now (ADIFSettingRow's setAvailable:reason:): each row of the page whose control is off is
-// dimmed, its name and its note, and its note (and its tooltip) says why; a row whose controls are on is not. The dimmed rows by their
+// dimmed, its name and its note, and says why in its note, or once under its group when every row of the group is dimmed for the same
+// reason, its tooltip saying it too; a row whose controls are on is not. The dimmed rows by their
 // controls' identifiers in `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
 static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
     std::string off;
@@ -49,7 +50,14 @@ static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
         *dimmed += what;
         if (![name.textColor isEqual:NSColor.disabledControlTextColor] || ![note.textColor isEqual:NSColor.disabledControlTextColor])
             off += what + " (its name or note bright)";
-        if (!why.length || note.hidden || ![note.stringValue isEqualToString:why] || ![row.toolTip isEqualToString:why]) off += what + " (no reason shown)";
+        // Its reason in its note, or once under its group (every row of the group dimmed for it), its own note then; its tooltip too.
+        bool byGroup = [[row valueForKey:@"reasonSaidByGroup"] boolValue];
+        NSTextField *groupNote = nil;
+        for (NSView *v = row.superview; v && !groupNote; v = v.superview)
+            if ([v isKindOfClass:NSClassFromString(@"ADIFSettingsGroup")]) groupNote = [v valueForKey:@"reasonNote"];
+        bool said = byGroup ? !groupNote.hidden && [groupNote.stringValue isEqualToString:why] && ![note.stringValue isEqualToString:why]
+                            : !note.hidden && [note.stringValue isEqualToString:why];
+        if (!why.length || !said || ![row.toolTip isEqualToString:why]) off += what + " (no reason shown)";
     }
     if (NSView *labels = viewWithIdentifier(page, @"settings.mapdisplay.spots.note")) {
         bool all = true;
@@ -246,8 +254,42 @@ void search() {
     {  // Settings' rule for a row that can't be used now: Map Display's (the Map not opened yet in the run, its spots and its lines off), each
        // dimmed row's name and note dimmed and the note saying why, the rest not; "Labels show" dimmed with its five switches.
         std::string dimmed, off = dimmedUnlike(madeSettingsPage(@"map-display"), &dimmed);
-        CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed and its note saying why: map-display:%s (not:%s)",
-              dimmed.c_str(), off.empty() ? " none" : off.c_str());
+        CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed, saying why in its note or once under its "
+              "group, its tooltip too: map-display:%s (not:%s)", dimmed.c_str(), off.empty() ? " none" : off.c_str());
+    }
+    {  // A group whose rows are all dimmed for one reason (Map Display's Spots, the Map's spots off) says it once, under the group, each
+       // row's tooltip carrying it and its note not repeating it; any other group says nothing there (each dimmed row says its own).
+        std::string once, off;
+        for (NSString *category in categories) {
+            NSMutableArray *groups = [NSMutableArray array];
+            collect(madeSettingsPage(category), NSClassFromString(@"ADIFSettingsGroup"), groups);
+            for (NSView *g in groups) {
+                NSMutableArray *rows = [NSMutableArray array];
+                collect(g, NSClassFromString(@"ADIFSettingRow"), rows);
+                NSString *shared = nil;
+                bool all = rows.count >= 2;
+                for (NSView *r in rows) {
+                    NSString *why = [r valueForKey:@"reason"];
+                    if ([[r valueForKey:@"available"] boolValue] || !why.length || (shared && ![shared isEqualToString:why])) {
+                        all = false;
+                        break;
+                    }
+                    shared = why;
+                }
+                NSTextField *line = [g valueForKey:@"reasonNote"];
+                std::string what = std::string(" ") + category.UTF8String + " " + ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
+                if (all) {
+                    bool ok = !line.hidden && [line.stringValue isEqualToString:shared];
+                    for (NSStackView *r in rows) ok &= [r.toolTip isEqualToString:shared] && ![settingRowNote(r).stringValue isEqualToString:shared];
+                    once += what + " '" + shared.UTF8String + "' (" + std::to_string(rows.count) + " rows)";
+                    if (!ok) off += what;
+                } else if (!line.hidden) {
+                    off += what + " (says a reason)";
+                }
+            }
+        }
+        CHECK(off.empty() && !once.empty(), "A group whose rows are all dimmed for one reason says it once, under the group, each row's tooltip "
+              "carrying it:%s (not:%s)", once.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Search finds each switch of the six pages and Reference Data by its row's name, which is also its name for VoiceOver (its entry
        // names it: the switches that were in a card's heading too), the result the switch; and "Map" still finds Map detail first.
@@ -1868,9 +1910,9 @@ void lazy() {
         {@"settings:-1", "station", "NSTextField settings.station.call"},
         {@"welcome", "station", "NSTextField settings.station.call"},
         {@"settings:-3", "data", "NSButton settings.country.update"},
-        {@"settings:-4", "spot-sources", "NSStackView settings.spots"},
-        {@"settings:-5", "applications", "NSStackView settings.applications"},
-        {@"settings:-6", "sync", "NSStackView settings.sync"},
+        {@"settings:-4", "spot-sources", "ADIFSettingsGroup settings.spots"},  // its group (an NSStackView, sectionGroup's)
+        {@"settings:-5", "applications", "ADIFSettingsGroup settings.applications"},
+        {@"settings:-6", "sync", "ADIFSettingsGroup settings.sync"},
         {@"settings:-7", "map-display", "NSPopUpButton settings.mapdisplay.palette"},
         {@"settings:3", "accounts", "NSSecureTextField account.secret"},
         {@"account:qrz-xml", "accounts", "NSTextField account.user"},

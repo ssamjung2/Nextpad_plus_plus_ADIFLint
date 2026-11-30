@@ -21,7 +21,7 @@ using namespace settingsinternal;
 namespace settingsinternal {
 
 // A settings group has a persistent heading and a flat body; a push button goes in a row of its own, at the trailing edge.
-NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
+ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
     for (NSView *v in views) {
         // A push button sits in a row of its own size at the trailing edge (Settings' button rows trail), not stretched across the
@@ -81,10 +81,16 @@ NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *
         ]];
         content = box;
     }
-    NSStackView *group = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    ADIFSettingsGroup *group = [[ADIFSettingsGroup alloc] initWithFrame:NSZeroRect];
     group.translatesAutoresizingMaskIntoConstraints = NO;
     [group addArrangedSubview:header];
     [group addArrangedSubview:content];
+    // Why its rows are dimmed, said once under them when every one is for the same reason (sayReasons), set in as a card's text is.
+    NSStackView *under = [NSStackView stackViewWithViews:@[ group.reasonNote ]];
+    under.edgeInsets = NSEdgeInsetsMake(0, card ? 14 : 0, 0, card ? 14 : 0);
+    under.detachesHiddenViews = YES;
+    group.reasonNote.identifier = [identifier stringByAppendingString:@".reason"];
+    [group addArrangedSubview:under];
     group.detachesHiddenViews = YES;
     group.orientation = NSUserInterfaceLayoutOrientationVertical;
     group.alignment = NSLayoutAttributeLeading;
@@ -92,6 +98,8 @@ NSStackView *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *
     group.identifier = identifier;
     [header.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
     [content.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
+    [under.widthAnchor constraintEqualToAnchor:group.widthAnchor].active = YES;
+    [group sayReasons];
     return group;
 }
 
@@ -273,6 +281,46 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 @implementation ADIFAreaButton
 @end
 
+@implementation ADIFSettingsGroup
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _reasonNote = ADIFWrappingLabel();
+    _reasonNote.font = [NSFont systemFontOfSize:12];
+    _reasonNote.textColor = NSColor.secondaryLabelColor;
+    _reasonNote.hidden = YES;
+    return self;
+}
+
+// Every row in it (its card's, and those of the cards in it), in order.
+static void collectRows(NSView *v, NSMutableArray<ADIFSettingRow *> *rows) {
+    for (NSView *sub in v.subviews) {
+        if ([sub isKindOfClass:ADIFSettingRow.class]) [rows addObject:(ADIFSettingRow *)sub];
+        collectRows(sub, rows);
+    }
+}
+
+- (void)sayReasons {
+    NSMutableArray<ADIFSettingRow *> *rows = [NSMutableArray array];
+    collectRows(self, rows);
+    NSString *shared = nil;
+    BOOL once = rows.count >= 2;
+    for (ADIFSettingRow *row in rows) {
+        if (row.available || !row.reason.length || (shared && ![shared isEqualToString:row.reason])) {
+            once = NO;
+            break;
+        }
+        shared = row.reason;
+    }
+    for (ADIFSettingRow *row in rows)
+        if (row.reasonSaidByGroup != once) row.reasonSaidByGroup = once;
+    _reasonNote.stringValue = once ? shared : @"";
+    _reasonNote.hidden = !once;
+    _reasonNote.superview.hidden = !once;  // the line's place too: no gap under a group that says nothing
+}
+
+@end
+
 @implementation ADIFSettingRow {
     NSString *_ownNote;  // what the note says while the row is available
 }
@@ -331,10 +379,19 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 
 - (void)setNoteText:(NSString *)text {
     _ownNote = [text copy] ?: @"";
-    if (_available) {
-        _note.stringValue = _ownNote;
-        _note.hidden = _ownNote.length == 0;
-    }
+    [self showNote];
+}
+
+// Its note: why it can't be used now, unless its group says that once; else what it says otherwise.
+- (void)showNote {
+    BOOL why = !_available && _reason.length && !_reasonSaidByGroup;
+    _note.stringValue = why ? _reason : _ownNote;
+    _note.hidden = _note.stringValue.length == 0;
+}
+
+- (void)setReasonSaidByGroup:(BOOL)said {
+    _reasonSaidByGroup = said;
+    [self showNote];
 }
 
 // Every control of the row, those inside a control's own stack too (a folder's path and its Choose...).
@@ -351,9 +408,13 @@ static void enable(NSView *v, BOOL on) {
     for (NSView *control in _controls) enable(control, available);
     _name.textColor = available ? NSColor.labelColor : NSColor.disabledControlTextColor;
     _note.textColor = available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor;
-    _note.stringValue = available || !reason.length ? _ownNote : reason;
-    _note.hidden = _note.stringValue.length == 0;
     self.toolTip = available ? nil : reason;
+    [self showNote];
+    for (NSView *v = self.superview; v; v = v.superview)
+        if ([v isKindOfClass:ADIFSettingsGroup.class]) {
+            [(ADIFSettingsGroup *)v sayReasons];
+            break;
+        }
 }
 
 @end
