@@ -315,31 +315,6 @@ static long long dbBookOf(NSView *v) {
                                                                               @"log" : ADIFString(source), @"again" : @(added.duplicates)});
 }
 
-// Asks before what can't be taken back, as a sheet on the Settings window: only Settings waits for the answer, and the question stays
-// with the page it is about (HIG, Sheets: "A sheet helps people perform a scoped task that's closely related to their current
-// context"). `action` is the button that does it, marked
-// destructive (HIG, Alerts: "Use the destructive style to identify a button that performs a destructive action"; NSButton's
-// hasDestructiveAction, macOS 11, which also keeps it from being pressed by accident: on this Mac it takes Return away from it); Cancel
-// answers Escape and is never the default (HIG, Alerts: "you don't want to make a Cancel button the default button"). `go` runs on the
-// first. With no window (never in Settings), app-modal as before.
-- (void)ask:(NSString *)message details:(NSString *)details action:(NSString *)action then:(void (^)(void))go {
-    NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = message;
-    alert.informativeText = details;
-    [alert addButtonWithTitle:action];
-    [alert addButtonWithTitle:T(@"Cancel")];
-    alert.buttons[0].hasDestructiveAction = YES;
-    NSWindow *window = self.settings.view.window;
-    if (!window) {
-        if ([alert runModal] == NSAlertFirstButtonReturn) go();
-        return;
-    }
-    [alert beginSheetModalForWindow:window
-                  completionHandler:^(NSModalResponse r) {
-                      if (r == NSAlertFirstButtonReturn) go();
-                  }];
-}
-
 - (void)dbDelete:(NSButton *)sender {
     long long id_ = dbBookOf(sender);
     NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"";

@@ -60,40 +60,6 @@ static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
     return off;
 }
 
-// One of Database's questions (Delete, Restore), asked by its button and answered by `answer`'s (its action's title, or Cancel): whether
-// it came as a sheet on Settings' window, its action marked destructive and Cancel not the default (HIG, Alerts), and what it showed.
-// Were it app-modal, it is closed unanswered (nothing done) and said so, rather than holding the run.
-struct Asked {
-    bool ok = false;
-    std::string said;
-};
-static Asked askDatabase(NSWindow *w, NSView *page, NSString *button, NSString *answer) {
-    Asked a;
-    __block bool modal = false;
-    NSTimer *t = [NSTimer timerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *) {
-        if (NSApp.modalWindow) modal = true, [NSApp abortModal];
-    }];
-    [[NSRunLoop currentRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
-    [(NSButton *)viewWithIdentifier(page, button) performClick:nil];
-    waitUntil([&] { return w.attachedSheet != nil || NSApp.modalWindow != nil; }, 5);
-    NSWindow *sheet = w.attachedSheet;
-    NSButton *action = nil, *cancel = nil;
-    NSMutableArray *buttons = [NSMutableArray array];
-    collect(sheet.contentView, NSButton.class, buttons);
-    for (NSButton *b in buttons) {
-        if ([b.title isEqualToString:@"Cancel"]) cancel = b;
-        else if (b.title.length && !action) action = b;
-    }
-    bool cancelDefault = [cancel.keyEquivalent isEqualToString:@"\r"] || (cancel && sheet.defaultButtonCell == cancel.cell);
-    a.ok = sheet && !modal && action.hasDestructiveAction && cancel && !cancelDefault;
-    a.said = std::string(sheet ? "a sheet" : modal ? "app-modal" : "nothing asked") + ", " + (action.title.UTF8String ?: "?") +
-             (action.hasDestructiveAction ? " destructive" : " not destructive") + ", Cancel " + (cancelDefault ? "the default" : "not the default");
-    [([answer isEqualToString:@"Cancel"] ? cancel : action) performClick:nil];
-    waitUntil([&] { return !w.attachedSheet; }, 5);
-    [t invalidate];
-    return a;
-}
-
 void search() {
     welcomeMade();
     NSWindow *setW = windowIdentified(@"settings.window");
@@ -823,15 +789,15 @@ void search() {
             if ([f hasSuffix:@".sqlite"]) backupFile = [dbOut stringByAppendingPathComponent:f];
         unsetenv("ADIFLINT_TEST_SAVE_DIR");
         // Delete and Restore ask first, each as a sheet on the Settings window, answered there: Cancel leaves things as they were.
-        Asked stays = askDatabase(setW, dbPage, @"settings.db.book.1.delete", @"Cancel");
+        SheetAsked stays = askInSheet(setW, dbPage, @"settings.db.book.1.delete", @"Cancel");
         bool kept = viewWithIdentifier(dbPage, @"settings.db.card.db.book.1") != nil;
-        Asked gone = askDatabase(setW, dbPage, @"settings.db.book.1.delete", @"Delete");
+        SheetAsked gone = askInSheet(setW, dbPage, @"settings.db.book.1.delete", @"Delete");
         pump(0.1);
         bool deleted = viewWithIdentifier(dbPage, @"settings.db.card.db.book.1") == nil;
         if (backupFile) setenv("ADIFLINT_TEST_OPEN_FILE", backupFile.UTF8String, 1);
-        Asked notYet = askDatabase(setW, dbPage, @"settings.db.backup.restore", @"Cancel");
+        SheetAsked notYet = askInSheet(setW, dbPage, @"settings.db.backup.restore", @"Cancel");
         bool unrestored = viewWithIdentifier(dbPage, @"settings.db.card.db.book.1") == nil;
-        Asked back = askDatabase(setW, dbPage, @"settings.db.backup.restore", @"Restore");
+        SheetAsked back = askInSheet(setW, dbPage, @"settings.db.backup.restore", @"Restore");
         unsetenv("ADIFLINT_TEST_OPEN_FILE");
         pump(0.1);
         CHECK(stays.ok && gone.ok && notYet.ok && back.ok && kept && unrestored,

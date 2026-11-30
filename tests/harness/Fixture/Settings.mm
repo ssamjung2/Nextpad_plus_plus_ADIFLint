@@ -272,6 +272,37 @@ std::string buttonRowsUnlike(NSWindow *w, const std::vector<SettingsButtonRow> &
     return off;
 }
 
+// One of Settings' questions (Database's Delete and Restore, Sync's Remove Pipeline), asked by its button and answered by `answer`'s (its
+// action's title, or Cancel): whether
+// it came as a sheet on Settings' window, its action marked destructive and Cancel not the default (HIG, Alerts), and what it showed.
+// Were it app-modal, it is closed unanswered (nothing done) and said so, rather than holding the run.
+SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *answer) {
+    SheetAsked a;
+    __block bool modal = false;
+    NSTimer *t = [NSTimer timerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *) {
+        if (NSApp.modalWindow) modal = true, [NSApp abortModal];
+    }];
+    [[NSRunLoop currentRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
+    [(NSButton *)viewWithIdentifier(page, button) performClick:nil];
+    waitUntil([&] { return w.attachedSheet != nil || NSApp.modalWindow != nil; }, 5);
+    NSWindow *sheet = w.attachedSheet;
+    NSButton *action = nil, *cancel = nil;
+    NSMutableArray *buttons = [NSMutableArray array];
+    collect(sheet.contentView, NSButton.class, buttons);
+    for (NSButton *b in buttons) {
+        if ([b.title isEqualToString:@"Cancel"]) cancel = b;
+        else if (b.title.length && !action) action = b;
+    }
+    bool cancelDefault = [cancel.keyEquivalent isEqualToString:@"\r"] || (cancel && sheet.defaultButtonCell == cancel.cell);
+    a.ok = sheet && !modal && action.hasDestructiveAction && cancel && !cancelDefault;
+    a.said = std::string(sheet ? "a sheet" : modal ? "app-modal" : "nothing asked") + ", " + (action.title.UTF8String ?: "?") +
+             (action.hasDestructiveAction ? " destructive" : " not destructive") + ", Cancel " + (cancelDefault ? "the default" : "not the default");
+    [([answer isEqualToString:@"Cancel"] ? cancel : action) performClick:nil];
+    waitUntil([&] { return !w.attachedSheet; }, 5);
+    [t invalidate];
+    return a;
+}
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)

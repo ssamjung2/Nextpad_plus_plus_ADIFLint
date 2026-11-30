@@ -414,11 +414,14 @@ void capture() {
         [aset.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(aset.contentView) == 0, "Sync does not overlap");
         snapshot(aset, "settings-sync");
-        // Removed: WSJT-X's QSOs go into Sync Activity's log again.
-        setenv("ADIFLINT_TEST_CONFIRM", "1", 1);
-        act(syncControl(@"remove"));
-        unsetenv("ADIFLINT_TEST_CONFIRM");
+        // Removed: Remove Pipeline asks first, a sheet on the Settings window (Cancel keeps it); then WSJT-X's QSOs go into Sync
+        // Activity's log again.
+        NSView *syncPageNow = viewWithIdentifier(aset.contentView, @"settings.page.sync");
+        SheetAsked kept = askInSheet(aset, syncPageNow, @"settings.sync.p1.remove", @"Cancel");
+        bool stays = viewWithIdentifier(aset.contentView, @"settings.sync.card.sync.p1") != nil;
+        SheetAsked gone = askInSheet(aset, syncPageNow, @"settings.sync.p1.remove", @"Remove");
         pump(0.1);
+        CHECK(kept.ok && gone.ok && stays, "Sync's Remove Pipeline asks first: %s; its Cancel keeps the pipeline (%d)", gone.said.c_str(), stays);
         CHECK(viewWithIdentifier(aset.contentView, @"settings.sync.none") != nil, "the pipeline removed");
     }
 

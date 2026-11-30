@@ -359,6 +359,14 @@ NSString *integrationId(NSInteger source);
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
 /// An account's card opened, as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r);
+/// A question Settings asks before what can't be taken back (Database's Delete and Restore, Sync's Remove Pipeline), asked by its button
+/// on `page` and answered by `answer`'s (the action's title, or Cancel): `ok` when it came as a sheet on `w`, its action marked
+/// destructive and Cancel not the default (HIG, Alerts); what it was, in `said`. App-modal, it is closed unanswered and said so.
+struct SheetAsked {
+    bool ok = false;
+    std::string said;
+};
+SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *answer);
 /// A row of buttons in Settings (its page, its buttons in order; the Manage... that shows them, or the card they are in, opened first).
 struct SettingsButtonRow {
     NSString *page;

@@ -738,6 +738,8 @@ std::string idPart(NSView *v, NSUInteger n) {
     [self fillSyncStatus];
 }
 
+// Remove Pipeline asks first, as Database's Delete does: a sheet on the Settings window, Remove marked destructive, Cancel not the default
+// (the base page's ask:). Removed by its id when the answer comes, from the pipelines as they are then.
 - (void)syncRemove:(NSButton *)sender {
     std::string pid = syncIdOf(sender);
     std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
@@ -746,21 +748,19 @@ std::string idPart(NSView *v, NSUInteger n) {
     long long waiting = 0;
     for (const syncengine::Status &st : syncengine::status())
         if (st.pipeline == pid) waiting += st.waiting;
-    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = TF(@"Remove the pipeline {name}?", @{@"name" : ADIFString(syncengine::pipelineName(*it))});
-        alert.informativeText = waiting ? TP(@"{n} QSO waits to be sent: it won't be. The QSOs stay in the log.",
-                                             @"{n} QSOs wait to be sent: they won't be. The QSOs stay in the log.", waiting)
-                                        : T(@"The QSOs it took in stay in the log.");
-        [alert addButtonWithTitle:T(@"Remove")];
-        [alert addButtonWithTitle:T(@"Cancel")];
-        alert.buttons[0].hasDestructiveAction = YES;
-        if ([alert runModal] != NSAlertFirstButtonReturn) return;
-    }
-    list.erase(it);
-    syncengine::setPipelines(list);
-    [self rebuildSyncCards];
-    [self fillSyncStatus];
+    __weak ADIFSyncPage *weakSelf = self;
+    [self ask:TF(@"Remove the pipeline {name}?", @{@"name" : ADIFString(syncengine::pipelineName(*it))})
+        details:waiting ? TP(@"{n} QSO waits to be sent: it won't be. The QSOs stay in the log.",
+                             @"{n} QSOs wait to be sent: they won't be. The QSOs stay in the log.", waiting)
+                        : T(@"The QSOs it took in stay in the log.")
+         action:T(@"Remove")
+           then:^{
+               std::vector<adif::sync::Pipeline> now = syncengine::pipelines();
+               now.erase(std::remove_if(now.begin(), now.end(), [&](const adif::sync::Pipeline &p) { return p.id == pid; }), now.end());
+               syncengine::setPipelines(now);
+               [weakSelf rebuildSyncCards];
+               [weakSelf fillSyncStatus];
+           }];
 }
 
 // What its group's heading says (Settings' summarize).

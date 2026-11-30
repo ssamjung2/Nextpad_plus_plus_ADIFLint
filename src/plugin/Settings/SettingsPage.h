@@ -36,6 +36,11 @@
 /// names of the items it shows from data. None by default.
 + (settingssearch::Entries)searchEntries;
 - (NSSwitch *)toggleWithAction:(SEL)action;
+/// A question before what can't be taken back (Database's Delete and Restore, Sync's Remove Pipeline): an NSAlert as a sheet on the
+/// Settings window, `message` and `details` its text, `action` the button that does it (first, marked destructive: no Return key), and
+/// Cancel (Escape, never the default). `go` runs on the main thread when the action is chosen, nothing on Cancel. App-modal only with no
+/// window (never in Settings).
+- (void)ask:(NSString *)message details:(NSString *)details action:(NSString *)action then:(void (^)(void))go;
 // A section in a panel of its own (Spot Sources, Your Station: SectionPanels.mm): its controls move
 // out, in a view of their own (nil: no such section), and its place here says where they are,
 // with a button (showSectionPanel:) to show them; back here when the panel closes. `offerPanel`
