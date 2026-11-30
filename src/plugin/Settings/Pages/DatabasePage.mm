@@ -315,21 +315,43 @@ static long long dbBookOf(NSView *v) {
                                                                               @"log" : ADIFString(source), @"again" : @(added.duplicates)});
 }
 
+// Asks before what can't be taken back, as a sheet on the Settings window: only Settings waits for the answer, and the question stays
+// with the page it is about (HIG, Sheets: "A sheet helps people perform a scoped task that's closely related to their current
+// context"). `action` is the button that does it, marked
+// destructive (HIG, Alerts: "Use the destructive style to identify a button that performs a destructive action"; NSButton's
+// hasDestructiveAction, macOS 11, which also keeps it from being pressed by accident: on this Mac it takes Return away from it); Cancel
+// answers Escape and is never the default (HIG, Alerts: "you don't want to make a Cancel button the default button"). `go` runs on the
+// first. With no window (never in Settings), app-modal as before.
+- (void)ask:(NSString *)message details:(NSString *)details action:(NSString *)action then:(void (^)(void))go {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = message;
+    alert.informativeText = details;
+    [alert addButtonWithTitle:action];
+    [alert addButtonWithTitle:T(@"Cancel")];
+    alert.buttons[0].hasDestructiveAction = YES;
+    NSWindow *window = self.settings.view.window;
+    if (!window) {
+        if ([alert runModal] == NSAlertFirstButtonReturn) go();
+        return;
+    }
+    [alert beginSheetModalForWindow:window
+                  completionHandler:^(NSModalResponse r) {
+                      if (r == NSAlertFirstButtonReturn) go();
+                  }];
+}
+
 - (void)dbDelete:(NSButton *)sender {
     long long id_ = dbBookOf(sender);
     NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"";
-    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = TF(@"Delete the logbook {name}?", @{@"name" : name});
-        alert.informativeText = T(@"Its QSOs go with it. Export it as ADIF first if you want to keep them; a backup also has it.");
-        [alert addButtonWithTitle:T(@"Delete")];
-        [alert addButtonWithTitle:T(@"Cancel")];
-        alert.buttons[0].hasDestructiveAction = YES;
-        if ([alert runModal] != NSAlertFirstButtonReturn) return;
-    }
-    std::string error;
-    localdb::with([&](adif::db::Database &d) { d.deleteLogbook(id_, &error); });
-    [self fillDatabase];
+    __weak ADIFDatabasePage *weakSelf = self;
+    [self ask:TF(@"Delete the logbook {name}?", @{@"name" : name})
+        details:T(@"Its QSOs go with it. Export it as ADIF first if you want to keep them; a backup also has it.")
+         action:T(@"Delete")
+           then:^{
+               std::string error;
+               localdb::with([&](adif::db::Database &d) { d.deleteLogbook(id_, &error); });
+               [weakSelf fillDatabase];
+           }];
 }
 
 - (void)dbSpotsToggled:(NSSwitch *)sender {
@@ -383,23 +405,25 @@ static long long dbBookOf(NSView *v) {
         _dbBackupStatus.stringValue = TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
         return;
     }
-    if (!getenv("ADIFLINT_TEST_CONFIRM")) {
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = T(@"Restore this backup?");
-        alert.informativeText = TF(@"It has {books}, {qsos} and {spots}{when}. Everything in the database now is replaced; it is saved among the "
-                                   @"backups first.",
-                                   @{@"books" : ADIFString(adifhost::plural((size_t)info.logbooks, "logbook")),
-                                     @"qsos" : ADIFString(adifhost::plural((size_t)info.qsos, "QSO")),
-                                     @"spots" : ADIFString(adifhost::plural((size_t)info.spots, "spot")),
-                                     @"when" : info.created.empty() ? @"" : TF(@", from {when}", @{@"when" : ADIFString(info.created)})});
-        [alert addButtonWithTitle:T(@"Restore")];
-        [alert addButtonWithTitle:T(@"Cancel")];
-        if ([alert runModal] != NSAlertFirstButtonReturn) return;
-    }
-    bool ok = localdb::restoreFrom(path, &error);
-    [self fillDatabase];
-    _dbBackupStatus.stringValue = ok ? TF(@"Restored from {file}.", @{@"file" : ADIFString(path).lastPathComponent})
-                                              : TF(@"Not restored: {why}", @{@"why" : ADIFString(error)});
+    // Everything in the database replaced (saved among the backups first): asked, as Delete is.
+    __weak ADIFDatabasePage *weakSelf = self;
+    [self ask:T(@"Restore this backup?")
+        details:TF(@"It has {books}, {qsos} and {spots}{when}. Everything in the database now is replaced; it is saved among the "
+                   @"backups first.",
+                   @{@"books" : ADIFString(adifhost::plural((size_t)info.logbooks, "logbook")),
+                     @"qsos" : ADIFString(adifhost::plural((size_t)info.qsos, "QSO")),
+                     @"spots" : ADIFString(adifhost::plural((size_t)info.spots, "spot")),
+                     @"when" : info.created.empty() ? @"" : TF(@", from {when}", @{@"when" : ADIFString(info.created)})})
+         action:T(@"Restore")
+           then:^{
+               ADIFDatabasePage *me = weakSelf;
+               if (!me) return;
+               std::string why;
+               bool ok = localdb::restoreFrom(path, &why);
+               [me fillDatabase];
+               me->_dbBackupStatus.stringValue = ok ? TF(@"Restored from {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                                    : TF(@"Not restored: {why}", @{@"why" : ADIFString(why)});
+           }];
 }
 
 - (void)dbShowInFinder:(id)sender {
