@@ -133,8 +133,10 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [_commands setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *commandsRow = [NSStackView stackViewWithViews:@[ _commands, _insert ]];
     commandsRow.spacing = 6;
-    _view = [NSStackView stackViewWithViews:@[ field(T(@"Name"), _name), field(T(@"Node"), _nodeBox), field(T(@"Login"), _login),
-                                               field(T(@"Then send"), commandsRow), _noSkimmer ]];
+    // Settings' rows (no notes: each field's placeholder and tooltip say the rest), the skimmer box under them (it belongs to the node).
+    _view = [NSStackView stackViewWithViews:@[ settingRow(T(@"Name"), nil, nil, @[ steady(_name) ]), settingRow(T(@"Node"), nil, nil, @[ steady(_nodeBox) ]),
+                                               settingRow(T(@"Login"), nil, nil, @[ steady(_login) ]),
+                                               settingRow(T(@"Then send"), nil, nil, @[ steady(commandsRow) ]), _noSkimmer ]];
     _view.orientation = NSUserInterfaceLayoutOrientationVertical;
     _view.alignment = NSLayoutAttributeLeading;
     _view.spacing = 8;
@@ -382,8 +384,11 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                 @"Enable PSK Reporter Spotting). They show who hears whom, your own signal included, and how well. ADIF Lint asks at most "
                 @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
         details:nil
-        body:@[ field(label(@"settings.spots", @"settings.spots.pskquery"), _spotsPskQuery), field(label(@"settings.spots", @"settings.spots.pskcall"), _spotsPskCall),
-                field(label(@"settings.spots", @"settings.spots.pskarea"), _spotsPskArea), field(label(@"settings.spots", @"settings.spots.email"), _spotsEmail),
+        body:@[ settingRow(label(@"settings.spots", @"settings.spots.pskquery"), nil, nil, @[ steady(_spotsPskQuery) ]),
+                settingRow(label(@"settings.spots", @"settings.spots.pskcall"), nil, nil, @[ steady(_spotsPskCall) ]),
+                settingRow(label(@"settings.spots", @"settings.spots.pskarea"), nil, nil, @[ steady(_spotsPskArea) ]),
+                // Why an email address: the label alone doesn't say (D5), its tooltip's words under it.
+                withNoteBelow(settingRow(label(@"settings.spots", @"settings.spots.email"), _spotsEmail.toolTip, nil, @[ steady(_spotsEmail) ])),
                 _spotsPskSave ]];
 
     for (const spotfeeds::ClusterNode &n : c.clusters) {
@@ -409,9 +414,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         save.identifier = [NSString stringWithFormat:@"settings.spots.%@.save", idStr];
         NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(spotsNodeRemove:)];
         remove.identifier = [NSString stringWithFormat:@"settings.spots.%@.remove", idStr];
-        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
-        [buttons addView:save inGravity:NSStackViewGravityLeading];
-        [buttons addView:remove inGravity:NSStackViewGravityTrailing];
+        ADIFWrapRow *buttons = trailingButtons(@[ save, remove ]);
         std::string where = n.host + ":" + std::to_string(n.port);
         std::string software;
         for (size_t i = 0; i < spotfeeds::kNodeCount; ++i)
@@ -434,19 +437,21 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         NSMutableArray *pills = [NSMutableArray arrayWithObject:sourcePill(spots, spotsSymbol, @"settings.spots.capability.clubsota.spots")];
         if (account) [pills addObject:sourcePill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting")];
         _spotsPills[@"clubsota"] = pills;
-        NSMutableArray<NSView *> *body = [NSMutableArray arrayWithObject:field(label(@"settings.spots", @"settings.spots.clubsotawhich"), _spotsClubsotaWhich)];
-        NSStackView *buttons = [NSStackView stackViewWithViews:@[]];
+        // Which spots: the choice says what each brings, its note why the whole board brings POTA's twice (its tooltip's words, D5).
+        NSMutableArray<NSView *> *body = [NSMutableArray arrayWithObject:withNoteBelow(settingRow(
+            label(@"settings.spots", @"settings.spots.clubsotawhich"), _spotsClubsotaWhich.toolTip, nil, @[ steady(_spotsClubsotaWhich) ]))];
+        NSMutableArray<NSView *> *buttons = [NSMutableArray array];
         if (account) {
             NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.account.clubsota") target:self action:@selector(spotsAccount:)];
             b.identifier = @"settings.spots.account.clubsota";
-            [buttons addView:b inGravity:NSStackViewGravityLeading];
+            [buttons addObject:b];
         }
         if (c.clubsotaAdded && !account) {
             NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.clubsota.remove") target:self action:@selector(spotsClubsotaRemove:)];
             b.identifier = @"settings.spots.clubsota.remove";
-            [buttons addView:b inGravity:NSStackViewGravityTrailing];
+            [buttons addObject:b];
         }
-        if (buttons.views.count) [body addObject:buttons];
+        if (buttons.count) [body addObject:trailingButtons(buttons)];
         made[@"clubsota"] = [[ADIFSourceCard alloc] initWithKey:@"clubsota" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.disclosure.clubsota")
             subtitle:label(@"settings.spots", @"settings.spots.card.clubsota")
             symbol:@"leaf" toggle:_spotsClubsota pills:pills

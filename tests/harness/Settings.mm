@@ -234,7 +234,7 @@ void search() {
               "down, AppKit's, named by its card (%s) (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts" ];
+        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts", @"spot-sources" ];
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -258,6 +258,20 @@ void search() {
             showSettingsPage(shownWas);
         }
         reworked = [reworked arrayByAddingObject:@"data's regions"];
+        {  // Add Spot Source's node form: a DX cluster node's rows, as its card has them (closed with Cancel: nothing added).
+            showSettingsPage(@"spot-sources");
+            [(NSButton *)viewWithIdentifier(madeSettingsPage(@"spot-sources"), @"settings.spots.add") performClick:nil];
+            pump(0.2);
+            NSWindow *sheet = setW.attachedSheet;
+            [(NSButton *)viewWithIdentifier(sheet.contentView, @"spots.add.cluster") performClick:nil];
+            [sheet.contentView layoutSubtreeIfNeeded];
+            std::string unlike = sheet ? settingRowsUnlike(viewWithIdentifier(sheet.contentView, @"settings.spots.add.form")) : " (no sheet)";
+            if (!unlike.empty()) off += " spot-sources' node form:" + unlike + ";";
+            [(NSButton *)viewWithIdentifier(sheet.contentView, @"settings.spots.add.cancel") performClick:nil];
+            waitUntil([&] { return !setW.attachedSheet; }, 5);
+            showSettingsPage(shownWas);
+        }
+        reworked = [reworked arrayByAddingObject:@"spot-sources' node form"];
         CHECK(off.empty(), "Settings' rows alike on %s: a 13-point medium name, a 12-point secondary note, the control at the trailing edge "
               "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
               off.empty() ? " none" : off.c_str());
@@ -351,6 +365,7 @@ void search() {
             {@"accounts", @[ @"account.save", @"account.test", @"account.remove" ], nil, @"settings.account.qrz-xml"},
             {@"spot-sources", @[ @"settings.spots.save" ], nil, @"settings.spots.card.psk"},
             {@"spot-sources", @[ @"settings.spots.account.hrdlog" ], nil, @"settings.spots.card.hrdlog"},
+            {@"spot-sources", @[ @"settings.spots.account.clubsota" ], nil, @"settings.spots.card.clubsota"},
         };
         std::string off, seen;
         NSString *shownWas = settingsPageShown();
