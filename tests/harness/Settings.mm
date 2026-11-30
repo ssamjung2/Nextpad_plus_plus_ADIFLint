@@ -257,6 +257,29 @@ void search() {
         CHECK(off.empty() && !dimmed.empty(), "Settings' dimmed rows, each one's name and note dimmed, saying why in its note or once under its "
               "group, its tooltip too: map-display:%s (not:%s)", dimmed.c_str(), off.empty() ? " none" : off.c_str());
     }
+    {  // A card holding one row named as the card says its name once, the row's (its heading not shown): General's Night Mode, Offline
+       // Mode, Slow Network Connection and Language; every other group's heading shown.
+        std::string once, off;
+        for (NSString *category in categories) {
+            NSMutableArray *groups = [NSMutableArray array];
+            collect(madeSettingsPage(category), NSClassFromString(@"ADIFSettingsGroup"), groups);
+            for (NSStackView *g in groups) {
+                NSView *heading = g.arrangedSubviews.firstObject;
+                NSMutableArray *labels = [NSMutableArray array], *rows = [NSMutableArray array];
+                collect(heading, NSTextField.class, labels);
+                NSTextField *title = nil;
+                for (NSTextField *f in labels)
+                    if (!title && ![NSStringFromClass(f.class) isEqualToString:@"ADIFStatusPill"]) title = f;
+                collect(g.arrangedSubviews.count > 1 ? g.arrangedSubviews[1] : nil, NSClassFromString(@"ADIFSettingRow"), rows);
+                bool sole = rows.count == 1 && [settingRowName(rows.firstObject).stringValue isEqualToString:title.stringValue];
+                std::string what = std::string(" ") + ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
+                if (sole) once += what;
+                if (sole != heading.hidden) off += what + (sole ? " (its name twice)" : " (its heading hidden)");
+            }
+        }
+        CHECK(off.empty() && once == " night offline slownet language", "A card holding one row named as the card says its name once:%s (not:%s)",
+              once.c_str(), off.empty() ? " none" : off.c_str());
+    }
     {  // A group whose rows are all dimmed for one reason (Map Display's Spots, the Map's spots off) says it once, under the group, each
        // row's tooltip carrying it and its note not repeating it; any other group says nothing there (each dimmed row says its own).
         std::string once, off;

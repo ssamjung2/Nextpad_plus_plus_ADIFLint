@@ -20,6 +20,15 @@ using namespace settingsinternal;
 
 namespace settingsinternal {
 
+// The one setting's row a group's view is (a row, or a row with its note under it: withNoteBelow), else nil.
+static ADIFSettingRow *soleRow(NSView *v) {
+    if ([v isKindOfClass:ADIFSettingRow.class]) return (ADIFSettingRow *)v;
+    NSStackView *unit = [v isKindOfClass:NSStackView.class] ? (NSStackView *)v : nil;
+    return [unit.arrangedSubviews.firstObject isKindOfClass:ADIFSettingRow.class] && unit.arrangedSubviews.count <= 2
+               ? (ADIFSettingRow *)unit.arrangedSubviews.firstObject
+               : nil;
+}
+
 // A settings group has a persistent heading and a flat body; a push button goes in a row of its own, at the trailing edge.
 ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
@@ -65,7 +74,12 @@ ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSVie
     summary.hidden = YES;
     summary.lineBreakMode = NSLineBreakByTruncatingTail;
     [header addView:summary inGravity:NSStackViewGravityTrailing];
-    if (control) [header addView:control inGravity:NSStackViewGravityTrailing];  // a toggle, at the heading's trailing end
+    if (control) [header addView:control inGravity:NSStackViewGravityTrailing];  // a button (Add...), at the heading's trailing end
+    // A card holding one row named as the card says its name once, the row's: its heading isn't shown (General's Night Mode, Offline
+    // Mode, Slow Network Connection, Language), as System Settings sets a row of its own in a group of its own with no title over it.
+    // The group keeps its title for search's results and the links to it.
+    ADIFSettingRow *only = views.count == 1 ? soleRow(views.firstObject) : nil;
+    if (card && !control && [only.name.stringValue isEqualToString:heading.stringValue]) header.hidden = YES;
 
     // A card's settings sit in a rounded card, inset from its edges; a flat section has none.
     NSView *content = body;
