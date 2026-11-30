@@ -145,6 +145,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     NSButton *_detailCheck, *_detailDownload, *_detailStop;
     NSTextField *_detailStatus, *_detailNone;
     NSStackView *_detailParts;  // under its row: the region and detail to download, a card for each region downloaded
+    ADIFSettingRow *_detailRegionRow, *_detailLevelRow;
     BOOL _detailBusy;           // as its last state said: a check or a download runs (said before mapdetail::check starts its job)
 }
 
@@ -268,7 +269,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _outlinesLocation.action = @selector(outlinesLocationChosen:);
     _outlinesDownload = [NSButton buttonWithTitle:label(@"settings.outlines", @"settings.outlines.download") target:self action:@selector(outlinesDownload:)];
     _outlinesDownload.identifier = @"settings.outlines.download";
-    ADIFWrapRow *outlinesRow = [ADIFWrapRow rowWithViews:@[ _outlinesLocation, _outlinesDownload ]];
+    ADIFWrapRow *outlinesRow = trailingButtons(@[ _outlinesLocation, _outlinesDownload ]);  // at the trailing edge, as Settings' button rows
     _outlinesStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _outlinesStatus.identifier = @"settings.outlines.status";
     // What is downloaded: a card for each location, and all of them summed up.
@@ -490,7 +491,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailStop.identifier = @"settings.mapdetail.stop";
     _detailDownload.enabled = _detailStop.enabled = NO;
     _detailStop.hidden = YES;  // the row's action while a check or a download runs (showRegions)
-    ADIFWrapRow *buttons = [ADIFWrapRow rowWithViews:@[ _detailCheck, _detailDownload ]];
+    ADIFWrapRow *buttons = trailingButtons(@[ _detailCheck, _detailDownload ]);  // Settings' button rows trail
     _detailStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
     _detailStatus.identifier = @"settings.mapdetail.status";
     // What is downloaded: a card for each region (setMapDetailChoices:), or a line saying there is none.
@@ -502,10 +503,10 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailRegionCards.spacing = 12;
     _detailRegionCards.detachesHiddenViews = YES;
     _detailRegionCards.identifier = @"settings.mapdetail.regions";
-    _detailParts = [NSStackView stackViewWithViews:@[
-        _detailWhat, field(label(@"settings.mapregions", @"settings.mapdetail.region"), _detailRegion),
-        field(label(@"settings.mapregions", @"settings.mapdetail.level"), _detailLevel), buttons, _detailRegionCards
-    ]];
+    // The region and the detail, each a setting's row (dimmed, saying why, while a check or a download runs: setMapDetailState:).
+    _detailRegionRow = settingRow(label(@"settings.mapregions", @"settings.mapdetail.region"), nil, nil, @[ steady(_detailRegion) ]);
+    _detailLevelRow = settingRow(label(@"settings.mapregions", @"settings.mapdetail.level"), nil, nil, @[ steady(_detailLevel) ]);
+    _detailParts = [NSStackView stackViewWithViews:@[ _detailWhat, _detailRegionRow, _detailLevelRow, buttons, _detailRegionCards ]];
     _detailParts.orientation = NSUserInterfaceLayoutOrientationVertical;
     _detailParts.alignment = NSLayoutAttributeLeading;
     _detailParts.spacing = 10;
@@ -645,7 +646,9 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailDownload.enabled = checked && !busy;
     _detailStop.enabled = busy;
     _detailCheck.enabled = !busy;
-    _detailRegion.enabled = _detailLevel.enabled = !busy;
+    NSString *why = [message isEqualToString:@"Checking..."] ? T(@"Checking...") : T(@"Downloading");  // what runs
+    [_detailRegionRow setAvailable:!busy reason:why];
+    [_detailLevelRow setAvailable:!busy reason:why];
     _detailFailed = !ok;
     _detailBusy = busy;
     [self showRegions];

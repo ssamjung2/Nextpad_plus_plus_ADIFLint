@@ -228,7 +228,7 @@ void search() {
               colons.empty() ? " none" : colons.c_str());
     }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
-        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database" ];
+        NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database" ];  // the six
         std::string off;
         NSString *shownWas = settingsPageShown();  // each page shown to be laid out, then the one shown before again
         for (NSString *key in reworked) {
@@ -239,6 +239,19 @@ void search() {
             if (!unlike.empty()) off += std::string(" ") + key.UTF8String + ":" + unlike + ";";
         }
         showSettingsPage(shownWas);
+        {  // Reference Data's dataset rows are its own part's to check; the regions' parts hold two setting rows of their own (Region,
+           // Detail), shown by Manage...
+            NSView *page = madeSettingsPage(@"data");
+            showSettingsPage(@"data");
+            NSButton *manage = (NSButton *)viewWithIdentifier(page, @"settings.mapregions.manage");
+            [manage performClick:nil];
+            [setW.contentView layoutSubtreeIfNeeded];
+            std::string unlike = rowsUnlike(viewWithIdentifier(page, @"settings.mapdetail.parts"));
+            [manage performClick:nil];
+            if (!unlike.empty()) off += " data:" + unlike + ";";
+            showSettingsPage(shownWas);
+        }
+        reworked = [reworked arrayByAddingObject:@"data's regions"];
         CHECK(off.empty(), "Settings' rows alike on %s: a 13-point medium name, a 12-point secondary note, the control at the trailing edge "
               "(popups, fields and segments 260 points, switches mini) (not:%s)", [reworked componentsJoinedByString:@", "].UTF8String,
               off.empty() ? " none" : off.c_str());
@@ -293,6 +306,7 @@ void search() {
         struct ButtonRow {
             NSString *page;
             NSArray<NSString *> *buttons;  // in the row's order
+            NSString *manage = nil;        // the Manage... that shows them (Reference Data's parts), pressed before and after
         };
         const std::vector<ButtonRow> rows = {
             {@"linting", @[ @"settings.adifversion.check" ]},
@@ -300,12 +314,15 @@ void search() {
             {@"general", @[ @"settings.keyboard.add", @"settings.keyboard.change", @"settings.keyboard.remove" ]},
             {@"database", @[ @"settings.db.spots.clear" ]},
             {@"database", @[ @"settings.db.backup.now", @"settings.db.backup.restore", @"settings.db.backup.show", @"settings.db.backup.check" ]},
+            {@"data", @[ @"settings.outlines.location", @"settings.outlines.download" ], @"settings.outlines.manage"},
+            {@"data", @[ @"settings.mapdetail.check", @"settings.mapdetail.download" ], @"settings.mapregions.manage"},
         };
         std::string off, seen;
         NSString *shownWas = settingsPageShown();
         for (const ButtonRow &r : rows) {
             NSView *page = madeSettingsPage(r.page);
             showSettingsPage(r.page);
+            if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
             [setW.contentView layoutSubtreeIfNeeded];
             NSView *body = viewWithIdentifier(page, r.buttons.firstObject).superview.superview;  // its row, then the group's body it is in
             CGFloat right = NSWidth(body.bounds), line = CGFLOAT_MAX;  // a row too narrow for its buttons wraps: each line trails
@@ -321,6 +338,7 @@ void search() {
                 if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
             }
             seen += std::string(seen.empty() ? "" : "; ") + said;
+            if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
         }
         showSettingsPage(shownWas);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
@@ -2311,13 +2329,25 @@ void downloads() {
         level.selectedSegment = 2;
         [level sendAction:level.action to:level.target];
         std::string before = dataRow(w, @"settings.mapregions").said();
+        // The region's and the detail's rows dimmed while a check or a download runs, their notes saying which (Settings' rule).
+        NSView *parts = viewWithIdentifier(w.contentView, @"settings.mapdetail.parts");
+        auto dimming = [&]() {
+            std::string dimmed, off = dimmedUnlike(parts, &dimmed);
+            NSTextField *note = settingRowNote(settingRowOf(region));
+            return (dimmed.empty() ? std::string(" none") : dimmed + " '" + (note.stringValue.UTF8String ?: "") + "'") + (off.empty() ? "" : " (not:" + off + ")");
+        };
         press(check);
-        std::string checking = dataRow(w, @"settings.mapregions").said();
+        std::string checking = dataRow(w, @"settings.mapregions").said(), dimChecking = dimming();
         bool checked = says(@"Press Download");
-        std::string ready = dataRow(w, @"settings.mapregions").said();
+        std::string ready = dataRow(w, @"settings.mapregions").said(), dimReady = dimming();
         press(download);
-        std::string during = dataRow(w, @"settings.mapregions").said();
+        std::string during = dataRow(w, @"settings.mapregions").said(), dimDuring = dimming();
         bool downloaded = says(@"Downloaded Wisconsin");
+        std::string dimAfter = dimming();
+        CHECK(dimChecking == " mapdetail.region mapdetail.level 'Checking...'" && dimDuring == " mapdetail.region mapdetail.level 'Downloading'" &&
+                  dimReady == " none" && dimAfter == " none",
+              "Map Detail's Region and Detail dimmed while its work runs, saying which: checking:%s; checked:%s; downloading:%s; downloaded:%s",
+              dimChecking.c_str(), dimReady.c_str(), dimDuring.c_str(), dimAfter.c_str());
         std::string after = dataRow(w, @"settings.mapregions").said();
         runItem("Offline Mode");
         press(check);
