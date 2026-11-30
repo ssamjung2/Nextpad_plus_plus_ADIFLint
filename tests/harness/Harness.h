@@ -357,7 +357,7 @@ SettingsRow accountRow(NSWindow *w, NSString *ident);
 NSString *integrationId(NSInteger source);
 /// A source's account card (accountRow by its catalog id).
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
-/// An account's card opened, as a click on its chevron does, if it is closed.
+/// An account's card opened, as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r);
 /// A reorderable list of Settings' cards (Accounts', Spot Sources', Applications': an ADIFCardColumn) moved without a pointer, each
 /// card's title found by `titleIdent` ("account.title", "source.title"): the heading's menu at each end (Move Up, Move Down, Move to Top,

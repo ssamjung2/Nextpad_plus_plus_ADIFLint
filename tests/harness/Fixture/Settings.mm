@@ -157,10 +157,10 @@ NSString *integrationId(NSInteger source) {
 SettingsRow settingsRow(NSWindow *w, NSInteger source) {
     return accountRow(w, [@"settings.account." stringByAppendingString:integrationId(source)]);
 }
-// Opens a card as a click on its chevron does, if it is closed.
+// Opens a card as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r) {
     NSView *body = viewWithIdentifier(r.box, @"account.body");
-    if (body && body.hidden) [(NSButton *)viewWithIdentifier(r.box, @"account.chevron") performClick:nil];
+    if (body && body.hidden) [(NSButton *)viewWithIdentifier(r.box, @"account.disclosure") performClick:nil];
 }
 
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {

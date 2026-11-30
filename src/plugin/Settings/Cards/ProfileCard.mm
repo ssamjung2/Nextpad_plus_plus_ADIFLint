@@ -42,7 +42,7 @@ static std::string trimmedStd(NSString *s) {
     adif::StationProfile _saved;
     BOOL _chosen, _expanded;
     ADIFCardLiftHeader *_header;
-    NSButton *_chevron;
+    NSButton *_disclosure;
     NSTextField *_title, *_subtitle, *_certificateNote, *_status;
     NSPopUpButton *_certificate;                       // TQSL's certificates; the profile's chosen
     NSButton *_passphrase;                             // Enter Passphrase... or Forget Passphrase, for the one chosen
@@ -118,8 +118,8 @@ static std::string trimmedStd(NSString *s) {
     _defaultPill.stringValue = T(@"Default");
     _defaultPill.toolTip = T(@"The default profile: the one in use each time Nextpad++ starts.");
     _defaultPill.identifier = @"profile.default";
-    _chevron = chevronButton(self, @selector(toggleExpanded:));
-    _chevron.identifier = @"profile.chevron";
+    _disclosure = disclosureButton(self, @selector(toggleExpanded:), @"");  // named by the profile (refreshHeading)
+    _disclosure.identifier = @"profile.disclosure";
     _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
     _header.translatesAutoresizingMaskIntoConstraints = NO;
     __weak ADIFProfileCard *card = self;
@@ -130,12 +130,12 @@ static std::string trimmedStd(NSString *s) {
     head.alignment = NSLayoutAttributeCenterY;
     head.spacing = 8;
     head.detachesHiddenViews = YES;
+    [head addView:_disclosure inGravity:NSStackViewGravityLeading];  // at the leading edge (HIG, Disclosure controls)
     [head addView:icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
     [head addView:_lotwPill inGravity:NSStackViewGravityTrailing];
     [head addView:_defaultPill inGravity:NSStackViewGravityTrailing];
     [head addView:_newQsoPill inGravity:NSStackViewGravityTrailing];
-    [head addView:_chevron inGravity:NSStackViewGravityTrailing];
     [_header addSubview:head];
     [NSLayoutConstraint activateConstraints:@[
         [head.topAnchor constraintEqualToAnchor:_header.topAnchor], [head.bottomAnchor constraintEqualToAnchor:_header.bottomAnchor],
@@ -292,7 +292,7 @@ static std::string trimmedStd(NSString *s) {
 
 // The heading's name and line, its pills, the certificate (chosen in a window of its own, so always as saved) and the buttons.
 - (void)refreshHeading {
-    _title.stringValue = ADIFString(_saved.name);
+    _title.stringValue = _disclosure.accessibilityLabel = ADIFString(_saved.name);
     NSMutableArray<NSString *> *line = [NSMutableArray array];
     for (const char *f : {"STATION_CALLSIGN", "MY_GRIDSQUARE", "MY_RIG"})
         if (!_saved.get(f).empty()) [line addObject:ADIFString(_saved.get(f))];
@@ -470,7 +470,7 @@ static std::string trimmedStd(NSString *s) {
 - (void)setExpanded:(BOOL)expanded {
     _expanded = expanded;
     _body.hidden = !expanded;
-    setChevron(_chevron, expanded);
+    setDisclosed(_disclosure, expanded);
 }
 
 - (void)showFacts {

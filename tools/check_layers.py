@@ -444,7 +444,11 @@ RETIRED_IDENTIFIERS.update({'settings.nav.profiles': 'settings.nav.station', 'se
                             'settings.nav.application': 'settings.nav.general', 'settings.page.application': 'settings.page.general',
                             'settings.nav.pota': 'settings.nav.data', 'settings.page.pota': 'settings.page.data',
                             'settings.nav.map': 'settings.nav.data', 'settings.page.map': 'settings.page.data'})
-RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.'}
+# A Settings card's chevron at the trailing edge, now a disclosure triangle at the leading edge (HIG, Disclosure controls).
+RETIRED_IDENTIFIERS.update({'account.chevron': 'account.disclosure', 'profile.chevron': 'profile.disclosure'})
+RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.', 'settings.spots.chevron.': 'settings.spots.disclosure.',
+                    'settings.apps.chevron.': 'settings.apps.disclosure.', 'settings.sync.chevron.': 'settings.sync.disclosure.',
+                    'settings.db.chevron.': 'settings.db.disclosure.'}
 # Any view identifier is lower case (10.1: <surface>.<part>[.<detail>]), a new one too: a string literal in src/plugin or tests/harness
 # that begins as one and has a capital, unless its capitals are data (ADIF's continent codes and field names, the station facts'
 # names, an account's label, a profile's name) or it is a format or a message (a % or a space in it).

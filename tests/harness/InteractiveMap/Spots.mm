@@ -189,15 +189,15 @@ void spots() {
     [setw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(setw.contentView) == 0, "Spot Sources' cards do not overlap");
     snapshot(setw, "settings-spot-sources");
-    // Its chevron opens its card, with its own settings in it.
-    [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.chevron.node.c1") performClick:nil];
+    // Its disclosure triangle opens its card, with its own settings in it.
+    [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.disclosure.node.c1") performClick:nil];
     NSString *expectedNode = [NSString stringWithFormat:@"127.0.0.1:%d", clusterPort];
     CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.body.node.c1").hidden &&
               [((NSTextField *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.nodename")).stringValue isEqualToString:@"Test node"] &&
               [((NSComboBox *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.node")).stringValue isEqualToString:expectedNode] &&
               ((NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.c1.post")).state == NSControlStateValueOn,
           "a node's card opens to its own settings");
-    [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.chevron.node.c1") performClick:nil];
+    [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.disclosure.node.c1") performClick:nil];
     {  // A second node, moved to the top (as dragging does): it is Used for spotting; then removed.
         [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.add") performClick:nil];
         pump(0.2);
@@ -611,7 +611,7 @@ void spots() {
     openSettingsGroup(setw, @"settings.spots");  // its status line, in Settings' own window
     {  // PSKReporter's card, open
         NSView *pskBody = viewWithIdentifier(setw.contentView, @"settings.spots.body.psk");
-        if (pskBody.hidden) [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.chevron.psk") performClick:nil];
+        if (pskBody.hidden) [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.disclosure.psk") performClick:nil];
     }
     NSPopUpButton *pskQuery = (NSPopUpButton *)viewWithIdentifier(setw.contentView, @"settings.spots.pskquery");
     CHECK(pskQuery.numberOfItems == 4, "Settings offers PSKReporter by callsign, around the grid square, the ARRL section's region or the state");

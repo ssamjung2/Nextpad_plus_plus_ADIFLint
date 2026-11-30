@@ -145,6 +145,22 @@
     "ko": "Club Log"
    }
   },
+  "Collapse": {
+   "translations": {
+    "de": "Schließen",
+    "es": "Contraer",
+    "fr": "Réduire",
+    "ja": "折りたたむ",
+    "ko": "접기"
+   },
+   "after": {
+    "de": "Expand",
+    "es": "Expand",
+    "fr": "Expand",
+    "ja": "Expand",
+    "ko": "Expand"
+   }
+  },
   "Contacts:": {
    "translations": {
     "de": "Kontakte:",
@@ -319,6 +335,22 @@
     "fr": "Each US state worked, shaded: from STATE, else where the QSO was",
     "ja": "Each US state worked, shaded: from STATE, else where the QSO was",
     "ko": "Each US state worked, shaded: from STATE, else where the QSO was"
+   }
+  },
+  "Expand": {
+   "translations": {
+    "de": "Öffnen",
+    "es": "Desplegar",
+    "fr": "Développer",
+    "ja": "展開",
+    "ko": "펼치기"
+   },
+   "after": {
+    "de": "Log callsign",
+    "es": "Log callsign",
+    "fr": "Log callsign",
+    "ja": "Log callsign",
+    "ko": "Log callsign"
    }
   },
   "Expand an account to change its credentials. Switch an account off to keep its credentials without using it. Drag its handle, or use its menu, to set the order.": {

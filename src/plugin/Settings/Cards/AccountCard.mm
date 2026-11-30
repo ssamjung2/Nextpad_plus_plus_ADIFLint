@@ -61,17 +61,22 @@ NSTextField *cardHeading(NSString *title) {
     return t;
 }
 
-NSButton *chevronButton(id target, SEL action) {
-    NSButton *chevron = [NSButton buttonWithImage:[NSImage new] target:target action:action];
-    chevron.bordered = NO;
-    chevron.imagePosition = NSImageOnly;
-    chevron.contentTintColor = theme::faint();
-    return chevron;
+NSButton *disclosureButton(id target, SEL action, NSString *name) {
+    NSButton *disclosure = [[NSButton alloc] initWithFrame:NSZeroRect];
+    disclosure.bezelStyle = NSBezelStyleDisclosure;
+    [disclosure setButtonType:NSButtonTypePushOnPushOff];  // off: closed, pointing inward; on: open, pointing down (AppKit's own)
+    disclosure.title = @"";
+    disclosure.target = target;
+    disclosure.action = action;
+    disclosure.refusesFirstResponder = YES;
+    disclosure.accessibilityLabel = name;
+    disclosure.accessibilityRole = NSAccessibilityDisclosureTriangleRole;  // said as AppKit's own, whatever the button's cell reports
+    [disclosure setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return disclosure;
 }
 
-void setChevron(NSButton *chevron, BOOL expanded) {
-    chevron.image = [NSImage imageWithSystemSymbolName:expanded ? @"chevron.down" : @"chevron.right" accessibilityDescription:nil];
-    chevron.accessibilityLabel = expanded ? T(@"Collapse") : T(@"Expand");
+void setDisclosed(NSButton *disclosure, BOOL open) {
+    disclosure.state = open ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 }  // namespace settingsinternal
@@ -81,7 +86,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     ADIFCardLiftHeader *_header;
     ADIFCardGrip *_grip;
     NSImageView *_icon;
-    NSButton *_chevron;
+    NSButton *_disclosure;
     NSTextField *_title, *_subtitle, *_failure;
     ADIFStatusPill *_statePill;
     NSMutableArray<ADIFCapabilityPill *> *_capabilities;  // what the service does in ADIF Lint, each with its state
@@ -176,12 +181,12 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     _toggle.controlSize = NSControlSizeMini;  // a card's switch: small, in proportion to its heading, as every card's is
     _toggle.target = self;
     _toggle.action = @selector(toggled:);
-    _chevron = chevronButton(self, @selector(toggleExpanded:));
+    _disclosure = disclosureButton(self, @selector(toggleExpanded:), @"");
     _title.identifier = @"account.title";
     _statePill.identifier = @"account.pill";
     _toggle.identifier = @"account.switch";
-    _chevron.identifier = @"account.chevron";
-    _toggle.hidden = _chevron.hidden = self.inSheet;
+    _disclosure.identifier = @"account.disclosure";
+    _toggle.hidden = _disclosure.hidden = self.inSheet;
     _grip.hidden = self.inSheet || in.scope != integrations::Scope::Account;  // only the Accounts list has an order to set
 
     _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
@@ -207,12 +212,13 @@ void setChevron(NSButton *chevron, BOOL expanded) {
     head.alignment = NSLayoutAttributeCenterY;
     head.spacing = 8;
     head.detachesHiddenViews = YES;
-    [head addView:_grip inGravity:NSStackViewGravityLeading];
+    // The disclosure triangle at the leading edge (HIG, Disclosure controls), the handle at the far end, as the Map's cards have it.
+    [head addView:_disclosure inGravity:NSStackViewGravityLeading];
     [head addView:_icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
     [head addView:_statePill inGravity:NSStackViewGravityTrailing];
     [head addView:_toggle inGravity:NSStackViewGravityTrailing];
-    [head addView:_chevron inGravity:NSStackViewGravityTrailing];
+    [head addView:_grip inGravity:NSStackViewGravityTrailing];
     [_header addSubview:head];
     [_header addSubview:_capabilityRow];
     // The functions' pills under the name, from its left edge to the card's right one (they go on to a second line when narrow).
@@ -380,7 +386,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
                                                                                           : user ?: @"";
     _subtitle.hidden = _subtitle.stringValue.length == 0;
     _toggle.state = on ? NSControlStateValueOn : NSControlStateValueOff;
-    _toggle.accessibilityLabel = _title.stringValue;
+    _toggle.accessibilityLabel = _disclosure.accessibilityLabel = _title.stringValue;
 
     NSString *text;
     BOOL failed = NO, positive = NO;
@@ -491,7 +497,7 @@ void setChevron(NSButton *chevron, BOOL expanded) {
 - (void)setExpanded:(BOOL)expanded {
     _expanded = expanded;
     _body.hidden = !expanded;
-    setChevron(_chevron, expanded);
+    setDisclosed(_disclosure, expanded);
 }
 
 - (void)focusFirstField {

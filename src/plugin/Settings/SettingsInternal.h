@@ -95,7 +95,11 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 
 // Cards/AccountCard.mm
 NSTextField *cardHeading(NSString *title);
-NSButton *chevronButton(id target, SEL action);
-void setChevron(NSButton *chevron, BOOL expanded);
+/// A card's disclosure triangle (HIG, Disclosure controls): AppKit's own (the disclosure bezel, push on push off), for the leading edge
+/// of the card's heading, pointing inward while the card is closed and down while it is open (setDisclosed). VoiceOver hears a disclosure
+/// triangle, collapsed or expanded, named `name` (the card's). Not a Tab stop: the card's heading takes the keyboard for it (Space,
+/// Return, Right and Left Arrow: ADIFCardLiftHeader).
+NSButton *disclosureButton(id target, SEL action, NSString *name);
+void setDisclosed(NSButton *disclosure, BOOL open);
 
 }  // namespace settingsinternal

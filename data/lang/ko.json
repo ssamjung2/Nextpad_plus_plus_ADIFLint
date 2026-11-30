@@ -3502,8 +3502,6 @@
   "Not tested": "테스트 안 함",
   "Not signed in": "로그인 안 됨",
   "Log callsign": "로그 호출부호",
-  "Expand": "펼치기",
-  "Collapse": "접기",
   "Drag to set the order": "끌어서 순서 정하기",
   "none set up": "설정된 계정 없음",
   "{n} account|{n} accounts": {

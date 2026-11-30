@@ -451,7 +451,7 @@ static long long dbBookOf(NSView *v) {
     settingssearch::Entries out = entries();
     size_t at = 2;
     for (const adif::db::Logbook &b : keptLogbooks())
-        out.insert(out.begin() + (long)at++, {@"settings.database", [NSString stringWithFormat:@"settings.db.chevron.db.book.%lld", b.id],
+        out.insert(out.begin() + (long)at++, {@"settings.database", [NSString stringWithFormat:@"settings.db.disclosure.db.book.%lld", b.id],
                                               ADIFString(b.name), nil, nullptr, false});
     return out;
 }

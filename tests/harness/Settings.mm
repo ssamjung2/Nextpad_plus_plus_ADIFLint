@@ -227,6 +227,47 @@ void search() {
         CHECK(colons.empty(), "No label on Settings' %zu pages ends in a colon (not:%s)", (size_t)categories.count,
               colons.empty() ? " none" : colons.c_str());
     }
+    {  // Settings' cards open and close by a disclosure triangle at the leading edge of their heading (HIG, Disclosure controls: "A
+       // disclosure triangle points inward from the leading edge when its content is hidden and down when its content is visible"),
+       // AppKit's own, named for VoiceOver by its card, not a Tab stop (the heading takes the keyboard for it); a click opens the card and
+       // another closes it. Every card on every page made, whatever it holds now.
+        std::string off;
+        std::map<std::string, int> counted;
+        for (NSString *category in categories) {
+            NSMutableArray *headings = [NSMutableArray array];
+            collect(madeSettingsPage(category), NSClassFromString(@"ADIFCardLiftHeader"), headings);
+            for (NSView *heading in headings) {
+                NSView *card = heading.superview;
+                while (card && ![card respondsToSelector:NSSelectorFromString(@"expanded")]) card = card.superview;
+                NSMutableArray *buttons = [NSMutableArray array];
+                collect(heading, NSButton.class, buttons);
+                NSButton *triangle = nil;
+                for (NSButton *b in buttons)
+                    if (b.bezelStyle == NSBezelStyleDisclosure) triangle = b;
+                if (!card || triangle.hidden) continue;  // one being set up (Add Account's) has none
+                counted[category.UTF8String]++;
+                std::string what = std::string(" ") + (card.identifier.UTF8String ?: "?");
+                NSStackView *head = (NSStackView *)triangle.superview;
+                bool leading = [head isKindOfClass:NSStackView.class] && [head viewsInGravity:NSStackViewGravityLeading].firstObject == triangle;
+                bool was = [[card valueForKey:@"expanded"] boolValue];
+                bool state = (triangle.state == NSControlStateValueOn) == was;
+                [triangle performClick:nil];
+                bool toggled = [[card valueForKey:@"expanded"] boolValue] != was && (triangle.state == NSControlStateValueOn) != was;
+                [triangle performClick:nil];
+                bool back = [[card valueForKey:@"expanded"] boolValue] == was;
+                NSString *named = triangle.accessibilityLabel;
+                if (!leading || !state || !toggled || !back || !named.length || ![named isEqualToString:card.accessibilityLabel ?: named] ||
+                    !triangle.refusesFirstResponder || ![triangle.accessibilityRole isEqualToString:NSAccessibilityDisclosureTriangleRole])
+                    off += what + " (leading " + std::to_string(leading) + ", state " + std::to_string(state) + ", opens " + std::to_string(toggled && back) +
+                           ", named '" + (named.UTF8String ?: "") + "' as its card '" + (card.accessibilityLabel.UTF8String ?: "") + "', a Tab stop " +
+                           std::to_string(!triangle.refusesFirstResponder) + ", " + (triangle.accessibilityRole.UTF8String ?: "no role") + ")";
+            }
+        }
+        std::string seen;
+        for (const auto &[page, n] : counted) seen += std::string(seen.empty() ? "" : ", ") + page + " " + std::to_string(n);
+        CHECK(off.empty() && !counted.empty(), "Settings' cards open by a disclosure triangle at the leading edge, closed pointing inward and open "
+              "down, AppKit's, named by its card (%s) (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
+    }
     {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
         NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database" ];  // the six
         std::string off;
@@ -1017,8 +1058,8 @@ void accounts() {
                   viewWithIdentifier(sw.contentView, @"settings.spots.capability.psk.reports") &&
                   viewWithIdentifier(sw.contentView, @"settings.spots.capability.clubsota.spots") &&
                   viewWithIdentifier(sw.contentView, @"settings.spots.capability.hrdlog.spotting") &&
-                  viewWithIdentifier(sw.contentView, @"settings.spots.chevron.spothole") &&
-                  viewWithIdentifier(sw.contentView, @"settings.spots.chevron.psk") &&
+                  viewWithIdentifier(sw.contentView, @"settings.spots.disclosure.spothole") &&
+                  viewWithIdentifier(sw.contentView, @"settings.spots.disclosure.psk") &&
                   viewWithIdentifier(sw.contentView, @"settings.spots.account.hrdlog") &&
                   ((NSSwitch *)viewWithIdentifier(sw.contentView, @"settings.spots.spothole")).controlSize == NSControlSizeMini &&
                   !viewWithIdentifier(sw.contentView, @"settings.spots.card.node.c1"),
@@ -1031,6 +1072,7 @@ void accounts() {
         SettingsRow last = settingsRow(sw, 9);
         openAccount(last);
         NSButton *lastRemove = last.box ? findButton(last.box, @"Remove") : nil;
+        [sw.contentView layoutSubtreeIfNeeded];  // the card just opened laid out first (its button row's height follows its width)
         [lastRemove scrollRectToVisible:lastRemove.bounds];
         [sw.contentView layoutSubtreeIfNeeded];
         NSRect lastRect = visibleInWindow(lastRemove);
@@ -1173,7 +1215,7 @@ void accounts() {
             [sw sendEvent:mouse(NSEventTypeLeftMouseUp, NSMakePoint(NSMidX(ht), NSMidY(ht)))];
             pump(0.1);
             bool clicked = !hamqthBody.hidden != wasOpen;  // opened (or closed) by the click
-            if (!wasOpen && !hamqthBody.hidden) [(NSButton *)viewWithIdentifier(hamqthBox, @"account.chevron") performClick:nil];
+            if (!wasOpen && !hamqthBody.hidden) [(NSButton *)viewWithIdentifier(hamqthBox, @"account.disclosure") performClick:nil];
             drag(hamqthBox, qrzAgain.box, nullptr, nullptr, nullptr);
             bool second = list.arrangedSubviews.firstObject == hamqthBox && [accountsOrder() hasPrefix:@"hamqth qrz-xml"];
             drag(qrzAgain.box, hamqthBox, nullptr, nullptr, nullptr);  // and back, as the tests after expect

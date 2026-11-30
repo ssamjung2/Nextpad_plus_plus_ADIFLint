@@ -15,7 +15,7 @@ using namespace settingsinternal;
     ADIFCardLiftHeader *_header;
     ADIFCardGrip *_grip;
     NSTextField *_titleLabel;
-    NSButton *_chevron;
+    NSButton *_disclosure;
     NSStackView *_root, *_body;
     BOOL _expanded;
 }
@@ -70,8 +70,8 @@ using namespace settingsinternal;
     _statePill.identifier = [base stringByAppendingFormat:@"state.%@", key];
     toggle.controlSize = NSControlSizeMini;  // in proportion to the heading, as an account card's switch is
     toggle.accessibilityLabel = title;
-    _chevron = chevronButton(self, @selector(toggleExpanded:));
-    _chevron.identifier = [base stringByAppendingFormat:@"chevron.%@", key];
+    _disclosure = disclosureButton(self, @selector(toggleExpanded:), title);
+    _disclosure.identifier = [base stringByAppendingFormat:@"disclosure.%@", key];
 
     _header = [[ADIFCardLiftHeader alloc] initWithFrame:NSZeroRect];
     _header.translatesAutoresizingMaskIntoConstraints = NO;
@@ -87,12 +87,13 @@ using namespace settingsinternal;
     head.alignment = NSLayoutAttributeCenterY;
     head.spacing = 8;
     head.detachesHiddenViews = YES;
-    [head addView:_grip inGravity:NSStackViewGravityLeading];
+    // The disclosure triangle at the leading edge (HIG, Disclosure controls), the handle at the far end, as the Map's cards have it.
+    [head addView:_disclosure inGravity:NSStackViewGravityLeading];
     [head addView:icon inGravity:NSStackViewGravityLeading];
     [head addView:titles inGravity:NSStackViewGravityLeading];
     [head addView:_statePill inGravity:NSStackViewGravityTrailing];
     if (toggle) [head addView:toggle inGravity:NSStackViewGravityTrailing];
-    [head addView:_chevron inGravity:NSStackViewGravityTrailing];
+    [head addView:_grip inGravity:NSStackViewGravityTrailing];
     _grip.hidden = [key hasPrefix:@"db."] || [key hasPrefix:@"sync."];  // the database's and Sync's cards keep their own order
     ADIFWrapRow *pillRow = [ADIFWrapRow rowWithViews:pills ?: @[]];
     pillRow.spacing = 5;
@@ -163,7 +164,7 @@ using namespace settingsinternal;
 - (void)setExpanded:(BOOL)expanded {
     _expanded = expanded;
     _body.hidden = !expanded;
-    setChevron(_chevron, expanded);
+    setDisclosed(_disclosure, expanded);
 }
 
 - (void)toggleExpanded:(id)sender {

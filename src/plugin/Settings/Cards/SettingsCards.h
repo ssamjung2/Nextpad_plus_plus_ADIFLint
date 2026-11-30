@@ -37,7 +37,7 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 @property(nonatomic, readonly) const integrations::Integration *integration;
 @property(nonatomic, copy) NSString *label;  // a logbook's callsign for a per-logbook integration; empty for the first account
 @property(nonatomic) BOOL isNew;             // an account being set up, not saved yet
-@property(nonatomic, readonly) BOOL inSheet; // set up in Add Account: no switch, handle or chevron
+@property(nonatomic, readonly) BOOL inSheet; // set up in Add Account: no switch, handle or disclosure triangle
 @property(nonatomic) BOOL lookup;            // Look up uses it: the first callbook that is on
 @property(nonatomic) BOOL placeholder;       // dragged: its place in the list, drawn as a gap
 @property(nonatomic, readonly) BOOL expanded;
@@ -65,8 +65,8 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 - (NSString *)typedLabel;   // a new account's logbook callsign, uppercased; empty when none is asked for
 @end
 
-// A spot source's card on Spot Sources, made as an account's is: a heading (the handle to drag it by, its symbol, name and a
-// line about it, its state, its switch and the chevron) with its pills under it, opening to what it does, in plain words,
+// A spot source's card on Spot Sources, made as an account's is: a heading (its disclosure triangle, its symbol, name and a
+// line about it, its state, its switch and the handle to drag it by) with its pills under it, opening to what it does, in plain words,
 // and its settings. Dragging the cards sets their order: New QSO posts its spots to the first DX cluster node that takes
 // them (Used for spotting), as Look up uses the first callbook account.
 @interface ADIFSourceCard : ADIFSettingsCard <ADIFDraggableCard>

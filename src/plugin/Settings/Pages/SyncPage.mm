@@ -782,7 +782,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     // The table, then each pipeline's card by its name, in their order.
     settingssearch::Entries out = entries();
     for (const adif::sync::Pipeline &p : syncengine::pipelines())
-        out.push_back({@"settings.sync", [@"settings.sync.chevron.sync." stringByAppendingString:ADIFString(p.id)], ADIFString(syncengine::pipelineName(p)),
+        out.push_back({@"settings.sync", [@"settings.sync.disclosure.sync." stringByAppendingString:ADIFString(p.id)], ADIFString(syncengine::pipelineName(p)),
                        nil, nullptr, false});
     return out;
 }
