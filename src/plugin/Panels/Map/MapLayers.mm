@@ -1659,7 +1659,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     return std::max(std::fabs(b.x - a.x), std::fabs(b.y - a.y)) >= 4;
 }
 
-// POTA parks' outlines (Settings → POTA Parks → Park Outlines), under the rings and pins.
+// POTA parks' outlines (Settings → Reference Data → Park outlines), under the rings and pins.
 - (void)drawParkOutlines {
     MAP_INTERVAL("drawParkOutlines");
     if (!parkoutlines::shown()) return;

@@ -241,6 +241,22 @@
     "ko": "Digital"
    }
   },
+  "Download POTA's park list first: Settings, POTA Parks.": {
+   "translations": {
+    "de": "Laden Sie zuerst die POTA-Parkliste herunter: Einstellungen, POTA-Parks.",
+    "es": "Descarga primero la lista de parques de POTA: Ajustes, Parques POTA.",
+    "fr": "Téléchargez d'abord la liste des parcs POTA : Réglages, Parcs POTA.",
+    "ja": "先に POTA の公園リストをダウンロードしてください: 設定、POTA の公園。",
+    "ko": "먼저 POTA 공원 목록을 다운로드하세요: 설정, POTA 공원."
+   },
+   "after": {
+    "de": "Download POTA's park list first.",
+    "es": "Download POTA's park list first.",
+    "fr": "Download POTA's park list first.",
+    "ja": "Download POTA's park list first.",
+    "ko": "Download POTA's park list first."
+   }
+  },
   "Downloaded": {
    "translations": {
     "de": "Heruntergeladen",
@@ -495,6 +511,22 @@
     "fr": "IOTA (islands)",
     "ja": "IOTA (islands)",
     "ko": "IOTA (islands)"
+   }
+  },
+  "IOTA: download IOTA's group list first, in Settings (IOTA Groups).": {
+   "translations": {
+    "de": "IOTA: Laden Sie zuerst die IOTA-Gruppenliste in den Einstellungen (IOTA-Gruppen).",
+    "es": "IOTA: descarga primero la lista de grupos IOTA en Ajustes (Grupos IOTA).",
+    "fr": "IOTA : téléchargez d'abord la liste des groupes IOTA, dans les Réglages (Groupes IOTA).",
+    "ja": "IOTA: 先に設定 (IOTA グループ) で IOTA のグループ一覧をダウンロードしてください。",
+    "ko": "IOTA: 먼저 설정(IOTA 그룹)에서 IOTA 그룹 목록을 내려받으세요."
+   },
+   "after": {
+    "de": "IOTA groups confirmed, of those in IOTA's list",
+    "es": "IOTA groups confirmed, of those in IOTA's list",
+    "fr": "IOTA groups confirmed, of those in IOTA's list",
+    "ja": "IOTA groups confirmed, of those in IOTA's list",
+    "ko": "IOTA groups confirmed, of those in IOTA's list"
    }
   },
   "Labels show:": {
@@ -879,6 +911,22 @@
     "fr": "Installed",
     "ja": "Installed",
     "ko": "Installed"
+   }
+  },
+  "POTA: download POTA's park list first, in Settings (POTA Parks). Until then, the parks you hunted show at the QSO's grid.": {
+   "translations": {
+    "de": "POTA: Laden Sie zuerst die POTA-Parkliste in den Einstellungen (POTA-Parks). Bis dahin erscheinen gejagte Parks am Locator des QSOs.",
+    "es": "POTA: descarga primero la lista de parques de POTA en Ajustes (Parques POTA). Hasta entonces, los parques cazados aparecen en la cuadrícula del QSO.",
+    "fr": "POTA : téléchargez d'abord la liste des parcs POTA, dans les Réglages (Parcs POTA). D'ici là, les parcs chassés apparaissent au locator du QSO.",
+    "ja": "POTA: 先に設定 (POTA の公園) で POTA の公園一覧をダウンロードしてください。それまでは、ハントした公園は QSO のグリッドの位置に表示されます。",
+    "ko": "POTA: 먼저 설정(POTA 공원)에서 POTA 공원 목록을 내려받으세요. 그 전까지는 헌트한 공원이 QSO의 그리드 위치에 표시됩니다."
+   },
+   "after": {
+    "de": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "es": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "fr": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "ja": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "ko": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings"
    }
   },
   "Palette:": {
@@ -1295,6 +1343,22 @@
     "fr": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
     "ja": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
     "ko": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)"
+   }
+  },
+  "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, POTA Parks), else at the QSO's grid": {
+   "translations": {
+    "de": "Die gejagten (ein Abzeichen mit Baum, in den Farben der Karte) und aktivierten (mit Stern) POTA-Parks, mit der POTA-Parkliste (Einstellungen, POTA-Parks) an den Parks selbst, sonst am Locator des QSOs",
+    "es": "Los parques POTA cazados (una insignia con un árbol, en los colores del mapa) y activados (con una estrella), en los propios parques con la lista de parques de POTA (Ajustes, Parques POTA), si no, en la cuadrícula del QSO",
+    "fr": "Les parcs POTA chassés (un badge avec un arbre, aux couleurs de la carte) et activés (avec une étoile), sur les parcs eux-mêmes avec la liste des parcs POTA (Réglages, Parcs POTA), sinon au locator du QSO",
+    "ja": "ハントした POTA の公園 (マップの色の木のバッジ) とアクティベーションした公園 (星付き)。POTA の公園一覧 (設定、POTA の公園) があれば公園の位置に、なければ QSO のグリッドに表示",
+    "ko": "헌트한 POTA 공원(지도 색의 나무 배지)과 액티베이션한 공원(별 표시). POTA 공원 목록(설정, POTA 공원)이 있으면 공원 위치에, 없으면 QSO의 그리드에 표시"
+   },
+   "after": {
+    "de": "The POTA parks you have QSOs with (hunted)",
+    "es": "The POTA parks you have QSOs with (hunted)",
+    "fr": "The POTA parks you have QSOs with (hunted)",
+    "ja": "The POTA parks you have QSOs with (hunted)",
+    "ko": "The POTA parks you have QSOs with (hunted)"
    }
   },
   "The version each log declares (ADIF_VER)": {

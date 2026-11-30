@@ -567,9 +567,10 @@ void layerChanged(MapLayerId id, int which) {
     fillLook();
     if (id == kLayerSpots) refreshSpots();
     bool on = which != 2 && (which == 0 ? mw.show[id] : mw.overlay[id]).state == NSControlStateValueOn;
-    if (on && id == kLayerIota && ADIFIotaGroups().empty()) setStatus("IOTA: download IOTA's group list first, in Settings (IOTA Groups).");
+    if (on && id == kLayerIota && ADIFIotaGroups().empty()) setStatus("IOTA: download IOTA's group list first, in Settings (Reference Data, IOTA groups).");
     if (on && id == kLayerPota && !ADIFPotaParks().size())
-        setStatus("POTA: download POTA's park list first, in Settings (POTA Parks). Until then, the parks you hunted show at the QSO's grid.");
+        setStatus("POTA: download POTA's park list first, in Settings (Reference Data, POTA parks). Until then, the parks you hunted show at the "
+                  "QSO's grid.");
     if (!mw.applyingView && !live() && quickView() != -1) {  // History's layers as you set them: no Quick View
         settings::mapQuickView.set(-1);
         fillQuickViews();

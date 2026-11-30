@@ -827,7 +827,7 @@ void fillViewList() {
     else if (kind == kListSelected)
         hint = rows.empty() ? tr("Click a square, contact, park or area on the map for its QSOs.")
                             : tr("The QSOs of what you clicked on the map. Double-click one to go to it in the log.");
-    else if (kind == kListParks && !ADIFPotaParks().size()) hint = tr("Download POTA's park list first: Settings, POTA Parks.");
+    else if (kind == kListParks && !ADIFPotaParks().size()) hint = tr("Download POTA's park list first: Settings, Reference Data, POTA parks.");
     else if (kind == kListParks && !st[kLayerPota].show && !st[kLayerPota].overlay)
         hint = tr("Tick the POTA layer's Show (the parks you worked) or Overlay (the others) to list its parks.");
     else if (kind == kListSpots && !st[kLayerSpots].show) hint = tr("Tick the Spots layer's Show to list the stations spotted.");

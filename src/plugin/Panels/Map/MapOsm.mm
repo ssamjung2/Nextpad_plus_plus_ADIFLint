@@ -1,5 +1,5 @@
 // Map Detail on the Map: OpenStreetMap's land, water, land use, buildings, roads, rail,
-// boundaries and place and street names, from the regions downloaded in Settings → Map Detail
+// boundaries and place and street names, from the regions downloaded in Settings → Reference Data → Offline map regions
 // (MapDetail.h), drawn over the Natural Earth base where a region has tiles. Each tile is
 // decoded once (adif_mvt) into paths on the map's plane, by kind, and kept for the next frames
 // (on the globe, while it isn't turned). The layers and kinds are those of Protomaps' basemap

@@ -159,6 +159,25 @@ void programs() {
     CHECK(!menuState(programsMenu, @"IOTA (islands): 1") && menuAction(programsMenu, @"IOTA (islands)") &&
               menuState(programsMenu, @"IOTA (islands): 1") && menuState(programsMenu, @"SOTA (summits): none"),
           "Other programs: IOTA starts hidden and can be shown; the common programs are listed");
+    {  // The Map's texts that send people to Settings name its pages as they are now (Reference Data and its datasets), none by a page
+       // or card it had before (POTA Parks, IOTA Groups, Map Detail, QSO Data, Park Outlines): every label, button and tooltip in the Map.
+        NSString *potaTip = viewWithIdentifier(mapw.contentView, @"map.show.pota").toolTip ?: @"";
+        NSMutableArray *views = [NSMutableArray array];
+        collect(mapw.contentView, NSView.class, views);
+        NSRegularExpression *before = [NSRegularExpression regularExpressionWithPattern:@"Settings[^.]{0,4}(POTA Parks|IOTA Groups|Map Detail|QSO Data|Park Outlines)"
+                                                                              options:0 error:nil];
+        std::string old;
+        for (NSView *v in views) {
+            NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:v.toolTip ?: @""];
+            if ([v isKindOfClass:NSTextField.class]) [texts addObject:((NSTextField *)v).stringValue ?: @""];
+            if ([v isKindOfClass:NSButton.class]) [texts addObject:((NSButton *)v).title ?: @""];
+            for (NSString *t in texts)
+                if ([before firstMatchInString:t options:0 range:NSMakeRange(0, t.length)]) old += std::string(" '") + t.UTF8String + "'";
+        }
+        CHECK([potaTip containsString:@"(Settings, Reference Data, POTA parks)"] && old.empty(),
+              "The Map's texts name Settings' pages as they are now: the POTA layer's says (Settings, Reference Data, POTA parks) (not:%s)",
+              old.empty() ? " none" : old.c_str());
+    }
     auto setting = [&](NSString *key) -> NSString * { return @(iniValue(key.UTF8String).c_str()); };  // as ADIFLint.ini has it
     {  // Other programs' own box: off hides them all, on brings back those shown before (IOTA too, now).
         NSButton *others = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.others");

@@ -120,7 +120,7 @@ const LayerUi kLayerUi[] = {
      N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers")},
     {kLayerPota, @"pota", N(@"POTA"), &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels,
      N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
-     @"POTA's park list (Settings, POTA Parks), else at the QSO's grid"),
+     @"POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"),
      N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
      N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
      @"names once zoomed in to fewer")},
