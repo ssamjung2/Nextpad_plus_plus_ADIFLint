@@ -164,10 +164,55 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
     NSArray<NSAccessibilityCustomAction *> *actions = clockOf(@"local").accessibilityCustomActions;
     bool movedLeft = actions.count == 2 && [actions[0].name isEqualToString:@"Move Left"] && actions[0].handler();
     std::string afterLeft = saved(@"clockZones");
-    actions = clockOf(@"local").accessibilityCustomActions;
-    if (actions.count == 2) actions[1].handler();
+    for (NSAccessibilityCustomAction *a in clockOf(@"local").accessibilityCustomActions)  // first now: Move Right is its one action
+        if ([a.name isEqualToString:@"Move Right"]) a.handler();
     CHECK(movedLeft && afterLeft == "local,UTC,America/Chicago" && saved(@"clockZones") == "UTC,local,America/Chicago",
           "Clocks: Move Left and Move Right as VoiceOver's actions (%s)", afterLeft.c_str());
+    {  // Without a pointer (HIG, Accessibility: "Let people use the keyboard alone"): a clock takes the keyboard (a Tab stop, a focus ring
+       // round it); Option-Right moves it a step along the clocks' order and Option-Left back, the keyboard staying on it and its place said
+       // to VoiceOver; clockZones as the drag to the same place writes it; its menu's Move Left off at the first clock and Move Right at
+       // the last; VoiceOver's actions only those it can make there. The order left as it was.
+        NSView *utc = clockOf(@"UTC");
+        NSResponder *keyboardWas = cw.firstResponder;
+        bool takes = utc.acceptsFirstResponder && utc.canBecomeKeyView == NSApp.isFullKeyboardAccessEnabled && [cw makeFirstResponder:utc] &&
+                     cw.firstResponder == utc;  // a Tab stop with keyboard navigation on
+        auto key = [&](unsigned short code) {
+            unichar c = code == 123 ? NSLeftArrowFunctionKey : NSRightArrowFunctionKey;
+            NSString *k = [NSString stringWithCharacters:&c length:1];
+            [cw sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad |
+                                                        NSEventModifierFlagFunction timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:cw.windowNumber
+                                              context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:code]];
+            pump(0.1);
+        };
+        key(124);
+        std::string keyOrder = saved(@"clockZones");
+        NSString *said = [NSClassFromString(@"ADIFStatusClock") valueForKey:@"lastMoveSaid"] ?: @"";
+        bool followed = cw.firstResponder == clockOf(@"UTC");
+        key(123);
+        bool keyBack = saved(@"clockZones") == "UTC,local,America/Chicago" && cw.firstResponder == clockOf(@"UTC");
+        [cw makeFirstResponder:keyboardWas];
+        pickUp(@"UTC");
+        over(chi, 0.1);
+        [(id<NSDraggingDestination>)shelf performDragOperation:info];
+        std::string dragOrder = saved(@"clockZones");
+        pickUp(@"UTC");
+        over(@"local", 0.1);
+        [(id<NSDraggingDestination>)shelf performDragOperation:info];
+        auto names = [&](NSView *clock) {
+            std::string out;
+            for (NSAccessibilityCustomAction *a in clock.accessibilityCustomActions) out += std::string(out.empty() ? "" : ", ") + a.name.UTF8String;
+            return out;
+        };
+        NSMenu *firstMenu = clockOf(@"UTC").menu, *lastMenu = clockOf(chi).menu;
+        bool ends = ![firstMenu itemWithTitle:@"Move Left"].enabled && [firstMenu itemWithTitle:@"Move Right"].enabled &&
+                    [lastMenu itemWithTitle:@"Move Left"].enabled && ![lastMenu itemWithTitle:@"Move Right"].enabled;
+        std::string first = names(clockOf(@"UTC")), last = names(clockOf(chi));
+        CHECK(takes && keyOrder == "local,UTC,America/Chicago" && keyOrder == dragOrder && followed && [said isEqualToString:@"UTC, position 2 of 3"] &&
+                  keyBack && ends && first == "Move Right" && last == "Move Left" && saved(@"clockZones") == "UTC,local,America/Chicago",
+              "Clocks without a pointer: UTC takes the keyboard (%d); Option-Right %s, as the drag writes it (%s), said '%s'; Option-Left back (%d); "
+              "the menus off at the ends (%d); VoiceOver's actions: the first %s, the last %s",
+              takes, keyOrder.c_str(), dragOrder.c_str(), said.UTF8String, keyBack, ends, first.c_str(), last.c_str());
+    }
 
     {  // London, Tokyo and Sydney too, each face, for the picture; then removed
         choose(clockOf(chi).menu, @[ @"Colour", @"By Time Zone" ]);
