@@ -234,13 +234,28 @@ void layouts() {
             }
             for (NSView *k in v.subviews) cut(k, out);
         };
+        // With the toolbar (Windowing/ConsoleToolbar.h): at its least size the window is its content's least (the frames' and the status
+        // bar's, which the toolbar leaves as they were) under its title bar with the toolbar; the toolbar's height is what that bar has
+        // over a title bar alone (measured, not assumed: it differs between macOS versions).
         // The panel buttons go into the toolbar's overflow menu first, the layout menu last (HIG Toolbars: define which items move
         // there): at each layout's least size the layout menu in view (and the buttons, which these layouts' widths leave room for).
         std::string overflowed, overflowBad, overflowSaid;
+        std::string lessThan;
+        CGFloat barHeight = 0, titleBar = NSHeight([NSWindow frameRectForContentRect:NSMakeRect(0, 0, 100, 100) styleMask:host.styleMask]) - 100;
         for (NSInteger i = 0; i < count; ++i) {
             chooseLayout(i);
             [host setContentSize:host.contentMinSize];
             pump(0.3);
+            {
+                CGFloat bar = NSHeight(host.frame) - NSHeight(host.contentView.frame);
+                if (!barHeight) barHeight = bar;
+                if (std::fabs(bar - barHeight) > 0.5 || std::fabs(host.minSize.height - (host.contentMinSize.height + bar)) > 0.5 ||
+                    std::fabs(host.minSize.width - host.contentMinSize.width) > 0.5 ||
+                    std::fabs(NSHeight(host.contentView.frame) - host.contentMinSize.height) > 0.5)
+                    lessThan += " " + std::to_string((long)i) + ": the window " + NSStringFromSize(host.frame.size).UTF8String + ", least " +
+                                NSStringFromSize(host.minSize).UTF8String + ", content least " +
+                                NSStringFromSize(host.contentMinSize).UTF8String + ";";
+            }
             {
                 NSToolbarItem *layoutShown = toolbarItem(host, @"console.toolbar.layout");
                 NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
@@ -286,6 +301,35 @@ void layouts() {
               "wide, the panel buttons in the overflow menu, listed there as the Panels menu lists them (%s;%s%s)",
               (long)count, overflowSaid.c_str(), overflowBad.c_str(),
               overflowed.empty() ? "" : (" overflowed at the least size of" + overflowed).c_str());
+        // And the room it keeps is whole: each layout chosen with the window at its least size (the console sizes its frames as it
+        // builds them), every frame at least its panels' least size. (A window made smaller with a layout in it gives each split's frames
+        // its change in proportion, as it did before the toolbar: the frames are sized to their least only as the console builds them.)
+        for (NSInteger i = 0; i < count; ++i) {
+            chooseLayout(i);
+            [host setContentSize:host.contentMinSize];
+            pump(0.2);
+            chooseLayout(i);
+            pump(0.3);
+            NSMutableArray *framesNow = [NSMutableArray array];
+            std::function<void(NSView *)> seekFrames = [&](NSView *v) {
+                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"]) [framesNow addObject:v];
+                else
+                    for (NSView *k in v.subviews) seekFrames(k);
+            };
+            seekFrames(host.contentView);
+            for (NSView *f in framesNow) {
+                NSSize least = [[f valueForKey:@"leastSize"] sizeValue];
+                if (NSWidth(f.frame) < least.width - 0.5 || NSHeight(f.frame) < least.height - 0.5)
+                    lessThan += " " + std::to_string((long)i) + ": a frame " + NSStringFromSize(f.frame.size).UTF8String + " under its least " +
+                                NSStringFromSize(least).UTF8String + " in " + NSStringFromSize(host.contentView.frame.size).UTF8String + ";";
+            }
+            if (framesNow.count == 0) lessThan += " " + std::to_string((long)i) + ": no frames;";
+        }
+        CHECK(count && lessThan.empty() && barHeight > titleBar,
+              "Operating Console at its least size, with its toolbar: the window its content's least (the frames' and the status bar's) "
+              "under a title bar of %.0f points with the toolbar (%.0f more than a title bar alone); each layout chosen there, every frame "
+              "at least its panels' least size (%ld layouts;%s)",
+              barHeight, barHeight - titleBar, (long)count, lessThan.c_str());
         [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
     }
     {  // the window at its least: the buttons move, none is lost
