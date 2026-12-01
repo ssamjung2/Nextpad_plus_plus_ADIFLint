@@ -1297,11 +1297,13 @@ static const struct {
         [super keyDown:event];
     }
 }
+// The ring round the heading, drawn inside the bounds it gives (AppKit and Accessibility's zoom size the ring by them), as the
+// Map's card heading draws its own.
 - (NSRect)focusRingMaskBounds {
     return self.bounds;
 }
 - (void)drawFocusRingMask {
-    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, -4, -4) xRadius:8 yRadius:8] fill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1, 1) xRadius:6 yRadius:6] fill];
 }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event {
     return YES;
