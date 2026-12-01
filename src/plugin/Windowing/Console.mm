@@ -3,6 +3,7 @@
 
 #import "Foundation/L10n.h"
 #import "UI/Night.h"
+#import "Windowing/ConsoleToolbar.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
 #import "Foundation/Strings.h"
@@ -638,6 +639,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
+    ADIFConsoleToolbar *_toolbar;  // its window's (ConsoleToolbar.h)
 }
 
 + (instancetype)shared {
@@ -729,6 +731,22 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         settings::consoleLayoutPreset.set(_presetId);
     }
     [self noteAdjusted];
+    [self showLayoutInForce];  // every change of the layout in force is saved here
+}
+
+// The toolbar's layout menu names the layout in force: a built-in one by its name (a style's own, kept by its Save, by its style's
+// layout's), yours by your name for it, none (yours deleted while in force) as Console Layout Options; its tooltip says what it is for.
+- (void)showLayoutInForce {
+    if (!_toolbar) return;
+    NSString *name = T(@"Console Layout Options"), *tip = name;
+    bool own = _presetId.rfind("style:", 0) == 0;
+    if (const layout::Preset *p = layout::preset(own ? _presetId.substr(6) : _presetId)) {
+        name = T(@(p->name));
+        tip = own ? T(@"Yours, kept with Save") : T(@(p->description));
+    } else if (_presetId.rfind("mine:", 0) == 0) {
+        name = ADIFString(_presetId.substr(5));
+    }
+    [_toolbar showLayout:name tip:tip];
 }
 
 // A layout as you changed it, else as it comes (built in, or yours as saved).
@@ -788,6 +806,13 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
                                                        defer:NO];
     _host.title = T(@"Operating Console");
     _host.identifier = @"console.window";
+    // Its toolbar, before its frame is set: a window takes a toolbar by growing round its content, and the frame kept is the whole
+    // window's. Unified with the title bar (11.0).
+    [self optionsMenuItem];
+    _toolbar = [[ADIFConsoleToolbar alloc] initWithLayouts:_optionsMenu];
+    _host.toolbarStyle = NSWindowToolbarStyleUnified;
+    _host.toolbar = _toolbar.toolbar;
+    [self showLayoutInForce];
     _host.releasedWhenClosed = NO;
     _host.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     _host.autorecalculatesKeyViewLoop = YES;
@@ -1576,6 +1601,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (void)retitleMenu {
     if (_host) _host.title = T(@"Operating Console");
+    [_toolbar retitle];
+    [self showLayoutInForce];
     if (!_optionsMenuItem) return;
     _optionsMenuItem.title = T(@"Console Layout Options");
     _optionsMenu.title = _optionsMenuItem.title;

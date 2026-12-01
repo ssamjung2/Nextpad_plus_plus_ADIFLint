@@ -159,6 +159,23 @@ void layouts() {
               [layouts.firstObject.toolTip isEqualToString:@"QSO, log and spots with map and details below"],
           "Console Layout Options groups short preset names and retains descriptions as tooltips");
     CHECK(removeLayout && !removeLayout.enabled, "Delete Saved Layout is disabled for a built-in layout");
+    // The console's toolbar (Windowing/ConsoleToolbar.h): its layout menu shows Console Layout Options' own menu, the one the plugin's
+    // menu holds (not a copy); and the toolbar keeps nothing: not customisable, its configuration not autosaved (AppKit would keep it in
+    // the defaults, as "NSToolbar Configuration" and its identifier), nothing of it in the ini.
+    NSMenuToolbarItem *layoutItem = (NSMenuToolbarItem *)toolbarItem(host, @"console.toolbar.layout");
+    {
+        NSToolbar *bar = host.toolbar;
+        std::string kept;
+        for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
+            if ([key containsString:@"console.toolbar"]) kept += std::string(" ") + key.UTF8String;
+        CHECK([layoutItem isKindOfClass:NSMenuToolbarItem.class] && layoutItem.menu == layoutMenu && layoutMenu.supermenu != nil &&
+                  [bar.identifier isEqualToString:@"console.toolbar"],
+              "the console's toolbar: its layout menu is Console Layout Options' own menu, the plugin's menu's still (%s in %s)",
+              layoutItem.menu.title.UTF8String ?: "no menu", layoutMenu.supermenu.title.UTF8String ?: "none");
+        CHECK(bar && !bar.allowsUserCustomization && !bar.autosavesConfiguration && kept.empty() && ini().find("toolbar") == std::string::npos,
+              "the console's toolbar keeps nothing: not customisable, its configuration not autosaved, no defaults key and no ini line for "
+              "it (%s)", kept.empty() ? "none" : kept.c_str());
+    }
     auto mapNamed = [&]() {  // a frame of the console names the Map (its menu, or a tab): asked of the console, not the Map
         bool named = false;
         std::function<void(NSView *)> seek = [&](NSView *v) {
@@ -172,9 +189,12 @@ void layouts() {
         if (host.visible) seek(host.contentView);
         return named;
     };
+    std::string misnamed;  // each layout the toolbar's layout menu doesn't name as it is chosen
     for (NSInteger i = 0; i < count; ++i) {
         chooseLayout(i);
         pump(0.3);
+        if (![layoutItem.title isEqualToString:layouts[(NSUInteger)i].title])
+            misnamed += std::string(" ") + layouts[(NSUInteger)i].title.UTF8String + ": " + (layoutItem.title.UTF8String ?: "none") + ";";
         [host.contentView layoutSubtreeIfNeeded];
         std::vector<NSRect> rects;
         std::string bad;
@@ -199,6 +219,8 @@ void layouts() {
         if (mapNamed() && !mapLooked) bad += " the Map in a frame but not measured";
         CHECK(bad.empty(), "Operating Console %ld: no frame over another, New QSO's buttons in view (%s)", (long)i, bad.c_str());
     }
+    CHECK(count && misnamed.empty(), "the console's toolbar names each layout as it is chosen, as Console Layout Options does (%ld layouts;%s)",
+          (long)count, misnamed.c_str());
     {  // every layout at the window's least size: no button or menu cut off in any frame
         int controls = 0;  // the buttons and menus looked at (the positive half: the Map's were found)
         std::function<void(NSView *, std::string &)> cut = [&](NSView *v, std::string &out) {
@@ -659,6 +681,14 @@ void layouts() {
                       mine.state == NSControlStateValueOn && [saved containsString:@"consoleLayouts={\"v\":1,\"layouts\":[{\"name\":\"Test Evening\""] &&
                       [saved containsString:@"\"selected\":true,\"sidebar\":false}}}}]}"] && removeLayout.enabled,
                   "Save Layout As...: a sheet for its name; the console and the Map's hidden sidebar kept as \"Test Evening\", listed and ticked");
+            {  // the toolbar's layout menu, the same menu: your layout listed as it opens, and its name the menu's title
+                [layoutItem.menu.delegate menuNeedsUpdate:layoutItem.menu];
+                bool listed = false;
+                for (NSMenuItem *mi in layoutItem.menu.itemArray)
+                    listed = listed || [mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.mine.Test Evening"];
+                CHECK(listed && [layoutItem.title isEqualToString:@"Test Evening"],
+                      "the console's toolbar follows a layout of yours: listed in its layout menu, which names it (%s)", layoutItem.title.UTF8String);
+            }
             chooseLayout(0);
             pump(0.3);
             [sideToggle performClick:nil];  // the sidebar shown again outside your layout
@@ -691,6 +721,9 @@ void layouts() {
                       [gone.title isEqualToString:@"Test Evening"] && !item(@"org.nextpad.adiflint.layouts.mine.Test Evening") &&
                       !item(@"org.nextpad.adiflint.layouts.delete").enabled && ![ini() containsString:@"Test Evening"] && !sidebar.hidden,
                   "Delete Saved Layout: your layout gone from the menu and settings; the console stays as it is");
+            CHECK([layoutItem.title isEqualToString:@"Console Layout Options"],
+                  "the console's toolbar, your layout in force deleted: its layout menu names none, titled Console Layout Options (%s)",
+                  layoutItem.title.UTF8String);
             chooseLayout(0);
             pump(0.3);
         }

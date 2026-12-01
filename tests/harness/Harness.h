@@ -223,6 +223,9 @@ NSTextField *summaryLabel(NSView *v);
 void collect(NSView *v, Class cls, NSMutableArray *out);
 /// The view in `v` (v included) with that identifier.
 NSView *viewWithIdentifier(NSView *v, NSString *ident);
+/// A window's toolbar item with that identifier, as viewWithIdentifier finds a view: an item of its toolbar, or a button of a group
+/// of them (a group's subitem); nil when it has none. Its group and its place there in `group` and `index`, when asked.
+NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **group = nullptr, NSInteger *index = nullptr);
 /// The popup offering `item` (a window can have several).
 NSPopUpButton *findPopupWith(NSView *v, NSString *item);
 /// The first popup in `v`.

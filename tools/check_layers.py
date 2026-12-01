@@ -424,8 +424,11 @@ RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyl
 RETIRED_KEYS = {'panelItem': 'panelId'}
 # Names private to one file: in code anywhere else they fail (the classes a window host is made of are WindowHost.mm's own; a
 # string naming one, a runtime class name, is not code).
-PRIVATE = {'ADIFHostPanel': 'src/plugin/Windowing/WindowHost.mm', 'ADIFHostWindow': 'src/plugin/Windowing/WindowHost.mm'}
+PRIVATE = {'ADIFHostPanel': 'src/plugin/Windowing/WindowHost.mm', 'ADIFHostWindow': 'src/plugin/Windowing/WindowHost.mm',
+           'ADIFConsoleLayoutItem': 'src/plugin/Windowing/ConsoleToolbar.mm'}
 PRIVATE_USE = 'hold windowing::makeHost\'s __kindof NSWindow<ADIFWindowHost> * and ask for a panel by its kind (HostKind)'
+# What to use instead, where it isn't PRIVATE_USE.
+PRIVATE_USES = {'ADIFConsoleLayoutItem': 'the console\'s toolbar is ADIFConsoleToolbar (Windowing/ConsoleToolbar.h)'}
 # View identifiers are lower case (10.1, <surface>.<part>[.<detail>]): each retired one, and the part one was made from.
 _LOWERED = (['settings.mapdisplay.' + n for n in ('dayNight', 'greyLine', 'nightNote', 'spotLines', 'parkOutlines', 'sunTime',
                                                     'legendLayout', 'textSize', 'spotMode', 'spotFreq', 'spotAge', 'spotTime', 'spotSnr',
@@ -498,7 +501,8 @@ def vocabulary_check():
                 out.append(f'{rel}:{line(m.start())}: {m.group(0)} is retired: {new} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
         for m in private.finditer(code):
             if rel != PRIVATE[m.group(1)]:
-                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is private to {PRIVATE[m.group(1)]}: {PRIVATE_USE} '
+                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is private to {PRIVATE[m.group(1)]}: '
+                           f'{PRIVATE_USES.get(m.group(1), PRIVATE_USE)} '
                            f'(docs/WINDOWING_ARCHITECTURE.md, 10.2)')
         for offset, s in literals(src):
             if s in RETIRED_KEYS:

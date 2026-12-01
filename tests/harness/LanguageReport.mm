@@ -2,7 +2,10 @@
 
 // The language report (ADIFLINT_TEST_LANG_REPORT; tools/lang-report.sh and the lang_layout test read it): every command run and every
 // window it opens visited, the families' popups and the Map's panels too, listing each text the language's table didn't change
-// (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). Its own mode, as one sweep over every window.
+// (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). A window's toolbar too: its items' names, titles,
+// tooltips and menu forms, and the controls it draws in the title bar; the Operating Console's again at its least size; a window's
+// title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure). Its own mode, as one sweep over every
+// window.
 //
 // Modes:    the language report only (after the shell's menu sections); the run then ends, exit 0, with no tear-down.
 
@@ -32,8 +35,20 @@ void report() {
     // Text cut short: a one-line label, button or popup narrower than its text. Table cells
     // truncate by design; wrapping labels grow down.
     std::map<std::string, std::set<std::string>> clipped;
+    // A window's title as AppKit draws it in a unified toolbar's bar, which it shortens to make room for the toolbar's items (the
+    // whole title in the Window menu and on hover): said apart (SHORTENED), as the title's length is HIG's (Toolbars: "keep the title
+    // under 15 characters"), not a layout's.
+    std::map<std::string, std::set<std::string>> shortened;
     std::function<void(NSView *, std::set<std::string> &)> clips = [&](NSView *v, std::set<std::string> &out) {
         if (v.hidden) return;
+        if ([v isKindOfClass:NSTextField.class] && v.window.title.length && [((NSTextField *)v).stringValue isEqualToString:v.window.title] &&
+            v.window.contentView && ![v isDescendantOf:v.window.contentView]) {
+            CGFloat need = v.intrinsicContentSize.width;
+            if (need != NSViewNoIntrinsicMetric && need > NSWidth(v.frame) + 1)
+                shortened[v.window.title.UTF8String].insert(std::string(v.window.title.UTF8String) + " (" + std::to_string((int)need) + " > " +
+                                                            std::to_string((int)NSWidth(v.frame)) + ")");
+            return;
+        }
         // Settings' sidebar is a list, whose cells truncate as any table's do; a page's name cut short there is text cut short all the
         // same: each row's labels have to fit their cell.
         if ([v isKindOfClass:NSOutlineView.class] && [v.identifier isEqualToString:@"settings.sidebar"]) {
@@ -87,6 +102,38 @@ void report() {
         add(v.toolTip);
         for (NSView *sub in v.subviews) texts(sub, out);
     };
+    // A window's toolbar: each item's name, title and tooltip, a group's buttons' too, and what its overflow menu would show (each
+    // item's menu form and that form's menu); then the controls the toolbar draws (in the title bar, beside the window's content view:
+    // the layout menu's pull-down, the window's title).
+    auto toolbarTexts = [&](NSWindow *w, std::set<std::string> &out) {
+        auto add = [&](NSString *t) {
+            if (!t.length || (marker && [t containsString:@(marker)])) return;
+            if (![t rangeOfCharacterFromSet:NSCharacterSet.lowercaseLetterCharacterSet].length) return;
+            out.insert(std::string("(toolbar) ") + t.UTF8String);
+        };
+        for (NSToolbarItem *item in w.toolbar.items) {
+            NSMutableArray<NSToolbarItem *> *all = [NSMutableArray arrayWithObject:item];
+            if ([item isKindOfClass:NSToolbarItemGroup.class]) [all addObjectsFromArray:((NSToolbarItemGroup *)item).subitems];
+            for (NSToolbarItem *i in all) {
+                add(i.label);
+                add(i.toolTip);
+                if (![i isKindOfClass:NSToolbarItemGroup.class]) add(i.title);
+            }
+            NSMenuItem *form = item.menuFormRepresentation;
+            add(form.title);
+            [form.submenu.delegate menuNeedsUpdate:form.submenu];
+            for (NSMenuItem *mi in form.submenu.itemArray) add(mi.title);
+        }
+    };
+    auto toolbarView = [&](NSWindow *w) -> NSView * {
+        std::function<NSView *(NSView *)> seek = [&](NSView *v) -> NSView * {
+            if ([NSStringFromClass(v.class) isEqualToString:@"NSToolbarView"]) return v;
+            for (NSView *k in v.subviews)
+                if (NSView *f = seek(k)) return f;
+            return nil;
+        };
+        return w.toolbar && w.contentView.superview ? seek(w.contentView.superview) : nil;
+    };
     auto visit = [&]() {
         for (NSWindow *w in NSApp.windows) {
             if (!w.visible || !w.contentView) continue;
@@ -95,6 +142,21 @@ void report() {
             overlapping[name] = std::max(overlapping[name], overlaps(w.contentView));
             texts(w.contentView, untranslated[name]);
             clips(w.contentView, clipped[name]);
+            if (NSView *bar = toolbarView(w)) {
+                toolbarTexts(w, untranslated[name]);
+                clips(bar, clipped[name]);
+                // The console at its least size: the toolbar's controls none cut short there either (what doesn't fit goes into the
+                // overflow menu, whose texts are above).
+                if ([w.identifier isEqualToString:@"console.window"]) {
+                    NSRect was = w.frame;
+                    [w setContentSize:w.contentMinSize];
+                    pump(0.3);
+                    [w.contentView.superview layoutSubtreeIfNeeded];
+                    clips(bar, clipped[name + " at its least size"]);
+                    [w setFrame:was display:NO];
+                    pump(0.1);
+                }
+            }
             if (marker && !w.title.length) continue;
             if (marker && ![w.title containsString:@(marker)]) untranslated[name].insert(std::string("(window title) ") + name);
         }
@@ -139,6 +201,8 @@ void report() {
         if (k) std::printf("OVERLAP [%s] %d\n", w.c_str(), k);
     for (const auto &[w, list] : clipped)
         for (const std::string &t : list) std::printf("CLIPPED [%s] %s\n", w.c_str(), t.c_str());
+    for (const auto &[w, list] : shortened)
+        for (const std::string &t : list) std::printf("SHORTENED [%s] %s\n", w.c_str(), t.c_str());
 }
 
 }  // namespace languagereport

@@ -126,6 +126,21 @@ NSView *viewWithIdentifier(NSView *v, NSString *ident) {
         if (NSView *f = viewWithIdentifier(s, ident)) return f;
     return nil;
 }
+NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **group, NSInteger *index) {
+    for (NSToolbarItem *item in w.toolbar.items) {
+        if ([item.itemIdentifier isEqualToString:ident]) return item;
+        if (![item isKindOfClass:NSToolbarItemGroup.class]) continue;
+        NSArray<NSToolbarItem *> *buttons = ((NSToolbarItemGroup *)item).subitems;
+        for (NSUInteger i = 0; i < buttons.count; ++i)
+            if ([buttons[i].itemIdentifier isEqualToString:ident]) {
+                if (group) *group = (NSToolbarItemGroup *)item;
+                if (index) *index = (NSInteger)i;
+                return buttons[i];
+            }
+    }
+    return nil;
+}
+
 // A view's area in window coordinates, clipped by the scroll views it is in:
 // table rows scrolled out of sight are hidden, not overlapping.
 NSRect visibleInWindow(NSView *v) {
