@@ -888,7 +888,9 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   Honolulu, London, Berlin, Tokyo, Sydney); or any time zone under **Other Time Zones**, by region.
   A city's clock is blue and named for its city. **Remove Clock** removes one (the last one stays).
 - Drag a clock to move it: a line shows where it will go. **Move Left** and **Move Right** in its
-  menu, and VoiceOver's actions, move it too.
+  menu (greyed at the ends), **Option-Left Arrow** and **Option-Right Arrow** with the keyboard on it
+  (Tab reaches a clock with keyboard navigation on), and VoiceOver's actions move it too; VoiceOver
+  says its new place.
 - Control-click a clock for its own menu, which sets how that clock looks:
   - **Style**: **Digital** or **Analog**. Digital has two faces: **LED**, seven-segment digits
     that lean a little, and **VFD**, the upright dot-matrix characters of a vacuum fluorescent
@@ -998,7 +1000,7 @@ and its Visible Panels, and in the Panels menu (**Show Sync Activity**). It list
 watches a log file a program adds to. The programs are set up in **Settings → Applications**
 (see [Applications](#applications) below); **Listens to** names them and **Applications…**
 opens that page. It only listens: it never sends anything, and it takes messages only from
-this Mac unless you tick **Accept from other computers** there.
+this Mac unless you switch on **Accept from other computers** there.
 
 ![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/monitor.png)
 
@@ -1021,7 +1023,7 @@ added again. A log with broken structure (wrong lengths, a record without `<EOR>
 touched: the QSOs wait in the queue until it's repaired. A message without a call, date,
 time, mode, or band or frequency is listed as **Not logged** and left out.
 
-**Start** listens and **Stop** stops; **Start when Nextpad++ starts** starts it every time.
+**Start** listens and **Stop** stops; the switch **Start when Nextpad++ starts** starts it every time.
 The headline says what it listens to, and the table lists every QSO that arrived and what
 became of it. Double-click one added to the open log to go to its record; **Copy as ADIF**
 copies the selected ones.
@@ -1033,7 +1035,8 @@ QSOs no pipeline takes.
 ### Sync
 
 **Settings → Sync** decides what happens to the QSOs your applications log, and when. Each
-**pipeline** is a card: **Add…** makes one, and its switch turns it off without removing it. Open
+**pipeline** is a card: **Add…** makes one, and its switch (the card's first row) turns it off without
+removing it; **Remove Pipeline** asks first, in a sheet. Open
 it: it is made of sub-cards, one for where its QSOs come from, one for each step, and one for each
 place they go, each opening to its settings. Every change is kept as you make it.
 
@@ -1146,7 +1149,7 @@ version became cards the first time Settings opened.
   sending logged contacts to N1MM logging software** with port `2333`, and use the ADIF
   source.
 - **N1MM Logger+** runs on Windows: in Config → Config Ports… → Broadcast Data, tick
-  **Contacts** and give this Mac's address and port, such as `192.168.1.20:12060`, then tick
+  **Contacts** and give this Mac's address and port, such as `192.168.1.20:12060`, then switch on
   **Accept from other computers** on the Applications page
   ([N1MM: External UDP Broadcasts](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/),
   read 2026-10-10).
@@ -2780,10 +2783,19 @@ as in macOS System Settings, lists eleven pages under five headings, each page w
 Click a page, or move through them with the arrow keys or by typing a page's name, to see its
 settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
 it has no minimise button. Each setting is a row: its name, a line under it where the name isn't enough, and its
-control at the right. A switch is a row of its own (only Accounts' cards keep theirs in the heading). A row that
-can't be used now is dimmed, and the line under its name says why. A group's buttons sit at its right, and a
-question about something that can't be taken back (Database's **Delete...** and **Restore...**) comes down from
-the window's title bar as a sheet. In Reference Data each dataset is a row: its name, what it is for, a
+control at the right. A switch is a row of its own; a card's switch is the first row inside it, named as the card,
+and the card's pill says **Off** while it is off. A row that can't be used now is dimmed, and the line under its
+name says why; when every row of a group is dimmed for the same reason, the group says it once, under it (each
+row's tooltip says it too). A card with a single row shows the row alone, without a heading over it (General's
+Night Mode, Offline Mode, Slow Network Connection and Language). A group's buttons sit at its right, and a
+question about something that can't be taken back (Database's **Delete...** and **Restore...**, Sync's **Remove
+Pipeline**) comes down from the window's title bar as a sheet, its button in red: Return doesn't press it, and
+Escape cancels. A card that opens and closes has a disclosure triangle at its left: click it or the card's
+heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its handle; or, with the
+keyboard on its heading (Tab reaches it with keyboard navigation on: System Settings › Keyboard), press
+**Option-Up Arrow** or **Option-Down Arrow**, and Space or the Right and Left Arrows open and close it;
+Control-click the heading for **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom** (greyed where the
+card can't go). VoiceOver offers the same moves on the card and says its new place. In Reference Data each dataset is a row: its name, what it is for, a
 status pill and one button. The pill says **Installed** for data that is there and ready to use,
 **Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
 download didn't come, with the reason under the row; park outlines and map regions say how many you
@@ -2804,9 +2816,10 @@ the right of the section's heading (or **Panels → Show Spot Configuration**, *
 moves the section into its own window, which can sit as a tab in the Operating Console (beside
 the spots, say). Settings then says where it is, with **Show It**; close the panel and the
 section is back in Settings. Each page's heading is set apart from its settings by a thin line.
-**Spot Sources** lists each source as a card, as Accounts does: drag it by its handle (or
-Control-click its heading to move it), switch it on or off, and click its heading or chevron to
-open it to what it does, in plain words, its settings and what it is doing now. **Add...** adds a
+**Spot Sources** lists each source as a card, as Accounts does: move it as above, switch it on or off
+with its first row, and click its heading or disclosure triangle to open it to what it does, in
+plain words, its settings and what it is doing now. In the Spot Configuration panel, dragging a card
+past the panel's edge scrolls the panel. **Add...** adds a
 DX cluster node or ClubsOTA.
 
 - **Your Station:** your callsign and grid, used where a log doesn't say: the QSO panel fills
@@ -2819,7 +2832,8 @@ DX cluster node or ClubsOTA.
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
   has one) and the logbook accounts its QSOs use.
-- **Accounts:** a card for each account you have set up. Its switch turns the account on or off:
+- **Accounts:** a card for each account you have set up. Its switch, the first row inside the card,
+  turns the account on or off:
   off keeps the saved sign-in but stops lookups, imports and uploads with it. Open a card to
   change its username or password; **Save** keeps the changes and **Test Sign-In** checks them.
   **Add...** opens a sheet with a card for each service you can set up, grouped as Callsign

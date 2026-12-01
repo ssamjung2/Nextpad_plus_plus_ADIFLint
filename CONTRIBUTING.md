@@ -231,7 +231,12 @@ Also run, before a pull request that touches the plugin or the core:
   row that can't be used now is `setAvailable:NO reason:`: dimmed whole, its note saying why, in words
   the plugin already has where it can. A group's buttons are `trailingButtons`. No label ends in a
   colon (the harness checks every page). A question in Settings is a sheet on its window, a
-  destructive button marked `hasDestructiveAction`. A downloaded dataset's row is `downloadRow`,
+  destructive button marked `hasDestructiveAction`, asked through the base page's
+  `ask:details:action:then:`. A card's switch is its first row, named as the card, never in its
+  heading; a card opens by its `disclosureButton` at the heading's leading edge. A group whose rows are
+  all dimmed for one reason says it once (`sectionGroup` does it). A reorderable card's moves (keys,
+  menu, VoiceOver) are `ADIFCardColumn`'s, its order kept by `onDropped` whatever moved it. A
+  downloaded dataset's row is `downloadRow`,
   its pill and action set through `showRow`, and a dataset in parts shows them under its row with
   Manage.... Settings has one width, 720 points: every page's rows fit it in every language (the harness's "One width"
   check walks every page), a row of buttons wrapping (`ADIFWrapRow`) rather than widening the
