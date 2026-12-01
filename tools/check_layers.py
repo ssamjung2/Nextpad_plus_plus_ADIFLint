@@ -415,6 +415,8 @@ RETIRED = {
     # Settings' pages merged and renamed (the Settings plan's section 3): a page's class is its page's.
     'ADIFProfilesPage': 'ADIFStationPage', 'ADIFPreferencesPage': 'ADIFGeneralPage', 'ADIFQsoDataPage': 'ADIFReferenceDataPage',
     'ADIFPotaPage': 'ADIFReferenceDataPage', 'ADIFMapPage': 'ADIFReferenceDataPage',
+    # The panel table's toolbar flag: the console's toolbar shows the panels too, not only the Map's.
+    'mapToolbar': 'toolbar (panels::Spec\'s flag)',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}

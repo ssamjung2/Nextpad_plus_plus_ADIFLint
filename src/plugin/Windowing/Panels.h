@@ -27,7 +27,7 @@ struct Spec {
     NSString *symbol;      // its SF Symbol, in the menu and the toolbar
     NSString *tip;         // English, for T(): its toolbar button's tooltip
     NSString *identifier;  // its toolbar button's
-    bool mapToolbar;       // a button in the Map's toolbar (not the Map's own)
+    bool toolbar;          // a button in the Map's toolbar (not the Map's own)
     NSSize least;          // the least size of its frame's content in the console; longer content scrolls inside
     NSSize leastWithList;  // the Map's, while its own list shows under it in the console; zero for the others
     bool (*shown)();       // its module's calls: whether it shows (its window, or its frame in the console),

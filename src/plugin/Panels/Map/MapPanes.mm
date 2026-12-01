@@ -94,7 +94,7 @@ void restorePane(int pane) {
 std::vector<const panels::Spec *> toolbarPanels() {
     std::vector<const panels::Spec *> out;
     for (const panels::Spec &p : panels::all())
-        if (p.mapToolbar) out.push_back(&p);
+        if (p.toolbar) out.push_back(&p);
     return out;
 }
 
