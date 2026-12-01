@@ -1246,6 +1246,10 @@ void accounts() {
         ((NSTextField *)viewWithIdentifier(logKeyNow.box, @"account.log")).stringValue = @"w1aw";
         [findButton(logKeyNow.box, @"Add Account") performClick:nil];
         pump(0.3);
+        waitUntil([&] {  // its pill says Checking... until the statuses come (the status snapshot's queue): waited for
+            SettingsRow r = accountRow(sw, @"settings.account.qrz-logbook.W1AW");
+            return !sw.attachedSheet && r.box && ![r.pill.stringValue isEqualToString:@"Checking..."];
+        });
         SettingsRow w1aw = accountRow(sw, @"settings.account.qrz-logbook.W1AW");
         CHECK(!sw.attachedSheet && w1aw.box && [w1aw.pill.stringValue isEqualToString:@"Saved"] && [accountsOrder() hasSuffix:@"qrz-logbook:W1AW"],
               "listed as the log W1AW's account: %s", w1aw.pill.stringValue.UTF8String);

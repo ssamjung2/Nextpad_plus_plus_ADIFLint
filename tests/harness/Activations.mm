@@ -231,24 +231,32 @@ void profiles() {
               box(@"profile.status").stringValue.UTF8String);
         // KW9D, whose key this Mac lacks: kept without asking, and said so.
         choose(@"KW9D");
+        // A choice is kept, and its note said, once TQSL's state for it is in (the status snapshot's queue, after any snapshot being
+        // made, then Settings' refresh): waited for, as Refresh List's is, not a fixed time.
+        waitUntil([&] { return note().find("This Mac has no key for the KW9D certificate (serial 77)") != std::string::npos; });
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] &&
                   note().find("This Mac has no key for the KW9D certificate (serial 77)") != std::string::npos,
               "no key on this Mac: kept without asking (%s)", note().c_str());
         // K9OLD: the old TQSL password unlocks it, so it becomes its passphrase without asking.
         choose(@"K9OLD");
+        waitUntil([&] { return note().find("The passphrase unlocks the K9OLD certificate (serial 55).") != std::string::npos; });
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>K9OLD"] &&
                   note().find("The passphrase unlocks the K9OLD certificate (serial 55).") != std::string::npos,
               "the old TQSL password moves to the certificate it unlocks (%s)", note().c_str());
         // Forget Passphrase, then W9CLB again: asked again; Cancel leaves the profile's certificate as it was.
         choose(@"W9CLB");
         pump(0.1);
+        waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"]; });
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"], "W9CLB again: its saved passphrase unlocks it");
         [findButton(card, @"Forget Passphrase") performClick:nil];
         pump(0.1);
+        waitUntil([&] { return note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos; });
         CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase...") isHidden],
               "forgotten: %s", note().c_str());
         choose(@"KW9D");
+        waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"]; });
         choose(@"W9CLB");
+        waitUntil([&] { return sw.attachedSheet != nil; });
         prompt = sw.attachedSheet;
         [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.cancel") performClick:nil];
         pump(0.2);
