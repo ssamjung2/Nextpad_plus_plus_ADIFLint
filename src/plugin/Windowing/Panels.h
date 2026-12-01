@@ -1,8 +1,8 @@
 // The panels (docs/WINDOWING_ARCHITECTURE.md): each operating panel once, by the stable id the
 // layouts use (adif_layout.h), with how to open it, close it and ask whether it shows, as a
 // window of its own or a frame of the Operating Console. Every control that shows or hides a
-// panel goes through here, so none keeps a state of its own: the Map's toolbar buttons, the
-// Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
+// panel goes through here, so none keeps a state of its own: the console's toolbar buttons and the
+// Map's, the Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
 // list of panels: the console's least sizes and Settings' section panels come from it.
 //
 // Threading: the main thread (its windows and views), asserted in a build without NDEBUG.
@@ -15,7 +15,7 @@
 
 // A window that can be a frame of the Operating Console opened or closed (New QSO, the Log Table,
 // Activations & Spots, the Static Map, QSO Details): ADIFPanelShownChanged posts
-// ADIFPanelShownNotification, once for a run of changes, so the Map's toolbar buttons follow.
+// ADIFPanelShownNotification, once for a run of changes, so the toolbars' panel buttons follow.
 extern NSString *const ADIFPanelShownNotification;
 void ADIFPanelShownChanged(void);
 
@@ -24,10 +24,10 @@ namespace panels {
 struct Spec {
     const char *id;        // adif::layout's
     NSString *title;       // English, for T()
-    NSString *symbol;      // its SF Symbol, in the menu and the toolbar
-    NSString *tip;         // English, for T(): its toolbar button's tooltip
-    NSString *identifier;  // its toolbar button's
-    bool toolbar;          // a button in the Map's toolbar (not the Map's own)
+    NSString *symbol;      // its SF Symbol, in the menu and the toolbars
+    NSString *tip;         // English, for T(): its toolbar buttons' tooltip
+    NSString *identifier;  // its button's in the Map's toolbar (the console's: console.toolbar.<id>, Windowing/ConsoleToolbar.h)
+    bool toolbar;          // a button in the console's toolbar, and in the Map's (none for the Map itself)
     NSSize least;          // the least size of its frame's content in the console; longer content scrolls inside
     NSSize leastWithList;  // the Map's, while its own list shows under it in the console; zero for the others
     bool (*shown)();       // its module's calls: whether it shows (its window, or its frame in the console),
@@ -45,5 +45,8 @@ void toggle(const std::string &id);
 
 // The Panels menu, for the plugin's menu: Show <Panel> or Hide <Panel>, as each is now.
 NSMenuItem *menuItem();
+/// A menu of those panels' Show <Panel> and Hide <Panel> items, as the Panels menu has them (titled as each is when the menu opens,
+/// a choice the Panels menu's command, toggle()), each item identified by `prefix` and its panel's id.
+NSMenu *menu(const std::vector<const Spec *> &which, NSString *prefix);
 
 }  // namespace panels

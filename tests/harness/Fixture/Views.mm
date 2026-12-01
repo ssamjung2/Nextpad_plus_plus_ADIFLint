@@ -141,6 +141,51 @@ NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **gr
     return nil;
 }
 
+std::vector<std::string> toolbarOverflow(NSWindow *w) {
+    // The button: an accessibility pop-up button in the title bar (_NSToolbarClippedItemsIndicatorCell, "more toolbar items", in
+    // NSToolbarClippedItemsIndicatorViewer: macOS 27.2).
+    id button = nil;
+    std::function<void(id)> seek = [&](id el) {
+        if (button || !el) return;
+        if ([el respondsToSelector:@selector(accessibilityRole)] && [[el accessibilityRole] isEqual:NSAccessibilityPopUpButtonRole]) button = el;
+        if ([el respondsToSelector:@selector(accessibilityChildren)])
+            for (id k in [el accessibilityChildren]) seek(k);
+    };
+    std::function<void(NSView *)> viewers = [&](NSView *v) {
+        if ([NSStringFromClass(v.class) hasPrefix:@"NSToolbarClippedItemsIndicator"] && !v.hiddenOrHasHiddenAncestor) seek(v);
+        for (NSView *k in v.subviews) viewers(k);
+    };
+    if (w.visible) viewers(w.contentView.superview);
+    __block std::vector<std::string> out;
+    if (!button) return out;
+    __block bool seen = false;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil
+                                                              usingBlock:^(NSNotification *note) {
+        NSMenu *menu = note.object;
+        if (seen) return;
+        seen = true;
+        for (NSMenuItem *mi in menu.itemArray) {
+            if (mi.isSeparatorItem) continue;
+            std::string line = mi.title.UTF8String ?: "";
+            if (NSMenu *sub = mi.submenu) {
+                [sub.delegate menuNeedsUpdate:sub];
+                line += " >";
+                for (NSUInteger i = 0; i < sub.itemArray.count; ++i) line += std::string(i ? " | " : " ") + (sub.itemArray[i].title.UTF8String ?: "");
+            }
+            out.push_back(line);
+        }
+        // Closed once it tracks (a menu's tracking runs the run loop in its own mode).
+        NSTimer *close = [NSTimer timerWithTimeInterval:0.1 repeats:NO block:^(NSTimer *) { [menu cancelTrackingWithoutAnimation]; }];
+        [NSRunLoop.mainRunLoop addTimer:close forMode:NSRunLoopCommonModes];
+    }];
+    [button accessibilityPerformPress];
+    bool *opened = &seen;  // (a __block variable isn't captured by a lambda)
+    waitUntil([opened] { return *opened; }, 2);
+    pump(0.2);
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    return out;
+}
+
 // A view's area in window coordinates, clipped by the scroll views it is in:
 // table rows scrolled out of sight are hidden, not overlapping.
 NSRect visibleInWindow(NSView *v) {

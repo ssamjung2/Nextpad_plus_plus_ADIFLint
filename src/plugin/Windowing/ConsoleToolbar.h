@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console's toolbar: the layout menu (Console Layout Options' own menu, titled by the layout in force).
+// The Operating Console's toolbar: the layout menu (Console Layout Options' own menu, titled by the layout in force), then a button
+// for each panel the panel table gives one (its toolbar flag), lit while that panel shows.
 //
 // Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of it is stored.
-// Identifiers:   console.toolbar; its item console.toolbar.layout (none stored).
+// Identifiers:   console.toolbar; its items console.toolbar.layout and console.toolbar.panels, the panels' buttons
+//                console.toolbar.<panel id>, their Show and Hide items in the overflow menu console.toolbar.panels.<panel id> (none
+//                stored).
+// Notifications: follows ADIFPanelShownNotification (Windowing/Panels.h).
 // See:           docs/WINDOWING_ARCHITECTURE.md, the Operating Console; HIG, Toolbars.
 #pragma once
 

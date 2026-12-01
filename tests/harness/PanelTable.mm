@@ -2,13 +2,13 @@
 
 // The panel table's checks (Windowing/Panels.mm). panels(): the layouts' panel ids, the Panels menu and the console's frame menu agree,
 // and each panel shows from its Panels menu item and hides again. commands(): every command that shows, hides, moves or arranges a
-// panel, each followed by one check that every panel says the same in every place that shows it (the invariant: panelStates() reads
-// the Panels menu, its window or frame, its view controller and view, the buttons that stand for it, the console's headers, menus and
-// Console Layout Options; disagreements() compares them), but the known exceptions listed first; after them all, one check that each
-// command left every entry's window host and the console frame showing it saying the entry's id (noteIds()), and one that every place
-// naming a panel said the entry's title, as the Panels menu does (noteTitles()). Last among the panels' checks in the full run, so what
-// they open and close changes nothing a later check sees; each part leaves every panel as it found it. titles(): that last check in the
-// language report's run, once in each table's language.
+// panel, each followed by one check that every panel says the same in every place that shows it (the invariant: panelStates() reads the
+// Panels menu, its window or frame, its view controller and view, the buttons that stand for it (the Map's, the console's toolbar's),
+// the console's headers, menus and Console Layout Options; disagreements() compares them), but the known exceptions listed first; after
+// them all, one check that each command left every entry's window host and the console frame showing it saying the entry's id
+// (noteIds()), and one that every place naming a panel said the entry's title, as the Panels menu does (noteTitles()). Last among the
+// panels' checks in the full run, so what they open and close changes nothing a later check sees; each part leaves every panel as it
+// found it. titles(): that last check in the language report's run, once in each table's language.
 //
 // Modes:    panels() and commands() the full run's; titles() the language report's.
 // See:      docs/WINDOWING_ARCHITECTURE.md, 10.6, 10.7 and G16.
@@ -218,6 +218,7 @@ struct PanelSays {
     NSWindow *viewWindow = nil;   // the window its view is in
     int viewFrame = 0;            // the frame whose body holds its view (0 none)
     int button = -1;              // the Map's toolbar button for it: -1 none, else on (1) or off (0)
+    int consoleButton = -1;       // the console's toolbar button for it (once the console was made): -1 none, else lit (1) or not (0)
     int tick = -1;                // Console Layout Options' tick, while the console shows
     int link = -1;                // New QSO's View Contact Details (QSO Details' only): shown (1) or hidden (0)
     int section = -1, note = -1;  // a Settings section's: its controls in the panel (1); Settings' note that it is in a panel (1)
@@ -238,6 +239,16 @@ struct Said {
     bool mapMade = false;
     int paneOn[3] = {0, 0, 0}, paneShown[3] = {0, 0, 0}, focus = 0;
 };
+
+// The console's toolbar button for a panel (console.toolbar.<id>, Windowing/ConsoleToolbar.h): lit (1) or not (0), -1 none (the console
+// not made yet, or no button for that panel).
+int consoleState(const std::string &id) {
+    NSToolbarItemGroup *group = nil;
+    NSInteger at = -1;
+    NSWindow *console = consoleWindow();
+    if (!console || !toolbarItem(console, [@"console.toolbar." stringByAppendingString:@(id.c_str())], &group, &at) || !group) return -1;
+    return [group isSelectedAtIndex:at];
+}
 
 // Each panel's view controller, once seen: its host's content, the same for the run.
 std::map<std::string, NSViewController *> &controllers() {
@@ -316,6 +327,7 @@ Said panelStates() {
             if ([b isKindOfClass:NSButton.class] && [((NSButton *)b).title isEqualToString:@(p.name.c_str())])
                 p.button = ((NSButton *)b).state == NSControlStateValueOn;
         if (p.id == "qsodetails" && link) p.link = !link.hidden;
+        p.consoleButton = consoleState(p.id);
     }
     // The Map's panes: each button, each pane, and Focus Map.
     s.mapMade = map != nil;
@@ -352,11 +364,12 @@ struct Disagreement {
 
 // Every panel's places compared with where the panel is on screen (its own window shown, or a frame of the visible console holding it,
 // in front or behind a tab), each place by the name a known exception gives it: the "Panels menu"; "its window, the console" (both at
-// once) and "the console" (two frames); "its controller" (hosted by its window, or a child of the console's, as it shows) and "its view"
-// (in that window or that frame's body, in no window behind a tab or hidden); "the Map's button"; "Layout Options" (Console Layout Options'
-// tick, the console open); "the details link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings' section" (a
-// section panel's controls in it, and Settings' note saying so, while it shows). Each frame's "frame header", "frame menu" and "close
-// button" with the panels it holds. The Map's "pane buttons" with its panes, and "Focus Map" on when all three are off.
+// once) and "the console" (two frames); "its controller" (hosted by its window, or a child of the console's, as it shows) and "its
+// view" (in that window or that frame's body, in no window behind a tab or hidden); "the Map's button"; "the console's button" (its
+// toolbar's, lit, whether the console shows or not); "Layout Options" (Console Layout Options' tick, the console open); "the details
+// link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings' section" (a section panel's controls in it, and
+// Settings' note saying so, while it shows). Each frame's "frame header", "frame menu" and "close button" with the panels it holds. The
+// Map's "pane buttons" with its panes, and "Focus Map" on when all three are off.
 std::vector<Disagreement> disagreements(const Said &s) {
     std::vector<Disagreement> out;
     NSWindow *console = consoleWindow();
@@ -386,6 +399,8 @@ std::vector<Disagreement> disagreements(const Said &s) {
             }
         }
         if (p.button >= 0 && (p.button == 1) != p.shown()) add(p.name, "the Map's button", std::string(p.button ? "on" : "off") + "; " + screen);
+        if (p.consoleButton >= 0 && (p.consoleButton == 1) != p.shown())
+            add(p.name, "the console's button", std::string(p.consoleButton ? "lit" : "not lit") + "; " + screen);
         if (p.tick >= 0 && (p.tick == 1) != p.inConsole())
             add(p.name, "Layout Options", std::string(p.tick ? "ticked" : "not ticked") + "; " + screen);
         if (p.link == 1 && p.shown()) add(p.name, "the details link", "New QSO's View Contact Details shown; " + screen);
@@ -474,9 +489,9 @@ struct TitlesSeen {
     std::string said;
 } gTitles;
 
-// The Map toolbar buttons whose tooltip doesn't start with its panel's name, each exactly: the language (nullptr: every language), the
-// panel, how the tooltip starts, and why. The check fails on any other tooltip that doesn't start with its panel's name, and on one
-// listed here that does, so a change to it removes its line.
+// The toolbar buttons (the Map's and the console's: the same tips) whose tooltip doesn't start with its panel's name, each exactly: the
+// language (nullptr: every language), the panel, how the tooltip starts, and why. The check fails on any other tooltip that doesn't
+// start with its panel's name, and on one listed here that does, so a change to it removes its line.
 struct TipException {
     const char *language, *panel, *starts, *why;
 };
@@ -527,8 +542,9 @@ NSView *mapToolbarPanes() {
 
 // Now: each place that names a panel, against the Panels menu's name for it. The places: its own window's title (once made; the
 // Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console Layout
-// Options' VISIBLE PANELS item, and the Map's toolbar: a button standing for a panel (by its title) and its tooltip, which starts with
-// the name (but kTips's). Each text read with its no-break spaces plain (folded()). `when` names the moment in a message.
+// Options' VISIBLE PANELS item, the console's toolbar (once made: each button, by its panel's id, and its tooltip) and the Map's
+// toolbar: a button standing for a panel (by its title) and its tooltip, each tooltip starting with the name (but kTips's). Each text
+// read with its no-break spaces plain (folded()). `when` names the moment in a message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
     ++seen.times;
     std::map<std::string, std::string> names;
@@ -567,6 +583,22 @@ void noteTitles(const std::string &when, TitlesSeen &seen) {
     for (NSMenuItem *mi in optionsMenu().itemArray)
         if (mi.action == NSSelectorFromString(@"frameToggled:") && mi.representedObject)
             check([mi.representedObject UTF8String], "Layout Options", mi.title);
+    const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
+    auto tipListed = [&](const std::string &id) {
+        return std::any_of(kTips.begin(), kTips.end(), [&](const TipException &k) {
+            return id == k.panel && (!k.language || !std::strcmp(k.language, language));
+        });
+    };
+    // The console's toolbar (once it was made): each button's name, and its tooltip, which starts with the name (but kTips's), as the
+    // Map's.
+    for (const auto &[id, name] : names) {
+        NSToolbarItem *b = consoleWindow() ? toolbarItem(consoleWindow(), [@"console.toolbar." stringByAppendingString:@(id.c_str())]) : nil;
+        if (!b) continue;
+        check(id, "the console's button", b.label);
+        const bool named = folded(b.toolTip).rfind(names[id], 0) == 0;
+        if (named != tipListed(id)) seen.places[id].insert("the console's tooltip");
+        else otherwise("the console's button's tooltip for " + id, folded(b.toolTip), tipListed(id) ? "(listed in kTips)" : names[id] + ": …");
+    }
     for (NSView *v in mapToolbarPanes().subviews) {
         if (![v isKindOfClass:NSButton.class] || [@[ @"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle" ] containsObject:v.identifier])
             continue;
@@ -579,25 +611,23 @@ void noteTitles(const std::string &when, TitlesSeen &seen) {
             continue;
         }
         seen.places[id].insert("the Map's button");
-        const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-        const bool named = folded(b.toolTip).rfind(names[id], 0) == 0,
-                   listed = std::any_of(kTips.begin(), kTips.end(), [&](const TipException &k) {
-                       return id == k.panel && (!k.language || !std::strcmp(k.language, language));
-                   });
+        const bool named = folded(b.toolTip).rfind(names[id], 0) == 0, listed = tipListed(id);
         if (named != listed) seen.places[id].insert("its tooltip");
         else otherwise("the Map's button's tooltip for " + id, folded(b.toolTip), listed ? "(listed in kTips)" : names[id] + ": …");
     }
 }
 
 // The places every entry has (its window once made, by the time the titles are checked): the entries never seen saying its name in
-// one, each with the place; and the panels the Map's toolbar has a button for, by id.
-std::string unseenTitles(const TitlesSeen &seen, std::string &buttons) {
+// one, each with the place; and the panels the Map's toolbar and the console's have a button for, by id.
+std::string unseenTitles(const TitlesSeen &seen, std::string &buttons, std::string &consoleButtons) {
     std::string out;
     for (const auto &[id, mi] : entries()) {
         const std::set<std::string> &at = seen.places.count(id) ? seen.places.at(id) : std::set<std::string>();
         for (const char *place : {"its window", "a frame's menu", "Layout Options"})
             if (!at.count(place)) out += "; " + id + " never named so in " + place;
         if (at.count("the Map's button")) buttons += (buttons.empty() ? "" : ", ") + id + (at.count("its tooltip") ? "" : " (not its tooltip)");
+        if (at.count("the console's button"))
+            consoleButtons += (consoleButtons.empty() ? "" : ", ") + id + (at.count("the console's tooltip") ? "" : " (not its tooltip)");
     }
     return out;
 }
@@ -1242,13 +1272,14 @@ void commands() {
 
     // The panel table's titles (docs/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
     // above, each place that names a panel said its Panels menu item's name, and each entry was seen named so in its window, a frame's
-    // menu and Console Layout Options. In the other languages, titles() (the language report's run).
-    std::string buttons, unnamed = unseenTitles(gTitles, buttons);
-    CHECK(gTitles.times > 0 && !gTitles.otherwise && unnamed.empty(),
+    // menu and Console Layout Options; the console's toolbar named the panels the Map's names. In the other languages, titles() (the
+    // language report's run).
+    std::string buttons, consoleButtons, unnamed = unseenTitles(gTitles, buttons, consoleButtons);
+    CHECK(gTitles.times > 0 && !gTitles.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles: after each of %d commands, every entry named as its Panels menu item names it in its window, the "
-          "console frames' menus and tabs, Console Layout Options and the Map's toolbar (the buttons for %s, and their tooltips) (%zu "
-          "entries; %d said another%s%s)",
-          gTitles.times, buttons.c_str(), list.size(), gTitles.otherwise, gTitles.said.c_str(), unnamed.c_str());
+          "console frames' menus and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the "
+          "console's (the buttons for %s, and their tooltips) (%zu entries; %d said another%s%s)",
+          gTitles.times, buttons.c_str(), consoleButtons.c_str(), list.size(), gTitles.otherwise, gTitles.said.c_str(), unnamed.c_str());
 }
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
@@ -1268,13 +1299,13 @@ void titles() {
     waitUntil([] { return !frames().empty(); }, 3);
     TitlesSeen seen;
     noteTitles("in the Social layout", seen);
-    std::string buttons, unnamed = unseenTitles(seen, buttons);
+    std::string buttons, consoleButtons, unnamed = unseenTitles(seen, buttons, consoleButtons);
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-    CHECK(bar && !frames().empty() && !seen.otherwise && unnamed.empty(),
+    CHECK(bar && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
-          "and tabs, Console Layout Options and the Map's toolbar (the buttons for %s, and their tooltips), in the Social layout (%zu "
-          "entries, %zu frames; %d said another%s%s)",
-          language, buttons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(), unnamed.c_str());
+          "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
+          "%s, and their tooltips), in the Social layout (%zu entries, %zu frames; %d said another%s%s)",
+          language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(), unnamed.c_str());
 }
 
 }  // namespace paneltable

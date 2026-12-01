@@ -59,22 +59,28 @@ void setShown(const std::string &id, bool on) {
 
 void toggle(const std::string &id) { setShown(id, !shown(id)); }
 
-NSMenuItem *menuItem() {
-    static NSMenuItem *item;
-    static ADIFPanelsMenu *target;
-    if (item) return item;
-    target = [[ADIFPanelsMenu alloc] init];
+NSMenu *menu(const std::vector<const Spec *> &which, NSString *prefix) {
+    static ADIFPanelsMenu *target = [[ADIFPanelsMenu alloc] init];
     NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Panels")];
     menu.delegate = target;
+    for (const Spec *s : which) {
+        NSMenuItem *mi = [menu addItemWithTitle:TF(@"Show {panel}", @{@"panel" : T(s->title)}) action:@selector(panelChosen:) keyEquivalent:@""];
+        mi.target = target;
+        mi.representedObject = @(s->id);
+        mi.image = [NSImage imageWithSystemSymbolName:s->symbol accessibilityDescription:nil];
+        mi.identifier = [prefix stringByAppendingString:@(s->id)];
+    }
+    return menu;
+}
+
+NSMenuItem *menuItem() {
+    static NSMenuItem *item;
+    if (item) return item;
+    std::vector<const Spec *> every;
+    for (const Spec &s : all()) every.push_back(&s);
     // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). Map Appearance's, org.nextpad.adiflint.panels.mapstyle,
     // left the menu with it when it became Settings' Map Display page (decision 8): it is reserved, never to be used again.
-    for (const Spec &s : all()) {
-        NSMenuItem *mi = [menu addItemWithTitle:TF(@"Show {panel}", @{@"panel" : T(s.title)}) action:@selector(panelChosen:) keyEquivalent:@""];
-        mi.target = target;
-        mi.representedObject = @(s.id);
-        mi.image = [NSImage imageWithSystemSymbolName:s.symbol accessibilityDescription:nil];
-        mi.identifier = [@"org.nextpad.adiflint.panels." stringByAppendingString:@(s.id)];
-    }
+    NSMenu *menu = panels::menu(every, @"org.nextpad.adiflint.panels.");
     item = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
     item.identifier = @"org.nextpad.adiflint.menu.panels";
     item.submenu = menu;

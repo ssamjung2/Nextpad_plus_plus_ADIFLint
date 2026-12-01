@@ -1,16 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console's toolbar: see ConsoleToolbar.h. Its parts: the layout menu, and the delegate that makes it (AppKit's facts
-// as read in Apple's documentation and the macOS 27.2 SDK's headers, 2026-12-01).
+// The Operating Console's toolbar: see ConsoleToolbar.h. Its parts: the layout menu, the panel buttons, and the delegate that makes
+// them (AppKit's facts as read in Apple's documentation and the macOS 27.2 SDK's headers, 2026-12-01).
 #import "Windowing/ConsoleToolbar.h"
 
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
+#import "Foundation/Observe.h"
+#import "Windowing/Panels.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
 
 namespace {
 
 NSToolbarIdentifier const kToolbar = @"console.toolbar";
 NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
+NSToolbarItemIdentifier const kPanels = @"console.toolbar.panels";
+
+// The panels with a button (the panel table's toolbar flag), in the table's order, the Panels menu's.
+std::vector<const panels::Spec *> buttoned() {
+    std::vector<const panels::Spec *> out;
+    for (const panels::Spec &s : panels::all())
+        if (s.toolbar) out.push_back(&s);
+    return out;
+}
+
+NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbolName:s->symbol accessibilityDescription:T(s->title)]; }
 
 }  // namespace
 
@@ -39,13 +56,14 @@ NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
 
 #pragma mark - The toolbar
 
-@interface ADIFConsoleToolbar () <NSToolbarDelegate>
+@interface ADIFConsoleToolbar () <NSToolbarDelegate, NSToolbarItemValidation>
 @end
 
 @implementation ADIFConsoleToolbar {
     NSToolbar *_toolbar;
     NSMenu *_layouts;
     ADIFConsoleLayoutItem *_layoutItem;
+    NSToolbarItemGroup *_panelButtons;
     NSString *_layoutName, *_layoutTip;
 }
 
@@ -60,7 +78,19 @@ NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
     _toolbar.allowsUserCustomization = NO;
     _toolbar.autosavesConfiguration = NO;
     if (@available(macOS 15.0, *)) _toolbar.allowsDisplayModeCustomization = NO;
-    _toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text
+    _toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text; the names are the buttons' labels
+    // The panel buttons at the window's middle (13.0's set; 10.14's single identifier before, deprecated since). Without it the
+    // unified bar gives every point after the title to the title, flexible spaces or not, and both groups sit at the trailing edge
+    // (macOS 27.2). With it, where the room left of the buttons is short, AppKit shortens the window's title before it moves them
+    // into the overflow menu (Spanish's "Consola de operación" at the console's least width): the title's length is HIG's (under 15
+    // characters).
+    if (@available(macOS 13.0, *)) _toolbar.centeredItemIdentifiers = [NSSet setWithObject:kPanels];
+    else _toolbar.centeredItemIdentifier = kPanels;
+    __weak ADIFConsoleToolbar *me = self;
+    // After the change that posted it has taken (a window closes after its notification), as the Map's buttons do.
+    ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [me followPanels]; });
+    });
     return self;
 }
 
@@ -68,9 +98,32 @@ NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
     return _toolbar;
 }
 
+#pragma mark - The panel buttons
+
+// The panel buttons: a segment each (selectAny: any number lit), each lit while its panel shows: lit from panels::shown, read again when a
+// panel shows or hides (ADIFPanelShownNotification) and whenever the toolbar validates its items, never from a state of their own; a
+// click is the Panels menu's command, panels::toggle.
+- (void)followPanels {
+    ADIF_ASSERT_MAIN("the console's panel buttons followed the panels");
+    std::vector<const panels::Spec *> list = buttoned();
+    for (NSInteger i = 0; i < (NSInteger)list.size() && i < (NSInteger)_panelButtons.subitems.count; ++i) {
+        bool on = panels::shown(list[(size_t)i]->id);
+        if ([_panelButtons isSelectedAtIndex:i] != on) [_panelButtons setSelected:on atIndex:i];
+    }
+}
+
+// As the toolbar validates its items (at a window update): a button validates by the group's action, its target this (AppKit's
+// NSToolbarItemGroup.h: "Subitems will inherit the group's action ... and will validate based on that action"); a class of the
+// group's own would be no use, as its constructor makes a plain NSToolbarItemGroup (macOS 27.2). Every button from the panels again,
+// and each one enabled.
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item {
+    if (item == _panelButtons || [_panelButtons.subitems containsObject:item]) [self followPanels];
+    return YES;
+}
+
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    // The layout menu, leading.
-    return @[ kLayout ];
+    // Two groups: the layout menu leading, the panel buttons in the middle; nothing trailing yet.
+    return @[ kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
@@ -80,6 +133,7 @@ NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
     ADIF_ASSERT_MAIN("the console's toolbar made an item");
     if ([identifier isEqualToString:kLayout]) return [self layoutItem];
+    if ([identifier isEqualToString:kPanels]) return [self panelButtons];
     return nil;
 }
 
@@ -108,7 +162,69 @@ NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
     _layoutItem.menuFormRepresentation.title = name;
 }
 
+// The panel buttons: the first to go into the overflow menu, where their form lists them as the Panels menu does (Show or Hide each).
+- (NSToolbarItem *)panelButtons {
+    if (_panelButtons) return _panelButtons;
+    std::vector<const panels::Spec *> list = buttoned();
+    NSMutableArray<NSImage *> *images = [NSMutableArray array];
+    NSMutableArray<NSString *> *labels = [NSMutableArray array];
+    for (const panels::Spec *s : list) {
+        [images addObject:symbolOf(s)];
+        [labels addObject:T(s->title)];
+    }
+    _panelButtons = [NSToolbarItemGroup groupWithItemIdentifier:kPanels images:images selectionMode:NSToolbarItemGroupSelectionModeSelectAny
+                                                         labels:labels target:self action:@selector(panelClicked:)];
+    // Its buttons named by their panels (console.toolbar.<id>): the constructor's own are named by UUIDs. Buttons of its own, given
+    // before the group goes into the toolbar (as NSToolbarItemGroup.h asks), keep the constructor's control, selection and action
+    // (the same picture, byte for byte, on macOS 27.2).
+    NSMutableArray<NSToolbarItem *> *buttons = [NSMutableArray array];
+    for (NSUInteger i = 0; i < list.size(); ++i) {
+        NSToolbarItem *button = [[NSToolbarItem alloc] initWithItemIdentifier:[@"console.toolbar." stringByAppendingString:@(list[i]->id)]];
+        button.image = images[i];
+        button.label = labels[i];
+        [buttons addObject:button];
+    }
+    _panelButtons.subitems = buttons;
+    _panelButtons.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    _panelButtons.visibilityPriority = NSToolbarItemVisibilityPriorityLow;
+    NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
+    form.identifier = kPanels;
+    form.submenu = panels::menu(list, @"console.toolbar.panels.");
+    _panelButtons.menuFormRepresentation = form;
+    [self retitle];
+    [self followPanels];
+    return _panelButtons;
+}
+
+// A button clicked: AppKit has turned it on or off and sends the group's action, the group its sender, its selectedIndex the button
+// clicked (on or off; macOS 27.2). The Panels menu's command shows or hides that panel; then every button from the panels again (a
+// panel that didn't open stays off). Were the index to name a button that still says what its panel does, the clicked one is the
+// button that no longer does.
+- (void)panelClicked:(id)sender {
+    ADIF_ASSERT_MAIN("a console panel button clicked");
+    std::vector<const panels::Spec *> list = buttoned();
+    const NSInteger count = std::min((NSInteger)list.size(), (NSInteger)_panelButtons.subitems.count);
+    auto turned = [&](NSInteger i) { return i >= 0 && i < count && [_panelButtons isSelectedAtIndex:i] != panels::shown(list[(size_t)i]->id); };
+    NSInteger clicked = sender == _panelButtons ? _panelButtons.selectedIndex : -1;
+    for (NSInteger i = 0; !turned(clicked) && i < count; ++i)
+        if (turned(i)) clicked = i;
+    if (turned(clicked)) panels::toggle(list[(size_t)clicked]->id);
+    [self followPanels];
+}
+
 - (void)retitle {
+    std::vector<const panels::Spec *> list = buttoned();
+    _panelButtons.label = T(@"Panels");
+    _panelButtons.paletteLabel = _panelButtons.label;
+    _panelButtons.menuFormRepresentation.title = _panelButtons.label;
+    _panelButtons.menuFormRepresentation.submenu.title = _panelButtons.label;
+    for (NSUInteger i = 0; i < list.size() && i < _panelButtons.subitems.count; ++i) {
+        NSToolbarItem *button = _panelButtons.subitems[i];
+        button.label = T(list[i]->title);
+        button.paletteLabel = button.label;
+        button.toolTip = T(list[i]->tip);
+        button.image = symbolOf(list[i]);
+    }
     [self showLayout:_layoutName tip:_layoutTip];
 }
 

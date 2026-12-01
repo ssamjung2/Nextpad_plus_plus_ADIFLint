@@ -234,10 +234,20 @@ void layouts() {
             }
             for (NSView *k in v.subviews) cut(k, out);
         };
+        // The panel buttons go into the toolbar's overflow menu first, the layout menu last (HIG Toolbars: define which items move
+        // there): at each layout's least size the layout menu in view (and the buttons, which these layouts' widths leave room for).
+        std::string overflowed, overflowBad, overflowSaid;
         for (NSInteger i = 0; i < count; ++i) {
             chooseLayout(i);
             [host setContentSize:host.contentMinSize];
             pump(0.3);
+            {
+                NSToolbarItem *layoutShown = toolbarItem(host, @"console.toolbar.layout");
+                NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
+                NSArray *inView = host.toolbar.visibleItems ?: @[];
+                if (![inView containsObject:layoutShown]) overflowBad += " " + std::to_string((long)i) + ": the layout menu not in view;";
+                if (buttons && ![inView containsObject:buttons]) overflowed += " " + std::to_string((long)i);
+            }
             std::string o;
             bool mapLooked = false;
             for (NSWindow *w : {mapw0, tw, qwL}) {
@@ -252,6 +262,30 @@ void layouts() {
             CHECK(o.empty(), "Operating Console %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
                   NSStringFromSize(host.contentMinSize).UTF8String, o.c_str());
         }
+        {   // At its narrowest, 480 points (rebuild's floor: a console of one narrow panel at its least), the panel buttons are in the
+            // overflow menu, which lists every one as the Panels menu does (Show or Hide each, as each is lit), and the layout menu stays
+            // in view. The window narrowed alone, the arrangement left as it is (nothing saved).
+            [host setContentSize:NSMakeSize(480, host.contentMinSize.height)];
+            pump(0.5);
+            NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
+            NSArray *inView = host.toolbar.visibleItems ?: @[];
+            std::string expected = std::string(buttons.menuFormRepresentation.title.UTF8String ?: "?") + " >";
+            for (NSUInteger k = 0; k < buttons.subitems.count; ++k)
+                expected += std::string(k ? " | " : " ") + ([buttons isSelectedAtIndex:(NSInteger)k] ? "Hide " : "Show ") +
+                            (buttons.subitems[k].label.UTF8String ?: "");
+            std::vector<std::string> said = toolbarOverflow(host);
+            for (const std::string &line : said) overflowSaid += " [" + line + "]";
+            if (![inView containsObject:toolbarItem(host, @"console.toolbar.layout")]) overflowBad += " at 480: the layout menu not in view;";
+            if (!buttons || [inView containsObject:buttons]) overflowBad += " at 480: the panel buttons in view;";
+            if (std::find(said.begin(), said.end(), expected) == said.end()) overflowBad += " at 480: not listed: " + expected + ";";
+            [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
+            pump(0.3);
+        }
+        CHECK(count && overflowBad.empty() && overflowed.empty(),
+              "the console's toolbar: at each layout's least size its layout menu and panel buttons in view (%ld layouts); at 480 points "
+              "wide, the panel buttons in the overflow menu, listed there as the Panels menu lists them (%s;%s%s)",
+              (long)count, overflowSaid.c_str(), overflowBad.c_str(),
+              overflowed.empty() ? "" : (" overflowed at the least size of" + overflowed).c_str());
         [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
     }
     {  // the window at its least: the buttons move, none is lost
