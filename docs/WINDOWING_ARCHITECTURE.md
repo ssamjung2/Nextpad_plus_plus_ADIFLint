@@ -46,7 +46,7 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    G14).
 3. **Showing and hiding are commands.** A command has one implementation; menus, toolbar buttons,
    shortcuts and frame headers all invoke it (VS Code "View: Toggle …"; Qt `toggleViewAction()`).
-   *Holds for panels.* `panels::toggle` and `setShown` drive the Panels menu, the Map's buttons and
+   *Holds for panels.* `panels::toggle` and `setShown` drive the Panels menu, the console's toolbar (since K1), the Map's buttons and
    the frame headers. Some modules keep their own show and close calls (G1).
 4. **Controls reflect state; they don't hold it.** AppKit validates menu and toolbar items against
    their target (`validateMenuItem:`, `NSUserInterfaceValidations`, `NSToolbarItem validate`); VS Code
@@ -145,7 +145,8 @@ Rules that follow (HIG):
 ### 2. Panel registry
 
 Today's `Spec` (`src/plugin/Panels.h`) has six fields: `id`, `title`, `symbol`, `tip`, `identifier`
-(the toolbar button) and `mapToolbar`. Its least size is elsewhere (`itemMinimum`, `Workspace.mm`),
+(the toolbar button) and `mapToolbar` (named `toolbar` since K1, 2026-12-01: the console's toolbar shows the
+panels too). Its least size is elsewhere (`itemMinimum`, `Workspace.mm`),
 its calls in `callsFor()`, its dock item in an enum (gone since H6c). It has no kind, host or content factory: each
 module creates its own window and content (`openNewQso`, `cmdLogTable` and so on), wired in through
 `callsFor()`.
@@ -160,7 +161,7 @@ PanelSpec (target)
   kind          operating panel | pane
   title         "QSO"                (translated; menu titles "Show QSO" / "Hide QSO")
   symbol        "square.and.pencil"  (toolbar and menu image)
-  tip, toolbar  its toolbar button's tooltip and whether the Map's toolbar shows it
+  tip, toolbar  its toolbar buttons' tooltip and whether the toolbars show it (the console's; the Map's until K2)
   size          least and ideal, for frames and windows
   make          creates its content: an NSViewController, independent of where it is shown
   calls         shown, open and close (today in callsFor())
@@ -230,6 +231,9 @@ Every control is bound to it, not to the panels:
   plugin's menu is where its commands live.
 - **Map toolbar**: the panel buttons call `toggle(id)` and take their state from the controller on its
   notification, without keeping their own.
+- **Console toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`): its layout menu is Console Layout
+  Options' own menu, named for the layout in force; its panel buttons call `toggle(id)` and are lit from the
+  controller on its notification and as the toolbar validates, keeping no state of their own.
 - **Console**: Console Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
   controller.
 - **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
@@ -307,7 +311,13 @@ A small set of **tokens**, defined once (`src/plugin/Theme.{h,mm}`), used by eve
 - No switches or checkboxes in a toolbar (HIG Toggles: "Use switches, checkboxes, and radio buttons in
   the window body, not the window frame"). Holds: the Map's header has none.
 - `toggleInspector:` needs macOS 14, so the plugin's own commands toggle panes on macOS 11 to 13.
-  `NSToolbar` isn't used anywhere. `NSToolbarItemGroup` (class 10.5, `selectionMode` 10.15) fits
+  `NSToolbar` is the console's since K1 (2026-12-01), in two groups (D7): the layout menu (an
+  `NSMenuToolbarItem` holding Console Layout Options' own menu, the last to overflow) and the panel buttons (an
+  `NSToolbarItemGroup`, selectAny, centred, the first); not customisable, nothing stored. Two AppKit facts
+  found there (macOS 27.2): an `NSMenuToolbarItem` makes its menu its menu form's submenu, which a menu already
+  in the menu bar can't be (the item gives a form of its own, `ADIFConsoleLayoutItem`); and
+  `NSToolbarItemGroup`'s constructor returns the plain class, so its buttons validate through the target's
+  `validateToolbarItem:`. `NSToolbarItemGroup` (class 10.5, `selectionMode` 10.15) fits
   independent toggles, `NSTrackingSeparatorToolbarItem` (11.0) places the sidebar and inspector
   splits, and `visibilityPriority` orders what overflows into the More menu (Native framework
   opportunities).
@@ -456,7 +466,7 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 | `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `L10n`, `Network`, `Observe`, `Timers` |
 | `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Static Map and QSO Details), `Tqsl` (from `Uploads`), `TqslCertificates` (from `Tools/TqslCertificate`), `MapDetail` (the downloads, from `Panels/Map`), `MapDisplay` (what the Map and Settings' Map Display page share: the look's settings helpers and one notification posted both ways), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
 | `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
-| `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleFrame` |
+| `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleToolbar` (the console's toolbar, K1), `ConsoleFrame` |
 | `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`; Map Appearance left for Settings' `Pages/MapDisplayPage`, decision 8), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
 | `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `SettingsPage` and `PageTable` (the base page and the page table), `Pages/` (one file a page, from `SettingsPanel`; `MapDisplayPage` from the Map's Map Appearance, 2026-11-19), `Cards/`, `SectionPanels`; done 2026-11-18 |
 | `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslPassphrase` (the passphrase sheet, from `TqslCertificate`), `Enrich` |
@@ -471,7 +481,7 @@ rewriting it.
 
 | Need | One way | Today |
 |---|---|---|
-| Show, hide or toggle a panel | `panels::setShown(id, on)`, `toggle(id)` | Holds for the menus, the Map's buttons and the frames; some modules keep their own (G1) |
+| Show, hide or toggle a panel | `panels::setShown(id, on)`, `toggle(id)` | Holds for the menus, the console's toolbar, the Map's buttons and the frames; some modules keep their own (G1) |
 | Theme a window or popover | Be hosted: `ADIFWindowHost`, `ADIFConsoleFrame`, `ui::popover`, `ui::sheet` | `theme::host` called by content in six files (11 calls) |
 | Make a control | `ui::` factories in `UI/Controls` | 22 factories in six files: `ToolWindow.h` 6, `SettingsPanel.mm` 11, `Map.mm` 2, and one each in `RecordPanel.mm`, `QsoFieldsPanel.mm` and `Families.mm` |
 | Group settings or facts | `ADIFCard` | Two card systems |
@@ -492,7 +502,8 @@ rewriting it.
 
 - **A panel**: an entry in the panel table (its id in `adif_layout.h`, title, symbol, tip, toolbar
   flag, least size, `make`) and its `…Panel` view controller in `Panels/<Name>/`. The Panels menu,
-  the console's frame menus, the layouts, the Map's toolbar, theming and the harness's per-panel checks
+  the console's frame menus, the layouts, the console's toolbar (and the Map's, until K2), theming and the harness's
+  per-panel checks
   follow from the entry. Since H6c it takes six places (G1): its id in `adif_layout.h` and in `knownPanels()` (at
   the end: the console's order), its table entry, its group in Console Layout Options' Visible Panels, its module,
   and a line in the harness's containment list; the last two could follow from the entry. Its first check, the
@@ -537,16 +548,18 @@ Checks that fail the suite, so the structure doesn't depend on review:
   capital that isn't data (an ADIF field, a continent code, a profile's or an account's name). Stored data spelt
   like a retired name is listed in it with its reason (`STORED`), and an entry no longer needed fails too.
   Since H6c it also fails on the panel's index (`ADIFDockItem`, `kDock…`, `panelItem`, `itemOf`, `panelOf`,
-  `itemName`) and on a name private to one file (`ADIFHostPanel`, `ADIFHostWindow`) used outside it.
+  `itemName`) and on a name private to one file (`ADIFHostPanel`, `ADIFHostWindow`; `ADIFConsoleLayoutItem` since K1) used outside it.
 - **The panel table**: the harness opens, docks, undocks and closes every entry by every route that
   shows, hides, moves or arranges a panel, and after each checks that every entry says the same in every
-  place: its menu title, its window or frame, its controller and view, the Map's buttons, the frame's
+  place: its menu title, its window or frame, its controller and view, the console's toolbar buttons (lit since
+  K1), the Map's buttons, the frame's
   header and menus, Console Layout Options (G16, `tests/harness/PanelTable.mm`). An entry is then all a
   panel needs; a new route goes in that file. Since H6c it also checks that every entry's window host and console
   frame name the entry's id, in place of a compile-time count. Since the “Elmer” rename it also checks that every place
-  that names a panel says its entry's title (its window, the frames' menus and tabs, Console Layout Options, the Map's
-  buttons and their tooltips), after each command in English and once in each table's language through `lang_layout`
-  (`noteTitles()`, `titles()`).
+  that names a panel says its entry's title (its window, the frames' menus and tabs, Console Layout Options, the console's
+  and the Map's buttons and their tooltips), after each command in English and once in each table's language through
+  `lang_layout` (`noteTitles()`, `titles()`). Since K1 (2026-12-01) the console's toolbar buttons are a route too: each
+  panel's, on and off, doing what its Panels menu item does.
 - **No visual change from a structural step**: `host_harness`, `lang_check` and `lang_layout` pass,
   and snapshots (`ADIFLINT_SNAPSHOT_DIR`) are unchanged.
 
@@ -729,7 +742,8 @@ VoiceOver checked by hand):
    same day made containment the only path: the setting is no longer read (a retired key, kept in old ini files),
    and the docking overrides and the console's borrowing code are gone (WINDOWING_SPIKE.md, Log).
 7. **Toolbars: `NSToolbar` for the console and Map windows** (G9), three groups and a More menu; frame
-   headers stay custom. Phase K builds it; the Layout Stencils proposal's console toolbar depends on it.
+   headers stay custom. Phase K builds it (the console's in K1, 2026-12-01, two groups for now (D7); the Map's in
+   K2); the Layout Stencils proposal's console toolbar depends on it.
 8. **Map Appearance moves into Settings** as a page of its own, **Map Display**, beside the Map page
    (Map Detail), which the Map's Appearance button opens. It leaves the Panels menu, the console and
    the layouts; its panel id `mapstyle` stays reserved, so a saved layout naming it still reads (10.1).

@@ -11,6 +11,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Added
 
+- **The Operating Console has a toolbar.** At its left, the layout menu: the layout in use, and Console Layout Options in one click. In the middle, a button for each panel, lit while the panel shows; a click shows or hides it, as the Panels menu does. When the window is narrow, the buttons move into the toolbar's overflow menu. The Interactive Map keeps its own panel buttons for now.
 - **Sync's pipelines, step by step.** A pipeline's card is made of sub-cards: its sources, each step and each place its QSOs go, each opening to its settings, and every change is kept as it is made.
   - **Then** steps can be added, moved and removed, and a kind may come more than once: **Station fields**, **Country data**, **Park data**, **Program data**, **Add a field** (or replace one) and **Remove a field**.
     - **Park data:** the POTA or WWFF park the other station is activating, from its spot or its SIG fields, and a POTA park's grid and state.

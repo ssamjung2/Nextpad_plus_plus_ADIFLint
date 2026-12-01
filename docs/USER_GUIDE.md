@@ -180,7 +180,7 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### Keep time in several places
 
-1. Show the **Clocks** panel (Panels, or its button in the Map's toolbar): UTC and your local time.
+1. Show the **Clocks** panel (Panels, or its button in the console's or the Map's toolbar): UTC and your local time.
 2. Control-click between the clocks: **Add Clock** adds a city's (Chicago, London, Tokyo…) or any
    time zone by region.
 3. Drag a clock to where you want it among the others.
@@ -485,7 +485,7 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, or its button in the Map's toolbar; the styles' layouts have it under the QSO panel)
+“Elmer” Operating Aids, or its button in the console's or the Map's toolbar; the styles' layouts have it under the QSO panel)
 shows, for the contact in the QSO panel: the style's facts, your QSOs with the call before, the
 **scripts** for the mode, then one to three **suggestions**. Control-click anywhere on the aids
 for their menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or
@@ -739,6 +739,13 @@ The **Operating Console** is one window that holds the panels you operate with, 
 so nothing hides behind anything else. You choose which panels it holds and where; ADIF Lint keeps
 the arrangement for next time.
 
+Its toolbar has two parts. At the left, after the window's title, is the **layout menu**, named for the
+layout in use (All-in-One, Logging, one of your own…): click it for Console Layout Options, the same menu
+as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
+Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
+shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
+them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items.
+
 ![The Operating Console on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
 
 ### Opening it
@@ -764,7 +771,7 @@ workspace; the status bar along its bottom shows the log, the last action and th
 ### The panels
 
 **Panels** (in the ADIF Lint menu, beside Console Layout Options) shows or hides each one. Each
-item says what it will do (**Show Interactive Map**, **Hide Interactive Map**), and the Map's toolbar has a button for
+item says what it will do (**Show Interactive Map**, **Hide Interactive Map**), and the console's toolbar (and, for now, the Map's) has a button for
 the ones you use most, lit while it shows. A panel opens in the console when the console holds
 it, else in a window of its own.
 
@@ -788,7 +795,8 @@ opens there again in the same place.
 
 ### Layouts
 
-**Console Layout Options** (in the ADIF Lint menu) groups the standard and operating layouts.
+**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) groups
+the standard and operating layouts.
 The short names are shown in the menu; each preset's description is available as a tooltip:
 
 | Layout | Made for |
