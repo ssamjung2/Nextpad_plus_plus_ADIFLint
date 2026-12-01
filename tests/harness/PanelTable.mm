@@ -1183,6 +1183,28 @@ void commands() {
     agreeAfter("Console Layout Options: Clocks ticked, from its window");
     tick("clocks");
     mapButtons(", the console open");
+    // The console's toolbar buttons, each on and off: a click shows or hides its panel, as its Panels menu item does. The buttons are
+    // those the Map's toolbar has (the panel table's toolbar flag), in the Panels menu's order.
+    {
+        std::string unlike, consoleIds, mapIds;
+        int clicks = 0;
+        for (const auto &[id, mi] : list) {
+            if (mapState(name(id)) >= 0) mapIds += " " + id;
+            int was = consoleState(id);
+            if (was < 0) continue;
+            consoleIds += " " + id;
+            for (int k = 0; k < 2; ++k) {
+                bool before = shows(id);
+                clicks += clickToolbarItem(consoleWindow(), [@"console.toolbar." stringByAppendingString:@(id.c_str())]);
+                agreeAfter("the console's " + names[id] + " button " + ((was ^ k) ? "off" : "on") + ", the console open");
+                if (shows(id) == before) unlike += " " + names[id] + (before ? " (not hidden)" : " (not shown)");
+            }
+        }
+        const int buttons = (int)std::count(consoleIds.begin(), consoleIds.end(), ' ');
+        CHECK(!consoleIds.empty() && consoleIds == mapIds && clicks == 2 * buttons && unlike.empty(),
+              "the console's toolbar buttons: the Map's panels' (%s), in the Panels menu's order; each click showed or hid its panel, as its "
+              "Panels menu item does (%d clicks;%s)", consoleIds.c_str(), clicks, unlike.c_str());
+    }
     paneButtons(", the console open");
 
     // The operating styles, Arrange Panels on: each style, Reset, Restore Previous Layout; one with the console closed; No Style.

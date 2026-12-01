@@ -226,6 +226,11 @@ NSView *viewWithIdentifier(NSView *v, NSString *ident);
 /// A window's toolbar item with that identifier, as viewWithIdentifier finds a view: an item of its toolbar, or a button of a group
 /// of them (a group's subitem); nil when it has none. Its group and its place there in `group` and `index`, when asked.
 NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **group = nullptr, NSInteger *index = nullptr);
+/// A window's toolbar button clicked, by its identifier, as a person clicks it: a group's button through the control the toolbar draws
+/// (its segment, an accessibility checkbox named by the button's label, pressed), else (the group not drawn: the window hidden, or the
+/// group in the overflow menu) as AppKit's click does, the button turned over and the group's action sent; an item of its own, its
+/// action sent. Whether the item was there.
+bool clickToolbarItem(NSWindow *w, NSString *ident);
 /// A window's toolbar overflow menu (AppKit's "more toolbar items" button, drawn while an item doesn't fit) opened as VoiceOver opens it
 /// and closed again at once: each of its items' titles, a submenu's items after its item's (" > ", each "|" apart, titled as they
 /// would be when it opens). Empty when the window has no such button now, or nothing opened.

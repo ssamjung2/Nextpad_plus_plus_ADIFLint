@@ -141,6 +141,40 @@ NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **gr
     return nil;
 }
 
+bool clickToolbarItem(NSWindow *w, NSString *ident) {
+    NSToolbarItemGroup *group = nil;
+    NSInteger at = -1;
+    NSToolbarItem *item = toolbarItem(w, ident, &group, &at);
+    if (!item) return false;
+    if (!group) return [NSApp sendAction:item.action to:item.target from:item], true;
+    // The segment as VoiceOver and a click reach it: AppKit draws a group's buttons in the title bar (NSToolbarItemGroupPickerView,
+    // macOS 27.2), each an accessibility checkbox named by its button's label; pressing it turns it over and sends the group's action
+    // (its return says NO all the same).
+    id segment = nil;
+    std::function<void(id)> seek = [&](id el) {
+        if (segment || !el) return;
+        if ([el respondsToSelector:@selector(accessibilityRole)] && [[el accessibilityRole] isEqual:NSAccessibilityCheckBoxRole] &&
+            [[el accessibilityLabel] isEqual:item.label])
+            segment = el;
+        if ([el respondsToSelector:@selector(accessibilityChildren)])
+            for (id k in [el accessibilityChildren]) seek(k);
+    };
+    std::function<void(NSView *)> pickers = [&](NSView *v) {
+        if ([NSStringFromClass(v.class) hasPrefix:@"NSToolbarItemGroupPicker"]) seek(v);
+        for (NSView *k in v.subviews) pickers(k);
+    };
+    bool drawn = w.visible;
+    if (@available(macOS 12.0, *)) drawn = drawn && group.visible;  // in the toolbar, not its overflow menu (12.0)
+    if (drawn) pickers(w.contentView.superview);
+    if (segment) {
+        [segment accessibilityPerformPress];
+        return true;
+    }
+    [group setSelected:![group isSelectedAtIndex:at] atIndex:at];
+    [NSApp sendAction:group.action to:group.target from:group];
+    return true;
+}
+
 std::vector<std::string> toolbarOverflow(NSWindow *w) {
     // The button: an accessibility pop-up button in the title bar (_NSToolbarClippedItemsIndicatorCell, "more toolbar items", in
     // NSToolbarClippedItemsIndicatorViewer: macOS 27.2).
