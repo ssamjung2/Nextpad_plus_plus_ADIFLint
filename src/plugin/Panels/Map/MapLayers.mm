@@ -2047,6 +2047,9 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 - (void)hatch:(NSBezierPath *)path within:(NSRect)whole {
     NSRect r = whole;
     if (r.size.width < 4 || r.size.height < 3) return;  // too small for a line through it
+    // Nothing of the area here (a tile of the turn's pictures its box reaches and its outline doesn't): an empty clip clips nothing,
+    // so the lines would cross the whole tile.
+    if (path.isEmpty) return;
     [NSGraphicsContext saveGraphicsState];
     [path addClip];
     NSBezierPath *lines = [NSBezierPath bezierPath];

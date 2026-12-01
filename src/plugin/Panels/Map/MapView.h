@@ -718,6 +718,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSString *)turnTilesForTests;
 /// The turn's textures' memory in MB ("turn.world 280.0, turn.region 132.0, turn.drawing 0.0"). For the benchmark's memory by store.
 - (NSString *)turnStoresForTests;
+/// The texel each of the turn's pictures holds at a place, as stored (premultiplied): "region A R G B, world A R G B", "none" for a
+/// picture not made or not reaching it. For the harness (the ocean left clear for the shader).
+- (NSString *)turnTexelsForTests:(double)lon lat:(double)lat;
 /// The region being made ahead during a gesture finished now, every piece at once (as if the run loop had the time): NO when none is
 /// under way. For the harness.
 - (BOOL)finishTurnAheadForTests;

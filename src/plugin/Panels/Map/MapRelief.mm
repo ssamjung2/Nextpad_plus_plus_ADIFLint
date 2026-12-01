@@ -178,7 +178,10 @@ struct ReliefShown {
 
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land {
     MAP_INTERVAL("drawRelief");
-    if (_look.terrain <= 0 || !land) return;
+    // No land to shade: a tile of the globe's turn's pictures with none (turnBasePath's cut leaves its path empty). Quartz clips
+    // nothing to an empty path, so the terrain would cover the tile's clear ocean, its Multiply over the clear pixels laying the
+    // shadow image's white (the flat sea) on it: grey blocks over the ocean while the globe turned (the owner, 2026-11-30).
+    if (_look.terrain <= 0 || !land || CGPathIsEmpty(land)) return;
     // Zoomed in past the relief's own detail (some 23 pixels a degree), it fades out.
     double fade = std::clamp((48 - _zoom) / (48 - 16), 0.0, 1.0);
     if (fade <= 0) return;

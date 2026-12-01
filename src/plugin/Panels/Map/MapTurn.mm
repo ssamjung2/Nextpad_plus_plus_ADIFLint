@@ -1000,6 +1000,30 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
                                       w.size(), w.empty() ? 0.0 : w[w.size() / 2], w.empty() ? 0.0 : w.back()];
 }
 
+// The texel each picture holds at a place (its first level, as the tiles wrote it): the region's by its own projection and area, as
+// texelsAt: works it out; the world's by longitude and latitude. Bytes in the texture's order (BGRA), said as A R G B.
+- (NSString *)turnTexelsForTests:(double)lon lat:(double)lat {
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    auto texel = [](ADIFMapTurnPicture *p, double u, double v) -> NSString * {
+        if (!p.texture || !p.made || !(u >= 0 && v >= 0 && u < p.texture.width && v < p.texture.height)) return @"none";
+        uint8_t px[4] = {0, 0, 0, 0};
+        [p.texture getBytes:px bytesPerRow:4 fromRegion:MTLRegionMake2D((NSUInteger)u, (NSUInteger)v, 1, 1) mipmapLevel:0];
+        return [NSString stringWithFormat:@"%u %u %u %u", px[3], px[2], px[1], px[0]];
+    };
+    NSString *region = @"none", *world = @"none";
+    if (ADIFMapTurnPicture *r = t.region; r.texture) {
+        adif::Projector turned(adif::Projection::Globe, r.lat, r.lon);
+        double x, y;
+        if (turned.forward(lon, lat, &x, &y)) {
+            NSPoint mid = NSMakePoint(r.viewSize.width / 2 - NSMinX(r.area), r.viewSize.height / 2 - NSMinY(r.area));
+            region = texel(r, (mid.x + x * r.ppu) * r.density, (double)r.texture.height - (mid.y + y * r.ppu) * r.density);
+        }
+    }
+    if (ADIFMapTurnPicture *w = t.world; w.texture)
+        world = texel(w, (lon + 180) / 360 * (double)w.texture.width, (90 - lat) / 180 * (double)w.texture.height);
+    return [NSString stringWithFormat:@"region %@, world %@", region, world];
+}
+
 // The region being made ahead during a gesture, finished now, every piece at once (the harness's: as if the run loop had the time
 // between two steps). NO when none is under way.
 - (BOOL)finishTurnAheadForTests {

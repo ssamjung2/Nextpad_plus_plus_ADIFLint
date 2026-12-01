@@ -747,6 +747,34 @@ void gestures() {
         CHECK(worldMade && slices - slicesAtStart >= 4 && queued && slicesWhenRun == 0,
               "the globe chosen: its pictures made in slices (%d), a block queued during the world's handled before its next slice (%d slices "
               "between)", slices - slicesAtStart, slicesWhenRun);
+
+        // The terrain over the open sea: the globe over the North Pacific, the turn's pictures made with the terrain off and on. A
+        // tile with no land in it (its land path cut to nothing) keeps its ocean as it was, clear for the shader; the land beside it
+        // (Hawaii's) is drawn, opaque. (Quartz clips nothing to an empty path: the terrain laid the flat sea's white over such tiles,
+        // grey blocks over the ocean while the globe turned; the owner's report, 2026-11-30.)
+        NSButton *terrainBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.terrain");
+        NSControlStateValue terrainWas = terrainBox.state;
+        auto texelsAt = [](double lon, double lat) {
+            NSString *s = ((NSString * (*)(id, SEL, double, double)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTexelsForTests:lat:"),
+                                                                                  lon, lat);
+            return std::string(s.UTF8String ?: "");
+        };
+        auto picturesWith = [&](bool terrain) {
+            setBox(terrainBox, terrain);
+            showBox(-165, 25, -135, 45);
+            settle();
+            [mapView valueForKey:@"makeTurnForTests"];
+            return std::make_pair(texelsAt(-147.3, 33.7), texelsAt(-155.5, 19.6));  // the open sea; Hawaii's Big Island
+        };
+        auto [seaOff, landOff] = picturesWith(false);
+        auto [seaOn, landOn] = picturesWith(true);
+        CHECK(terrainBox && seaOn == seaOff && seaOn.rfind("region ", 0) == 0 && seaOn.find("region none") == std::string::npos &&
+                  landOn.rfind("region 255 ", 0) == 0,
+              "the globe's turn's pictures over the open sea: the terrain leaves the ocean as it was (off: %s; on: %s), the land beside it "
+              "drawn (%s)",
+              seaOff.c_str(), seaOn.c_str(), landOn.c_str());
+        setBox(terrainBox, terrainWas == NSControlStateValueOn);
+        settle();
     }
 
     // A large zoom on a flat map: the map's features drawn for the view at each step (never scaled); the marks scaled with the picture,
