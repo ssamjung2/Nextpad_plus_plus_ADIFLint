@@ -518,7 +518,9 @@ rewriting it.
   mover (`Follows::Moved`). Since h8m2d (2026-11-30) the turn draws its layers in pieces between the run loop's
   events (`drawTurnPieces`), from shapes thinned to half a texel and cut to each tile (`cutPieces`), and makes its
   region again during a gesture (`keepTurnAhead:`); the ground (`PictureLayer::Ground`) shows only while it is the
-  base map (`groundIsWhole`). A setter the window calls at every refresh returns when its value is unchanged (the
+  base map (`groundIsWhole`). A path cut to a tile can be empty, and Quartz clips nothing to an empty path: a part
+  that clips to one (the terrain to the land, the hatching to its area) returns first (since base56; an all-ocean tile
+  had the terrain's white laid over its clear ocean). A setter the window calls at every refresh returns when its value is unchanged (the
   filter compared field by field, `filterFields`, with a `static_assert` on the struct's size).
 - **A setting**: one declaration in the settings registry; its default, Reset, search and the styles' key lists follow
   (H11, done 2026-11-22); its change is told by `ADIFSettingChangedNotification`.
