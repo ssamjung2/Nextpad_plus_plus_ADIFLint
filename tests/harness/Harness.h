@@ -379,6 +379,19 @@ struct SheetAsked {
     std::string said;
 };
 SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *answer);
+/// A question one of Settings' Removes asks (the base page's ask:), as it came and as it was answered.
+struct SheetQuestion {
+    bool shown = false;  ///< a sheet on the window, not an app-modal alert
+    bool ok = false;     ///< shown, its action titled as asked and marked destructive, Cancel there and not the default
+    std::string message, details;
+    std::string said;  ///< "a sheet, Remove destructive, Cancel not the default" (askInSheet's words), or what came instead
+};
+/// `button` pressed (its own window `w`, or the one given: Settings', a panel's), a sheet waited for on `w`, then answered with
+/// `answer` (`action`'s title, or Cancel; nil: left up, for a check that changes the list while it is). An app-modal alert instead is
+/// closed unanswered (nothing done) and said so, rather than holding the run.
+SheetQuestion askedBy(NSButton *button, NSString *action, NSString *answer, NSWindow *w = nil);
+/// The sheet up on `w` (asked by an earlier askedBy, or queued behind one) waited for, read and answered with `answer`.
+SheetQuestion answerSheet(NSWindow *w, NSString *action, NSString *answer);
 /// A row of buttons in Settings (its page, its buttons in order; the Manage... that shows them, or the card they are in, opened first).
 struct SettingsButtonRow {
     NSString *page;

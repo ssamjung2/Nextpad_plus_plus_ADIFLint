@@ -731,16 +731,42 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     });
 }
 
-// Remove: the account's credential is deleted, and it leaves the list (and Look up moves on to the next callbook).
+// Remove asks first (the base page's ask:): its saved sign-in goes with it, and with it what the account does, each function whose pill
+// turns off without it (usesAccount; LoTW's upload, say, needs none: TQSL signs it). Answered Remove: the account's credential is deleted, and it
+// leaves the list (and Look up moves on to the next callbook). The account is found again by its service and label when the answer comes,
+// so the list made again meanwhile (a status, the accounts file read again) can't take another.
 - (void)accountCardRemove:(ADIFAccountCard *)card {
     const Integration &in = *card.integration;
-    std::string before = lookupKey();
-    integrations::remove(in.id, card.storeLabel);
-    settingsstatus::remember(in, card.storeLabel, false, nil);
-    [self rebuildAccounts];
-    [self summarize];
-    adifhost::enrichAccountChanged(in.legacySource);
-    adifhost::lookupAccountsChanged(lookupKey() != before);
+    std::string integration = in.id;
+    NSString *label = [card.storeLabel copy], *name = T(ADIFString(in.name));
+    if (label.length) name = [NSString stringWithFormat:@"%@ · %@", name, label];  // as its card's title says it
+    NSMutableArray<NSString *> *uses = [NSMutableArray array];
+    uint32_t caps = integrations::capabilities(in);
+    for (ai::Capability c : ai::kCapabilities)
+        if ((caps & c) && integrations::usesAccount(in, c)) [uses addObject:capabilityTitle(c)];
+    NSString *details = uses.count ? TF(@"Its saved sign-in is deleted from this Mac, and what ADIF Lint does with it stops: {uses}.",
+                                        @{@"uses" : [uses componentsJoinedByString:@", "]})
+                                   : T(@"Its saved sign-in is deleted from this Mac.");
+    if (card.lookup)
+        details = [details stringByAppendingFormat:@" %@", T(@"Look up then uses the next callbook account in the list, if there is one.")];
+    __weak ADIFAccountsPage *weakSelf = self;
+    [self ask:TF(@"Remove the account {name}?", @{@"name" : name})
+        details:details
+         action:T(@"Remove")
+           from:card
+           then:^{
+               ADIFAccountsPage *me = weakSelf;
+               ADIFAccountCard *now = me ? me->_accountCards[accountKey(integration, label)] : nil;
+               if (!now || now.isNew) return;  // gone meanwhile
+               const Integration &i = *now.integration;
+               std::string before = lookupKey();
+               integrations::remove(i.id, now.storeLabel);
+               settingsstatus::remember(i, now.storeLabel, false, nil);
+               [me rebuildAccounts];
+               [me summarize];
+               adifhost::enrichAccountChanged(i.legacySource);
+               adifhost::lookupAccountsChanged(lookupKey() != before);
+           }];
 }
 
 // Back (or Cancel, when Add Account opened at this service): the account being set up is dropped.

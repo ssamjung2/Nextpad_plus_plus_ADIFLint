@@ -322,6 +322,7 @@ static long long dbBookOf(NSView *v) {
     [self ask:TF(@"Delete the logbook {name}?", @{@"name" : name})
         details:T(@"Its QSOs go with it. Export it as ADIF first if you want to keep them; a backup also has it.")
          action:T(@"Delete")
+           from:sender
            then:^{
                std::string error;
                localdb::with([&](adif::db::Database &d) { d.deleteLogbook(id_, &error); });
@@ -390,6 +391,7 @@ static long long dbBookOf(NSView *v) {
                      @"spots" : ADIFString(adifhost::plural((size_t)info.spots, "spot")),
                      @"when" : info.created.empty() ? @"" : TF(@", from {when}", @{@"when" : ADIFString(info.created)})})
          action:T(@"Restore")
+           from:sender
            then:^{
                ADIFDatabasePage *me = weakSelf;
                if (!me) return;

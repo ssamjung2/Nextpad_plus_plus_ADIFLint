@@ -754,6 +754,7 @@ std::string idPart(NSView *v, NSUInteger n) {
                              @"{n} QSOs wait to be sent: they won't be. The QSOs stay in the log.", waiting)
                         : T(@"The QSOs it took in stay in the log.")
          action:T(@"Remove")
+           from:sender
            then:^{
                std::vector<adif::sync::Pipeline> now = syncengine::pipelines();
                now.erase(std::remove_if(now.begin(), now.end(), [&](const adif::sync::Pipeline &p) { return p.id == pid; }), now.end());

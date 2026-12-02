@@ -902,6 +902,8 @@
   "It was added in ADIF {version}.": "Es kam mit ADIF {version} hinzu.",
   "Its name": "Sein Name",
   "Its report: {report}": "Sein Bericht: {report}",
+  "Its saved sign-in is deleted from this Mac, and what ADIF Lint does with it stops: {uses}.": "Die gespeicherte Anmeldung wird von diesem Mac gelöscht, und was ADIF Lint damit tut, endet: {uses}.",
+  "Its saved sign-in is deleted from this Mac.": "Die gespeicherte Anmeldung wird von diesem Mac gelöscht.",
   "K, the last 24 hours": "K, die letzten 24 Stunden",
   "Keep": "Behalten",
   "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (in Live, the spots' age and source too).": "Nur die QSOs an diesen Orten, so nah an Ihrer Station und dieser Art behalten: in einer Zeile einer ihrer Werte, und jede Zeile mit Werten. Änderungen gelten sofort. Band, Betriebsart, Daten und Bestätigung sind in der Werkzeugleiste (in Live auch Alter und Quelle der Spots).",
@@ -995,6 +997,7 @@
   "Log: {name} (open)": "Log: {name} (geöffnet)",
   "Logged {call} as record {n}.": "{call} als Datensatz {n} geloggt.",
   "Logs folder": "Log-Ordner",
+  "Look up then uses the next callbook account in the list, if there is one.": "Die Abfrage verwendet dann das nächste Callbook-Konto der Liste, sofern es eines gibt.",
   "Lookups": "Abfragen",
   "Manage...": "Verwalten...",
   "Map detail": "Kartendetails",
@@ -1050,6 +1053,7 @@
   "Reference Data": "Referenzdaten",
   "Reference layers": "Bezugsebenen",
   "Remove Clock": "Uhr entfernen",
+  "Remove the account {name}?": "Das Konto {name} entfernen?",
   "Removed {n} script.|Removed {n} scripts.": {
    "one": "{n} Skript entfernt.",
    "other": "{n} Skripte entfernt."

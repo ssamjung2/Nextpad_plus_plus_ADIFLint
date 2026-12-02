@@ -7,6 +7,8 @@
 
 #include "adif_settings.h"
 
+#include <memory>
+
 // Settings: its own window (it was a card in the Map), and done with it (the window closed).
 NSWindow *settingsWindow() {
     for (NSWindow *w in NSApp.windows)
@@ -301,6 +303,60 @@ SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *ans
     waitUntil([&] { return !w.attachedSheet; }, 5);
     [t invalidate];
     return a;
+}
+
+SheetQuestion answerSheet(NSWindow *w, NSString *action, NSString *answer) {
+    SheetQuestion q;
+    waitUntil([&] { return w.attachedSheet != nil; }, 5);
+    NSWindow *sheet = w.attachedSheet;
+    if (!sheet) {
+        q.said = "nothing asked";
+        return q;
+    }
+    q.shown = true;
+    NSButton *go = nil, *cancel = nil;
+    NSMutableArray *buttons = [NSMutableArray array], *fields = [NSMutableArray array];
+    collect(sheet.contentView, NSButton.class, buttons);
+    collect(sheet.contentView, NSTextField.class, fields);
+    for (NSButton *b in buttons) {
+        if ([b.title isEqualToString:@"Cancel"]) cancel = b;
+        else if ([b.title isEqualToString:action]) go = b;
+    }
+    // NSAlert's message is its bold text, its informative text the other (the order AppKit lays them out in).
+    for (NSTextField *f in fields) {
+        if (!f.stringValue.length || f.editable) continue;
+        std::string text = f.stringValue.UTF8String;
+        if (q.message.empty()) q.message = text;
+        else if (q.details.empty()) q.details = text;
+    }
+    bool cancelDefault = [cancel.keyEquivalent isEqualToString:@"\r"] || (cancel && sheet.defaultButtonCell == cancel.cell);
+    q.ok = go && go.hasDestructiveAction && cancel && !cancelDefault;
+    q.said = std::string("a sheet, ") + (go ? action.UTF8String : "no action") + (go.hasDestructiveAction ? " destructive" : " not destructive") +
+             ", Cancel " + (!cancel ? "missing" : cancelDefault ? "the default" : "not the default");
+    if (answer) {
+        [([answer isEqualToString:@"Cancel"] ? cancel : go) performClick:nil];
+        waitUntil([&] { return w.attachedSheet != sheet; }, 5);
+    }
+    return q;
+}
+
+SheetQuestion askedBy(NSButton *button, NSString *action, NSString *answer, NSWindow *w) {
+    w = w ?: button.window;
+    auto modal = std::make_shared<bool>(false);  // set by the timer's block, read by the wait's lambda
+    NSTimer *t = [NSTimer timerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *) {
+        if (NSApp.modalWindow) *modal = true, [NSApp abortModal];
+    }];
+    [[NSRunLoop currentRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
+    NSWindow *before = w.attachedSheet;
+    [button performClick:nil];
+    waitUntil([&] { return (w.attachedSheet && w.attachedSheet != before) || *modal; }, 5);
+    [t invalidate];
+    if (*modal || !w.attachedSheet || w.attachedSheet == before) {
+        SheetQuestion q;
+        q.said = *modal ? "app-modal" : before ? "queued behind another sheet" : "nothing asked";
+        return q;
+    }
+    return answerSheet(w, action, answer);
 }
 
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {

@@ -1090,7 +1090,21 @@ void accounts() {
         [qrzOn performClick:nil];
         CHECK([qrz.pill.stringValue isEqualToString:@"Saved"] && lookupShown(0), "switched on again: %s", qrz.pill.stringValue.UTF8String);
         openAccount(qrz);
-        [findButton(qrz.box, @"Remove") performClick:nil];
+        {  // Remove asks first, a sheet on Settings' window naming the account, what goes with it and what stops; Cancel leaves the
+           // account, its sign-in, the accounts file and ADIFLint.ini as they were.
+            NSString *fileWas = [NSString stringWithContentsOfFile:accountsPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            std::string iniWas = ::ini();
+            SheetQuestion kept = askedBy(findButton(qrz.box, @"Remove"), @"Remove", @"Cancel", sw);
+            NSString *fileNow = [NSString stringWithContentsOfFile:accountsPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            bool same = accountRow(sw, @"settings.account.qrz-xml").box == qrz.box && [fileNow isEqualToString:fileWas] && ::ini() == iniWas &&
+                        [qrz.pill.stringValue isEqualToString:@"Saved"] && [qrz.user.stringValue isEqualToString:@"TEST"] && lookupShown(0);
+            CHECK(kept.ok && same && kept.message == "Remove the account QRZ.com?" &&
+                      kept.details == "Its saved sign-in is deleted from this Mac, and what ADIF Lint does with it stops: Lookup. Look up then "
+                                      "uses the next callbook account in the list, if there is one.",
+                  "An account's Remove asks first: %s; \"%s\" \"%s\"; Cancel keeps the account, its sign-in, the accounts file and the ini (%d)",
+                  kept.said.c_str(), kept.message.c_str(), kept.details.c_str(), same);
+        }
+        askedBy(findButton(qrz.box, @"Remove"), @"Remove", @"Remove", sw);
         CHECK(!accountRow(sw, @"settings.account.qrz-xml").box && ![accountsOrder() containsString:@"qrz-xml"] && lookupShown(1),
               "removed: its card leaves the list and the file, and Look up moves on to HamQTH");
 
