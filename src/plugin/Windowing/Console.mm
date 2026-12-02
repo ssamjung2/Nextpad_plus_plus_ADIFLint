@@ -119,7 +119,7 @@ NSSize leastOf(NSString *panel) {
 
 // ── A frame: its header (title, what it shows, close) over its panel's content ──
 
-@interface ADIFConsoleFrame : NSView <NSMenuDelegate>
+@interface ADIFConsoleFrame : NSView <NSMenuDelegate, NSMenuItemValidation>
 @property(nonatomic) int index;                              // its stack's place among the console's (left to right, top to bottom)
 @property(nonatomic, readonly) NSString *front;              // the panel in front, by its id (nil: none)
 @property(nonatomic, readonly) NSArray<NSString *> *panels;  // its panels' ids, as tabs
@@ -455,18 +455,40 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return YES;
 }
 
-// The ⋯ menu as it opens: its face (the pull-down's first item) and the frame's actions after it.
+// The ⋯ menu as it opens: its face (the pull-down's first item) and the frame's actions after it, validated now (validateMenuItem:),
+// so its items say at once what they will when it shows.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     if (menu != _more.menu) return;
     while (menu.numberOfItems > 1) [menu removeItemAtIndex:1];
     [self addActionsTo:menu];
+    [menu update];
 }
 
 // The header's context menu: the same actions, made by the same builder, so the two can't differ.
 - (NSMenu *)actionsMenu {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Frame actions")];
     [self addActionsTo:menu];
+    [menu update];
     return menu;
+}
+
+// The frame's actions enabled as the frame is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's validation
+// of each item's target, as the menu shows: Move to Its Own Frame with tabs, the split's alignments and Move Frame in a split, its
+// panel's settings where it has a page.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    SEL action = item.action;
+    if (action == @selector(splitChosen:)) return _panels.count > 1;
+    if (action == @selector(alignChosen:) || action == @selector(moveFrameShown:)) return self.split != 0;
+    if (action == @selector(settingsChosen:)) {
+        const panels::Spec *s = specOf(_front);
+        return s && s->settings;
+    }
+    return YES;
+}
+
+// Move Frame's own action, so validation decides whether it is available (an item holding a submenu has AppKit's submenuAction:, which
+// asks no target): choosing it opens its submenu, and sends nothing.
+- (void)moveFrameShown:(id)sender {
 }
 
 // The actions menu, as the frame is now: each panel not here to add as a tab; the tab in front
@@ -504,8 +526,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *split = [menu addItemWithTitle:TF(@"Move {panel} to Its Own Frame", @{@"panel" : front}) action:@selector(splitChosen:) keyEquivalent:@""];
     split.target = self;
     split.identifier = @"frame.actions.split";
-    split.enabled = _panels.count > 1;
-    menu.autoenablesItems = NO;
     // The frames of its split side by side or one above the other; the frame to an edge of the console.
     [menu addItem:NSMenuItem.separatorItem];
     for (auto [title, ident, kind] : {std::tuple{N(@"Side by Side"), @"frame.actions.sidebyside", 1}, std::tuple{N(@"One Above the Other"), @"frame.actions.oneabove", 2}}) {
@@ -514,7 +534,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         mi.tag = kind;
         mi.identifier = ident;
         mi.state = self.split == kind ? NSControlStateValueOn : NSControlStateValueOff;
-        mi.enabled = self.split != 0;
     }
     NSMenu *edges = [[NSMenu alloc] initWithTitle:T(@"Move Frame")];
     for (auto [title, side] : {std::pair{N(@"To the Left Edge"), 0}, std::pair{N(@"To the Right Edge"), 1}, std::pair{N(@"To the Top Edge"), 2}, std::pair{N(@"To the Bottom Edge"), 3}}) {
@@ -525,7 +544,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *move = [menu addItemWithTitle:T(@"Move Frame") action:nil keyEquivalent:@""];
     move.submenu = edges;
     move.identifier = @"frame.actions.move";
-    move.enabled = self.split != 0;
+    move.target = self;
+    move.action = @selector(moveFrameShown:);  // after its submenu, which sets AppKit's own
     // Its panel's own settings, where the panel table names a Settings page for them: "{Panel} Settings..." (no gear in the header:
     // HIG, Settings, keeps settings buttons out of toolbars).
     if (const panels::Spec *s = specOf(_front); s && s->settings) {
@@ -658,7 +678,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 @end
 
-@interface ADIFConsole : NSObject <NSWindowDelegate, NSSplitViewDelegate, NSMenuDelegate>
+@interface ADIFConsole : NSObject <NSWindowDelegate, NSSplitViewDelegate, NSMenuDelegate, NSMenuItemValidation>
 @property(nonatomic, readonly) BOOL active;
 @property(nonatomic, readonly) NSWindow *host;
 @property(nonatomic, copy) void (^onChange)(BOOL active);
@@ -1399,6 +1419,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self rebuild];
 }
 
+// Console Layout Options as it opens: your layouts listed, the layout in force and the panels in the console ticked; then validated
+// (validateMenuItem:), so its items say at once what they will when it shows.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     [self loadSettings];
     if (menu == _optionsMenu) [self fillMine];
@@ -1411,15 +1433,27 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
             mi.state = panel && layout::inConsole(_layout, panel.UTF8String) ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(mineChosen:)) {
             mi.state = _presetId == "mine:" + std::string([mi.representedObject UTF8String]) ? NSControlStateValueOn : NSControlStateValueOff;
-        } else if (mi.action == @selector(saveLayoutAs:)) {
-            mi.enabled = _active;  // the console as it is
-        } else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"]) {
-            mi.enabled = _presetId.rfind("mine:", 0) == 0 &&
-                         layout::findNamed(_mine, _presetId.substr(5)) != nullptr;
-        } else if (mi.action == @selector(resetLayout:)) {
-            mi.enabled = _adjusted.count(_presetId) > 0;  // the layout chosen, changed since
         }
     }
+    [menu update];
+}
+
+// Console Layout Options' items enabled as the console is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's
+// validation of each item's target, as the menu shows and before a key equivalent (one set in App Shortcuts) runs an item: Save Layout
+// As... while the console is open, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout in
+// force was changed.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    [self loadSettings];
+    SEL action = item.action;
+    if (action == @selector(saveLayoutAs:)) return _active;  // the console as it is
+    if (action == @selector(deleteLayoutShown:)) return _presetId.rfind("mine:", 0) == 0 && layout::findNamed(_mine, _presetId.substr(5));
+    if (action == @selector(resetLayout:)) return _adjusted.count(_presetId) > 0;  // the layout chosen, changed since
+    return YES;
+}
+
+// Delete Saved Layout...'s own action, so validation decides whether it is available (an item holding a submenu has AppKit's
+// submenuAction:, which asks no target): choosing it opens its submenu of your layouts, and sends nothing.
+- (void)deleteLayoutShown:(id)sender {
 }
 
 // Your layouts in the menu: after the save/delete commands.
@@ -1648,7 +1682,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *remove = [_optionsMenu addItemWithTitle:T(@"Delete Saved Layout...") action:nil keyEquivalent:@""];
     remove.identifier = @"org.nextpad.adiflint.layouts.delete";
     remove.submenu = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout...")];
-    _optionsMenu.autoenablesItems = NO;  // Save and Delete Saved Layout as menuNeedsUpdate sets them
+    remove.target = self;
+    remove.action = @selector(deleteLayoutShown:);  // after its submenu, which sets AppKit's own
     [_optionsMenu addItem:NSMenuItem.separatorItem];
     heading(N(@"Visible Panels"), @"org.nextpad.adiflint.layouts.visible");
     // Each panel by its id, in groups of its own order (not the Panels menu's), a separator between them.

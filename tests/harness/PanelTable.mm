@@ -922,6 +922,34 @@ int hitRegionsUnlike(std::string &bad) {
     return controls;
 }
 
+// Save Layout As... given a key equivalent, ⌃⌥⌘L (as App Shortcuts gives a menu item one), and that key sent to the menu bar as AppKit
+// sends a key no window took: how many times its command ran (counted while it is sent, not run: no sheet). AppKit runs an item's key
+// equivalent only while validation enables it (HIG, Menus: a command that is unavailable can't run from the keyboard either).
+int saveLayoutKeyRuns() {
+    NSMenuItem *save = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {  // as a key reaches it: no menu opened
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.save"]) save = mi;
+            if (mi.submenu && !save) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    Method command = class_getInstanceMethod(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"saveLayoutAs:"));
+    if (!save || !command) return -1;
+    __block int runs = 0;
+    IMP was = method_setImplementation(command, imp_implementationWithBlock(^(id, id) { ++runs; }));
+    const NSEventModifierFlags keys = NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand;
+    save.keyEquivalent = @"l";
+    save.keyEquivalentModifierMask = keys;
+    [NSApp.mainMenu performKeyEquivalent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:keys timestamp:0
+                                                     windowNumber:0 context:nil characters:@"l" charactersIgnoringModifiers:@"l"
+                                                        isARepeat:NO keyCode:37]];
+    save.keyEquivalent = @"";
+    save.keyEquivalentModifierMask = 0;
+    method_setImplementation(command, was);
+    return runs;
+}
+
 // Console Layout Options' item: by identifier, a layout by its title, or a panel's Visible Panels tick by its name.
 bool option(NSString *identOrTitle) {
     NSMenu *options = optionsMenu();
@@ -1168,6 +1196,7 @@ void commands() {
         agreeAfter(how);
     };
     closeConsole("the console's close button, as it was found open");
+    const int keyRunsClosed = saveLayoutKeyRuns();  // Save Layout As... unavailable: the console closed
 
     // The console closed: each panel from the Panels menu, its window's close button, and its own Close button where it has one (New QSO
     // and the tool panes: the Log Table, Activations & Spots, Sync Activity).
@@ -1270,6 +1299,10 @@ void commands() {
     // the console again from Console Layout Options. The Map last, the Log Table beside it, so that no close is the console's last.
     runItem("Start Logging");
     agreeAfter("Start Logging, the console closed");
+    const int keyRunsOpen = saveLayoutKeyRuns();  // and available, the console open
+    CHECK(keyRunsClosed == 0 && keyRunsOpen == 1,
+          "a menu item's key equivalent runs only while validation enables it: Save Layout As..., given ⌃⌥⌘L, ran %d times from the key "
+          "with the console closed (unavailable) and %d with it open", keyRunsClosed, keyRunsOpen);
     auto reset = [&]() {
         if (option(@"org.nextpad.adiflint.layouts.reset")) agreeAfter("Console Layout Options: Restore Default Layout");
     };
