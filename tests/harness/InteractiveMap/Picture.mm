@@ -456,8 +456,8 @@ void pictureLayers() {
               sameCounts.c_str(), sameFilter.c_str(), samePlaces.c_str(), changedCounts.c_str(), changedFilter.c_str(), changedPlaces.c_str());
     }
     {  // Copy Map (and Export PNG, the same picture) is the map as the view draws it, every layer it shows and no other (hover's and the
-       // selection's with nothing lit would draw every part again): each pixel of the copied PNG against the view drawn at the copy's
-       // scale.
+       // selection's with nothing lit would draw every part again), by day and by Night (the screen's groups, recoloured as the screen's
+       // filters recolour them): each pixel of the copied PNG against the view drawn at the copy's scale.
         NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
         [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
                                                 windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
@@ -484,8 +484,11 @@ void pictureLayers() {
                 }
             return apart;
         };
-        size_t dayOf = 0, day = copiedApart(0, &dayOf);
-        CHECK(day == 0, "Copy Map's picture is the map as the view draws it: %zu of %zu pixels (every other one) past 2 levels", day, dayOf);
+        size_t dayOf = 0, nightOf = 0, day = copiedApart(0, &dayOf), night = copiedApart(4, &nightOf);
+        copiedApart(0, &dayOf);
+        CHECK(day == 0 && night == 0,
+              "Copy Map's picture is the map as the view draws it: %zu of %zu pixels (every other one) past 2 levels, by Night %zu of %zu", day,
+              dayOf, night, nightOf);
     }
     {  // Night: the layers as by day (the moved ones layers, not the map layer's), each drawn as by day for the screen and recoloured by
        // the filters on the picture's frame, hover's and the chrome's views (none recoloured on the CPU: nightRecolour); a drag's step

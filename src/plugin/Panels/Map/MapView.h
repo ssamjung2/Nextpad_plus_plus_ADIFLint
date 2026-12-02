@@ -254,13 +254,6 @@ CGPathRef turnBasePath(MapCaches &caches, const adif::Projector &pr, adif::MapLa
 /// least): true once all are.
 bool keepTurnBase(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double deadline);
 
-/// The Night palette's colour for one pixel of the map drawn by day (premultiplied RGBA, 8 bits a sample, in place): the reds of its
-/// brightness. The picture's recolouring through a parent (MapPicture.mm); the screen's filters (nightFilters there) follow it.
-inline void nightPixel(unsigned char *p) {
-    double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
-    p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10), p[2] = (unsigned char)(lum * 0.06);
-}
-
 /// The picture's layers (MapLayerTable.h, where they are listed and defined): one, and a set of them, a bit each.
 enum class PictureLayer : uint8_t;
 using PictureLayers = uint32_t;
@@ -648,7 +641,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// A layer's view.
 - (NSView *)pictureLayerView:(mapview::PictureLayer)layer;
 /// A layer drawn into the current graphics context (its view's drawRect:): for the screen as by day (by Night its view's or the
-/// frame's filter recolours it); through a parent by Night recoloured.
+/// frame's filter recolours it); through a parent by Night recoloured as those filters recolour it.
 - (void)drawPictureLayer:(mapview::PictureLayer)layer;
 /// `draw` (a layer view's display by Core Animation) marked as the screen's drawing, which drawPictureLayer: draws as by day.
 - (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw;
@@ -661,8 +654,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawGround:(CGContextRef)ctx;
 /// The ground drawn through a parent (a picture of the view, the layer's renderInContext:): what it shows at rest.
 - (void)renderGround:(CGContextRef)ctx;
-/// The map drawn into the current graphics context, as the view shows it: every layer's parts in order (Export PNG and Copy draw it
-/// into a bitmap). On the Night palette, drawn off screen and recoloured as one.
+/// The map drawn into the current graphics context, as the view shows it: the parts of each layer the view shows, in order (Export
+/// PNG and Copy draw it into a bitmap). On the Night palette recoloured as the screen's filters recolour it.
 - (void)drawPicture:(NSRect)dirty;
 /// Layers' parts, by day and unlit, into the current graphics context over `area`, the plane drawn by `xf` (a tile of the globe's turn's
 /// pictures, MapTurn.mm, which sets the projection and the area the parts draw over).

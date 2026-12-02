@@ -5,8 +5,9 @@
 // the ground, a layer of the Map's own drawn asynchronously over the view and a margin round it; and each layer's drawing, its parts
 // in the drawing's order. By Night every layer is drawn as by day, in the Night palette's colours, and recoloured on the GPU as the
 // window server composites it: one filter on the picture's frame (the surface's and the marks' layers, and the globe's turn), one on
-// hover's view and one on the chrome's (nightFilters). Drawn through a parent (a picture of the view), which no filter reaches, the
-// map layer draws the frame's layers as one and each layer is recoloured on the CPU (drawNight:over:).
+// hover's view and one on the chrome's (nightFilters). Drawn through a parent (a picture of the view, Export PNG, Copy Map), which no
+// filter reaches, the same three are drawn each as one picture and recoloured by the same filters through Core Image
+// (drawNight:over:), so the picture is the one the screen shows.
 //
 // Hosting:  ADIFMapView's subviews (MapView.h, the category Picture); the pointer passes through them to the view.
 // See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for a gesture; docs/WINDOWING_ARCHITECTURE.md, G5.
@@ -32,10 +33,9 @@ constexpr CGFloat kMargin = 256;
 // the same picture.
 constexpr CGFloat kCell = 256;
 
-// By Night through a parent the map layer draws these too, into its one bitmap (the recolouring is of the whole picture).
-constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layerBit(PictureLayer::Lines) |
-                                             layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
-                                             layerBit(PictureLayer::Live);
+// By Night through a parent the map layer draws the rest of the picture's frame too, into its one picture (the screen's filter
+// recolours the frame's layers as one).
+constexpr PictureLayers kDrawnByMapAtNight = kFrameLayers & ~layerBit(PictureLayer::Ground) & ~layerBit(PictureLayer::Map);
 
 CIFilter *colourMatrix(const double m[3][3]) {
     CIFilter *f = [CIFilter filterWithName:@"CIColorMatrix"];
@@ -48,11 +48,11 @@ CIFilter *colourMatrix(const double m[3][3]) {
 
 // The Night palette as Core Image filters, for a window whose colour space is `screen`: each colour the red of its brightness (the luma
 // by Rec. 709's weights; red 1.15 of it, green 0.10, blue 0.06), worked on sRGB's encoded values and shown as the screen's own (its
-// red the screen's red, no green or blue added by a conversion), as the CPU's recolouring does (mapview::nightPixel). Core Image works
-// in extended linear sRGB, matching what it is given into it and its result back to the window's space (Apple, CIContextOption
-// workingColorSpace, read 2026-12-01): so sRGB's tone curve, the matrix, back to linear, then the screen's primaries into linear
-// sRGB's. The window server composites the layers in the window's space before the filter, where the CPU's bitmap composites them in
-// sRGB: translucent fills come out up to some 40 levels apart, the rest within a level or two. Every filter here is macOS 10.4's.
+// red the screen's red, no green or blue added by a conversion). Core Image works in extended linear sRGB, matching what it is given
+// into it and its result back to the window's space (Apple, CIContextOption workingColorSpace, read 2026-12-01): so sRGB's tone
+// curve, the matrix, back to linear, then the screen's primaries into linear sRGB's. The layers are composited in the window's space
+// before it (as the window server composites them), not in sRGB, so a translucent fill's red is a few levels off its sRGB blend's
+// brightness (up to some 40). Every filter here is macOS 10.4's.
 NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
     if (!screen || CGColorSpaceGetModel(screen) != kCGColorSpaceModelRGB) return @[];
     const double night[3][3] = {{0.2126 * 1.15, 0.7152 * 1.15, 0.0722 * 1.15},
@@ -75,6 +75,13 @@ NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
     CGColorSpaceRelease(linear);
     return @[ [CIFilter filterWithName:@"CILinearToSRGBToneCurve"], colourMatrix(night), [CIFilter filterWithName:@"CISRGBToneCurveToLinear"],
               colourMatrix(primaries) ];
+}
+
+// The Core Image context the pictures through a parent are recoloured in (the main thread's; Core Image's default working space, as
+// the window server's filters have).
+CIContext *nightContext() {
+    static CIContext *context = [CIContext contextWithOptions:nil];
+    return context;
 }
 
 }  // namespace
@@ -585,9 +592,9 @@ NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
     _drawingForScreen = was;
 }
 
-// For the screen every layer is drawn as by day (by Night the filters recolour it). Through a parent by Night the map layer draws the
-// frame's layers into one bitmap, the base map with them (the ground draws nothing then), and hover, the selection and the chrome each
-// into one of their own, each recoloured on the CPU.
+// For the screen every layer is drawn as by day (by Night the filters recolour it). Through a parent by Night, as the screen's filters
+// group them: the map layer draws the picture's frame's layers as one picture, the base map with them (the ground draws nothing then),
+// and hover and the chrome each one of their own, each recoloured as the screen's filters recolour it.
 - (void)drawPictureLayer:(PictureLayer)layer {
     MAP_INTERVAL("drawRect");
     if (paletteAt(_look.palette).night && !_drawingForScreen) {
@@ -597,8 +604,8 @@ NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
         [self drawNight:^{
             if (layer != PictureLayer::Map) return [self drawParts:layer];
             for (PictureLayer l : {PictureLayer::Map, PictureLayer::Sky, PictureLayer::Lines, PictureLayer::SpotLines, PictureLayer::Markers,
-                                   PictureLayer::Live})
-                [self drawParts:l];
+                                   PictureLayer::Live, PictureLayer::Selection})
+                if (l == PictureLayer::Map || ![self pictureLayerView:l].hidden) [self drawParts:l];
         }
                    over:layer != PictureLayer::Map];
         _drawingOne = was;
@@ -615,66 +622,73 @@ NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
 }
 
 // The picture as one, into the current graphics context as the view shows it (Export PNG and Copy): the parts of each layer the view
-// shows, in order, the ground's margin aside; by Night recoloured as one. Not a hidden layer's: hover's and the selection's with
-// nothing lit would draw every part again, unlit (their translucent fills over the map layer's).
+// shows, in order, the ground's margin aside; by Night recoloured as the screen recolours it: the picture's frame's layers as one, hover
+// and the chrome each on its own. Not a hidden layer's: hover's and the selection's with nothing lit would draw every part again, unlit
+// (their translucent fills over the map layer's).
 - (void)drawPicture:(NSRect)dirty {
     MAP_INTERVAL("drawRect");
-    auto all = ^{
+    auto parts = ^(PictureLayers layers) {
         for (const PictureLayerSpec &spec : pictureLayers())
-            if (spec.layer == PictureLayer::Map || ![self pictureLayerView:spec.layer].hidden) [self drawParts:spec.layer];
+            if ((layers & layerBit(spec.layer)) && (spec.layer == PictureLayer::Map || ![self pictureLayerView:spec.layer].hidden))
+                [self drawParts:spec.layer];
     };
     BOOL was = _drawingOne;
     _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does
-    if (paletteAt(_look.palette).night) [self drawNight:all over:NO];
-    else all();
+    if (paletteAt(_look.palette).night) {
+        [self drawNight:^{ parts(kFrameLayers); } over:NO];
+        for (PictureLayer l : {PictureLayer::Hover, PictureLayer::Chrome})
+            if (![self pictureLayerView:l].hidden) [self drawNight:^{ parts(layerBit(l)); } over:YES];
+    } else {
+        parts(kAllPictureLayers);
+    }
     _drawingOne = was;
 }
 
-// Through a parent and in an exported PNG by Night, `draw` is drawn off screen and shown as reds of its brightness (red on black
-// keeps night vision), the legend and labels too: the CPU's recolouring, which the screen's filters (nightFilters) follow. `over`: a
-// layer with nothing under it in its bitmap (hover, the selection, the chrome), laid over what is drawn already rather than in its
-// place (a bitmap's own drawInRect: copies it, clear pixels and all).
+// Through a parent and in an exported PNG by Night, which the screen's filters don't reach: `draw` drawn off screen as by day, in the
+// window's colour space (the layers composited there, as the window server composites them), then recoloured on the GPU by the same
+// filters (nightFilters) through Core Image, the legend and labels too: the picture the screen shows. `over`: a group with nothing
+// under it in its picture (hover, the chrome), laid over what is drawn already; else copied in its place, clear pixels and all.
 - (void)drawNight:(void (^)(void))draw over:(BOOL)over {
     NSRect b = self.bounds;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2;
-    NSInteger w = (NSInteger)std::ceil(b.size.width * scale), h = (NSInteger)std::ceil(b.size.height * scale);
-    if (w <= 0 || h <= 0) return;
-    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
-                                                                    pixelsWide:w
-                                                                    pixelsHigh:h
-                                                                 bitsPerSample:8
-                                                               samplesPerPixel:4
-                                                                      hasAlpha:YES
-                                                                      isPlanar:NO
-                                                                colorSpaceName:NSDeviceRGBColorSpace
-                                                                   bytesPerRow:0
-                                                                  bitsPerPixel:0];
-    rep.size = b.size;
+    size_t w = (size_t)std::ceil(b.size.width * scale), h = (size_t)std::ceil(b.size.height * scale);
+    if (!w || !h) return;
+    static CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGColorSpaceRef space = self.window.colorSpace.CGColorSpace;
+    if (!space || CGColorSpaceGetModel(space) != kCGColorSpaceModelRGB) space = srgb;
+    CGContextRef off = CGBitmapContextCreate(nullptr, w, h, 8, 0, space, kCGImageAlphaPremultipliedLast);
+    if (!off) return;
+    CGContextScaleCTM(off, scale, scale);
+    CGContextTranslateCTM(off, -NSMinX(b), -NSMinY(b));
     [NSGraphicsContext saveGraphicsState];
-    NSGraphicsContext *off = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
-    [NSGraphicsContext setCurrentContext:off];
-    CGContextTranslateCTM(off.CGContext, -NSMinX(b), -NSMinY(b));
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:off flipped:NO];
     {
         MAP_INTERVAL("drawMap");
         draw();
     }
     [NSGraphicsContext restoreGraphicsState];
-    unsigned char *data = rep.bitmapData;
-    NSInteger row = rep.bytesPerRow;
+    CGImageRef drawn = CGBitmapContextCreateImage(off);
+    CGContextRelease(off);
+    if (!drawn) return;
+    CGImageRef shown = nullptr;
     {
         MAP_INTERVAL("nightRecolour");
-        for (NSInteger y = 0; y < h; ++y)
-            for (NSInteger x = 0; x < w; ++x) nightPixel(data + y * row + x * 4);
+        CIImage *image = [CIImage imageWithCGImage:drawn];
+        for (CIFilter *f in nightFilters(space)) {
+            [f setValue:image forKey:kCIInputImageKey];
+            image = f.outputImage;
+        }
+        shown = [nightContext() createCGImage:image fromRect:CGRectMake(0, 0, w, h) format:kCIFormatRGBA8 colorSpace:space];
     }
+    CGImageRelease(drawn);
+    if (!shown) return;
     MAP_INTERVAL("nightShow");
-    // In the screen's own colours: its red, with no green or blue added by a colour conversion.
-    NSColorSpace *screen = self.window.colorSpace;
-    if (screen && screen.colorSpaceModel == NSColorSpaceModelRGB)
-        if (NSBitmapImageRep *shown = [rep bitmapImageRepByRetaggingWithColorSpace:screen]) rep = shown;
-    if (over)
-        [rep drawInRect:b fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:NO hints:nil];
-    else
-        [rep drawInRect:b];
+    CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
+    CGContextSaveGState(ctx);
+    if (!over) CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+    CGContextDrawImage(ctx, NSRectToCGRect(b), shown);
+    CGContextRestoreGState(ctx);
+    CGImageRelease(shown);
 }
 
 // Layers' parts, by day and unlit, over `area` by a transform of their own (a tile of the globe's turn's pictures, MapTurn.mm).
