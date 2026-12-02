@@ -2643,6 +2643,67 @@ void removes() {
               clubKept.details == "It leaves the list until you add it again (Add...).",
           "ClubsOTA added without its account: its Remove asks first (%s; \"%s\" \"%s\"); Cancel keeps it and the ini (%d); Remove takes it out of "
           "the list (%d)", clubKept.said.c_str(), clubKept.message.c_str(), clubKept.details.c_str(), clubStays, clubOut);
+
+    // ── Applications: N1MM Logger+ followed for the radio, and a file ──
+    showSettingsPage(@"applications");
+    page = viewWithIdentifier(w.contentView, @"settings.page.applications");
+    std::string appsBefore = iniValue("applications");
+    auto addApp = [&](NSString *appId) {
+        NSSet *before = identifiersFrom(page, @"settings.apps.card.app.");
+        [(NSButton *)viewWithIdentifier(page, @"settings.applications.add") performClick:nil];
+        waitUntil([&] { return w.attachedSheet != nil; }, 5);
+        [(NSButton *)viewWithIdentifier(w.attachedSheet.contentView, [@"apps.add." stringByAppendingString:appId]) performClick:nil];
+        waitUntil([&] { return !w.attachedSheet; }, 5);
+        NSString *made = newIdentifier(page, @"settings.apps.card.app.", before);
+        return made ? [made substringFromIndex:@"settings.apps.card.app.".length] : @"";  // "a7"
+    };
+    auto appControl = [&](NSString *app, NSString *rest) {
+        return (NSButton *)viewWithIdentifier(page, [NSString stringWithFormat:@"settings.apps.%@.%@", app, rest]);
+    };
+    NSString *n1mm = addApp(@"n1mm");
+    appControl(n1mm, @"followradio").state = NSControlStateValueOn;
+    [appControl(n1mm, @"save") performClick:nil];
+    auto appTitle = [&](NSString *app) {  // as its card says it: "N1MM Logger+ (2)" when the run has one already
+        NSView *c = viewWithIdentifier(page, [@"settings.apps.card.app." stringByAppendingString:app]);
+        return std::string((((NSTextField *)viewWithIdentifier(c, @"source.title")).stringValue ?: @"").UTF8String);
+    };
+    std::string n1mmTitle = appTitle(n1mm);
+    std::string appsWas = ::ini();
+    SheetQuestion appKept = askedBy(appControl(n1mm, @"remove"), @"Remove", @"Cancel", w);
+    bool appStays = viewWithIdentifier(page, [@"settings.apps.card.app." stringByAppendingString:n1mm]) != nil && ::ini() == appsWas;
+    CHECK(n1mm.length && appKept.ok && appStays && appKept.message == "Remove the application " + n1mmTitle + "?" &&
+              appKept.details == "What it sends stops coming in (QSOs, Radio), and its settings go with it. New QSO stops following its radio.",
+          "An application's Remove asks first: %s; \"%s\" \"%s\"; Cancel keeps it and the ini (%d)", appKept.said.c_str(), appKept.message.c_str(),
+          appKept.details.c_str(), appStays);
+    {  // Moved to the top while the question is up (as a change from elsewhere would make the list again): Remove still removes it alone.
+        askedBy(appControl(n1mm, @"remove"), @"Remove", nil, w);
+        NSMutableArray *heads = [NSMutableArray array];
+        collect(viewWithIdentifier(page, [@"settings.apps.card.app." stringByAppendingString:n1mm]), NSClassFromString(@"ADIFCardLiftHeader"), heads);
+        NSMenu *moves = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+        NSInteger top = [moves indexOfItemWithTitle:@"Move to Top"];
+        if (top >= 0 && [moves itemAtIndex:top].enabled) [moves performActionForItemAtIndex:top];
+        bool moved = iniValue("applications").rfind(std::string(n1mm.UTF8String) + ",", 0) == 0;
+        SheetQuestion appGone = answerSheet(w, @"Remove", @"Remove");
+        std::string keys = iniLines("application." + std::string(n1mm.UTF8String) + ".");
+        bool exactly = !viewWithIdentifier(page, [@"settings.apps.card.app." stringByAppendingString:n1mm]) && keys.empty() &&
+                       iniValue("applications") == appsBefore;
+        CHECK(moved && appGone.ok && exactly, "moved to the top while it asks (%d), Remove removes exactly it: its card and keys gone, the others "
+              "as they were (%s)", moved, iniValue("applications").c_str());
+    }
+    NSString *watched = [tmp stringByAppendingPathComponent:@"removes-watched.adi"];
+    [@"Watched\n<EOH>\n" writeToFile:watched atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    setenv("ADIFLINT_TEST_WATCH", watched.UTF8String, 1);  // the file Add Application asks for, chosen (never an open panel)
+    NSString *file = addApp(@"adif-file");
+    unsetenv("ADIFLINT_TEST_WATCH");
+    std::string fileTitle = appTitle(file);
+    SheetQuestion fileKept = askedBy(appControl(file, @"remove"), @"Remove", @"Cancel", w);
+    SheetQuestion fileGone = askedBy(appControl(file, @"remove"), @"Remove", @"Remove", w);
+    CHECK(file.length && fileKept.ok && fileGone.ok && fileKept.message == "Remove the application " + fileTitle + "?" &&
+              fileKept.details ==
+                  "Its file is no longer watched, so QSOs added to it stop coming in. The file stays as it is; its settings go with it." &&
+              iniValue("applications") == appsBefore,
+          "a watched file's Remove says so: \"%s\" \"%s\"; removed, the applications as they were (%s)", fileKept.message.c_str(),
+          fileKept.details.c_str(), iniValue("applications").c_str());
     doneWithSettings();
 }
 

@@ -38,6 +38,18 @@ const settingssearch::Entries &entries() {
 NSString *label(NSString *group, NSString *control) { return settingssearch::label(entries(), group, control); }
 NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
 
+// An application's name as its card shows it: its program's, numbered from the second of the same program ("N1MM Logger+ (2)").
+NSString *appTitle(const std::vector<adif::apps::Instance> &list, const std::string &id) {
+    std::map<std::string, int> seen;
+    for (const adif::apps::Instance &i : list) {
+        const adif::apps::App *a = adif::apps::find(i.app);
+        if (!a) continue;
+        int nth = ++seen[i.app];
+        if (i.id == id) return nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name);
+    }
+    return @"";
+}
+
 }  // namespace
 
 @implementation ADIFApplicationsPage {
@@ -140,13 +152,11 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         [none.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;
         return;
     }
-    std::map<std::string, int> seen;
     for (const adif::apps::Instance &i : list) {
         const adif::apps::App *a = adif::apps::find(i.app);
         if (!a) continue;
         NSString *idStr = ADIFString(i.id), *key = appKey(i.id), *prefix = [@"settings.apps." stringByAppendingString:idStr];
-        int nth = ++seen[i.app];
-        NSString *title = nth > 1 ? [NSString stringWithFormat:@"%s (%d)", a->name, nth] : @(a->name);
+        NSString *title = appTitle(list, i.id);
         // Its pills: what it gives.
         NSMutableArray<ADIFCapabilityPill *> *pills = [NSMutableArray array];
         if (a->gives & adif::apps::kQsos) [pills addObject:sourcePill(N(@"QSOs"), @"tray.and.arrow.down", [prefix stringByAppendingString:@".qsos"])];
@@ -334,12 +344,45 @@ static std::string appIdOf(NSView *v) {
     [self fillApps];
 }
 
+// Remove asks first (the base page's ask:): what it sends stops coming in (Sync Activity listens, or watches its file, only for the
+// applications listed), its settings go (applications::setInstances), and New QSO stops following its radio where it does (the card's
+// "Used for the radio"). Removed by its id when the answer comes, from the applications as they are then.
 - (void)appRemove:(NSButton *)sender {
+    using adif::apps::Protocol;
     std::string id = appIdOf(sender);
-    std::vector<adif::apps::Instance> list = applications::instances();
-    list.erase(std::remove_if(list.begin(), list.end(), [&](const adif::apps::Instance &i) { return i.id == id; }), list.end());
-    applications::setInstances(list);
-    [self fillApps];
+    const std::vector<adif::apps::Instance> &list = applications::instances();
+    auto it = std::find_if(list.begin(), list.end(), [&](const adif::apps::Instance &i) { return i.id == id; });
+    const adif::apps::App *a = it == list.end() ? nullptr : adif::apps::find(it->app);
+    if (!a) return;
+    NSString *details;
+    if (a->protocol == Protocol::FileWatch)
+        details = T(@"Its file is no longer watched, so QSOs added to it stop coming in. The file stays as it is; its settings go with it.");
+    else {
+        NSMutableArray<NSString *> *gives = [NSMutableArray array];
+        if (a->gives & adif::apps::kQsos) [gives addObject:T(@"QSOs")];
+        if (a->gives & adif::apps::kRadio) [gives addObject:T(@"Radio")];
+        if (a->gives & adif::apps::kDecodes) [gives addObject:T(@"Decodes")];
+        if (a->gives & adif::apps::kSpots) [gives addObject:T(@"Spots")];
+        details = TF(@"What it sends stops coming in ({gives}), and its settings go with it.", @{@"gives" : [gives componentsJoinedByString:@", "]});
+    }
+    radio::Source radioFrom = radio::source();
+    bool isRadio = it->on && ((a->protocol == Protocol::Rigctld && radioFrom == radio::kRigctld) ||
+                              (it->app == "n1mm" && it->radio && radioFrom == radio::kN1mm) ||
+                              (it->app == "maclogger" && it->radio && radioFrom == radio::kMacLogger));
+    if (isRadio && radio::follow()) details = [details stringByAppendingFormat:@" %@", T(@"New QSO stops following its radio.")];
+    __weak ADIFApplicationsPage *weakSelf = self;
+    [self ask:TF(@"Remove the application {name}?", @{@"name" : appTitle(list, id)})
+        details:details
+         action:T(@"Remove")
+           from:sender
+           then:^{
+               std::vector<adif::apps::Instance> now = applications::instances();
+               auto gone = std::remove_if(now.begin(), now.end(), [&](const adif::apps::Instance &i) { return i.id == id; });
+               if (gone == now.end()) return;  // removed meanwhile
+               now.erase(gone, now.end());
+               applications::setInstances(now);
+               [weakSelf fillApps];
+           }];
 }
 
 // A file to watch, chosen (the tests name it in ADIFLINT_TEST_WATCH).
