@@ -30,9 +30,11 @@
 //           pinch's picture half-way is kept as the window server shows it (NAME.during.rgba): the moved or turned picture. The set
 //           "zooms" drags and pinches the globe at each of ADIFLINT_BENCH_ZOOMS_GLOBE ("0.25,0.5,1,1.5,2,3,4,8,16") and Equirectangular
 //           at each of ADIFLINT_BENCH_ZOOMS_FLAT ("1,2,4,8"). The set "sharp" drags the globe at each of ADIFLINT_BENCH_ZOOMS_SHARP
-//           ("0.25,0.5,0.75,1,1.25,1.5,2") with the marks, hover and the chrome hidden, and with ADIFLINT_BENCH_PICTURES keeps its last
-//           step's picture (NAME.during.rgba) and its end's sharp one at the same centre (NAME.sharp.rgba), as the window server shows
-//           them, with the clear rect and the turn's state (NAME.txt): a turned frame against the sharp one. The set "texture" makes
+//           ("0.25,0.5,0.75,1,1.25,1.5,2"), default and heavy layers, by day and by Night, with the marks, hover and the chrome hidden,
+//           and compares its last step's picture (turned) with its end's sharp one at the same centre, as the window server shows them:
+//           the share of pixels more than 8, 32 and 64 levels apart and the mean (in the results), and for the worst of each log, layer
+//           set and palette a map of where (OUT-sharp-KIND.png). With ADIFLINT_BENCH_PICTURES it keeps both (NAME.during.rgba,
+//           NAME.sharp.rgba), with the clear rect and the turn's state (NAME.txt). The set "texture" makes
 //           the globe's turn's pictures at once at each of ADIFLINT_BENCH_TEXTURE_ZOOMS ("0.25,1,2,4"): their time and their tiles'
 //           (in the notes). Before a scenario's steps the benchmark waits for what the Map makes ahead for a gesture (the globe's
 //           turn's pictures), as a person looks at the map before dragging it; how long it took and its longest tile are in the notes.
@@ -704,7 +706,61 @@ struct Result {
     size_t holdsOver50 = 0;
     double made = NAN;  // "making": from the globe chosen until its pictures are made, ms
     std::map<std::string, double> memory;  // ADIFLINT_BENCH_FOOTPRINT: "fp:" the footprint tool's categories, "store:" the Map's own, MB
+    // "sharp": the turned frame (its last step's, as shown) against the sharp one at its end: the share of pixels more than 8, 32 and 64
+    // levels apart (the largest of the red, green and blue differences), % of all, and that difference's mean; whether the last step
+    // was turned (the turn shown); the two pictures, for the map of where they differ.
+    double apart8 = NAN, apart32 = NAN, apart64 = NAN, apartMean = NAN;
+    bool lastTurned = false;
+    NSData *turnedPicture = nil, *sharpPicture = nil;  // let go once the worst of their kind is chosen (two are some 40 MB)
+    size_t pictureWidth = 0;
 };
+
+// Two of the window server's pictures of the map view (mapShown's: 8 bits RGBA, rows from the top) compared pixel by pixel: the largest
+// of the red, green and blue differences, counted past 8, 32 and 64 levels (% of the pixels) and its mean. NO when they can't be.
+bool picturesApart(NSData *a, NSData *b, Result &r) {
+    if (!a.length || a.length != b.length) return false;
+    const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
+    size_t n = a.length / 4, past8 = 0, past32 = 0, past64 = 0;
+    double sum = 0;
+    for (size_t i = 0; i < n; ++i) {
+        int m = 0;
+        for (int c = 0; c < 3; ++c) m = std::max(m, std::abs((int)x[i * 4 + c] - (int)y[i * 4 + c]));
+        past8 += m > 8, past32 += m > 32, past64 += m > 64;
+        sum += m;
+    }
+    r.apart8 = 100.0 * (double)past8 / (double)n, r.apart32 = 100.0 * (double)past32 / (double)n, r.apart64 = 100.0 * (double)past64 / (double)n;
+    r.apartMean = sum / (double)n;
+    return true;
+}
+
+// Where two such pictures differ, as a PNG: the second dimmed to a quarter, pixels more than 32 levels apart red, more than 8 yellow.
+void writeApartMap(NSData *a, NSData *b, size_t width, const std::string &path) {
+    if (!a.length || a.length != b.length || !width) return;
+    size_t n = a.length / 4, height = n / width;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                                    pixelsWide:(NSInteger)width
+                                                                    pixelsHigh:(NSInteger)height
+                                                                 bitsPerSample:8
+                                                               samplesPerPixel:4
+                                                                      hasAlpha:YES
+                                                                      isPlanar:NO
+                                                                colorSpaceName:NSDeviceRGBColorSpace
+                                                                   bytesPerRow:(NSInteger)(width * 4)
+                                                                  bitsPerPixel:32];
+    const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
+    uint8_t *out = rep.bitmapData;
+    for (size_t i = 0; i < width * height; ++i) {
+        int m = 0;
+        for (int c = 0; c < 3; ++c) m = std::max(m, std::abs((int)x[i * 4 + c] - (int)y[i * 4 + c]));
+        uint8_t *p = out + i * 4;
+        if (m > 32) p[0] = 255, p[1] = 0, p[2] = 0;
+        else if (m > 8) p[0] = 255, p[1] = 220, p[2] = 0;
+        else
+            for (int c = 0; c < 3; ++c) p[c] = y[i * 4 + c] / 4;
+        p[3] = 255;
+    }
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(path.c_str()) atomically:YES];
+}
 
 // The hover set's place for the pointer: the first point, on a grid over what the controls leave clear, where the Map's hover line
 // says it is on what `wanted` names ("contact", "area", "park").
@@ -942,16 +998,21 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (s.gesture == "halfdrag" && r.degrees >= 180) steps = i + 1;  // half way round: the last step
         // Part-way through a gesture whose end is its own event (a drag, a pan's fingers, a pinch), what the window server shows
         // (NAME.during.rgba, the map view's pixels, 8 bits RGBA): the moved or turned picture, which no picture drawn through a
-        // parent can show (the globe's turn is the GPU's).
-        if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES");
-            dir && (s.set == "sharp" ? i == steps - 1 : i == steps / 2) &&
+        // parent can show (the globe's turn is the GPU's). The set "sharp" keeps its last step's always, to compare with its end's.
+        const char *dir = getenv("ADIFLINT_BENCH_PICTURES");
+        if ((s.set == "sharp" ? i == steps - 1 : dir && i == steps / 2) &&
             (s.gesture == "drag" || s.gesture.rfind("pinch", 0) == 0 || (s.gesture == "pan" && i < fingers))) {
             std::string file = r.name;
             std::replace(file.begin(), file.end(), '/', '_');
             NSData *during = interactivemap::mapShown();
-            std::ofstream(std::string(dir) + "/" + file + ".during.rgba", std::ios::binary).write((const char *)during.bytes, (std::streamsize)during.length);
-            if (SEL turnSel = NSSelectorFromString(@"turnForTests"); s.set == "sharp" && [mapView respondsToSelector:turnSel])
-                turnDuring = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel).UTF8String;
+            if (dir)
+                std::ofstream(std::string(dir) + "/" + file + ".during.rgba", std::ios::binary).write((const char *)during.bytes, (std::streamsize)during.length);
+            if (s.set == "sharp") {
+                r.turnedPicture = during;
+                if (SEL turnSel = NSSelectorFromString(@"turnForTests"); [mapView respondsToSelector:turnSel])
+                    turnDuring = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel).UTF8String;
+                r.lastTurned = turnDuring.rfind("shown 1", 0) == 0;
+            }
         }
     }
     // The gesture's own end, as a person's: an event timed as a step, or (a wheel) its quiet time, the run loop run until its frame is
@@ -1002,7 +1063,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (i.start < last) ++r.refillsDuring;
         if (std::isnan(r.refillAt)) r.refillAt = i.start >= endCommitted ? ms(i.start - endCommitted) : -ms(endCommitted - i.start);
     }
-    if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && s.set == "sharp") {  // the sharp frame there, as shown
+    if (s.set == "sharp") {  // the sharp frame there, as shown, against the turned one
         pointerAway();  // nothing lit where the drag ended (hover's layer and ring are shown again by what they show)
         for (NSView *v : hiddenForSharp) v.hidden = YES;
         [mapView displayIfNeeded];
@@ -1010,14 +1071,19 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         std::string file = r.name;
         std::replace(file.begin(), file.end(), '/', '_');
         NSData *shown = interactivemap::mapShown();
-        std::ofstream(std::string(dir) + "/" + file + ".sharp.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
-        NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
-        SEL turnSel = NSSelectorFromString(@"turnForTests");
-        NSString *turn = [mapView respondsToSelector:turnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel) : @"";
-        std::ofstream(std::string(dir) + "/" + file + ".txt") << "clear " << NSMinX(clear) << " " << NSMinY(clear) << " " << NSWidth(clear) << " "
-                                                              << NSHeight(clear) << "\nbounds " << NSWidth(mapView.bounds) << " "
-                                                              << NSHeight(mapView.bounds) << "\nscale " << mapw.backingScaleFactor
-                                                              << "\nturn " << turn.UTF8String << "\nduring " << turnDuring << "\n";
+        r.sharpPicture = shown;
+        r.pictureWidth = (size_t)std::lround(NSWidth(mapView.bounds) * mapw.backingScaleFactor);  // as mapShown cuts it
+        picturesApart(r.turnedPicture, shown, r);
+        if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
+            std::ofstream(std::string(dir) + "/" + file + ".sharp.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
+            NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
+            SEL turnSel = NSSelectorFromString(@"turnForTests");
+            NSString *turn = [mapView respondsToSelector:turnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel) : @"";
+            std::ofstream(std::string(dir) + "/" + file + ".txt") << "clear " << NSMinX(clear) << " " << NSMinY(clear) << " " << NSWidth(clear) << " "
+                                                                  << NSHeight(clear) << "\nbounds " << NSWidth(mapView.bounds) << " "
+                                                                  << NSHeight(mapView.bounds) << "\nscale " << mapw.backingScaleFactor
+                                                                  << "\nturn " << turn.UTF8String << "\nduring " << turnDuring << "\n";
+        }
         for (NSView *v : hiddenForSharp) v.hidden = NO;
         return r;
     }
@@ -1098,11 +1164,12 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
             out.push_back({"layers", name, "equirect", "drag", 4, false});
             out.push_back({"layers", name, "globe", "drag", 1, false});
         }
-    if (sets.count("night"))  // heavy at 1x and on the globe only on the smallest log: a second and more a frame
+    if (sets.count("night"))  // heavy at 1x, on the globe and its held keys only on the smallest log: a second and more a frame
         for (const std::string &l : {"default", "heavy"}) {
             if (l == "default" || qsos <= 10000) out.push_back({"night", l, "equirect", "drag", 1, true});
             out.push_back({"night", l, "equirect", "drag", 4, true});
             if (l == "default" || qsos <= 10000) out.push_back({"night", l, "globe", "drag", 1, true});
+            if (l == "default" || qsos <= 10000) out.push_back({"night", l, "equirect", "keys", 4, true});
         }
     if (sets.count("hover"))  // pictures, chiefly: the pointer on a contact, a worked county and a park, then hover's steps
         for (const auto &[layers, target] :
@@ -1137,7 +1204,7 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
     if (sets.count("pinch"))  // a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
-                if (night && l == "heavy") continue;  // seconds a frame
+                if (night && l == "heavy" && qsos > 10000) continue;  // a drawn step can take seconds: the smallest log only
                 for (const std::string &p : {"equirect", "globe"}) {
                     out.push_back({"pinch", l, p, "pinchin", 1, night});
                     out.push_back({"pinch", l, p, "pinchout", 8, night});
@@ -1159,10 +1226,11 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
             for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_FLAT", "1,2,4,8"))
                 for (const std::string &g : {"drag", "pinch"}) out.push_back({"zooms", l, "equirect", g, z, false});
         }
-    if (sets.count("sharp"))
+    if (sets.count("sharp"))  // by day and by Night: the turn and the frame each recolour, or one of them
         for (const std::string &l : {"default", "heavy"})
-            for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_SHARP", "0.25,0.5,0.75,1,1.25,1.5,2"))
-                out.push_back({"sharp", l, "globe", "drag", z, false});
+            for (bool night : {false, true})
+                for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_SHARP", "0.25,0.5,0.75,1,1.25,1.5,2"))
+                    out.push_back({"sharp", l, "globe", "drag", z, night});
     if (sets.count("texture"))
         for (const std::string &l : {"default", "heavy"}) out.push_back({"texture", l, "globe", "texture", 1, false});
     // "reach", how far the globe's turn goes before a step is drawn: held arrow keys (30 repeats at the key repeat's interval) and a drag
@@ -1215,7 +1283,8 @@ std::string num(double v, int places = 2) {
     return s;
 }
 
-void writeResults(const std::string &out, const std::vector<std::string> &setup, const std::vector<Result> &results) {
+void writeResults(const std::string &out, const std::vector<std::string> &setup, const std::vector<Result> &results,
+                  const std::vector<std::string> &maps) {
     std::ofstream tsv(out + ".tsv"), md(out + ".md");
     tsv << "scenario\tlog\tset\tlayers\tprojection\tzoom\tpalette\tgesture\tload\tmeasure\tn\tmedian_ms\tp95_ms\tworst_ms\tmean_ms\n";
     md << "# Map benchmark\n\n";
@@ -1274,6 +1343,13 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
         tsv << prefix << "holdLongest\t1\t" << num(r.holdLongest, 3) << "\t\t\t\n";
         tsv << prefix << "holdsOver50\t1\t" << r.holdsOver50 << "\t\t\t\n";
         if (!std::isnan(r.made)) tsv << prefix << "made\t1\t" << num(r.made, 1) << "\t\t\t\n";
+        if (!std::isnan(r.apart8)) {  // "sharp": the turned frame against the sharp one, % of the pixels past 8, 32, 64 levels; the mean
+            tsv << prefix << "apart8pct\t1\t" << num(r.apart8, 3) << "\t\t\t\n";
+            tsv << prefix << "apart32pct\t1\t" << num(r.apart32, 3) << "\t\t\t\n";
+            tsv << prefix << "apart64pct\t1\t" << num(r.apart64, 3) << "\t\t\t\n";
+            tsv << prefix << "apartMean\t1\t" << num(r.apartMean, 3) << "\t\t\t\n";
+            tsv << prefix << "lastTurned\t1\t" << (r.lastTurned ? 1 : 0) << "\t\t\t\n";
+        }
         for (const auto &[name, mb] : r.memory) tsv << prefix << name << "\t1\t" << num(mb, 1) << "\t\t\t\n";
         std::sort(top.rbegin(), top.rend());
         std::string tops;
@@ -1284,6 +1360,22 @@ void writeResults(const std::string &out, const std::vector<std::string> &setup,
            << num(t.worst, 1) << " | " << num(draw.median, 1) << " | " << num(hand.median, 2) << " | " << num(r.refill, 1) << " | " << tops
            << " | " << (r.ended ? num(r.end.total(), 1) + (r.end.drew ? " (drawn)" : "") : "") << " | " << num(r.endLatency, 1) << " | "
            << num(r.refillAt, 1) << " (" << r.refillsDuring << ") | " << num(r.holdLongest, 1) << " |\n";
+    }
+    if (std::any_of(results.begin(), results.end(), [](const Result &r) { return !std::isnan(r.apart8); })) {
+        md << "\n## The turned frame against the sharp one (the set \"sharp\")\n\n"
+              "The globe dragged, the marks, hover and the chrome hidden: its last step's frame as the window server shows it (turned on the "
+              "GPU when its pictures cover the view) against the sharp frame drawn at its end, the same view. Each pixel's difference is the "
+              "largest of its red, green and blue ones; the share of the picture's pixels past 8, 32 and 64 levels, and the mean.\n\n"
+              "| Scenario | Last step turned | Past 8 (%) | Past 32 (%) | Past 64 (%) | Mean |\n|---|---|---|---|---|---|\n";
+        for (const Result &r : results)
+            if (!std::isnan(r.apart8))
+                md << "| " << r.name << " | " << (r.lastTurned ? "yes" : "no (drawn)") << " | " << num(r.apart8, 2) << " | " << num(r.apart32, 2)
+                   << " | " << num(r.apart64, 2) << " | " << num(r.apartMean, 2) << " |\n";
+        if (!maps.empty()) {
+            md << "\nWhere the worst of each log, layer set and palette (by the share past 32 levels) differs, the sharp frame dimmed to a quarter, "
+                  "past 32 levels red, past 8 yellow:\n\n";
+            for (const std::string &m : maps) md << "- " << m << "\n";
+        }
     }
     bool notes = std::any_of(results.begin(), results.end(),
                              [](const Result &r) { return !r.hovered.empty() || !r.caches.empty() || !r.endPictures.empty(); });
@@ -1320,6 +1412,13 @@ void benchmark() {
     int steps = getenv("ADIFLINT_BENCH_STEPS") ? std::max(2, std::atoi(getenv("ADIFLINT_BENCH_STEPS"))) : 60;
     std::vector<std::string> setup;
     std::vector<Result> results;
+    struct Worst {  // the set "sharp": the scenario of a log, layer set and palette whose turned frame is furthest from its sharp one
+        double apart32 = NAN;
+        std::string name;
+        NSData *turned = nil, *sharp = nil;
+        size_t width = 0;
+    };
+    std::map<std::string, Worst> worst;
     {  // the spots the Spots layer asks for, from the fixtures' folder (a copy: tools/map-benchmark.sh)
         std::string spots = spotsJson((long long)time(nullptr), kSpots);
         std::ofstream(std::string(argv[2]) + "/spothole/map-spots.json", std::ios::binary) << spots;
@@ -1413,12 +1512,27 @@ void benchmark() {
                         r.endPictures.empty() ? "" : "  pictures: ", r.endPictures.c_str(), s.set == "making" ? "  " : "",
                         s.set == "making" ? r.caches.c_str() : "");
             std::fflush(stdout);
+            if (!std::isnan(r.apart8)) {  // "sharp": the worst of its log, layers and palette kept for its map, the others' pictures let go
+                std::printf("%-58s turned against sharp: last step turned %d; past 8 %.2f%%, past 32 %.2f%%, past 64 %.2f%%, mean %.2f\n",
+                            name.c_str(), r.lastTurned, r.apart8, r.apart32, r.apart64, r.apartMean);
+                std::fflush(stdout);
+                std::string kind = std::to_string(qsos / 1000) + "k-" + s.layers + "-" + (s.night ? "night" : "day");
+                Worst &w = worst[kind];
+                if (!(w.apart32 >= r.apart32)) w = {r.apart32, name, r.turnedPicture, r.sharpPicture, r.pictureWidth};
+                r.turnedPicture = r.sharpPicture = nil;
+            }
             results.push_back(std::move(r));
         }
     }
+    std::vector<std::string> maps;
+    for (const auto &[kind, w] : worst) {
+        std::string path = out + "-sharp-" + kind + ".png";
+        writeApartMap(w.turned, w.sharp, w.width, path);
+        maps.push_back(kind + ": " + w.name + " (past 32 levels " + num(w.apart32, 2) + "%), " + path.substr(path.find_last_of('/') + 1));
+    }
     ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), nullptr);
     setup.push_back("Load average at the end: " + loadAverage());
-    writeResults(out, setup, results);
+    writeResults(out, setup, results, maps);
     std::printf("map-benchmark: %zu scenarios, results in %s.md and %s.tsv\n", results.size(), out.c_str(), out.c_str());
     [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
 }

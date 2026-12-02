@@ -12,7 +12,8 @@
 # "ends", each gesture's end on every projection for its pictures, "frames", the frames that aren't a gesture's: a key pressed
 # once, hover, the spots' tick, a setting; "pinch", a large pinch in and out, flat and on the globe; "globe", the globe turned and
 # zoomed at 0.25, 1x and 4x; "zooms", a drag and a pinch at each of a list of zooms, the globe's and the flat map's; "sharp", the
-# globe dragged at each zoom, its last step's frame and its end's sharp one kept with ADIFLINT_BENCH_PICTURES, the marks hidden;
+# globe dragged at each zoom, by day and by Night, its last step's frame (turned) against its end's sharp one, the marks hidden: the
+# share of pixels past 8, 32 and 64 levels, a map of where for the worst (OUT-sharp-*.png), both kept with ADIFLINT_BENCH_PICTURES;
 # "texture", the globe's turn's pictures made at once, their tiles' times; "reach", held arrow keys at the key repeat's interval and
 # a drag half way round on the globe at 0.25, 0.5 and 1x, its steps turned and drawn; "making", the globe chosen from a flat map and
 # its turn's pictures made, with the main thread's longest hold), ADIFLINT_BENCH_GAP (the run loop between steps, seconds),

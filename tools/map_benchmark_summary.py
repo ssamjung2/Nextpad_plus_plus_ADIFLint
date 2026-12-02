@@ -30,9 +30,10 @@ CHILDREN = {
 }
 NOT_IN_DRAWMAP = {"drawRect", "drawMap", "nightRecolour", "nightShow"} | {k for kids in CHILDREN.values() for k in kids} | set(LAYERS)
 # The frame's own measures, and a gesture's end and the list's refill (not intervals inside a frame; the end's own intervals are
-# "end:NAME").
+# "end:NAME"); the set "sharp"'s comparison of the turned frame with the sharp one (% of the pixels past 8, 32, 64 levels, the mean).
 FRAME = ["frame", "handler", "display", "commit", "refill", "end", "endHandler", "endDisplay", "endCommit", "endLatency", "refillAt",
-         "refillsDuring", "footprintMB", "drawn", "turned", "turnedUntil", "degrees", "holdLongest", "holdsOver50", "made"]
+         "refillsDuring", "footprintMB", "drawn", "turned", "turnedUntil", "degrees", "holdLongest", "holdsOver50", "made",
+         "apart8pct", "apart32pct", "apart64pct", "apartMean", "lastTurned"]
 # The memory by store (ADIFLINT_BENCH_FOOTPRINT): the footprint tool's categories and the Map's own stores, MB.
 MEMORY = ("fp:", "store:")
 
@@ -136,6 +137,18 @@ def main():
                      f"{num(summary.get('end', {}).get('median'))} | {num(summary.get('endLatency', {}).get('median'))} | "
                      f"{num(summary.get('refillAt', {}).get('median'))} | {num(summary.get('drawn', {}).get('median'), 0)} | "
                      f"{num(summary.get('turned', {}).get('median'), 0)} | {num(summary.get('holdLongest', {}).get('median'))} | {tops} |\n")
+        sharp = [(key, summary) for key, _, summary, _, _ in lines if "apart32pct" in summary]
+        if sharp:
+            md.write("\n## The turned frame against the sharp one (the set \"sharp\")\n\nThe share of the picture's pixels more than 8, 32 "
+                     "and 64 levels apart (the largest of red, green and blue), and the mean: the median of the runs (the lowest and highest).\n\n"
+                     "| Scenario | Runs | Last step turned (runs) | Past 8 (%) | Past 32 (%) | Past 64 (%) | Mean |\n|---|---|---|---|---|---|---|\n")
+            for key, summary in sharp:
+                def cell(m):
+                    got = [rows[key][m]["median_ms"] for rows, _ in runs if key in rows and m in rows[key] and rows[key][m]["median_ms"] is not None]
+                    return f"{num(med(got), 2)} ({num(min(got), 2)} to {num(max(got), 2)})" if got else ""
+                turned = [rows[key]["lastTurned"]["median_ms"] for rows, _ in runs if key in rows and "lastTurned" in rows[key]]
+                md.write(f"| {key} | {summary['apart32pct']['runs']} | {sum(1 for t in turned if t)} of {len(turned)} | {cell('apart8pct')} | "
+                         f"{cell('apart32pct')} | {cell('apart64pct')} | {cell('apartMean')} |\n")
 
 
 if __name__ == "__main__":
