@@ -1282,8 +1282,44 @@ void commands() {
     auto inConsole = [&](const std::string &id) {
         if (!frameWith(names[id])) tick(id);
     };
+    // "{Panel} Settings..." in a frame's ⋯ menu: for the panels with a Settings page of their own, and those alone, each opening
+    // Settings at its page, shown and named (its window titled by it). Settings left as it was.
+    const std::map<std::string, NSString *> kSettingsPages = {{"newqso", @"station"}, {"map", @"map-display"}, {"spots", @"spot-sources"},
+                                                              {"activity", @"sync"}};
+    std::string settingsSeen, settingsBad;
+    auto settingsItem = [&](const std::string &id) {
+        NSView *frame = frameWith(names[id]);
+        NSPopUpButton *more = headerOf(frame).actions;
+        [more.menu.delegate menuNeedsUpdate:more.menu];
+        NSMenuItem *item = nil;
+        for (NSMenuItem *mi in more.menu.itemArray)
+            if ([mi.identifier isEqualToString:@"frame.actions.settings"]) item = mi;
+        const bool expected = kSettingsPages.count(id);
+        if (!frame || (bool)item != expected) {
+            settingsBad += "; " + names[id] + (!frame ? ": no frame" : item ? ": an item it shouldn't have" : ": no item");
+            return;
+        }
+        if (!item) return;
+        NSString *key = kSettingsPages.at(id), *title = [NSString stringWithFormat:@"%s Settings...", names[id].c_str()];
+        NSWindow *settings = settingsWindow();
+        const bool settingsWere = settings.visible;
+        NSString *pageWas = settingsPageShown();
+        [more.menu performActionForItemAtIndex:[more.menu indexOfItem:item]];
+        settle();
+        settings = settingsWindow();
+        NSString *row = settingsNavRow(key).textField.stringValue ?: @"";
+        const bool shown = settings.visible && [settingsPageShown() isEqualToString:key] && [settingsPageChosen() isEqualToString:key] &&
+                           row.length && [settings.title isEqualToString:row];
+        settingsSeen += std::string(settingsSeen.empty() ? "" : ", ") + item.title.UTF8String + " → " + (settings.title.UTF8String ?: "none");
+        if (![item.title isEqualToString:title] || !shown)
+            settingsBad += "; " + names[id] + ": \"" + item.title.UTF8String + "\" showed " + (settingsPageShown().UTF8String ?: "nothing") +
+                           (settings.visible ? "" : " (Settings not shown)") + ", titled " + (settings.title.UTF8String ?: "none");
+        if (pageWas) showSettingsPage(pageWas);
+        if (!settingsWere) closeSettings();
+    };
     auto frameCommands = [&](const std::string &id) {
         inConsole(id);
+        settingsItem(id);
         act(frameWith(names[id]), @"frame.actions.close");
         agreeAfter("the ⋯ menu's Close " + names[id]);
         menuShow(id);
@@ -1302,6 +1338,10 @@ void commands() {
     inConsole("logtable");
     frameCommands("map");
     reset();
+    CHECK(settingsBad.empty() && std::count(settingsSeen.begin(), settingsSeen.end(), ',') + 1 == (long)kSettingsPages.size(),
+          "a frame's ⋯ menu has \"{Panel} Settings...\" for the panels with a Settings page of their own, and those alone, each opening "
+          "Settings at its page, shown and named (%s%s)",
+          settingsSeen.c_str(), settingsBad.c_str());
 
     // A frame's other commands: Add Tab (a panel not shown, and one from another frame), a tab chosen, Move to Its Own Frame, Split
     // Right and Split Down, Side by Side and One Above the Other, Move Frame to each edge; its menu of what it shows (a panel not shown,

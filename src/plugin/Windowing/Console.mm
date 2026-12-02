@@ -526,6 +526,15 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     move.submenu = edges;
     move.identifier = @"frame.actions.move";
     move.enabled = self.split != 0;
+    // Its panel's own settings, where the panel table names a Settings page for them: "{Panel} Settings..." (no gear in the header:
+    // HIG, Settings, keeps settings buttons out of toolbars).
+    if (const panels::Spec *s = specOf(_front); s && s->settings) {
+        [menu addItem:NSMenuItem.separatorItem];
+        NSMenuItem *settings = [menu addItemWithTitle:TF(@"{panel} Settings...", @{@"panel" : front}) action:@selector(settingsChosen:)
+                                        keyEquivalent:@""];
+        settings.target = self;
+        settings.identifier = @"frame.actions.settings";
+    }
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *close = [menu addItemWithTitle:TF(@"Close {panel}", @{@"panel" : front}) action:@selector(closePressed:) keyEquivalent:@""];
     close.target = self;
@@ -550,6 +559,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (void)moveFrameChosen:(NSMenuItem *)sender {
     if (self.onMoveFrame) self.onMoveFrame(self.index, (int)sender.tag);
+}
+
+- (void)settingsChosen:(id)sender {
+    if (const panels::Spec *s = specOf(_front)) panels::showSettings(*s);
 }
 
 // Another frame dragged here by its header: over this one's header it would become a tab here;

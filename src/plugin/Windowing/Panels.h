@@ -34,9 +34,13 @@ struct Spec {
     void (*open)();        // open it (or bring it forward when it shows)
     void (*close)();       // and close it
     NSString *section;     // the Settings section it is (Settings/SectionPanels.mm), for the two that are; nil for the others
+    const char *settings;  // where Settings shows its settings (a page's key, for settingswindow::showSetting); nullptr for none
 };
 const std::vector<Spec> &all();  // in the Panels menu's order; the shell defines it (PanelTable.mm), naming each panel's module
 const Spec *find(const std::string &id);
+/// Settings opened at a panel's settings (its entry's `settings`), as its frame's "{Panel} Settings..." item does; false for a panel
+/// with none. The shell defines it (PanelTable.mm), as Settings is above this layer.
+bool showSettings(const Spec &spec);
 
 bool shown(const std::string &id);
 // Show it (opened, or brought forward when it shows) or close it.
