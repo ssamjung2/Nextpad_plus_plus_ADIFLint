@@ -255,7 +255,7 @@ CGPathRef turnBasePath(MapCaches &caches, const adif::Projector &pr, adif::MapLa
 bool keepTurnBase(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l, int maxRank, double deadline);
 
 /// The Night palette's colour for one pixel of the map drawn by day (premultiplied RGBA, 8 bits a sample, in place): the reds of its
-/// brightness. The one formula the picture's recolouring and the gesture's margins (MapGesture.mm) both use.
+/// brightness. The picture's recolouring through a parent (MapPicture.mm); the screen's filters (nightFilters there) follow it.
 inline void nightPixel(unsigned char *p) {
     double lum = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];  // premultiplied, so dark where transparent
     p[0] = (unsigned char)std::min<double>(p[3], lum * 1.15), p[1] = (unsigned char)(lum * 0.10), p[2] = (unsigned char)(lum * 0.06);
@@ -435,6 +435,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     BOOL _markNow;       // layers marked during a gesture for its step (the surface) or a pause (the marks), not held to its end
     NSTimer *_gesturePause;  // a zoom paused part-way: the marks drawn for the view then (MapGesture.mm)
     BOOL _drawingOne;                               // the picture drawn as one (drawPicture:): the map layer draws the base map itself
+    BOOL _drawingForScreen;  // a layer drawn for the screen (Core Animation's display of it), not through a parent (MapPicture.mm)
     size_t _layerDraws[mapview::kPictureLayerCount];  // each layer's drawings since the view was made (for the tests)
     mapview::Gesture _gesture;
     BOOL _gestureStep;           // inside a gesture's step: a view change moves the picture instead of drawing the map
@@ -638,7 +639,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)makeLayers;
 /// The layers that show any of `changes` (mapview::PictureChange) marked to be drawn.
 - (void)markChanges:(uint32_t)changes;
-/// Layers marked to be drawn: held while a gesture is under way (drawn at its end); by Night the moved ones are the map layer's.
+/// Layers marked to be drawn: held while a gesture is under way (drawn at its end).
 - (void)markLayers:(mapview::PictureLayers)layers;
 /// The shown layers marked and not drawn yet.
 - (mapview::PictureLayers)layersMarked;
@@ -646,8 +647,14 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)displayLayers:(BOOL)always;
 /// A layer's view.
 - (NSView *)pictureLayerView:(mapview::PictureLayer)layer;
-/// A layer drawn into the current graphics context (its view's drawRect:), by Night recoloured.
+/// A layer drawn into the current graphics context (its view's drawRect:): for the screen as by day (by Night its view's or the
+/// frame's filter recolours it); through a parent by Night recoloured.
 - (void)drawPictureLayer:(mapview::PictureLayer)layer;
+/// `draw` (a layer view's display by Core Animation) marked as the screen's drawing, which drawPictureLayer: draws as by day.
+- (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw;
+/// The Night palette's filters set on the picture's frame, hover's and the chrome's views for the window's colour space, or taken off
+/// by day: called when the palette, the window or its colour space changes.
+- (void)updateNightFilters;
 /// Whether a layer view's own mark (AppKit's) waits for the gesture's end: during a gesture, but for its step's surface or a pause.
 - (BOOL)holdsMarks;
 /// The ground drawn into its layer's context (Core Animation's): the base map over the view and its margin.

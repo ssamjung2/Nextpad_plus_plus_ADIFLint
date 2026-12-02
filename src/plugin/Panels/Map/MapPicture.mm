@@ -3,8 +3,10 @@
 // The Map's picture as layers (MapLayerTable.h): a view for each, drawn by its drawRect: only when it is marked (what it shows
 // changed), the surface's and the marks' in the picture's frame (the marks' in their mover), hover and the chrome above it; under them
 // the ground, a layer of the Map's own drawn asynchronously over the view and a margin round it; and each layer's drawing, its parts
-// in the drawing's order. By Night the surface's and the marks' layers are drawn as one, the map layer's, recoloured as one picture;
-// hover, the selection and the chrome each on its own.
+// in the drawing's order. By Night every layer is drawn as by day, in the Night palette's colours, and recoloured on the GPU as the
+// window server composites it: one filter on the picture's frame (the surface's and the marks' layers, and the globe's turn), one on
+// hover's view and one on the chrome's (nightFilters). Drawn through a parent (a picture of the view), which no filter reaches, the
+// map layer draws the frame's layers as one and each layer is recoloured on the CPU (drawNight:over:).
 //
 // Hosting:  ADIFMapView's subviews (MapView.h, the category Picture); the pointer passes through them to the view.
 // See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for a gesture; docs/WINDOWING_ARCHITECTURE.md, G5.
@@ -13,6 +15,7 @@
 #import "Panels/Map/MapLayerTable.h"
 #import "Foundation/MainThread.h"
 
+#import <CoreImage/CoreImage.h>
 #import <QuartzCore/QuartzCore.h>
 
 #include <cmath>
@@ -29,10 +32,50 @@ constexpr CGFloat kMargin = 256;
 // the same picture.
 constexpr CGFloat kCell = 256;
 
-// By Night the map layer draws these too, into its one bitmap (the recolouring is of the whole picture).
+// By Night through a parent the map layer draws these too, into its one bitmap (the recolouring is of the whole picture).
 constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layerBit(PictureLayer::Lines) |
                                              layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
                                              layerBit(PictureLayer::Live);
+
+CIFilter *colourMatrix(const double m[3][3]) {
+    CIFilter *f = [CIFilter filterWithName:@"CIColorMatrix"];
+    [f setDefaults];
+    [f setValue:[CIVector vectorWithX:m[0][0] Y:m[0][1] Z:m[0][2] W:0] forKey:@"inputRVector"];
+    [f setValue:[CIVector vectorWithX:m[1][0] Y:m[1][1] Z:m[1][2] W:0] forKey:@"inputGVector"];
+    [f setValue:[CIVector vectorWithX:m[2][0] Y:m[2][1] Z:m[2][2] W:0] forKey:@"inputBVector"];
+    return f;
+}
+
+// The Night palette as Core Image filters, for a window whose colour space is `screen`: each colour the red of its brightness (the luma
+// by Rec. 709's weights; red 1.15 of it, green 0.10, blue 0.06), worked on sRGB's encoded values and shown as the screen's own (its
+// red the screen's red, no green or blue added by a conversion), as the CPU's recolouring does (mapview::nightPixel). Core Image works
+// in extended linear sRGB, matching what it is given into it and its result back to the window's space (Apple, CIContextOption
+// workingColorSpace, read 2026-12-01): so sRGB's tone curve, the matrix, back to linear, then the screen's primaries into linear
+// sRGB's. The window server composites the layers in the window's space before the filter, where the CPU's bitmap composites them in
+// sRGB: translucent fills come out up to some 40 levels apart, the rest within a level or two. Every filter here is macOS 10.4's.
+NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
+    if (!screen || CGColorSpaceGetModel(screen) != kCGColorSpaceModelRGB) return @[];
+    const double night[3][3] = {{0.2126 * 1.15, 0.7152 * 1.15, 0.0722 * 1.15},
+                                {0.2126 * 0.10, 0.7152 * 0.10, 0.0722 * 0.10},
+                                {0.2126 * 0.06, 0.7152 * 0.06, 0.0722 * 0.06}};
+    // The screen's red, green and blue as linear sRGB (extended: outside sRGB's gamut too), a column each.
+    double primaries[3][3] = {};
+    CGColorSpaceRef linear = CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearSRGB);
+    for (int k = 0; k < 3; ++k) {
+        CGFloat c[4] = {k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0, 1};
+        CGColorRef in = CGColorCreate(screen, c);
+        CGColorRef out = in ? CGColorCreateCopyByMatchingToColorSpace(linear, kCGRenderingIntentDefault, in, nullptr) : nullptr;
+        if (out && CGColorGetNumberOfComponents(out) >= 3)
+            for (int j = 0; j < 3; ++j) primaries[j][k] = CGColorGetComponents(out)[j];
+        else
+            primaries[k][k] = 1;
+        if (in) CGColorRelease(in);
+        if (out) CGColorRelease(out);
+    }
+    CGColorSpaceRelease(linear);
+    return @[ [CIFilter filterWithName:@"CILinearToSRGBToneCurve"], colourMatrix(night), [CIFilter filterWithName:@"CISRGBToneCurveToLinear"],
+              colourMatrix(primaries) ];
+}
 
 }  // namespace
 
@@ -43,9 +86,20 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 @property(nonatomic) PictureLayer pictureLayer;
 @end
 
+// NSView draws its layer as the layer's delegate (CALayerDelegate's drawLayer:inContext:), which it doesn't declare.
+@interface NSView (LayerDelegate)
+- (void)drawLayer:(CALayer *)layer inContext:(CGContextRef)ctx;
+@end
+
 @implementation ADIFMapLayerView
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
+}
+// The screen's drawing: Core Animation displaying the layer calls its delegate's drawLayer:inContext: (CALayer's display and
+// drawInContext:, Apple, read 2026-12-01), and AppKit's view then its drawRect:. A drawing through a parent (the view's or an
+// ancestor's displayRectIgnoringOpacity:inContext: or cacheDisplayInRect:toBitmapImageRep:) calls drawRect: alone (measured on macOS 27).
+- (void)drawLayer:(CALayer *)layer inContext:(CGContextRef)ctx {
+    [self.map drawForScreen:^{ [super drawLayer:layer inContext:ctx]; }];
 }
 - (void)drawRect:(NSRect)dirty {
     [self.map drawPictureLayer:self.pictureLayer];
@@ -135,11 +189,10 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     return [self pictureLayerView:PictureLayer::Ground].layer;
 }
 
-// Each layer shown or hidden by what it has to draw: hidden, it is neither drawn nor kept (its backing store); by Night the moved
-// layers are the map layer's. The ground shows only while it is the base map (the terrain on a flat map): else the map layer, opaque,
-// covers it at rest and is drawn for the view at each of a gesture's steps, so its margin would never show.
+// Each layer shown or hidden by what it has to draw: hidden, it is neither drawn nor kept (its backing store). The ground shows only
+// while it is the base map (the terrain on a flat map): else the map layer, opaque, covers it at rest and is drawn for the view at each
+// of a gesture's steps, so its margin would never show.
 - (void)showLayers {
-    bool night = paletteAt(_look.palette).night;
     const ADIFMapLook &l = _look;
     auto hide = [&](PictureLayer layer, bool hidden) {
         NSView *v = [self pictureLayerView:layer];
@@ -153,11 +206,11 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         else [v setNeedsDisplay:YES];
     };
     hide(PictureLayer::Ground, ![self groundIsWhole]);
-    hide(PictureLayer::Sky, night || !(l.dayNight || l.greyLine || l.aurora || (l.spotHeat && l[kLayerSpots].show)));
-    hide(PictureLayer::Lines, night || !(l.paths || l[kLayerCities].overlay));
-    hide(PictureLayer::SpotLines, night || !l[kLayerSpots].show);
-    hide(PictureLayer::Markers, night);
-    hide(PictureLayer::Live, night || !(l.beacons || l[kLayerSpots].show || (l.mine && !_data.mine.empty())));
+    hide(PictureLayer::Sky, !(l.dayNight || l.greyLine || l.aurora || (l.spotHeat && l[kLayerSpots].show)));
+    hide(PictureLayer::Lines, !(l.paths || l[kLayerCities].overlay));
+    hide(PictureLayer::SpotLines, !l[kLayerSpots].show);
+    hide(PictureLayer::Markers, false);
+    hide(PictureLayer::Live, !(l.beacons || l[kLayerSpots].show || (l.mine && !_data.mine.empty())));
     hide(PictureLayer::Selection, _selected.kind == ADIFMapHit::None && !self.hasFound);
     hide(PictureLayer::Hover, _hover.kind == ADIFMapHit::None);
 }
@@ -165,10 +218,10 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 #pragma mark - The ground
 
 // The terrain shows: the ground is then the whole base map, shown at rest (drawn once a zoom), and the map layer draws none of it.
-// The terrain fades out by 48x (MapRelief.mm); by Night the map layer draws all. Not on the globe: a pan turns it, so the ground is
-// drawn again at every end anyway, and the globe's terrain is sampled for the area drawn (a larger one samples it otherwise).
+// The terrain fades out by 48x (MapRelief.mm). Not on the globe: a pan turns it, so the ground is drawn again at every end anyway, and
+// the globe's terrain is sampled for the area drawn (a larger one samples it otherwise).
 - (BOOL)groundIsWhole {
-    return _look.terrain > 0 && _zoom < 48 && !paletteAt(_look.palette).night && _pr.kind() != adif::Projection::Globe;
+    return _look.terrain > 0 && _zoom < 48 && _pr.kind() != adif::Projection::Globe;
 }
 
 // Where the ground is drawn from for the view as it is: the lattice's plane point at or beyond the margin past the view's lower left
@@ -244,7 +297,9 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     ++_layerDraws[(size_t)PictureLayer::Ground];
 }
 
+// By Night the map layer's picture through a parent holds the base map, recoloured with the rest (drawPictureLayer:).
 - (void)renderGround:(CGContextRef)ctx {
+    if (paletteAt(_look.palette).night) return;
     if (_ground.full && ![self pictureLayerView:PictureLayer::Ground].hidden) [self drawGroundPicture:ctx];
 }
 
@@ -265,7 +320,6 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
 - (void)markLayers:(PictureLayers)layers {
     ADIF_ASSERT_MAIN("the Map's picture marked");
     if (!layers || !_pictureLayerViews) return;
-    if (paletteAt(_look.palette).night && (layers & kDrawnByMapAtNight)) layers = (layers & ~kDrawnByMapAtNight) | layerBit(PictureLayer::Map);
     if (self.holdsMarks) {  // held: drawn when the gesture ends
         _gesture.held |= layers;
         return;
@@ -524,10 +578,22 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     if (![[self creditLine] isEqualToString:_creditDrawn ?: @""]) [self markLayers:layerBit(PictureLayer::Chrome)];
 }
 
+- (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw {
+    BOOL was = _drawingForScreen;
+    _drawingForScreen = YES;
+    draw();
+    _drawingForScreen = was;
+}
+
+// For the screen every layer is drawn as by day (by Night the filters recolour it). Through a parent by Night the map layer draws the
+// frame's layers into one bitmap, the base map with them (the ground draws nothing then), and hover, the selection and the chrome each
+// into one of their own, each recoloured on the CPU.
 - (void)drawPictureLayer:(PictureLayer)layer {
     MAP_INTERVAL("drawRect");
-    if (paletteAt(_look.palette).night) {
+    if (paletteAt(_look.palette).night && !_drawingForScreen) {
         if (kDrawnByMapAtNight & layerBit(layer)) return;  // the map layer drew it
+        BOOL was = _drawingOne;
+        _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does
         [self drawNight:^{
             if (layer != PictureLayer::Map) return [self drawParts:layer];
             for (PictureLayer l : {PictureLayer::Map, PictureLayer::Sky, PictureLayer::Lines, PictureLayer::SpotLines, PictureLayer::Markers,
@@ -535,6 +601,7 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
                 [self drawParts:l];
         }
                    over:layer != PictureLayer::Map];
+        _drawingOne = was;
     } else {
         [self drawParts:layer];
     }
@@ -561,9 +628,10 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
     _drawingOne = was;
 }
 
-// On the Night palette `draw` is drawn off screen and shown as reds of its brightness (red on black keeps night vision), the legend
-// and labels too; in an exported PNG as well. `over`: a layer with nothing under it in its bitmap (hover, the selection, the chrome),
-// laid over what is drawn already rather than in its place (a bitmap's own drawInRect: copies it, clear pixels and all).
+// Through a parent and in an exported PNG by Night, `draw` is drawn off screen and shown as reds of its brightness (red on black
+// keeps night vision), the legend and labels too: the CPU's recolouring, which the screen's filters (nightFilters) follow. `over`: a
+// layer with nothing under it in its bitmap (hover, the selection, the chrome), laid over what is drawn already rather than in its
+// place (a bitmap's own drawInRect: copies it, clear pixels and all).
 - (void)drawNight:(void (^)(void))draw over:(BOOL)over {
     NSRect b = self.bounds;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2;
@@ -616,6 +684,25 @@ constexpr PictureLayers kDrawnByMapAtNight = layerBit(PictureLayer::Sky) | layer
         transform:xf
          litHover:ADIFMapHit()
       litSelected:ADIFMapHit()];
+}
+
+#pragma mark - Night
+
+// The views the Night filters are on: the picture's frame (the surface's and the marks' layers, and the globe's turn, composited first
+// and recoloured as one), and hover's and the chrome's, above it (their translucent marks recoloured on their own, as the CPU's are).
+// Not the hover ring's: it is drawn red by Night (placeHoverRings).
+- (NSArray<NSView *> *)nightFilteredViews {
+    if (!_pictureLayerViews) return @[];
+    return @[ _pictureFrame, [self pictureLayerView:PictureLayer::Hover], [self pictureLayerView:PictureLayer::Chrome] ];
+}
+
+- (void)updateNightFilters {
+    ADIF_ASSERT_MAIN("the Map's Night filters");
+    bool night = paletteAt(_look.palette).night;
+    CGColorSpaceRef screen = self.window.colorSpace.CGColorSpace;
+    NSArray<CIFilter *> *filters = night && screen ? nightFilters(screen) : @[];
+    for (NSView *v in [self nightFilteredViews])
+        if (filters.count || v.contentFilters.count) v.contentFilters = filters;  // a view by day keeps none, never set
 }
 
 #pragma mark - For the tests

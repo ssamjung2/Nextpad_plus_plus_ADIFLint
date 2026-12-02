@@ -90,8 +90,9 @@ constexpr double kTurnPause = 0.1;
 constexpr double kLeastTexels = 0.99, kInner = 0.866, kRimTexels = 0.9;
 
 // The shader: a triangle over the drawable, each pixel the globe as drawBase draws it: the background and the air round the disc,
-// the ocean lit from the upper left, the denser of the two pictures at the place there, the edge turning away into shadow; by Night
-// recoloured as the Night palette's reds (mapview::nightPixel's formula).
+// the ocean lit from the upper left, the denser of the two pictures at the place there, the edge turning away into shadow. By Night
+// it draws the Night palette's colours as they are: the picture's frame's filter, over the turn too, recolours them as it does the
+// layers (MapPicture.mm), so the turn's first and last frames are recoloured as the frames drawn before and after them.
 const char *kShader = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -105,7 +106,7 @@ vertex Out turnVertex(uint vid [[vertex_id]]) {
 struct Turn {
     float4 background, oceanLit, ocean, oceanShade, air;
     float2 centre;
-    float radius, sinLat, cosLat, lon0, edge, night;
+    float radius, sinLat, cosLat, lon0, edge;
     float rSinLat, rCosLat, rLon0;
     float2 rScale, rOffset;
     int hasRegion;
@@ -181,10 +182,6 @@ fragment float4 turnFragment(Out in [[stage_in]], constant Turn &u [[buffer(0)]]
         float e = u.edge * clamp((rho - 0.72) / 0.28, 0.0, 1.0);  // the edge's shadow, from 0.72 of the radius
         c = float4(c.rgb * (1.0 - e), 1.0);
     }
-    if (u.night > 0.5) {
-        float lum = dot(c.rgb, float3(0.2126, 0.7152, 0.0722));
-        c = float4(min(1.0, lum * 1.15), lum * 0.10, lum * 0.06, 1.0);
-    }
     return c;
 }
 )";
@@ -193,7 +190,7 @@ fragment float4 turnFragment(Out in [[stage_in]], constant Turn &u [[buffer(0)]]
 struct TurnUniforms {
     simd_float4 background, oceanLit, ocean, oceanShade, air;
     simd_float2 centre;
-    float radius, sinLat, cosLat, lon0, edge, night;
+    float radius, sinLat, cosLat, lon0, edge;
     float rSinLat, rCosLat, rLon0;
     simd_float2 rScale, rOffset;
     int hasRegion;
@@ -897,7 +894,6 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
     double lat = _pr.centerLat() * M_PI / 180;
     u.sinLat = (float)std::sin(lat), u.cosLat = (float)std::cos(lat), u.lon0 = (float)(_pr.centerLon() * M_PI / 180);
     u.edge = pal.dark ? 0.38f : 0.18f;
-    u.night = pal.night ? 1 : 0;
     // The region's texel from its plane (x, y): its point (the area's lower left at 0, 0) at its density, rows from the top.
     BOOL hasRegion = region.texture && [self turnPicture:region showsLookWithLog:NO];
     if (hasRegion) {

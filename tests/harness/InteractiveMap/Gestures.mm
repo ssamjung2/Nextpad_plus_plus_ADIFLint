@@ -8,7 +8,8 @@
 // and the list is filled once. Every way a gesture ends: its own end, a quiet time, a momentum's, and what can't wait (the projection
 // changed, a resize, the Map put away, a command); what arrives meanwhile (a QSO, the spots) is drawn in the end's one frame. On the
 // globe, held arrow keys turned on the GPU once the region's picture is made again between their repeats, and drawn where they run
-// past it; the turn's pictures made in slices, the run loop's other work done between two.
+// past it; the turn's pictures made in slices, the run loop's other work done between two. By Night the turn is recoloured once, by
+// the picture's frame's filter, as the frames before and after it are.
 //
 // Needs:    the Map open on the map log (after caches), its list shown.
 // Leaves:   the projection, the palette and the view as they were (Equirectangular, by day, the world).
@@ -270,7 +271,7 @@ void gestures() {
     }
 
     // The edge a drag uncovers (by day and by Night): the map's features drawn there for the view, as the end's frame shows them (the
-    // marks aside: by day their mover hidden for both pictures; by Night the map layer draws them, for the view too).
+    // marks aside: their mover hidden for both pictures).
     for (NSInteger palette : {0, 4}) {
         segment(@"map.palette", palette);
         east();
@@ -684,6 +685,70 @@ void gestures() {
         end = sharpAtEnd(draws);
         CHECK(draws == 1 && end.empty(), "the globe pinched, ended: drawn once (%d), the picture shown unmoved, at the view as it is, the one "
               "drawn with nothing kept (%s)", draws, end.empty() ? "yes" : end.c_str());
+
+        // By Night the turn draws the Night palette's colours and the picture's frame's filter, over the turn as over the layers,
+        // recolours them: Night applied once, so the turned frame is the end's sharp one but for the turn's resampling, as by day (applied
+        // twice, the disc would show a darker red: a flash at the turn's start and end). Read from the window server's pictures over the
+        // disc's middle (half its radius each way), the marks, hover and the chrome hidden for both: the largest of red, green and blue's
+        // differences, its mean and the share of pixels past 32 levels, by day and by Night.
+        {
+            struct Apart {
+                bool made = false, underFilter = false, turned = false;
+                double mean = NAN, share = NAN;
+            };
+            auto turnedAgainstSharp = [&](NSInteger palette, int sign) {
+                Apart a;
+                segment(@"map.palette", palette);
+                settle();
+                a.made = waitUntil([&] { return !behind(); }, 30);
+                NSView *turnView = viewWithIdentifier(mapView, @"map.turn");
+                a.underFilter = turnView && [turnView isDescendantOf:pictureFrame()] && pictureFrame().contentFilters.count > 0;
+                std::vector<NSView *> hidden;
+                for (NSString *ident : @[ @"map.marksmove", @"map.layer.hover", @"map.layer.chrome", @"map.hoverrings" ])
+                    if (NSView *v = viewWithIdentifier(mapView, ident); v && !v.hidden) v.hidden = YES, hidden.push_back(v);
+                settle();
+                [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+                [(id)mapView mouseDragged:dragAt(12 * sign, 4 * sign, inside)];
+                [(id)mapView mouseDragged:dragAt(10 * sign, 3 * sign, inside)];
+                a.turned = turned().find("shown 1") == 0;
+                NSData *during = mapShown();
+                double radius = turnRadius();
+                [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+                settle();
+                for (NSView *v : hidden) v.hidden = YES;  // the end shows them again
+                settle();
+                NSData *sharp = mapShown();
+                for (NSView *v : hidden) v.hidden = NO;
+                [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                        windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+                CGFloat s = mapw.backingScaleFactor;
+                size_t w = (size_t)std::lround(NSWidth(mapView.bounds) * s), h = w ? during.length / 4 / w : 0;
+                double sum = 0, n = 0, past32 = 0;
+                if (during.length && during.length == sharp.length && std::isfinite(radius)) {
+                    const uint8_t *x = (const uint8_t *)during.bytes, *y = (const uint8_t *)sharp.bytes;
+                    double cx = NSMidX(mapView.bounds) * s, cy = (NSHeight(mapView.bounds) - NSMidY(mapView.bounds)) * s, r = radius * s / 2;
+                    for (size_t row = (size_t)std::max(0.0, cy - r); row < std::min((double)h, cy + r); ++row)
+                        for (size_t col = (size_t)std::max(0.0, cx - r); col < std::min((double)w, cx + r); ++col) {
+                            size_t i = (row * w + col) * 4;
+                            int m = 0;
+                            for (int k = 0; k < 3; ++k) m = std::max(m, std::abs((int)x[i + k] - (int)y[i + k]));
+                            sum += m, n += 1, past32 += m > 32;
+                        }
+                }
+                if (n) a.mean = sum / n, a.share = 100 * past32 / n;
+                return a;
+            };
+            Apart day = turnedAgainstSharp(0, 1), night = turnedAgainstSharp(4, -1);
+            CHECK(day.made && night.made && night.underFilter && day.turned && night.turned && night.mean < day.mean + 3 &&
+                      night.share < day.share + 2,
+                  "the globe turned by Night: its pictures made (%d), the turn in the picture's frame, under its Night filter (%d), shown "
+                  "(%d); its frame against the end's sharp one over the disc's middle as by day (Night applied once): a mean of %.2f levels "
+                  "(by day %.2f), %.2f%% of the pixels past 32 (by day %.2f%%)",
+                  night.made, night.underFilter, night.turned, night.mean, day.mean, night.share, day.share);
+            segment(@"map.palette", 0);
+            settle();
+            waitUntil([&] { return !behind(); }, 30);
+        }
 
         // Held arrow keys at 1x: each repeat turns the globe some 8 to 14 degrees, past what one region's picture covers within a
         // few; between the repeats (the region begun at each step finished, as the run loop's time between two repeats would) the

@@ -752,11 +752,13 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self markChanges:mapview::kChangeParks];
 }
 
-// Only the layers that draw from the fields that changed (MapLayerTable.h's lookChanges).
+// Only the layers that draw from the fields that changed (MapLayerTable.h's lookChanges); the Night filters with the palette.
 - (void)setLook:(ADIFMapLook)look {
     mapview::PictureLayers changed = mapview::lookChanges(_look, look);
     if (changed & mapview::kTurnedLayers) ++_turnGeneration;
+    bool night = mapview::paletteAt(_look.palette).night != mapview::paletteAt(look.palette).night;
     _look = look;
+    if (night) [self updateNightFilters];
     [self markLayers:changed];
 }
 
@@ -2161,7 +2163,14 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 - (void)viewDidChangeBackingProperties {
     [super viewDidChangeBackingProperties];
     [self endGesture];
+    [self updateNightFilters];  // the colour space, which the Night filters show in, may have changed too
     [self markChanges:mapview::kChangeView];  // the ground, a layer of the Map's own, takes the new scale when placed (placeGround)
+}
+
+// The Night filters are made for the window's colour space: set now it is known (none outside a window).
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self updateNightFilters];
 }
 
 // The legend's entries that a click turns off or on, for VoiceOver and the keyboard too.

@@ -6,7 +6,9 @@
 // map under them, and are where they were after; a pan within the margin shows the land the map draws there, not the ocean alone (the
 // ground, only a margin with the terrain off, hidden); after each change the screen shows what drawing every layer again shows (no
 // layer left stale), read from the window server's own picture of the window; the band counts, the parks' filter and park places
-// set again unchanged draw nothing.
+// set again unchanged draw nothing. By Night the layers are the day's, drawn as by day for the screen and recoloured by the filters on
+// the picture's frame, hover's and the chrome's views: a drag's step and hover recolour nothing on the CPU; the filters follow the
+// palette.
 //
 // Needs:    the Map open (after gestures).
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
@@ -452,6 +454,79 @@ void pictureLayers() {
               "set again unchanged, the band counts, the parks' filter and the park places draw nothing (%s; %s; %s); changed, their layers "
               "(%s; %s; %s)",
               sameCounts.c_str(), sameFilter.c_str(), samePlaces.c_str(), changedCounts.c_str(), changedFilter.c_str(), changedPlaces.c_str());
+    }
+    {  // Night: the layers as by day (the moved ones layers, not the map layer's), each drawn as by day for the screen and recoloured by
+       // the filters on the picture's frame, hover's and the chrome's views (none recoloured on the CPU: nightRecolour); a drag's step
+       // draws the surface's layers alone; hover draws hover's layer alone; the filters taken off by day and set again by Night.
+        NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+        auto palette = [&](NSInteger i) {
+            bar.selectedSegment = i;
+            [bar sendAction:bar.action to:bar.target];
+            settle();
+        };
+        auto shownLayers = [] {
+            std::string out;
+            for (const char *l : kLayers)
+                if (!layerView(l).hidden) out += (out.empty() ? "" : " ") + std::string(l);
+            return out;
+        };
+        auto filters = [] {  // how many filters each of the three views has
+            std::string out;
+            for (NSString *ident in @[ @"map.pictureframe", @"map.layer.hover", @"map.layer.chrome" ])
+                out += (out.empty() ? "" : " ") + std::to_string(viewWithIdentifier(mapView, ident).contentFilters.count);
+            return out;
+        };
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+        palette(0);
+        std::string dayShown = shownLayers(), dayFilters = filters();
+        reset();
+        palette(4);
+        std::string nightShown = shownLayers(), nightFilters = filters(), nightDrawn = drawnLayers();
+        int recoloured = gDraws["nightRecolour"];
+        CHECK(nightShown == dayShown && nightDrawn == nightShown && recoloured == 0 && dayFilters == "0 0 0" && nightFilters == "4 4 4",
+              "Night on: the layers shown as by day (%s; by day %s), each drawn for the screen (%s), none recoloured on the CPU (%d); the "
+              "Night filters on the picture's frame, hover's and the chrome's views (%s; by day %s)",
+              nightShown.c_str(), dayShown.c_str(), nightDrawn.c_str(), recoloured, nightFilters.c_str(), dayFilters.c_str());
+        NSPoint inside = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)) toView:nil];
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
+        settle();
+        reset();
+        [mapView mouseDragged:dragBy(50, 15)];
+        settle();
+        std::string stepDrawn = drawnLayers();
+        int stepRecoloured = gDraws["nightRecolour"];
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
+        settle();
+        CHECK((stepDrawn == "map" || stepDrawn == "ground map" || stepDrawn == "map sky" || stepDrawn == "ground map sky") && stepRecoloured == 0,
+              "a drag's step by Night: the surface's layers drawn for the view (%s), the marks moved, not drawn, no map-layer bitmap recoloured "
+              "on the CPU (%d)",
+              stepDrawn.c_str(), stepRecoloured);
+        east();
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+        settle();  // nothing lit (the drag's end lit what was under the pointer)
+        std::string seen;
+        bool hoverOnly = true;
+        for (const auto &[lon, lat] : std::vector<std::pair<double, double>>{{-72.7, 41.7}, {-74.5, 40.8333}, {-60, 30}}) {
+            reset();
+            [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(lon, lat), 0)];
+            settle();
+            seen += (seen.empty() ? "" : "; ") + std::string(hoverText().UTF8String ?: "") + ": " + drawnLayers();
+            hoverOnly = hoverOnly && mapLayersDrawn() == 0 && gDraws["layer.hover"] >= 1 && gDraws["nightRecolour"] == 0;
+        }
+        CHECK(hoverOnly, "hover by Night draws hover's own layer and no map layer, nothing recoloured on the CPU (%s)", seen.c_str());
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+        palette(0);
+        std::string offAgain = filters();
+        palette(4);
+        std::string onAgain = filters();
+        palette(0);
+        std::string offAtLast = filters();
+        CHECK(offAgain == "0 0 0" && onAgain == "4 4 4" && offAtLast == "0 0 0",
+              "the Night filters follow the palette: by day none (%s), by Night again on each view (%s), by day again none left (%s)",
+              offAgain.c_str(), onAgain.c_str(), offAtLast.c_str());
     }
     setHook(nullptr);
     [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
