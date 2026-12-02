@@ -138,6 +138,7 @@ NSSize leastOf(NSString *panel) {
 - (void)showPanels:(NSArray<NSString *> *)panels front:(NSString *)front title:(NSString *)title content:(NSView *)content;
 - (NSSize)leastSize;  // its panels' largest least size, with its header
 - (NSMenu *)actionsMenu;  // its header's context menu: the frame's actions, made now by the ⋯ menu's own builder
+- (void)retitle;          // its header's texts in the language now chosen (its tooltips, VoiceOver's names, its menu's panels)
 @end
 
 // A frame's header: its menu (or its tabs), title and close button, and a handle to drag the frame
@@ -229,8 +230,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     self.accessibilityRole = NSAccessibilityGroupRole;
     ADIFConsoleHeader *header = [[ADIFConsoleHeader alloc] initWithFrame:NSZeroRect];
     header.translatesAutoresizingMaskIntoConstraints = NO;
-    header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
-                        @"edges to put it beside that frame there");
     _header = header;
     [self registerForDraggedTypes:@[ kFramePasteboardType ]];
     _title = [NSTextField labelWithString:@""];
@@ -244,13 +243,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _choice.font = theme::small();
     _choice.bordered = NO;
     _choice.translatesAutoresizingMaskIntoConstraints = NO;
-    _choice.toolTip = T(@"What this frame shows: choosing one that is in another frame swaps them");
-    _choice.accessibilityLabel = T(@"Frame contents");
     for (const panels::Spec &s : panels::all()) {  // the Panels menu's order, then none
-        [_choice addItemWithTitle:nameOf(@(s.id))];
+        [_choice addItemWithTitle:@(s.id)];  // titled by retitle
         _choice.lastItem.representedObject = @(s.id);  // each by its panel's id; Empty by none
     }
-    [_choice addItemWithTitle:nameOf(nil)];
+    [_choice addItemWithTitle:@""];
     _choice.target = self;
     _choice.action = @selector(chosen:);
     // Tabs, when the frame holds more than one panel: a click brings that one to the front.
@@ -259,7 +256,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _tabs.font = theme::small();
     _tabs.segmentStyle = NSSegmentStyleSeparated;
     _tabs.identifier = @"frame.tabs";
-    _tabs.accessibilityLabel = T(@"Tabs");
     _tabs.translatesAutoresizingMaskIntoConstraints = NO;
     _tabs.hidden = YES;
     // A circled x drawn at the size it shows. Each of the header's controls is hit within 20 points square at least (HIG,
@@ -272,8 +268,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _close.imagePosition = NSImageOnly;
     _close.imageScaling = NSImageScaleProportionallyDown;
     _close.contentTintColor = theme::faint();
-    _close.toolTip = T(@"Close this frame");
-    _close.accessibilityLabel = T(@"Close this frame");
     _close.translatesAutoresizingMaskIntoConstraints = NO;
     // What a drag does, from the keyboard and VoiceOver as well (HIG: a menu command for each drag).
     _more = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
@@ -286,9 +280,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [_more.menu addItem:face];
     _more.menu.delegate = self;
     _more.contentTintColor = theme::faint();
-    _more.toolTip = T(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
-                      @"of the console, close");
-    _more.accessibilityLabel = T(@"Frame actions");
     _more.identifier = @"frame.actions";
     _more.translatesAutoresizingMaskIntoConstraints = NO;
     NSBox *rule = [[ADIFConsoleRule alloc] initWithFrame:NSZeroRect];
@@ -364,7 +355,32 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         [_scroll.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [_scroll.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
     ]];
+    [self retitle];
     return self;
+}
+
+// The header's texts in the language: set as it is made, and again in the language now chosen when the language changes (the console's
+// retitleMenu), with no restart. Its title beside them is its window's (showPanels:), retitled by its window (console::retitle).
+- (void)retitle {
+    _header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
+                        @"edges to put it beside that frame there");
+    _choice.toolTip = T(@"What this frame shows: choosing one that is in another frame swaps them");
+    _choice.accessibilityLabel = T(@"Frame contents");
+    for (NSMenuItem *mi in _choice.itemArray) mi.title = nameOf(mi.representedObject);
+    [_choice selectItemAtIndex:[self choiceOf:_front]];  // its title follows its item's
+    _tabs.accessibilityLabel = T(@"Tabs");
+    for (NSUInteger i = 0; i < _panels.count && (NSInteger)i < _tabs.segmentCount; ++i) [_tabs setLabel:nameOf(_panels[i]) forSegment:(NSInteger)i];
+    _close.toolTip = [self closeTip];
+    _close.accessibilityLabel = T(@"Close this frame");
+    _more.toolTip = T(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
+                      @"of the console, close");
+    _more.accessibilityLabel = T(@"Frame actions");
+    self.accessibilityLabel = nameOf(_front);
+}
+
+// The close button's tooltip: the tab in front's close when it has tabs, else the frame's.
+- (NSString *)closeTip {
+    return _panels.count > 1 ? TF(@"Close {panel}", @{@"panel" : nameOf(_front)}) : T(@"Close this frame");
 }
 
 - (void)setIndex:(int)index {
@@ -412,7 +428,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
             if ([_panels[i] isEqual:front]) _tabs.selectedSegment = (NSInteger)i;
         }
     }
-    _close.toolTip = tabbed ? TF(@"Close {panel}", @{@"panel" : name}) : T(@"Close this frame");
+    _close.toolTip = [self closeTip];
     if (content && content == _content && content.superview == _body) return;
     if (_content.superview == _body) [_content removeFromSuperview];  // not when another frame has taken it
     // Its least size leaves with it, here or under another frame: the two constraints are on the content view itself, so
@@ -1714,6 +1730,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (_host) _host.title = T(@"Operating Console");
     [_toolbar retitle];
     [self showLayoutInForce];
+    // Each frame's header in the language now chosen; its ⋯ and context menus are made in the language as they open.
+    for (ADIFConsoleFrame *f in _frames) [f retitle];
     if (!_optionsMenuItem) return;
     _optionsMenuItem.title = T(@"Console Layout Options");
     _optionsMenu.title = _optionsMenuItem.title;

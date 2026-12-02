@@ -146,9 +146,9 @@ Header headerOf(NSView *frame) {
     Header h;
     for (NSView *k in frame.subviews)
         if ([NSStringFromClass(k.class) isEqualToString:@"ADIFConsoleHeader"]) h.view = k;
-    for (NSView *v in h.view.subviews) {
-        if ([v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"]) h.contents = (NSPopUpButton *)v;
-        else if ([v.identifier isEqualToString:@"frame.actions"]) h.actions = (NSPopUpButton *)v;
+    for (NSView *v in h.view.subviews) {  // its menu of what it shows by its kind, whatever the language: the pop-up that isn't ⋯
+        if ([v.identifier isEqualToString:@"frame.actions"]) h.actions = (NSPopUpButton *)v;
+        else if ([v isKindOfClass:NSPopUpButton.class]) h.contents = (NSPopUpButton *)v;
         else if ([v.identifier isEqualToString:@"frame.tabs"]) h.tabs = (NSSegmentedControl *)v;
         else if ([v isKindOfClass:NSButton.class] && ((NSButton *)v).action == NSSelectorFromString(@"closePressed:")) h.close = (NSButton *)v;
     }
@@ -922,6 +922,59 @@ int hitRegionsUnlike(std::string &bad) {
     return controls;
 }
 
+// Every frame's texts as `table` has them (a language's strings; empty: English), its panels named as `names` has them in English (by
+// id): its ⋯ menu's items as it opens and its header's context menu's (each action's title, a panel's name in it), its menu of what it
+// shows (each panel, and Empty), its tabs, its tooltips and VoiceOver's names for its controls. How many texts looked at; what wasn't so,
+// in `bad`.
+int frameTextsUnlike(NSDictionary *table, const std::map<std::string, std::string> &names, std::string &bad) {
+    auto tr = [&](NSString *english) { return [table[english] isKindOfClass:NSString.class] ? (NSString *)table[english] : english; };
+    auto named = [&](const std::string &id) { return names.count(id) ? tr(@(names.at(id).c_str())) : @"?"; };
+    auto withPanel = [&](NSString *form, NSString *panel) { return [tr(form) stringByReplacingOccurrencesOfString:@"{panel}" withString:panel]; };
+    int looked = 0;
+    auto expect = [&](const std::string &where, NSString *said, NSString *wanted) {
+        ++looked;
+        if (![said isEqualToString:wanted] && bad.size() < 1500)
+            bad += "; " + where + ": \"" + (said.UTF8String ?: "") + "\", not \"" + (wanted.UTF8String ?: "") + "\"";
+    };
+    for (NSView *frame : frames()) {
+        Header h = headerOf(frame);
+        NSArray<NSString *> *held = [frame valueForKey:@"panels"];
+        NSString *front = named([[frame valueForKey:@"front"] UTF8String] ?: "");
+        const std::string who = front.UTF8String;
+        const std::map<std::string, NSString *> titles = {
+            {"frame.actions.addtab", tr(@"Add Tab")}, {"frame.actions.splitright", tr(@"Split Right")},
+            {"frame.actions.splitdown", tr(@"Split Down")}, {"frame.actions.split", withPanel(@"Move {panel} to Its Own Frame", front)},
+            {"frame.actions.sidebyside", tr(@"Side by Side")}, {"frame.actions.oneabove", tr(@"One Above the Other")},
+            {"frame.actions.move", tr(@"Move Frame")}, {"frame.actions.settings", withPanel(@"{panel} Settings...", front)},
+            {"frame.actions.close", withPanel(@"Close {panel}", front)}};
+        [h.actions.menu.delegate menuNeedsUpdate:h.actions.menu];
+        for (NSMenu *menu : {h.actions.menu, headerMenu(headerGap(frame), false)})
+            for (NSMenuItem *mi in menu.itemArray) {
+                if (mi.identifier && titles.count(mi.identifier.UTF8String))
+                    expect(who + "'s " + (menu == h.actions.menu ? "⋯ menu" : "context menu"), mi.title, titles.at(mi.identifier.UTF8String));
+                for (NSMenuItem *k in mi.submenu.itemArray)  // Add Tab's, Split Right's and Split Down's panels
+                    if (k.representedObject) expect(who + "'s " + mi.title.UTF8String, k.title, named([k.representedObject UTF8String]));
+            }
+        for (NSMenuItem *mi in h.contents.itemArray)
+            expect(who + "'s menu of what it shows", mi.title, mi.representedObject ? named([mi.representedObject UTF8String]) : tr(@"Empty"));
+        for (NSInteger i = 0; !h.tabs.hidden && i < h.tabs.segmentCount && (NSUInteger)i < held.count; ++i)
+            expect(who + "'s tab", [h.tabs labelForSegment:i], named(held[(NSUInteger)i].UTF8String));
+        expect(who + "'s header's tooltip", h.view.toolTip,
+               tr(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
+                  @"edges to put it beside that frame there"));
+        expect(who + "'s menu's tooltip", h.contents.toolTip, tr(@"What this frame shows: choosing one that is in another frame swaps them"));
+        expect(who + "'s menu's name", h.contents.accessibilityLabel, tr(@"Frame contents"));
+        expect(who + "'s tabs' name", h.tabs.accessibilityLabel, tr(@"Tabs"));
+        expect(who + "'s ⋯ tooltip", h.actions.toolTip,
+               tr(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
+                  @"of the console, close"));
+        expect(who + "'s ⋯ name", h.actions.accessibilityLabel, tr(@"Frame actions"));
+        expect(who + "'s close button's tooltip", h.close.toolTip, held.count > 1 ? withPanel(@"Close {panel}", front) : tr(@"Close this frame"));
+        expect(who + "'s close button's name", h.close.accessibilityLabel, tr(@"Close this frame"));
+    }
+    return looked;
+}
+
 // Save Layout As... given a key equivalent, ⌃⌥⌘L (as App Shortcuts gives a menu item one), and that key sent to the menu bar as AppKit
 // sends a key no window took: how many times its command ran (counted while it is sent, not run: no sheet). AppKit runs an item's key
 // equivalent only while validation enables it (HIG, Menus: a command that is unavailable can't run from the keyboard either).
@@ -1402,6 +1455,29 @@ void commands() {
               "every frame header's control hit within 20 × 20 points at least: its menu or tabs, ⋯ and its close button each hit at the "
               "corners of a 20-point square about its centre, and as big (%d controls in %zu frames%s)",
               controls, frames().size(), bad.c_str());
+    }
+    {  // The language changed with the console open (Nextpad++'s, which the plugin follows, and back): every frame's ⋯ menu, its
+       // header's context menu and its header's names, tooltips and menu of what it shows in German at once, with no restart; then English.
+        NSData *data = [NSData dataWithContentsOfFile:[[@(argv[1]) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"lang/de.json"]];
+        NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSDictionary *german = [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+        auto language = [](const char *code) {
+            if (code) setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
+            else unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
+            [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+            settle();
+        };
+        std::string before, inGerman, after;
+        frameTextsUnlike(@{}, names, before);
+        language("de");
+        const int looked = frameTextsUnlike(german, names, inGerman);
+        language(nullptr);
+        frameTextsUnlike(@{}, names, after);
+        CHECK(german.count && looked > 100 && before.empty() && inGerman.empty() && after.empty(),
+              "a language change with the console open: every frame's ⋯ menu, header's context menu, menu of what it shows, tabs, tooltips "
+              "and VoiceOver's names in German at once (%d texts in %zu frames), and in English again after (before%s; in German%s; after%s)",
+              looked, frames().size(), before.empty() ? ": as English" : before.c_str(), inGerman.empty() ? ": as its table" : inGerman.c_str(),
+              after.empty() ? ": as English" : after.c_str());
     }
     act(frameWith("QSO"), @"frame.actions.split");
     agreeAfter("the ⋯ menu's Move QSO to Its Own Frame");
