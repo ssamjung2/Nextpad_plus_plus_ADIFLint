@@ -162,6 +162,7 @@ PanelSpec (target)
   title         "QSO"                (translated; menu titles "Show QSO" / "Hide QSO")
   symbol        "square.and.pencil"  (toolbar and menu image)
   tip, toolbar  its toolbar buttons' tooltip and whether the toolbars show it (the console's; the Map's until K2)
+  settings      the Settings page for its own settings (a page key), for its frames' "{Panel} Settings..." (J4a)
   size          least and ideal, for frames and windows
   make          creates its content: an NSViewController, independent of where it is shown
   calls         shown, open and close (today in callsFor())
@@ -236,6 +237,16 @@ Every control is bound to it, not to the panels:
   controller on its notification and as the toolbar validates, keeping no state of their own.
 - **Console**: Console Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
   controller.
+- **Frames** (J4a, 2026-12-02): a frame is an accessibility group named by its panel in front. Its header's
+  actions are one builder's (`ADIFConsoleFrame addActionsTo:`), shown by ⋯ (`frame.actions`, filled as it opens)
+  and by the header's context menu (`actionsMenu`, made afresh: the header's `menuForEvent:` and VoiceOver's Show
+  Menu on the frame); the console's window brings a right-click or Control-click anywhere on a header there
+  (`ADIFConsoleWindow sendEvent:`), as its controls would keep it otherwise. Each header control is hit within
+  20 × 20 points (the close button and ⋯ 20-point squares, the menu 20 high), the rule along its foot never hit
+  (`ADIFConsoleRule`). After a rebuild that changed what the console shows, `tellLayoutChanged` posts
+  `NSAccessibilityLayoutChangedNotification` on the window, once, the frames changed as
+  `NSAccessibilityUIElementsKey`. A frame's set-once texts are `retitle`'s (its names, tooltips, tabs), run again
+  for every frame on a language change (`retitleMenu`); its title is its window's, which `console::retitle` follows.
 - **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
   `shortcut.<command>` and applied at every start (`Shortcuts.mm:72`).
 
@@ -489,6 +500,8 @@ rewriting it.
 | Wrap a row of controls | `ADIFWrapRow` | Three classes |
 | Observe a notification | `ui::observe(name, owner, block)`: delivered as now (synchronously), the main thread asserted in debug builds (and, since 2026-11-22, every `ADIF…` post and every observer added: h12b, G17), removed with its owner | 64 block observers, 49 on the posting thread and 15 on the main queue, most tokens dropped |
 | Repeat work | `ui::every(seconds, owner, block)`: a tolerance of at least 10% of the interval, paused while its window is hidden or covered; one shared tick on the second for every clock | 20 timers made four ways (G28) |
+| Enable a menu item of the plugin's own | `validateMenuItem:` on its target (the Panels menu's `ADIFPanelsMenu`, the console for Console Layout Options, the frame for its menus), the menu auto-enabling; titles and ticks in `menuNeedsUpdate:`, which ends with `[menu update]`. An item holding a submenu that must be disabled has an action of its own (AppKit's `submenuAction:` asks no target). The host's commands (`FuncItem`s) are Nextpad++'s, its `NppPluginManager` their target, never validated by the plugin | Done for the panels' and the console's menus (J4a, 2026-12-02); Cards, Clocks, the Map and other menus still set enablement by hand (G11) |
+| Head a group of a menu's items | `ui::menuHeading`: a section header (macOS 14 and later), else a disabled item; no action, no command | Done (J4a, 2026-12-02): the ADIF Lint menu and Console Layout Options |
 | Do a chore (hourly, daily, weekly) | `NSBackgroundActivityScheduler` | A dispatch timer (LocalDB, hourly), an `NSTimer` (Solar) |
 | Read Reduce Motion, Increase Contrast, Reduce Transparency | `theme::` accessors and one observer on `NSWorkspace`'s notification centre | Read in four files |
 | Convert strings | `Foundation/Strings.h` | `ToolWindow.h` |
@@ -501,7 +514,8 @@ rewriting it.
 #### 10.6 Adding a surface
 
 - **A panel**: an entry in the panel table (its id in `adif_layout.h`, title, symbol, tip, toolbar
-  flag, least size, `make`) and its `…Panel` view controller in `Panels/<Name>/`. The Panels menu,
+  flag, least size, `make`, and `settings`: its Settings page, if it has settings of its own) and its `…Panel` view
+  controller in `Panels/<Name>/`. The Panels menu,
   the console's frame menus, the layouts, the console's toolbar (and the Map's, until K2), theming and the harness's
   per-panel checks
   follow from the entry. Since H6c it takes six places (G1): its id in `adif_layout.h` and in `knownPanels()` (at
@@ -805,8 +819,8 @@ each gap.
 | G8 | Theme drift | 24 numeric font sizes, two of them 9 points (`MapLayers.mm:1443`, `:1782`; HIG Typography gives macOS a 10-point minimum); 15 `colorWith…Red` calls; the `kADIFMargin` alias (`ToolWindow.mm:278`) 18 uses, `theme::kMargin` 2 | Some text and colours miss the tokens and the checks | Tokens for the remaining sizes and colours (I, J) |
 | G9 | Toolbars | No `NSToolbar`. `map.toolbar` builds six clusters (`Map.mm`); `ADIFFlowView` wraps instead of overflowing | HIG: "aim for a maximum of three" groups; standard toolbars take the macOS 26 glass, custom ones do not | `NSToolbar`, three groups, overflow by `visibilityPriority` (J, K; decision 7) |
 | G10 | Shortcut | ⌘G is Next Opportunity and ⇧⌘G the previous one (`Map.mm:8298`) | HIG Keyboards: Command-G is "Find the next occurrence of the selection" | A non-standard key (J; decision 10) |
-| G11 | Menu enablement | Titles and enablement set in `menuNeedsUpdate:` (`Panels.mm:66`, `Workspace.mm:434`, `:1755`, `Map.mm:144`, `ToolWindow.mm:1111`, `Clocks.mm:1104`, `RecordPanel.mm:368`). `validateMenuItem:` appears once (`Accordion.mm:299`) | A disabled command can still run from its shortcut until its menu next opens | Validate in the controllers and test key equivalents (J) |
-| G12 | Accessibility | The map view exposes an `accessibilityValue` and custom actions (`MapView.mm:336`, `:1844`); its markers and legend are not elements. The console posts nothing to VoiceOver when its frames change | VoiceOver users may miss what only the map shows, or a rebuilt console (HIG VoiceOver: "Inform VoiceOver when visible content or layout changes occur") | The legend and selection as `NSAccessibilityElement`s (10.10); a custom rotor (10.13); a layout-changed notification after a rebuild (J) |
+| G11 | Menu enablement | Titles and enablement set in `menuNeedsUpdate:` (`Panels.mm:66`, `Workspace.mm:434`, `:1755`, `Map.mm:144`, `ToolWindow.mm:1111`, `Clocks.mm:1104`, `RecordPanel.mm:368`). `validateMenuItem:` appears once (`Accordion.mm:299`) | A disabled command can still run from its shortcut until its menu next opens | Validate in the controllers and test key equivalents (J). **Done for the plugin's own menus (J4a, 2026-12-02):** the Panels menu, Console Layout Options and the frames' menus validated, a key equivalent checked to run only while enabled; Nextpad++'s own items for the plugin's commands are its, never sent to the plugin's validation (Nextpad++ 1.1.3) |
+| G12 | Accessibility | The map view exposes an `accessibilityValue` and custom actions (`MapView.mm:336`, `:1844`); its markers and legend are not elements. The console posts nothing to VoiceOver when its frames change | VoiceOver users may miss what only the map shows, or a rebuilt console (HIG VoiceOver: "Inform VoiceOver when visible content or layout changes occur") | The legend and selection as `NSAccessibilityElement`s (10.10); a custom rotor (10.13); a layout-changed notification after a rebuild (J). **The console's part done (J4a, 2026-12-02):** the layout-changed notification once a rebuild, frames as groups named by their panels, header controls 20 × 20 |
 | G13 | Layout schema | `read` rejects any version other than 1 (`adif_layout.cpp:641-642`) | The next version bump drops every saved layout | A v1-to-v2 migration before any bump; unknown versions kept as raw text (H12, 2026-11-19; decision 11). Done 2026-11-22 (h12b): reading goes by the version (`adif::layout::Versions`, the current one and the migrations up to it, tested with a version 2 made only in the tests); a text of another version reads as nothing and is kept as it is by every save of the four layout keys; version 1 still written byte for byte as before |
 | G14 | Presets | Legacy presets refer to panels by position, `P(0)` to `P(4)` with an `items` array (`adif_layout.cpp:237`, `legacyPresets`) | Reordering the array moves panels in a preset silently | Name the panels by id (I) |
 | G15 | Frame sizing comment | **Resolved.** The frame is a scroll view (`ADIFDockBody` in an `NSScrollView`, `Workspace.mm:305-323`), so the comment that content scrolls rather than hides is true; `rebuild` grows the window first | — | — |
@@ -871,7 +885,7 @@ extraction step, so spot-check apostrophes and dashes before reusing them.
 | "Make motion optional" (Motion) | Reduce Motion honoured where read (three files) | One accessor (10.5) |
 | "Show people when a command can't be carried out and help them understand why" (Feedback) | Tool windows' status lines; menu items not validated | G11 |
 | "Always make context menu items available in the main interface, too"; "Hide unavailable menu items, don't dim them" (Context menus) | Not checked | Audit the Map's and the tables' context menus |
-| "Avoid putting all of a view's actions in one pull-down button" (Pull-down buttons) | The frame's ⋯ menu holds every frame action; Close has its own button | Also offer the frame's actions on its header's context menu |
+| "Avoid putting all of a view's actions in one pull-down button" (Pull-down buttons) | The frame's ⋯ menu holds every frame action; Close has its own button | Done (J4a, 2026-12-02): the header's context menu is the ⋯ menu, one builder. Also offer the frame's actions on its header's context menu |
 | "Make useful label text selectable" (Labels) | Not checked | QSO Details' and the selected panel's calls, grids and references selectable |
 | "Ensure that each show/hide item title reflects the current state of the corresponding view" (The menu bar) | Show and Hide titles in the Panels menu | Holds; add validation (G11) |
 | "Consider including menu items for showing and hiding panels" (The menu bar, Window menu) | Nextpad++ owns the Window menu; the plugin's Panels submenu is the route | Holds within the plugin's menu |
@@ -892,7 +906,7 @@ extraction step, so spot-check apostrophes and dashes before reusing them.
 | Hit regions of at least 44 by 44 points (Buttons) | Small toolbar and frame buttons (16-point frame controls) | Measure and adjust |
 | Let people choose full screen (Going full screen) | The console allows it (`FullScreenPrimary`) | Check the Map window |
 | Avoid alerts for information or undoable actions (Alerts) | Not checked | Audit the alert calls |
-| Labels for custom elements; "Inform VoiceOver when visible content or layout changes occur" (VoiceOver) | Labels on frame controls; nothing posted on a rebuild | G12 |
+| Labels for custom elements; "Inform VoiceOver when visible content or layout changes occur" (VoiceOver) | Labels on frame controls; since J4a (2026-12-02) a layout change posted once a rebuild, naming the frames changed | G12 (the console's part done) |
 | "Cluster overlapping points of interest"; contrast between custom controls and the map (Maps) | Not checked here | With decision 12 |
 | No Liquid Glass in the content layer (Materials) | Not adopted | K |
 

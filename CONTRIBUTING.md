@@ -77,6 +77,10 @@ language too, through `lang_layout`). A new route goes there too. A disagreement
 the top of that file, naming the command, the panel and the places exactly; the check fails once it no longer
 happens, so the fix removes its line.
 
+A panel with settings of its own names their Settings page in its entry's `settings` (a page's key, never a new deep-link
+key); its frames then offer "{Panel} Settings...". A menu of the plugin's own enables its items by `validateMenuItem:` on
+their targets; `autoenablesItems = NO` only for a menu made afresh with each item's state, said so beside it.
+
 Also run, before a pull request that touches the plugin or the core:
 
 - **Intel**, under Rosetta:

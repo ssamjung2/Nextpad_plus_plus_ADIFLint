@@ -822,13 +822,17 @@ and only evens out their sizes.
 the Map's sidebar, list and selected panel show) as a layout of your own, under a name. Choose
 **Delete Saved Layout...** to remove a saved layout; it is available when a saved layout is
 selected. Saving under a name you have used replaces that layout. **Visible Panels** lists every
-panel, checked while it is in the console, to put it in or take it out.
+panel, checked while it is in the console, to put it in or take it out. An item that can't be used now is dimmed,
+and a shortcut you gave it (System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts) does nothing until it
+can.
 
 ### Frames, tabs and regions
 
 Each frame has a header: its panel's name (a menu to choose what the frame shows: one already in
 another frame swaps with it), its tabs when it holds more than one panel, the **⋯** actions menu
-and the close button.
+and the close button. Right-click (or Control-click) anywhere on the header, its name and tabs
+included, for the same menu as **⋯**. An action that doesn't apply to the frame as it is (Move Frame
+with one frame in the console, Move to Its Own Frame with one tab) is dimmed.
 
 Everything a drag does can be done from the **⋯** menu too, from the keyboard and with VoiceOver:
 
@@ -840,6 +844,11 @@ Everything a drag does can be done from the **⋯** menu too, from the keyboard 
 | **Side by Side**, **One Above the Other** | The frames of this split arranged that way (the ticked one is how they are). |
 | **Move Frame ▸** | The frame along an edge of the console (left, right, top or bottom), the whole height or width. |
 | **Close** *panel* | The panel in front closed; it comes back to this place when you open it again. |
+| *Panel* **Settings...** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
+
+With VoiceOver, each frame is a group named by the panel in front: VO-Shift-M on it opens the same
+menu, and VoiceOver is told whenever the frames change (a layout chosen, a frame added, moved,
+closed, split or made a tab).
 
 Drag a frame by its header onto another frame:
 

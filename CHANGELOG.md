@@ -12,6 +12,8 @@ Versions before 0.8.0 were development builds and were not published.
 ### Added
 
 - **The Operating Console has a toolbar.** At its left, the layout menu: the layout in use, and Console Layout Options in one click. In the middle, a button for each panel, lit while the panel shows; a click shows or hides it, as the Panels menu does. When the window is narrow, the buttons move into the toolbar's overflow menu. The Interactive Map keeps its own panel buttons for now.
+- **A frame's header has a context menu.** Right-click (or Control-click) a frame's header in the Operating Console for its actions, the same as its ⋯ menu.
+- **"QSO Settings...", "Interactive Map Settings...", "Activations & Spots Settings..." and "Sync Activity Settings..."** in a frame's menus open Settings at that panel's page.
 - **Sync's pipelines, step by step.** A pipeline's card is made of sub-cards: its sources, each step and each place its QSOs go, each opening to its settings, and every change is kept as it is made.
   - **Then** steps can be added, moved and removed, and a kind may come more than once: **Station fields**, **Country data**, **Park data**, **Program data**, **Add a field** (or replace one) and **Remove a field**.
     - **Park data:** the POTA or WWFF park the other station is activating, from its spot or its SIG fields, and a POTA park's grid and state.
@@ -82,6 +84,9 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
+- **VoiceOver and the Operating Console.** VoiceOver is told when the console's frames change, and each frame is a group named by its panel. A frame header's buttons can be hit anywhere in 20 × 20 points.
+- **Menus.** The ADIF Lint menu's and Console Layout Options' headings are section headings (macOS 14 and later), in title case. An item that can't be used now is dimmed, and its shortcut does nothing until it can.
+- **A frame's header follows a change of language at once:** its menu of panels, its tabs and its tooltips.
 - **Settings opens at once.** Each page is made the first time you show it, and the accounts' and certificates' statuses are read in the background, so the first open takes about a tenth of a second where it took about one and a half. An account's pill and a profile's TQSL certificate say **Checking...** for a moment the first time, then what they said before.
 - **Settings follows Apple's design for a settings window.** Its sidebar puts the thirteen pages under five headings (You, Logging, Connections, Data & Display, App), moves with the arrow keys and finds a page as you type its name, and has the search field at its top. The title bar names the page shown, and Settings opens again at the page you saw last, after a restart too. The sidebar's icons and the tile behind each page's symbol are in your accent colour, and the page's name is larger. The window has one width, 720 points, that every page fits in every language, so it no longer grows on Spot Sources or Database: the rows of buttons on Profiles and Database wrap, as does a spot source's description. It can still be made wider or taller; it has no minimise button, and zoom is dimmed.
 - **Settings' pages are fewer, and named as on a Mac.** Station and Profiles are one page, **Station & Profiles**; a new **Linting** page holds what the checks follow (the ADIF version, with the weekly look for new versions now a switch; ADX files; checking a log when it opens) and a link to the list of rules ADIF Lint checks; **Preferences** is now **General** and **Online Accounts** is **Accounts**. Searching an old name finds its page, and links and the page Settings remembers lead there. Fixed: opening Your Station as a panel before Settings left Settings on an empty page.
