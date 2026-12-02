@@ -137,6 +137,7 @@ NSSize leastOf(NSString *panel) {
 @property(nonatomic, copy) void (^onClose)(int index);             // its front panel closed
 - (void)showPanels:(NSArray<NSString *> *)panels front:(NSString *)front title:(NSString *)title content:(NSView *)content;
 - (NSSize)leastSize;  // its panels' largest least size, with its header
+- (NSMenu *)actionsMenu;  // its header's context menu: the frame's actions, made now by the ⋯ menu's own builder
 @end
 
 // A frame's header: its menu (or its tabs), title and close button, and a handle to drag the frame
@@ -174,6 +175,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 - (void)resetCursorRects {
     [self addCursorRect:self.bounds cursor:NSCursor.openHandCursor];
+}
+// Its context menu is its frame's actions, the ⋯ menu's items (HIG, Pull-down buttons: not every action in the pull-down alone). The
+// console's window brings a right-click or Control-click anywhere on the header here (ADIFConsoleWindow's sendEvent:).
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    return [self.superview respondsToSelector:@selector(actionsMenu)] ? [(ADIFConsoleFrame *)self.superview actionsMenu] : nil;
 }
 @end
 
@@ -429,11 +435,29 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (self.onClose) self.onClose(self.index);
 }
 
-// The actions menu, as the frame is now: each panel not here to add as a tab; the tab in front
-// to a frame of its own (with more than one); close the one in front.
+// VoiceOver's Show Menu on the frame (a group named by its panel): its header's menu, under the header.
+- (BOOL)accessibilityPerformShowMenu {
+    [[self actionsMenu] popUpMenuPositioningItem:nil atLocation:NSZeroPoint inView:_header];
+    return YES;
+}
+
+// The ⋯ menu as it opens: its face (the pull-down's first item) and the frame's actions after it.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     if (menu != _more.menu) return;
     while (menu.numberOfItems > 1) [menu removeItemAtIndex:1];
+    [self addActionsTo:menu];
+}
+
+// The header's context menu: the same actions, made by the same builder, so the two can't differ.
+- (NSMenu *)actionsMenu {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Frame actions")];
+    [self addActionsTo:menu];
+    return menu;
+}
+
+// The actions menu, as the frame is now: each panel not here to add as a tab; the tab in front
+// to a frame of its own (with more than one); close the one in front.
+- (void)addActionsTo:(NSMenu *)menu {
     NSString *front = nameOf(_front);
     NSMenu *add = [[NSMenu alloc] initWithTitle:T(@"Add Tab")];
     for (const panels::Spec &s : panels::all()) {
@@ -588,6 +612,22 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     if (self.keyEquivalent && self.keyEquivalent(event)) return YES;
     return [super performKeyEquivalent:event];
+}
+// A right-click or Control-click anywhere on a frame's header shows the header's menu (its menuForEvent:), over its controls too:
+// left to them, a pop-up opens its own menu on a Control-click and a label or the tabs keep a right-click from the header.
+- (void)sendEvent:(NSEvent *)event {
+    BOOL menuClick = event.type == NSEventTypeRightMouseDown ||
+                     (event.type == NSEventTypeLeftMouseDown && (event.modifierFlags & NSEventModifierFlagControl));
+    NSView *content = self.contentView;
+    if (menuClick && content.superview) {
+        NSView *header = [content hitTest:[content.superview convertPoint:event.locationInWindow fromView:nil]];
+        while (header && ![header isKindOfClass:ADIFConsoleHeader.class]) header = header.superview;
+        if (NSMenu *menu = [header menuForEvent:event]) {
+            [NSMenu popUpContextMenu:menu withEvent:event forView:header];
+            return;
+        }
+    }
+    [super sendEvent:event];
 }
 @end
 

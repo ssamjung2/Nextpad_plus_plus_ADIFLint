@@ -777,6 +777,124 @@ bool act(NSView *frame, NSString *ident, NSString *panel = nil) {
     return false;
 }
 
+// The menu a person brings up on a frame's header, caught as it starts to track and closed at once: a right-click (or a Control-click)
+// at `at` (in the window) sent through the console's window, as the window server sends it; or VoiceOver's Show Menu on `frame` (a
+// group named by its panel). nil when no menu showed.
+NSMenu *menuShown(void (^bringUp)(void)) {
+    __block NSMenu *shown = nil;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil
+                                                              usingBlock:^(NSNotification *note) {
+        NSMenu *menu = note.object;
+        if (shown) return;
+        shown = menu;
+        // Closed once it tracks (a menu's tracking runs the run loop in its own mode).
+        NSTimer *close = [NSTimer timerWithTimeInterval:0.05 repeats:NO block:^(NSTimer *) { [menu cancelTrackingWithoutAnimation]; }];
+        [NSRunLoop.mainRunLoop addTimer:close forMode:NSRunLoopCommonModes];
+    }];
+    bringUp();
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    return shown;
+}
+NSMenu *headerMenu(NSPoint at, bool control) {
+    NSWindow *w = consoleWindow();
+    NSEventType down = control ? NSEventTypeLeftMouseDown : NSEventTypeRightMouseDown;
+    NSEventModifierFlags flags = control ? NSEventModifierFlagControl : 0;
+    auto event = [&](NSEventType type) {
+        return [NSEvent mouseEventWithType:type location:at modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime
+                              windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == down ? 1 : 0];
+    };
+    // A control that took the click itself would wait for its mouse-up: one is queued, and taken out again if still there.
+    [NSApp postEvent:event(control ? NSEventTypeLeftMouseUp : NSEventTypeRightMouseUp) atStart:NO];
+    NSMenu *menu = menuShown(^{ [w sendEvent:event(down)]; });
+    [NSApp discardEventsMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp beforeEvent:nil];
+    return menu;
+}
+
+// A menu's items as AppKit shows them (validated first, as it is before it shows), from `from` (a pull-down's face is its first): each
+// one's identifier, title, action, target (the frame `frame`, or its class), enablement and tick, and its submenu's items. An item
+// holding a submenu with no action of its own has AppKit's, which differs by where the menu is (a pop-up button's _popUpItemAction:, a
+// menu's submenuAction:): said as AppKit's.
+std::string itemsSaid(NSMenu *menu, NSInteger from, NSView *frame) {
+    [menu update];
+    auto one = [&](NSMenuItem *mi) {
+        if (mi.isSeparatorItem) return std::string("—");
+        const bool appKits = mi.submenu && (mi.action == @selector(submenuAction:) || mi.action == NSSelectorFromString(@"_popUpItemAction:"));
+        std::string target = appKits ? "AppKit's" : mi.target == frame ? "the frame" : mi.target ? NSStringFromClass([mi.target class]).UTF8String : "none";
+        return std::string(mi.identifier.UTF8String ?: "") + " \"" + (mi.title.UTF8String ?: "") + "\" " +
+               (appKits ? "AppKit's" : mi.action ? sel_getName(mi.action) : "-") + " " + target + (mi.enabled ? " on" : " off") +
+               (mi.state == NSControlStateValueOn ? " ticked" : "");
+    };
+    std::string out;
+    for (NSInteger i = from; i < menu.numberOfItems; ++i) {
+        NSMenuItem *mi = [menu itemAtIndex:i];
+        out += (out.empty() ? "" : " | ") + one(mi);
+        if (mi.submenu) {
+            [mi.submenu update];
+            for (NSMenuItem *k in mi.submenu.itemArray) out += " > " + one(k);
+        }
+    }
+    return out;
+}
+
+// A point between a frame's title and its ⋯ menu: the header's own, no control's (in the window).
+NSPoint headerGap(NSView *frame) {
+    Header h = headerOf(frame);
+    return [h.view convertPoint:NSMakePoint(NSMinX(h.actions.frame) - 3, NSMidY(h.view.bounds)) toView:nil];
+}
+
+// An item of a frame's header's context menu (a right-click, or a Control-click, between its title and ⋯), by its identifier; or a
+// panel in that item's submenu.
+bool actFromHeader(NSView *frame, NSString *ident, NSString *panel, bool control) {
+    NSMenu *menu = frame ? headerMenu(headerGap(frame), control) : nil;
+    [menu update];
+    for (NSMenuItem *mi in menu.itemArray) {
+        if (![mi.identifier isEqualToString:ident] || !mi.enabled) continue;
+        if (!panel) return [menu performActionForItemAtIndex:[menu indexOfItem:mi]], true;
+        NSInteger i = [mi.submenu indexOfItemWithTitle:panel];
+        if (i >= 0) return [mi.submenu performActionForItemAtIndex:i], true;
+    }
+    return false;
+}
+
+// For every frame of the console: the menu a right-click and a Control-click bring up on each part of its header (its menu of what it
+// shows or its tabs, its title, ⋯, its close button, and the header between them), and VoiceOver's Show Menu on the frame, each the
+// ⋯ menu's items as it opens. How many menus compared, in how many frames; what differed, in `bad`.
+int headerMenusAgree(size_t &frameCount, std::string &bad) {
+    int menus = 0;
+    std::vector<NSView *> all = frames();
+    frameCount = all.size();
+    for (NSView *frame : all) {
+        Header h = headerOf(frame);
+        [h.actions.menu.delegate menuNeedsUpdate:h.actions.menu];
+        const std::string expected = itemsSaid(h.actions.menu, 1, frame), who = frameSays(frame).front;
+        std::vector<std::pair<std::string, NSPoint>> parts;
+        auto part = [&](const char *name, NSView *v) {
+            if (v && !v.hiddenOrHasHiddenAncestor && NSWidth(v.bounds) >= 2)
+                parts.push_back({name, [v convertPoint:NSMakePoint(NSMidX(v.bounds), NSMidY(v.bounds)) toView:nil]});
+        };
+        part("its menu", h.contents);
+        part("its tabs", h.tabs);
+        for (NSView *v in h.view.subviews)
+            if ([v isKindOfClass:NSTextField.class]) part("its title", v);
+        part("⋯", h.actions);
+        part("its close button", h.close);
+        parts.push_back({"the header between them", headerGap(frame)});
+        for (const auto &[name, at] : parts)
+            for (bool control : {false, true}) {
+                NSMenu *menu = headerMenu(at, control);
+                ++menus;
+                const std::string said = menu ? itemsSaid(menu, 0, frame) : "no menu";
+                if (said != expected && bad.size() < 1500)
+                    bad += "; " + who + ", " + (control ? "a Control-click on " : "a right-click on ") + name + ": " + said + " (its ⋯ menu: " + expected + ")";
+            }
+        NSMenu *shown = menuShown(^{ [frame accessibilityPerformShowMenu]; });
+        ++menus;
+        const std::string said = shown ? itemsSaid(shown, 0, frame) : "no menu";
+        if (said != expected && bad.size() < 1500) bad += "; " + who + ", VoiceOver's Show Menu: " + said;
+    }
+    return menus;
+}
+
 // Console Layout Options' item: by identifier, a layout by its title, or a panel's VISIBLE PANELS tick by its name.
 bool option(NSString *identOrTitle) {
     NSMenu *options = optionsMenu();
@@ -1167,6 +1285,16 @@ void commands() {
     agreeAfter("the ⋯ menu's Add Tab, the Log Table from its frame");
     chooseTab(frameWith("QSO"), @"QSO");
     agreeAfter("a frame's tab, QSO");
+    {  // A frame's header's context menu is its ⋯ menu (HIG, Pull-down buttons): the same items, from the same builder.
+        size_t frameCount = 0;
+        std::string bad;
+        const int menus = headerMenusAgree(frameCount, bad);
+        CHECK(frameCount >= 2 && menus >= (int)frameCount * 9 && bad.empty(),  // a title with no text is no part
+              "the header's context menu is its ⋯ menu: in every frame, a right-click and a Control-click on each part of its header (its "
+              "menu or tabs, its title, ⋯, its close button, the header between them) and VoiceOver's Show Menu on the frame show the ⋯ "
+              "menu's items, with the same titles, identifiers, actions, targets, enablement and ticks (%d menus in %zu frames%s)",
+              menus, frameCount, bad.c_str());
+    }
     act(frameWith("QSO"), @"frame.actions.split");
     agreeAfter("the ⋯ menu's Move QSO to Its Own Frame");
     act(frameWith("Interactive Map"), @"frame.actions.splitright", @"QSO Details");
@@ -1187,6 +1315,32 @@ void commands() {
     agreeAfter("a frame's menu, QSO from another frame");
     chooseIn(frameWith("Static Map"), @"Empty");
     agreeAfter("a frame's menu, Empty");
+    reset();
+    // The same actions from a frame's header's context menu: a right-click on the header, a Control-click every other time.
+    actFromHeader(frameWith("QSO"), @"frame.actions.addtab", @"Clocks", false);
+    agreeAfter("the header's context menu's Add Tab, Clocks not shown");
+    actFromHeader(frameWith("Clocks"), @"frame.actions.addtab", @"Log Table", true);
+    agreeAfter("the header's context menu's Add Tab, the Log Table from its frame (a Control-click)");
+    chooseTab(frameWith("QSO"), @"QSO");
+    agreeAfter("a frame's tab, QSO, again");
+    actFromHeader(frameWith("QSO"), @"frame.actions.split", nil, false);
+    agreeAfter("the header's context menu's Move QSO to Its Own Frame");
+    actFromHeader(frameWith("Interactive Map"), @"frame.actions.splitright", @"QSO Details", true);
+    agreeAfter("the header's context menu's Split Right, QSO Details not shown (a Control-click)");
+    actFromHeader(frameWith("Interactive Map"), @"frame.actions.splitdown", @"Clocks", false);
+    agreeAfter("the header's context menu's Split Down, Clocks from another frame");
+    actFromHeader(frameWith("Clocks"), @"frame.actions.sidebyside", nil, true);
+    agreeAfter("the header's context menu's Side by Side (a Control-click)");
+    actFromHeader(frameWith("Clocks"), @"frame.actions.oneabove", nil, false);
+    agreeAfter("the header's context menu's One Above the Other");
+    bool control = true;
+    for (NSString *edge in @[ @"To the Left Edge", @"To the Right Edge", @"To the Top Edge", @"To the Bottom Edge" ]) {
+        actFromHeader(frameWith("Clocks"), @"frame.actions.move", edge, control);
+        agreeAfter(std::string("the header's context menu's Move Frame ") + edge.UTF8String + (control ? " (a Control-click)" : ""));
+        control = !control;
+    }
+    actFromHeader(frameWith("Clocks"), @"frame.actions.close", nil, false);
+    agreeAfter("the header's context menu's Close Clocks");
     reset();
     drag(frameWith("Log Table"), frameWith("Interactive Map"), Drop::Middle);
     agreeAfter("a frame dragged onto another's middle");
