@@ -183,6 +183,16 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 @end
 
+// The rule along a header's foot: drawn, never hit. A separator box is taller than the line it draws, and lies over the foot of the
+// header's controls: a click there is theirs (or the header's, to drag the frame by).
+@interface ADIFConsoleRule : NSBox
+@end
+@implementation ADIFConsoleRule
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+@end
+
 @interface ADIFConsoleBody : NSView
 @end
 @implementation ADIFConsoleBody
@@ -252,7 +262,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _tabs.accessibilityLabel = T(@"Tabs");
     _tabs.translatesAutoresizingMaskIntoConstraints = NO;
     _tabs.hidden = YES;
-    // A circled x drawn at the size it shows (a 16-point target, as the header's other controls).
+    // A circled x drawn at the size it shows. Each of the header's controls is hit within 20 points square at least (HIG,
+    // Accessibility: 20 × 20 on macOS), its drawing as it was: the close button and ⋯ are 20-point squares round where they were 16
+    // points high (an image-only button draws its image at its own size, centred), the menu of what it shows and the tabs 20 high.
     NSImage *x = [[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:nil]
         imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular]];
     _close = [NSButton buttonWithImage:x ?: [NSImage imageNamed:NSImageNameStopProgressFreestandingTemplate] target:self action:@selector(closePressed:)];
@@ -279,7 +291,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _more.accessibilityLabel = T(@"Frame actions");
     _more.identifier = @"frame.actions";
     _more.translatesAutoresizingMaskIntoConstraints = NO;
-    NSBox *rule = [[NSBox alloc] initWithFrame:NSZeroRect];
+    NSBox *rule = [[ADIFConsoleRule alloc] initWithFrame:NSZeroRect];
     rule.boxType = NSBoxSeparator;
     rule.translatesAutoresizingMaskIntoConstraints = NO;
     _dropMark = [[NSView alloc] initWithFrame:NSZeroRect];
@@ -325,19 +337,21 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         // The menu names the frame (what it shows); the title beside it, only what the window adds ("test.adi").
         [_choice.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:4],
         [_choice.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [_choice.heightAnchor constraintEqualToConstant:20],
         [_tabs.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:4],
         [_tabs.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [_tabs.heightAnchor constraintGreaterThanOrEqualToConstant:20],
         _titleAfterChoice,
         [_title.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
         [_more.leadingAnchor constraintGreaterThanOrEqualToAnchor:_title.trailingAnchor constant:6],
-        [_more.trailingAnchor constraintEqualToAnchor:_close.leadingAnchor constant:-4],
+        [_more.trailingAnchor constraintEqualToAnchor:_close.leadingAnchor constant:-2],
         [_more.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
         [_more.widthAnchor constraintEqualToConstant:20],
-        [_more.heightAnchor constraintEqualToConstant:16],
-        [_close.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-4],
+        [_more.heightAnchor constraintEqualToConstant:20],
+        [_close.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-2],
         [_close.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-        [_close.widthAnchor constraintEqualToConstant:16],
-        [_close.heightAnchor constraintEqualToConstant:16],
+        [_close.widthAnchor constraintEqualToConstant:20],
+        [_close.heightAnchor constraintEqualToConstant:20],
         [rule.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
         [rule.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
         [rule.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],

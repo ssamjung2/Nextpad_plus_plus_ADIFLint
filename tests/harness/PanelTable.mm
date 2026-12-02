@@ -895,6 +895,33 @@ int headerMenusAgree(size_t &frameCount, std::string &bad) {
     return menus;
 }
 
+// For every frame of the console: each control of its header (its menu of what it shows, or its tabs; ⋯; its close button) hit at the
+// four corners of a 20-point square about its centre (HIG, Accessibility: 20 × 20 at least on macOS), as the window finds the view a
+// click goes to (hitTest:), and as big as that square at least, so a click there is the control's from its press to its release. How
+// many controls; what wasn't so, in `bad`.
+int hitRegionsUnlike(std::string &bad) {
+    int controls = 0;
+    for (NSView *frame : frames()) {
+        Header h = headerOf(frame);
+        const std::string who = frameSays(frame).front;
+        for (auto [name, control] : {std::pair{"its menu", (NSView *)h.contents}, std::pair{"its tabs", (NSView *)h.tabs},
+                                     std::pair{"⋯", (NSView *)h.actions}, std::pair{"its close button", (NSView *)h.close}}) {
+            if (!control || control.hiddenOrHasHiddenAncestor) continue;
+            ++controls;
+            NSRect r = control.frame;  // in the header's coordinates
+            std::string corners;
+            for (NSPoint c : {NSMakePoint(-9.5, -9.5), NSMakePoint(9.5, -9.5), NSMakePoint(-9.5, 9.5), NSMakePoint(9.5, 9.5)}) {
+                NSPoint p = NSMakePoint(NSMidX(r) + c.x, NSMidY(r) + c.y);
+                NSView *hit = [h.view hitTest:[h.view convertPoint:p toView:h.view.superview]];
+                corners += hit == control || [hit isDescendantOf:control] ? "y" : "n";
+            }
+            if (corners != "yyyy" || NSWidth(r) < 20 || NSHeight(r) < 20)
+                bad += "; " + who + ", " + name + ": " + NSStringFromSize(r.size).UTF8String + ", corners hit " + corners;
+        }
+    }
+    return controls;
+}
+
 // Console Layout Options' item: by identifier, a layout by its title, or a panel's VISIBLE PANELS tick by its name.
 bool option(NSString *identOrTitle) {
     NSMenu *options = optionsMenu();
@@ -1294,6 +1321,14 @@ void commands() {
               "menu or tabs, its title, ⋯, its close button, the header between them) and VoiceOver's Show Menu on the frame show the ⋯ "
               "menu's items, with the same titles, identifiers, actions, targets, enablement and ticks (%d menus in %zu frames%s)",
               menus, frameCount, bad.c_str());
+    }
+    {  // Each header control hit within 20 × 20 at least (HIG, Accessibility), in frames with a menu and with tabs.
+        std::string bad;
+        const int controls = hitRegionsUnlike(bad);
+        CHECK(controls >= (int)frames().size() * 3 && frames().size() >= 2 && bad.empty(),
+              "every frame header's control hit within 20 × 20 points at least: its menu or tabs, ⋯ and its close button each hit at the "
+              "corners of a 20-point square about its centre, and as big (%d controls in %zu frames%s)",
+              controls, frames().size(), bad.c_str());
     }
     act(frameWith("QSO"), @"frame.actions.split");
     agreeAfter("the ⋯ menu's Move QSO to Its Own Frame");
