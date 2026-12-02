@@ -207,6 +207,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _panels = @[];
+    // A group VoiceOver names by its panel (showPanels:), so a layout change can name the frames it changed (the console's
+    // NSAccessibilityLayoutChangedNotification, whose elements must be ones VoiceOver knows).
+    self.accessibilityElement = YES;
+    self.accessibilityRole = NSAccessibilityGroupRole;
     ADIFConsoleHeader *header = [[ADIFConsoleHeader alloc] initWithFrame:NSZeroRect];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
@@ -373,6 +377,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSString *name = nameOf(front), *extra = title ?: @"";
     if ([extra hasPrefix:name]) extra = [[extra substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     _title.stringValue = extra;
+    self.accessibilityLabel = name;
     [_choice selectItemAtIndex:[self choiceOf:front]];
     // One panel: its menu; more: a tab each.
     BOOL tabbed = _panels.count > 1;
@@ -640,6 +645,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
     ADIFConsoleToolbar *_toolbar;  // its window's (ConsoleToolbar.h)
+    NSMapTable<ADIFConsoleFrame *, NSString *> *_told;  // what VoiceOver was last told each frame holds, and where (tellLayoutChanged)
+    NSInteger _rebuilds, _layoutPosts;                   // for the tests: rebuilds run, and layout changes told
+    NSArray<ADIFConsoleFrame *> *_layoutElements;        // the frames the last layout change named
 }
 
 + (instancetype)shared {
@@ -656,6 +664,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _content = [NSMutableDictionary dictionary];
     _hosts = [NSMapTable strongToWeakObjectsMapTable];
     _shares = [NSMapTable weakToStrongObjectsMapTable];
+    _told = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
     return self;
 }
@@ -1751,6 +1760,7 @@ static double weightOf(NSView *v, bool width) {
 - (void)rebuild {
     if (!_active || _batching || _closing || _rebuilding) return;
     _rebuilding = YES;
+    ++_rebuilds;
     layout::Arrangement shown = [self shownLayout];
     // The Map's own list hidden while a table of the same records (the Log Table, or the spots) is beside it.
     bool listBeside = layout::inConsole(shown, layout::kMap) && (layout::inConsole(shown, layout::kLogTable) || layout::inConsole(shown, layout::kSpots));
@@ -1811,7 +1821,25 @@ static double weightOf(NSView *v, bool width) {
     }
     // Keep the standalone Map's list in its normal state; the Static Map has no log list.
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
+    [self tellLayoutChanged];
     _rebuilding = NO;
+}
+
+// VoiceOver told when the rebuild changed what the console shows (HIG, VoiceOver: "Inform VoiceOver when visible content or layout
+// changes occur"): once for the rebuild, not for each frame, on the console's window, naming the frames added or changed (a frame made
+// anew, or holding other panels, another in front, or moved or resized), as NSAccessibilityLayoutChangedNotification's user info
+// asks (NSAccessibilityUIElementsKey). Nothing changed, nothing told. No words of its own: VoiceOver reads the frames it is given.
+- (void)tellLayoutChanged {
+    NSMutableArray<ADIFConsoleFrame *> *changed = [NSMutableArray array];
+    for (ADIFConsoleFrame *f in _frames) {
+        NSString *now = [NSString stringWithFormat:@"%@ %@ %@", [f.panels componentsJoinedByString:@","], f.front ?: @"", NSStringFromRect(f.frame)];
+        if (![[_told objectForKey:f] isEqualToString:now]) [changed addObject:f];
+        [_told setObject:now forKey:f];
+    }
+    if (!changed.count) return;
+    ++_layoutPosts;
+    _layoutElements = [changed copy];
+    NSAccessibilityPostNotificationWithUserInfo(_host, NSAccessibilityLayoutChangedNotification, @{NSAccessibilityUIElementsKey : changed});
 }
 
 // ── Split delegate: no frame below its least size; a divider dragged keeps its shares ──
@@ -1842,6 +1870,16 @@ static double weightOf(NSView *v, bool width) {
     for (NSUInteger i = 0; i < s.subviews.count; ++i)
         n->children[i].share = (s.isVertical ? NSWidth(s.subviews[i].frame) : NSHeight(s.subviews[i].frame)) / total;
     [self queueSave];
+}
+
+#pragma mark - The tests' interface
+
+// The harness reaches this through the runtime; no header names it. How many rebuilds have run, how many told VoiceOver of a layout
+// change (tellLayoutChanged), the frames the last one named and the window it was told on.
++ (NSDictionary *)layoutChangesForTests {
+    ADIFConsole *c = self.shared;
+    return @{@"rebuilds" : @(c->_rebuilds), @"posts" : @(c->_layoutPosts), @"elements" : c->_layoutElements ?: @[],
+             @"window" : c->_host ?: NSNull.null};
 }
 
 @end

@@ -478,6 +478,72 @@ void noteIds(const std::string &command, const Said &s) {
     }
 }
 
+#pragma mark - VoiceOver told of each layout change
+
+// The console's own count of what it told VoiceOver (Console.mm's layoutChangesForTests, reached through the runtime): rebuilds run,
+// layout changes told, the frames the last one named and the window it was told on.
+NSDictionary *layoutChanges() {
+    Class console = NSClassFromString(@"ADIFConsole");
+    SEL ask = NSSelectorFromString(@"layoutChangesForTests");
+    return [console respondsToSelector:ask] ? ((NSDictionary * (*)(id, SEL)) objc_msgSend)(console, ask) : @{};
+}
+
+// What the console's frames show, as a person sees it: each frame's panels, the one in front and how it sits in its split (beside or
+// above another), in the console's order; "" while the console is closed.
+std::string framesShown(const Said &s) {
+    if (!s.console) return "";
+    std::string out;
+    for (const FrameSays &f : s.frames)
+        out += "[" + joined(f.holds) + ">" + f.front + " " + std::to_string([[f.view valueForKey:@"split"] intValue]) + "]";
+    return out;
+}
+
+// Through the commands: those after which the console's frames showed otherwise than before (the console open both times, or opened
+// by it), each to have told VoiceOver of a layout change at least once; never more layout changes told than rebuilds run (one for a
+// rebuild, not one for each frame); the last one told on the console's window, naming frames the console shows, each a group VoiceOver
+// names by its panel. The first few otherwise, and how many.
+struct LayoutTold {
+    std::string frames;
+    long posts = 0, rebuilds = 0;
+    int changes = 0, otherwise = 0;
+    std::string said;
+} gTold;
+
+void noteLayoutTold(const std::string &command, const Said &s) {
+    NSDictionary *now = layoutChanges();
+    const long posts = [now[@"posts"] longValue], rebuilds = [now[@"rebuilds"] longValue];
+    const std::string frames = framesShown(s);
+    auto otherwise = [&](const std::string &what) {
+        if (++gTold.otherwise <= 4) gTold.said += "; after " + command + ": " + what;
+    };
+    const bool changed = !frames.empty() && frames != gTold.frames;
+    if (changed) {
+        ++gTold.changes;
+        if (posts == gTold.posts)
+            otherwise("the frames changed (" + gTold.frames + " to " + frames + "), no layout change told (" + std::to_string(posts) + " told, " +
+                      std::to_string(rebuilds) + " rebuilds)");
+    }
+    if (posts - gTold.posts > rebuilds - gTold.rebuilds)
+        otherwise(std::to_string(posts - gTold.posts) + " layout changes told in " + std::to_string(rebuilds - gTold.rebuilds) + " rebuilds");
+    if (posts > gTold.posts && s.console) {
+        NSArray *elements = now[@"elements"];
+        std::string bad;
+        if (now[@"window"] != consoleWindow()) bad += " told on another window;";
+        if (!elements.count) bad += " no frames named;";
+        for (NSView *e in elements) {
+            const FrameSays *f = nullptr;
+            for (const FrameSays &k : s.frames)
+                if (k.view == e) f = &k;
+            if (!f) bad += " a frame named that the console doesn't show;";
+            else if (!e.isAccessibilityElement || ![e.accessibilityRole isEqual:NSAccessibilityGroupRole] ||
+                     ![e.accessibilityLabel isEqual:@(f->front.c_str())])
+                bad += " frame " + std::to_string(f->number) + " not a group named " + f->front + " (" + (e.accessibilityLabel.UTF8String ?: "none") + ");";
+        }
+        if (!bad.empty()) otherwise("the layout change told:" + bad);
+    }
+    gTold.frames = frames, gTold.posts = posts, gTold.rebuilds = rebuilds;
+}
+
 #pragma mark - The titles
 
 // The panel table's titles: what each place that names a panel said, against its Panels menu item's name (the entry's title, in the
@@ -667,6 +733,7 @@ void agreeAfter(const std::string &command) {
     }, 3);
     noteIds(command, said);
     noteTitles("after " + command, gTitles);
+    noteLayoutTold(command, said);
     std::string detail;
     for (const Disagreement &d : found)
         detail += std::string("; ") + (expected.count({d.panel, d.places}) ? "known: " : "") + d.panel + ": " + d.places + " (" + d.said + ")";
@@ -1302,6 +1369,15 @@ void commands() {
           "console frames' menus and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the "
           "console's (the buttons for %s, and their tooltips) (%zu entries; %d said another%s%s)",
           gTitles.times, buttons.c_str(), consoleButtons.c_str(), list.size(), gTitles.otherwise, gTitles.said.c_str(), unnamed.c_str());
+
+    // VoiceOver told of each layout change (HIG, VoiceOver: "Inform VoiceOver when visible content or layout changes occur"): after
+    // every command above that changed what the console's frames show, a layout change told on the console's window, once for a
+    // rebuild (never more than the rebuilds run), naming frames it shows, each a group named by its panel.
+    CHECK(gTold.changes > 0 && !gTold.otherwise,
+          "VoiceOver told of each layout change: after each of %d commands that changed the console's frames, a layout change told on "
+          "its window, at most one for a rebuild, naming the frames changed, each a group named by its panel (%ld told in %ld rebuilds; "
+          "%d otherwise%s)",
+          gTold.changes, gTold.posts, gTold.rebuilds, gTold.otherwise, gTold.said.c_str());
 }
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
