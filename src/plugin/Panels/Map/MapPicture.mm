@@ -614,12 +614,14 @@ NSArray<CIFilter *> *nightFilters(CGColorSpaceRef screen) {
     if (layer == PictureLayer::Map) [self gestureWillComeLater];  // what the next gesture needs, made while the Map is still
 }
 
-// The picture as one, into the current graphics context as the view shows it (Export PNG and Copy): every layer's parts in order,
-// the ground's margin aside; by Night recoloured as one.
+// The picture as one, into the current graphics context as the view shows it (Export PNG and Copy): the parts of each layer the view
+// shows, in order, the ground's margin aside; by Night recoloured as one. Not a hidden layer's: hover's and the selection's with
+// nothing lit would draw every part again, unlit (their translucent fills over the map layer's).
 - (void)drawPicture:(NSRect)dirty {
     MAP_INTERVAL("drawRect");
     auto all = ^{
-        for (const PictureLayerSpec &spec : pictureLayers()) [self drawParts:spec.layer];
+        for (const PictureLayerSpec &spec : pictureLayers())
+            if (spec.layer == PictureLayer::Map || ![self pictureLayerView:spec.layer].hidden) [self drawParts:spec.layer];
     };
     BOOL was = _drawingOne;
     _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does

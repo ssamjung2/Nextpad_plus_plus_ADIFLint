@@ -455,6 +455,38 @@ void pictureLayers() {
               "(%s; %s; %s)",
               sameCounts.c_str(), sameFilter.c_str(), samePlaces.c_str(), changedCounts.c_str(), changedFilter.c_str(), changedPlaces.c_str());
     }
+    {  // Copy Map (and Export PNG, the same picture) is the map as the view draws it, every layer it shows and no other (hover's and the
+       // selection's with nothing lit would draw every part again): each pixel of the copied PNG against the view drawn at the copy's
+       // scale.
+        NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+        [mapView mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSZeroPoint modifierFlags:0 timestamp:0
+                                                windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:nullptr]];
+        auto copiedApart = [&](NSInteger palette, size_t *of) {
+            bar.selectedSegment = palette;
+            [bar sendAction:bar.action to:bar.target];
+            settle();
+            NSPasteboard *pb = gClipboard;
+            [pb clearContents];
+            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.copy") performClick:nil];
+            NSData *png = [pb dataForType:NSPasteboardTypePNG];
+            NSBitmapImageRep *copied = png ? [NSBitmapImageRep imageRepWithData:png] : nil, *view = drawnImage(mapView, 2);
+            *of = 0;
+            if (!copied || !view || copied.pixelsWide != view.pixelsWide || copied.pixelsHigh != view.pixelsHigh) return SIZE_MAX;
+            size_t apart = 0;
+            for (NSInteger y = 0; y < view.pixelsHigh; y += 2)
+                for (NSInteger x = 0; x < view.pixelsWide; x += 2) {
+                    NSUInteger a[4] = {0, 0, 0, 0}, b[4] = {0, 0, 0, 0};
+                    [copied getPixel:a atX:x y:y];
+                    [view getPixel:b atX:x y:y];
+                    int d = 0;
+                    for (int k = 0; k < 3; ++k) d = std::max(d, std::abs((int)a[k] - (int)b[k]));
+                    apart += d > 2, ++*of;
+                }
+            return apart;
+        };
+        size_t dayOf = 0, day = copiedApart(0, &dayOf);
+        CHECK(day == 0, "Copy Map's picture is the map as the view draws it: %zu of %zu pixels (every other one) past 2 levels", day, dayOf);
+    }
     {  // Night: the layers as by day (the moved ones layers, not the map layer's), each drawn as by day for the screen and recoloured by
        // the filters on the picture's frame, hover's and the chrome's views (none recoloured on the CPU: nightRecolour); a drag's step
        // draws the surface's layers alone; hover draws hover's layer alone; the filters taken off by day and set again by Night.
