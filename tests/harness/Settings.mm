@@ -2485,4 +2485,165 @@ void downloads() {
     [NSProcessInfo.processInfo endActivity:awake];
 }
 
+#pragma mark - Removes
+
+namespace {
+
+// The identifiers under `root` that begin with `prefix` ("settings.spots.card.node."), in no order.
+NSSet<NSString *> *identifiersFrom(NSView *root, NSString *prefix) {
+    NSMutableSet *out = [NSMutableSet set];
+    NSMutableArray *views = [NSMutableArray array];
+    collect(root, NSView.class, views);
+    for (NSView *v in views)
+        if ([v.identifier hasPrefix:prefix]) [out addObject:v.identifier];
+    return out;
+}
+
+// The one identifier `root` has now with `prefix` that it hadn't before (nil: none, or more than one).
+NSString *newIdentifier(NSView *root, NSString *prefix, NSSet<NSString *> *before) {
+    NSMutableSet *now = [identifiersFrom(root, prefix) mutableCopy];
+    [now minusSet:before];
+    return now.count == 1 ? now.anyObject : nil;
+}
+
+// ADIFLint.ini's lines that begin with `prefix`, joined: one thing's keys, for "removed exactly it".
+std::string iniLines(const std::string &prefix) {
+    std::string out, all = ::ini();
+    size_t at = 0;
+    while (at < all.size()) {
+        size_t end = all.find('\n', at);
+        if (end == std::string::npos) end = all.size();
+        std::string line = all.substr(at, end - at);
+        if (line.rfind(prefix, 0) == 0) out += line + "\n";
+        at = end + 1;
+    }
+    return out;
+}
+
+// The Spot Configuration panel (Spot Sources lent to a window of its own), opened from the Panels menu as a person opens it.
+NSWindow *openSpotConfiguration() {
+    NSMenuItem *item = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.spotsources"]) item = mi;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    if (item) [item.menu performActionForItemAtIndex:[item.menu indexOfItem:item]];
+    waitUntil([] { return windowIdentified(@"settings.panel.spotsources").visible; }, 5);
+    return windowIdentified(@"settings.panel.spotsources");
+}
+
+}  // namespace
+
+void removes() {
+    // Each Remove of something you made asks first, a sheet on the window its button is in (the base page's ask:): it names the thing and
+    // says what goes with it; Cancel leaves the thing and ADIFLint.ini as they were, Remove removes exactly it, found again by what it is
+    // when the answer comes. The Accounts list's is in accounts(), Remove Pipeline's in SyncActivity's capture(); here, what this run
+    // adds for the purpose: a DX cluster node (and in Spot Configuration, the section lent to its panel), ClubsOTA added without its
+    // account, two applications, a pipeline's log files and steps. Nothing connects: the node is 127.0.0.1:1, Sync Activity is as earlier
+    // parts left it, and no online logbook is on.
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    if (!w) return;
+    [w makeKeyAndOrderFront:nil];
+
+    // ── A DX cluster node ──
+    showSettingsPage(@"spot-sources");
+    NSView *page = viewWithIdentifier(w.contentView, @"settings.page.spot-sources");
+    NSSet *nodesBefore = identifiersFrom(page, @"settings.spots.card.node.");
+    std::string idsBefore = iniValue("spotsClusterIds");
+    [(NSButton *)viewWithIdentifier(page, @"settings.spots.add") performClick:nil];
+    waitUntil([&] { return w.attachedSheet != nil; }, 5);
+    NSWindow *addSheet = w.attachedSheet;
+    [(NSButton *)viewWithIdentifier(addSheet.contentView, @"spots.add.cluster") performClick:nil];
+    ((NSComboBox *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.node")).stringValue = @"127.0.0.1:1";
+    ((NSTextField *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.nodename")).stringValue = @"Spare node";
+    ((NSTextField *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.login")).stringValue = @"k9tst";
+    ((NSButton *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.post")).state = NSControlStateValueOn;
+    [(NSButton *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.save") performClick:nil];
+    waitUntil([&] { return !w.attachedSheet; }, 5);
+    NSString *card = newIdentifier(page, @"settings.spots.card.node.", nodesBefore);
+    NSString *node = [card substringFromIndex:@"settings.spots.card.node.".length];  // "c2"
+    NSString *removeId = [NSString stringWithFormat:@"settings.spots.%@.remove", node];
+    {  // Moved down a place and to the top (each where it can go): the order kept anew, the node first, the one New QSO posts its spots to
+       // (Used for spotting), which the question says too. A new node can show at a removed one's place in the cards' kept order
+       // (spotsOrder keeps the key) while the nodes' order has it last: the moves set both.
+        for (NSString *move in @[ @"Move Down", @"Move to Top" ]) {
+            NSMutableArray *heads = [NSMutableArray array];
+            collect(viewWithIdentifier(page, card), NSClassFromString(@"ADIFCardLiftHeader"), heads);
+            NSMenu *moves = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+            NSInteger at = [moves indexOfItemWithTitle:move];
+            if (at >= 0 && [moves itemAtIndex:at].enabled) [moves performActionForItemAtIndex:at];
+        }
+    }
+    NSMutableArray *pills = [NSMutableArray array];
+    collect(viewWithIdentifier(page, card), NSView.class, pills);
+    bool posting = false;
+    for (NSView *v in pills)
+        posting |= [v.identifier hasSuffix:@"spotting"] && [[v valueForKey:@"title"] isEqual:@"Used for spotting"];
+    std::string iniWas = ::ini();
+    SheetQuestion kept = askedBy((NSButton *)viewWithIdentifier(page, removeId), @"Remove", @"Cancel", w);
+    bool stays = viewWithIdentifier(page, card) != nil && ::ini() == iniWas;
+    CHECK(card && posting && kept.ok && stays && kept.message == "Remove the node Spare node?" &&
+              kept.details == "Its spots leave the Map, and its login and commands go with it. New QSO then posts your spots to the next node in "
+                              "the list that takes them, if there is one.",
+          "A cluster node's Remove asks first: %s; \"%s\" \"%s\" (it is Used for spotting: %d); Cancel keeps the node and the ini (%d)",
+          kept.said.c_str(), kept.message.c_str(), kept.details.c_str(), posting, stays);
+    {  // Lent to Spot Configuration, its controls are in the panel's window: the question is a sheet there, Settings' window untouched.
+        NSWindow *pw = openSpotConfiguration();
+        NSButton *lentRemove = pw ? (NSButton *)viewWithIdentifier(pw.contentView, removeId) : nil;
+        SheetQuestion inPanel = askedBy(lentRemove, @"Remove", nil, pw);
+        bool settingsFree = !w.attachedSheet;
+        answerSheet(pw, @"Remove", @"Cancel");
+        bool keptThere = viewWithIdentifier(pw.contentView, card) != nil && ::ini() == iniWas;
+        SheetQuestion goneThere = askedBy((NSButton *)viewWithIdentifier(pw.contentView, removeId), @"Remove", @"Remove", pw);
+        std::string ids = iniValue("spotsClusterIds"), keys = iniLines("spotsCluster." + std::string(node.UTF8String) + ".");
+        bool goneExactly = !viewWithIdentifier(pw.contentView, card) && ids == idsBefore && keys.empty() &&
+                           [identifiersFrom(pw.contentView, @"settings.spots.card.node.") isEqualToSet:nodesBefore];
+        [pw performClose:nil];
+        waitUntil([&] { return !pw.visible; }, 5);
+        CHECK(pw && inPanel.ok && settingsFree && keptThere && goneThere.ok && goneExactly && inPanel.message == kept.message,
+              "In Spot Configuration (Spot Sources lent to its panel) a node's Remove asks in a sheet on the panel's window (%s), Settings' "
+              "free (%d); Cancel keeps it (%d), Remove removes exactly it: its card and keys gone, spotsClusterIds %s as before (%d)",
+              inPanel.said.c_str(), settingsFree, keptThere, ids.c_str(), goneExactly);
+    }
+
+    // ── ClubsOTA, added without its account (its Remove is shown then) ──
+    openSettingsGroup(w, @"settings.accounts");
+    SettingsRow club = accountRow(w, @"settings.account.clubsota");
+    openAccount(club);
+    SheetQuestion account = askedBy(findButton(club.box, @"Remove"), @"Remove", @"Remove", w);
+    CHECK(account.ok && account.message == "Remove the account ClubsOTA?" &&
+              account.details ==
+                  "Its saved sign-in is deleted from this Mac, and what ADIF Lint does with it stops: Upload, Awards, Spots, Spotting." &&
+              !accountRow(w, @"settings.account.clubsota").box,
+          "ClubsOTA's account removed, its pills' functions named: %s; \"%s\" \"%s\"", account.said.c_str(), account.message.c_str(),
+          account.details.c_str());
+    showSettingsPage(@"spot-sources");
+    page = viewWithIdentifier(w.contentView, @"settings.page.spot-sources");
+    // Add Spot Source offers ClubsOTA once Spot Sources knows the account is gone (it asks again after two seconds at most).
+    bool offered = waitUntil([&] {
+        [(NSButton *)viewWithIdentifier(page, @"settings.spots.add") performClick:nil];
+        NSWindow *sheet = w.attachedSheet;
+        NSButton *choice = sheet ? (NSButton *)viewWithIdentifier(sheet.contentView, @"spots.add.clubsota") : nil;
+        if (choice) [choice performClick:nil];
+        else [(NSButton *)viewWithIdentifier(sheet.contentView, @"settings.spots.add.cancel") performClick:nil];
+        pump(0.05);
+        return choice != nil;
+    }, 10);
+    waitUntil([&] { return viewWithIdentifier(page, @"settings.spots.clubsota.remove") != nil; }, 5);
+    std::string clubWas = ::ini();
+    SheetQuestion clubKept = askedBy((NSButton *)viewWithIdentifier(page, @"settings.spots.clubsota.remove"), @"Remove", @"Cancel", w);
+    bool clubStays = viewWithIdentifier(page, @"settings.spots.card.clubsota") != nil && ::ini() == clubWas;
+    SheetQuestion clubGone = askedBy((NSButton *)viewWithIdentifier(page, @"settings.spots.clubsota.remove"), @"Remove", @"Remove", w);
+    bool clubOut = !viewWithIdentifier(page, @"settings.spots.card.clubsota") && iniValue("spotsClubsotaAdded") == "0";
+    CHECK(offered && clubKept.ok && clubStays && clubGone.ok && clubOut && clubKept.message == "Remove the spot source ClubsOTA?" &&
+              clubKept.details == "It leaves the list until you add it again (Add...).",
+          "ClubsOTA added without its account: its Remove asks first (%s; \"%s\" \"%s\"); Cancel keeps it and the ini (%d); Remove takes it out of "
+          "the list (%d)", clubKept.said.c_str(), clubKept.message.c_str(), clubKept.details.c_str(), clubStays, clubOut);
+    doneWithSettings();
+}
+
 }  // namespace settings

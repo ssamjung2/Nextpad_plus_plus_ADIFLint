@@ -671,20 +671,49 @@ static std::string nodeIdOf(NSButton *b) {
     [self fillSpots];
 }
 
+// A node's Remove asks first (the base page's ask:, a sheet on the window the button is in: Settings', or Spot Configuration's while the
+// section is lent to it): its spots and settings go with it (spotfeeds::setConfig drops its keys and the cluster's spots), and New QSO's
+// spots go to the next node that takes them if this was the one. Removed by its id when the answer comes, from the nodes as they are then.
 - (void)spotsNodeRemove:(NSButton *)sender {
     std::string id = nodeIdOf(sender);
     spotfeeds::Config c = spotfeeds::config();
-    c.clusters.erase(std::remove_if(c.clusters.begin(), c.clusters.end(), [&](const spotfeeds::ClusterNode &n) { return n.id == id; }),
-                     c.clusters.end());
-    spotfeeds::setConfig(c);
-    [self fillSpots];
+    auto node = std::find_if(c.clusters.begin(), c.clusters.end(), [&](const spotfeeds::ClusterNode &n) { return n.id == id; });
+    if (node == c.clusters.end()) return;
+    int posting = c.postingNode();
+    NSString *details = T(@"Its spots leave the Map, and its login and commands go with it.");
+    if (posting == (int)(node - c.clusters.begin()))
+        details = [details stringByAppendingFormat:@" %@",
+                                                  T(@"New QSO then posts your spots to the next node in the list that takes them, if there is one.")];
+    __weak ADIFSpotSourcesPage *weakSelf = self;
+    [self ask:TF(@"Remove the node {name}?", @{@"name" : ADIFString(node->label())})
+        details:details
+         action:T(@"Remove")
+           from:sender
+           then:^{
+               spotfeeds::Config now = spotfeeds::config();
+               auto gone = std::remove_if(now.clusters.begin(), now.clusters.end(), [&](const spotfeeds::ClusterNode &n) { return n.id == id; });
+               if (gone == now.clusters.end()) return;  // removed meanwhile
+               now.clusters.erase(gone, now.clusters.end());
+               spotfeeds::setConfig(now);
+               [weakSelf fillSpots];
+           }];
 }
 
+// ClubsOTA's Remove (shown while it was added without its account) asks first, as a node's does: it leaves the list (no longer added).
 - (void)spotsClubsotaRemove:(id)sender {
-    spotfeeds::Config c = spotfeeds::config();
-    c.clubsotaAdded = false;
-    spotfeeds::setConfig(c);
-    [self fillSpots];
+    NSString *name = settingssearch::title(entries(), @"settings.spots", @"settings.spots.clubsota");
+    __weak ADIFSpotSourcesPage *weakSelf = self;
+    [self ask:TF(@"Remove the spot source {name}?", @{@"name" : name})
+        details:T(@"It leaves the list until you add it again (Add...).")
+         action:T(@"Remove")
+           from:sender
+           then:^{
+               spotfeeds::Config c = spotfeeds::config();
+               if (!c.clubsotaAdded) return;  // removed meanwhile
+               c.clubsotaAdded = false;
+               spotfeeds::setConfig(c);
+               [weakSelf fillSpots];
+           }];
 }
 
 // ── Add a spot source: a sheet of the sources that can be added; a node's form in it ──

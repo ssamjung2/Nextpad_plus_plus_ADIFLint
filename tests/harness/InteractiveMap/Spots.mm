@@ -294,7 +294,7 @@ void spots() {
                   "A card dragged past Spot Configuration's bottom edge scrolls its own panel (%d), not Settings (%d); put back first (%d)",
                   panelScrolled, settingsStill, back);
         }
-        [(NSButton *)viewWithIdentifier(setw.contentView, @"settings.spots.c2.remove") performClick:nil];
+        askInSheet(setw, setw.contentView, @"settings.spots.c2.remove", @"Remove");  // it asks first: answered Remove
         pump(0.3);
         CHECK(!viewWithIdentifier(setw.contentView, @"settings.spots.card.node.c2") &&
                   [[viewWithIdentifier(setw.contentView, @"settings.spots.capability.cluster.spotting") valueForKey:@"title"]

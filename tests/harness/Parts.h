@@ -52,6 +52,9 @@ void lazy();
 /// No Keychain query or certificate read on the main thread while Settings opens; Checking... until the status snapshot, then base42's
 /// pills; the certificates read once an open; a Keychain refusing, TQSL missing, an unreadable accounts file.
 void statuses();
+/// Each Remove of something you made asks first, in a sheet on the window its button is in (Settings', Spot Configuration's for the
+/// section lent to it): its words; Cancel keeps the thing and ADIFLint.ini; Remove removes exactly it, found again by what it is.
+void removes();
 }  // namespace settings
 
 #pragma mark - Editor

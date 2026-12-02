@@ -140,6 +140,7 @@ const std::vector<Mode> &modes() {
         {"Settings", "lazy", settings::lazy, {"Activations.profiles"}},
         {"Settings", "statuses", settings::statuses, {"Activations.profiles"}},
         {"Settings", "downloads", settings::downloads, {}},
+        {"Settings", "removes", settings::removes, {}},
         }, false},
     };
     return all;
