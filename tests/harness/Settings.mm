@@ -2704,6 +2704,81 @@ void removes() {
               iniValue("applications") == appsBefore,
           "a watched file's Remove says so: \"%s\" \"%s\"; removed, the applications as they were (%s)", fileKept.message.c_str(),
           fileKept.details.c_str(), iniValue("applications").c_str());
+
+    // ── A pipeline's log files and steps ──
+    showSettingsPage(@"sync");
+    page = viewWithIdentifier(w.contentView, @"settings.page.sync");
+    NSSet *pipesBefore = identifiersFrom(page, @"settings.sync.card.sync.");
+    [(NSButton *)viewWithIdentifier(page, @"settings.sync.add") performClick:nil];
+    NSString *pipeCard = nil;
+    for (NSString *ident in identifiersFrom(page, @"settings.sync.card.sync."))
+        if (![pipesBefore containsObject:ident] && [ident componentsSeparatedByString:@"."].count == 5) pipeCard = ident;
+    NSString *pipe = [pipeCard substringFromIndex:@"settings.sync.card.sync.".length];  // "p1"
+    auto syncControl = [&](NSString *rest) {
+        return (NSControl *)viewWithIdentifier(page, [NSString stringWithFormat:@"settings.sync.%@.%@", pipe, rest]);
+    };
+    auto act = [&](NSControl *c) {
+        [c sendAction:c.action to:c.target];
+        pump(0.05);
+    };
+    std::string pipeKey = "sync." + std::string(pipe.UTF8String) + ".";
+    // A pipeline's list as ADIFLint.ini keeps it: its count, then each by its place ("a1 a2 file:…"). The places past the count are left
+    // as they were when a list grows shorter (the pipeline's reader goes by the count), so the ini's lines alone would show them.
+    auto iniList = [&](const std::string &name) {
+        std::string out;
+        long count = std::atol(iniValue(pipeKey + name + "Count").c_str());
+        for (long i = 0; i < count; ++i) out += (out.empty() ? "" : " ") + iniValue(pipeKey + name + "." + std::to_string(i));
+        return out;
+    };
+    std::vector<NSString *> files;
+    for (NSString *name in @[ @"removes-a.adi", @"removes-b.adi" ]) {
+        NSString *f = [tmp stringByAppendingPathComponent:name];
+        [@"Removes\n<EOH>\n" writeToFile:f atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        setenv("ADIFLINT_TEST_SYNC_SOURCE", f.UTF8String, 1);
+        act(syncControl(@"files.add"));
+        unsetenv("ADIFLINT_TEST_SYNC_SOURCE");
+        files.push_back(f);
+    }
+    std::string sourcesWas = iniList("source"), syncWas = ::ini();
+    SheetQuestion sourceKept = askedBy((NSButton *)syncControl(@"file.1.remove"), @"Remove", @"Cancel", w);
+    bool sourceStays = syncControl(@"file.1.remove") != nil && ::ini() == syncWas;
+    CHECK(pipe.length && sourceKept.ok && sourceStays && sourceKept.message == "Remove the source removes-b.adi?" &&
+              sourceKept.details ==
+                  "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.",
+          "A pipeline's log file's Remove asks first: %s; \"%s\" \"%s\"; Cancel keeps it and the ini (%d)", sourceKept.said.c_str(),
+          sourceKept.message.c_str(), sourceKept.details.c_str(), sourceStays);
+    {  // The second file's Remove asked while the first's is up (queued behind it); the first removed meanwhile, so the second is first by
+       // the time its answer comes: each Remove removes its own file.
+        askedBy((NSButton *)syncControl(@"file.0.remove"), @"Remove", nil, w);
+        [(NSButton *)syncControl(@"file.1.remove") performClick:nil];  // queued: the window has a sheet up
+        SheetQuestion first = answerSheet(w, @"Remove", @"Remove");
+        SheetQuestion second = answerSheet(w, @"Remove", @"Remove");
+        std::string sources = iniList("source");
+        bool exactly = sources.find("removes-a.adi") == std::string::npos && sources.find("removes-b.adi") == std::string::npos &&
+                       sourcesWas.find("removes-a.adi") != std::string::npos && !syncControl(@"file.0.remove");
+        CHECK(first.ok && second.ok && first.message == "Remove the source removes-a.adi?" && second.message == "Remove the source removes-b.adi?" &&
+                  exactly && [[NSFileManager defaultManager] fileExistsAtPath:files[1]],
+              "a second file's Remove asked while the first's is up: each removes its own file, both gone, the files themselves kept (%s)",
+              sources.c_str());
+    }
+    std::string stepsWas = iniList("step"), stepsIni = ::ini();
+    SheetQuestion stepKept = askedBy((NSButton *)syncControl(@"step.1.remove"), @"Remove", @"Cancel", w);
+    bool stepStays = syncControl(@"step.1.remove") != nil && ::ini() == stepsIni;
+    CHECK(stepKept.ok && stepStays && stepKept.message == "Remove step 2, Country data?" &&
+              stepKept.details == "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.",
+          "A pipeline's step's Remove Step asks first: %s; \"%s\" \"%s\"; Cancel keeps it and the ini (%d)", stepKept.said.c_str(),
+          stepKept.message.c_str(), stepKept.details.c_str(), stepStays);
+    {  // Moved down while its question is up (Station fields, first, now second): Remove removes Station fields, not what took its place.
+        SheetQuestion asked = askedBy((NSButton *)syncControl(@"step.0.remove"), @"Remove", nil, w);
+        act(syncControl(@"step.0.down"));
+        std::string moved = iniList("step");
+        answerSheet(w, @"Remove", @"Remove");
+        std::string steps = iniList("step");
+        CHECK(stepsWas == "station country" && asked.message == "Remove step 1, Station fields?" && moved == "country station" && steps == "country",
+              "a step moved while its Remove asks: the step asked about removed, the other kept (before: %s; after: %s)", stepsWas.c_str(),
+              steps.c_str());
+    }
+    askInSheet(w, page, [NSString stringWithFormat:@"settings.sync.%@.remove", pipe], @"Remove");  // the pipeline gone again
     doneWithSettings();
 }
 

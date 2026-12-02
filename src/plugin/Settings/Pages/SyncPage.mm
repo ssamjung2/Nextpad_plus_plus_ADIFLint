@@ -575,16 +575,30 @@ std::string idPart(NSView *v, NSUInteger n) {
     }];
 }
 
+// A local log file's Remove asks first (the base page's ask:): the pipeline stops taking what is added to the file; the file and what it
+// took stay. The source is found again by its file when the answer comes (a button names it by its place among the files, which a
+// change meanwhile may shift).
 - (void)syncRemoveFile:(NSButton *)sender {
     size_t n = (size_t)std::atoll(idPart(sender, 4).c_str());
-    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
+    std::string pid = syncIdOf(sender), source;
+    for (const adif::sync::Pipeline &p : syncengine::pipelines()) {
+        if (p.id != pid) continue;
         size_t k = 0;
-        for (auto it = p.sources.begin(); it != p.sources.end(); ++it)
-            if (adif::sync::isFileSource(*it) && k++ == n) {
-                p.sources.erase(it);
-                break;
-            }
-    }];
+        for (const std::string &src : p.sources)
+            if (adif::sync::isFileSource(src) && k++ == n) source = src;
+    }
+    if (source.empty()) return;
+    __weak ADIFSyncPage *weakSelf = self;
+    [self ask:TF(@"Remove the source {name}?", @{@"name" : ADIFString(adif::sync::fileOf(source)).lastPathComponent})
+        details:T(@"The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.")
+         action:T(@"Remove")
+           from:sender
+           then:^{
+               [weakSelf syncChange:pid with:^(adif::sync::Pipeline &p) {
+                   auto it = std::find(p.sources.begin(), p.sources.end(), source);
+                   if (it != p.sources.end()) p.sources.erase(it);
+               }];
+           }];
 }
 
 - (void)syncAddStep:(NSPopUpButton *)sender {
@@ -610,11 +624,27 @@ std::string idPart(NSView *v, NSUInteger n) {
     }];
 }
 
+// Remove Step asks first (the base page's ask:): the pipeline's QSOs go on without it. A step has no identity but its text and place:
+// when the answer comes, the step there if it is still the same, else the same step nearest that place (a move meanwhile), else none.
 - (void)syncRemoveStep:(NSButton *)sender {
     size_t i = (size_t)std::atoll(idPart(sender, 4).c_str());
-    [self syncChange:syncIdOf(sender) with:^(adif::sync::Pipeline &p) {
-        if (i < p.steps.size()) p.steps.erase(p.steps.begin() + (long)i);
-    }];
+    std::string pid = syncIdOf(sender), step;
+    for (const adif::sync::Pipeline &p : syncengine::pipelines())
+        if (p.id == pid && i < p.steps.size()) step = p.steps[i];
+    if (step.empty()) return;
+    __weak ADIFSyncPage *weakSelf = self;
+    [self ask:TF(@"Remove step {n}, {name}?", @{@"n" : @(i + 1), @"name" : stepTitle(adif::sync::parseStep(step))})
+        details:T(@"The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.")
+         action:T(@"Remove")
+           from:sender
+           then:^{
+               [weakSelf syncChange:pid with:^(adif::sync::Pipeline &p) {
+                   size_t at = p.steps.size();
+                   for (size_t k = 0; k < p.steps.size(); ++k)
+                       if (p.steps[k] == step && (at == p.steps.size() || (k > i ? k - i : i - k) < (at > i ? at - i : i - at))) at = k;
+                   if (at < p.steps.size()) p.steps.erase(p.steps.begin() + (long)at);
+               }];
+           }];
 }
 
 // An Add or Remove step's field, value or Replace: kept once it reads as a field name ("" until then: still to type).

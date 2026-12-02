@@ -1051,9 +1051,11 @@
   "Reference Data": "参照データ",
   "Reference layers": "参照レイヤー",
   "Remove Clock": "時計を削除",
+  "Remove step {n}, {name}?": "ステップ {n}「{name}」を削除しますか?",
   "Remove the account {name}?": "アカウント {name} を削除しますか?",
   "Remove the application {name}?": "アプリケーション {name} を削除しますか?",
   "Remove the node {name}?": "ノード {name} を削除しますか?",
+  "Remove the source {name}?": "ソース {name} を削除しますか?",
   "Remove the spot source {name}?": "スポットソース {name} を削除しますか?",
   "Removed {n} script.|Removed {n} scripts.": {
    "other": "スクリプトを {n} 件削除しました。"
@@ -1099,6 +1101,8 @@
   "Sun at": "太陽の時刻",
   "The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint writes declare. Choose an older one when your logs must suit a program that reads it: fields and values that came later are marked, with the version that brought them. Each log's ADIF_VER checks every log against the version it declares. Check Log offers the same choice.": "問題の印、ログのチェック、自動補完が従う ADIF のバージョンで、ADIF Lint が書くログもこのバージョンを宣言します。ログを読むプログラムが古いバージョンを使う場合は古いものを選んでください: その後に加わったフィールドと値は、加わったバージョンとともに印が付きます。 「各ログの ADIF_VER」を選ぶと、各ログをそのログが宣言するバージョンでチェックします。「ログをチェック」でも同じ選択ができます。",
   "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid": "ハントした POTA の公園 (マップの色の木のバッジ) とアクティベーションした公園 (星付き)。POTA の公園一覧 (設定、参照データ、POTA の公園) があれば公園の位置に、なければ QSO のグリッドに表示",
+  "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.": "パイプラインは、このファイルに追加された QSO を取り込まなくなります。ファイルはそのまま残り、取り込み済みの QSO はログに残ります。",
+  "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.": "パイプラインの QSO はこのステップなしでログに入ります。すでに変更された QSO はそのままです。",
   "The rules ADIF Lint checks": "ADIF Lint がチェックするルール",
   "Activations & Spots": "アクティベーションとスポット",
   "A grid square (or LAT and LON) places the contact": "グリッド (または LAT と LON) で交信相手を表示",

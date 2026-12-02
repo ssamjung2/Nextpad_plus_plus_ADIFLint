@@ -1051,9 +1051,11 @@
   "Reference Data": "참조 데이터",
   "Reference layers": "참조 레이어",
   "Remove Clock": "시계 제거",
+  "Remove step {n}, {name}?": "단계 {n}, {name}을(를) 제거할까요?",
   "Remove the account {name}?": "계정 {name}을(를) 제거할까요?",
   "Remove the application {name}?": "애플리케이션 {name}을(를) 제거할까요?",
   "Remove the node {name}?": "노드 {name}을(를) 제거할까요?",
+  "Remove the source {name}?": "소스 {name}을(를) 제거할까요?",
   "Remove the spot source {name}?": "스팟 소스 {name}을(를) 제거할까요?",
   "Removed {n} script.|Removed {n} scripts.": {
    "other": "스크립트 {n}개를 제거했습니다."
@@ -1099,6 +1101,8 @@
   "Sun at": "태양 기준",
   "The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint writes declare. Choose an older one when your logs must suit a program that reads it: fields and values that came later are marked, with the version that brought them. Each log's ADIF_VER checks every log against the version it declares. Check Log offers the same choice.": "문제 표시, 로그 검사, 자동 완성이 따르는 ADIF 버전이며, ADIF Lint가 쓰는 로그도 이 버전을 표시합니다. 로그를 읽을 프로그램이 이전 버전을 쓴다면 이전 버전을 고르세요: 그 뒤에 나온 필드와 값은 추가된 버전과 함께 표시됩니다. '각 로그의 ADIF_VER'을 고르면 모든 로그를 그 로그가 선언한 버전에 맞춰 검사합니다. 로그 검사에서도 같은 선택을 할 수 있습니다.",
   "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid": "헌트한 POTA 공원(지도 색의 나무 배지)과 액티베이션한 공원(별 표시). POTA 공원 목록(설정, 참조 데이터, POTA 공원)이 있으면 공원 위치에, 없으면 QSO의 그리드에 표시",
+  "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.": "파이프라인이 이 파일에 추가된 QSO를 더 이상 가져오지 않습니다. 파일은 그대로 남고, 이미 가져온 QSO는 로그에 남습니다.",
+  "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.": "파이프라인의 QSO는 이 단계 없이 로그에 들어갑니다. 이미 바뀐 QSO는 그대로 남습니다.",
   "The rules ADIF Lint checks": "ADIF Lint가 검사하는 규칙",
   "Activations & Spots": "액티베이션 및 스팟",
   "A grid square (or LAT and LON) places the contact": "그리드(또는 LAT와 LON)로 교신 상대를 표시",
