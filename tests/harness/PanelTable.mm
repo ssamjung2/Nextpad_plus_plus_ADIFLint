@@ -113,7 +113,7 @@ NSMenu *optionsMenu() {
     return found;
 }
 
-// Console Layout Options' VISIBLE PANELS items, by panel: each one's item, ticked while its panel is in the console.
+// Console Layout Options' Visible Panels items, by panel: each one's item, ticked while its panel is in the console.
 std::map<std::string, NSMenuItem *> visiblePanels() {
     std::map<std::string, NSMenuItem *> out;
     for (NSMenuItem *mi in optionsMenu().itemArray)
@@ -608,7 +608,7 @@ NSView *mapToolbarPanes() {
 
 // Now: each place that names a panel, against the Panels menu's name for it. The places: its own window's title (once made; the
 // Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console Layout
-// Options' VISIBLE PANELS item, the console's toolbar (once made: each button, by its panel's id, and its tooltip) and the Map's
+// Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip) and the Map's
 // toolbar: a button standing for a panel (by its title) and its tooltip, each tooltip starting with the name (but kTips's). Each text
 // read with its no-break spaces plain (folded()). `when` names the moment in a message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
@@ -922,7 +922,7 @@ int hitRegionsUnlike(std::string &bad) {
     return controls;
 }
 
-// Console Layout Options' item: by identifier, a layout by its title, or a panel's VISIBLE PANELS tick by its name.
+// Console Layout Options' item: by identifier, a layout by its title, or a panel's Visible Panels tick by its name.
 bool option(NSString *identOrTitle) {
     NSMenu *options = optionsMenu();
     for (NSMenuItem *mi in options.itemArray)

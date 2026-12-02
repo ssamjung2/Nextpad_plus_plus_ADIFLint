@@ -669,7 +669,7 @@ void layouts() {
             pump(0.2);
         }
         {  // Map Appearance, Settings' Map Display page now (decision 8), is no panel: the Map's frame offers it in none of its
-           // menus (Add Tab, Split Right, Split Down, its contents), nor does VISIBLE PANELS. The docked Map's Map Display... shows
+           // menus (Add Tab, Split Right, Split Down, its contents), nor does Visible Panels. The docked Map's Map Display... shows
            // Settings, open behind the console, in front of it at Map Display; Settings put back after.
             chooseLayout(8);
             pump(0.3);

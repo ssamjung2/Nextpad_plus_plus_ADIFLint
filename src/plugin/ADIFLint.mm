@@ -45,6 +45,7 @@
 #import "Services/Capture.h"
 #import "Tools/CheckLog.h"
 #import "Tools/Contest.h"
+#import "UI/Controls.h"
 #import "Services/CurrentQso.h"
 #import "Editor/Editor.h"
 #import "Tools/EnrichLog.h"
@@ -292,11 +293,12 @@ static void installPluginMenuStructure() {
     }
 
     [pluginMenu removeAllItems];
+    // A section's heading (ui::menuHeading: a section header, in title case). It is no command: Nextpad++ binds a shortcut to a
+    // command (its FuncItem, kept under its English title: Services/Shortcuts.h), and a heading has no action to bind or run.
     auto addSection = [&](NSString *identifier, bool first = false) {
         if (!first) [pluginMenu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *heading = [[NSMenuItem alloc] initWithTitle:@(menuSectionName(identifier).c_str()) action:nil keyEquivalent:@""];
+        NSMenuItem *heading = ui::menuHeading(@(menuSectionName(identifier).c_str()));
         heading.identifier = identifier;
-        heading.enabled = NO;
         [pluginMenu addItem:heading];
     };
     auto add = [&](int command) { [pluginMenu addItem:commands[command]]; };

@@ -47,6 +47,66 @@ void sections() {
                   ![pluginMenu itemWithTitle:@"Bulk Edit..."] && ![pluginMenu itemWithTitle:@"Shift QSO Times..."] && organizeMenu.submenu &&
                   ![organizeMenu.submenu itemWithTitle:@"Reformat Log"] && [organizeMenu.submenu itemWithTitle:@"Sort & Organize..."],
               "Edit & Transform holds Bulk Edit, Shift QSO Times and Reformat Log; Organize & Manage Logs no longer does");
+
+    // The menus' headings (HIG, Menus: "use title-style capitalization"): the ADIF Lint menu's sections and Console Layout Options'
+    // groups, each a section header (macOS 14 and later; before, a disabled item), titled in the language shown as its table has the
+    // title-case English, with no action and no command's title (Nextpad++ and App Shortcuts bind a shortcut to a command's title).
+    {
+        // A text as the language's table has it (the language report's ADIFLINT_LANG_DIR), else as given; no-break spaces read as plain
+        // ones (the plugin's menu keeps them so, ADIFLint.mm's menuNameText).
+        static NSDictionary *table = [] {
+            const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
+            NSData *d = dir && code ? [NSData dataWithContentsOfFile:[NSString stringWithFormat:@"%s/%s.json", dir, code]] : nil;
+            NSDictionary *json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+            return [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+        }();
+        auto plain = [](NSString *t) {
+            return std::string([[(t ?: @"") stringByReplacingOccurrencesOfString:@" " withString:@" "]
+                                   stringByReplacingOccurrencesOfString:@" " withString:@" "].UTF8String ?: "");
+        };
+        NSMenu *options = nil;
+        std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+            for (NSMenuItem *mi in m.itemArray) {
+                if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.standard"]) options = m;
+                if (mi.submenu && !options) seek(mi.submenu);
+            }
+        };
+        seek(pluginMenu);
+        std::set<std::string> commands;
+        for (int i = 0; i < n; ++i)
+            if (items[i]._itemName[0]) commands.insert(plain(@(items[i]._itemName)));
+        bool fourteen = false;
+        if (@available(macOS 14.0, *)) fourteen = true;
+        std::string seen[2], bad;
+        const std::pair<NSString *, NSString *> kPlugin[] = {{@"org.nextpad.adiflint.section.operating", @"Logging & Operating"},
+                                                             {@"org.nextpad.adiflint.section.map", @"Map & Spots"},
+                                                             {@"org.nextpad.adiflint.section.validate", @"Validate & Repair"},
+                                                             {@"org.nextpad.adiflint.section.help", @"Help & About"}};
+        const std::pair<NSString *, NSString *> kOptions[] = {{@"org.nextpad.adiflint.layouts.standard", @"Standard Layouts"},
+                                                              {@"org.nextpad.adiflint.layouts.operating", @"Operating Layouts"},
+                                                              {@"org.nextpad.adiflint.layouts.visible", @"Visible Panels"}};
+        for (int k = 0; k < 2; ++k) {
+            NSMenu *menu = k ? options : pluginMenu;
+            for (const auto &[ident, english] : (k ? std::vector(std::begin(kOptions), std::end(kOptions)) : std::vector(std::begin(kPlugin), std::end(kPlugin)))) {
+                NSMenuItem *item = nil;
+                for (NSMenuItem *mi in menu.itemArray)
+                    if ([mi.identifier isEqualToString:ident]) item = mi;
+                NSString *expected = [table[english] isKindOfClass:NSString.class] ? table[english] : english;
+                seen[k] += (seen[k].empty() ? "" : " | ") + plain(item.title);
+                bool header = false;
+                if (@available(macOS 14.0, *)) header = item.isSectionHeader;
+                else header = !item.enabled;
+                if (!item || !header || item.action || plain(item.title) != plain(expected) || commands.count(plain(item.title)))
+                    bad += std::string("; ") + english.UTF8String + ": " + (!item ? "none" : !header ? "not a heading" : item.action ? "an action" :
+                                                                        commands.count(plain(item.title)) ? "a command's title" : "titled " + plain(item.title));
+            }
+        }
+        CHECK(options && bad.empty(),
+              "the menus' headings: the ADIF Lint menu's (%s) and Console Layout Options' (%s), each a %s, titled in %s as its table has it, "
+              "in title case, with no action and no command's title%s",
+              seen[0].c_str(), seen[1].c_str(), fourteen ? "section header (macOS 14 and later)" : "disabled item (before macOS 14)",
+              getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en", bad.c_str());
+    }
 }
 
 #pragma mark - The Panels menu

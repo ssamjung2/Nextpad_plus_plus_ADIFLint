@@ -753,6 +753,22 @@
     "ko": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules)."
    }
   },
+  "OPERATING LAYOUTS": {
+   "translations": {
+    "de": "BETRIEBSLAYOUTS",
+    "es": "DISEÑOS DE OPERACIÓN",
+    "fr": "DISPOSITIONS D'EXPLOITATION",
+    "ja": "運用レイアウト",
+    "ko": "운용 레이아웃"
+   },
+   "after": {
+    "de": "STANDARD LAYOUTS",
+    "es": "STANDARD LAYOUTS",
+    "fr": "STANDARD LAYOUTS",
+    "ja": "STANDARD LAYOUTS",
+    "ko": "STANDARD LAYOUTS"
+   }
+  },
   "Off##summary": {
    "translations": {
     "de": "Aus",
@@ -1105,6 +1121,22 @@
     "ko": "Report and state"
    }
   },
+  "STANDARD LAYOUTS": {
+   "translations": {
+    "de": "STANDARDLAYOUTS",
+    "es": "DISEÑOS ESTÁNDAR",
+    "fr": "DISPOSITIONS STANDARD",
+    "ja": "標準レイアウト",
+    "ko": "표준 레이아웃"
+   },
+   "after": {
+    "de": "Console Layout Options",
+    "es": "Console Layout Options",
+    "fr": "Console Layout Options",
+    "ja": "Console Layout Options",
+    "ko": "Console Layout Options"
+   }
+  },
   "Saved in your Keychain (type to replace)": {
    "translations": {
     "de": "Im Schlüsselbund gesichert (tippen zum Ersetzen)",
@@ -1375,6 +1407,22 @@
     "fr": "The schema {schema} could not be applied (libxml2 error {code}).",
     "ja": "The schema {schema} could not be applied (libxml2 error {code}).",
     "ko": "The schema {schema} could not be applied (libxml2 error {code})."
+   }
+  },
+  "VISIBLE PANELS": {
+   "translations": {
+    "de": "SICHTBARE BEREICHE",
+    "es": "PANELES VISIBLES",
+    "fr": "PANNEAUX VISIBLES",
+    "ja": "表示パネル",
+    "ko": "표시 패널"
+   },
+   "after": {
+    "de": "The rules ADIF Lint checks",
+    "es": "The rules ADIF Lint checks",
+    "fr": "The rules ADIF Lint checks",
+    "ja": "The rules ADIF Lint checks",
+    "ko": "The rules ADIF Lint checks"
    }
   },
   "WSJT-X (FT8, FT4...)": {

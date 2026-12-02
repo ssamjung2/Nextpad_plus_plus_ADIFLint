@@ -50,5 +50,8 @@ NSTextField *heading(NSString *text);
 NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color);
 // A small heading in capitals, semibold and faint (the parts of a Sync pipeline's card).
 NSTextField *syncHeading(NSString *text);
+/// A menu's heading over a group of its items (HIG, Menus: title-style capitalization), its title as given: a section header (NSMenuItem's
+/// sectionHeaderWithTitle:, macOS 14 and later), else a disabled item, as headings were before. Neither is a command: it has no action.
+NSMenuItem *menuHeading(NSString *title);
 
 }  // namespace ui

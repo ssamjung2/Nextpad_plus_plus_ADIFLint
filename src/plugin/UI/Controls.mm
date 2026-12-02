@@ -263,4 +263,11 @@ NSTextField *syncHeading(NSString *text) {
     return l;
 }
 
+NSMenuItem *menuHeading(NSString *title) {
+    if (@available(macOS 14.0, *)) return [NSMenuItem sectionHeaderWithTitle:title];
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
+    item.enabled = NO;  // an auto-enabling menu disables an item with no action as well
+    return item;
+}
+
 }  // namespace ui

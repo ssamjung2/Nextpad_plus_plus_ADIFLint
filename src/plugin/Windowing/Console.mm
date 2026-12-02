@@ -1624,15 +1624,17 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self loadSettings];
     _optionsMenu = [[NSMenu alloc] initWithTitle:T(@"Console Layout Options")];
     _optionsMenu.delegate = self;
-    NSMenuItem *standard = [_optionsMenu addItemWithTitle:T(@"STANDARD LAYOUTS") action:nil keyEquivalent:@""];
-    standard.identifier = @"org.nextpad.adiflint.layouts.standard";
-    standard.enabled = NO;
+    // Its groups' headings (ui::menuHeading: section headers, in title case), each by its identifier.
+    auto heading = [&](NSString *title, NSString *identifier) {
+        NSMenuItem *item = ui::menuHeading(T(title));
+        item.identifier = identifier;
+        [_optionsMenu addItem:item];
+    };
+    heading(N(@"Standard Layouts"), @"org.nextpad.adiflint.layouts.standard");
     for (size_t i = 0; i < layout::presets().size(); ++i) {
         if (i == 9) {
             [_optionsMenu addItem:NSMenuItem.separatorItem];
-            NSMenuItem *operating = [_optionsMenu addItemWithTitle:T(@"OPERATING LAYOUTS") action:nil keyEquivalent:@""];
-            operating.identifier = @"org.nextpad.adiflint.layouts.operating";
-            operating.enabled = NO;
+            heading(N(@"Operating Layouts"), @"org.nextpad.adiflint.layouts.operating");
         }
         NSMenuItem *mi = [_optionsMenu addItemWithTitle:T(@(layout::presets()[i].name)) action:@selector(presetChosen:) keyEquivalent:@""];
         mi.target = self;
@@ -1648,9 +1650,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     remove.submenu = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout...")];
     _optionsMenu.autoenablesItems = NO;  // Save and Delete Saved Layout as menuNeedsUpdate sets them
     [_optionsMenu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *visible = [_optionsMenu addItemWithTitle:T(@"VISIBLE PANELS") action:nil keyEquivalent:@""];
-    visible.identifier = @"org.nextpad.adiflint.layouts.visible";
-    visible.enabled = NO;
+    heading(N(@"Visible Panels"), @"org.nextpad.adiflint.layouts.visible");
     // Each panel by its id, in groups of its own order (not the Panels menu's), a separator between them.
     const std::vector<std::vector<const char *>> groups = {
         {layout::kNewQso}, {layout::kLogTable}, {layout::kSpots, layout::kActivity}, {layout::kStaticMap, layout::kQsoDetails},
@@ -1697,11 +1697,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"])
             mi.title = T(@"Delete Saved Layout...");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.standard"])
-            mi.title = T(@"STANDARD LAYOUTS");
+            mi.title = T(@"Standard Layouts");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.operating"])
-            mi.title = T(@"OPERATING LAYOUTS");
+            mi.title = T(@"Operating Layouts");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.visible"])
-            mi.title = T(@"VISIBLE PANELS");
+            mi.title = T(@"Visible Panels");
     }
     for (NSMenuItem *mi in _optionsMenu.itemArray)
         if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"] && mi.submenu)
