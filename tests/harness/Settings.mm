@@ -2778,6 +2778,44 @@ void removes() {
               "a step moved while its Remove asks: the step asked about removed, the other kept (before: %s; after: %s)", stepsWas.c_str(),
               steps.c_str());
     }
+    {  // In another language, Cancel still answers Escape (NSAlert gives Escape only to a button titled "Cancel"): Settings in German, the
+       // step's Remove asked in German, Escape pressed: nothing removed; English again after.
+        showSettingsPage(@"general");
+        NSPopUpButton *language = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"settings.language.popup");
+        NSInteger was = language.indexOfSelectedItem;
+        [language selectItemAtIndex:[language indexOfItemWithRepresentedObject:@"de"]];
+        [language sendAction:language.action to:language.target];
+        showSettingsPage(@"sync");
+        std::string before = ::ini();
+        [(NSButton *)syncControl(@"step.0.remove") performClick:nil];
+        waitUntil([&] { return w.attachedSheet != nil; }, 5);
+        NSWindow *sheet = w.attachedSheet;
+        NSMutableArray *buttons = [NSMutableArray array], *fields = [NSMutableArray array];
+        collect(sheet.contentView, NSButton.class, buttons);
+        collect(sheet.contentView, NSTextField.class, fields);
+        NSButton *go = nil, *cancel = nil;
+        for (NSButton *b in buttons) {
+            if ([b.title isEqualToString:@"Entfernen"]) go = b;
+            if ([b.title isEqualToString:@"Abbrechen"]) cancel = b;
+        }
+        NSString *message = nil;
+        for (NSTextField *f in fields)
+            if (!message && f.stringValue.length && !f.editable) message = f.stringValue;
+        NSEvent *escape = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                       windowNumber:sheet.windowNumber
+                                            context:nil characters:@"\e" charactersIgnoringModifiers:@"\e" isARepeat:NO keyCode:53];
+        bool taken = sheet && [sheet performKeyEquivalent:escape];
+        waitUntil([&] { return !w.attachedSheet; }, 5);
+        bool kept = !w.attachedSheet && ::ini() == before && syncControl(@"step.0.remove") != nil;
+        showSettingsPage(@"general");
+        [language selectItemAtIndex:was];
+        [language sendAction:language.action to:language.target];
+        showSettingsPage(@"sync");
+        CHECK(sheet && go.hasDestructiveAction && [cancel.keyEquivalent isEqualToString:@"\e"] && taken && kept &&
+                  [message isEqualToString:@"Schritt 1, Länderdaten, entfernen?"],
+              "In German too, the question's Cancel (Abbrechen) answers Escape: \"%s\"; Escape taken (%d), nothing removed (%d)",
+              message.UTF8String, taken, kept);
+    }
     askInSheet(w, page, [NSString stringWithFormat:@"settings.sync.%@.remove", pipe], @"Remove");  // the pipeline gone again
     doneWithSettings();
 }

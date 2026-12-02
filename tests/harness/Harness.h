@@ -382,7 +382,7 @@ SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *ans
 /// A question one of Settings' Removes asks (the base page's ask:), as it came and as it was answered.
 struct SheetQuestion {
     bool shown = false;  ///< a sheet on the window, not an app-modal alert
-    bool ok = false;     ///< shown, its action titled as asked and marked destructive, Cancel there and not the default
+    bool ok = false;     ///< shown, its action titled as asked and marked destructive, Cancel there, answering Escape, not the default
     std::string message, details;
     std::string said;  ///< "a sheet, Remove destructive, Cancel not the default" (askInSheet's words), or what came instead
 };

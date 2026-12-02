@@ -39,8 +39,8 @@
 /// A question before what can't be taken back (Database's Delete and Restore; each Remove of something you made: an account, a spot
 /// source, an application, a pipeline, its source or step): an NSAlert as a sheet on the window `control` is in (Settings', or a panel's
 /// holding a lent section; nil: Settings'), `message` and `details` its text, `action` the button that does it (first, marked destructive:
-/// no Return key), and Cancel (Escape, never the default). `go` runs on the main thread when the action is chosen, nothing on Cancel: it
-/// finds what it acts on again, by identity, as things are then. App-modal only with no window.
+/// no Return key), and Cancel (Escape in every language, never the default). `go` runs on the main thread when the action is chosen,
+/// nothing on Cancel: it finds what it acts on again, by identity, as things are then. App-modal only with no window.
 - (void)ask:(NSString *)message details:(NSString *)details action:(NSString *)action from:(NSView *)control then:(void (^)(void))go;
 // A section in a panel of its own (Spot Sources, Your Station: SectionPanels.mm): its controls move
 // out, in a view of their own (nil: no such section), and its place here says where they are,

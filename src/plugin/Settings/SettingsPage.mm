@@ -564,6 +564,9 @@ static void enable(NSView *v, BOOL on) {
     [alert addButtonWithTitle:action];
     [alert addButtonWithTitle:T(@"Cancel")];
     alert.buttons[0].hasDestructiveAction = YES;
+    // Escape in every language: NSAlert gives it only to a button titled "Cancel" (NSAlert's buttons, AppKit's documentation), so a
+    // translated one ("Abbrechen") had no key at all (measured, macOS 27.2).
+    alert.buttons[1].keyEquivalent = @"\e";
     NSWindow *window = control.window ?: self.settings.view.window;
     if (!window) {
         if ([alert runModal] == NSAlertFirstButtonReturn) go();

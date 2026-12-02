@@ -330,9 +330,10 @@ SheetQuestion answerSheet(NSWindow *w, NSString *action, NSString *answer) {
         else if (q.details.empty()) q.details = text;
     }
     bool cancelDefault = [cancel.keyEquivalent isEqualToString:@"\r"] || (cancel && sheet.defaultButtonCell == cancel.cell);
-    q.ok = go && go.hasDestructiveAction && cancel && !cancelDefault;
+    bool escape = [cancel.keyEquivalent isEqualToString:@"\e"];
+    q.ok = go && go.hasDestructiveAction && cancel && !cancelDefault && escape;
     q.said = std::string("a sheet, ") + (go ? action.UTF8String : "no action") + (go.hasDestructiveAction ? " destructive" : " not destructive") +
-             ", Cancel " + (!cancel ? "missing" : cancelDefault ? "the default" : "not the default");
+             ", Cancel " + (!cancel ? "missing" : cancelDefault ? "the default" : "not the default") + (escape ? " (Escape)" : " (no Escape)");
     if (answer) {
         [([answer isEqualToString:@"Cancel"] ? cancel : go) performClick:nil];
         waitUntil([&] { return w.attachedSheet != sheet; }, 5);
