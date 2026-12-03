@@ -1296,11 +1296,15 @@ void fill() {
 
 void make() {
     if (gClocks.host) return;
-    // To look at, chosen from menus: a floating panel (HIG).
-    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 460, 150),
+    // A clock is wanted in sight while you work in another application too, which HIG's panels are not (Panels: "When your app is
+    // inactive, hide all of its panels"): a normal window, which stays in sight by nature, at the normal level (above no other window)
+    // and key when clicked, with a minimise button and no tabbing, as the panels' other normal windows are.
+    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::Window, NSMakeRect(0, 0, 460, 150),
                                                       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
                                                       nil, @"clocks.window");  // titled by its host, from its entry
     w.hidesOnDeactivate = NO;  // a clock is wanted in sight
+    w.styleMask |= NSWindowStyleMaskMiniaturizable;
+    w.tabbingMode = NSWindowTabbingModeDisallowed;
     w.contentMinSize = NSMakeSize(220, 90);
     gClocks.shelf = [[ADIFClockShelf alloc] initWithFrame:NSZeroRect];
     gClocks.shelf.identifier = @"clocks.shelf";

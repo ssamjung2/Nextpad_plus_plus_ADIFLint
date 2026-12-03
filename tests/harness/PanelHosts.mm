@@ -466,6 +466,30 @@ void panelHosts() {
               "Containment: an AM/PM display without its colour is drawn (as nothing) and the clocks go on");
         toggleClocks();
     }
+    {  // Clocks' own window where you put it, at the size you made it: on its own, moved and made larger, then closed and shown again,
+       // then docked (Start Logging) and back (the console closed, shown on its own again): the same frame each time. Put back as it was.
+        toggleClocks();
+        const NSRect was = cw.frame;
+        [cw setFrame:NSMakeRect(NSMinX(was) + 40, NSMinY(was) - 30, NSWidth(was) + 60, NSHeight(was) + 40) display:YES];
+        const NSRect put = cw.frame;
+        toggleClocks();
+        toggleClocks();
+        const NSRect reopened = cw.frame;
+        run("Start Logging");
+        pump(0.5);
+        const bool docked = console.visible && shelf.window == console && !cw.visible;
+        [console performClose:nil];
+        pump(0.3);
+        toggleClocks();
+        const NSRect back = cw.frame;
+        const bool shownBack = cw.visible && shelf.window == cw;
+        [cw setFrame:was display:YES];
+        toggleClocks();
+        CHECK(!NSEqualRects(put, was) && NSEqualRects(reopened, put) && docked && shownBack && NSEqualRects(back, put) && !cw.visible,
+              "Containment: Clocks' own window kept where you put it and its size: closed and shown again (%s), docked and back (%s), as "
+              "you left it (%s)",
+              NSStringFromRect(reopened).UTF8String, NSStringFromRect(back).UTF8String, NSStringFromRect(put).UTF8String);
+    }
 
     // Sync Activity (wave 1): its content its tool pane. While it shows, docked too, it refreshes when the applications or Sync
     // change; not while its frame is closed (SyncActivity.mm's two observers). Each label is written over first: only a refresh

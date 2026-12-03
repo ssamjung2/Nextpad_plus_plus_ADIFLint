@@ -36,6 +36,21 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
     };
     NSView *utcClock = clockOf(@"UTC"), *localClock = clockOf(@"local");
     NSString *utcSpoken = utcClock.accessibilityLabel;
+    // Its own window a normal window (HIG Panels: panels hide while the app is inactive; a clock is wanted in sight, which a normal window
+    // is by nature): no panel, at the normal level (above no other window), not hidden while the app is inactive, key and main when
+    // clicked, in Mission Control and the window cycle as a normal window is (AppKit's default at that level), a minimise button, as the
+    // panels' other normal windows have; its identifier and least size as they were.
+    const NSWindowCollectionBehavior managed = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorStationary |
+                                               NSWindowCollectionBehaviorIgnoresCycle;
+    CHECK(cw && ![cw isKindOfClass:NSPanel.class] && cw.level == NSNormalWindowLevel && !cw.hidesOnDeactivate && cw.canBecomeKeyWindow &&
+              cw.canBecomeMainWindow && !(cw.collectionBehavior & managed) && (cw.styleMask & NSWindowStyleMaskMiniaturizable) &&
+              cw.tabbingMode == NSWindowTabbingModeDisallowed && [cw.identifier isEqualToString:@"clocks.window"] &&
+              NSEqualSizes(cw.contentMinSize, NSMakeSize(220, 90)) && [cw.title isEqualToString:@"Clocks"],
+          "Clocks: its own window a normal window, '%s' (%s, level %ld, hidden while the app is inactive: %s, key %s, main %s, its "
+          "collection behaviour %lu, minimise %s; %s, least %s)",
+          cw.title.UTF8String, NSStringFromClass(cw.class).UTF8String, (long)cw.level, cw.hidesOnDeactivate ? "yes" : "no",
+          cw.canBecomeKeyWindow ? "yes" : "no", cw.canBecomeMainWindow ? "yes" : "no", (unsigned long)cw.collectionBehavior,
+          cw.styleMask & NSWindowStyleMaskMiniaturizable ? "on" : "off", cw.identifier.UTF8String, NSStringFromSize(cw.contentMinSize).UTF8String);
     CHECK(show && cw.visible && utcClock && localClock && NSWidth(utcClock.frame) > 100 && [utcSpoken hasPrefix:@"UTC"] &&
               [utcSpoken rangeOfString:@"^UTC .*\\d\\d:\\d\\d:\\d\\d$" options:NSRegularExpressionSearch].location != NSNotFound &&
               !viewWithIdentifier(cw.contentView, @"clocks.add") && !viewWithIdentifier(panelView(qwL), @"clock.utc"),
