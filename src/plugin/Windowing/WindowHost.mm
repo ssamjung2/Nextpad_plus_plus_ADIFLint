@@ -48,6 +48,10 @@ __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, 
     if (identifier) host.identifier = identifier;
     host.releasedWhenClosed = NO;
     if (kind == HostKind::FloatingPanel) ((ADIFHostPanel *)host).floatingPanel = YES;
+    // HIG Windows: a panel becomes "the key window only when people click the window's title bar or a component that requires keyboard
+    // input", so a click on an operating panel leaves the keyboard where it was (the editor's). AppKit makes it key then only for a
+    // view whose needsPanelToBecomeKey is YES (a text field's). Task windows' panels have fields to type in: they stay as they are.
+    if (panelId && kind != HostKind::Window) ((ADIFHostPanel *)host).becomesKeyOnlyIfNeeded = YES;
     return host;
 }
 

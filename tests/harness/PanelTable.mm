@@ -1245,6 +1245,28 @@ void panels() {
     }
     CHECK(menu && bad.empty() && states() == found,
           "each panel from its Panels menu item: shown (Hide, its window shows), then hidden (Show), each left as it was (%s)", bad.c_str());
+
+    // Each panel's own window (all made above) by what it takes (HIG Panels, Windows): one to look at, a panel (an NSPanel), becomes the
+    // key window only when a control in it needs the keyboard or its title bar is clicked, so a click on it leaves the keyboard where it
+    // was; one people type in is a normal window, key when clicked. A click can't show the difference here: the harness's application
+    // is never active, and AppKit makes no window key for a click in an inactive application's window, whatever the property says; so
+    // the property is checked, and the clicks are the owner's by hand.
+    bad.clear();
+    std::string keyOnly, normal;
+    for (const auto &[id, mi] : entries()) {
+        NSWindow *own = ownWindow(id);
+        const bool panel = [own isKindOfClass:NSPanel.class];
+        if (!own) bad += " " + id + ": no window;";
+        else if (panel && !((NSPanel *)own).becomesKeyOnlyIfNeeded) bad += " " + id + ": a panel that becomes key when clicked;";
+        else if (!panel && !own.canBecomeKeyWindow) bad += " " + id + ": a window that can't be key;";
+        (panel ? keyOnly : normal) += (std::string)((panel ? keyOnly : normal).empty() ? "" : ", ") + id;
+    }
+    for (const char *typed : {"newqso", "logtable", "spots", "spotsources", "station"})
+        if ([ownWindow(typed) isKindOfClass:NSPanel.class]) bad += std::string(" ") + typed + ": typed in, but a panel;";
+    CHECK(bad.empty() && !keyOnly.empty(),
+          "each panel's own window by what it takes: the panels to look at become the key window only when needed (%s); the others are "
+          "normal windows, key when clicked (%s)%s",
+          keyOnly.c_str(), normal.c_str(), bad.c_str());
 }
 
 #pragma mark - Every command

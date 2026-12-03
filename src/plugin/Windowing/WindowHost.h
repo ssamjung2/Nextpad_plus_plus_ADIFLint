@@ -13,8 +13,9 @@
 namespace windowing {
 
 /// What a window host is: a normal window (anything typed into: HIG, no typing in floating panels), or a panel (an NSPanel, which
-/// hides while the app is inactive unless its maker says otherwise), floating above the app's other windows or not. The classes
-/// that make each are the window host's own.
+/// hides while the app is inactive unless its maker says otherwise), floating above the app's other windows or not. An operating
+/// panel's panel takes no typing, so makeHost makes it the key window only when needed: when a control in it needs the keyboard or
+/// its title bar is clicked (HIG Windows); a task window's panel is left as it is. The classes that make each are the window host's own.
 enum class HostKind { Window, Panel, FloatingPanel };
 
 /// Makes a panel's window, or a task window's (no panel id: it is no panel's): the window of its kind, its panel's id, its title
