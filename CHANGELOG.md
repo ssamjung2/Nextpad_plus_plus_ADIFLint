@@ -73,6 +73,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **Escape cancels Settings' questions in every language.** In German, Spanish, French, Japanese and Korean, Database's Delete and Restore and Sync's Remove Pipeline answered no key at all: Cancel now answers Escape.
 - **Start when Nextpad++ starts** in Sync Activity and in Settings → Sync is one setting, and each now shows a change made in the other at once (before, each showed it only when next opened).
 - **Night Mode** now reaches every window of the application: Sync Activity, Uploads, Awards and the other tool windows, Nextpad++'s editor windows and panels, and any window opened while it is on (each one's own look comes back after). Before, only some of ADIF Lint's windows turned red.
 - **Keyboard shortcuts** you change or remove are put back each time Nextpad++ starts, even on a command that has a shortcut of its own (before, a change to such a command was lost), and again when Nextpad++'s language changes.
@@ -84,6 +85,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
+- **Settings asks before a Remove.** Every Remove of something you made (an account, a DX cluster node, ClubsOTA added without its account, an application, a pipeline's log file or step) asks first in a sheet, naming it and saying what goes with it; Remove is in red and Escape cancels. In Spot Configuration the question comes on its own window.
 - **VoiceOver and the Operating Console.** VoiceOver is told when the console's frames change, and each frame is a group named by its panel. A frame header's buttons can be hit anywhere in 20 × 20 points.
 - **Menus.** The ADIF Lint menu's and Console Layout Options' headings are section headings (macOS 14 and later), in title case. An item that can't be used now is dimmed, and its shortcut does nothing until it can.
 - **A frame's header follows a change of language at once:** its menu of panels, its tabs and its tooltips.

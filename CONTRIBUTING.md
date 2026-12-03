@@ -236,7 +236,9 @@ Also run, before a pull request that touches the plugin or the core:
   the plugin already has where it can. A group's buttons are `trailingButtons`. No label ends in a
   colon (the harness checks every page). A question in Settings is a sheet on its window, a
   destructive button marked `hasDestructiveAction`, asked through the base page's
-  `ask:details:action:then:`. A card's switch is its first row, named as the card, never in its
+  `ask:details:action:from:then:` (its sheet on the window of the control that asks: Settings', or a panel's for a lent
+  section; Cancel answers Escape in every language). A Remove of something the user made asks through it, its question
+  naming the thing and its details what goes with it, and finds the thing again by identity when the answer comes. A card's switch is its first row, named as the card, never in its
   heading; a card opens by its `disclosureButton` at the heading's leading edge. A group whose rows are
   all dimmed for one reason says it once (`sectionGroup` does it). A reorderable card's moves (keys,
   menu, VoiceOver) are `ADIFCardColumn`'s, its order kept by `onDropped` whatever moved it. A

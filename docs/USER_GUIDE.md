@@ -1053,7 +1053,7 @@ QSOs no pipeline takes.
 
 **Settings → Sync** decides what happens to the QSOs your applications log, and when. Each
 **pipeline** is a card: **Add…** makes one, and its switch (the card's first row) turns it off without
-removing it; **Remove Pipeline** asks first, in a sheet. Open
+removing it; **Remove Pipeline**, a log file's **Remove** and a step's **Remove Step** each ask first, in a sheet. Open
 it: it is made of sub-cards, one for where its QSOs come from, one for each step, and one for each
 place they go, each opening to its settings. Every change is kept as you make it.
 
@@ -1130,7 +1130,8 @@ program up to send here. A card's heading has:
 - **A small switch.**
 
 Opened, a card has its **Port** (empty is the program's usual one), WSJT-X's **Multicast
-group**, rigctld's **Address**, or the **File** to watch, with **Save** and **Remove**.
+group**, rigctld's **Address**, or the **File** to watch, with **Save** and **Remove** (it asks first: what the application sends stops coming in, its
+settings go, and New QSO stops following its radio if it did).
 Drag the cards into any order; Control-click a heading to move it a step.
 
 | Program | Port | What arrives |
@@ -2805,9 +2806,10 @@ and the card's pill says **Off** while it is off. A row that can't be used now i
 name says why; when every row of a group is dimmed for the same reason, the group says it once, under it (each
 row's tooltip says it too). A card with a single row shows the row alone, without a heading over it (General's
 Night Mode, Offline Mode, Slow Network Connection and Language). A group's buttons sit at its right, and a
-question about something that can't be taken back (Database's **Delete...** and **Restore...**, Sync's **Remove
-Pipeline**) comes down from the window's title bar as a sheet, its button in red: Return doesn't press it, and
-Escape cancels. A card that opens and closes has a disclosure triangle at its left: click it or the card's
+question about something that can't be taken back (Database's **Delete...** and **Restore...**, and every **Remove**
+of something you made: an account, a DX cluster node, ClubsOTA, an application, a pipeline, its log file or step)
+comes as a sheet on the window its button is in (Spot Configuration's, for its Removes there), naming what it is
+about and what goes with it, its button in red: Return doesn't press it, and Escape cancels, in every language. A card that opens and closes has a disclosure triangle at its left: click it or the card's
 heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its handle; or, with the
 keyboard on its heading (Tab reaches it with keyboard navigation on: System Settings › Keyboard), press
 **Option-Up Arrow** or **Option-Down Arrow**, and Space or the Right and Left Arrows open and close it;
@@ -2862,7 +2864,9 @@ DX cluster node or ClubsOTA.
   **Drag a card by its heading to set the order**: it lifts off the list and the others make room
   where it will drop (Control-click the heading to move it up, down or to the top instead).
   Look up uses the first callbook account (QRZ.com or HamQTH) that is on, marked **Used for
-  lookup**: drag another above it to change that. **Remove** is at the card's lower right.
+  lookup**: drag another above it to change that. **Remove** is at the card's lower right. It asks first, naming the
+  account: its saved sign-in is deleted from this Mac, and what ADIF Lint does with it (its pills) stops; for Look
+  up's account, Look up moves on to the next callbook.
   Under each account's name, a pill for each thing ADIF Lint does with it: **Lookup**, **Upload**,
   **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting** and **Signing** for
   services that offer them). A pill is green when it is in use (**Used for lookup**), orange when
@@ -3024,8 +3028,8 @@ DX cluster node or ClubsOTA.
     then 30, and so on up to 10 minutes, and stops if it asks for a password or refuses the login.
     A spot posted is **spotted** when the node echoes it back, **not spotted** when it refuses it,
     and **sent, not confirmed** when it says nothing within 10 seconds. The connections are plain
-    telnet, unencrypted, as DX clusters are. **Save** keeps a card's changes; **Remove** removes
-    the node.
+    telnet, unencrypted, as DX clusters are. **Save** keeps a card's changes; **Remove** asks
+    first, then removes the node: its spots leave the Map, and its login and commands go with it.
   - **PSKReporter** (on at first; it can be switched off, not removed): reception reports of
     digital modes from `retrieve.pskreporter.info`, asked no more than every 5 minutes, as
     PSKReporter asks, and at most 1,000 at a time. **Reports** chooses which:
