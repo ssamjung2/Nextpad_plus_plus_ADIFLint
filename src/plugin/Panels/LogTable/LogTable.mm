@@ -207,11 +207,10 @@ void open() {
                                                                    NSWindowStyleMaskMiniaturizable,
                                                                nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
-        window.title = T(@"Log Table");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(980, 560) headline:NO];
-        table.host = windowing::hostContent(window, w);
+        table.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [table.host hide]; };  // in the console, its frame closes
         table.w = w;
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows

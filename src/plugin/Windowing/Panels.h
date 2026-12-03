@@ -35,6 +35,8 @@ struct Spec {
     void (*close)();       // and close it
     NSString *section;     // the Settings section it is (Settings/SectionPanels.mm), for the two that are; nil for the others
     const char *settings;  // where Settings shows its settings (a page's key, for settingswindow::showSetting); nullptr for none
+    bool ownTitle;         // its module titles its window (the Map's names its log after its name); else its panel host titles it with
+                           // `title`, in the language now chosen, and again when the language changes (Windowing/PanelHost.h)
 };
 const std::vector<Spec> &all();  // in the Panels menu's order; the shell defines it (PanelTable.mm), naming each panel's module
 const Spec *find(const std::string &id);

@@ -1,7 +1,6 @@
 // The QSO Details panel: see QsoDetails.h.
 #import "Panels/QsoDetails/QsoDetails.h"
 
-#import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
 #import "Panels/QsoDetails/QsoDetailsView.h"
 #import "Services/CurrentQso.h"
@@ -15,13 +14,6 @@ ADIFQsoDetailsView *gQsoDetailsView;  // its content, kept: in the console, its 
 ADIFPanelHost *gQsoDetailsHost;       // its content a view controller, shown through its host
 }  // namespace
 
-namespace {
-// Its title in the language chosen (the console's retitleMenu did this, on the same notification).
-void retitle() {
-    gQsoDetailsHost.title = T(@"QSO Details");  // its frame's too, which its window's title doesn't reach
-}
-}  // namespace
-
 namespace qsodetails {
 
 void open() {
@@ -30,12 +22,10 @@ void open() {
             windowing::makeHost(adif::layout::kQsoDetails, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
                                 NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
         window.contentMinSize = NSMakeSize(240, 160);
-        window.title = T(@"QSO Details");
         gQsoDetailsView = [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        gQsoDetailsHost = windowing::hostContent(window, gQsoDetailsView);  // in this window or a console frame
+        gQsoDetailsHost = windowing::hostContent(window, gQsoDetailsView);  // in this window or a console frame; titled by its entry
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
-        ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) { retitle(); });
     }
     [gQsoDetailsView show:currentqso::details()];
     [gQsoDetailsHost show];

@@ -18,14 +18,16 @@ extern NSString *const ADIFPanelClosedInConsoleNotification;
 // and puts its view in the frame; the window then has no content and is not shown. Its module shows, hides and asks through the
 // host, not the window.
 @interface ADIFPanelHost : NSObject
-// Its window is windowing::makeHost's, with its panel's id; the content goes in it.
+// Its window is windowing::makeHost's, with its panel's id; the content goes in it. A panel's window is titled here, by its entry in the
+// panel table (Panels.h), in the language now chosen, and again whenever the language changes, with no restart; but the Map's, which its
+// module titles (its entry's `ownTitle`).
 - (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window;
 @property(nonatomic, readonly) NSViewController *content;
 @property(nonatomic, readonly) __kindof NSWindow<ADIFWindowHost> *window;  // its own
 @property(nonatomic, readonly) NSString *panelId;                          // its panel's id (adif_layout.h), as its window says
 @property(nonatomic, readonly) ADIFPanelPlace place;
 @property(nonatomic, readonly) BOOL shown;           // its own window on screen, or its frame in the console showing
-@property(nonatomic, copy) NSString *title;          // its window's and its frame's
+@property(nonatomic, copy) NSString *title;          // its window's and its frame's (the frame shows what it adds to its panel's name)
 @property(nonatomic, readonly) NSWindow *contentWindow;  // the window its content is in now (none behind a tab)
 - (void)show;  // in its frame when the console holds its place (or the one it was closed from), else its own window; brought forward
 - (void)hide;  // its frame closed, its place kept; or its own window closed

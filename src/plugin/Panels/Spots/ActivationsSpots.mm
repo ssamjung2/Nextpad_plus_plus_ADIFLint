@@ -386,14 +386,12 @@ void open() {
                                                                    NSWindowStyleMaskMiniaturizable,
                                                                nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
-        window.title = T(@"Spots");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(1060, 520) headline:NO];
-        spots.host = windowing::hostContent(window, w);
+        spots.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
         spots.w = w;
-        spots.host.title = T(@"Activations & Spots");  // its view controller's too (the host gave it "Spots")
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);

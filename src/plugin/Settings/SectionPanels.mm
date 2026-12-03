@@ -3,7 +3,6 @@
 
 #import <Cocoa/Cocoa.h>
 
-#import "Foundation/L10n.h"
 #import "Windowing/Panels.h"
 #import "Windowing/PanelHost.h"
 #import "Foundation/PluginHost.h"
@@ -68,11 +67,11 @@ static void openSectionPanel(SectionPanel &p) {
         NSWindow<ADIFWindowHost> *w = windowing::makeHost(spec.id, windowing::HostKind::Window, NSMakeRect(0, 0, 400, 460),
                                                           NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                                               NSWindowStyleMaskMiniaturizable,
-                                                          T(spec.title), [@"settings.panel." stringByAppendingString:@(spec.id)]);
+                                                          nil, [@"settings.panel." stringByAppendingString:@(spec.id)]);
         w.tabbingMode = NSWindowTabbingModeDisallowed;
         w.contentMinSize = NSMakeSize(320, 200);
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
-        ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame
+        ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame; titled by its entry
         [w center];
         NSString *section = spec.section;
         void (^closed)(NSNotification *) = ^(NSNotification *) {  // closed (its window, or its frame): the controls back in Settings

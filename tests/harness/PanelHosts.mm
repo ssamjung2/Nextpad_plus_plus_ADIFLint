@@ -154,7 +154,6 @@ void panelHosts() {
         bool escapeCloses;                          // Escape in it presses its Close (a tool pane's): its frame closes
         std::function<void(NSView *)> docked, hidden;  // its own checks while docked, and with its frame closed
         const char *german;                         // its name in German (data/lang/de.json; English where it has none)
-        bool retitles;                              // its title follows the language (its own retitle): its frame's too
         NSSize leastWithList;                       // the Map's with its list showing (the panel table's), else none
     };
     auto hostedPanelChecks = [&](const HostedPanel &p) {
@@ -229,11 +228,10 @@ void panelHosts() {
                   "Containment: Night Mode, %s docked: dark, tinted once, by the console (%d, %s); off, as it was (%d, %s)", p.name, on,
                   own ? "its own too" : "none of its own", filtersAbove(panel), panel.effectiveAppearance.name.UTF8String);
         }
-        {  // Retitled while docked: the language changed (German), then back. The Panels menu follows. A panel whose title follows
-           // the language (the Static Map, QSO Details) retitles its window and its frame at once, through its host, its view
-           // controller titled the same: the frame's title no longer has the English one, and its header is redone
-           // in German (its close button's tooltip). The others set their titles once, so their windows keep them and nothing
-           // retitles their frames. The frame's menu keeps the names it was made with either way (said, not checked).
+        {  // Retitled while docked: the language changed (German), then back. The Panels menu follows. Every panel's window is titled
+           // by its entry in the language chosen (the Map's by its module, with its log's name after), its view controller titled the
+           // same, and its frame follows through its host: the frame's title is what the window adds to the name (nothing but the
+           // Map's log), its menu says the German name and its header is redone in German (its close button's tooltip).
             NSView *f = frameOf(panel);
             const Header was = header(f);
             NSString *ownWas = [cw.title copy];
@@ -247,13 +245,13 @@ void panelHosts() {
             NSString *rest = [ownDe hasPrefix:@(p.german)]  // what the frame shows of it: the title less the panel's name (the Map's document)
                                  ? [[ownDe substringFromIndex:@(p.german).length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
                                  : nil;
-            bool retitled = p.retitles ? rest && de.title == rest.UTF8String && de.tabs.empty() && de.close == "Diesen Rahmen schließen"
-                                       : [ownDe isEqualToString:ownWas] && de.title == was.title && de.tabs == was.tabs;
+            bool retitled = rest && de.title == rest.UTF8String && de.choice == p.german && de.tabs.empty() &&
+                            de.close == "Diesen Rahmen schließen";
             CHECK(f && frameOf(panel) == f && menuDe == hideDe && retitled && (!vc || [vcDe isEqualToString:ownDe]) && en == was &&
                       [cw.title isEqualToString:ownWas] && title() == hide,
-                  "Containment: %s docked, the language changed: the Panels menu's item (%s), its window (%s) and its frame %s %s; back: %s",
-                  p.name, menuDe.c_str(), ownDe.UTF8String, p.retitles ? "retitled" : "as they were (set once)", de.said().c_str(),
-                  en.said().c_str());
+                  "Containment: %s docked, the language changed: the Panels menu's item (%s), its window (%s) and its frame retitled %s; "
+                  "back: %s",
+                  p.name, menuDe.c_str(), ownDe.UTF8String, de.said().c_str(), en.said().c_str());
         }
         if (p.docked) p.docked(panel);
         {  // A control in the docked panel (a field put there for the test) becomes the console's first responder; Escape typed in
@@ -423,7 +421,7 @@ void panelHosts() {
     }
     hostedPanelChecks({"Clocks", @"org.nextpad.adiflint.panels.clocks", [] { return windowIdentified(@"clocks.window"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"clocks.shelf").superview; }, NSViewController.class, {220, 100},
-                     false, nullptr, nullptr, "Uhren", false, NSZeroSize});
+                     false, nullptr, nullptr, "Uhren", NSZeroSize});
     NSWindow *cw = windowIdentified(@"clocks.window");
     NSView *shelf = cw ? viewWithIdentifier(cw.contentView, @"clocks.shelf") : nil;
 
@@ -496,11 +494,11 @@ void panelHosts() {
                          CHECK(!apps && !sync, "Containment: Sync Activity with its frame closed: not refreshed (%s, %s)",
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");
                      },
-                     "Sync Activity", false, NSZeroSize});
+                     "Sync Activity", NSZeroSize});
     // “Elmer” Operating Aids (wave 1): its content its scroll view, in a plain view controller.
     hostedPanelChecks({"“Elmer” Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
-                     {300, 160}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", false, NSZeroSize});
+                     {300, 160}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", NSZeroSize});
     // The Static Map (wave 2): its view kept by its module, in a plain view controller. Docked, it is drawn again when New QSO's
     // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so
     // only drawing puts one back.
@@ -521,7 +519,7 @@ void panelHosts() {
                                first.UTF8String, now.UTF8String);
                          typeCall(@"");
                      },
-                     nullptr, "Statische Karte", true, NSZeroSize});
+                     nullptr, "Statische Karte", NSZeroSize});
     // QSO Details (wave 2): its view kept by its module, in a plain view controller. Worked out only while it shows
     // (newqso::updateQsoDetails asks qsodetails::shown()), docked too, as on its own; not while its frame is closed.
     auto detailsCall = [](NSView *panel) {  // the call QSO Details was last worked out for
@@ -541,7 +539,7 @@ void panelHosts() {
                                detailsCall(panel).c_str());
                          typeCall(@"");  // not worked out either: it opens again for no call, as it first showed (its window sized for that)
                      },
-                     "QSO-Details", true, NSZeroSize});
+                     "QSO-Details", NSZeroSize});
     typeCall(@"");
 
     // Activations & Spots (wave 3): its content its tool pane. While it shows, docked too, its minute's refresh fetches the spots
@@ -621,7 +619,7 @@ void panelHosts() {
                                "(WG0Y %s, then %s)",
                                before, after, was.c_str(), marked.c_str());
                      },
-                     "Aktivierungen & Spots", false, NSZeroSize});
+                     "Aktivierungen & Spots", NSZeroSize});
     captureTimers(false);
 
     // The Log Table (wave 3): its content its tool pane, a spreadsheet. While it shows, docked too, it follows the log: its columns
@@ -759,7 +757,7 @@ void panelHosts() {
                          putBack(was);
                          CHECK(!added, "Containment: the Log Table with its frame closed: not made again (RST_RCVD %s)", added ? "added" : "not added");
                      },
-                     "Logtabelle", false, NSZeroSize});
+                     "Logtabelle", NSZeroSize});
 
     // Spot Configuration and Your Station (wave 4): Settings' Spots and Station sections as panels of their own
     // (Settings/SectionPanels.mm), each one's content an ADIFSectionPanel. As the panel opens, docked too, the section's controls
@@ -870,11 +868,11 @@ void panelHosts() {
     hostedPanelChecks({"Spot Configuration", spotsSection.menuItem, [] { return windowIdentified(@"settings.panel.spotsources"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"settings.spots.panel").enclosingScrollView; },
                      NSClassFromString(@"ADIFSectionPanel"), {340, 300}, false, sectionInConsole(spotsSection), sectionHidden(spotsSection),
-                     "Spot-Konfiguration", false, NSZeroSize});
+                     "Spot-Konfiguration", NSZeroSize});
     hostedPanelChecks({"Your Station", stationSection.menuItem, [] { return windowIdentified(@"settings.panel.station"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"settings.station.panel").enclosingScrollView; },
                      NSClassFromString(@"ADIFSectionPanel"), {320, 220}, false, sectionInConsole(stationSection), sectionHidden(stationSection),
-                     "Ihre Station", false, NSZeroSize});
+                     "Ihre Station", NSZeroSize});
 
     // Each section panel through every way the console moves or closes it: its controls stay in it while it moves (into the
     // console from its own window, between frames, behind a tab and forward again, to a frame of its own), and go back to
@@ -1176,7 +1174,7 @@ void panelHosts() {
     captureTimers(true);  // its clock's timers, as they are made (it first opens on its own)
     hostedPanelChecks({"QSO", @"org.nextpad.adiflint.panels.newqso", [] { return qsoWindow(); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"newqso.note").superview; }, NSViewController.class, {420, 300},
-                     true, qsoInConsole, qsoHidden, "QSO", false, NSZeroSize});
+                     true, qsoInConsole, qsoHidden, "QSO", NSZeroSize});
 
     // New QSO's clock through every way the console moves or closes it (wave 4's): kept, and ticking, while New QSO moves (a tab in
     // another frame, behind that tab and in front again, a frame of its own) and started again each time it is shown (from its own
@@ -1438,7 +1436,7 @@ void panelHosts() {
     };
     hostedPanelChecks({"Interactive Map", @"org.nextpad.adiflint.panels.map", mapOwn,
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"map.footer").superview; }, NSViewController.class, {720, 460},
-                     false, mapInConsole, mapHidden, "Interaktive Karte", true, {720, 600}});
+                     false, mapInConsole, mapHidden, "Interaktive Karte", {720, 600}});
 
     // The Map's spot feeds, space weather and beacons through every way the console moves or closes it (wave 4's model, and wave
     // 5's for New QSO's clock), with its Spots layer, the aurora and the beacons on: kept while it moves (from its own window into

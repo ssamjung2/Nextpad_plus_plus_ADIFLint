@@ -62,11 +62,11 @@ static struct {
 
 static void makeAidsPanel() {
     if (gAidsPanel.host) return;
-    // Links to press, nothing to type: a floating panel (HIG). Titled by its entry in the panel table, as the Panels menu and the
-    // console name it (a frame's header shows the window's title less that name).
+    // Links to press, nothing to type: a floating panel (HIG). Titled by its host from its entry in the panel table, as the Panels menu
+    // and the console name it.
     NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 360, 280),
-                                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
-                                                      T(panels::find(adif::layout::kAids)->title), @"aids.window");
+                                                      NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil,
+                                                      @"aids.window");
     w.hidesOnDeactivate = YES;
     w.contentMinSize = NSMakeSize(300, 140);  // the panel table's least width for its frame, and room for its title in every language
     gAidsPanel.view = [[ADIFAidsView alloc] initWithPrefix:@"aids"];

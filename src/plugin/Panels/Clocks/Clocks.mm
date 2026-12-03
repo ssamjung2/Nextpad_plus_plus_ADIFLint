@@ -1299,7 +1299,7 @@ void make() {
     // To look at, chosen from menus: a floating panel (HIG).
     NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kClocks, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 460, 150),
                                                       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
-                                                      T(@"Clocks"), @"clocks.window");
+                                                      nil, @"clocks.window");  // titled by its host, from its entry
     w.hidesOnDeactivate = NO;  // a clock is wanted in sight
     w.contentMinSize = NSMakeSize(220, 90);
     gClocks.shelf = [[ADIFClockShelf alloc] initWithFrame:NSZeroRect];

@@ -1,8 +1,11 @@
 // The panel host: see PanelHost.h.
 #import "Windowing/PanelHost.h"
 
+#import "Foundation/L10n.h"
+#import "Foundation/Observe.h"
 #import "UI/Theme.h"
 #import "Windowing/Console.h"
+#import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
 
 NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsoleNotification";
@@ -18,6 +21,15 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
     _window = window;
     if (!_content.title) _content.title = _window.title;
     [self putInWindow];
+    // Its title from its entry, in the language now chosen and in each the user chooses after: its window's, its content's and its
+    // frame's (console::retitle) at once. The Map's module titles its own window, with its log's name after the panel's.
+    const panels::Spec *spec = _window.panelId ? panels::find(_window.panelId.UTF8String) : nullptr;
+    if (spec && !spec->ownTitle) {
+        NSString *english = spec->title;
+        __weak ADIFPanelHost *me = self;
+        self.title = T(english);
+        ui::observe(ADIFLanguageChangedNotification, nil, self, ^(NSNotification *) { me.title = T(english); });
+    }
     return self;
 }
 

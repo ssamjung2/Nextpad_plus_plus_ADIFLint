@@ -18,8 +18,9 @@ namespace windowing {
 enum class HostKind { Window, Panel, FloatingPanel };
 
 /// Makes a panel's window, or a task window's (no panel id: it is no panel's): the window of its kind, its panel's id, its title
-/// and identifier when given, not released when closed, and floating when its kind says so, in that order. What only some hosts
-/// are (hidden with the app or not, of a least size, centred) their makers set after, through the window it returns.
+/// and identifier when given, not released when closed, and floating when its kind says so, in that order. A title is a task
+/// window's or the Map's: every other panel's window is titled by its panel host, from its entry (PanelHost.h). What only some
+/// hosts are (hidden with the app or not, of a least size, centred) their makers set after, through the window it returns.
 __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, NSRect contentRect, NSWindowStyleMask styleMask, NSString *title,
                                             NSString *identifier, BOOL defer = YES);
 

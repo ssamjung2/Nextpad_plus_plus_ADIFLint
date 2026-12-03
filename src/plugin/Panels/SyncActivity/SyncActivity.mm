@@ -281,15 +281,13 @@ void cmdMonitor() {
                                                                      NSWindowStyleMaskMiniaturizable,
                                                                  nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
-        window.title = T(@"Sync Activity");
         window.contentMinSize = NSMakeSize(520, 320);
         [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
-        m.host = windowing::hostContent(window, w);
+        m.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes
         m.w = w;
         capture::onChange(^{ refresh(); });  // from now on the engine's changes show here
-        window.title = T(@"Sync Activity");
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Panels menu follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");

@@ -1,7 +1,6 @@
 // The Static Map panel: see StaticMap.h.
 #import "Panels/StaticMap/StaticMap.h"
 
-#import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
 #import "Panels/StaticMap/StaticMapView.h"
 #import "Windowing/PanelHost.h"
@@ -14,13 +13,6 @@ ADIFStaticMapView *gStaticMapView;  // its content, kept: in the console, its wi
 ADIFPanelHost *gStaticMapHost;      // its content a view controller, shown through its host
 }  // namespace
 
-namespace {
-// Its title in the language chosen (the console's retitleMenu did this, on the same notification).
-void retitle() {
-    gStaticMapHost.title = T(@"Static Map");  // its frame's too, which its window's title doesn't reach
-}
-}  // namespace
-
 namespace staticmap {
 
 void open() {
@@ -29,12 +21,10 @@ void open() {
             windowing::makeHost(adif::layout::kStaticMap, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
                                 NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
         window.contentMinSize = NSMakeSize(240, 160);
-        window.title = T(@"Static Map");
         gStaticMapView = [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
-        gStaticMapHost = windowing::hostContent(window, gStaticMapView);  // in this window or a console frame
+        gStaticMapHost = windowing::hostContent(window, gStaticMapView);  // in this window or a console frame; titled by its entry
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
-        ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) { retitle(); });
     }
     [gStaticMapView setNeedsDisplay:YES];
     [gStaticMapHost show];

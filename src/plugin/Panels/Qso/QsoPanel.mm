@@ -65,7 +65,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kNewQso, windowing::HostKind::Window, NSMakeRect(0, 0, 560, 480),
                                                            NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                                                NSWindowStyleMaskMiniaturizable,
-                                                           T(@"QSO"), nil);
+                                                           nil, nil);  // titled by its host, from its entry
     window.tabbingMode = NSWindowTabbingModeDisallowed;
     window.delegate = self;
     window.autorecalculatesKeyViewLoop = YES;

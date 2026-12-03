@@ -975,6 +975,46 @@ int frameTextsUnlike(NSDictionary *table, const std::map<std::string, std::strin
     return looked;
 }
 
+// Every panel's own window (each made by then) and each console frame titled as `table` has its panel's entry title (a language's
+// strings; empty: English), the panels named as `names` has them in English (by id): a window's title its panel's name (the Map's, its
+// name, " — " and its log's: its module's own), its content's title the same where the window has its content; a frame's title what its
+// front panel's window adds to the name (nothing, but the Map's log). How many windows and frames looked at; what wasn't so, in `bad`.
+int windowTitlesUnlike(NSDictionary *table, const std::map<std::string, std::string> &names, int &framesSeen, std::string &bad) {
+    auto tr = [&](NSString *english) { return [table[english] isKindOfClass:NSString.class] ? (NSString *)table[english] : english; };
+    auto otherwise = [&](const std::string &where, NSString *said, NSString *wanted) {
+        if (bad.size() < 1500) bad += "; " + where + ": \"" + (said.UTF8String ?: "") + "\", not \"" + (wanted.UTF8String ?: "") + "\"";
+    };
+    int windows = 0;
+    for (const auto &[id, english] : names) {
+        NSWindow *own = ownWindow(id);
+        NSString *name = tr(@(english.c_str()));
+        if (!own) {
+            otherwise(id + "'s window", @"(not made)", name);
+            continue;
+        }
+        ++windows;
+        if (![own.title isEqualToString:name] && !(id == "map" && [own.title hasPrefix:[name stringByAppendingString:@" — "]]))
+            otherwise(id + "'s window", own.title, name);
+        NSViewController *vc = own.contentViewController;  // none while the console holds its content
+        if (vc && ![vc.title isEqualToString:own.title]) otherwise(id + "'s content", vc.title, own.title);
+    }
+    framesSeen = 0;
+    for (NSView *frame : frames()) {
+        ++framesSeen;
+        Header h = headerOf(frame);
+        const std::string front = [[frame valueForKey:@"front"] UTF8String] ?: "";
+        NSTextField *title = nil;
+        for (NSView *v in h.view.subviews)
+            if ([v isKindOfClass:NSTextField.class]) title = (NSTextField *)v;
+        NSString *own = ownWindow(front).title ?: @"", *name = names.count(front) ? tr(@(names.at(front).c_str())) : @"?";
+        NSString *adds = [own hasPrefix:name]
+                             ? [[own substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
+                             : own;
+        if (!title || ![title.stringValue isEqualToString:adds]) otherwise(front + "'s frame's title", title.stringValue ?: @"(none)", adds);
+    }
+    return windows;
+}
+
 // Save Layout As... given a key equivalent, ⌃⌥⌘L (as App Shortcuts gives a menu item one), and that key sent to the menu bar as AppKit
 // sends a key no window took: how many times its command ran (counted while it is sent, not run: no sheet). AppKit runs an item's key
 // equivalent only while validation enables it (HIG, Menus: a command that is unavailable can't run from the keyboard either).
@@ -1478,6 +1518,41 @@ void commands() {
               "and VoiceOver's names in German at once (%d texts in %zu frames), and in English again after (before%s; in German%s; after%s)",
               looked, frames().size(), before.empty() ? ": as English" : before.c_str(), inGerman.empty() ? ": as its table" : inGerman.c_str(),
               after.empty() ? ": as English" : after.c_str());
+    }
+    {  // Each panel's own window titled by its entry in the language chosen, and its frame with it while docked: Nextpad++'s language
+       // changed to each of the five tables' in turn, then back to English, with no restart (the panels' windows made by panels(); the
+       // console open, some panels docked, the others' windows shown or not).
+        auto language = [](const char *code) {
+            if (code) setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
+            else unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
+            [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+            settle();
+        };
+        NSString *dir = [[@(argv[1]) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"lang"];
+        std::string bad, said;
+        int windows = 0, framesSeen = 0, tables = 0;
+        for (const char *code : {"de", "es", "fr", "ja", "ko", (const char *)nullptr}) {
+            NSDictionary *strings = @{};
+            if (code) {
+                NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingFormat:@"/%s.json", code]];
+                NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+                if ([json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class]) strings = json[@"strings"], ++tables;
+            }
+            language(code);
+            NSString *map = names.count("map") ? @(names.at("map").c_str()) : @"";
+            map = [strings[map] isKindOfClass:NSString.class] ? strings[map] : map;
+            waitUntil([&] { return [ownWindow("map").title hasPrefix:map]; }, 5);  // the Map's module retitles it as its log is checked again
+            std::string unlike;
+            windows = windowTitlesUnlike(strings, names, framesSeen, unlike);
+            said += std::string(said.empty() ? "" : ", ") + (code ?: "en") + " " + std::to_string(windows) + " windows, " +
+                    std::to_string(framesSeen) + " frames";
+            if (!unlike.empty()) bad += std::string(" in ") + (code ?: "English") + unlike;
+        }
+        CHECK(tables == 5 && windows == (int)names.size() && framesSeen >= 2 && bad.empty(),
+              "a language change, each of the five and back to English: every panel's own window titled by its entry in the language "
+              "chosen, its content titled the same, and each console frame's title what its panel's window adds to that name, with no "
+              "restart (%s%s)",
+              said.c_str(), bad.c_str());
     }
     act(frameWith("QSO"), @"frame.actions.split");
     agreeAfter("the ⋯ menu's Move QSO to Its Own Frame");
