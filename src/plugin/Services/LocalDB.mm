@@ -1,5 +1,6 @@
 #import "Services/LocalDB.h"
 
+#import "Foundation/Chores.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
@@ -22,7 +23,8 @@ std::string gFile;
 std::set<std::string> gSeen;  // spots recorded in this run (source|key|time); the table's own key catches the rest
 bool gRecordQueued = false;
 id gSpotsObserver = nil;
-dispatch_source_t gTimer = nil;
+constexpr const char *kChore = "database";    // org.nextpad.adiflint.chore.database (Foundation/Chores.h)
+constexpr NSTimeInterval kChoreEvery = 3600;  // an hour
 
 dispatch_queue_t queue() {
     static dispatch_queue_t q = dispatch_queue_create("org.nextpad.adiflint.database", DISPATCH_QUEUE_SERIAL);
@@ -77,17 +79,21 @@ std::vector<std::string> autoBackups() {
     return out;
 }
 
-// Each hour: old spots removed; a backup when a day has passed since the last.
-void tick() {
+// The hourly chore: old spots removed; a backup when a day has passed since the last. Only the backup is put off when the system
+// asks (`shouldDefer`, nil for none): the spots go first (a quick delete on the database's queue), and the backup, the long part,
+// stays due for the next run (the last one's time unchanged).
+chores::Ended chore(chores::ShouldDefer shouldDefer) {
     pruneNow();
-    if (!autoBackup()) return;
+    if (!autoBackup()) return chores::Ended::Done;
     long long last = settings::dbLastBackupEpoch.get64();
-    if (time(nullptr) - last < 24 * 3600) return;
+    if (time(nullptr) - last < 24 * 3600) return chores::Ended::Done;
+    if (shouldDefer && shouldDefer()) return chores::Ended::Deferred;
     [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(backupFolder()) withIntermediateDirectories:YES attributes:nil error:nil];
     std::string file = backupFolder() + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite", error;
-    if (!backupTo(file, &error)) return;
+    if (!backupTo(file, &error)) return chores::Ended::Done;
     std::vector<std::string> all = autoBackups();
     for (size_t i = 0; i + kKeepBackups < all.size(); ++i) [[NSFileManager defaultManager] removeItemAtPath:ADIFString(all[i]) error:nil];
+    return chores::Ended::Done;
 }
 
 }  // namespace
@@ -145,7 +151,7 @@ std::string backupFolder() {
 bool autoBackup() { return settings::dbAutoBackup.get(); }
 void setAutoBackup(bool on) {
     settings::dbAutoBackup.set(on);
-    if (on) tick();
+    if (on) chore(nil);
     changed();
 }
 
@@ -191,16 +197,17 @@ void startIfWanted() {
             gRecordQueued = true;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ recordNew(); });
         });
-    if (!gTimer) {
-        gTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-        dispatch_source_set_timer(gTimer, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), 3600 * NSEC_PER_SEC, 60 * NSEC_PER_SEC);
-        dispatch_source_set_event_handler(gTimer, ^{ tick(); });
-        dispatch_resume(gTimer);
-    }
+    // A tolerance of half the interval: the system's default, which Apple's hourly example keeps (NSBackgroundActivityScheduler.h).
+    // And a first run a minute after start: the scheduler's first is an interval away (with its tolerance, 30 to 90 minutes),
+    // which a session shorter than that never reaches, so its daily backup would wait for a longer one.
+    if (!chores::scheduled(kChore))
+        chores::schedule(kChore, kChoreEvery, kChoreEvery / 2, ^(chores::ShouldDefer shouldDefer, chores::Finished finished) {
+            finished(chore(shouldDefer));
+        }, 60);
 }
 
 void shutdown() {
-    if (gTimer) dispatch_source_cancel(gTimer), gTimer = nil;
+    chores::stop(kChore);
     dispatch_sync(queue(), ^{ gDb.close(); });  // after what was queued
     gTried = false;
     gNamed = false;

@@ -3,8 +3,9 @@
 // Record spots is on, removes those older than the time chosen, and backs itself up each day when asked (keeping the
 // newest few in the config folder's Backups). Foundation only; the page is Settings/Pages/DatabasePage.mm.
 //
-// Threading: called on the main thread; the database itself only on its serial queue (org.nextpad.adiflint.database), with what it
-//            needs read on the main thread first (its file's path); results back on the main queue.
+// Identifiers: org.nextpad.adiflint.chore.database, its hourly chore (Foundation/Chores.h).
+// Threading: called on the main thread, the chore's work too; the database itself only on its serial queue (org.nextpad.adiflint.database),
+//            with what it needs read on the main thread first (its file's path); results back on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -42,7 +43,7 @@ std::string lastBackup();     // "2026-11-08 14:05 UTC", "" never
 bool backupTo(const std::string &file, std::string *error);
 bool restoreFrom(const std::string &file, std::string *error);  // the current one saved beside it first ("...before-restore.sqlite")
 
-void startIfWanted();         // NPPN_READY: prune, the daily backup and recording as set
-void shutdown();              // NPPN_SHUTDOWN: what is queued written, then closed
+void startIfWanted();         // NPPN_READY: recording as set; the hourly chore (old spots removed, the daily backup), the first a minute after
+void shutdown();              // NPPN_SHUTDOWN: the chore stopped; what is queued written, then closed
 
 }  // namespace localdb

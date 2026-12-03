@@ -418,3 +418,11 @@ namespace languagereport {
 /// Every window in the language: what its table didn't change, overlaps, text cut short.
 void report();
 }  // namespace languagereport
+
+#pragma mark - Chores
+
+namespace chores {
+/// Each chore's scheduler as the system was given it, and its block run once as the scheduler runs it: the local database's hourly
+/// upkeep (old spots removed, a backup when a day has passed), put off when the system asks.
+void chores();
+}  // namespace chores

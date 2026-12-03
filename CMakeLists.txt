@@ -198,6 +198,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Editor/LintCommands.mm
         src/plugin/Editor/RecordPanel.mm
         src/plugin/Editor/RecordPanelGlue.mm
+        src/plugin/Foundation/Chores.mm
         src/plugin/Foundation/Clipboard.mm
         src/plugin/Foundation/Files.mm
         src/plugin/Foundation/L10n.mm
@@ -391,6 +392,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Activations.mm
         tests/harness/ActivationsSpots.mm
         tests/harness/CheckLog.mm
+        tests/harness/Chores.mm
         tests/harness/Clocks.mm
         tests/harness/Contest.mm
         tests/harness/Editor.mm
