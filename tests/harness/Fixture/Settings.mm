@@ -360,6 +360,49 @@ SheetQuestion askedBy(NSButton *button, NSString *action, NSString *answer, NSWi
     return answerSheet(w, action, answer);
 }
 
+NSWindow *openSectionPanel(NSString *panel) {
+    NSString *menuId = [@"org.nextpad.adiflint.panels." stringByAppendingString:panel];
+    NSString *windowId = [@"settings.panel." stringByAppendingString:panel];
+    NSMenuItem *item = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:menuId]) item = mi;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    if (item) [item.menu performActionForItemAtIndex:[item.menu indexOfItem:item]];
+    waitUntil([&] { return windowIdentified(windowId).visible; }, 5);
+    return windowIdentified(windowId);
+}
+
+std::vector<std::string> profileRecords() {
+    NSString *text = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"]
+                                               encoding:NSUTF8StringEncoding
+                                                  error:nil] ?: @"";
+    std::vector<std::string> out;
+    bool body = false;
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        if (body && line.length) out.push_back(line.UTF8String);
+        body |= [line isEqualToString:@"<EOH>"];
+    }
+    return out;
+}
+
+std::string profileNameOf(const std::string &record) {
+    const std::string tag = "<APP_ADIFLINT_PROFILE:";
+    size_t at = record.find(tag), close = at == std::string::npos ? at : record.find('>', at);
+    if (close == std::string::npos) return "";
+    long n = std::atol(record.substr(at + tag.size(), close - at - tag.size()).c_str());  // its length in characters: the names are ASCII
+    return record.substr(close + 1, (size_t)n);
+}
+
+std::string profileNames() {
+    std::string out;
+    for (const std::string &r : profileRecords()) out += (out.empty() ? "" : ", ") + profileNameOf(r);
+    return out;
+}
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)

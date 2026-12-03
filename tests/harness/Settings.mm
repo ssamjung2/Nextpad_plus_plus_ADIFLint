@@ -2542,8 +2542,8 @@ void removes() {
     // says what goes with it; Cancel leaves the thing and ADIFLint.ini as they were, Remove removes exactly it, found again by what it is
     // when the answer comes. The Accounts list's is in accounts(), Remove Pipeline's in SyncActivity's capture(); here, what this run
     // adds for the purpose: a DX cluster node (and in Spot Configuration, the section lent to its panel), ClubsOTA added without its
-    // account, two applications, a pipeline's log files and steps. Nothing connects: the node is 127.0.0.1:1, Sync Activity is as earlier
-    // parts left it, and no online logbook is on.
+    // account, two applications, a pipeline's log files and steps, two station profiles (Your Station's panel open for one question).
+    // Nothing connects: the node is 127.0.0.1:1, Sync Activity is as earlier parts left it, and no online logbook is on.
     run("Settings...");
     NSWindow *w = settingsWindow();
     if (!w) return;
@@ -2817,6 +2817,124 @@ void removes() {
               message.UTF8String, taken, kept);
     }
     askInSheet(w, page, [NSString stringWithFormat:@"settings.sync.%@.remove", pipe], @"Remove");  // the pipeline gone again
+
+    // ── A station profile (Station & Profiles): two added, Removes A and Removes B ──
+    showSettingsPage(@"station");
+    page = viewWithIdentifier(w.contentView, @"settings.page.station");
+    std::string inUseWas = iniValue("qsoProfile"), defaultWas = iniValue("profileDefault"), namesWas = profileNames();
+    auto profilesFile = [] {
+        return std::string(([NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"]
+                                                      encoding:NSUTF8StringEncoding
+                                                         error:nil] ?: @"").UTF8String);
+    };
+    auto profileCard = [&](NSString *name) { return viewWithIdentifier(page, [@"settings.profile." stringByAppendingString:name]); };
+    auto press = [&](NSView *card, NSString *ident) { [(NSButton *)viewWithIdentifier(card, ident) performClick:nil]; };
+    auto removeOf = [&](NSView *card) {  // its Remove, the card opened first as a click on its disclosure triangle opens it
+        if (card) ((void (*)(id, SEL, BOOL))objc_msgSend)(card, NSSelectorFromString(@"setExpanded:"), YES);
+        return card ? findButton(card, @"Remove") : nil;
+    };
+    auto addProfile = [&](NSString *name) {  // Add (the new card last, open), named, Save
+        [(NSButton *)viewWithIdentifier(page, @"settings.profiles.add") performClick:nil];
+        NSView *made = ((NSStackView *)viewWithIdentifier(page, @"settings.profiles.list")).arrangedSubviews.lastObject;
+        ((NSTextField *)viewWithIdentifier(made, @"profile.name")).stringValue = name;
+        [findButton(made, @"Save") performClick:nil];
+        return profileCard(name);
+    };
+    // The ini without one key's line, for "only that key changed".
+    auto iniWithout = [](const std::string &key) {
+        std::string out, all = ::ini();
+        for (size_t at = 0; at < all.size();) {
+            size_t end = all.find('\n', at);
+            if (end == std::string::npos) end = all.size();
+            std::string line = all.substr(at, end - at);
+            if (line.rfind(key + "=", 0) != 0) out += line + "\n";
+            at = end + 1;
+        }
+        return out;
+    };
+    NSView *first = addProfile(@"Removes A"), *second = addProfile(@"Removes B");
+    const std::string goes = "Its station fields, Station Facts, LoTW upload settings and logbook account choices go with it. QSOs already "
+                             "logged keep their station fields.";
+    std::string fileWas = profilesFile(), profilesIni = ::ini();
+    SheetQuestion profileKept = askedBy(removeOf(second), @"Remove", @"Cancel", w);
+    bool profileStays = profileCard(@"Removes B") != nil && profilesFile() == fileWas && ::ini() == profilesIni;
+    CHECK(first && second && profileKept.ok && profileStays && profileKept.message == "Remove the profile Removes B?" && profileKept.details == goes,
+          "A station profile's Remove asks first: %s; \"%s\" \"%s\"; Cancel keeps it, the profiles file and the ini (%d)", profileKept.said.c_str(),
+          profileKept.message.c_str(), profileKept.details.c_str(), profileStays);
+    {  // Your Station in its panel: the panel takes Your Station's rows only, so the profiles stay in Settings and their Remove asks there.
+        NSWindow *pw = openSectionPanel(@"station");
+        bool lent = pw && viewWithIdentifier(pw.contentView, @"settings.station.call") != nil;
+        bool profilesStay = !viewWithIdentifier(pw.contentView, @"settings.profiles.list") && viewWithIdentifier(page, @"settings.profiles.list");
+        std::string iniOpen = ::ini();
+        SheetQuestion inSettings = askedBy(removeOf(second), @"Remove", nil, w);
+        bool panelFree = pw && !pw.attachedSheet;
+        answerSheet(w, @"Remove", @"Cancel");
+        bool kept = profileCard(@"Removes B") != nil && profilesFile() == fileWas && ::ini() == iniOpen;
+        [pw performClose:nil];
+        waitUntil([&] { return !pw.visible; }, 5);
+        CHECK(lent && profilesStay && inSettings.ok && panelFree && kept && inSettings.message == profileKept.message,
+              "With Your Station in its panel (its rows there: %d), the profiles stay in Settings (%d): a profile's Remove asks in a sheet on "
+              "Settings' window (%s), the panel's free (%d); Cancel keeps it (%d)",
+              lent, profilesStay, inSettings.said.c_str(), panelFree, kept);
+    }
+    {  // What it says follows what the profile is: in use (Activate), then the default too (Default), then the default alone.
+        press(second, @"profile.activate");
+        std::string iniUse = ::ini();
+        SheetQuestion inUse = askedBy(removeOf(second), @"Remove", @"Cancel", w);
+        bool keptUse = ::ini() == iniUse && profilesFile() == fileWas;
+        press(second, @"profile.makedefault");
+        std::string iniBoth = ::ini();
+        SheetQuestion both = askedBy(removeOf(second), @"Remove", @"Cancel", w);
+        bool keptBoth = ::ini() == iniBoth && profilesFile() == fileWas;
+        press(first, @"profile.activate");
+        std::string iniDefault = ::ini();
+        SheetQuestion fallback = askedBy(removeOf(second), @"Remove", @"Cancel", w);
+        bool keptDefault = ::ini() == iniDefault && profilesFile() == fileWas && profileCard(@"Removes B") != nil;
+        CHECK(inUse.ok && both.ok && fallback.ok && keptUse && keptBoth && keptDefault &&
+                  inUse.details == goes + " It is the profile in use: New QSO then writes the log's own station fields." &&
+                  both.details == goes + " It is the profile in use and the default: New QSO then writes the log's own station fields, also after "
+                                         "Nextpad++ starts again." &&
+                  fallback.details == goes + " It is the default profile: Nextpad++ then starts with the profile last in use.",
+              "What a profile's Remove says follows what it is: in use \"%s\"; in use and the default \"%s\"; the default \"%s\"; Cancel keeps it "
+              "and the ini each time (%d %d %d)",
+              inUse.details.c_str(), both.details.c_str(), fallback.details.c_str(), keptUse, keptBoth, keptDefault);
+    }
+    {  // The list changed while it asks: the profile before it duplicated, so a copy is where it was. Remove removes it by its name.
+        askedBy(removeOf(second), @"Remove", nil, w);
+        [findButton(first, @"Duplicate") performClick:nil];
+        std::vector<std::string> during = profileRecords(), expected;
+        std::string listed = profileNames(), iniDuring = iniWithout("profileDefault");
+        SheetQuestion gone = answerSheet(w, @"Remove", @"Remove");
+        for (const std::string &r : during)
+            if (profileNameOf(r) != "Removes B") expected.push_back(r);
+        bool exactly = profileRecords() == expected && expected.size() + 1 == during.size() && !profileCard(@"Removes B") &&
+                       profileCard(@"Removes A copy") != nil;
+        bool iniExactly = iniValue("profileDefault").empty() && iniValue("qsoProfile") == "Removes A" && iniWithout("profileDefault") == iniDuring;
+        NSString *said = ((NSTextField *)viewWithIdentifier(page, @"settings.profiles.status")).stringValue;
+        CHECK(gone.ok && exactly && iniExactly && [said isEqualToString:@"Removed Removes B."],
+              "The profile before it duplicated while its Remove asks (%s): Remove removes exactly it, by its name (%s); the default cleared "
+              "with it, the ini's other lines as they were (%d); \"%s\"",
+              listed.c_str(), profileNames().c_str(), iniExactly, said.UTF8String);
+    }
+    {  // The profile in use removed (it stays named in qsoProfile, matching none), then the copy; what was in use and the default put back.
+        SheetQuestion active = askedBy(removeOf(first), @"Remove", @"Remove", w);
+        bool activeGone = !profileCard(@"Removes A") && iniValue("qsoProfile") == "Removes A";
+        SheetQuestion copy = askedBy(removeOf(profileCard(@"Removes A copy")), @"Remove", @"Remove", w);
+        if (!defaultWas.empty()) press(profileCard(@(defaultWas.c_str())), @"profile.makedefault");
+        if (NSView *was = inUseWas.empty() ? nil : profileCard(@(inUseWas.c_str()))) press(was, @"profile.activate");
+        else if (NSControl *chosen = (NSControl *)viewWithIdentifier(page, @"settings.station.profile")) {  // Log's Own
+            if ([chosen isKindOfClass:NSSegmentedControl.class]) ((NSSegmentedControl *)chosen).selectedSegment = 0;
+            else [(NSPopUpButton *)chosen selectItemAtIndex:0];
+            [chosen sendAction:chosen.action to:chosen.target];
+        }
+        CHECK(active.ok && copy.ok && activeGone && active.message == "Remove the profile Removes A?" &&
+                  active.details == goes + " It is the profile in use: New QSO then writes the log's own station fields." &&
+                  copy.message == "Remove the profile Removes A copy?" && copy.details == goes && profileNames() == namesWas &&
+                  iniValue("qsoProfile") == inUseWas && iniValue("profileDefault") == defaultWas,
+              "The profile in use removed (%d), then the copy: the profiles as before (%s), the profile in use \"%s\" and the default \"%s\" as "
+              "they were",
+              activeGone, profileNames().c_str(), iniValue("qsoProfile").c_str(), iniValue("profileDefault").c_str());
+    }
     doneWithSettings();
 }
 

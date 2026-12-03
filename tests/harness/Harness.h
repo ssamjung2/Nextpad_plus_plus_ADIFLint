@@ -392,6 +392,15 @@ struct SheetQuestion {
 SheetQuestion askedBy(NSButton *button, NSString *action, NSString *answer, NSWindow *w = nil);
 /// The sheet up on `w` (asked by an earlier askedBy, or queued behind one) waited for, read and answered with `answer`.
 SheetQuestion answerSheet(NSWindow *w, NSString *action, NSString *answer);
+/// A Settings section's panel ("spotsources", "station": the section lent to a window of its own), opened from the Panels menu as a
+/// person opens it and waited for: its window (settings.panel.<panel>), nil when none came.
+NSWindow *openSectionPanel(NSString *panel);
+/// The station profiles file's records (ADIFLint-profiles.adi in the run's folder), in its order: a line each after its header.
+std::vector<std::string> profileRecords();
+/// A profile record's name (its APP_ADIFLINT_PROFILE); "" when it has none.
+std::string profileNameOf(const std::string &record);
+/// The station profiles' names, in the file's order, joined by ", ".
+std::string profileNames();
 /// A row of buttons in Settings (its page, its buttons in order; the Manage... that shows them, or the card they are in, opened first).
 struct SettingsButtonRow {
     NSString *page;

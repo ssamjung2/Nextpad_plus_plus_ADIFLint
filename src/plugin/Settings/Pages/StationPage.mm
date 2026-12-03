@@ -468,20 +468,48 @@ static std::string trimmed(std::string_view s) {
     [made focusName];
 }
 
+// Remove asks first (the base page's question, a sheet on the window the card and its Remove button are in: Settings', as Your
+// Station's panel takes only Your Station's rows), naming the profile as its card does and saying what goes with it. Answered Remove,
+// the profile it named goes, found again by its name (no two profiles share one) among the profiles as they are then, so a list changed
+// while it asked loses no other. The default is cleared with it; the profile in use stays named in qsoProfile, which then matches no
+// profile (station::chosenProfile() is 0), so New QSO writes the log's own station fields.
 - (void)profileCardRemove:(ADIFProfileCard *)card {
     std::vector<adif::StationProfile> list = station::profiles();
     NSUInteger index = [self profileIndex:card in:list];
     if (index == NSNotFound) return;
     NSString *name = card.profileName;
-    list.erase(list.begin() + (long)index);
-    if (!station::saveProfiles(list)) {
-        [card setStatus:T(@"The profiles file could not be written.") failed:YES];
-        return;
-    }
-    if (station::defaultProfile() == ADIFStd(name)) station::setDefaultProfile("");
-    [self rebuildProfiles];
-    [self summarize];
-    [self setProfilesStatus:TF(@"Removed {name}.", @{@"name" : name}) failed:NO];
+    std::string key = list[index].name;
+    bool inUse = station::chosenProfile() == (NSInteger)index + 1, isDefault = station::defaultProfile() == key;
+    NSString *details = T(@"Its station fields, Station Facts, LoTW upload settings and logbook account choices go with it. QSOs already "
+                          @"logged keep their station fields.");
+    NSString *after = inUse && isDefault ? T(@"It is the profile in use and the default: New QSO then writes the log's own station fields, "
+                                             @"also after Nextpad++ starts again.")
+                      : inUse            ? T(@"It is the profile in use: New QSO then writes the log's own station fields.")
+                      : isDefault        ? T(@"It is the default profile: Nextpad++ then starts with the profile last in use.")
+                                         : nil;
+    if (after) details = [details stringByAppendingFormat:@" %@", after];
+    __weak ADIFStationPage *weakSelf = self;
+    [self ask:TF(@"Remove the profile {name}?", @{@"name" : name})
+        details:details
+         action:T(@"Remove")
+           from:card
+           then:^{
+               ADIFStationPage *me = weakSelf;
+               if (!me) return;
+               std::vector<adif::StationProfile> now = station::profiles();
+               size_t at = 0;
+               while (at < now.size() && now[at].name != key) ++at;
+               if (at == now.size()) return;  // gone meanwhile
+               now.erase(now.begin() + (long)at);
+               if (!station::saveProfiles(now)) {
+                   [[me profileCardNamed:name] setStatus:T(@"The profiles file could not be written.") failed:YES];
+                   return;
+               }
+               if (station::defaultProfile() == key) station::setDefaultProfile("");
+               [me rebuildProfiles];
+               [me summarize];
+               [me setProfilesStatus:TF(@"Removed {name}.", @{@"name" : name}) failed:NO];
+           }];
 }
 
 // The certificate chosen in a card's popup, kept at once: one whose key has a passphrase that none saved unlocks asks
