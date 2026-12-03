@@ -2,7 +2,10 @@
 // slow connection) and when Settings asks; one that is out is downloaded, read into the checks' tables, and checked
 // against its own test QSOs. Kept in the plugin config folder (ADIF/NNN/), so later runs have it without the network.
 //
-// Threading: the main thread, but for a release's archive unpacked (ditto) on a global queue, its result back on the main queue.
+// Settings:    adifCheckWeekly (its chore follows it), adifCheckedAt, adifUpdateNote.
+// Identifiers: org.nextpad.adiflint.chore.adifcheck, the weekly look's chore (Foundation/Chores.h), asked each day.
+// Threading:   the main thread, the chore's work too, but for a release's archive unpacked (ditto) on a global queue, its result back
+//              on the main queue.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -13,7 +16,9 @@ extern NSString *const ADIFSpecUpdateChangedNotification;  // a look finished, o
 
 namespace adifupdates {
 
-void startIfWanted();                                     // NPPN_READY: a newer version kept from before; the weekly look, when due
+void startIfWanted();                                     // NPPN_READY: a newer version kept from before; the weekly look, when due,
+                                                          // and its chore while adifCheckWeekly is on
+void shutdown();                                          // NPPN_SHUTDOWN: the chore stopped
 void checkNow(void (^done)(BOOL ok, NSString *message));  // Settings' Check Now (main queue)
 bool weekly();                                            // "adifCheckWeekly": on unless switched off
 void setWeekly(bool on);

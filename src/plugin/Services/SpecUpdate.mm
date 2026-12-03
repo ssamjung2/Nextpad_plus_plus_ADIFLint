@@ -1,9 +1,11 @@
 // Newer ADIF versions: see SpecUpdate.h. The facts about what adif.org.uk publishes are in adif_spec_update.h.
 #import "Services/SpecUpdate.h"
 
+#import "Foundation/Chores.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/SettingChanged.h"
 #import "Foundation/Strings.h"
 #include "adif_lint.h"
 #include "adif_spec.h"
@@ -22,6 +24,14 @@ constexpr long long kWeek = 7 * 86400;
 NSString *const kLatest = @"https://adif.org.uk/adiflatestrelease.txt";  // "318": the newest release, three digits
 
 bool gChecking = false;
+
+// The weekly look's chore asks each day whether a week has passed since the last look, rather than each week: the system runs a
+// chore within its tolerance before or after each nominal time, the first an interval after it is scheduled
+// (NSBackgroundActivityScheduler.h, tolerance; macOS 27.2 SDK, read 2026-12-02), so a weekly one could come before the week since
+// the last look is up (that look skipped, the next a week later), or a week after a start that came days after the last look.
+constexpr const char *kChore = "adifcheck";      // org.nextpad.adiflint.chore.adifcheck (Foundation/Chores.h)
+constexpr NSTimeInterval kAskEvery = 86400;      // a day
+id gWeeklyObserver = nil;                        // adifCheckWeekly: the chore scheduled and stopped with it
 
 std::string joined(const std::vector<std::string> &v, const char *sep) {
     std::string out;
@@ -156,6 +166,9 @@ void finish(void (^done)(BOOL, NSString *), bool ok, const std::string &message)
     if (done) done(ok, ADIFString(message));
 }
 
+// The weekly look is due: switched on, and a week passed since the last.
+bool due() { return weekly() && (long long)time(nullptr) - settings::adifCheckedAt.get64() >= kWeek; }
+
 // Look: the newest release number; when it is newer than ADIF Lint knows (and not in use already), its archive, unpacked
 // into ADIF/NNN/, read and used.
 void look(void (^done)(BOOL ok, NSString *message)) {
@@ -189,6 +202,23 @@ void look(void (^done)(BOOL ok, NSString *message)) {
     });
 }
 
+// The chore's work: the look, when it is due, as at start; none while Settings' Check Now is looking (that look counts). Put off
+// when the system asks only before the look starts: nothing is written until adif.org.uk answers, so it stays due; once asked, the
+// look runs to its end, which ends the run.
+void lookIfDue(chores::ShouldDefer shouldDefer, chores::Finished finished) {
+    if (!due() || gChecking) return finished(chores::Ended::Done);
+    if (shouldDefer()) return finished(chores::Ended::Deferred);
+    look(^(BOOL, NSString *) { finished(chores::Ended::Done); });
+}
+
+// The chore scheduled while the weekly look is on, stopped while it is off.
+void scheduleIfWanted() {
+    if (!weekly()) chores::stop(kChore);
+    else if (!chores::scheduled(kChore))
+        chores::schedule(kChore, kAskEvery, kAskEvery / 2,  // half the interval: the system's default tolerance
+                         ^(chores::ShouldDefer shouldDefer, chores::Finished finished) { lookIfDue(shouldDefer, finished); });
+}
+
 }  // namespace
 
 bool weekly() { return settings::adifCheckWeekly.get(); }
@@ -204,8 +234,16 @@ void checkNow(void (^done)(BOOL ok, NSString *message)) { look(done); }
 
 void startIfWanted() {
     useKept();
-    long long last = settings::adifCheckedAt.get64();
-    if (weekly() && (long long)time(nullptr) - last >= kWeek) look(nil);
+    if (due()) look(nil);
+    if (!gWeeklyObserver)
+        gWeeklyObserver = settings::observe({&settings::adifCheckWeekly.spec}, nil, ^(NSNotification *) { scheduleIfWanted(); });
+    scheduleIfWanted();
+}
+
+void shutdown() {
+    if (gWeeklyObserver) [NSNotificationCenter.defaultCenter removeObserver:gWeeklyObserver];
+    gWeeklyObserver = nil;
+    chores::stop(kChore);
 }
 
 }  // namespace adifupdates

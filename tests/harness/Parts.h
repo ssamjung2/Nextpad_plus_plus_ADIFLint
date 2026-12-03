@@ -423,6 +423,7 @@ void report();
 
 namespace chores {
 /// Each chore's scheduler as the system was given it, and its block run once as the scheduler runs it: the local database's hourly
-/// upkeep (old spots removed, a backup when a day has passed), put off when the system asks.
+/// upkeep (old spots removed, a backup when a day has passed) and the weekly ADIF check (asked each day, a look when a week has
+/// passed, against the fixture), each put off when the system asks; the weekly one stopped and scheduled again with its switch.
 void chores();
 }  // namespace chores

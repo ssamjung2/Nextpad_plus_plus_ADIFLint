@@ -2,7 +2,8 @@
 
 // The chores' checks: each chore's scheduler as the system was given it, and its block run once as the scheduler runs it (the
 // plugin's ADIFChores entries, by the runtime) rather than waited for: the local database's hourly upkeep, against the run's own
-// database and Backups folder (the plugins' config folder is the run's).
+// database and Backups folder (the plugins' config folder is the run's); the weekly ADIF check, against the lookup fixtures' adif.org.uk
+// (ADIFLINT_FAKE_LOOKUP_DIR: never the network), and its switch on Settings' Linting page.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -126,7 +127,7 @@ void turn(NSSwitch *s, bool on) {
 void chores() {
     const bool settingsShown = settingsWindow().visible;
     const std::string pageKept = iniValue("settingsPage");  // the page Settings shows next (its pages are shown here)
-    const long long backupBefore = iniTime("dbLastBackupEpoch");
+    const long long backupBefore = iniTime("dbLastBackupEpoch"), lookedBefore = iniTime("adifCheckedAt");
     const bool autoBackupBefore = iniValue("dbAutoBackup") == "1";
 
     // The local database's upkeep: old spots removed each hour, a backup when a day has passed since the last; once a minute after
@@ -186,9 +187,51 @@ void chores() {
           "the database's chore within a day of the last backup: none made (told %ld, backups %lu, last backup %lld s ago)", early->result,
           (unsigned long)autoBackups().count, (long long)time(nullptr) - iniTime("dbLastBackupEpoch"));
 
-    // As the run found them: backups on or off, the last one's time, Settings' page.
+    // The weekly ADIF check: asked each day, it looks when a week has passed since the last look (adifCheckedAt), as at start.
+    NSDictionary *adif = chore(@"adifcheck");
+    CHECK(is(adif, @"org.nextpad.adiflint.chore.adifcheck", 86400, 43200, -1), "the weekly ADIF check's chore: asked daily, half a day "
+          "either side, repeating, at background quality of service, no first run (the start looks itself) (%s)", said(adif).c_str());
+    now = (long long)time(nullptr);
+    setTime(@"adifCheckedAt", now - 8 * 86400);
+    auto looked = runOnce(@"adifcheck", false);
+    long long at = iniTime("adifCheckedAt");
+    std::string note = iniValue("adifUpdateNote");
+    CHECK(looked->ended && looked->result == NSBackgroundActivityResultFinished && looked->workOnMain && at >= now &&
+              note.find("ADIF 3.1.8") != std::string::npos,
+          "the weekly ADIF check's chore, a week after the last look: looked (the fixture answered), adifCheckedAt written, its work on "
+          "the main thread (told %ld, on the main thread %d, looked %lld s ago: %s)",
+          looked->result, looked->workOnMain, (long long)time(nullptr) - at, note.c_str());
+    setTime(@"adifCheckedAt", now - 6 * 86400);
+    auto notYet = runOnce(@"adifcheck", false);
+    CHECK(notYet->ended && notYet->result == NSBackgroundActivityResultFinished && iniTime("adifCheckedAt") == now - 6 * 86400,
+          "the weekly ADIF check's chore, six days after the last look: no look (told %ld, last look %lld s ago)", notYet->result,
+          (long long)time(nullptr) - iniTime("adifCheckedAt"));
+    setTime(@"adifCheckedAt", now - 8 * 86400);
+    auto putOff = runOnce(@"adifcheck", true);
+    CHECK(putOff->ended && putOff->result == NSBackgroundActivityResultDeferred && iniTime("adifCheckedAt") == now - 8 * 86400,
+          "the weekly ADIF check's chore, put off by the system: no look, still due (told %ld, last look %lld s ago)", putOff->result,
+          (long long)time(nullptr) - iniTime("adifCheckedAt"));
+
+    // Switched off on Settings' Linting page: the chore stopped, and a run already on its way to the main thread does nothing.
+    long long scheduledAs = [chore(@"adifcheck")[@"made"] longLongValue];
+    NSSwitch *weekly = settingsSwitch(@"linting", @"settings.adifversion.weekly");
+    auto onItsWay = start(@"adifcheck", false);
+    turn(weekly, false);
+    NSDictionary *off = chore(@"adifcheck");
+    if (onItsWay->began) waitUntil([&] { return onItsWay->ended; });
+    CHECK(iniValue("adifCheckWeekly") == "0" && !off && onItsWay->ended && iniTime("adifCheckedAt") == now - 8 * 86400,
+          "the weekly ADIF check switched off: its chore stopped (%s), and a run on its way looked not (ended %d, last look %lld s ago)",
+          said(off).c_str(), onItsWay->ended, (long long)time(nullptr) - iniTime("adifCheckedAt"));
+    turn(weekly, true);
+    NSDictionary *on = chore(@"adifcheck");
+    CHECK(iniValue("adifCheckWeekly") != "0" && is(on, @"org.nextpad.adiflint.chore.adifcheck", 86400, 43200, -1) &&
+              [on[@"made"] longLongValue] > scheduledAs,
+          "the weekly ADIF check switched on again: its chore scheduled again (%s)", said(on).c_str());
+
+    // As the run found them: backups on or off, the last backup's and the last look's times, Settings' page.
     if (!autoBackupBefore) turn(backups, false);
     setTime(@"dbLastBackupEpoch", backupBefore);
+    setTime(@"adifCheckedAt", lookedBefore);
     if (!pageKept.empty()) showSettingsPage(@(pageKept.c_str()));
     if (!settingsShown) doneWithSettings();
 }

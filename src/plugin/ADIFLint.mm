@@ -833,6 +833,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 syncengine::shutdown();
                 radio::shutdown();
                 localdb::shutdown();
+                adifupdates::shutdown();
                 editor::unregisterPanel();
                 break;
             case NPPN_BUFFERACTIVATED:
