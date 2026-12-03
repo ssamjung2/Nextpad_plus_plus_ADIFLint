@@ -146,11 +146,14 @@ Also run, before a pull request that touches the plugin or the core:
   spots' tick; a setting); each layer's drawing is an interval `layer.NAME`; each scenario reports the process's
   footprint (`footprintMB`); an end's picture also says whether the screen held every layer whole ("held whole").
   The sets `pinch` and `globe` time large pinches and the globe's gestures, `zooms` a drag and a pinch at each of a
-  list of zooms, `sharp` keeps the globe's turned frame and its end's sharp frame at each zoom for comparing, and
+  list of zooms, `sharp` compares the globe's turned frame with its end's sharp one at each zoom, by day and by Night, default and
+  heavy layers, writing the shares of pixels past 8, 32 and 64 levels (`apart8pct`, `apart32pct`, `apart64pct`,
+  `apartMean`, `lastTurned`) and a map of where for the worst of each (`OUT-sharp-KIND.png`), and
   `texture` times the making of the globe's pictures; a scenario waits for those pictures first. The set `reach`
   counts how far the globe's turn goes before a step is drawn (held arrow keys at the key repeat's interval, or
   `ADIFLINT_BENCH_KEY_GAP` seconds, and a drag half way round), `making` times the globe's pictures made after it
-  is chosen and the main thread's longest hold meanwhile (`holdLongest`). `ADIFLINT_BENCH_FOOTPRINT=1` adds the
+  is chosen and the main thread's longest hold meanwhile (`holdLongest`). The set `night` times a flat map's steps
+  by Night, held keys too, and `pinch` the heavy layers by Night on 10k as well. `ADIFLINT_BENCH_FOOTPRINT=1` adds the
   memory by store (the footprint tool's categories and the Map's own stores), and `ADIFLINT_BENCH_SHOWN=1` with
   `ADIFLINT_BENCH_PICTURES` keeps each settled picture as the window server shows it as well. The gestures'
   checks are the harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers` (its "no layer
