@@ -163,26 +163,6 @@ std::string sharpAtEnd(int draws) {
     return back && drawnNow && same ? "" : std::string("unmoved ") + (back ? "1" : "0") + ", drawn " + (drawnNow ? "1" : "0") + ", fresh " + (same ? "1" : "0");
 }
 
-// The pixels of a part of the view (points, y up) where two of the window server's pictures of it (mapShown's) differ by more than two
-// levels in a sample (the window server's own rounding of translucent layers); SIZE_MAX when they can't be compared.
-size_t pixelsApart(NSData *a, NSData *b, NSRect part) {
-    if (!a.length || a.length != b.length) return SIZE_MAX;
-    CGFloat s = mapw.backingScaleFactor;
-    size_t w = (size_t)std::lround(NSWidth(mapView.bounds) * s), h = a.length / 4 / w;
-    size_t x0 = (size_t)std::max(0.0, NSMinX(part) * s), x1 = std::min(w, (size_t)(NSMaxX(part) * s));
-    size_t y0 = (size_t)std::max(0.0, (NSHeight(mapView.bounds) - NSMaxY(part)) * s), y1 = std::min(h, (size_t)((NSHeight(mapView.bounds) - NSMinY(part)) * s));
-    const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
-    size_t n = 0;
-    for (size_t row = y0; row < y1; ++row)
-        for (size_t col = x0; col < x1; ++col)
-            for (size_t k = 0, i = (row * w + col) * 4; k < 4; ++k)
-                if (std::abs((int)x[i + k] - (int)y[i + k]) > 2) {
-                    ++n;
-                    break;
-                }
-    return n;
-}
-
 void segment(NSString *ident, NSInteger i) {
     NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, ident);
     if (!bar || bar.selectedSegment == i) return;

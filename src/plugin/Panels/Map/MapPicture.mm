@@ -300,7 +300,7 @@ CIContext *nightContext() {
 
 - (void)drawGround:(CGContextRef)ctx {
     MAP_INTERVAL("layer.ground");
-    [self drawGroundPicture:ctx];
+    [self drawForScreen:^{ [self drawGroundPicture:ctx]; }];
     ++_layerDraws[(size_t)PictureLayer::Ground];
 }
 

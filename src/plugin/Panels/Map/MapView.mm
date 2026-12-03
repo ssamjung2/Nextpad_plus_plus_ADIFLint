@@ -758,6 +758,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (changed & mapview::kTurnedLayers) ++_turnGeneration;
     bool night = mapview::paletteAt(_look.palette).night != mapview::paletteAt(look.palette).night;
     _look = look;
+    if (look.terrain <= 0) [self letGoOfRelief];
     if (night) [self updateNightFilters];
     [self markLayers:changed];
 }

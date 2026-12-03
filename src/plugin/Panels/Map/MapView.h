@@ -404,6 +404,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::vector<std::pair<NSRect, std::string>> _legendKeys;  // its entries that a click turns off or on
     std::vector<std::pair<std::string, bool>> _legendNames;   // theirs as they read, and whether off (accessibility actions)
     std::shared_ptr<struct ReliefShown> _reliefShown;          // the globe's terrain as last drawn (MapRelief.mm)
+    std::shared_ptr<struct ReliefKept> _reliefKept;            // the terrain's shadows and light kept as grey images (MapRelief.mm)
+    size_t _reliefMade, _reliefFreed, _reliefDrawn[2];          // those made, let go; drawings from them, from the indexed images
+    BOOL _reliefIndexedForTests;                                // the terrain drawn from the indexed images alone (the harness's)
     NSRect _frameArea;                                          // what the frame draws: the view's bounds, or the ground's with its margin
     NSView *_hoverRingsView;                                    // over the map: the spot under the pointer's turning ring
     std::shared_ptr<mapview::MapCaches> _caches;                // what the drawing keeps between frames (MapCaches.h)
@@ -643,7 +646,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// A layer drawn into the current graphics context (its view's drawRect:): for the screen as by day (by Night its view's or the
 /// frame's filter recolours it); through a parent by Night recoloured as those filters recolour it.
 - (void)drawPictureLayer:(mapview::PictureLayer)layer;
-/// `draw` (a layer view's display by Core Animation) marked as the screen's drawing, which drawPictureLayer: draws as by day.
+/// `draw` (Core Animation's display of a layer view, or of the ground) marked as the screen's drawing: drawPictureLayer: draws it as
+/// by day, and the terrain draws for Core Animation's rendering (MapRelief.mm).
 - (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw;
 /// The Night palette's filters set on the picture's frame, hover's and the chrome's views for the window's colour space, or taken off
 /// by day: called when the palette, the window or its colour space changes.
@@ -746,6 +750,17 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 // The terrain (MapRelief.mm).
 @interface ADIFMapView (Relief)
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land;  // in plane units, over the land just filled
+/// The terrain's shadows and light kept as grey images let go (the terrain turned off).
+- (void)letGoOfRelief;
+/// The terrain's memory in MB ("relief.grey 42.5, relief.kept 64.0"): the image and its smaller copies, and the shadows and light kept
+/// as grey images. For the benchmark's memory by store.
+- (NSString *)reliefStoresForTests;
+/// The terrain's drawings since the view was made, those that drew from the kept images and those that drew from the indexed ones;
+/// the kept images made, let go, and whether they are held now. For the harness.
+- (NSString *)reliefDrawsForTests;
+/// The terrain drawn from the indexed images alone (YES) or as the Map chooses, the layers that draw it drawn again: the harness's
+/// reference for the screen's picture.
+- (void)setReliefIndexedForTests:(BOOL)indexed;
 @end
 
 @interface ADIFMapView (Layers)

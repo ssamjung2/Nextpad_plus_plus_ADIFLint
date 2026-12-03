@@ -242,6 +242,9 @@ bool layersMarked();
 NSData *mapShown();
 /// How many bytes of two such pictures differ (the longer's length when their lengths do).
 size_t bytesDiffering(NSData *a, NSData *b);
+/// The pixels of a part of the view (points, y up) where two such pictures differ by more than two levels in a sample (the window
+/// server's own rounding of translucent layers); SIZE_MAX when they can't be compared.
+size_t pixelsApart(NSData *a, NSData *b, NSRect part);
 /// The Map's view with that identifier, in window coordinates (NSZeroRect none).
 NSRect inWindow(NSString *ident);
 /// A layer's box: map.<show|overlay|labels>.<layer>.
@@ -277,7 +280,8 @@ double colourGap(NSColor *a, NSColor *b);
 double regionMiddle(double lon, double lat);
 /// Projections, colours, lines, Fit Log, the globe, Region, the zones, the palettes, day and night.
 void drawing();
-/// Terrain: the Himalaya shaded, the open sea as it was, on every projection.
+/// Terrain: the Himalaya shaded, the open sea as it was, on every projection; its kept images drawn and let go, the screen's picture
+/// the indexed images'.
 void terrain();
 /// Space weather from NOAA SWPC's fixtures, the aurora, the NCDXF beacons.
 void propagation();

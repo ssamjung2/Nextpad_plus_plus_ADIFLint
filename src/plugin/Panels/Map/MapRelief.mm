@@ -10,8 +10,20 @@
 // of it instead: the part they show, from the copy whose pixels are no farther apart than the
 // device's (never magnified past what the image itself gives): drawing the whole image costs its
 // conversion, some 180 ms (measured, report h8m2c), whatever part of it shows.
+//
+// Kept converted: the full image's shadows and light are also kept as grey images (the tables
+// applied once; 64 MB, made the first time the terrain is drawn, let go when it is turned off), the
+// same bytes as the indexed images wherever CoreGraphics draws them into a bitmap. On the screen Core
+// Animation renders a layer's queued drawing, and takes the two otherwise: a grey image it puts on
+// the GPU as it is, an indexed one it has CoreGraphics expand (and, shrunk, resample) on the CPU,
+// some 150 to 300 ms at each new zoom. Enlarged, the two give the same pixels; shrunk (a flat map
+// from 1x to about 3x), the GPU's filter and CoreGraphics' differ, up to some 30 levels in the slopes,
+// whatever the grey images' colour space (measured on macOS 27). So the screen's drawing takes the
+// kept images where they are enlarged and the indexed ones where they are shrunk: the screen shows
+// the indexed images' picture at every zoom.
 
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapLayerTable.h"
 
 #include <ImageIO/ImageIO.h>
 #include <algorithm>
@@ -43,25 +55,55 @@ struct Relief {
 struct Cut {
     CGImageRef shadow = nullptr, light = nullptr;
     CGRect onPlane = CGRectNull;  // where they go, Equirectangular (west, south, width, height in degrees)
+    CGRect part = CGRectNull;     // the level's pixels they hold
 };
 
 // The grey read as shadows (0 black to 128 and over white) and as light (128 and under black, 255
 // white).
+struct ShadeTables {
+    unsigned char dark[256], lit[256];
+};
+const ShadeTables &shadeTables() {
+    static const ShadeTables t = [] {
+        ShadeTables s;
+        for (int v = 0; v < 256; ++v) {
+            s.dark[v] = (unsigned char)(v >= 128 ? 255 : std::lround(v * 255.0 / 128));
+            s.lit[v] = (unsigned char)(v <= 128 ? 0 : std::lround((v - 128) * 255.0 / 127));
+        }
+        return s;
+    }();
+    return t;
+}
+
+// The grey through the tables as indexed colour spaces.
 void shadeImages(CGDataProviderRef provider, size_t w, size_t h, CGImageRef *shadow, CGImageRef *light) {
     static CGColorSpaceRef shadows = nullptr, lights = nullptr;
     if (!shadows) {
-        unsigned char dark[256], lit[256];
-        for (int v = 0; v < 256; ++v) {
-            dark[v] = (unsigned char)(v >= 128 ? 255 : std::lround(v * 255.0 / 128));
-            lit[v] = (unsigned char)(v <= 128 ? 0 : std::lround((v - 128) * 255.0 / 127));
-        }
         CGColorSpaceRef grey = CGColorSpaceCreateDeviceGray();
-        shadows = CGColorSpaceCreateIndexed(grey, 255, dark);
-        lights = CGColorSpaceCreateIndexed(grey, 255, lit);
+        shadows = CGColorSpaceCreateIndexed(grey, 255, shadeTables().dark);
+        lights = CGColorSpaceCreateIndexed(grey, 255, shadeTables().lit);
         CGColorSpaceRelease(grey);
     }
     *shadow = CGImageCreate(w, h, 8, 8, w, shadows, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
     *light = CGImageCreate(w, h, 8, 8, w, lights, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
+}
+
+// The grey through the tables once, kept as grey images (device grey, as the indexed spaces' base), each with its own bytes: they
+// live as long as the images, which Core Animation's queued drawing may hold past their owner.
+void keptImages(const uint8_t *grey, size_t w, size_t h, CGImageRef *shadow, CGImageRef *light) {
+    static CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+    const ShadeTables &t = shadeTables();
+    for (CGImageRef *out : {shadow, light}) {
+        const unsigned char *table = out == shadow ? t.dark : t.lit;
+        CFMutableDataRef bytes = CFDataCreateMutable(nullptr, (CFIndex)(w * h));
+        CFDataSetLength(bytes, (CFIndex)(w * h));
+        uint8_t *to = CFDataGetMutableBytePtr(bytes);
+        for (size_t i = 0; i < w * h; ++i) to[i] = table[grey[i]];
+        CGDataProviderRef provider = CGDataProviderCreateWithCFData(bytes);
+        CFRelease(bytes);
+        *out = CGImageCreate(w, h, 8, 8, w, space, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
+        CGDataProviderRelease(provider);
+    }
 }
 
 Cut cut(const Relief &r, size_t level, long x0, long y0, long x1, long y1) {
@@ -71,6 +113,7 @@ Cut cut(const Relief &r, size_t level, long x0, long y0, long x1, long y1) {
     if (x1 <= x0 || y1 <= y0 || level >= r.levelShadow.size() || !r.levelShadow[level] || !r.levelLight[level]) return c;
     CGRect part = CGRectMake(x0, y0, x1 - x0, y1 - y0);
     c.shadow = CGImageCreateWithImageInRect(r.levelShadow[level], part), c.light = CGImageCreateWithImageInRect(r.levelLight[level], part);
+    c.part = part;
     c.onPlane = CGRectMake(-180 + x0 * 360.0 / l.w, 90 - y1 * 180.0 / l.h, (x1 - x0) * 360.0 / l.w, (y1 - y0) * 180.0 / l.h);
     return c;
 }
@@ -86,11 +129,13 @@ void drawShade(CGContextRef ctx, CGRect rect, CGImageRef shadow, CGImageRef ligh
     CGContextDrawImage(ctx, rect, light);
 }
 
+bool gReliefRead = false;  // relief() asked once (the image read, or found missing)
+
 const Relief &relief() {
     static Relief r;
     static bool tried = false;
     if (tried) return r;
-    tried = true;
+    tried = gReliefRead = true;
     Dl_info info{};
     if (!dladdr((const void *)&relief, &info) || !info.dli_fname) return r;
     std::string path = info.dli_fname;
@@ -166,12 +211,46 @@ double sample(const Relief::Level &l, double lon, double lat) {
 
 }  // namespace
 
-// The globe's terrain as last drawn, and the view it was drawn for.
+// The full image's shadows and light kept as grey images, and each a degree of latitude at a time, north first (as relief()'s).
+struct ReliefKept {
+    CGImageRef shadow = nullptr, light = nullptr;
+    std::vector<CGImageRef> shadowBands, lightBands;
+    size_t bytes = 0;
+    ~ReliefKept() {
+        for (CGImageRef im : {shadow, light})
+            if (im) CGImageRelease(im);
+        for (auto *v : {&shadowBands, &lightBands})
+            for (CGImageRef im : *v) CGImageRelease(im);
+    }
+};
+
+namespace {
+
+// The same cut of the kept images, released by the caller: none for a smaller copy's (the full image's alone are kept: a cut of a
+// smaller copy is shrunk on the screen, so drawn from the indexed images there).
+Cut keptCut(const ReliefKept *kept, size_t level, const Cut &c) {
+    Cut k;
+    if (!kept || level != 0 || !c.shadow) return k;
+    k.shadow = CGImageCreateWithImageInRect(kept->shadow, c.part), k.light = CGImageCreateWithImageInRect(kept->light, c.part);
+    k.onPlane = c.onPlane, k.part = c.part;
+    return k;
+}
+
+}  // namespace
+
+// The globe's terrain as last drawn, and the view it was drawn for; its shadows and light kept as grey images once drawn.
 struct ReliefShown {
     std::vector<uint8_t> px;
     size_t w = 0, h = 0;
     CGRect rect = CGRectNull;  // on the plane
     std::array<double, 7> view{};
+    CGImageRef shadow = nullptr, light = nullptr;
+    void letGo() {
+        for (CGImageRef im : {shadow, light})
+            if (im) CGImageRelease(im);
+        shadow = light = nullptr;
+    }
+    ~ReliefShown() { letGo(); }
 };
 
 @implementation ADIFMapView (Relief)
@@ -187,6 +266,19 @@ struct ReliefShown {
     if (fade <= 0) return;
     const Relief &r = relief();
     if (!r.shadow || !r.light) return;
+    const ReliefKept *kept = [self keptRelief];
+    // Each part drawn from the kept images, but for the screen where Core Animation shrinks it (the indexed ones, shrunk on the CPU).
+    bool usedKept = false, usedIndexed = false;
+    auto shade = [&](CGRect rect, CGImageRef keptShadow, CGImageRef keptLight, CGImageRef shadow, CGImageRef light, double strength) {
+        bool fromKept = keptShadow && keptLight;
+        if (fromKept && _drawingForScreen) {
+            CGAffineTransform m = CGContextGetCTM(ctx);
+            double wide = std::hypot(m.a, m.b) * rect.size.width, high = std::hypot(m.c, m.d) * rect.size.height;  // device pixels
+            fromKept = wide >= CGImageGetWidth(shadow) && high >= CGImageGetHeight(shadow);
+        }
+        (fromKept ? usedKept : usedIndexed) = true;
+        drawShade(ctx, rect, fromKept ? keptShadow : shadow, fromKept ? keptLight : light, strength);
+    };
     NSRect b = self.bounds;
     double ppu = [self ppu];
     CGRect view = CGRectMake(_cx - b.size.width / 2 / ppu, _cy - b.size.height / 2 / ppu, b.size.width / ppu, b.size.height / ppu);
@@ -222,12 +314,12 @@ struct ReliefShown {
                 columns(CGRectGetMinX(view), CGRectGetMaxX(view), &x0, &x1);
                 long y0 = (long)std::floor((90 - std::min(CGRectGetMaxY(view), 90.0)) / 180 * cutFrom.h) - 2;
                 long y1 = (long)std::ceil((90 - std::max(CGRectGetMinY(view), -90.0)) / 180 * cutFrom.h) + 2;
-                Cut c = cut(r, cutLevel, x0, y0, x1, y1);
-                drawShade(ctx, c.onPlane, c.shadow, c.light, strength);
-                CGImageRelease(c.shadow), CGImageRelease(c.light);
+                Cut c = cut(r, cutLevel, x0, y0, x1, y1), k = keptCut(kept, cutLevel, c);
+                shade(c.onPlane, k.shadow, k.light, c.shadow, c.light, strength);
+                CGImageRelease(c.shadow), CGImageRelease(c.light), CGImageRelease(k.shadow), CGImageRelease(k.light);
                 break;
             }
-            drawShade(ctx, CGRectMake(-180, -90, 360, 180), r.shadow, r.light, strength);
+            shade(CGRectMake(-180, -90, 360, 180), kept ? kept->shadow : nullptr, kept ? kept->light : nullptr, r.shadow, r.light, strength);
             break;
         case adif::Projection::Mercator:
         case adif::Projection::EqualEarth:
@@ -243,14 +335,14 @@ struct ReliefShown {
                     long x0, x1;
                     columns(CGRectGetMinX(view) / edge * 180, CGRectGetMaxX(view) / edge * 180, &x0, &x1);
                     long y0 = (long)std::lround(i * cutFrom.h / 180.0), y1 = (long)std::lround((i + 1) * cutFrom.h / 180.0);
-                    Cut c = cut(r, cutLevel, x0, y0, x1, y1);
+                    Cut c = cut(r, cutLevel, x0, y0, x1, y1), k = keptCut(kept, cutLevel, c);
                     if (!c.shadow) continue;
                     CGRect part = CGRectMake(c.onPlane.origin.x / 180 * edge, bottom, c.onPlane.size.width / 180 * edge, top - bottom);
-                    drawShade(ctx, part, c.shadow, c.light, strength);
-                    CGImageRelease(c.shadow), CGImageRelease(c.light);
+                    shade(part, k.shadow, k.light, c.shadow, c.light, strength);
+                    CGImageRelease(c.shadow), CGImageRelease(c.light), CGImageRelease(k.shadow), CGImageRelease(k.light);
                     continue;
                 }
-                drawShade(ctx, band, r.shadowBands[i], r.lightBands[i], strength);
+                shade(band, kept ? kept->shadowBands[i] : nullptr, kept ? kept->lightBands[i] : nullptr, r.shadowBands[i], r.lightBands[i], strength);
             }
             break;
         case adif::Projection::Globe: {
@@ -285,13 +377,15 @@ struct ReliefShown {
                         if (_pr.inverse(px, py, &lon, &lat)) shown.px[yy * shown.w + xx] = (uint8_t)std::lround(sample(l, lon, lat));
                     }
                 shown.rect = rect, shown.view = key;
+                shown.letGo();
             }
+            if (kept && !shown.shadow) keptImages(shown.px.data(), shown.w, shown.h, &shown.shadow, &shown.light);
             CFDataRef bytes = CFDataCreate(nullptr, shown.px.data(), (CFIndex)shown.px.size());  // its own copy, however long the images live
             CGDataProviderRef provider = CGDataProviderCreateWithCFData(bytes);
             CFRelease(bytes);
             CGImageRef shadow = nullptr, light = nullptr;
             shadeImages(provider, shown.w, shown.h, &shadow, &light);
-            drawShade(ctx, shown.rect, shadow, light, strength);
+            shade(shown.rect, kept ? shown.shadow : nullptr, kept ? shown.light : nullptr, shadow, light, strength);
             CGImageRelease(shadow);
             CGImageRelease(light);
             CGDataProviderRelease(provider);
@@ -299,6 +393,57 @@ struct ReliefShown {
         }
     }
     CGContextRestoreGState(ctx);
+    if (usedKept) ++_reliefDrawn[0];
+    if (usedIndexed) ++_reliefDrawn[1];
+}
+
+// The full image's shadows and light kept as grey images, made the first time the terrain is drawn after it was off; nil when the
+// image is missing (and for the harness's reference, setReliefIndexedForTests:).
+- (const ReliefKept *)keptRelief {
+    if (_reliefIndexedForTests) return nullptr;
+    if (_reliefKept) return _reliefKept.get();
+    const Relief &r = relief();
+    if (r.levels.empty()) return nullptr;
+    auto k = std::make_shared<ReliefKept>();
+    const Relief::Level &top = r.levels[0];
+    keptImages(top.px.data(), top.w, top.h, &k->shadow, &k->light);
+    if (!k->shadow || !k->light) return nullptr;
+    k->bytes = 2 * top.px.size();
+    for (int i = 0; i < 180; ++i) {  // as relief()'s bands
+        size_t y0 = (size_t)std::lround(i * top.h / 180.0), y1 = (size_t)std::lround((i + 1) * top.h / 180.0);
+        CGRect rows = CGRectMake(0, y0, top.w, y1 - y0);
+        k->shadowBands.push_back(CGImageCreateWithImageInRect(k->shadow, rows));
+        k->lightBands.push_back(CGImageCreateWithImageInRect(k->light, rows));
+    }
+    _reliefKept = k;
+    ++_reliefMade;
+    return k.get();
+}
+
+- (void)letGoOfRelief {
+    if (_reliefShown) _reliefShown->letGo();
+    if (!_reliefKept) return;
+    _reliefKept.reset();
+    ++_reliefFreed;
+}
+
+- (NSString *)reliefStoresForTests {
+    if (!gReliefRead) return @"relief.grey 0.0, relief.kept 0.0";  // not read until the terrain is first drawn
+    size_t grey = 0;
+    for (const Relief::Level &l : relief().levels) grey += l.px.size();
+    return [NSString stringWithFormat:@"relief.grey %.1f, relief.kept %.1f", grey / 1048576.0, (_reliefKept ? _reliefKept->bytes : 0) / 1048576.0];
+}
+
+- (NSString *)reliefDrawsForTests {
+    return [NSString stringWithFormat:@"drawn kept %zu, indexed %zu; kept made %zu, let go %zu, held %s", _reliefDrawn[0], _reliefDrawn[1],
+                                      _reliefMade, _reliefFreed, _reliefKept ? "yes" : "no"];
+}
+
+- (void)setReliefIndexedForTests:(BOOL)indexed {
+    _reliefIndexedForTests = indexed;
+    if (_reliefShown) _reliefShown->letGo();
+    _groundMarked = YES;
+    [self markLayers:mapview::layerBit(mapview::PictureLayer::Ground) | mapview::layerBit(mapview::PictureLayer::Map)];  // the terrain's
 }
 
 @end

@@ -2,7 +2,7 @@
 
 // The Interactive Map's drawing checks: each projection draws and still finds its square; lines to contacts in their markers'
 // colours; Fit Log; the globe turned by keys and brought home; Region; the zones on the globe; the palettes, day and night, Night
-// (red); terrain on every projection; space weather, the aurora and the NCDXF beacons from the fixtures.
+// (red); terrain on every projection, and its kept images; space weather, the aurora and the NCDXF beacons from the fixtures.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -365,6 +365,70 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     }
     CHECK(!terrainStrength.enabled && [terrainStrength.titleOfSelectedItem isEqualToString:@"Strong"],
           "Terrain off: its strength dimmed, and kept for next time");
+    // Its shadows and light kept as grey images: made the first time the terrain is drawn and let go when it is turned off. For the
+    // screen they are drawn where Core Animation enlarges the terrain, and the indexed images where it shrinks it (it shrinks the kept
+    // ones on the GPU, otherwise): so the window server's picture, shrunk (the world) and enlarged (the Himalaya), is the one the
+    // indexed images alone give, in the middle of the view (clear of the chrome's translucent parts, which the window server rounds
+    // a level or two otherwise from one picture to the next).
+    pick(proj, @"Equirectangular");
+    [findButton(mapw.contentView, @"World") performClick:nil];
+    auto said = [](NSString *hook) {
+        SEL sel = NSSelectorFromString(hook);
+        if (![mapView respondsToSelector:sel]) return std::string("none");
+        return std::string(((NSString * (*)(id, SEL)) objc_msgSend)(mapView, sel).UTF8String);
+    };
+    auto count = [&](const char *what) {  // a number reliefDrawsForTests says after `what`
+        std::string all = said(@"reliefDrawsForTests");
+        size_t at = all.find(what);
+        return at == std::string::npos ? -1L : std::atol(all.c_str() + at + std::strlen(what));
+    };
+    // The terrain drawn again after a change (its layer displayed by Core Animation's commit): waited for by its drawings' count.
+    auto drawnAgain = [&](const std::function<void()> &change) {
+        long was = count("drawn kept ") + count("indexed ");
+        change();
+        waitUntil([&] {
+            [mapView displayIfNeeded];
+            [NSClassFromString(@"CATransaction") flush];
+            return count("drawn kept ") + count("indexed ") > was;
+        });
+    };
+    SEL indexedSel = NSSelectorFromString(@"setReliefIndexedForTests:");
+    bool canIndex = [mapView respondsToSelector:indexedSel];
+    auto indexedOnly = [&](BOOL on) { ((void (*)(id, SEL, BOOL))objc_msgSend)(mapView, indexedSel, on); };
+    auto apartFromIndexed = [&] {  // the window server's picture against the same view drawn from the indexed images alone
+        NSData *own = mapShown();
+        if (!canIndex || !own.length) return SIZE_MAX;
+        drawnAgain([&] { indexedOnly(YES); });
+        NSData *indexed = mapShown();
+        drawnAgain([&] { indexedOnly(NO); });
+        return pixelsApart(own, indexed, NSInsetRect(mapView.bounds, NSWidth(mapView.bounds) / 4, NSHeight(mapView.bounds) / 4));
+    };
+    long made0 = count("made "), freed0 = count("let go "), kept0 = count("drawn kept "), indexed0 = count("indexed ");
+    drawnAgain([&] { setBox(terrainBox, true); });
+    long kept1 = count("drawn kept "), indexed1 = count("indexed ");
+    size_t worldApart = apartFromIndexed();
+    long kept1b = count("drawn kept "), indexed1b = count("indexed ");
+    drawnAgain([&] { showBox(70, 20, 100, 40); });  // the Himalaya, about 12x
+    long kept2 = count("drawn kept "), indexed2 = count("indexed ");
+    size_t closeApart = apartFromIndexed();
+    [findButton(mapw.contentView, @"World") performClick:nil];
+    std::string held = said(@"reliefDrawsForTests"), stores = said(@"reliefStoresForTests");
+    CHECK(indexed1 > indexed0 && kept1 == kept0 && kept2 > kept1b && indexed2 == indexed1b,
+          "Terrain on the screen: the world (shrunk) drawn from the indexed images (%s), the Himalaya (enlarged) from the kept ones (%s)",
+          indexed1 > indexed0 && kept1 == kept0 ? "yes" : "no", kept2 > kept1b && indexed2 == indexed1b ? "yes" : "no");
+    CHECK(worldApart == 0 && closeApart == 0,
+          "Terrain on the screen: the indexed images' picture, the world %zu and the Himalaya %zu of the window server's pixels past 2 levels "
+          "apart",
+          worldApart, closeApart);
+    CHECK(count("made ") - made0 == 1 && held.find("held yes") != std::string::npos && stores.find("relief.kept 64.0") != std::string::npos,
+          "Terrain on: its grey images made once (%ld), held (%s)", count("made ") - made0,
+          stores.find("relief.kept") != std::string::npos ? stores.substr(stores.find("relief.kept")).c_str() : stores.c_str());
+    setBox(terrainBox, false);  // let go at once (setLook:)
+    stores = said(@"reliefStoresForTests");
+    CHECK(count("let go ") - freed0 == 1 && said(@"reliefDrawsForTests").find("held no") != std::string::npos &&
+              stores.find("relief.kept 0.0") != std::string::npos,
+          "Terrain off: its grey images let go (%ld; %s)", count("let go ") - freed0,
+          stores.find("relief.kept") != std::string::npos ? stores.substr(stores.find("relief.kept")).c_str() : stores.c_str());
     mapDisplayPick(@"legend", @"Top right");
     pick(proj, @"Equirectangular");
 }
