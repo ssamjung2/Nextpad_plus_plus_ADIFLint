@@ -9,7 +9,8 @@
 #   tools/map-benchmark.sh --summary OUT RUN...      the runs' medians (and their spread) as OUT.md and OUT.tsv
 #
 # What to run: ADIFLINT_BENCH_LOGS (sizes, "10000,30000,100000"), ADIFLINT_BENCH_SETS ("matrix,layers,night,gestures"; also "hover",
-# "ends", each gesture's end on every projection for its pictures, "frames", the frames that aren't a gesture's: a key pressed
+# "ends", each gesture's end on every projection for its pictures, "terrain", the terrain at rest on every projection at 1x and 4x,
+# alone and with the heavy layers, by day and by Night, for its pictures, "frames", the frames that aren't a gesture's: a key pressed
 # once, hover, the spots' tick, a setting; "pinch", a large pinch in and out, flat and on the globe; "globe", the globe turned and
 # zoomed at 0.25, 1x and 4x; "zooms", a drag and a pinch at each of a list of zooms, the globe's and the flat map's; "sharp", the
 # globe dragged at each zoom, by day and by Night, its last step's frame (turned) against its end's sharp one, the marks hidden: the

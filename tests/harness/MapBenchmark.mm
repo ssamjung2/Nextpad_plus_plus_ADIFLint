@@ -17,7 +17,9 @@
 //           the list's refill land). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
 //           The set "frames" times the frames that aren't a gesture's: a key pressed once (a single step, drawn at once, as a
 //           gesture's end draws its frame), hover across the eastern US, the spots' tick (Live's minute) and a setting changed (POTA's
-//           labels), each on Equirectangular at 4x and the globe, and the single step by Night.
+//           labels), each on Equirectangular at 4x and the globe, and the single step by Night. The set "terrain" shows the
+//           terrain alone on the default layers and with the heavy ones, every projection at 1x and 4x, by day and by Night: with
+//           ADIFLINT_BENCH_PICTURES and ADIFLINT_BENCH_SHOWN its settled pictures, drawn and as the window server shows them.
 //           Each gesture ends as a person's does (the drag's mouseUp, the pan's momentum's end, the pinch's phase, the keys' keyUp,
 //           the wheel's quiet time): that end is timed until its frame is committed, with when the list's refill lands. The set
 //           "ends" does each gesture (drag, pan, pinch, wheel, keys) on every projection at 1x, 4x and 30x, by day and by Night,
@@ -46,9 +48,9 @@
 //           chooses the globe from a flat map with its layers on and runs the run loop until the turn's pictures are made: how long,
 //           and the longest hold meanwhile (the globe's first frame, timed as its one step, apart). ADIFLINT_BENCH_FOOTPRINT=1 adds the
 //           memory after each scenario by store: the footprint tool's categories (fp:IOSurface, the layers' backing stores; fp:IOKit and
-//           the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture layer's backing store
-//           and the turn's textures), MB. ADIFLINT_BENCH_SHOWN=1 with ADIFLINT_BENCH_PICTURES keeps each settled picture as the window
-//           server shows it too (NAME.shown.rgba).
+//           the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture layer's backing store,
+//           the turn's textures and the terrain's images), MB. ADIFLINT_BENCH_SHOWN=1 with ADIFLINT_BENCH_PICTURES keeps each settled
+//           picture as the window server shows it too (NAME.shown.rgba).
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -1159,6 +1161,12 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
         for (const std::string &l : {"default", "heavy"})
             for (const std::string &p : projections)
                 for (double z : {1.0, 4.0, 12.0, 30.0}) out.push_back({"matrix", l, p, "drag", z, false});
+    if (sets.count("terrain"))  // the terrain at rest, for its pictures: alone on the default layers and with the heavy ones, every
+                                // projection at 1x and 4x, by day and by Night
+        for (const std::string &l : {"terrain", "heavy"})
+            for (bool night : {false, true})
+                for (const std::string &p : projections)
+                    for (double z : {1.0, 4.0}) out.push_back({"terrain", l, p, "drag", z, night});
     if (sets.count("layers"))
         for (const auto &[name, idents] : heavyLayers()) {
             out.push_back({"layers", name, "equirect", "drag", 4, false});
