@@ -31,7 +31,7 @@ struct ADIFAidRow {
 - (void)setTitle:(NSString *)title rows:(const std::vector<ADIFAidRow> &)rows menu:(NSMenu *)menu hidden:(BOOL)hidden;
 // A row's button ("copy", "note", "skip", "dismiss", "next", with its row), or "hide" / "show" (row -1).
 @property(nonatomic, copy) void (^onAid)(NSString *action, NSInteger row);
-// How it looks, from its menu (set before setTitle): text size 0 small, 1 medium, 2 large;
+// How it looks, from its menu (set before setTitle): text size 0 small, 1 medium, 2 large (HIG's Subheadline, Body, Title 2);
 // layoutStyle 0 a list (each line with its symbol, the groups under their headings), 1 cards (each
 // line on a card of its own, its fill and border faint in the tint; the headings between them), 2 a
 // status display (a dark block lit in displayColours, as the Clocks are, round the whole list: the

@@ -6,8 +6,6 @@
 #import "UI/Controls.h"
 #import "UI/Theme.h"
 
-#include <algorithm>
-
 // ── The Operating Aids strip (New QSO's, and the Operating Aids panel's) ──
 
 // A line of Operating Aids as a card (the Cards layout): a rounded box of its own round the line, its fill and its border faint in
@@ -61,8 +59,14 @@ static const CGFloat kAidCorner = 6;  // a card's corners, and the status displa
     return self;
 }
 
+// The text sizes, each on HIG's text styles for macOS: Small Subheadline (11 points), Medium Body (13), Large Title 2 (17, clearly
+// larger, for aids read at a glance while operating). The lines and the title in it; the groups' headings and the scripts' names in
+// the style under it, semibold: Footnote (10), Callout (12), Title 3 (15).
 - (CGFloat)baseSize {
-    return _textSize >= 2 ? 16 : _textSize == 1 ? NSFont.systemFontSize : NSFont.smallSystemFontSize;
+    return (_textSize >= 2 ? theme::title2() : _textSize == 1 ? theme::body() : theme::small()).pointSize;
+}
+- (CGFloat)captionSize {
+    return (_textSize >= 2 ? theme::title3() : _textSize == 1 ? theme::callout() : theme::footnote()).pointSize;
 }
 
 // The font chosen, at a size and weight: the system's, rounded, monospaced or serif.
@@ -99,7 +103,7 @@ static const CGFloat kAidCorner = 6;  // a card's corners, and the status displa
     if (!title) return;
     const CGFloat size = self.baseSize;
     NSFont *plain = [self fontOfSize:size weight:NSFontWeightRegular], *italic = [[NSFontManager sharedFontManager] convertFont:plain toHaveTrait:NSItalicFontMask];
-    NSFont *caption = [self fontOfSize:std::max<CGFloat>(9, size - 1) weight:NSFontWeightSemibold];
+    NSFont *caption = [self fontOfSize:self.captionSize weight:NSFontWeightSemibold];
     // The colours. A list's and the cards': the tint (else grey) for the symbols, headings and scripts' names, the label colour for
     // the lines. A status display's: its lit colour for the symbols and the lines, its dim (a little lighter, as a clock's name)
     // for the title, headings, scripts' names and the suggestions.

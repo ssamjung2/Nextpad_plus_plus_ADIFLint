@@ -266,7 +266,7 @@ void aids() {
             return false;
         };
         option(@"Large");
-        bool large = titleFont().pointSize == 16 && iniValue("aidsTextSize") == "large";
+        bool large = titleFont().pointSize == 17 && iniValue("aidsTextSize") == "large";
         option(@"Cards");
         bool cards = has(av, @"ADIFAidCard");
         [pw.contentView layoutSubtreeIfNeeded];
@@ -292,6 +292,35 @@ void aids() {
         option(@"Plain");
         CHECK(((NSStackView *)av).edgeInsets.top == 0 && !has(av, @"ADIFAidCard") && titleFont().pointSize == NSFont.smallSystemFontSize,
               "Prompt Style: back to a plain list");
+        {  // Each text size on HIG's text styles: the title and a script's words in its style, the script's name in the style under it,
+           // semibold (each in the system font: Small, List and System are chosen)
+            const struct {
+                NSString *size;
+                CGFloat text, name;
+            } sizes[] = {{@"Small", 11, 10}, {@"Medium", 13, 12}, {@"Large", 17, 15}};
+            NSInteger script = scriptRow(@"Report, name and QTH");
+            std::string got;
+            bool styled = script >= 0;
+            for (const auto &size : sizes) {
+                option(size.size);
+                auto field = [&](NSString *what) {
+                    return (NSTextField *)viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"aids.%@.%ld", what, (long)script]);
+                };
+                NSAttributedString *words = field(@"row").attributedStringValue;
+                NSFont *line = words.length ? [words attribute:NSFontAttributeName atIndex:0 effectiveRange:nil] : nil, *name = field(@"name").font;
+                bool semibold = std::fabs([[name.fontDescriptor objectForKey:NSFontTraitsAttribute][NSFontWeightTrait] doubleValue] -
+                                          NSFontWeightSemibold) < 0.01;
+                styled = styled && titleFont().pointSize == size.text && line.pointSize == size.text && name.pointSize == size.name && semibold;
+                char said[96];
+                std::snprintf(said, sizeof said, "%s%s: title %g, words %g, name %g%s", got.empty() ? "" : "; ", size.size.UTF8String,
+                              titleFont().pointSize, line.pointSize, name.pointSize, semibold ? " semibold" : "");
+                got += said;
+            }
+            option(@"Small");
+            CHECK(styled, "Text sizes on HIG's text styles: Small 11 points, a script's name 10 semibold (Subheadline, Footnote); Medium 13 "
+                          "and 12 (Body, Callout); Large 17 and 15 (Title 2, Title 3) (%s)",
+                  got.c_str());
+        }
         // The layouts line by line: what each draws, where each script's links sit, the Status Display's colours.
         auto inside = [&](NSView *v, NSString *cls) -> NSView * {  // v's nearest enclosing view of that class, up to the aids
             for (NSView *p = v.superview; p && p != av; p = p.superview)

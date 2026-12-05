@@ -195,6 +195,102 @@ void report() {
             for (NSWindow *w in NSApp.windows)
                 if (w.visible && dir) snapshot(w, ("lang-" + std::to_string(i)).c_str());
     }
+    // Operating Aids with lines to show, in each text size and layout: Social chosen on the Map (its layout, the aids in the console),
+    // a call typed in New QSO, each choice of the aids' menu found by its words in the language's table (as the plugin reads it;
+    // English with none), and the aids visited at each, as a window is; then no style again, as the panel table's titles find it.
+    {
+        NSDictionary *table = [] {
+            const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
+            NSData *d = dir && code ? [NSData dataWithContentsOfFile:[NSString stringWithFormat:@"%s/%s.json", dir, code]] : nil;
+            NSDictionary *json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+            return [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+        }();
+        auto words = [&](NSString *key) -> NSString * {
+            NSString *said = [table[key] isKindOfClass:NSString.class] ? table[key] : nil;
+            return said ?: [key componentsSeparatedByString:@"##"].firstObject;
+        };
+        auto shown = [&](NSString *ident) -> NSView * {
+            for (NSWindow *w in NSApp.windows)
+                if (NSView *v = w.visible ? viewWithIdentifier(w.contentView, ident) : nil) return v;
+            return nil;
+        };
+        auto show = [&](NSString *panel, NSString *ident) {  // from the Panels menu, until its view shows (its item may say Hide first)
+            for (int tries = 0; tries < 2 && !shown(ident); ++tries) {
+                NSMenuItem *found = nil;
+                std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+                    for (NSMenuItem *mi in m.itemArray) {
+                        if ([mi.identifier isEqualToString:[@"org.nextpad.adiflint.panels." stringByAppendingString:panel]]) found = mi;
+                        if (mi.submenu && !found) seek(mi.submenu);
+                    }
+                };
+                seek(NSApp.mainMenu);
+                [found.menu.delegate menuNeedsUpdate:found.menu];
+                if (found) [found.menu performActionForItemAtIndex:[found.menu indexOfItem:found]];
+                pump(0.5);
+            }
+            return shown(ident);
+        };
+        closeAll();
+        if (NSSegmentedControl *styles = (NSSegmentedControl *)show(@"map", @"map.operatingstyle")) {
+            [styles setSelected:YES forSegment:0];  // Social
+            [styles sendAction:styles.action to:styles.target];
+            pump(0.5);
+        }
+        NSTextField *call = nil;  // New QSO's CALL field, by its row's name (a field's, in any language), in the panel round its facts
+        for (NSView *up = show(@"newqso", @"qso.facts"); up && !call; up = up.superview) {
+            NSMutableArray<NSGridView *> *grids = [NSMutableArray array];
+            collect(up, NSGridView.class, grids);
+            for (NSGridView *grid in grids)
+                for (NSInteger r = 0; r < grid.numberOfRows && grid.numberOfColumns > 1 && !call; ++r) {
+                    NSView *name = [grid cellAtColumnIndex:0 rowIndex:r].contentView, *field = [grid cellAtColumnIndex:1 rowIndex:r].contentView;
+                    if ([name isKindOfClass:NSTextField.class] && [((NSTextField *)name).stringValue isEqualToString:@"CALL"] &&
+                        [field isKindOfClass:NSTextField.class])
+                        call = (NSTextField *)field;
+                }
+        }
+        if (call) {
+            call.stringValue = @"K1ABC";
+            [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:call];
+            pump(0.5);
+        }
+        NSMenu *menu = show(@"aids", @"aids").menu;
+        auto choose = [&](NSString *key) {
+            NSString *title = words(key);
+            std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
+                for (NSMenuItem *mi in m.itemArray) {
+                    if (!mi.submenu && [mi.title isEqualToString:title]) return mi;
+                    if (NSMenuItem *f = mi.submenu ? seek(mi.submenu) : nil) return f;
+                }
+                return nil;
+            };
+            NSMenuItem *mi = menu ? seek(menu) : nil;
+            if (mi) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+            pump(0.2);
+            menu = shown(@"aids").menu;  // made again with each choice
+        };
+        for (NSString *layout in @[ @"List", @"Cards", @"Status Display" ])
+            for (NSString *size in @[ @"Small", @"Medium##size", @"Large" ]) {
+                choose(layout);
+                choose(size);
+                NSView *aids = shown(@"aids");
+                [aids.window.contentView layoutSubtreeIfNeeded];
+                std::string name = std::string("Operating Aids, ") + layout.UTF8String + ", " + words(size).UTF8String;
+                overlapping[name] = std::max(overlapping[name], overlaps(aids));
+                texts(aids, untranslated[name]);
+                clips(aids, clipped[name]);
+                NSString *layoutName = [layout.lowercaseString stringByReplacingOccurrencesOfString:@" " withString:@""];
+                NSString *sizeName = [size componentsSeparatedByString:@"##"].firstObject.lowercaseString;
+                if (NSWindow *w = getenv("ADIFLINT_SNAPSHOT_DIR") ? shown(@"aids").window : nil)
+                    snapshot(w, [NSString stringWithFormat:@"lang-aids-%@-%@", layoutName, sizeName].UTF8String);
+            }
+        choose(@"Small");
+        choose(@"List");
+        if (NSSegmentedControl *styles = (NSSegmentedControl *)shown(@"map.operatingstyle")) {
+            [styles setSelected:NO forSegment:0];
+            [styles sendAction:styles.action to:styles.target];
+            pump(0.5);
+        }
+    }
     for (const auto &[w, list] : untranslated)
         for (const std::string &t : list) std::printf("UNTRANSLATED [%s] %s\n", w.c_str(), t.c_str());
     for (const auto &[w, k] : overlapping)
