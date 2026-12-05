@@ -8,6 +8,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/Sync.h"
 #import "Foundation/Strings.h"
+#import "UI/Theme.h"
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
@@ -231,7 +232,7 @@ void refresh() {
         }
         m.syncLine.stringValue = parts.empty() ? (pipes.empty() ? T(@"no pipelines: QSOs go into the log above") : T(@"no online logbook chosen"))
                                                : ADIFString(join(parts, " · "));
-        m.syncLine.textColor = stopped ? NSColor.systemOrangeColor : NSColor.labelColor;
+        m.syncLine.textColor = stopped ? theme::warning() : NSColor.labelColor;
         m.syncSend.enabled = waiting > 0 || stopped;
     }
     size_t queued = capture::queuedCount();

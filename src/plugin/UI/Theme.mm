@@ -78,6 +78,41 @@ NSColor *warning() { return NSColor.systemOrangeColor; }
 NSColor *error() { return NSColor.systemRedColor; }
 NSColor *faint() { return NSColor.secondaryLabelColor; }
 NSColor *fainter() { return NSColor.tertiaryLabelColor; }
+NSColor *separator() { return NSColor.separatorColor; }
+
+// A colour by the appearance it is drawn in. With Increase Contrast on, AppKit gives a view an accessibility appearance, whose name
+// is one to match against, never to set (NSAppearance.h): a colour that follows it asks for the best match among the four.
+static NSColor *byLook(NSColor *light, NSColor *dark, NSColor *lightContrast, NSColor *darkContrast) {
+    return [NSColor colorWithName:nil
+                  dynamicProvider:^NSColor *(NSAppearance *appearance) {
+                      NSAppearanceName look = [appearance bestMatchFromAppearancesWithNames:@[
+                          NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSAppearanceNameAccessibilityHighContrastAqua,
+                          NSAppearanceNameAccessibilityHighContrastDarkAqua
+                      ]];
+                      if ([look isEqualToString:NSAppearanceNameAccessibilityHighContrastDarkAqua]) return darkContrast;
+                      if ([look isEqualToString:NSAppearanceNameAccessibilityHighContrastAqua]) return lightContrast;
+                      return [look isEqualToString:NSAppearanceNameDarkAqua] ? dark : light;
+                  }];
+}
+
+NSColor *insetFill() {
+    NSColor *light = [NSColor.blackColor colorWithAlphaComponent:0.025], *dark = [NSColor.blackColor colorWithAlphaComponent:0.16];
+    return byLook(light, dark, light, dark);
+}
+// With Increase Contrast, an edge about 3:1 against what is round it (WCAG's for a part of the interface): black on light, white on dark.
+NSColor *insetEdge() {
+    return byLook([NSColor.blackColor colorWithAlphaComponent:0.14], [NSColor.blackColor colorWithAlphaComponent:0.42],
+                  [NSColor.blackColor colorWithAlphaComponent:0.45], [NSColor.whiteColor colorWithAlphaComponent:0.45]);
+}
+NSColor *insetBand() {
+    NSColor *light = [NSColor.whiteColor colorWithAlphaComponent:0.55], *dark = [NSColor.whiteColor colorWithAlphaComponent:0.035];
+    return byLook(light, dark, light, dark);
+}
+NSColor *liftShadow() { return [NSColor colorWithWhite:0 alpha:0.35]; }
+
+NSColor *mapLand() { return NSColor.systemGreenColor; }
+NSColor *mapYourStation() { return NSColor.systemOrangeColor; }
+NSColor *mapContact() { return NSColor.systemBlueColor; }
 
 NSColor *severity(int s) {
     switch (s) {
@@ -136,8 +171,8 @@ StatusDisplayColours statusDisplayLitIn(NSColor *colour) {
     return {nullptr, scaled(1), scaled(0.53), scaled(0.12)};
 }
 
-NSColor *srgb(int hex) {
-    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
+NSColor *srgb(int hex, CGFloat alpha) {
+    return [NSColor colorWithSRGBRed:((hex >> 16) & 255) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:alpha];
 }
 
 void host(NSWindow *window) { ADIFNightTrack(window); }

@@ -34,9 +34,8 @@ struct Section {
 
 // "#CD7F32" as a colour; the accent colour when there is none.
 NSColor *colourOf(const std::string &hex) {
-    if (hex.size() != 7 || hex[0] != '#') return NSColor.controlAccentColor;
-    unsigned long v = std::strtoul(hex.c_str() + 1, nullptr, 16);
-    return [NSColor colorWithSRGBRed:((v >> 16) & 255) / 255.0 green:((v >> 8) & 255) / 255.0 blue:(v & 255) / 255.0 alpha:1];
+    if (hex.size() != 7 || hex[0] != '#') return theme::accent();
+    return theme::srgb((int)std::strtoul(hex.c_str() + 1, nullptr, 16));
 }
 
 // "Activator · 10 unique parks": what the award takes, in the site's own words.
@@ -210,7 +209,7 @@ std::string standing(const Award &a) {
                 NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 0.5, 0.5) xRadius:12 yRadius:12];
                 [NSColor.controlBackgroundColor setFill];
                 [box fill];
-                [(a.earned ? [colourOf("#C9A227") colorWithAlphaComponent:0.65] : NSColor.separatorColor) setStroke];
+                [(a.earned ? [colourOf("#C9A227") colorWithAlphaComponent:0.65] : theme::separator()) setStroke];
                 box.lineWidth = a.earned ? 1.5 : 1;
                 [box stroke];
                 ADIFDrawBadge(adif::services::badgeLook(a), a.colour, a.earned, NSMakeRect(x, top + 12, cardW, badge));
@@ -225,10 +224,10 @@ std::string standing(const Award &a) {
             if (draw && (f >= 0 || a.earned)) {  // how far: a thin bar, full when earned
                 double v = a.earned ? 1 : f;
                 NSRect track = NSMakeRect(x + 18, barY, cardW - 36, 4);
-                [NSColor.separatorColor setFill];
+                [theme::separator() setFill];
                 [[NSBezierPath bezierPathWithRoundedRect:track xRadius:2 yRadius:2] fill];
                 if (v > 0) {
-                    [(a.earned ? theme::fine() : NSColor.controlAccentColor) setFill];
+                    [(a.earned ? theme::fine() : theme::accent()) setFill];
                     [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(track), barY, std::max<CGFloat>(4, NSWidth(track) * v), 4) xRadius:2 yRadius:2]
                         fill];
                 }

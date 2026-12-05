@@ -82,7 +82,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (symbol.length) {
         _icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
         _icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:level == 1 ? 11 : 12 weight:NSFontWeightRegular];
-        _icon.contentTintColor = level == 2 ? NSColor.controlAccentColor : theme::faint();
+        _icon.contentTintColor = level == 2 ? theme::accent() : theme::faint();
         [_icon.widthAnchor constraintEqualToConstant:18].active = YES;  // the titles line up whatever the symbol's width
         [_row addView:_icon inGravity:NSStackViewGravityLeading];
     }
@@ -206,7 +206,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 - (void)drawRect:(NSRect)dirty {
     CGFloat top = _rule ? 4 : 0;
     if (_rule) {  // a group's hairline, tying it to the groups above and below: one pixel
-        [NSColor.separatorColor setFill];
+        [theme::separator() setFill];
         NSRectFill(NSMakeRect(0, 0, NSWidth(self.bounds), 1 / (self.window.backingScaleFactor ?: 2)));
     }
     if (!_hover && !_pressed) return;
@@ -405,7 +405,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
                            NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 0.5, 0.5) xRadius:8 yRadius:8];
                            [[NSColor.windowBackgroundColor colorWithAlphaComponent:0.9] setFill];
                            [card fill];
-                           [NSColor.separatorColor setStroke];
+                           [theme::separator() setStroke];
                            [card stroke];
                            [content drawInRect:r fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.92];
                        }];
@@ -538,7 +538,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (_level == 0) {  // the card: the system's fill for a group's area, and a hairline edge
         NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, half, half) xRadius:10 yRadius:10];
         NSColor *fill = nil;
-        NSColor *edge = NSColor.separatorColor;
+        NSColor *edge = theme::separator();
         if (_cardTint) {
             fill = [_cardTint colorWithAlphaComponent:dark ? 0.24 : 0.08];
             edge = [_cardTint colorWithAlphaComponent:dark ? 0.45 : 0.18];
@@ -556,14 +556,14 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     // A card in a card: set into the one round it (a shade darker, with a darker edge), its heading
     // a band of its own over a line in the same dark. Its corners are concentric with the card's:
     // that one's 10 less the 10 between, kept at 6 so it still reads as a card.
-    NSColor *edge = [NSColor.blackColor colorWithAlphaComponent:dark ? 0.42 : 0.14];
+    NSColor *edge = theme::insetEdge();
     NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, half, half) xRadius:6 yRadius:6];
-    [[NSColor.blackColor colorWithAlphaComponent:dark ? 0.16 : 0.025] setFill];
+    [theme::insetFill() setFill];
     [card fill];
     NSRect band = [self convertRect:_header.bounds fromView:_header];
     [NSGraphicsContext saveGraphicsState];
     [card addClip];
-    [(dark ? [NSColor.whiteColor colorWithAlphaComponent:0.035] : [NSColor.whiteColor colorWithAlphaComponent:0.55]) setFill];
+    [theme::insetBand() setFill];
     NSRectFill(band);
     if (_header.open) {
         [edge setFill];
@@ -591,7 +591,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
     [[NSColor.labelColor colorWithAlphaComponent:0.045] setFill];
     [path fill];
-    [NSColor.separatorColor setStroke];
+    [theme::separator() setStroke];
     [path stroke];
 }
 @end
@@ -671,7 +671,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:10 yRadius:10];
     [[NSColor.labelColor colorWithAlphaComponent:_pressed ? 0.12 : _hover ? 0.08 : 0.045] setFill];
     [path fill];
-    [(_hover ? [NSColor.controlAccentColor colorWithAlphaComponent:0.6] : NSColor.separatorColor) setStroke];
+    [(_hover ? [theme::accent() colorWithAlphaComponent:0.6] : theme::separator()) setStroke];
     [path stroke];
 }
 @end
@@ -689,7 +689,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 }
 
 - (void)drawRect:(NSRect)dirty {
-    [NSColor.controlAccentColor setFill];
+    [theme::accent() setFill];
     CGFloat radius = std::min(NSWidth(self.bounds), NSHeight(self.bounds)) / 2;  // across a column or down a row
     [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:radius yRadius:radius] fill];
 }
@@ -712,7 +712,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     NSShadow *shadow = [[NSShadow alloc] init];
     shadow.shadowBlurRadius = 16;
     shadow.shadowOffset = NSMakeSize(0, -6);
-    shadow.shadowColor = [NSColor colorWithWhite:0 alpha:0.35];
+    shadow.shadowColor = theme::liftShadow();
     self.shadow = shadow;
     self.identifier = @"settings.accounts.dragging";
     return self;
@@ -728,7 +728,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     [path addClip];
     [_image drawInRect:self.bounds];
     [NSGraphicsContext restoreGraphicsState];
-    [[NSColor.controlAccentColor colorWithAlphaComponent:0.8] setStroke];
+    [[theme::accent() colorWithAlphaComponent:0.8] setStroke];
     path.lineWidth = 1.5;
     [path stroke];
 }
@@ -1403,7 +1403,7 @@ static const struct {
 - (void)drawRect:(NSRect)dirty {
     bool dark = [[self.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
         isEqualToString:NSAppearanceNameDarkAqua];
-    NSColor *fill = _tint ? [_tint colorWithAlphaComponent:dark ? 0.14 : 0.10] : [NSColor.blackColor colorWithAlphaComponent:dark ? 0.16 : 0.025];
+    NSColor *fill = _tint ? [_tint colorWithAlphaComponent:dark ? 0.14 : 0.10] : theme::insetFill();
     [fill setFill];
     [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:6 yRadius:6] fill];
 }

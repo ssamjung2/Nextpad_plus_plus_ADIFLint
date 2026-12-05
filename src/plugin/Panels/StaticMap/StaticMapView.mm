@@ -171,7 +171,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     }
     [NSGraphicsContext saveGraphicsState];
     NSRectClip(map);
-    [[NSColor.systemGreenColor colorWithAlphaComponent:0.28] setFill];
+    [[theme::mapLand() colorWithAlphaComponent:0.28] setFill];
     for (size_t i = 0; i < adif::layerShapeCount(adif::MapLayer::Land110); ++i) {
         auto points = adif::layerShape(adif::MapLayer::Land110, i);
         // Antarctica only when the contact is there: its outline runs round the date line, and closed
@@ -197,7 +197,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
         }
         if (started) [land closePath];
         [land fill];
-        [[NSColor.separatorColor colorWithAlphaComponent:0.35] setStroke];
+        [[theme::separator() colorWithAlphaComponent:0.35] setStroke];
         [land stroke];
     }
     if (home) {  // your station, and the way to the contact when both are in sight
@@ -209,11 +209,11 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
             line.lineWidth = 1.5;
             CGFloat dash[] = {4, 3};
             [line setLineDash:dash count:2 phase:0];
-            [[NSColor.systemOrangeColor colorWithAlphaComponent:0.85] setStroke];
+            [[theme::mapYourStation() colorWithAlphaComponent:0.85] setStroke];
             [line stroke];
         }
         if (NSPointInRect(h, map)) {
-            [NSColor.systemOrangeColor setFill];
+            [theme::mapYourStation() setFill];
             [[NSBezierPath bezierPathWithRect:NSMakeRect(h.x - 3.5, h.y - 3.5, 7, 7)] fill];
         }
     }
@@ -222,7 +222,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
         [[NSColor.whiteColor colorWithAlphaComponent:0.95] setStroke];
         NSBezierPath *halo = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 8, p.y - 8, 16, 16)];
         halo.lineWidth = 3; [halo stroke];
-        [[NSColor.systemBlueColor colorWithAlphaComponent:0.95] setFill];
+        [[theme::mapContact() colorWithAlphaComponent:0.95] setFill];
         [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 5.5, p.y - 5.5, 11, 11)] fill];
         NSBezierPath *marker = [NSBezierPath bezierPath];
         marker.lineWidth = 1.5;
@@ -286,7 +286,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     NSBezierPath *back = [NSBezierPath bezierPathWithRoundedRect:card xRadius:6 yRadius:6];
     [[NSColor.windowBackgroundColor colorWithAlphaComponent:0.9] setFill];
     [back fill];
-    [[NSColor.separatorColor colorWithAlphaComponent:0.8] setStroke];
+    [[theme::separator() colorWithAlphaComponent:0.8] setStroke];
     [back stroke];
     [title drawAtPoint:NSMakePoint(NSMinX(card) + 8, NSMinY(card) + 5) withAttributes:head];
     CGFloat y = NSMinY(card) + 5 + line;

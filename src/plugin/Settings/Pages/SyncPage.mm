@@ -457,7 +457,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             if (st.state == syncengine::State::Stopped && !stopped) stopped = true, firstStop = st.line;
             if (NSTextField *line = (NSTextField *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".status.%s", st.account.c_str()])) {
                 line.stringValue = ADIFString(st.line);
-                line.textColor = st.state == syncengine::State::Stopped ? NSColor.systemOrangeColor : theme::faint();
+                line.textColor = st.state == syncengine::State::Stopped ? theme::warning() : theme::faint();
             }
             if (ADIFCapabilityPill *pill = (ADIFCapabilityPill *)viewWithIdentifier(card, [prefix stringByAppendingFormat:@".pill.%s", st.account.c_str()])) {
                 pill.state = st.state == syncengine::State::Off ? ADIFCapabilityOff : st.state == syncengine::State::Stopped ? ADIFCapabilityNeeds

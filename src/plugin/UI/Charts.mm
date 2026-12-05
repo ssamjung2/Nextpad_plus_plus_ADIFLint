@@ -14,11 +14,9 @@
 
 namespace {
 
-NSColor *rgb(unsigned c) { return [NSColor colorWithSRGBRed:((c >> 16) & 255) / 255.0 green:((c >> 8) & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1]; }
-
 // The guidance's blue: its light step on the light background, its dark step on the dark one
 // (both checked against this window's background: white and #1e1e1e, 3:1 and up).
-NSColor *seriesColour(bool dark) { return rgb(dark ? 0x3987e5 : 0x2a78d6); }
+NSColor *seriesColour(bool dark) { return theme::srgb(dark ? 0x3987e5 : 0x2a78d6); }
 
 // Its sequential ramp, steps 100 to 700, for the heat grid: more is darker on light, lighter on dark.
 const unsigned kRamp[] = {0xcde2fb, 0xb7d3f6, 0x9ec5f4, 0x86b6ef, 0x6da7ec, 0x5598e7, 0x3987e5,
@@ -27,7 +25,7 @@ constexpr size_t kRampSteps = sizeof kRamp / sizeof kRamp[0];
 
 NSColor *rampColour(double t, bool dark) {  // t in (0, 1]
     size_t i = std::min(kRampSteps - 1, (size_t)std::lround(1 + std::clamp(t, 0.0, 1.0) * (kRampSteps - 2)));  // step 150 up
-    return rgb(kRamp[dark ? kRampSteps - 1 - i : i]);
+    return theme::srgb((int)kRamp[dark ? kRampSteps - 1 - i : i]);
 }
 
 // "1,234", and from 10,000 "12.9K".
@@ -123,7 +121,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
 - (CGFloat)paint:(BOOL)draw {
     const CGFloat margin = 20, width = _laidOutWidth > 0 ? _laidOutWidth : NSWidth(self.bounds), plotW = width - 2 * margin;
     bool dark = [self dark];
-    NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *grid = NSColor.separatorColor, *blue = seriesColour(dark);
+    NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *grid = theme::separator(), *blue = seriesColour(dark);
     CGFloat y = margin;
     auto text = [&](const std::string &s, NSPoint at, NSFont *font, NSColor *colour, int align) {  // align -1 left, 0 centre, 1 right
         NSString *str = ADIFString(s);

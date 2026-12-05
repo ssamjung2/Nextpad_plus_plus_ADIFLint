@@ -202,7 +202,7 @@ typedef NS_ENUM(NSInteger, ADIFWrapPlacing) {
 
 - (void)drawRect:(NSRect)dirty {
     if (!_rules) return;
-    [[NSColor.separatorColor colorWithAlphaComponent:0.9] setFill];
+    [[theme::separator() colorWithAlphaComponent:0.9] setFill];
     for (const NSRect &r : _ruleRects) NSRectFill(r);
 }
 

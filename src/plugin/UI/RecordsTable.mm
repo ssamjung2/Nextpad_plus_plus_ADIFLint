@@ -360,7 +360,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     ((NSTextFieldCell *)f.cell).sendsActionOnEndEditing = editable && _spreadsheet;
     bool active = _spreadsheet && (NSInteger)col == _activeColumn && [_table isRowSelected:row];
     f.drawsBackground = active;
-    f.backgroundColor = active ? [NSColor.controlAccentColor colorWithAlphaComponent:0.3] : NSColor.clearColor;
+    f.backgroundColor = active ? [theme::accent() colorWithAlphaComponent:0.3] : NSColor.clearColor;
     f.stringValue = col < cells.size() ? ADIFString(cells[col]) : @"";
     f.toolTip = f.stringValue.length > 24 ? f.stringValue : nil;
     f.textColor = ADIFSeverityColor(model < _severity.size() ? _severity[model] : -1);

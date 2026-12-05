@@ -1,4 +1,5 @@
 #import "UI/BadgeArt.h"
+#import "UI/Theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,10 +11,6 @@ using adif::services::BadgeMetal;
 using adif::services::BadgeShape;
 
 namespace {
-
-NSColor *rgb(unsigned v, CGFloat alpha = 1) {
-    return [NSColor colorWithSRGBRed:((v >> 16) & 255) / 255.0 green:((v >> 8) & 255) / 255.0 blue:(v & 255) / 255.0 alpha:alpha];
-}
 
 // Every colour goes through here: a badge not yet earned is drawn muted (most of its colour taken out, a little lighter).
 struct Tone {
@@ -27,7 +24,7 @@ struct Tone {
         auto mix = [&](CGFloat v) { return v * 0.18 + l * 0.82; };
         return [NSColor colorWithSRGBRed:mix(s.redComponent) green:mix(s.greenComponent) blue:mix(s.blueComponent) alpha:s.alphaComponent];
     }
-    NSColor *operator()(unsigned v, CGFloat alpha = 1) const { return (*this)(rgb(v, alpha)); }
+    NSColor *operator()(unsigned v, CGFloat alpha = 1) const { return (*this)(theme::srgb((int)v, alpha)); }
 };
 
 struct Metal {
@@ -529,7 +526,7 @@ void ADIFDrawBadge(const BadgeLook &look, const std::string &colour, bool earned
     if (day) {
         fillLinear(field, @[ tone(0x8FD0F5), tone(0xD8F1FF), tone(0xE9F7E6) ], -90);
     } else if (hasOwn) {
-        NSColor *c = rgb(own);
+        NSColor *c = theme::srgb((int)own);
         fillRadial(field, tone([c blendedColorWithFraction:0.15 ofColor:NSColor.whiteColor]), tone([c blendedColorWithFraction:0.6 ofColor:NSColor.blackColor]),
                    P(NSMidX(inner), NSMinY(inner) + NSHeight(inner) * 0.4), NSHeight(inner) * 0.75);
     } else {

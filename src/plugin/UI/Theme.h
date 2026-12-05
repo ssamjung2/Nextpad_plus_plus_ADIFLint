@@ -41,6 +41,18 @@ NSColor *warning();
 NSColor *error();
 NSColor *faint();    // secondary text: hints, notes and status lines
 NSColor *fainter();  // what is off or unavailable
+NSColor *separator();  // a line between parts of content: a hairline, a card's edge, a chart's grid (separatorColor, macOS 10.14)
+// A part set into a card (a card in a card, an inset box): a shade darker than the card it is in, its edge darker still, and the
+// band of its heading lighter. Each follows the appearance it is drawn in: light, dark, and either with Increase Contrast, where
+// the edge is stronger (the fill and the band stay as they are).
+NSColor *insetFill();
+NSColor *insetEdge();
+NSColor *insetBand();
+NSColor *liftShadow();  // under a card lifted off its list while it is dragged, the same in every appearance
+// A small map's places (the Static Map): land, your station and the way from it, and the contact.
+NSColor *mapLand();
+NSColor *mapYourStation();
+NSColor *mapContact();
 // A status by its severity, as the tool windows and New QSO show it: 0 a note (blue), 1 a warning,
 // 2 an error, 3 fine; anything else the label's colour.
 NSColor *severity(int s);
@@ -68,7 +80,7 @@ const StatusDisplayColours *statusDisplayColours(const char *key);  // the palet
 // A status display lit in any colour (an operating style's, the accent), as it is in Dark Mode: its dim and its block darkened
 // from it as the palette's are (about half for the dim, an eighth for the block).
 StatusDisplayColours statusDisplayLitIn(NSColor *colour);
-NSColor *srgb(int hex);  // 0xRRGGBB
+NSColor *srgb(int hex, CGFloat alpha = 1);  // 0xRRGGBB, the one way a colour is made from its hex value
 
 // Hosting: each window and popover the plugin shows, themed now and whenever Night Mode changes
 // (held weakly). Hosting again does nothing more.
