@@ -950,7 +950,11 @@ locator and the power a number of watts; callsigns are upper-cased and the grid 
 writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and grid,
 **Duplicate** copies one, **Activate** makes it the one in use now (the QSO panel and Sync's
 Station fields step write its fields), **Default** makes it the one in use each time Nextpad++
-starts, and **Remove** deletes it. A card's pills say which is **Active**, which is the **Default**,
+starts, and **Remove** deletes it once you answer its question: a sheet on Settings' window names the profile and says
+what goes with it (its station fields, Station Facts, LoTW upload settings and logbook account choices; QSOs already
+logged keep their station fields), and for the profile in use or the default, what follows: New QSO then writes the
+log's own station fields, or Nextpad++ then starts with the profile last in use. **Cancel** (or Escape) keeps it.
+A card's pills say which is **Active**, which is the **Default**,
 and which sign for LoTW. **Your Station**, on the same page, chooses the profile in use too: **Profile in use**
 has a segment for the log's own fields and one for each profile (a menu when there are more than
 five). Profiles are kept in `ADIFLint-profiles.adi` in the plugin config folder; the default as
@@ -2817,7 +2821,8 @@ name says why; when every row of a group is dimmed for the same reason, the grou
 row's tooltip says it too). A card with a single row shows the row alone, without a heading over it (General's
 Night Mode, Offline Mode, Slow Network Connection and Language). A group's buttons sit at its right, and a
 question about something that can't be taken back (Database's **Delete...** and **Restore...**, and every **Remove**
-of something you made: an account, a DX cluster node, ClubsOTA, an application, a pipeline, its log file or step)
+of something you made: an account, a DX cluster node, ClubsOTA, an application, a pipeline, its log file or step, a
+station profile)
 comes as a sheet on the window its button is in (Spot Configuration's, for its Removes there), naming what it is
 about and what goes with it, its button in red: Return doesn't press it, and Escape cancels, in every language. A card that opens and closes has a disclosure triangle at its left: click it or the card's
 heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its handle; or, with the
@@ -2860,7 +2865,7 @@ DX cluster node or ClubsOTA.
 - **Station Profiles** (on the same page, under Your Station): your station profiles, a card each (see
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
-  has one) and the logbook accounts its QSOs use.
+  has one) and the logbook accounts its QSOs use. A card's **Remove** asks first.
 - **Accounts:** a card for each account you have set up. Its switch, the first row inside the card,
   turns the account on or off:
   off keeps the saved sign-in but stops lookups, imports and uploads with it. Open a card to

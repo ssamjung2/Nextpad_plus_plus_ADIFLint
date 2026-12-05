@@ -85,7 +85,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
-- **Settings asks before a Remove.** Every Remove of something you made (an account, a DX cluster node, ClubsOTA added without its account, an application, a pipeline's log file or step) asks first in a sheet, naming it and saying what goes with it; Remove is in red and Escape cancels. In Spot Configuration the question comes on its own window.
+- **Settings asks before a Remove.** Every Remove of something you made (an account, a DX cluster node, ClubsOTA added without its account, an application, a pipeline's log file or step, a station profile) asks first in a sheet, naming it and saying what goes with it; Remove is in red and Escape cancels. In Spot Configuration the question comes on its own window. A station profile's question also says what follows when it is the profile in use or the default.
 - **VoiceOver and the Operating Console.** VoiceOver is told when the console's frames change, and each frame is a group named by its panel. A frame header's buttons can be hit anywhere in 20 × 20 points.
 - **Menus.** The ADIF Lint menu's and Console Layout Options' headings are section headings (macOS 14 and later), in title case. An item that can't be used now is dimmed, and its shortcut does nothing until it can.
 - **A frame's header follows a change of language at once:** its menu of panels, its tabs and its tooltips.
