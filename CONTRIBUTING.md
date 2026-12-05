@@ -267,7 +267,9 @@ Also run, before a pull request that touches the plugin or the core:
 - **The main thread owns** AppKit (every window, view and control), the messages to Nextpad++ and Scintilla
   (`adifhost::app`, `adifhost::sci`), the settings registry (every read and write, a `settings::Batch`, and the
   `ADIFSettingChangedNotification` it posts), every notification the plugin posts and its observers, the panel table
-  and the Operating Console, timers (`ui::every`, `ui::after`), and each service's own state unless its header says
+  and the Operating Console, timers (`ui::every`, `ui::after`) and chores (`chores::schedule`: the scheduler calls its
+  block on a queue of the system's, which only hands the work to the main thread), and each service's own state unless
+  its header says
   otherwise. `ui::observe` delivers on the posting thread, so a post belongs to the main thread even when some of its
   observers use `ui::observeOnMain`.
 - **Work on a queue** runs on a queue its service names: a serial queue of its own (`org.nextpad.adiflint.<what>`,
@@ -283,8 +285,8 @@ Also run, before a pull request that touches the plugin or the core:
 - **Debug builds check it:** `ADIF_ASSERT_MAIN("what")` (`Foundation/MainThread.h`) goes where main-thread state
   is entered. A build without `NDEBUG` (CMake's Debug) stops there, naming what was reached and the queue it was on;
   a Release build compiles it to nothing. The registry, every `ADIF…` post, adding an observer and `ui::observe`'s
-  delivery, the host's messages, timers, the panel table and the services' main-thread entry points have it
-  already. Use it rather than `NSAssert`, which a CMake Release build keeps: only `NS_BLOCK_ASSERTIONS` turns
+  delivery, the host's messages, timers, a chore's work (naming the chore), the panel table and the services'
+  main-thread entry points have it already. Use it rather than `NSAssert`, which a CMake Release build keeps: only `NS_BLOCK_ASSERTIONS` turns
   `NSAssert` off, and CMake doesn't define it.
 
 ## Comments and documentation
