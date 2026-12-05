@@ -3,6 +3,7 @@
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ui {
@@ -20,6 +21,16 @@ NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize) {
                        NSRectFillUsingOperation(rect, NSCompositingOperationSourceAtop);  // the symbol's shape, in colour
                        return YES;
                    }];
+}
+
+NSString *stateSymbol(ADIFCapabilityState state) {
+    switch (state) {
+        case ADIFCapabilityActive: return @"checkmark.circle.fill";
+        case ADIFCapabilityNeeds: return @"exclamationmark.triangle.fill";
+        case ADIFCapabilityOff: return @"minus.circle";
+        case ADIFCapabilityReady: return @"circle";
+    }
+    return @"circle";
 }
 
 }  // namespace ui
@@ -124,9 +135,13 @@ using ui::settingsGlyph;
 - (NSDictionary *)textAttributes {
     return @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : self.tint};
 }
+- (NSImage *)stateGlyph {
+    return settingsGlyph(ui::stateSymbol(self.state), self.tint, 9);
+}
+// Its parts, from the leading end: 7 to its symbol, 12 for it, 4, the title, 4, 11 for its state's symbol, 7 to the trailing end.
 - (NSSize)intrinsicContentSize {
     NSSize text = [self.title ?: @"" sizeWithAttributes:self.textAttributes];
-    return NSMakeSize(std::ceil(7 + 12 + 4 + text.width + 8), 18);
+    return NSMakeSize(std::ceil(7 + 12 + 4 + text.width + 4 + 11 + 7), 18);
 }
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
@@ -149,6 +164,11 @@ using ui::settingsGlyph;
     NSDictionary *attrs = self.textAttributes;
     NSSize text = [self.title ?: @"" sizeWithAttributes:attrs];
     [self.title drawAtPoint:NSMakePoint(7 + 12 + 4, std::round(NSMidY(self.bounds) - text.height / 2)) withAttributes:attrs];
+    NSImage *state = self.stateGlyph;  // fitted into its 11 points, centred
+    NSSize s = state.size;
+    CGFloat fit = std::min<CGFloat>(1, 11 / std::max<CGFloat>(1, std::max(s.width, s.height)));
+    NSRect slot = NSMakeRect(NSWidth(self.bounds) - 7 - 11, std::round(NSMidY(self.bounds) - 5.5), 11, 11);
+    [state drawInRect:NSMakeRect(NSMidX(slot) - s.width * fit / 2, NSMidY(slot) - s.height * fit / 2, s.width * fit, s.height * fit)];
 }
 - (BOOL)isAccessibilityElement {
     return YES;

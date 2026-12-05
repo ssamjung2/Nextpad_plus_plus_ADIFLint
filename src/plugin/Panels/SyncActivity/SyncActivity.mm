@@ -11,6 +11,7 @@
 #import "UI/Theme.h"
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
+#import "UI/Pills.h"
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
 #import "Windowing/PanelHost.h"
@@ -125,17 +126,9 @@ void goToRow(NSInteger row) {
     }
 }
 
-// A dot of a state's colour, for a source's button.
-NSImage *dot(NSColor *c) {
-    return [NSImage imageWithSize:NSMakeSize(8, 8) flipped:NO drawingHandler:^BOOL(NSRect r) {
-        [c setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(r, 0.5, 0.5)] fill];
-        return YES;
-    }];
-}
-
-// The sources above the list: All, then each application that sends QSOs, with its state's dot (green hearing, blue
-// listening, orange needing attention, grey stopped or off) and how many of the rows are its; one chosen shows only its.
+// The sources above the list: All, then each application that sends QSOs, with its state's symbol (a pill's, Pills.h: a filled check
+// in green hearing it, an empty circle in blue listening, a triangle in orange needing attention, a minus in grey stopped or off),
+// its state said in words to VoiceOver, and how many of the rows are its; one chosen shows only its.
 void fillSources() {
     if (!m.sources) return;
     std::vector<const adif::apps::Instance *> apps;
@@ -182,12 +175,22 @@ void fillSources() {
         std::string name = a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name;
         b.title = [NSString stringWithFormat:@"%s %zu", name.c_str(), rowsOf(i.id)];
         applications::Status st = applications::status(i.id);
-        NSColor *c = !i.on ? NSColor.tertiaryLabelColor
-                     : st.state == applications::kHearing   ? NSColor.systemGreenColor
-                     : st.state == applications::kListening ? NSColor.controlAccentColor
-                     : st.state == applications::kProblem   ? NSColor.systemOrangeColor
-                                                            : NSColor.tertiaryLabelColor;
-        b.image = dot(c);
+        ADIFCapabilityState like = !i.on                                  ? ADIFCapabilityOff
+                                   : st.state == applications::kHearing   ? ADIFCapabilityActive
+                                   : st.state == applications::kListening ? ADIFCapabilityReady
+                                   : st.state == applications::kProblem   ? ADIFCapabilityNeeds
+                                                                          : ADIFCapabilityOff;
+        NSColor *c = like == ADIFCapabilityActive ? theme::fine()
+                     : like == ADIFCapabilityReady ? theme::accent()
+                     : like == ADIFCapabilityNeeds ? theme::warning()
+                                                   : theme::fainter();
+        NSString *said = !i.on                                  ? T(@"off")
+                         : st.state == applications::kHearing   ? T(@"hearing")
+                         : st.state == applications::kListening ? T(@"listening")
+                         : st.state == applications::kProblem   ? T(@"needs attention")
+                                                                : T(@"stopped");
+        b.image = ui::settingsGlyph(ui::stateSymbol(like), c, 9);
+        b.accessibilityLabel = TF(@"{source}, {state}", @{@"source" : b.title, @"state" : said});
         b.state = m.filter == i.id ? NSControlStateValueOn : NSControlStateValueOff;
         b.toolTip = ADIFString(!i.on ? tr("Switched off in Settings, Applications.") : st.line.empty() ? std::string(a->summary) : st.line);
     }

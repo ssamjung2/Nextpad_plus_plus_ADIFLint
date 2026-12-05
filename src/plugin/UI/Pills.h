@@ -3,10 +3,22 @@
 
 #import <Cocoa/Cocoa.h>
 
+// A state, as a capability pill shows it (and Sync Activity's sources, each by the state it is like).
+typedef NS_ENUM(NSInteger, ADIFCapabilityState) {
+    ADIFCapabilityReady,
+    ADIFCapabilityActive,
+    ADIFCapabilityNeeds,
+    ADIFCapabilityOff,
+};
+
 namespace ui {
 
 // A category's symbol in one colour, as System Settings draws its panes' icons (a capability pill's, the info button's).
 NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize);
+// A state's own symbol, so that a state tells apart by its shape and not by its colour alone (Night Mode draws every window in
+// red): ready an empty circle, in use a filled check, needs attention a filled triangle with its mark, off a circle with a minus.
+// Each an SF Symbol of macOS 10.15.
+NSString *stateSymbol(ADIFCapabilityState state);
 
 }  // namespace ui
 
@@ -20,18 +32,14 @@ NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize);
 + (instancetype)pill;
 @end
 
-// A function an account's service does in ADIF Lint (Upload, Download, Confirmations...), as a pill with its symbol: neutral
-// when it is ready, green when it is in use (Look up's account), orange when something it needs is missing, faint when
-// the account is off. Its tooltip says where ADIF Lint does it, and what is missing.
-typedef NS_ENUM(NSInteger, ADIFCapabilityState) {
-    ADIFCapabilityReady,
-    ADIFCapabilityActive,
-    ADIFCapabilityNeeds,
-    ADIFCapabilityOff,
-};
+// A function an account's service does in ADIF Lint (Upload, Download, Confirmations...), as a pill with its symbol, its title and
+// its state's symbol after the title: neutral when it is ready, green when it is in use (Look up's account), orange when something
+// it needs is missing, faint and outlined when the account is off. VoiceOver says its title and its state in words. Its tooltip
+// says where ADIF Lint does it, and what is missing.
 @interface ADIFCapabilityPill : NSView
 @property(nonatomic, copy) NSString *title, *symbol;
 @property(nonatomic) ADIFCapabilityState state;
+@property(nonatomic, readonly) NSImage *stateGlyph;  // its state's symbol in its colour, as drawn after its title
 @property(nonatomic) uint32_t capability;  // adif::integrations::Capability
 + (instancetype)pillWithTitle:(NSString *)title symbol:(NSString *)symbol;
 @end

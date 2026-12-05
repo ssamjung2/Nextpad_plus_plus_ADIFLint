@@ -121,6 +121,15 @@ void capture() {
     CHECK(appState(@"a1") == "Hearing" && appState(@"a3") == "Listening" &&
               [((NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1")).stringValue containsString:@"Last heard"],
           "WSJT-X's card: Hearing, last heard; N1MM's Listening (%s, %s)", appState(@"a1").c_str(), appState(@"a3").c_str());
+    // Each source's state as the strip above the list shows it (its symbol, and what VoiceOver says), for the check once the
+    // last of them has shown.
+    std::vector<StateLook> sourceLooks;
+    auto sourceLook = [&](const char *state, NSString *id_) {
+        NSButton *b = (NSButton *)viewWithIdentifier(mw.contentView, [@"activity.source." stringByAppendingString:id_]);
+        sourceLooks.push_back({state, b.image, voiceOverSays(b), state});
+    };
+    sourceLook("hearing", @"a1");
+    sourceLook("listening", @"a3");
     // QSO Logged alone (an older program) is used after a moment.
     sendUdp(base, wsjtxQsoLogged("K2XYZ", "FT4", 14080000, (12 * 3600 + 30 * 60) * 1000));
     pump(0.3);
@@ -429,6 +438,7 @@ void capture() {
     [findButton(mw.contentView, @"Stop") performClick:nil];
     pump(0.1);
     CHECK([labelWithLines(mw.contentView, 2) isEqualToString:@"Stopped"], "Monitor stops");
+    sourceLook("stopped", @"a1");
     int blocker = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};
     a.sin_len = sizeof a;
@@ -441,6 +451,11 @@ void capture() {
     NSString *status = labelWithLines(mw.contentView, 4);
     CHECK([status containsString:@"is in use by another program"] && [status containsString:@"multicast"],
           "a port in use is explained: %s", status.UTF8String);
+    sourceLook("needs attention", @"a1");
+    std::string apart = statesUnlike(sourceLooks);
+    CHECK(apart.empty() && sourceLooks.size() == 4,
+          "Sync Activity's sources: hearing, listening, needs attention and stopped each a symbol of its own, and said in words (not:%s)",
+          apart.empty() ? " none" : apart.c_str());
     [findButton(mw.contentView, @"Stop") performClick:nil];
     close(blocker);
     NSString *ini = @(::ini().c_str());

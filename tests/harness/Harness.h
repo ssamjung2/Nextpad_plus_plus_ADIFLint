@@ -467,6 +467,21 @@ NSBitmapImageRep *drawnImage(NSView *v, CGFloat scale = 1);
 NSColor *drawnColour(NSBitmapImageRep *rep, NSView *v, NSPoint at);
 /// A pixel of a drawnImage (its rows from the top), read from its bytes; nil outside it or where nothing opaque is drawn.
 NSColor *drawnPixel(NSBitmapImageRep *rep, NSInteger x, NSInteger y);
+/// A state as it shows (a capability pill's, a Sync Activity source's): the mark drawn for it, and what VoiceOver says of it.
+struct StateLook {
+    std::string state;  // the state, as a check names it: "ready", "hearing"...
+    NSImage *mark;      // the symbol drawn for it
+    std::string said;   // what VoiceOver says: the element's label and value
+    std::string words;  // the words `said` must hold
+};
+/// What keeps states from telling apart without their colour (as under Night Mode, where every window is red): each pair whose marks
+/// have one shape ("ready = in use": the marks' alpha, fitted into 32 by 32 pixels, differing in fewer than 12), and each state whose
+/// words VoiceOver lacks ("off: says \"Upload\""). Empty when each state has a shape of its own and says itself.
+std::string statesUnlike(const std::vector<StateLook> &looks);
+/// Whether two marks have one shape (as statesUnlike compares them).
+bool shapedAlike(NSImage *a, NSImage *b);
+/// What VoiceOver says of a view: its accessibility label and value, "Upload, in use".
+std::string voiceOverSays(NSView *v);
 
 #pragma mark - Logs and dates
 

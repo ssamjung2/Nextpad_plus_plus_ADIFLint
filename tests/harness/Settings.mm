@@ -1001,6 +1001,32 @@ void accounts() {
         CHECK(stateOf(capability(3, @"logbook.upload")) == 0 && [capability(3, @"logbook.import").toolTip hasPrefix:@"Import from QRZ.com Logbook downloads"] &&
                   [capability(2, @"logbook.upload").toolTip containsString:@"TQSL"],
               "ready, each saying where ADIF Lint does it (LoTW's upload is TQSL's: %s)", capability(2, @"logbook.upload").toolTip.UTF8String);
+        {  // Each pill's state tells apart without its colour (Night Mode draws every window red): a symbol of its own after its
+           // title, and the state in words to VoiceOver. The four states on a pill made as the page makes one, then every pill here.
+            const char *words[] = {"ready", "in use", "needs attention", "off"};
+            NSView *made = ((NSView * (*)(id, SEL, NSString *, NSString *)) objc_msgSend)(NSClassFromString(@"ADIFCapabilityPill"),
+                                                                                       NSSelectorFromString(@"pillWithTitle:symbol:"), @"Upload",
+                                                                                       @"arrow.up.circle");
+            std::vector<StateLook> looks;
+            for (NSInteger st = 0; st < 4; ++st) {
+                [made setValue:@(st) forKey:@"state"];
+                looks.push_back({words[st], [made valueForKey:@"stateGlyph"], voiceOverSays(made), words[st]});
+            }
+            std::string off = statesUnlike(looks);
+            NSMutableArray<NSView *> *pills = [NSMutableArray array];
+            collect(list, NSClassFromString(@"ADIFCapabilityPill"), pills);
+            for (NSView *pill in pills) {
+                NSInteger st = std::clamp<NSInteger>(stateOf(pill), 0, 3);
+                std::string says = voiceOverSays(pill);
+                if (!shapedAlike([pill valueForKey:@"stateGlyph"], looks[(size_t)st].mark) || says.find(words[st]) == std::string::npos)
+                    off += " " + std::string(titleOf(pill).UTF8String ?: "") + " (" + words[st] + "): says \"" + says + "\";";
+            }
+            CHECK(off.empty() && pills.count > 0,
+                  "Accounts' capability pills: each state a symbol of its own after the title, and said in words (%s, %s, %s, %s); the "
+                  "page's %lu pills each its state's (not:%s)",
+                  looks[0].said.c_str(), looks[1].said.c_str(), looks[2].said.c_str(), looks[3].said.c_str(), (unsigned long)pills.count,
+                  off.empty() ? " none" : off.c_str());
+        }
         // The services added with the catalog: what each does in this version, or that it signs in only for now.
         auto pillsOfId = [&](NSString *ident) {
             NSMutableArray *names = [NSMutableArray array];
