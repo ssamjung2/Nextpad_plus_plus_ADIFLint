@@ -12,16 +12,18 @@
 // conversion, some 180 ms (measured, report h8m2c), whatever part of it shows.
 //
 // Kept converted, for the screen: the full image's shadows and light are also kept as grey images
-// (the tables applied once; 64 MB, made the first time the screen shows the terrain, let go when it
-// is turned off). On the screen Core Animation renders a layer's queued drawing, and takes the two
-// otherwise: a grey image it puts on the GPU as it is, an indexed one it has CoreGraphics expand
-// (and, shrunk, resample) on the CPU, some 150 to 300 ms at each new zoom. Enlarged, the two give
-// the same pixels; shrunk (a flat map from 1x to about 3x), the GPU's filter and CoreGraphics'
-// differ, up to some 30 levels in the slopes, whatever the grey images' colour space (measured on
-// macOS 27). So the screen's drawing takes the kept images where they are enlarged and the indexed
-// ones where they are shrunk: the screen shows the indexed images' picture at every zoom. Drawn by
-// CoreGraphics itself (through a parent, Export, the turn's tiles) the terrain is the indexed
-// images', as before.
+// (the tables applied once; 64 MB, made the first time the screen shows the terrain). Their bytes
+// are mapped for them and given back to the system when the terrain is turned off and Core
+// Animation's drawings let go of them (malloc keeps a freed block this large for its next use: the
+// 64 MB stayed the process's while the terrain was off, measured). On the screen Core Animation
+// renders a layer's queued drawing, and takes the two otherwise: a grey image it puts on the GPU as
+// it is, an indexed one it has CoreGraphics expand (and, shrunk, resample) on the CPU, some 150 to
+// 300 ms at each new zoom. Enlarged, the two give the same pixels; shrunk (a flat map from 1x to
+// about 3x), the GPU's filter and CoreGraphics' differ, up to some 30 levels in the slopes, whatever
+// the grey images' colour space (measured on macOS 27). So the screen's drawing takes the kept
+// images where they are enlarged and the indexed ones where they are shrunk: the screen shows the
+// indexed images' picture at every zoom. Drawn by CoreGraphics itself (through a parent, Export, the
+// turn's tiles) the terrain is the indexed images', as before.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -29,9 +31,11 @@
 #include <ImageIO/ImageIO.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <dlfcn.h>
 #include <string>
+#include <sys/mman.h>
 #include <vector>
 
 namespace {
@@ -89,19 +93,41 @@ void shadeImages(CGDataProviderRef provider, size_t w, size_t h, CGImageRef *sha
     *light = CGImageCreate(w, h, 8, 8, w, lights, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
 }
 
+// The full image's kept bytes still mapped, wherever their last image is released (Core Animation's queued drawing may hold one
+// past its owner, on its own thread): what reliefStoresForTests says.
+std::atomic<size_t> gKeptMapped{0};
+void unmapKept(void *, const void *data, size_t size) {
+    munmap(const_cast<void *>(data), size);
+    gKeptMapped -= size;
+}
+
 // The grey through the tables once, kept as grey images (device grey, as the indexed spaces' base), each with its own bytes: they
-// live as long as the images, which Core Animation's queued drawing may hold past their owner.
-void keptImages(const uint8_t *grey, size_t w, size_t h, CGImageRef *shadow, CGImageRef *light) {
+// live as long as the images, which Core Animation's queued drawing may hold past their owner. `mapped`, the full image's: its
+// bytes mapped for it and given back to the system with the last image (malloc's would stay the process's, kept for its next block
+// as large); the globe's samples, small, malloc's.
+void keptImages(const uint8_t *grey, size_t w, size_t h, CGImageRef *shadow, CGImageRef *light, bool mapped = false) {
     static CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
     const ShadeTables &t = shadeTables();
     for (CGImageRef *out : {shadow, light}) {
+        *out = nullptr;
         const unsigned char *table = out == shadow ? t.dark : t.lit;
-        CFMutableDataRef bytes = CFDataCreateMutable(nullptr, (CFIndex)(w * h));
-        CFDataSetLength(bytes, (CFIndex)(w * h));
-        uint8_t *to = CFDataGetMutableBytePtr(bytes);
-        for (size_t i = 0; i < w * h; ++i) to[i] = table[grey[i]];
-        CGDataProviderRef provider = CGDataProviderCreateWithCFData(bytes);
-        CFRelease(bytes);
+        CGDataProviderRef provider = nullptr;
+        if (mapped) {
+            void *bytes = mmap(nullptr, w * h, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+            if (bytes == MAP_FAILED) continue;
+            gKeptMapped += w * h;
+            uint8_t *to = (uint8_t *)bytes;
+            for (size_t i = 0; i < w * h; ++i) to[i] = table[grey[i]];
+            provider = CGDataProviderCreateWithData(nullptr, bytes, w * h, unmapKept);  // unmapped when it goes (now, if not made)
+        } else {
+            CFMutableDataRef bytes = CFDataCreateMutable(nullptr, (CFIndex)(w * h));
+            CFDataSetLength(bytes, (CFIndex)(w * h));
+            uint8_t *to = CFDataGetMutableBytePtr(bytes);
+            for (size_t i = 0; i < w * h; ++i) to[i] = table[grey[i]];
+            provider = CGDataProviderCreateWithCFData(bytes);
+            CFRelease(bytes);
+        }
+        if (!provider) continue;
         *out = CGImageCreate(w, h, 8, 8, w, space, (CGBitmapInfo)kCGImageAlphaNone, provider, nullptr, true, kCGRenderingIntentDefault);
         CGDataProviderRelease(provider);
     }
@@ -216,7 +242,6 @@ double sample(const Relief::Level &l, double lon, double lat) {
 struct ReliefKept {
     CGImageRef shadow = nullptr, light = nullptr;
     std::vector<CGImageRef> shadowBands, lightBands;
-    size_t bytes = 0;
     ~ReliefKept() {
         for (CGImageRef im : {shadow, light})
             if (im) CGImageRelease(im);
@@ -410,9 +435,8 @@ struct ReliefShown {
     if (r.levels.empty()) return nullptr;
     auto k = std::make_shared<ReliefKept>();
     const Relief::Level &top = r.levels[0];
-    keptImages(top.px.data(), top.w, top.h, &k->shadow, &k->light);
-    if (!k->shadow || !k->light) return nullptr;
-    k->bytes = 2 * top.px.size();
+    keptImages(top.px.data(), top.w, top.h, &k->shadow, &k->light, true);
+    if (!k->shadow || !k->light) return nullptr;  // (k's going releases whichever was made)
     for (int i = 0; i < 180; ++i) {  // as relief()'s bands
         size_t y0 = (size_t)std::lround(i * top.h / 180.0), y1 = (size_t)std::lround((i + 1) * top.h / 180.0);
         CGRect rows = CGRectMake(0, y0, top.w, y1 - y0);
@@ -435,7 +459,7 @@ struct ReliefShown {
     if (!gReliefRead) return @"relief.grey 0.0, relief.kept 0.0";  // not read until the terrain is first drawn
     size_t grey = 0;
     for (const Relief::Level &l : relief().levels) grey += l.px.size();
-    return [NSString stringWithFormat:@"relief.grey %.1f, relief.kept %.1f", grey / 1048576.0, (_reliefKept ? _reliefKept->bytes : 0) / 1048576.0];
+    return [NSString stringWithFormat:@"relief.grey %.1f, relief.kept %.1f", grey / 1048576.0, gKeptMapped.load() / 1048576.0];
 }
 
 - (NSString *)reliefDrawsForTests {

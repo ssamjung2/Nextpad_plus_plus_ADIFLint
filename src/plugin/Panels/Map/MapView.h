@@ -752,8 +752,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land;  // in plane units, over the land just filled
 /// The terrain's shadows and light kept as grey images let go (the terrain turned off).
 - (void)letGoOfRelief;
-/// The terrain's memory in MB ("relief.grey 42.5, relief.kept 64.0"): the image and its smaller copies, and the shadows and light kept
-/// as grey images. For the benchmark's memory by store.
+/// The terrain's memory in MB ("relief.grey 42.5, relief.kept 64.0"): the image and its smaller copies, and the bytes of the shadows
+/// and light kept as grey images still mapped (given back with their last image, Core Animation's drawings' included). For the
+/// benchmark's memory by store and the harness.
 - (NSString *)reliefStoresForTests;
 /// The terrain's drawings since the view was made, those that drew from the kept images and those that drew from the indexed ones;
 /// the kept images made, let go, and whether they are held now. For the harness.

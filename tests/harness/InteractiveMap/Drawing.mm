@@ -429,7 +429,12 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     CHECK(count("made ") - made0 == 1 && held.find("held yes") != std::string::npos && stores.find("relief.kept 64.0") != std::string::npos,
           "Terrain on: its grey images made once (%ld), held (%s)", count("made ") - made0,
           stores.find("relief.kept") != std::string::npos ? stores.substr(stores.find("relief.kept")).c_str() : stores.c_str());
-    setBox(terrainBox, false);  // let go at once (setLook:)
+    setBox(terrainBox, false);  // let go at once (setLook:); their bytes given back once Core Animation's drawings let go too
+    waitUntil([&] {
+        [mapView displayIfNeeded];
+        [NSClassFromString(@"CATransaction") flush];
+        return said(@"reliefStoresForTests").find("relief.kept 0.0") != std::string::npos;
+    });
     stores = said(@"reliefStoresForTests");
     CHECK(count("let go ") - freed0 == 1 && said(@"reliefDrawsForTests").find("held no") != std::string::npos &&
               stores.find("relief.kept 0.0") != std::string::npos,
