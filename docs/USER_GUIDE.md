@@ -775,6 +775,11 @@ item says what it will do (**Show Interactive Map**, **Hide Interactive Map**), 
 the ones you use most, lit while it shows. A panel opens in the console when the console holds
 it, else in a window of its own.
 
+A panel's window is titled with its name in the language ADIF Lint shows, and follows a change of language at once,
+with no restart, as its frame in the console does. The Static Map, QSO Details and “Elmer” Operating Aids are panels
+to look at: a click in one leaves the keyboard where it was (in the editor), unless you click its title bar or
+something you type in.
+
 | Panel | What it is for |
 |---|---|
 | **QSO** | Logging a contact ([Logging with the QSO panel](#logging-with-the-qso-panel)). |
@@ -925,6 +930,11 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   It also has Add Clock and **Remove This Clock**. Each clock keeps its own look.
 - The clocks share the panel's width, as many to a row as fit; each row is as tall as its tallest
   clock.
+- Out of the console, the clocks are in a window of their own, a normal window: it stays on screen while you
+  work in another application, and goes behind Nextpad++'s window when you click there (it no longer floats
+  above other windows). Click it to bring it in front. It can be minimised, and shows in Mission Control and
+  when you cycle windows with ⌘`. It opens in the middle of the screen the first time after Nextpad++ starts,
+  and keeps its place and size while Nextpad++ runs.
 
 ![The Clocks panel: UTC, local time in 12-hour time, Chicago, and London, Tokyo and Sydney as analog Studio, Dial and Minimal faces](images/clocks.png)
 

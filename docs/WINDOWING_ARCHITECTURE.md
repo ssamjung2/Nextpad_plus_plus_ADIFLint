@@ -137,6 +137,9 @@ Rules that follow (HIG):
 - Typing-heavy panels (QSO, Log Table) are operating panels in a frame or a normal window, not
   floating `NSPanel`s that hide when the app is inactive. **The QSO panel is a normal window**
   (decided 2026-10-31).
+- Panels to look at (the Static Map, QSO Details, “Elmer” Operating Aids) are `NSPanel`s that become the key
+  window only when needed: a click in one leaves the keyboard where it was (HIG Windows; J4b, 2026-12-02).
+  Clocks, wanted in sight while another application is in front, is a normal window (D14, J4b).
 - Settings that apply app-wide belong in Settings; settings of what is in view belong in an
   inspector; a quick one-off choice belongs in a popover.
 - Task windows are never docked and never part of a layout.
@@ -163,6 +166,8 @@ PanelSpec (target)
   symbol        "square.and.pencil"  (toolbar and menu image)
   tip, toolbar  its toolbar buttons' tooltip and whether the toolbars show it (the console's; the Map's until K2)
   settings      the Settings page for its own settings (a page key), for its frames' "{Panel} Settings..." (J4a)
+  ownTitle      its module titles its window (the Map's, with its log's name, until K2); else its panel host
+                does, from title, in the language chosen and again on each change (J4b)
   size          least and ideal, for frames and windows
   make          creates its content: an NSViewController, independent of where it is shown
   calls         shown, open and close (today in callsFor())
@@ -432,7 +437,11 @@ Fields) and `NSWindow` directly (7: the Settings window, TQSL, and sheets) (G26)
 Where it stands (2026-11-23, H6c): every operating panel's and task window's window is made by `windowing::makeHost`, by
 its kind (`Window`, `Panel` or `FloatingPanel`; the classes are the window host's own), and callers hold the
 `NSWindow<ADIFWindowHost>` it returns. A panel's content is hosted by an `ADIFPanelHost`, which has the window and the
-panel's id; the console adopts the content as a child view controller.
+panel's id; the console adopts the content as a child view controller. Since J4b (2026-12-02) a panel's window is titled
+by its panel host from its entry, in the language chosen and again whenever it changes, the frame following
+(`console::retitle`); the Map's by its module (`ownTitle`). An operating panel's `Panel` or `FloatingPanel` becomes key
+only when needed (`becomesKeyOnlyIfNeeded`, set by `makeHost`); task windows' panels are left for J6. Clocks' window
+is a `Window` (D14).
 
 #### 10.3 Layers
 
@@ -521,9 +530,9 @@ rewriting it.
   follow from the entry. Since H6c it takes six places (G1): its id in `adif_layout.h` and in `knownPanels()` (at
   the end: the console's order), its table entry, its group in Console Layout Options' Visible Panels, its module,
   and a line in the harness's containment list; the last two could follow from the entry. Its first check, the
-  “Elmer” Operating Aids rename (2026-11-24): a panel's new name took its entry (title and tip), the five tables, its window (titled
-  by hand in its module; now from the entry) and the sentences that name it; every place that shows the name as a
-  label followed from the entry. Every other panel's module still titles its window by hand (a follow-up).
+  “Elmer” Operating Aids rename (2026-11-24): a panel's new name took its entry (title and tip), the five tables, its window and the
+  sentences that name it; every place that shows the name, its window's title included (by its panel host since J4b,
+  2026-12-02, following the language), follows from the entry.
 - **A Settings page**: an entry in the page table and its `…Page` in `Settings/Pages/`; the sidebar,
   search and section panels follow. A page renamed or merged keeps its old key as an alias in the
   page table, with its old title for search (J2a, 2026-11-28); nothing compares page keys by hand.
@@ -577,7 +586,10 @@ Checks that fail the suite, so the structure doesn't depend on review:
   that names a panel says its entry's title (its window, the frames' menus and tabs, Console Layout Options, the console's
   and the Map's buttons and their tooltips), after each command in English and once in each table's language through
   `lang_layout` (`noteTitles()`, `titles()`). Since K1 (2026-12-01) the console's toolbar buttons are a route too: each
-  panel's, on and off, doing what its Panels menu item does.
+  panel's, on and off, doing what its Panels menu item does. Since J4b (2026-12-02): after a language change to each of
+  the five tables and back, every panel's own window is titled by its entry and each frame's title is what its window
+  adds to the name; and each panel's own window is checked by what it takes (a panel key only when needed; the ones
+  typed in normal windows).
 - **No visual change from a structural step**: `host_harness`, `lang_check` and `lang_layout` pass,
   and snapshots (`ADIFLINT_SNAPSHOT_DIR`) are unchanged.
 
@@ -605,6 +617,8 @@ Checks that fail the suite, so the structure doesn't depend on review:
 | Liquid Glass (macOS 26) | `NSGlassEffectView` | 26.0; `effectIsInteractive` 27.0 (verified 2026-11-09) |
 | Reduce Transparency, Motion, Contrast | `NSWorkspace accessibilityDisplayShould…` | 10.10; Reduce Motion 10.12 (verified 2026-11-13) |
 | Performance intervals | `os_signpost` (C macros) | 10.14 (verified 2026-11-13); `OSSignposter` is Swift only |
+| A panel key only when needed | `NSPanel.becomesKeyOnlyIfNeeded` (default NO), `NSView.needsPanelToBecomeKey` (default NO; a text field's YES) | long-standing (no availability annotation in the macOS 27.2 SDK; read 2026-12-02) |
+| A window hidden with the app, and its place in the window cycle | `NSWindow.hidesOnDeactivate` (NO for an `NSWindow`, YES for an `NSPanel` by default); `collectionBehavior` defaults by level (managed and in the cycle at the normal level, transient and out of it above) | long-standing (Apple's documentation and `NSWindow.h`, read 2026-12-02) |
 
 The console keeps its own split tree (it nests rows and columns that `NSSplitViewController` alone
 doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
@@ -834,7 +848,7 @@ each gap.
 | G19 | Window references | The console keeps the docked windows as unretained pointers (`valueWithNonretainedObject:`, `Workspace.mm:1501`) and posts `NSWindowWillCloseNotification` for windows that are not closing (`Workspace.mm:1468`, `:1532`) | A window freed while docked leaves a dangling pointer; observers of the system notification act on a window that stays | Weak references (`NSMapTable` with weak values); a notification of the plugin's own for "left the console" (I). Begun 2026-11-19 (containment wave 4): the console holds contained panels' hosts weakly, and tells one it closed it with `ADIFPanelClosedInConsoleNotification` (`PanelHost.h`) at the four places it posted a docked window's closing; those posts went 2026-11-20 (the clean-up), and the console holds no window |
 | G20 | Settings' first open | All 12 pages are built when the window is first made; `selectCategory:` hides all but one (`SettingsPanel.mm:2206`) | A slow first open, growing with each page | Build a page when first shown (H3 with the page table; H12, 2026-11-19). Since 2026-11-18 the page table names each page's class, and the window makes all 12 at first open in the order they were always built (`pagesInBuildOrder()`, `SettingsWindow.mm`), which keeps the observers' order; Phase I makes each at first show and drops that list. Since 2026-11-22 search needs no page built (h11b: each page class's `+searchEntries` table), and each page is made when first needed, none at the open, its statuses read off the main thread (h12a: the first open 1,436 to 128 ms). Since 2026-11-28 (J1, base50) the window's content is an `NSSplitViewController`, its sidebar a source list of the page table's groups and pages, with one width of 720 points that no page widens, and the page shown last (`settingsPage`) the one made at the open. Since J2a (2026-11-28) a page a section panel made first is shown when it is chosen (it had stayed hidden, and Settings opened on an empty page) |
 | G21 | Rebuild cost | `rebuild` forces layout up to three times over the console (`layoutSubtreeIfNeeded`, `Workspace.mm:2214`, `:2237`, `:2239`) and once more for each split that `defaultSizes` or `fitFrames` resizes, on each change | Lag on each drag or close with the Map in a frame (to measure) | Measure with `os_signpost`; lay out once (I) |
-| G22 | Window frames | `Arrangement::windows` is modelled and tested but never filled; only the console keeps its frame (`setFrameAutosaveName`, `Workspace.mm:1272`). Every other window is centred when first made | Panels outside the console reopen centred after each launch (HIG Designing for macOS: "Let people resize, hide, show, and move your windows") | Record each panel window's frame in the arrangement (I) |
+| G22 | Window frames | `Arrangement::windows` is modelled and tested but never filled; only the console keeps its frame (`setFrameAutosaveName`, `Workspace.mm:1272`). Every other window is centred when first made | Panels outside the console reopen centred after each launch (HIG Designing for macOS: "Let people resize, hide, show, and move your windows") | Record each panel window's frame in the arrangement (I). (J4b, 2026-12-02: Clocks, now a normal window, still opens centred after a launch: no autosave was added.) |
 | G23 | Undo | No layout change can be undone: drags, swaps, closes, splits, card moves (no `NSUndoManager` in `Workspace.mm`, `Map.mm` or `SettingsPanel.mm`) | HIG Drag and drop: "Prefer letting people undo a drag-and-drop operation" | The arrangement before each change kept for Undo (I; decision 17) |
 | G24 | Menu routes | Focus Map, Save View and Copy Map are header buttons (`Map.mm:7944-7956`, `:8017`) with no menu item | Keyboard and VoiceOver users have no menu route (principle 5) | Menu items in the plugin's menu and the frame's ⋯ menu (J) |
 | G25 | Vocabulary | One concept, several names (10.1): the Operating Console is `workspace`, `loggingLayout` and "layout"; Sync Activity is `monitor`; QSO Details is `QsoInfo`; the Static Map is `ContactMap`; `mapkit` is a module of the plugin | A reader can't get from the interface to the code by its name | The renames of 10.1, stored ids unchanged (H6; decision 14). Done 2026-11-16 (H6) and 2026-11-23 (H6b, by a script that can be run again): the Map's look `ADIFMapLook`, `kStaticMap`, `kMapAppearance`, `ADIFEnrichLogWindow`, `ADIFAidsDocument`, "Style Options" and "contact map" out of the comments, 50 view identifiers in lower case (none stored); kept so by `layer_check`'s vocabulary check (10.7) |
@@ -866,10 +880,10 @@ extraction step, so spot-check apostrophes and dashes before reusing them.
 |---|---|---|
 | Use a window for familiar tasks; avoid opening new windows by default (Windows) | Holds for typing-heavy panels; tables and forms are floating tool windows | Keep; record each window's reason (G6) |
 | "Make sure custom windows use the system-defined appearances" (Windows) | Holds, Night Mode aside | Decision 9 |
-| Panels like Colors or Fonts "become the key window only when people click the window's title bar or a component that requires keyboard input" (Windows) | `becomesKeyOnlyIfNeeded` is set nowhere | Set it on the floating panels with nothing to type (Clocks, Operating Aids) |
+| Panels like Colors or Fonts "become the key window only when people click the window's title bar or a component that requires keyboard input" (Windows) | Done (J4b, 2026-12-02): every operating panel that is an `NSPanel` (Static Map, QSO Details, “Elmer” Operating Aids); Clocks is a normal window (D14) | Task windows' panels with J6 |
 | Avoid critical actions in a bottom bar (Windows) | The Map's footer and the console's status bar show status only | Holds |
 | "Let people resize, hide, show, and move your windows" (Designing for macOS) | The console keeps its frame; other windows reopen centred | G22 |
-| "Prefer simple adjustment controls in a panel" (Panels) | Clocks fits (Map Appearance did too, until decision 8 made it a Settings page); 23 tool windows are floating panels | Audit which should be task windows (G26) |
+| "Prefer simple adjustment controls in a panel" (Panels) | Clocks is a normal window since J4b (D14) (Map Appearance fitted, until decision 8 made it a Settings page); 23 tool windows are floating panels | Audit which should be task windows (G26) |
 | Name a panel in menus without the word "panel" (Panels) | "Show Interactive Map" and so on | Holds |
 | A HUD must not obscure the content it adjusts (Panels) | The map's zoom bar, legend and cards float over the map | Audit with the legend and card work (decision 12) |
 | "Provide multiple ways to reveal hidden panes" (Split views) | Pane buttons, Focus Map and the Panels menu | Holds |
