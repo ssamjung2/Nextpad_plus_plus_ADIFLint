@@ -205,6 +205,10 @@
   "Add to New QSO": "Zu Neues QSO hinzufügen",
   "Add {n} QSO": "{n} QSO hinzufügen",
   "Add {n} QSOs": "{n} QSOs hinzufügen",
+  "Add {n} Queued QSO|Add {n} Queued QSOs": {
+   "one": "{n} wartendes QSO hinzufügen",
+   "other": "{n} wartende QSOs hinzufügen"
+  },
   "Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL.": "Am Ende ein QSO mit heutigem UTC-Datum und -Uhrzeit und den Feldern Ihrer Station hinzugefügt: Geben Sie sein CALL ein.",
   "Added a profile with Your Station's callsign and grid: name it, then fill in the rest.": "Ein Profil mit Rufzeichen und Locator von Ihre Station hinzugefügt: Benennen Sie es und füllen Sie den Rest aus.",
   "Added as record {n}": "Als Datensatz {n} hinzugefügt",
@@ -2893,10 +2897,6 @@
   "{n} QSO|{n} QSOs": {
    "one": "{n} QSO",
    "other": "{n} QSOs"
-  },
-  "{n} Queued QSO|{n} Queued QSOs": {
-   "one": "{n} wartendes QSO",
-   "other": "{n} wartende QSOs"
   },
   "{n} US state worked.|{n} US states worked.": {
    "one": "{n} US-Bundesstaat gearbeitet.",

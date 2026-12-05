@@ -204,6 +204,9 @@
   "Add to New QSO": "新規 QSO に追加",
   "Add {n} QSO": "QSO を {n} 件追加",
   "Add {n} QSOs": "QSO を {n} 件追加",
+  "Add {n} Queued QSO|Add {n} Queued QSOs": {
+   "other": "待機中の QSO {n} 件を追加"
+  },
   "Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL.": "今日の UTC の日付と時刻、自局のフィールドで末尾に QSO を追加しました。CALL を入力してください。",
   "Added a profile with Your Station's callsign and grid: name it, then fill in the rest.": "自局のコールサインとグリッドでプロファイルを追加しました。名前を付けて、残りを入力してください。",
   "Added as record {n}": "レコード {n} として追加",
@@ -2853,9 +2856,6 @@
   },
   "{n} QSO|{n} QSOs": {
    "other": "QSO {n} 件"
-  },
-  "{n} Queued QSO|{n} Queued QSOs": {
-   "other": "待機中の QSO {n} 件"
   },
   "{n} US state worked.|{n} US states worked.": {
    "other": "米国の州 {n} 件を交信済み。"

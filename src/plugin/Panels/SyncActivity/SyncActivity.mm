@@ -240,7 +240,7 @@ void refresh() {
     }
     size_t queued = capture::queuedCount();
     m.flush.enabled = queued > 0;
-    m.flush.title = queued ? ADIFString("Add " + plural(queued, "Queued QSO")) : T(@"Add Queued QSOs");
+    m.flush.title = queued ? TP(@"Add {n} Queued QSO", @"Add {n} Queued QSOs", (long long)queued) : T(@"Add Queued QSOs");
 
     std::vector<std::string> on, problems;
     for (const capture::ListenerStatus &l : capture::listenerStatus())

@@ -204,6 +204,9 @@
   "Add to New QSO": "새 QSO에 추가",
   "Add {n} QSO": "QSO {n}건 추가",
   "Add {n} QSOs": "QSO {n}건 추가",
+  "Add {n} Queued QSO|Add {n} Queued QSOs": {
+   "other": "대기 중인 QSO {n}건 추가"
+  },
   "Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL.": "오늘의 UTC 날짜와 시각, 내 국 필드로 끝에 QSO를 추가했습니다. CALL을 입력하세요.",
   "Added a profile with Your Station's callsign and grid: name it, then fill in the rest.": "내 국의 호출부호와 그리드로 프로필을 추가했습니다. 이름을 붙이고 나머지를 채우세요.",
   "Added as record {n}": "레코드 {n}(으)로 추가됨",
@@ -2853,9 +2856,6 @@
   },
   "{n} QSO|{n} QSOs": {
    "other": "QSO {n}건"
-  },
-  "{n} Queued QSO|{n} Queued QSOs": {
-   "other": "대기 중인 QSO {n}건"
   },
   "{n} US state worked.|{n} US states worked.": {
    "other": "미국 주 {n}곳 교신함."

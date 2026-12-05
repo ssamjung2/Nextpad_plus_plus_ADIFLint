@@ -1537,6 +1537,35 @@
     "ko": "{labels} for {qsos}, {pages}."
    }
   },
+  "{n} Queued QSO|{n} Queued QSOs": {
+   "translations": {
+    "de": {
+     "one": "{n} wartendes QSO",
+     "other": "{n} wartende QSOs"
+    },
+    "es": {
+     "one": "{n} QSO en espera",
+     "other": "{n} QSO en espera"
+    },
+    "fr": {
+     "one": "{n} QSO en attente",
+     "other": "{n} QSO en attente"
+    },
+    "ja": {
+     "other": "待機中の QSO {n} 件"
+    },
+    "ko": {
+     "other": "대기 중인 QSO {n}건"
+    }
+   },
+   "after": {
+    "de": "{n} QSO|{n} QSOs",
+    "es": "{n} QSO|{n} QSOs",
+    "fr": "{n} QSO|{n} QSOs",
+    "ja": "{n} QSO|{n} QSOs",
+    "ko": "{n} QSO|{n} QSOs"
+   }
+  },
   "{n} calls, downloaded {date} (off).": {
    "translations": {
     "de": "{n} Rufzeichen, geladen am {date} (aus).",
