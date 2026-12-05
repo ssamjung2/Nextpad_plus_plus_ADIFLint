@@ -160,10 +160,16 @@ Also run, before a pull request that touches the plugin or the core:
   is chosen and the main thread's longest hold meanwhile (`holdLongest`). The set `night` times a flat map's steps
   by Night, held keys too, and `pinch` the heavy layers by Night on 10k as well. `ADIFLINT_BENCH_FOOTPRINT=1` adds the
   memory by store (the footprint tool's categories and the Map's own stores), and `ADIFLINT_BENCH_SHOWN=1` with
-  `ADIFLINT_BENCH_PICTURES` keeps each settled picture as the window server shows it as well. The gestures'
+  `ADIFLINT_BENCH_PICTURES` keeps each settled picture as the window server shows it as well. The set `terrain`
+  takes the terrain's settled pictures, alone and with the heavy layers, on every projection at 1x and 4x, by day
+  and by Night; the memory by store names the terrain's images (`relief.grey`; `relief.kept`, the kept images'
+  bytes still mapped). The gestures'
   checks are the harness's `InteractiveMap.gestures`, the layers' `InteractiveMap.pictureLayers` (its "no layer
   left stale" check counts a sample more than 2 levels apart), which reads the window server's picture of the
-  Map's window and, like the benchmark, needs the display awake (it keeps it so).
+  Map's window and, like the benchmark, needs the display awake (it keeps it so). The terrain's checks are
+  `InteractiveMap.terrain`: on the screen the world (shrunk) drawn from the indexed images and the Himalaya
+  (enlarged) from the kept ones, the screen's picture the indexed images', a picture through a parent from the
+  indexed images, and the kept images made once and let go when the terrain is turned off.
 
 ## Project layout
 
