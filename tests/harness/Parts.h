@@ -416,6 +416,15 @@ void seedIni();
 void benchmark();
 }  // namespace mapbenchmark
 
+#pragma mark - Looks
+
+namespace looks {
+void matrix();  // ADIFLINT_SNAPSHOT_DIR only: each panel but the Map, each Settings page, the tool windows and sheets in each look
+/// ADIFLINT_SNAPSHOT_DIR only: Operating Aids' view `v` in its window `w`, in each text size and layout, in each look; `choose` picks an
+/// item of their menu ("Large", "Cards"). Called from Operating Aids' checks, where the aids have lines to show.
+void aids(NSWindow *w, NSView *v, const std::function<void(NSString *)> &choose);
+}  // namespace looks
+
 #pragma mark - LanguageReport
 
 namespace languagereport {

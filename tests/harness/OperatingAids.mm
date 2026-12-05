@@ -255,6 +255,8 @@ void aids() {
         option(@"Report, name and QTH");
         CHECK(hidden && scriptRow(@"Report, name and QTH") >= 0, "Scripts: hidden from the menu, and shown again (kept in ADIFLint-scripts.adi)");
     }
+    // The appearance matrix's (ADIFLINT_SNAPSHOT_DIR only): the aids in each text size and layout, in each look, here where they have lines.
+    looks::aids(pw, viewWithIdentifier(pw.contentView, @"aids"), [&](NSString *item) { option(item); });
     {  // How the aids look: text size, layout, font, colour; kept
         NSView *av = viewWithIdentifier(pw.contentView, @"aids");
         auto titleFont = [&]() { return ((NSTextField *)viewWithIdentifier(pw.contentView, @"aids.title")).font; };

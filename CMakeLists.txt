@@ -427,6 +427,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/LanguageReport.mm
         tests/harness/LogTable.mm
         tests/harness/LogTools.mm
+        tests/harness/Looks.mm
         tests/harness/main.mm
         tests/harness/MapBenchmark.mm
         tests/harness/MapDisplay.mm
@@ -442,7 +443,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Uploads.mm
     )
     target_include_directories(host_harness PRIVATE third_party/nextpad third_party/scintilla/include tests/harness)
-    target_link_libraries(host_harness PRIVATE adif_core "-framework Cocoa" "-framework Security")  # adif_core: the layouts' panel ids
+    target_link_libraries(host_harness PRIVATE adif_core "-framework Cocoa" "-framework Security" "-framework CoreImage")  # adif_core: the layouts' panel ids
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)

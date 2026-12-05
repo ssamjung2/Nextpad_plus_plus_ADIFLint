@@ -141,6 +141,7 @@ const std::vector<Mode> &modes() {
         {"Settings", "statuses", settings::statuses, {"Activations.profiles"}},
         {"Settings", "downloads", settings::downloads, {}},
         {"Settings", "removes", settings::removes, {}},
+        {"Looks", "matrix", looks::matrix, {"Settings.accounts", "SyncActivity.capture", "NewQso.lookups"}},
         {"Chores", "chores", chores::chores, {}},
         {"Appearances", "type", appearances::type, {"SyncActivity.capture"}},
         }, false},
