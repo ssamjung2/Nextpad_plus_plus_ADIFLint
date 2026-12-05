@@ -10,16 +10,57 @@
 
 namespace theme {
 
-NSFont *small(NSFontWeight weight) { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:weight]; }
+// A text style's size as the system gives it. Each token asks once (the sizes are fixed) and gives the system font at that size:
+// the style's own font has its own leading, so a label in it would be taller than one in the system font.
+static CGFloat sizeOf(NSFontTextStyle style) { return [NSFont preferredFontForTextStyle:style options:@{}].pointSize; }
 
-NSFont *body(NSFontWeight weight) { return [NSFont systemFontOfSize:NSFont.systemFontSize weight:weight]; }
+NSFont *largeTitle(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleLargeTitle);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *title1(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleTitle1);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *title2(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleTitle2);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *title3(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleTitle3);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *headline(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleHeadline);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *body(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleBody);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *callout(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleCallout);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *small(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleSubheadline);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *footnote(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleFootnote);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+NSFont *caption2(NSFontWeight weight) {
+    static const CGFloat size = sizeOf(NSFontTextStyleCaption2);
+    return [NSFont systemFontOfSize:size weight:weight];
+}
+
+NSFont *monospaced(NSFont *style) {
+    NSNumber *weight = [style.fontDescriptor objectForKey:NSFontTraitsAttribute][NSFontWeightTrait];
+    return [NSFont monospacedSystemFontOfSize:style.pointSize weight:weight ? weight.doubleValue : NSFontWeightRegular];
+}
 
 NSFont *digits(CGFloat size, NSFontWeight weight) { return [NSFont monospacedDigitSystemFontOfSize:size weight:weight]; }
-
-// Title 1's size as the system gives it (preferredFontForTextStyle:, macOS 11; 22 points: HIG, Typography), in the weight asked.
-NSFont *title1(NSFontWeight weight) {
-    return [NSFont systemFontOfSize:[NSFont preferredFontForTextStyle:NSFontTextStyleTitle1 options:@{}].pointSize weight:weight];
-}
 
 NSColor *accent() { return NSColor.controlAccentColor; }
 

@@ -375,7 +375,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     sheet.releasedWhenClosed = NO;
     _shortcutSheet = sheet;
     NSTextField *title = [NSTextField labelWithString:commandId ? T(@"Change Shortcut") : T(@"Add Shortcut")];
-    title.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    title.font = theme::title2(NSFontWeightBold);
     NSView *which = nil;
     if (commandId) {
         const shortcuts::Command *c = shortcuts::find(ADIFStd(commandId));
@@ -396,7 +396,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [recorder.heightAnchor constraintEqualToConstant:34].active = YES;
     _shortcutKeys = [NSTextField labelWithString:T(@"Type the shortcut")];
     _shortcutKeys.identifier = @"settings.keyboard.keys";
-    _shortcutKeys.font = [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightMedium];
+    _shortcutKeys.font = theme::monospaced(theme::title3());
     _shortcutKeys.translatesAutoresizingMaskIntoConstraints = NO;
     [recorder addSubview:_shortcutKeys];
     [NSLayoutConstraint activateConstraints:@[

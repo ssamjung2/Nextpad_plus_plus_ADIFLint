@@ -253,6 +253,10 @@ void lookups() {
                   info.find("Distance: ") != std::string::npos && info.find(" km at ") != std::string::npos &&
                   info.find("(long path ") != std::string::npos && info.find("Local time: ") != std::string::npos && info.find("(UTC+1)") != std::string::npos,
               "the lookup's facts in QSO Details, not New QSO (View Contact Details %d, then hidden): %s", linked, info.c_str());
+        NSFont *callFont = ((NSTextField *)viewWithIdentifier(panelView(dw), @"qsodetails.call")).font;
+        CHECK(callFont.pointSize == 22 && (callFont.fontDescriptor.symbolicTraits & NSFontDescriptorTraitMonoSpace) &&
+                  std::fabs([[callFont.fontDescriptor objectForKey:NSFontTraitsAttribute][NSFontWeightTrait] doubleValue] - NSFontWeightBold) < 0.01,
+              "QSO Details' call in Title 1's size, emphasized (bold), monospaced: %g points, %s", callFont.pointSize, callFont.fontName.UTF8String);
         if (dw) {
             [dw setContentSize:NSMakeSize(420, 420)];
             snapshot(dw, "qso-details");

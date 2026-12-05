@@ -248,7 +248,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 - (NSView *)addChooserView:(Scope)scope {
     NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
     NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
-    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    title.font = theme::title2(NSFontWeightBold);
     NSTextField *intro = wrapping(@"Choose a service to sign ADIF Lint in to. A new account goes to the end of the list: drag it up for Look up to use it first.",
                                   NSFont.smallSystemFontSize, theme::faint());
     _addSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
@@ -439,7 +439,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 - (NSView *)addFormView {
     NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
     NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
-    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    title.font = theme::title2(NSFontWeightBold);
     _addFormStack = [[NSStackView alloc] initWithFrame:NSZeroRect];
     _addFormStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     _addFormStack.alignment = NSLayoutAttributeLeading;

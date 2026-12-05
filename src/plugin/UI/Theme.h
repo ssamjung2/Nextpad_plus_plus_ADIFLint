@@ -15,11 +15,23 @@ inline constexpr CGFloat kSpacing = 8;  // between the controls of a row
 // Sizes.
 inline constexpr CGFloat kHeadingTile = 36;  // a page heading's tile: its symbol in white on the accent colour (Settings' pages)
 
-// Type: the system font at the system's sizes.
-NSFont *small(NSFontWeight weight = NSFontWeightRegular);  // secondary text, frame headers, status bars, tables' notes
-NSFont *body(NSFontWeight weight = NSFontWeightRegular);
+// Type: HIG's text styles (Typography, macOS's built-in styles), the system font at the size the system gives each
+// (preferredFontForTextStyle:, macOS 11; macOS has no Dynamic Type, so the sizes are fixed). Each is in its style's own weight
+// unless one is asked; a place that stands out asks for the style's emphasized weight, which HIG gives for each (in brackets).
+// Only the size is taken from the style, so a line is as tall as the system font's at that size.
+NSFont *largeTitle(NSFontWeight weight = NSFontWeightRegular);  // Large Title, 26 (bold): a figure standing alone
+NSFont *title1(NSFontWeight weight = NSFontWeightRegular);      // Title 1, 22 (bold): a page's heading
+NSFont *title2(NSFontWeight weight = NSFontWeightRegular);      // Title 2, 17 (bold): a sheet's title, a task window's headline
+NSFont *title3(NSFontWeight weight = NSFontWeightRegular);      // Title 3, 15 (semibold): a group's heading, a chart's
+NSFont *headline(NSFontWeight weight = NSFontWeightBold);       // Headline, 13 bold (heavy)
+NSFont *body(NSFontWeight weight = NSFontWeightRegular);        // Body, 13 (semibold): the default
+NSFont *callout(NSFontWeight weight = NSFontWeightRegular);     // Callout, 12 (semibold): a note under a row
+NSFont *small(NSFontWeight weight = NSFontWeightRegular);       // Subheadline, 11 (semibold): secondary text, frame headers, status bars
+NSFont *footnote(NSFontWeight weight = NSFontWeightRegular);    // Footnote, 10 (semibold): the smallest text HIG allows on macOS
+NSFont *caption2(NSFontWeight weight = NSFontWeightMedium);     // Caption 2, 10 medium (semibold): a chart's values
+// A text style's font in the monospaced system font, at its size and weight: call signs, keys, ADIF as written.
+NSFont *monospaced(NSFont *style);
 NSFont *digits(CGFloat size, NSFontWeight weight = NSFontWeightRegular);  // monospaced digits: clocks, frequencies, counts
-NSFont *title1(NSFontWeight weight = NSFontWeightBold);  // a page's heading: HIG's Title 1 (22 points on macOS), bold unless asked
 
 // Semantic colours (the system's, so they follow light, dark and Increase Contrast).
 NSColor *accent();  // the accent colour chosen in System Settings, as controls and sidebars show it

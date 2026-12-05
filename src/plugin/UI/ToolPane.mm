@@ -34,7 +34,7 @@
 
     if (headline) {
         _headline = [NSTextField wrappingLabelWithString:@""];
-        _headline.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 4 weight:NSFontWeightSemibold];
+        _headline.font = theme::title2(NSFontWeightBold);
         _headline.maximumNumberOfLines = 2;
         [_headline setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                             forOrientation:NSLayoutConstraintOrientationHorizontal];
@@ -155,7 +155,7 @@
         _textView.editable = NO;
         _textView.selectable = YES;
         _textView.richText = NO;
-        _textView.font = [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize - 1 weight:NSFontWeightRegular];
+        _textView.font = theme::monospaced(theme::callout());
         _textView.textContainerInset = NSMakeSize(6, 6);
         _textView.verticallyResizable = YES;
         _textView.horizontallyResizable = NO;

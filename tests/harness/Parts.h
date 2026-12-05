@@ -431,3 +431,11 @@ namespace chores {
 /// passed, against the fixture), each put off when the system asks; the weekly one stopped and scheduled again with its switch.
 void chores();
 }  // namespace chores
+
+#pragma mark - Appearances
+
+namespace appearances {
+/// HIG's text styles at HIG's sizes where the plugin uses them: Settings' page heading (Title 1), a group's heading (Title 3), a row's
+/// note (Callout), the Add Application sheet's title and Sync Activity's headline (Title 2), a capability pill's text (Subheadline).
+void type();
+}  // namespace appearances

@@ -69,7 +69,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     _titleField.lineBreakMode = NSLineBreakByTruncatingTail;
     [_titleField setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _summaryField = [NSTextField labelWithString:@""];
-    _summaryField.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize - (level ? 0 : 1)];
+    _summaryField.font = level ? theme::small() : theme::footnote();
     _summaryField.textColor = theme::faint();  // tertiary is too faint to read (HIG Accessibility: 4.5:1)
     _summaryField.lineBreakMode = NSLineBreakByTruncatingTail;
     _summaryField.hidden = YES;

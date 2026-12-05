@@ -447,7 +447,7 @@ static std::string chooseWatchedFile() {
     sheet.releasedWhenClosed = NO;
     _appsAddSheet = sheet;
     NSTextField *title = [NSTextField labelWithString:T(@"Add Application")];
-    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    title.font = theme::title2(NSFontWeightBold);
     NSTextField *intro = wrapping(@"Choose a program ADIF Lint should listen to. Its card then says how to set the program up to send here.",
                                   NSFont.smallSystemFontSize, theme::faint());
     NSStackView *choices = [[NSStackView alloc] initWithFrame:NSZeroRect];

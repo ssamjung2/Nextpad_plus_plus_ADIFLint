@@ -734,7 +734,7 @@ static std::string nodeIdOf(NSButton *b) {
     NSView *content = sheet.contentView;
     // The first step: the sources, as cards.
     NSTextField *title = [NSTextField labelWithString:T(@"Add Spot Source")];
-    title.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    title.font = theme::title2(NSFontWeightBold);
     NSTextField *intro = wrapping(@"Choose a source to add. Spothole and PSKReporter are always in the list; switch them off there.", NSFont.smallSystemFontSize,
                                   theme::faint());
     NSStackView *choices = [[NSStackView alloc] initWithFrame:NSZeroRect];
@@ -801,7 +801,7 @@ static std::string nodeIdOf(NSButton *b) {
     // The second step: a node's form.
     _spotsAddForm = [[ADIFNodeForm alloc] initWithPrefix:@"settings.spots.add"];
     NSTextField *formTitle = [NSTextField labelWithString:T(@"Add DX Cluster Node")];
-    formTitle.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    formTitle.font = theme::title2(NSFontWeightBold);
     NSTextField *formIntro = wrapping(@"Choose a node from the list (NG3K's and DXCluster.info's, with each node's own notes) or type one, as host:port. "
                                       @"It logs in with your callsign; a node that asks for a password isn't used. For skimmer (RBN) spots, "
                                       @"choose a node that relays them and turn them on with its command (Insert Command).",

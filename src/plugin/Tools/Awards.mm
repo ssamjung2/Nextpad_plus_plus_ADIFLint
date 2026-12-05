@@ -196,7 +196,7 @@ std::string standing(const Award &a) {
     for (size_t k = 0; k < _sections.size(); ++k) {
         const Section &sec = _sections[k];
         if (k) y += 26;
-        y += text(sec.title, margin, y, inner, [NSFont systemFontOfSize:NSFont.systemFontSize + 3 weight:NSFontWeightSemibold], ink, 1) + 2;
+        y += text(sec.title, margin, y, inner, theme::title3(NSFontWeightSemibold), ink, 1) + 2;
         if (!sec.subtitle.empty()) y += text(sec.subtitle, margin, y, inner, theme::small(), quiet, 0);
         if (!sec.message.empty()) y += 4 + text(sec.message, margin, y + 4, inner, theme::small(NSFontWeightMedium), theme::severity(sec.severity), 0);
         y += 12;
@@ -217,7 +217,7 @@ std::string standing(const Award &a) {
             }
             const CGFloat tx = x + 10, tw = cardW - 20;
             CGFloat ty = top + 12 + badge + 10;
-            ty += text(a.name, tx, ty, tw, [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold], ink, 2, NSTextAlignmentCenter) + 2;
+            ty += text(a.name, tx, ty, tw, theme::body(NSFontWeightSemibold), ink, 2, NSTextAlignmentCenter) + 2;
             if (!need.empty()) text(need, tx, ty, tw, theme::small(), quiet, 1, NSTextAlignmentCenter);
             CGFloat barY = top + cardH - 14, standY = barY - 6 - std::ceil(theme::small().ascender - theme::small().descender);
             text(stand, tx, standY, tw, theme::small(a.earned ? NSFontWeightSemibold : NSFontWeightRegular), a.earned ? theme::fine() : quiet, 1,

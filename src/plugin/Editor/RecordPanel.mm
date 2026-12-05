@@ -35,7 +35,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 340, 420)];
 
     _title = [NSTextField labelWithString:@""];
-    _title.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize + 1];
+    _title.font = theme::callout(NSFontWeightSemibold);
     _title.lineBreakMode = NSLineBreakByTruncatingTail;
     _title.translatesAutoresizingMaskIntoConstraints = NO;
     [_title setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow

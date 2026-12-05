@@ -391,6 +391,7 @@ if(NOT ADIF_SANITIZE)
     add_executable(host_harness
         tests/harness/Activations.mm
         tests/harness/ActivationsSpots.mm
+        tests/harness/Appearances.mm
         tests/harness/CheckLog.mm
         tests/harness/Chores.mm
         tests/harness/Clocks.mm

@@ -142,6 +142,7 @@ const std::vector<Mode> &modes() {
         {"Settings", "downloads", settings::downloads, {}},
         {"Settings", "removes", settings::removes, {}},
         {"Chores", "chores", chores::chores, {}},
+        {"Appearances", "type", appearances::type, {"SyncActivity.capture"}},
         }, false},
     };
     return all;

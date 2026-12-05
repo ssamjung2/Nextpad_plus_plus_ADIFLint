@@ -51,9 +51,7 @@ double niceMax(double v) {
     return 10 * p;
 }
 
-NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
-    return @{NSFontAttributeName : [NSFont systemFontOfSize:size weight:weight], NSForegroundColorAttributeName : colour};
-}
+NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttributeName : font, NSForegroundColorAttributeName : colour}; }
 
 }  // namespace
 
@@ -127,17 +125,17 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
     bool dark = [self dark];
     NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *grid = NSColor.separatorColor, *blue = seriesColour(dark);
     CGFloat y = margin;
-    auto text = [&](const std::string &s, NSPoint at, CGFloat size, NSFontWeight weight, NSColor *colour, int align) {  // align -1 left, 0 centre, 1 right
+    auto text = [&](const std::string &s, NSPoint at, NSFont *font, NSColor *colour, int align) {  // align -1 left, 0 centre, 1 right
         NSString *str = ADIFString(s);
-        NSDictionary *a = textAttrs(size, weight, colour);
+        NSDictionary *a = textAttrs(font, colour);
         NSSize sz = [str sizeWithAttributes:a];
         NSPoint p = NSMakePoint(align < 0 ? at.x : align == 0 ? at.x - sz.width / 2 : at.x - sz.width, at.y);
         if (draw) [str drawAtPoint:p withAttributes:a];
         return sz;
     };
     auto heading = [&](const std::string &title, const std::string &sub) {
-        y += text(title, NSMakePoint(margin, y), NSFont.systemFontSize + 1, NSFontWeightSemibold, ink, -1).height + 2;
-        if (!sub.empty()) y += text(sub, NSMakePoint(margin, y), NSFont.smallSystemFontSize, NSFontWeightRegular, quiet, -1).height;
+        y += text(title, NSMakePoint(margin, y), theme::title3(NSFontWeightSemibold), ink, -1).height + 2;
+        if (!sub.empty()) y += text(sub, NSMakePoint(margin, y), theme::small(), quiet, -1).height;
         y += 10;
     };
     auto hairline = [&](CGFloat x0, CGFloat x1, CGFloat yy) {
@@ -157,7 +155,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
         NSRectFill(square);
     };
     if (_s.qsos == 0) {
-        text(adif::i18n::tr("No QSOs to chart yet."), NSMakePoint(margin, y), NSFont.systemFontSize, NSFontWeightRegular, quiet, -1);
+        text(adif::i18n::tr("No QSOs to chart yet."), NSMakePoint(margin, y), theme::body(), quiet, -1);
         _spoken = adif::i18n::tr("No QSOs to chart yet.");
         return y + 40;
     }
@@ -173,7 +171,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
         for (double f : {0.0, 0.5, 1.0}) {
             CGFloat yy = y + plotH - plotH * f;
             hairline(left, left + w, yy);
-            text(compact(top * f), NSMakePoint(left - 6, yy - 7), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, 1);
+            text(compact(top * f), NSMakePoint(left - 6, yy - 7), theme::footnote(), quiet, 1);
         }
         CGFloat slot = w / (CGFloat)_s.bands.size(), thick = std::min<CGFloat>(24, slot * 0.6);
         for (size_t i = 0; i < _s.bands.size(); ++i) {
@@ -181,8 +179,8 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
             CGFloat h = plotH * (CGFloat)(n / top), cx = left + slot * (i + 0.5);
             NSRect r = NSMakeRect(cx - thick / 2, y + plotH - h, thick, h);
             bar(r, false);
-            if (slot >= 26) text(compact((double)n), NSMakePoint(cx, NSMinY(r) - 15), NSFont.smallSystemFontSize - 1, NSFontWeightMedium, ink, 0);
-            text(band, NSMakePoint(cx, y + plotH + 4), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, 0);
+            if (slot >= 26) text(compact((double)n), NSMakePoint(cx, NSMinY(r) - 15), theme::caption2(), ink, 0);
+            text(band, NSMakePoint(cx, y + plotH + 4), theme::footnote(), quiet, 0);
             _tips.push_back({NSMakeRect(left + slot * i, y, slot, plotH + 18),
                              adif::i18n::trp("{band}: {n} QSO", "{band}: {n} QSOs", (long long)n, {{"band", band}})});
         }
@@ -194,17 +192,17 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
         if (items.empty()) return;
         heading(title, "");
         CGFloat labelW = 0;
-        for (const auto &it : items) labelW = std::max(labelW, [ADIFString(it.first) sizeWithAttributes:textAttrs(NSFont.smallSystemFontSize, NSFontWeightRegular, quiet)].width);
+        for (const auto &it : items) labelW = std::max(labelW, [ADIFString(it.first) sizeWithAttributes:textAttrs(theme::small(), quiet)].width);
         labelW = std::min<CGFloat>(labelW + 10, plotW * 0.4);
         const CGFloat row = 22, thick = 14, valueW = 52, maxW = plotW - labelW - valueW;
         size_t most = 0;
         for (const auto &it : items) most = std::max(most, it.second);
         for (const auto &[name, n] : items) {
-            text(name, NSMakePoint(margin + labelW - 10, y + 3), NSFont.smallSystemFontSize, NSFontWeightRegular, quiet, 1);
+            text(name, NSMakePoint(margin + labelW - 10, y + 3), theme::small(), quiet, 1);
             CGFloat len = std::max<CGFloat>(2, maxW * (CGFloat)n / (CGFloat)std::max<size_t>(1, most));
             NSRect r = NSMakeRect(margin + labelW, y + (row - thick) / 2, len, thick);
             bar(r, true);
-            text(compact((double)n), NSMakePoint(NSMaxX(r) + 6, y + 3), NSFont.smallSystemFontSize, NSFontWeightMedium, ink, -1);
+            text(compact((double)n), NSMakePoint(NSMaxX(r) + 6, y + 3), theme::small(NSFontWeightMedium), ink, -1);
             _tips.push_back({NSMakeRect(margin, y, plotW, row), adif::i18n::trp("{what}: {n} QSO", "{what}: {n} QSOs", (long long)n, {{"what", name}})});
             y += row;
         }
@@ -254,7 +252,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
         for (double f : {0.0, 0.5, 1.0}) {
             CGFloat yy = y + plotH - plotH * f;
             hairline(left, left + w, yy);
-            text(compact(top * f), NSMakePoint(left - 6, yy - 7), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, 1);
+            text(compact(top * f), NSMakePoint(left - 6, yy - 7), theme::footnote(), quiet, 1);
         }
         auto at = [&](size_t i) {
             CGFloat x = points.size() == 1 ? left + w / 2 : left + w * (CGFloat)i / (CGFloat)(points.size() - 1);
@@ -298,10 +296,10 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
                 [blue setFill];
                 [[NSBezierPath bezierPathWithOvalInRect:dot] fill];
             }
-            text(compact((double)points[best].second), NSMakePoint(p.x, p.y - 20), NSFont.smallSystemFontSize - 1, NSFontWeightMedium, ink, 0);
+            text(compact((double)points[best].second), NSMakePoint(p.x, p.y - 20), theme::caption2(), ink, 0);
         }
-        text(adif::displayDate(adif::formatAdifDate(first)), NSMakePoint(left, y + plotH + 4), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, -1);
-        text(adif::displayDate(adif::formatAdifDate(last)), NSMakePoint(left + w, y + plotH + 4), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, 1);
+        text(adif::displayDate(adif::formatAdifDate(first)), NSMakePoint(left, y + plotH + 4), theme::footnote(), quiet, -1);
+        text(adif::displayDate(adif::formatAdifDate(last)), NSMakePoint(left + w, y + plotH + 4), theme::footnote(), quiet, 1);
         y += plotH + 22 + 18;
     }
 
@@ -318,7 +316,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
             static const char *const kDayNames[] = {N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("Friday"), N_("Saturday"), N_("Sunday")};
             const CGFloat axis = 40, cellW = std::max<CGFloat>(8, (plotW - axis) / 24), cellH = 18;
             for (size_t d = 0; d < 7; ++d) {
-                text(adif::i18n::tr(kDays[d]), NSMakePoint(margin + axis - 6, y + d * cellH + 2), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, 1);
+                text(adif::i18n::tr(kDays[d]), NSMakePoint(margin + axis - 6, y + d * cellH + 2), theme::footnote(), quiet, 1);
                 for (size_t h = 0; h < 24; ++h) {
                     size_t n = _s.hourWeekday[d][h];
                     NSRect cell = NSMakeRect(margin + axis + h * cellW, y + d * cellH, cellW, cellH);
@@ -335,7 +333,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
             for (size_t h = 0; h < 24; h += 3) {
                 char label[8];
                 std::snprintf(label, sizeof label, "%02zu", h);
-                text(label, NSMakePoint(margin + axis + h * cellW, y + 7 * cellH + 4), NSFont.smallSystemFontSize - 1, NSFontWeightRegular, quiet, -1);
+                text(label, NSMakePoint(margin + axis + h * cellW, y + 7 * cellH + 4), theme::footnote(), quiet, -1);
             }
             y += 7 * cellH + 22 + 18;
         }
@@ -350,8 +348,8 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
                                                         {adif::i18n::tr("Grid squares"), _s.growth.front().grids}};
         for (size_t k = 0; k < 3; ++k) {
             CGFloat x0 = margin + k * (w + gap);
-            text(tiles[k].first, NSMakePoint(x0, y), NSFont.smallSystemFontSize, NSFontWeightRegular, quiet, -1);
-            text(compact((double)tiles[k].second), NSMakePoint(x0, y + 16), 26, NSFontWeightSemibold, ink, -1);
+            text(tiles[k].first, NSMakePoint(x0, y), theme::small(), quiet, -1);
+            text(compact((double)tiles[k].second), NSMakePoint(x0, y + 16), theme::largeTitle(NSFontWeightBold), ink, -1);
             _spoken += ". " + tiles[k].first + ": " + compact((double)tiles[k].second);
         }
         y += 16 + 34 + 20;
@@ -372,7 +370,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
         for (size_t k = 0; k < 3; ++k) {
             CGFloat x0 = margin + k * (w + gap), yy = top0;
             size_t end = _s.growth.back().*smalls[k].value;
-            text(smalls[k].title, NSMakePoint(x0, yy), NSFont.smallSystemFontSize, NSFontWeightSemibold, ink, -1);
+            text(smalls[k].title, NSMakePoint(x0, yy), theme::small(NSFontWeightSemibold), ink, -1);
             yy += 20;
             double top = niceMax((double)std::max<size_t>(1, end));
             hairline(x0, x0 + w, yy + plotH);
@@ -402,7 +400,7 @@ NSDictionary *textAttrs(CGFloat size, NSFontWeight weight, NSColor *colour) {
                 [blue setFill];
                 [[NSBezierPath bezierPathWithOvalInRect:dot] fill];
             }
-            text(compact((double)end), NSMakePoint(endAt.x + 7, endAt.y - 8), NSFont.smallSystemFontSize, NSFontWeightSemibold, ink, -1);
+            text(compact((double)end), NSMakePoint(endAt.x + 7, endAt.y - 8), theme::small(NSFontWeightSemibold), ink, -1);
             _tips.push_back({NSMakeRect(x0, top0, w, plotH + 20),
                              adif::i18n::trf("{what}: {n} by {date}", {{"what", smalls[k].title},
                                                                         {"n", compact((double)end)},

@@ -55,7 +55,7 @@
 
 - (void)heading:(NSString *)title {
     NSTextField *h = [NSTextField labelWithString:[T(title) uppercaseString]];
-    h.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightSemibold];
+    h.font = theme::footnote(NSFontWeightSemibold);
     h.textColor = theme::faint();
     [_stack addArrangedSubview:h];
     [_stack setCustomSpacing:3 afterView:h];
@@ -83,7 +83,7 @@ static NSString *reasonSymbol(int kind, NSColor **colour) {
     }
     // Who: the call large, the operator beside it; where under them.
     NSTextField *call = [NSTextField labelWithString:ADIFString(d.call)];
-    call.font = [NSFont monospacedSystemFontOfSize:20 weight:NSFontWeightSemibold];
+    call.font = theme::monospaced(theme::title1(NSFontWeightBold));
     call.identifier = @"qsodetails.call";
     [call setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSTextField *who = [self text:d.who font:[NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightMedium] colour:NSColor.labelColor];

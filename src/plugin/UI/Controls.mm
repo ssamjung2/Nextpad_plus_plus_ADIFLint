@@ -243,7 +243,7 @@ NSButton *symbolButton(NSString *symbol, NSString *fallback, NSString *tip, id t
 
 NSTextField *heading(NSString *text) {
     NSTextField *t = [NSTextField labelWithString:T(text)];
-    t.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
+    t.font = theme::headline();
     return t;
 }
 

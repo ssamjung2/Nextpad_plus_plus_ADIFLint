@@ -122,7 +122,7 @@ using ui::settingsGlyph;
     return NSColor.secondaryLabelColor;
 }
 - (NSDictionary *)textAttributes {
-    return @{NSFontAttributeName : [NSFont systemFontOfSize:11 weight:NSFontWeightMedium], NSForegroundColorAttributeName : self.tint};
+    return @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : self.tint};
 }
 - (NSSize)intrinsicContentSize {
     NSSize text = [self.title ?: @"" sizeWithAttributes:self.textAttributes];
@@ -234,7 +234,7 @@ using ui::settingsGlyph;
 }
 - (NSView *)detailsView {
     NSTextField *text = [NSTextField wrappingLabelWithString:self.details];
-    text.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    text.font = theme::small();
     text.translatesAutoresizingMaskIntoConstraints = NO;
     [text.widthAnchor constraintEqualToConstant:300].active = YES;
     NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];

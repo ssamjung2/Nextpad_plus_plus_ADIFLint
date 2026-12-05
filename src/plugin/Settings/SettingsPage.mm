@@ -52,7 +52,7 @@ ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSVie
         [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];  // the panel's width rules
     }
     NSTextField *heading = [NSTextField labelWithString:T(title)];
-    heading.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightSemibold];
+    heading.font = theme::title3(NSFontWeightSemibold);
     NSStackView *header = [[NSStackView alloc] initWithFrame:NSZeroRect];
     header.detachesHiddenViews = YES;
     header.translatesAutoresizingMaskIntoConstraints = NO;
@@ -239,7 +239,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     text.hidden = summary.length == 0;
 
     NSTextField *foot = [NSTextField labelWithString:footnote ?: @""];
-    foot.font = [NSFont systemFontOfSize:10];
+    foot.font = theme::footnote();
     foot.textColor = NSColor.tertiaryLabelColor;
     foot.lineBreakMode = NSLineBreakByTruncatingTail;
     foot.hidden = footnote.length == 0;
@@ -302,7 +302,7 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _reasonNote = ADIFWrappingLabel();
-    _reasonNote.font = [NSFont systemFontOfSize:12];
+    _reasonNote.font = theme::callout();
     _reasonNote.textColor = NSColor.secondaryLabelColor;
     _reasonNote.hidden = YES;
     return self;
@@ -363,7 +363,7 @@ static void collectRows(NSView *v, NSMutableArray<ADIFSettingRow *> *rows) {
     }
     _name.font = theme::body(NSFontWeightMedium);
     _note = ADIFWrappingLabel();
-    _note.font = [NSFont systemFontOfSize:12];
+    _note.font = theme::callout();
     _note.textColor = NSColor.secondaryLabelColor;
     _note.stringValue = _ownNote;
     _note.hidden = _ownNote.length == 0;
