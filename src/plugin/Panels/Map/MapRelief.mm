@@ -11,16 +11,17 @@
 // device's (never magnified past what the image itself gives): drawing the whole image costs its
 // conversion, some 180 ms (measured, report h8m2c), whatever part of it shows.
 //
-// Kept converted: the full image's shadows and light are also kept as grey images (the tables
-// applied once; 64 MB, made the first time the terrain is drawn, let go when it is turned off), the
-// same bytes as the indexed images wherever CoreGraphics draws them into a bitmap. On the screen Core
-// Animation renders a layer's queued drawing, and takes the two otherwise: a grey image it puts on
-// the GPU as it is, an indexed one it has CoreGraphics expand (and, shrunk, resample) on the CPU,
-// some 150 to 300 ms at each new zoom. Enlarged, the two give the same pixels; shrunk (a flat map
-// from 1x to about 3x), the GPU's filter and CoreGraphics' differ, up to some 30 levels in the slopes,
-// whatever the grey images' colour space (measured on macOS 27). So the screen's drawing takes the
-// kept images where they are enlarged and the indexed ones where they are shrunk: the screen shows
-// the indexed images' picture at every zoom.
+// Kept converted, for the screen: the full image's shadows and light are also kept as grey images
+// (the tables applied once; 64 MB, made the first time the screen shows the terrain, let go when it
+// is turned off). On the screen Core Animation renders a layer's queued drawing, and takes the two
+// otherwise: a grey image it puts on the GPU as it is, an indexed one it has CoreGraphics expand
+// (and, shrunk, resample) on the CPU, some 150 to 300 ms at each new zoom. Enlarged, the two give
+// the same pixels; shrunk (a flat map from 1x to about 3x), the GPU's filter and CoreGraphics'
+// differ, up to some 30 levels in the slopes, whatever the grey images' colour space (measured on
+// macOS 27). So the screen's drawing takes the kept images where they are enlarged and the indexed
+// ones where they are shrunk: the screen shows the indexed images' picture at every zoom. Drawn by
+// CoreGraphics itself (through a parent, Export, the turn's tiles) the terrain is the indexed
+// images', as before.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -266,12 +267,15 @@ struct ReliefShown {
     if (fade <= 0) return;
     const Relief &r = relief();
     if (!r.shadow || !r.light) return;
-    const ReliefKept *kept = [self keptRelief];
-    // Each part drawn from the kept images, but for the screen where Core Animation shrinks it (the indexed ones, shrunk on the CPU).
+    // The kept images for the screen alone, where Core Animation enlarges a part (it shrinks a kept image on the GPU, otherwise than an
+    // indexed one); everywhere else the indexed images, as before: through a parent (a picture, Export) and the turn's tiles, drawn
+    // by CoreGraphics itself (from the kept images the Map's picture through a parent at a pinch's end was a level or two apart in a
+    // row, measured, though CoreGraphics alone draws the two to the same bytes).
+    const ReliefKept *kept = _drawingForScreen ? [self keptRelief] : nullptr;
     bool usedKept = false, usedIndexed = false;
     auto shade = [&](CGRect rect, CGImageRef keptShadow, CGImageRef keptLight, CGImageRef shadow, CGImageRef light, double strength) {
-        bool fromKept = keptShadow && keptLight;
-        if (fromKept && _drawingForScreen) {
+        bool fromKept = keptShadow && keptLight && _drawingForScreen;
+        if (fromKept) {
             CGAffineTransform m = CGContextGetCTM(ctx);
             double wide = std::hypot(m.a, m.b) * rect.size.width, high = std::hypot(m.c, m.d) * rect.size.height;  // device pixels
             fromKept = wide >= CGImageGetWidth(shadow) && high >= CGImageGetHeight(shadow);
@@ -397,8 +401,8 @@ struct ReliefShown {
     if (usedIndexed) ++_reliefDrawn[1];
 }
 
-// The full image's shadows and light kept as grey images, made the first time the terrain is drawn after it was off; nil when the
-// image is missing (and for the harness's reference, setReliefIndexedForTests:).
+// The full image's shadows and light kept as grey images, made the first time the screen draws the terrain after it was off; nil
+// when the image is missing (and for the harness's reference, setReliefIndexedForTests:).
 - (const ReliefKept *)keptRelief {
     if (_reliefIndexedForTests) return nullptr;
     if (_reliefKept) return _reliefKept.get();

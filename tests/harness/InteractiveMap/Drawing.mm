@@ -365,11 +365,11 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     }
     CHECK(!terrainStrength.enabled && [terrainStrength.titleOfSelectedItem isEqualToString:@"Strong"],
           "Terrain off: its strength dimmed, and kept for next time");
-    // Its shadows and light kept as grey images: made the first time the terrain is drawn and let go when it is turned off. For the
-    // screen they are drawn where Core Animation enlarges the terrain, and the indexed images where it shrinks it (it shrinks the kept
-    // ones on the GPU, otherwise): so the window server's picture, shrunk (the world) and enlarged (the Himalaya), is the one the
-    // indexed images alone give, in the middle of the view (clear of the chrome's translucent parts, which the window server rounds
-    // a level or two otherwise from one picture to the next).
+    // Its shadows and light kept as grey images: made the first time the screen draws the terrain and let go when it is turned off.
+    // For the screen they are drawn where Core Animation enlarges the terrain, and the indexed images where it shrinks it (it shrinks
+    // the kept ones on the GPU, otherwise): so the window server's picture, shrunk (the world) and enlarged (the Himalaya), is the one
+    // the indexed images alone give, in the middle of the view (clear of the chrome's translucent parts, which the window server
+    // rounds a level or two otherwise from one picture to the next). Through a parent, the indexed images, as before.
     pick(proj, @"Equirectangular");
     [findButton(mapw.contentView, @"World") performClick:nil];
     auto said = [](NSString *hook) {
@@ -411,11 +411,17 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     drawnAgain([&] { showBox(70, 20, 100, 40); });  // the Himalaya, about 12x
     long kept2 = count("drawn kept "), indexed2 = count("indexed ");
     size_t closeApart = apartFromIndexed();
+    // Drawn through a parent (a picture of the view, Export), the same view from the indexed images alone, as before.
+    long kept3 = count("drawn kept "), indexed3 = count("indexed ");
+    drawnImage(mapView, mapw.backingScaleFactor);
+    bool parentIndexed = count("indexed ") > indexed3 && count("drawn kept ") == kept3;
     [findButton(mapw.contentView, @"World") performClick:nil];
     std::string held = said(@"reliefDrawsForTests"), stores = said(@"reliefStoresForTests");
     CHECK(indexed1 > indexed0 && kept1 == kept0 && kept2 > kept1b && indexed2 == indexed1b,
           "Terrain on the screen: the world (shrunk) drawn from the indexed images (%s), the Himalaya (enlarged) from the kept ones (%s)",
           indexed1 > indexed0 && kept1 == kept0 ? "yes" : "no", kept2 > kept1b && indexed2 == indexed1b ? "yes" : "no");
+    CHECK(parentIndexed, "Terrain drawn through a parent (a picture, Export): from the indexed images, as before (%s)",
+          parentIndexed ? "yes" : "no");
     CHECK(worldApart == 0 && closeApart == 0,
           "Terrain on the screen: the indexed images' picture, the world %zu and the Himalaya %zu of the window server's pixels past 2 levels "
           "apart",
