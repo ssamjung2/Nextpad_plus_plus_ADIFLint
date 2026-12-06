@@ -251,6 +251,11 @@ void make() {
                                   @"Your own scripts stay.");
         [alert addButtonWithTitle:T(@"Restore")];
         [alert addButtonWithTitle:T(@"Cancel")];
+        // HIG Alerts: "Use the destructive style to identify a button that performs a destructive action people didn't deliberately
+        // choose" (your changes to the built-in scripts are lost); NSButton's hasDestructiveAction, macOS 11. Escape for Cancel in every
+        // language: NSAlert gives Escape to "any button with a title of 'Cancel'" (addButtonWithTitle:), not to its translations.
+        alert.buttons[0].hasDestructiveAction = YES;
+        alert.buttons[1].keyEquivalent = @"\e";
         [alert beginSheetModalForWindow:ed.w.window
                       completionHandler:^(NSModalResponse r) {
                           if (r != NSAlertFirstButtonReturn) return;
