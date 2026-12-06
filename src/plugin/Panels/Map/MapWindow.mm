@@ -1,29 +1,30 @@
-// The Map's window, made once: its header and toolbar, the sidebar, the list, the selected panel, the map and the footer.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's window, made once from its parts and shown (cmdMap, Map.h): the window and its root view, given to its host; the map
+// view and its callbacks to the other parts; the frame (the header's rows, the panes, a rule, the footer); the observers that live
+// with the window, and the sun's timer; the first show. The parts are made in their own files (MapInternal.h): the list first, as
+// its menu delegate fills the menus the others make, and the map view before the header, whose bell reads its look. Its parts:
+// cmdMap; makeWindow, makeMapView, placeParts, observeWindow, file-private.
+//
+// Hosting:      its own window (windowing::makeHost) or a frame in the Operating Console, through its host (mw.host).
+// Identifiers:  map.window; each part's in its own file.
+// See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2.
+
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"
-#import "UI/Cards.h"
-#import "UI/Night.h"
-#import "Services/ParkOutlines.h"
-#import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
-#import "Foundation/Network.h"
-#import "Foundation/PluginHost.h"
-#import "Services/Solar.h"
-#import "Windowing/Panels.h"
-#import "Services/Spots.h"
-#import "Foundation/Strings.h"
-#import "Windowing/WindowHost.h"
-#import "UI/Controls.h"
-#import "UI/WrapRow.h"
+#import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
-#import "Foundation/Timers.h"
 #import "Foundation/SettingChanged.h"
+#import "Foundation/Timers.h"
+#import "Services/ParkOutlines.h"
+#import "Services/Solar.h"
+#import "Services/Spots.h"
+#import "Windowing/Panels.h"
+#import "Windowing/WindowHost.h"
 #include "adif_layout.h"
-#include "adif_styles.h"
 
 #include <algorithm>
-#include <cmath>
-#include <optional>
 #include <set>
 
 using namespace adifhost;
@@ -32,155 +33,187 @@ using namespace mapview;
 
 namespace map {
 
+namespace {
+
+NSTimer *sunTimer = nil;  // day and night, while it shows now
+
+#pragma mark - The window
+
+// The Map's window and its shortcuts, given to its host with a root view of its own, which the parts are placed in; the root
+// returned.
+NSView *makeWindow() {
+    mw.window = windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
+                                    NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                        NSWindowStyleMaskMiniaturizable,
+                                    T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
+    mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+    mw.window.contentMinSize = NSMakeSize(1100, 700);
+    // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
+    NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
+    mw.host = windowing::hostContent(mw.window, root);
+    mw.window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
+    return root;
+}
+
+#pragma mark - The map view
+
+// The map view, with its callbacks to the other parts: what's under the pointer to the footer, a choice to the selected panel, a
+// step or Return to the list, the legend's clicks, the view changed or settled to the zoom and the list.
+void makeMapView() {
+    mw.view = [[ADIFMapView alloc] initWithFrame:NSZeroRect];
+    mw.view.onHover = ^(const ADIFMapHit &h) {  // what's under the pointer, in the footer; else how to use the map
+        std::string d = describe(h);
+        showHover(d.empty() ? idleStatus() : d);
+    };
+    mw.view.onSelect = ^(const ADIFMapHit &h) { selected(h); };
+    mw.view.onStep = ^(int by) { stepList(by); };
+    mw.view.onReturn = ^{  // a spot: New QSO; one QSO: its record
+        ADIFMapHit h = mw.view.selectedHit;
+        if (h.kind == ADIFMapHit::Spot) useSelectedSpot();
+        else if (mw.listed.size() == 1) goToQso(mw.listed[0]);
+    };
+    ui::observeOnMain(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, nil, nil,
+                      ^(NSNotification *) {  // Increase contrast: the faint text again
+                          labelsFollow();
+                          refresh();
+                      },
+                      NSWorkspace.sharedWorkspace.notificationCenter);
+    // A legend entry clicked: another program's references (as Other programs' menu), or a kind
+    // or band of spots, off or on.
+    mw.view.onLegendToggle = ^(const std::string &id) {
+        if (id.rfind("program.", 0) == 0) {
+            std::set<std::string> h = hiddenPrograms();
+            if (!h.erase(id.substr(8))) h.insert(id.substr(8));
+            saveHidden(h);
+            applyLook();
+            fillPrograms();
+            return;
+        }
+        std::vector<std::string> off = settings::mapLegendHidden.items();
+        auto at = std::find(off.begin(), off.end(), id);
+        if (at != off.end()) off.erase(at);
+        else off.push_back(id);
+        std::string v;
+        for (const std::string &o : off) v += (v.empty() ? "" : ",") + o;
+        settings::mapLegendHidden.set(v);
+        applyLook();
+        refreshSpots();
+    };
+    mw.view.onLegendPlaced = ^(int position) {
+        settings::mapLegend.set(position);
+        applyLook();
+        fillLook();
+    };
+    mw.view.onViewChanged = ^{
+        updateZoomLabel();
+        queueViewList();
+    };
+    mw.view.onViewSettled = ^{  // a gesture ended: the list it waited for
+        if (!mw.listAfterGesture) return;
+        mw.listAfterGesture = false;
+        queueViewList();
+    };
+}
+
+#pragma mark - The frame
+
+// The parts in the root view, top to bottom: the header's rows (a rule under each), the panes, a rule, the footer; then the
+// panes' least sizes.
+void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *footer) {
+    NSLayoutYAxisAnchor *underHeader = placeHeader(root, header);
+    NSBox *overFooter = [[NSBox alloc] initWithFrame:NSZeroRect];
+    overFooter.boxType = NSBoxSeparator;
+    for (NSView *v in @[ body, overFooter, footer ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [root addSubview:v];
+    }
+    [NSLayoutConstraint activateConstraints:[@[
+        [body.topAnchor constraintEqualToAnchor:underHeader],
+        [body.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+        [body.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [overFooter.topAnchor constraintEqualToAnchor:body.bottomAnchor],
+        [overFooter.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+        [overFooter.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [footer.topAnchor constraintEqualToAnchor:overFooter.bottomAnchor],
+        [footer.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+        [footer.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [footer.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
+    ] arrayByAddingObjectsFromArray:paneLeastSizes()]];  // the panes' least sizes last
+}
+
+#pragma mark - What the window follows
+
+// The observers made with the window, for the plugin's life (no owner, Observe.h): park outlines, Night Mode, Map Display's
+// settings, new spots, the window's closing (or its frame's in the console), space weather.
+void observeWindow() {
+    // New spots redraw the layer; closing the window stops the feeds.
+    // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
+    void (^outlines)(NSNotification *) = ^(NSNotification *) {
+        [mw.view markChanges:mapview::kChangeParks];
+        fillLook();  // outline only needs outlines
+        queueViewList();
+    };
+    ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, outlines);
+    settings::observe({&settings::parkOutlinesOn.spec}, nil, outlines);
+    settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) {
+        applyLook();
+        fillLook();
+        fillPrograms();
+    });
+    // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once, as its control did
+    // beside the Map, a popup's (a number) and Reset's with the programs' swatches. The Map's own changes are drawn where it makes
+    // them.
+    ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
+        if (!note.object || note.object == mw.view || !settings::changedOf(note, settings::Owner::mapDisplay)) return;
+        bool reset = [note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kResets, popup = false;
+        for (const settings::Spec *s : settings::changes(note)) popup |= s->type == settings::Type::number;
+        applyLook();
+        if (reset) fillPrograms();
+        fillLook();
+        if (popup && !reset) fillPrograms();  // program swatches follow the palette
+    });
+    ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
+    void (^closed)(NSNotification *) = ^(NSNotification *) {
+        [mw.view putAwayGesture];
+        spotfeeds::setWanted(false);
+        solar::setWanted(false, false);
+        [mw.beaconTimer invalidate];
+        mw.beaconTimer = nil;
+    };
+    ui::observe(NSWindowWillCloseNotification, mw.window, nil, closed);
+    ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
+    ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
+        fillSolarTile();
+        fillBandConditions();
+        if (mw.solarPopover.shown) showSolarPopover();
+        [mw.view markChanges:mapview::kChangeClock];  // the aurora, its legend
+    });
+}
+
+}  // namespace
+
+#pragma mark - Made and shown
+
 void cmdMap() {
     if (!mw.window) {
-        mw.window = windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
-                                        NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                            NSWindowStyleMaskMiniaturizable,
-                                        T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
-        mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
-        mw.window.contentMinSize = NSMakeSize(1100, 700);
-        // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
-        NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
-        mw.host = windowing::hostContent(mw.window, root);
+        NSView *root = makeWindow();
         NSView *list = makeList();
-        mw.view = [[ADIFMapView alloc] initWithFrame:NSZeroRect];
-        mw.view.onHover = ^(const ADIFMapHit &h) {  // what's under the pointer, in the footer; else how to use the map
-            std::string d = describe(h);
-            showHover(d.empty() ? idleStatus() : d);
-        };
-        mw.view.onSelect = ^(const ADIFMapHit &h) { selected(h); };
-        mw.window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
-        mw.view.onStep = ^(int by) { stepList(by); };
-        mw.view.onReturn = ^{  // a spot: New QSO; one QSO: its record
-            ADIFMapHit h = mw.view.selectedHit;
-            if (h.kind == ADIFMapHit::Spot) useSelectedSpot();
-            else if (mw.listed.size() == 1) goToQso(mw.listed[0]);
-        };
-        ui::observeOnMain(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, nil, nil,
-                          ^(NSNotification *) {  // Increase contrast: the faint text again
-                              labelsFollow();
-                              refresh();
-                          },
-                          NSWorkspace.sharedWorkspace.notificationCenter);
-        // A legend entry clicked: another program's references (as Other programs' menu), or a kind
-        // or band of spots, off or on.
-        mw.view.onLegendToggle = ^(const std::string &id) {
-            if (id.rfind("program.", 0) == 0) {
-                std::set<std::string> h = hiddenPrograms();
-                if (!h.erase(id.substr(8))) h.insert(id.substr(8));
-                saveHidden(h);
-                applyLook();
-                fillPrograms();
-                return;
-            }
-            std::vector<std::string> off = settings::mapLegendHidden.items();
-            auto at = std::find(off.begin(), off.end(), id);
-            if (at != off.end()) off.erase(at);
-            else off.push_back(id);
-            std::string v;
-            for (const std::string &o : off) v += (v.empty() ? "" : ",") + o;
-            settings::mapLegendHidden.set(v);
-            applyLook();
-            refreshSpots();
-        };
-        mw.view.onLegendPlaced = ^(int position) {
-            settings::mapLegend.set(position);
-            applyLook();
-            fillLook();
-        };
-        mw.view.onViewChanged = ^{
-            updateZoomLabel();
-            queueViewList();
-        };
-        mw.view.onViewSettled = ^{  // a gesture ended: the list it waited for
-            if (!mw.listAfterGesture) return;
-            mw.listAfterGesture = false;
-            queueViewList();
-        };
-
-        // ── The window: a header (History or Live, the log, Map Display and Export, the panes'
-        // buttons); the sidebar (Quick Views, Spots, Layers, Map, Filters); the map over its list;
-        // the panel of what was chosen; a footer for what is under the pointer ──
+        makeMapView();
         MapHeader header = makeHeader();
-
         CGFloat leastSidebar = 0;
         NSView *sidebar = makeSidebar(&leastSidebar);
-
         NSView *selected = makeSelectedPanel();
-
         NSView *mapHost = makeFloatingControls();  // the map, its floating controls on it
-
         NSView *footer = makeFooter();
-
         NSSplitView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
-        NSLayoutYAxisAnchor *underHeader = placeHeader(root, header);  // its rows, a rule under each
-        NSBox *overFooter = [[NSBox alloc] initWithFrame:NSZeroRect];
-        overFooter.boxType = NSBoxSeparator;
-        for (NSView *v in @[ body, overFooter, footer ]) {
-            v.translatesAutoresizingMaskIntoConstraints = NO;
-            [root addSubview:v];
-        }
-        [NSLayoutConstraint activateConstraints:[@[
-            [body.topAnchor constraintEqualToAnchor:underHeader],
-            [body.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-            [body.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-            [overFooter.topAnchor constraintEqualToAnchor:body.bottomAnchor],
-            [overFooter.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-            [overFooter.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-            [footer.topAnchor constraintEqualToAnchor:overFooter.bottomAnchor],
-            [footer.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-            [footer.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-            [footer.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-        ] arrayByAddingObjectsFromArray:paneLeastSizes()]];  // the panes' least sizes last
+        placeParts(root, header, body, footer);
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         [mw.window center];
-        // New spots redraw the layer; closing the window stops the feeds.
-        // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
-        void (^outlines)(NSNotification *) = ^(NSNotification *) {
-            [mw.view markChanges:mapview::kChangeParks];
-            fillLook();  // outline only needs outlines
-            queueViewList();
-        };
-        ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, outlines);
-        settings::observe({&settings::parkOutlinesOn.spec}, nil, outlines);
-        settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) {
-            applyLook();
-            fillLook();
-            fillPrograms();
-        });
-        // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once, as its control did
-        // beside the Map, a popup's (a number) and Reset's with the programs' swatches. The Map's own changes are drawn where it makes
-        // them.
-        ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
-            if (!note.object || note.object == mw.view || !settings::changedOf(note, settings::Owner::mapDisplay)) return;
-            bool reset = [note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kResets, popup = false;
-            for (const settings::Spec *s : settings::changes(note)) popup |= s->type == settings::Type::number;
-            applyLook();
-            if (reset) fillPrograms();
-            fillLook();
-            if (popup && !reset) fillPrograms();  // program swatches follow the palette
-        });
-        mw.spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
-        void (^closed)(NSNotification *) = ^(NSNotification *) {
-            [mw.view putAwayGesture];
-            spotfeeds::setWanted(false);
-            solar::setWanted(false, false);
-            [mw.beaconTimer invalidate];
-            mw.beaconTimer = nil;
-        };
-        mw.closeObserver = ui::observe(NSWindowWillCloseNotification, mw.window, nil, closed);
-        ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
-        mw.solarObserver = ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
-            fillSolarTile();
-            fillBandConditions();
-            if (mw.solarPopover.shown) showSolarPopover();
-            [mw.view markChanges:mapview::kChangeClock];  // the aurora, its legend
-        });
+        observeWindow();
     }
-    if (!mw.sunTimer)
-        mw.sunTimer = ui::every(60, nil, ^(NSTimer *) {
+    if (!sunTimer)
+        sunTimer = ui::every(60, nil, ^(NSTimer *) {
             ADIFMapLook st = mw.view.look;
             if (mapShown() && (st.dayNight || st.greyLine) && st.sunTime == 0)
                 [mw.view markChanges:mapview::kChangeClock];  // the sun's place: the sky's layer and the legend's time

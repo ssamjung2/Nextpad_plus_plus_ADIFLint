@@ -108,7 +108,6 @@ struct MapWindowState {
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;
     NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil;
-    NSTimer *sunTimer = nil;     // day and night, while it shows now
     NSPopUpButton *band = nil, *mode = nil, *dates = nil, *confirmed = nil;
     NSTextField *status = nil, *zoomLabel = nil;
     NSTextField *situation = nil;  // the status bar's right side: the log and the spots, for the operator
@@ -159,7 +158,6 @@ struct MapWindowState {
     NSButton *solarTile = nil;     // the header's space weather (NOAA SWPC)
     NSPopover *solarPopover = nil;
     NSTimer *beaconTimer = nil;    // redraws as the beacons take turns
-    id solarObserver = nil;
     // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
     // for a spot why it's worth working.
     NSTextField *chosenBadge = nil, *chosenSubtitle = nil;
@@ -218,7 +216,6 @@ struct MapWindowState {
     NSButton *spotSource[4] = {};  // as kSpotSources
     NSButton *spotDxOnly = nil;  // Only DX: your own country's stations left out
     NSTextField *spotStatus = nil;
-    id spotsObserver = nil, closeObserver = nil;
     // The list beside the map: what it lists (the QSOs chosen; the contacts, parks or spots in
     // view), from where, sorted how, which page, and what places it.
     NSView *listPanel = nil;
