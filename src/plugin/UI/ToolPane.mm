@@ -152,11 +152,16 @@ static BOOL isRowLabel(NSView *v) {
     if (label && !sentence) {
         label.translatesAutoresizingMaskIntoConstraints = NO;
         row = [_form addRowWithViews:@[ label, controls ]];
-        // The label on its first control's baseline (the controls' line is centred on its tallest), not on the row's top.
+        // The label level with its first control, not on the row's top. Centred on a one-line control, as ADIFWrapRow centres the
+        // labels within the row (a combo box's first baseline is not its text's: on it, the label sat 3 points high); on the first
+        // baseline of a taller one, so the label stays by its first line.
         NSGridCell *cell = [row cellAtIndex:0];
         cell.yPlacement = NSGridCellPlacementNone;
         NSView *first = views[1];
-        cell.customPlacementConstraints = @[ [label.firstBaselineAnchor constraintEqualToAnchor:first.firstBaselineAnchor] ];
+        CGFloat height = first.intrinsicContentSize.height;
+        BOOL oneLine = height > 0 && height <= 2 * label.intrinsicContentSize.height;
+        cell.customPlacementConstraints = @[ oneLine ? [label.centerYAnchor constraintEqualToAnchor:first.centerYAnchor]
+                                                     : [label.firstBaselineAnchor constraintEqualToAnchor:first.firstBaselineAnchor] ];
         [label setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
         [_form columnAtIndex:0].width = std::max([_form columnAtIndex:0].width, std::ceil(label.fittingSize.width));
         [_form columnAtIndex:0].hidden = NO;

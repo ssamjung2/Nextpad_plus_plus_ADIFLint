@@ -19,7 +19,7 @@
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline;
 
 /// The option rows as an aligned form (HIG Layout: "Align elements to make them easier to scan"): an NSGridView of two columns, each
-/// row's label trailing-aligned in the first, on its control's baseline, and its controls from the leading edge of the second. Set
+/// row's label trailing-aligned in the first, level with its first control, and its controls from the leading edge of the second. Set
 /// before the first option row (task windows set it). Off, each row is a wrapping row of its own, as an operating panel's are.
 @property(nonatomic) BOOL alignsOptions;
 
