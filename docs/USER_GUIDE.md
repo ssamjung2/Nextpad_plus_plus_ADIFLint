@@ -1035,8 +1035,9 @@ this Mac unless you switch on **Accept from other computers** there.
 
 ![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/monitor.png)
 
-**Show** lists the applications above the list: **All**, then each one with a dot for what it
-is doing (green hearing, blue listening, orange needing attention, grey stopped or off) and how
+**Show** lists the applications above the list: **All**, then each one with a mark for what it
+is doing (a check in a green circle hearing, an empty blue circle listening, an orange triangle
+needing attention, a grey circle with a bar stopped or off; VoiceOver says which) and how
 many of the rows are its. Choose one to see only its QSOs; choose it again, or All, to see them
 all.
 
@@ -2886,7 +2887,9 @@ DX cluster node or ClubsOTA.
   **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting** and **Signing** for
   services that offer them). A pill is green when it is in use (**Used for lookup**), orange when
   something it needs is missing (DxQSO needs both its vendor and station tokens; LoTW's Upload
-  needs TQSL), and faint when the account is off. Hover over one to see
+  needs TQSL), and faint when the account is off. The mark after its name says the same without the colour: a
+  check in a circle in use, a triangle when something is missing, a circle with a bar off, an empty
+  circle ready to use; VoiceOver says it in words. Hover over one to see
   where ADIF Lint does it and what is missing.
 - **Editor:** a switch each for checking while typing, syntax colouring, autocomplete and counting
   lengths in characters instead of bytes, and **Record Panel**, the record at the caret as a table
