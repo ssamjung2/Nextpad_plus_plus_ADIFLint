@@ -417,6 +417,13 @@ void syncPanelButtons();
 bool closedAtFirst(NSString *name);
 void setSectionOpen(NSString *name, bool open);
 void setLayerGroupOpen(NSString *name, bool open);
+/// The panes, made once with the window from its parts: the sidebar, the map's area over the list, the selected panel, in their
+/// split views (`map.body.split`, `map.middle.split`) with the split keeper (`leastSidebar` its least width for the sidebar),
+/// each divider's move saved once they are restored. Returns `mw.bodySplit`, not yet in the window.
+NSSplitView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar);
+/// The least sizes the panes keep (the map 420 x 240, the list 110 high, the sidebar its least, the selected panel 240 wide),
+/// not yet active: for the window's frame to activate with its own constraints, after them.
+NSArray<NSLayoutConstraint *> *paneLeastSizes();
 /// A card of the sidebar or the selected panel (`map.group.<name>`, its header `map.section.<name>`), open or closed as the
 /// user left it (setSectionOpen keeps it), and in `mw.sectionCards` by its name.
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body);

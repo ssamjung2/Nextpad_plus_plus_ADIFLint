@@ -189,6 +189,48 @@ void revealSection(NSString *name) {
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
 }
 
+#pragma mark - The panes, made with the window
+
+NSSplitView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar) {
+    mw.splitKeeper = [[ADIFSplitKeeper alloc] init];
+    mw.splitKeeper.leastSidebar = leastSidebar;
+    auto split = [](NSString *ident, BOOL vertical, NSArray<NSView *> *views) {
+        NSSplitView *sv = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, 0, 1200, 700)];
+        sv.identifier = ident;
+        sv.vertical = vertical;
+        sv.dividerStyle = NSSplitViewDividerStyleThin;
+        sv.arrangesAllSubviews = YES;
+        for (NSView *v in views) [sv addArrangedSubview:v];
+        sv.delegate = mw.splitKeeper;
+        return sv;
+    };
+    mw.middleSplit = split(@"map.middle.split", NO, @[ mapArea, list ]);
+    [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:0];  // the map takes a window's growth
+    [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow + 10 forSubviewAtIndex:1];
+    mw.bodySplit = split(@"map.body.split", YES, @[ sidebar, mw.middleSplit, selected ]);
+    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:0];
+    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:1];
+    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:2];
+    mw.splitKeeper.onMoved = ^(NSSplitView *sv) {
+        fitListBars();
+        if (!mw.splitsRestored) return;
+        if (sv == mw.bodySplit && !mw.sidebar.hidden) settings::mapSidebarWidth.setRounded(mw.sidebar.frame.size.width);
+        if (sv == mw.bodySplit && !mw.selectedPanel.hidden) settings::mapSelectedWidth.setRounded(mw.selectedPanel.frame.size.width);
+        if (sv == mw.middleSplit && !mw.listPanel.hidden) settings::mapListHeight.setRounded(mw.listPanel.frame.size.height);
+    };
+    return mw.bodySplit;
+}
+
+NSArray<NSLayoutConstraint *> *paneLeastSizes() {
+    return @[
+    [mw.view.widthAnchor constraintGreaterThanOrEqualToConstant:420],
+    [mw.view.heightAnchor constraintGreaterThanOrEqualToConstant:240],
+    [mw.listPanel.heightAnchor constraintGreaterThanOrEqualToConstant:110],
+    [mw.sidebar.widthAnchor constraintGreaterThanOrEqualToConstant:mw.splitKeeper.leastSidebar],
+    [mw.selectedPanel.widthAnchor constraintGreaterThanOrEqualToConstant:240],
+    ];
+}
+
 #pragma mark - The panes' cards and columns
 
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body) {

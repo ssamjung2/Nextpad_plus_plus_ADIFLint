@@ -43,7 +43,7 @@ void cmdMap() {
         // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
         NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
         mw.host = windowing::hostContent(mw.window, root);
-        makeList();
+        NSView *list = makeList();
         mw.view = [[ADIFMapView alloc] initWithFrame:NSZeroRect];
         mw.view.onHover = ^(const ADIFMapHit &h) {  // what's under the pointer, in the footer; else how to use the map
             std::string d = describe(h);
@@ -105,65 +105,34 @@ void cmdMap() {
         MapHeader header = makeHeader();
 
         CGFloat leastSidebar = 0;
-        makeSidebar(&leastSidebar);
+        NSView *sidebar = makeSidebar(&leastSidebar);
 
-        makeSelectedPanel();
+        NSView *selected = makeSelectedPanel();
 
         NSView *mapHost = makeFloatingControls();  // the map, its floating controls on it
 
         NSView *footer = makeFooter();
 
-        // The panes: the sidebar | the map over its list | the selected panel; dividers to drag.
-        mw.splitKeeper = [[ADIFSplitKeeper alloc] init];
-        mw.splitKeeper.leastSidebar = leastSidebar;
-        auto split = [](NSString *ident, BOOL vertical, NSArray<NSView *> *views) {
-            NSSplitView *sv = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, 0, 1200, 700)];
-            sv.identifier = ident;
-            sv.vertical = vertical;
-            sv.dividerStyle = NSSplitViewDividerStyleThin;
-            sv.arrangesAllSubviews = YES;
-            for (NSView *v in views) [sv addArrangedSubview:v];
-            sv.delegate = mw.splitKeeper;
-            return sv;
-        };
-        mw.middleSplit = split(@"map.middle.split", NO, @[ mapHost, mw.listPanel ]);
-        [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:0];  // the map takes a window's growth
-        [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow + 10 forSubviewAtIndex:1];
-        mw.bodySplit = split(@"map.body.split", YES, @[ mw.sidebar, mw.middleSplit, mw.selectedPanel ]);
-        [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:0];
-        [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:1];
-        [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:2];
-        mw.splitKeeper.onMoved = ^(NSSplitView *sv) {
-            fitListBars();
-            if (!mw.splitsRestored) return;
-            if (sv == mw.bodySplit && !mw.sidebar.hidden) settings::mapSidebarWidth.setRounded(mw.sidebar.frame.size.width);
-            if (sv == mw.bodySplit && !mw.selectedPanel.hidden) settings::mapSelectedWidth.setRounded(mw.selectedPanel.frame.size.width);
-            if (sv == mw.middleSplit && !mw.listPanel.hidden) settings::mapListHeight.setRounded(mw.listPanel.frame.size.height);
-        };
+        NSSplitView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
         NSLayoutYAxisAnchor *underHeader = placeHeader(root, header);  // its rows, a rule under each
         NSBox *overFooter = [[NSBox alloc] initWithFrame:NSZeroRect];
         overFooter.boxType = NSBoxSeparator;
-        for (NSView *v in @[ mw.bodySplit, overFooter, footer ]) {
+        for (NSView *v in @[ body, overFooter, footer ]) {
             v.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:v];
         }
-        [NSLayoutConstraint activateConstraints:@[
-            [mw.bodySplit.topAnchor constraintEqualToAnchor:underHeader],
-            [mw.bodySplit.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-            [mw.bodySplit.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-            [overFooter.topAnchor constraintEqualToAnchor:mw.bodySplit.bottomAnchor],
+        [NSLayoutConstraint activateConstraints:[@[
+            [body.topAnchor constraintEqualToAnchor:underHeader],
+            [body.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+            [body.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+            [overFooter.topAnchor constraintEqualToAnchor:body.bottomAnchor],
             [overFooter.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
             [overFooter.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
             [footer.topAnchor constraintEqualToAnchor:overFooter.bottomAnchor],
             [footer.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
             [footer.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
             [footer.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-            [mw.view.widthAnchor constraintGreaterThanOrEqualToConstant:420],
-            [mw.view.heightAnchor constraintGreaterThanOrEqualToConstant:240],
-            [mw.listPanel.heightAnchor constraintGreaterThanOrEqualToConstant:110],
-            [mw.sidebar.widthAnchor constraintGreaterThanOrEqualToConstant:mw.splitKeeper.leastSidebar],
-            [mw.selectedPanel.widthAnchor constraintGreaterThanOrEqualToConstant:240],
-        ]];
+        ] arrayByAddingObjectsFromArray:paneLeastSizes()]];  // the panes' least sizes last
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         [mw.window center];
