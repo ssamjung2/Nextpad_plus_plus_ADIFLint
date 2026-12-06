@@ -47,10 +47,10 @@ struct ADIFViewRow {
 @property(nonatomic, copy) void (^fillMenu)(NSMenu *menu);  // the header's menu: which columns show
 @end
 
-// A panel floating on the map (its bar, the cards under it, the zoom buttons): translucent and
-// rounded, with a hairline edge, light or dark as the map is so that its controls read against
-// it. Clicks, scrolls and pinches on it stay on it, off the map.
-@interface ADIFMapPanel : NSView
+/// The floating controls' view on the map (`map.nav`: the zoom buttons, Home, Fit Log, World): translucent and rounded, with a
+/// hairline edge, light or dark as the map is so that its controls read against it. Clicks, scrolls and pinches on it stay on
+/// it, off the map.
+@interface ADIFFloatingControlsView : NSView
 @end
 
 // The Quick Views at the top of the Map's sidebar: a row each (a symbol, its name, how many of
