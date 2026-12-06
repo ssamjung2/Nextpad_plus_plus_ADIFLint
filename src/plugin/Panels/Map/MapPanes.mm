@@ -41,6 +41,16 @@ using namespace adifhost;
 }
 @end
 
+// A view whose content starts at its top: the Map's sidebars scroll down from there.
+@interface ADIFMapColumnView : NSView
+@end
+
+@implementation ADIFMapColumnView
+- (BOOL)isFlipped {
+    return YES;
+}
+@end
+
 namespace map {
 
 // Focus Map: the map alone (the sidebar, the list and the selected panel hidden); again, the
@@ -177,6 +187,72 @@ void revealSection(NSString *name) {
     if (!mw.sectionCards[name].open) setSectionOpen(name, true);
     [mw.window layoutIfNeeded];
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
+}
+
+#pragma mark - The panes' cards and columns
+
+ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body) {
+    ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.group." stringByAppendingString:name] title:title symbol:symbol body:body level:0];
+    card.header.identifier = [@"map.section." stringByAppendingString:name];
+    if (!mw.sectionCards) mw.sectionCards = [NSMutableDictionary dictionary];
+    mw.sectionCards[name] = card;
+    std::set<std::string> listed;  // closed at first: those opened; else those closed
+    for (const std::string &n : (closedAtFirst(name) ? settings::mapSectionsOpen : settings::mapSectionsClosed).items()) listed.insert(n);
+    card.open = closedAtFirst(name) ? listed.count(ADIFStd(name)) > 0 : !listed.count(ADIFStd(name));
+    card.onToggle = ^(BOOL open) { setSectionOpen(name, open); };
+    return card;
+}
+
+ADIFCardColumn *cardColumn(NSArray<NSView *> *cards, const settings::Text *kept) {
+    ADIFCardColumn *column = [ADIFCardColumn columnWithCards:(NSArray<ADIFCard *> *)cards spacing:8];
+    column.edgeInsets = NSEdgeInsetsMake(10, 8, 16, 8);
+    for (NSView *v in cards) [v.widthAnchor constraintEqualToAnchor:column.widthAnchor constant:-16].active = YES;
+    NSString *prefix = @"map.group.";
+    NSMutableArray<NSString *> *saved = [NSMutableArray array];
+    for (const std::string &n : kept->items()) [saved addObject:[prefix stringByAppendingString:ADIFString(n)]];
+    [column arrangeInOrder:saved];
+    NSArray<NSString *> *original = column.defaultOrder;
+    column.onReorder = ^(NSArray<NSString *> *order) {
+        std::string names;
+        if (![order isEqualToArray:original])
+            for (NSString *ident in order) names += (names.empty() ? "" : ",") + ADIFStd([ident substringFromIndex:prefix.length]);
+        kept->set(names);
+    };
+    return column;
+}
+
+NSView *scrollingPane(NSView *content, NSString *ident, BOOL sidebar) {
+    ADIFMapColumnView *doc = [[ADIFMapColumnView alloc] initWithFrame:NSZeroRect];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [doc addSubview:content];
+    NSScrollView *scroll = [[ADIFCardScrollView alloc] initWithFrame:NSZeroRect];
+    if ([content isKindOfClass:ADIFCardColumn.class]) ((ADIFCardScrollView *)scroll).column = (ADIFCardColumn *)content;  // a card dropped below the cards is dropped on them
+    scroll.drawsBackground = NO;
+    scroll.borderType = NSNoBorder;
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.documentView = doc;
+    doc.translatesAutoresizingMaskIntoConstraints = NO;
+    NSVisualEffectView *pane = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 280, 400)];
+    pane.material = sidebar ? NSVisualEffectMaterialSidebar : NSVisualEffectMaterialContentBackground;
+    pane.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    pane.identifier = ident;
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [pane addSubview:scroll];
+    [NSLayoutConstraint activateConstraints:@[
+        [content.topAnchor constraintEqualToAnchor:doc.topAnchor],
+        [content.leadingAnchor constraintEqualToAnchor:doc.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:doc.trailingAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:doc.bottomAnchor],
+        [doc.topAnchor constraintEqualToAnchor:scroll.contentView.topAnchor],
+        [doc.leadingAnchor constraintEqualToAnchor:scroll.contentView.leadingAnchor],
+        [doc.widthAnchor constraintEqualToAnchor:scroll.contentView.widthAnchor],
+        [scroll.topAnchor constraintEqualToAnchor:pane.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:pane.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:pane.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:pane.trailingAnchor],
+    ]];
+    return pane;
 }
 
 }  // namespace map

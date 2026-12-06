@@ -227,6 +227,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapPropagation.mm
         src/plugin/Panels/Map/MapRelief.mm
         src/plugin/Panels/Map/MapShortcuts.mm
+        src/plugin/Panels/Map/MapSidebar.mm
         src/plugin/Panels/Map/MapTurn.mm
         src/plugin/Panels/Map/MapView.mm
         src/plugin/Panels/Map/MapWindow.mm

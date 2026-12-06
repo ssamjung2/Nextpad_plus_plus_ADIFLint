@@ -107,7 +107,7 @@ struct MapWindowState {
     ADIFMapView *view = nil;
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;
-    NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil, *mapPreset = nil, *region = nil;
+    NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil;
     NSTimer *sunTimer = nil;     // day and night, while it shows now
     NSPopUpButton *band = nil, *mode = nil, *dates = nil, *confirmed = nil;
     NSTextField *status = nil, *zoomLabel = nil;
@@ -132,13 +132,11 @@ struct MapWindowState {
     NSButton *focusButton = nil;    // the toolbar's Focus Map: the panes hidden, or back
     NSMutableArray<NSButton *> *panelButtons = nil;  // the toolbar's: New QSO, the Log Table, Spots, Static Map, QSO Details (kPanels)
     bool focusRestore[3] = {};      // the panes Focus Map hid, to show again
-    NSMutableDictionary<NSString *, NSView *> *sections = nil;  // a section's body, by its name
     NSMutableDictionary<NSString *, ADIFCard *> *sectionCards = nil;
     // The Layers section's groups (areas, programs, places, contacts, sun), each closed on its
     // own: its grid rows or views, and its triangle.
     NSMutableDictionary<NSString *, ADIFCard *> *layerGroupCards = nil;  // the Layers sub-cards
     NSButton *otherBox = nil;              // Other programs' row: any of them shown
-    NSMutableArray<NSMenu *> *layerMenus = nil;  // each layer name's own (right-click)
     NSSegmentedControl *paletteBar = nil;  // the Map section's palettes, one click each
     NSTableView *quickTable = nil;
     ADIFQuickViews *quickRows = nil;
@@ -407,6 +405,20 @@ void syncPanelButtons();
 bool closedAtFirst(NSString *name);
 void setSectionOpen(NSString *name, bool open);
 void setLayerGroupOpen(NSString *name, bool open);
+/// A card of the sidebar or the selected panel (`map.group.<name>`, its header `map.section.<name>`), open or closed as the
+/// user left it (setSectionOpen keeps it), and in `mw.sectionCards` by its name.
+ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body);
+/// A column of cards the user can rearrange, in the order kept under `kept` (the cards' names, comma-separated; nothing while it
+/// is the order they came in); the cards keep the column's width less its margins.
+ADIFCardColumn *cardColumn(NSArray<NSView *> *cards, const settings::Text *kept);
+/// `content` in a pane that scrolls, from its top, in the sidebar's material (`sidebar`) or the content's; identified `ident`.
+NSView *scrollingPane(NSView *content, NSString *ident, BOOL sidebar);
+
+// MapSidebar.mm
+/// The sidebar (`map.sidebar`), made once with the window after the list (whose rows' delegate fills the layers' and the Quick
+/// Views' menus): its cards (Quick Views, Spots, Layers, Map) in a column the user can rearrange, scrolling. Returns
+/// `mw.sidebar`; `leastWidth` is as wide as its layers' cards and menus need, in the language shown.
+NSView *makeSidebar(CGFloat *leastWidth);
 
 // PlaceFilters.mm
 adif::MapFilter savedPlaceFilter();
