@@ -46,7 +46,7 @@ const char *presetOf(const settings::Preset (&presets)[N], const std::string &ke
 
 // Live, the first time: the spots, with their calls; the countries and parks you worked shaded;
 // the grey line; the list of spots.
-std::string liveDefault(const std::string &key) {
+static std::string liveDefault(const std::string &key) {
     const char *v = presetOf(settings::kLiveFirst, key);
     return v ? v : "";
 }
@@ -55,7 +55,7 @@ std::string liveDefault(const std::string &key) {
 // DXCC entities and bands you need (Needed on its band, plain DX spots, none of your own
 // country's stations, no parks, the grey line);
 // POTA, Live for the parks (POTA activators, every park, no DXCC shading).
-std::string workflowDefault(const std::string &key, int wf) {
+static std::string workflowDefault(const std::string &key, int wf) {
     if (wf <= 0) return "";
     if (wf >= 2)
         if (const char *v = wf == 2 ? presetOf(settings::kDxChaseFirst, key) : presetOf(settings::kPotaFirst, key)) return v;

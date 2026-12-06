@@ -28,13 +28,13 @@ namespace map {
 // undone and shown. A style never moves the map, changes the band and mode, or what is chosen ──
 
 std::optional<styles::OperatingStyle> operatingStyle() { return styles::parse(settings::mapOperatingStyle.get()); }
-std::vector<std::string> styleKeys() { return styles::ownedKeys(); }
+static std::vector<std::string> styleKeys() { return styles::ownedKeys(); }
 // adif_styles' keys: those a style owns (styleKeys) and what it keeps of them (mapStyle).
-std::string styleGet(const std::string &key) { return settings::textNamed(key); }
-void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
+static std::string styleGet(const std::string &key) { return settings::textNamed(key); }
+static void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
 
 // This session's last change of style: What Changed shows it, Restore Previous Layout undoes it.
-std::optional<styles::Transition> lastStyleChange;
+static std::optional<styles::Transition> lastStyleChange;
 
 void fillOperatingStyleBar();
 
@@ -47,7 +47,7 @@ struct ChosenThing {
     std::string key;
     double lat = 0, lon = 0;
 };
-ChosenThing chosenThing() {
+static ChosenThing chosenThing() {
     ChosenThing c{mw.view.selectedHit, "", 0, 0};
     const ADIFMapHit &h = c.hit;
     if (h.kind == ADIFMapHit::Square && h.index < mw.data.squares.size()) c.key = mw.data.squares[h.index].grid;
@@ -57,7 +57,7 @@ ChosenThing chosenThing() {
     else if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) c.key = mw.view.spots[h.index].spot.activator + " " + mw.view.spots[h.index].spot.band;
     return c;
 }
-void chooseAgain(const ChosenThing &c) {
+static void chooseAgain(const ChosenThing &c) {
     ADIFMapHit h = c.hit;
     auto find = [&](size_t n, auto same) {
         for (size_t i = 0; i < n; ++i)
@@ -89,7 +89,7 @@ void chooseAgain(const ChosenThing &c) {
 // change of workflow does), then the rest. The first time (and on Reset), its Quick View is
 // chosen too, which sets the layers History's names. What is chosen stays chosen when it is
 // still there.
-void setStyleValues(const styles::Settings &values, bool first) {
+static void setStyleValues(const styles::Settings &values, bool first) {
     ChosenThing chosen = chosenThing();
     if (auto it = values.find(settings::mapWorkflow.key()); it != values.end() && !it->second.empty()) {
         int to = std::clamp(std::atoi(it->second.c_str()), 0, 3);
@@ -108,7 +108,8 @@ void setStyleValues(const styles::Settings &values, bool first) {
 }
 
 // A change of style made: kept for What Changed and Restore Previous Layout, and said.
-void noteStyleChange(std::optional<styles::OperatingStyle> from, std::optional<styles::OperatingStyle> to, const styles::Settings &before) {
+static void noteStyleChange(std::optional<styles::OperatingStyle> from, std::optional<styles::OperatingStyle> to,
+                            const styles::Settings &before) {
     lastStyleChange = styles::diff(from, to, before, styles::snapshot(styleKeys(), styleGet));
     fillOperatingStyleBar();
     NSString *said = to ? TF(@"{style} style: {n} settings changed", @{@"style" : T(ADIFString(styles::title(*to))), @"n" : @(lastStyleChange->changes.size())})
@@ -118,7 +119,7 @@ void noteStyleChange(std::optional<styles::OperatingStyle> from, std::optional<s
 
 // The panels as the style lays them out (Console.h; unless Arrange Panels is off). After the
 // click that chose it: the Map itself may move into the console.
-void arrangeForStyle(styles::OperatingStyle s) {
+static void arrangeForStyle(styles::OperatingStyle s) {
     std::string id(styles::id(s));
     dispatch_async(dispatch_get_main_queue(), ^{
         console::styleChosen(id);
@@ -146,7 +147,7 @@ void chooseOperatingStyle(std::optional<styles::OperatingStyle> to) {
 }
 
 // Reset: the style's defaults again, its saved changes forgotten.
-void resetOperatingStyle() {
+static void resetOperatingStyle() {
     std::optional<styles::OperatingStyle> s = operatingStyle();
     if (!s) return;
     std::vector<std::string> keys = styleKeys();
@@ -158,7 +159,7 @@ void resetOperatingStyle() {
 }
 
 // Save: the settings now become the style's own defaults, what it starts from and what Reset gives back.
-void saveOperatingStyle() {
+static void saveOperatingStyle() {
     std::optional<styles::OperatingStyle> s = operatingStyle();
     if (!s) return;
     std::vector<std::string> keys = styleKeys();
@@ -171,7 +172,7 @@ void saveOperatingStyle() {
 }
 
 // The recommended defaults again: your own (Save) forgotten, and the style reset to them.
-void recommendedOperatingStyle() {
+static void recommendedOperatingStyle() {
     std::optional<styles::OperatingStyle> s = operatingStyle();
     if (!s) return;
     std::vector<std::string> keys = styleKeys();
@@ -186,7 +187,7 @@ void recommendedOperatingStyle() {
 
 // Restore Previous Layout: the last change of style undone, the settings and the style chosen
 // both; the style left keeps what it was, as when another is chosen.
-void restorePreviousStyle() {
+static void restorePreviousStyle() {
     if (!lastStyleChange) return;
     {
         settings::Batch restored(settings::kKeptByStyle);  // one change, made by a style, as choosing one is
@@ -207,7 +208,7 @@ void restorePreviousStyle() {
 // A setting as What Changed names it, and its value, in the words of the sidebar, the toolbar and
 // Map Display; a value not set reads as the setting's first. `wf`: the workflow then (whose
 // Quick Views the number counts).
-std::pair<std::string, std::string> describeStyleSetting(const std::string &key, const std::string &value, int wf) {
+static std::pair<std::string, std::string> describeStyleSetting(const std::string &key, const std::string &value, int wf) {
     auto onOff = [&](bool fallback) { return tr((value.empty() ? fallback : value == "1") ? "On" : "Off"); };
     auto pick = [&](NSArray<NSString *> *titles, int fallback) {
         int i = value.empty() ? fallback : std::atoi(value.c_str());
@@ -252,7 +253,7 @@ std::pair<std::string, std::string> describeStyleSetting(const std::string &key,
 
 // Each style's colour, on its segment when chosen: Social purple (people), Chasing orange (the hunt),
 // Contest red (competition), Portable green (outdoors). Apart from the workflows' blue.
-NSColor *styleColour(styles::OperatingStyle s) { return theme::styleAccent((int)s); }  // Theme.h's accents
+static NSColor *styleColour(styles::OperatingStyle s) { return theme::styleAccent((int)s); }  // Theme.h's accents
 
 static NSString *const kStyleTips[styles::kStyleCount] = {
     N(@"Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet"),
@@ -263,7 +264,7 @@ static NSString *const kStyleTips[styles::kStyleCount] = {
 // Info: the style chosen and what it is for; whose defaults it starts from (the recommended, or
 // yours from Save) and what differs from them now; the last change of style, setting by setting.
 // Its buttons: Restore Previous Layout, and the recommended defaults again once you saved your own.
-void showStyleInfo() {
+static void showStyleInfo() {
     if (!mw.operatingStyleMenu) return;
     std::optional<styles::OperatingStyle> now = operatingStyle();
     std::vector<std::string> keys = styleKeys();

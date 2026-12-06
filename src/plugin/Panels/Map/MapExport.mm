@@ -10,7 +10,7 @@ using namespace adifhost;
 
 namespace map {
 
-NSBitmapImageRep *mapImage();
+static NSBitmapImageRep *mapImage();
 
 void exportPng() {
     std::string base = documentName();
@@ -45,7 +45,7 @@ void copyMap() {
 }
 
 // What the map shows now, legend included, at twice the screen's size.
-NSBitmapImageRep *mapImage() {
+static NSBitmapImageRep *mapImage() {
     NSRect r = mw.view.bounds;
     NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
                                                                     pixelsWide:(NSInteger)(r.size.width * 2)

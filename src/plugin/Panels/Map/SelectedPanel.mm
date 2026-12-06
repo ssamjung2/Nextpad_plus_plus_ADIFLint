@@ -37,7 +37,7 @@ namespace map {
 
 // The contact panel's second line: the band slots of a DXCC entity (green confirmed, orange
 // worked, grey not yet), its mode groups the same way, and your QSOs with the call.
-void showSlots(int dxcc, const std::string &entity, const std::string &call) {
+static void showSlots(int dxcc, const std::string &entity, const std::string &call) {
     if (!mw.slots) return;
     mw.slots.hidden = dxcc <= 0;
     if (dxcc <= 0) {
@@ -81,11 +81,11 @@ void showSlots(int dxcc, const std::string &entity, const std::string &call) {
     mw.slots.attributedStringValue = out;
 }
 
-std::string callsOf(const std::vector<size_t> &qsos);
+static std::string callsOf(const std::vector<size_t> &qsos);
 
 // What the contact panel is about, in a few words: a spot's call, frequency and mode; a park's
 // reference and name; a square; a contact's calls; an entity, area or IOTA group's name.
-std::string contactTitle(const ADIFMapHit &h) {
+static std::string contactTitle(const ADIFMapHit &h) {
     switch (h.kind) {
         case ADIFMapHit::Spot: {
             if (h.index >= mw.view.spots.size()) return "";
@@ -126,13 +126,13 @@ std::string homeDistance(double lat, double lon) {
 }
 
 // When a beacon sends next on a band: "now", or the time ("12:03:20 UTC").
-std::string beaconNext(size_t beacon, size_t band, double now) {
+static std::string beaconNext(size_t beacon, size_t band, double now) {
     for (double t = std::floor(now / 10) * 10; t < now + 200; t += 10)
         if (adif::beaconOn(band, t) == beacon) return t <= now ? tr("now") : utcAt((long long)t, "%H:%M:%S UTC");
     return "";
 }
 
-std::string beaconMHz(size_t band) {
+static std::string beaconMHz(size_t band) {
     char m[16];
     snprintf(m, sizeof m, "%.3f", adif::kBeaconMHz[band % adif::kBeaconBands]);
     return m;
@@ -143,7 +143,7 @@ void showChosenFacts(const ADIFMapHit &h);
 // The operator of a call, for the selected panel: the NAME of your latest QSO with it, else the
 // callbook's that New QSO looks calls up in (QRZ.com or HamQTH, when chosen there and signed in,
 // not in Offline Mode), asked once per call; the panel fills in when it answers.
-std::string operatorName(const std::string &call) {
+static std::string operatorName(const std::string &call) {
     std::string key = adif::lookupCall(call);
     if (key.empty()) return "";
     const adif::MapQso *latest = nullptr;
@@ -531,7 +531,7 @@ void showContact(const ADIFMapHit &h, const std::string &text) {
     showSlots(dxcc, entity, call);
 }
 
-std::string callsOf(const std::vector<size_t> &qsos) {
+static std::string callsOf(const std::vector<size_t> &qsos) {
     std::vector<std::string> calls;
     for (size_t i : qsos)
         if (i < mw.data.qsos.size() && std::find(calls.begin(), calls.end(), mw.data.qsos[i].call) == calls.end()) calls.push_back(mw.data.qsos[i].call);
@@ -543,7 +543,7 @@ std::string callsOf(const std::vector<size_t> &qsos) {
 
 // "{km} km at {bearing}° from {home}." from home to a place, or "" without a home.
 // A spotted station in this log: worked on its band, on others, or not at all.
-std::string inLog(const adif::Spot &sp) {
+static std::string inLog(const adif::Spot &sp) {
     bool band = false, other = false;
     std::string call = adif::spotterCall(sp.activator);  // without a suffix after "-"
     for (const adif::MapQso &q : mw.data.qsos)
@@ -551,7 +551,7 @@ std::string inLog(const adif::Spot &sp) {
     return band ? trf("worked on {band}", {{"band", sp.band}}) : other ? tr("worked on other bands") : tr("not in this log");
 }
 
-std::string fromHome(double lat, double lon) {
+static std::string fromHome(double lat, double lon) {
     double hlat, hlon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &hlat, &hlon)) return "";
     char bearing[16];
@@ -561,7 +561,7 @@ std::string fromHome(double lat, double lon) {
 }
 
 // "3 QSOs, confirmed (K1AB, W2CD)" or "3 QSOs (K1AB, W2CD)".
-std::string worked(const std::vector<size_t> &qsos, bool confirmed) {
+static std::string worked(const std::vector<size_t> &qsos, bool confirmed) {
     return trf(confirmed ? "{qsos}, confirmed ({calls})" : "{qsos} ({calls})", {{"qsos", plural(qsos.size(), "QSO")}, {"calls", callsOf(qsos)}});
 }
 
@@ -747,7 +747,7 @@ void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind) {
 
 // What a spot means for the log, in words: "new DXCC: Japan", "new band for Germany (17m)",
 // "Germany worked on 40m"; and "new park" for a POTA park not hunted.
-std::string spotNeedLine(const adif::SpotStatus &st, const std::string &band) {
+static std::string spotNeedLine(const adif::SpotStatus &st, const std::string &band) {
     std::string out;
     switch (st.need) {
         case adif::SpotNeed::NewDxcc: out = trf("new DXCC: {entity}", {{"entity", st.entity}}); break;

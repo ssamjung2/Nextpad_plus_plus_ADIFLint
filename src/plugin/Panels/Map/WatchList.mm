@@ -72,7 +72,7 @@ void showWatchButton(const ADIFMapHit &h) {
 }
 
 // The editor's tokens, as the list has them.
-void fillWatchList() {
+static void fillWatchList() {
     if (!mw.watchTokens) return;
     NSMutableArray *tokens = [NSMutableArray array];
     for (const std::string &w : watchList()) [tokens addObject:ADIFString(w)];
@@ -80,7 +80,7 @@ void fillWatchList() {
 }
 
 // The list changed: saved; the spots, the panel and the editor follow it.
-void saveWatchList(const std::vector<std::string> &list) {
+static void saveWatchList(const std::vector<std::string> &list) {
     settings::mapWatch.set(adif::watchListText(list));
     refreshSpots();
     ADIFMapHit h = mw.view.selectedHit;

@@ -55,7 +55,7 @@ struct ADIFFound {
     void (^choose)(void);
 };
 
-std::string findQuery(const std::string &typed) {
+static std::string findQuery(const std::string &typed) {
     std::string q;
     for (char c : typed)
         if (!isspace((unsigned char)c)) q += (char)toupper((unsigned char)c);
@@ -76,11 +76,11 @@ static bool callLike(const std::string &q) {
     return digit && letter;
 }
 
-uint64_t findToken = 0;  // the latest search to place a station: an older answer is dropped
+static uint64_t findToken = 0;  // the latest search to place a station: an older answer is dropped
 
 // Where a station is without asking anyone: a spot's place, your latest QSO's grid, then its
 // country's centre. `where` says which.
-bool localPlace(const std::string &call, double *lat, double *lon, std::string *where) {
+static bool localPlace(const std::string &call, double *lat, double *lon, std::string *where) {
     std::string key = adif::lookupCall(call);
     for (const ADIFMapSpot &ms : mw.view.spots)
         if (ms.spot.activator == call && (ms.lat || ms.lon)) return *lat = ms.lat, *lon = ms.lon, *where = tr("its spot"), true;
@@ -92,7 +92,7 @@ bool localPlace(const std::string &call, double *lat, double *lon, std::string *
 }
 
 // What the find's card says under the call: lines of text, the distance from you last.
-void placeCall(const std::string &call, double lat, double lon, const std::string &how, std::vector<std::string> lines) {
+static void placeCall(const std::string &call, double lat, double lon, const std::string &how, std::vector<std::string> lines) {
     if (std::string d = homeDistance(lat, lon); !d.empty()) lines.push_back(trf("{distance} from you", {{"distance", d}}));
     NSMutableArray *card = [NSMutableArray array];
     for (const std::string &s : lines)
@@ -156,7 +156,7 @@ static void locateCall(const std::string &call) {
 
 // What the map has for the search, the most exact first: a grid square typed; the calls in the
 // log, then spotted; the DXCC entities worked; POTA's parks (by reference or name). At most 20.
-std::vector<ADIFFound> findOnMap(const std::string &typed) {
+static std::vector<ADIFFound> findOnMap(const std::string &typed) {
     std::string q = findQuery(typed);
     std::vector<ADIFFound> out;
     if (q.empty()) return out;

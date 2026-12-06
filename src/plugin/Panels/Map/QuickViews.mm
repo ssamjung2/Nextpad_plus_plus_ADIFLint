@@ -155,7 +155,7 @@ std::string grouped(size_t n) { return ADIFStd([NSNumberFormatter localizedStrin
 // toolbar's band, mode, dates and confirmation) ──
 
 
-NSArray<NSDictionary *> *userViews() {
+static NSArray<NSDictionary *> *userViews() {
     NSData *d = [ADIFString(settings::mapUserViews.get()) dataUsingEncoding:NSUTF8StringEncoding];
     id v = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray *out = [NSMutableArray array];
@@ -165,15 +165,15 @@ NSArray<NSDictionary *> *userViews() {
     return out;
 }
 
-void saveUserViews(NSArray *views) {
+static void saveUserViews(NSArray *views) {
     NSData *d = [NSJSONSerialization dataWithJSONObject:views options:0 error:nil];
     settings::mapUserViews.set(d ? ADIFStd([[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]) : "");
 }
 
-size_t builtinViews() { return live() ? kLiveViewCount : std::size(kHistoryViews); }
+static size_t builtinViews() { return live() ? kLiveViewCount : std::size(kHistoryViews); }
 
 // This workflow's own views, each with its place in mapUserViews.
-std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
+static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
     std::vector<std::pair<NSUInteger, NSDictionary *>> out;
     NSArray<NSDictionary *> *all = userViews();
     for (NSUInteger i = 0; i < all.count; ++i)
@@ -194,7 +194,7 @@ int lensOfView(int view) {
 }
 
 // The view as it is now, kept under `name`; chosen.
-void saveViewAs(NSString *name) {
+static void saveViewAs(NSString *name) {
     NSMutableDictionary *values = [NSMutableDictionary dictionary];
     for (const std::string &k : workflowKeys())
         if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(settings::textNamed(k));
@@ -217,7 +217,7 @@ void saveViewAs(NSString *name) {
 }
 
 // One of yours chosen: its settings back, then the controls and the map.
-void applyUserView(NSDictionary *v) {
+static void applyUserView(NSDictionary *v) {
     NSDictionary *values = v[@"values"];
     for (id k in values)
         if ([k isKindOfClass:NSString.class] && [values[k] isKindOfClass:NSString.class]) settings::setTextNamed(ADIFStd(k), ADIFStd(values[k]));

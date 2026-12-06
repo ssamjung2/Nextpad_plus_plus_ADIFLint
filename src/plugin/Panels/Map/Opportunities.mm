@@ -55,7 +55,7 @@ void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now) {
 
 // The spots ranked, by place: the index of each (the best first). None before the Map first opens (its view, which holds
 // the spots, is made then), as for a Map with no spots.
-std::vector<size_t> rankedSpots() {
+static std::vector<size_t> rankedSpots() {
     if (!mw.view) return {};
     std::vector<size_t> out(mw.opportunities, SIZE_MAX);
     for (size_t k = 0; k < mw.view.spots.size(); ++k)
@@ -66,7 +66,7 @@ std::vector<size_t> rankedSpots() {
 
 // The place in Chasing's order that Next Opportunity goes to: the one after the spot chosen (before
 // it, step -1), the best when none is chosen; ranked.size() when there are none.
-size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
+static size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
     if (ranked.empty()) return 0;
     ADIFMapHit now = mw.view.selectedHit;
     size_t at = ranked.size();

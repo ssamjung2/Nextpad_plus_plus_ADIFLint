@@ -55,7 +55,7 @@ adif::MapFilter savedPlaceFilter() {
     return f;
 }
 
-size_t placeKinds(const adif::MapFilter &f) {
+static size_t placeKinds(const adif::MapFilter &f) {
     return !f.continents.empty() + !f.dxcc.empty() + !f.cq.empty() + !f.itu.empty() + !f.states.empty() + !f.counties.empty() + !f.regions.empty() +
            !f.potaLocations.empty() + (f.withinKm > 0) + (f.records > 0);
 }
@@ -64,7 +64,7 @@ size_t placeKinds(const adif::MapFilter &f) {
 const char *const kRecordKinds[4] = {N_("All records"), N_("Without a grid square"), N_("Possible duplicates"), N_("With problems (Check Log)")};
 
 // "Within 1,500 km" (or miles, as the list measures).
-std::string withinText(double km) {
+static std::string withinText(double km) {
     bool miles = settings::mapListUnits.get() == "mi";
     return ADIFStd(TF(miles ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(std::lround(miles ? km / 1.609344 : km))}));
 }
@@ -72,7 +72,7 @@ std::string withinText(double km) {
 const char *const kContinentNames[7] = {N_("Africa"), N_("Antarctica"), N_("Asia"), N_("Europe"), N_("North America"), N_("Oceania"), N_("South America")};
 
 // The toolbar's continent: All, one of them, or "2 continents" when More Filters chose more.
-void fillContinentPopup() {
+static void fillContinentPopup() {
     NSPopUpButton *p = mw.continentPopup;
     if (!p) return;
     std::vector<std::string> chosen = settings::mapFilterContinents.items();
@@ -102,7 +102,7 @@ std::string entityName(int dxcc, const std::string &call);
 
 // The filters on that the toolbar doesn't show (More Filters' places; in Live, the dates and
 // confirmation, which the spots don't follow, and the Quick View), each a tag: click it to remove it.
-void fillFilterChips() {
+static void fillFilterChips() {
     if (!mw.chips) return;
     for (NSView *v in [mw.chips.arrangedSubviews copy]) {
         [mw.chips removeArrangedSubview:v];
@@ -245,7 +245,7 @@ std::vector<std::string> tokens(NSTokenField *t) {
 void refresh();
 
 // The popover's controls changed: save them, filter again.
-void placeFiltersChanged() {
+static void placeFiltersChanged() {
     std::vector<std::string> conts;
     for (int i = 0; i < 7; ++i)
         if (mw.continent[i].state == NSControlStateValueOn) conts.push_back(kContinents[i]);
@@ -514,7 +514,7 @@ void showMoreFilters() {
 
 // The dates menu's Custom Range: QSO_DATE from one day to another (UTC, both included), each
 // change applied at once; remembered (mapDateFrom, mapDateTo).
-NSDateFormatter *dayStamp() {
+static NSDateFormatter *dayStamp() {
     static NSDateFormatter *df = [] {
         NSDateFormatter *f = [[NSDateFormatter alloc] init];
         f.dateFormat = @"yyyyMMdd";
@@ -526,7 +526,7 @@ NSDateFormatter *dayStamp() {
     return df;
 }
 
-void dateRangeChanged() {
+static void dateRangeChanged() {
     if ([mw.dateTo.dateValue compare:mw.dateFrom.dateValue] == NSOrderedAscending) mw.dateTo.dateValue = mw.dateFrom.dateValue;
     settings::mapDateFrom.set(ADIFStd([dayStamp() stringFromDate:mw.dateFrom.dateValue]));
     settings::mapDateTo.set(ADIFStd([dayStamp() stringFromDate:mw.dateTo.dateValue]));

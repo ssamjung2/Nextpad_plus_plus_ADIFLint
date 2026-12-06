@@ -34,13 +34,13 @@ constexpr int kSpotAgeCount = (int)(sizeof kSpotAges / sizeof kSpotAges[0]);
 constexpr int kSpotAgeDefault = 4;  // 30 minutes
 // The saved choice (its own key: the old one counted three choices).
 static_assert(kSpotAgeDefault == 4 && kSpotAgeCount == 10, "mapSpotsAgeAt's default and range (adif_settings.h)");
-int spotAgeChoice() { return settings::mapSpotsAgeAt.get(); }
+static int spotAgeChoice() { return settings::mapSpotsAgeAt.get(); }
 const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter,
                                          adif::SpotSource::ClubsOTA};
 constexpr size_t kSpotSourceCount = sizeof kSpotSources / sizeof kSpotSources[0];
 
 // The Spots filter: the Map's band, mode and places, and the popover's age, sources and program.
-adif::SpotFilter spotFilter() {
+static adif::SpotFilter spotFilter() {
     adif::SpotFilter f;
     adif::MapFilter places = savedPlaceFilter();
     f.map.continents = places.continents, f.map.dxcc = places.dxcc, f.map.cq = places.cq, f.map.itu = places.itu, f.map.states = places.states,

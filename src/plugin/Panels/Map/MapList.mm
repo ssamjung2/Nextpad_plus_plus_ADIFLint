@@ -97,7 +97,7 @@ namespace map {
 // ── The list beside the map: the QSOs chosen; the contacts, parks or spots in view ──
 
 
-bool qsoList(int kind) { return kind == kListSelected || kind == kListContacts || kind == kListRecent; }  // a QSO a row
+static bool qsoList(int kind) { return kind == kListSelected || kind == kListContacts || kind == kListRecent; }  // a QSO a row
 
 // A column the list can show: its id, title, width, style (0 text, 1 digits, 2 digits on the
 // right), whether it shows at first, and whether it sorts as a number.
@@ -108,7 +108,7 @@ struct ListColumn {
     bool on, number;
 };
 
-const std::vector<ListColumn> &listColumns(int kind) {
+static const std::vector<ListColumn> &listColumns(int kind) {
     static const std::vector<ListColumn> kSelected = {
         {"record", N_("Record"), 66, 2, true, true},      {"call", N_("Call"), 76, 0, true, false},     {"date", N_("Date"), 76, 1, true, false},
         {"time", "UTC", 44, 1, true, false},               {"band", N_("Band"), 42, 1, true, false},     {"mode", N_("Mode"), 46, 0, true, false},
@@ -173,7 +173,7 @@ const std::vector<ListColumn> &listColumns(int kind) {
     }
 }
 
-const ListColumn *listColumn(int kind, const std::string &id) {
+static const ListColumn *listColumn(int kind, const std::string &id) {
     for (const ListColumn &c : listColumns(kind))
         if (id == c.id) return &c;
     return nullptr;
@@ -182,7 +182,7 @@ const ListColumn *listColumn(int kind, const std::string &id) {
 
 // The columns shown, in order, with their widths: as last left (mapListColumns<kind>:
 // "call:76,date:76"), else the kind's own.
-std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
+static std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
     std::vector<std::pair<std::string, CGFloat>> out;
     for (const std::string &item : settings::mapListColumns.items(std::to_string(kind))) {
         std::string id = item.substr(0, item.find(':'));
@@ -199,7 +199,7 @@ std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
 
 // The sort chosen (mapListSort<kind>: "distance", "-date"), else the kind's: log order for the
 // QSOs chosen, nearest first for the rest.
-std::pair<std::string, bool> listSort(int kind) {
+static std::pair<std::string, bool> listSort(int kind) {
     std::string v = settings::mapListSort.text(std::to_string(kind));
     bool ascending = v.empty() || v[0] != '-';
     std::string id = ascending ? v : v.substr(1);
@@ -227,7 +227,7 @@ const std::vector<SortChoice> &sortChoices(int kind) {
 }
 
 // The Sort menu for the list shown, its sort chosen ("By a column" when a column's title chose another).
-void fillSortMenu(int kind) {
+static void fillSortMenu(int kind) {
     NSPopUpButton *p = mw.listSortMenu;
     if (!p) return;
     std::pair<std::string, bool> now = listSort(kind);
@@ -245,7 +245,7 @@ void fillSortMenu(int kind) {
 }
 
 // The table's columns for a kind: the colour mark, then those shown.
-void setListColumns(int kind, bool force = false) {
+static void setListColumns(int kind, bool force = false) {
     if (mw.listColumnsFor == kind && !force) return;
     mw.listColumnsFor = kind;
     mw.listRows.building = YES;
@@ -322,7 +322,7 @@ void fillColumnsMenu(NSMenu *menu, bool pullDown) {
 
 // Where the list measures from: your station (home), the map's centre, or a grid square typed.
 // False when there's no such place (no home, a grid that isn't one): then the map's centre.
-bool listFromPlace(double *lat, double *lon, std::string *from) {
+static bool listFromPlace(double *lat, double *lon, std::string *from) {
     NSInteger choice = mw.listFrom.indexOfSelectedItem;
     if (choice == 0 && !mw.home.empty() && adif::gridToLatLon(mw.home, lat, lon)) return *from = mw.home, true;
     std::string grid = ADIFStd([mw.listGrid.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
@@ -334,10 +334,10 @@ bool listFromPlace(double *lat, double *lon, std::string *from) {
     return choice == 1;
 }
 
-bool inView(double lat, double lon) { return NSPointInRect([mw.view viewPointForLon:lon lat:lat], mw.view.bounds); }
+static bool inView(double lat, double lon) { return NSPointInRect([mw.view viewPointForLon:lon lat:lat], mw.view.bounds); }
 
 // A QSO's place: LAT/LON, else its GRIDSQUARE.
-bool qsoPlace(const adif::MapQso &q, double *lat, double *lon) {
+static bool qsoPlace(const adif::MapQso &q, double *lat, double *lon) {
     if (q.located) return *lat = q.lat, *lon = q.lon, true;
     return adif::gridToLatLon(q.grid, lat, lon);
 }
@@ -345,7 +345,7 @@ bool qsoPlace(const adif::MapQso &q, double *lat, double *lon) {
 // The rows for QSOs: the ones chosen (Selected: none of them chosen on the map by a row), or
 // those whose place is in view (Contacts: a row chooses its marker, with Contacts, else its
 // square). Each with its distance and bearing when it has a place.
-std::vector<ADIFViewRow> qsoRows(int kind, double lat, double lon) {
+static std::vector<ADIFViewRow> qsoRows(int kind, double lat, double lon) {
     std::map<size_t, size_t> contactOf;  // QSO -> its marker in the view's contacts
     const std::vector<ADIFMapContact> &contacts = mw.view.contacts;
     for (size_t j = 0; j < contacts.size(); ++j)
@@ -389,7 +389,7 @@ std::vector<ADIFViewRow> qsoRows(int kind, double lat, double lon) {
 }
 
 // The rows for parks: those the map marks in the view.
-std::vector<ADIFViewRow> parkRows(double lat, double lon) {
+static std::vector<ADIFViewRow> parkRows(double lat, double lon) {
     const adif::PotaParks &list = ADIFPotaParks();
     std::map<size_t, ADIFParkSpot> byPark;
     std::vector<size_t> candidates;
@@ -409,7 +409,7 @@ std::vector<ADIFViewRow> parkRows(double lat, double lon) {
 }
 
 // The rows for spots: the stations spotted in view (the Spots layer's).
-std::vector<ADIFViewRow> spotRows(double lat, double lon) {
+static std::vector<ADIFViewRow> spotRows(double lat, double lon) {
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;
     std::vector<ADIFViewRow> rows;
     for (size_t k = 0; k < spots.size(); ++k) {
@@ -428,7 +428,7 @@ std::vector<ADIFViewRow> spotRows(double lat, double lon) {
 }
 
 // The rows for Check Log's problems: one a problem, at its QSO's contact or square.
-std::vector<ADIFViewRow> issueRows(double lat, double lon) {
+static std::vector<ADIFViewRow> issueRows(double lat, double lon) {
     std::map<size_t, ADIFViewRow> byQso;
     for (const ADIFViewRow &r : qsoRows(kListRecent, lat, lon)) byQso[r.item] = r;
     std::vector<ADIFViewRow> rows;
@@ -443,7 +443,7 @@ std::vector<ADIFViewRow> issueRows(double lat, double lon) {
 }
 
 // The rows for DXCC Progress: each entity worked (as the filters keep the QSOs).
-std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
+static std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
     std::vector<ADIFViewRow> rows;
     for (size_t i = 0; i < mw.dxcc.size(); ++i) {
         const ADIFMapEntity &e = mw.dxcc[i];
@@ -460,7 +460,7 @@ std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
 
 // A DXCC entity's state on a band ("20m") or in a mode group (0 CW, 1 phone, 2 data): 2
 // confirmed, 1 worked, 0 not.
-int entitySlot(int dxcc, const std::string &band, int mode) {
+static int entitySlot(int dxcc, const std::string &band, int mode) {
     const adif::WorkedIndex &w = mw.view.worked;
     auto it = w.entities.find(dxcc);
     if (it == w.entities.end()) return 0;
@@ -470,7 +470,7 @@ int entitySlot(int dxcc, const std::string &band, int mode) {
 }
 
 // A DXCC entity's continent, from the country data.
-std::string entityContinent(int dxcc) {
+static std::string entityContinent(int dxcc) {
     static std::map<int, std::string> conts;
     static size_t contsFor = 0;
     const adif::CountryTable &countries = ADIFCountries();
@@ -640,7 +640,7 @@ std::string cellText(int kind, const ADIFViewRow &r, const std::string &id) {
 
 // A row's value in a column, for sorting: a number for the numeric columns (age as seconds
 // since; a QSO's date with its time), else its text.
-double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) {
+static double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "distance") return r.km < 0 ? 1e12 : r.km;
     if (id == "bearing") return r.km < 0 ? 1e12 : std::fmod(r.bearing + 360, 360);
     if (kind == kListIssues && id == "record" && r.item < mw.issues.size() && mw.issues[r.item].qso < mw.data.qsos.size())
@@ -677,7 +677,7 @@ double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) {
     return 0;
 }
 
-std::string sortText(int kind, const ADIFViewRow &r, const std::string &id) {
+static std::string sortText(int kind, const ADIFViewRow &r, const std::string &id) {
     if (kind == kListIssues && id == "date" && r.item < mw.issues.size() && mw.issues[r.item].qso < mw.data.qsos.size())
         return mw.data.qsos[mw.issues[r.item].qso].date8 + mw.data.qsos[mw.issues[r.item].qso].time;
     if (qsoList(kind) && id == "date" && r.item < mw.data.qsos.size())

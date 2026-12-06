@@ -49,7 +49,7 @@ void fillSolarTile() {
 }
 
 // "▁▂▃" for the last day's Kp, a bar each 3 hours.
-std::string kpBars(const adif::SpaceWeather &w) {
+static std::string kpBars(const adif::SpaceWeather &w) {
     static const char *const kBars[] = {"\u2581", "\u2582", "\u2583", "\u2584", "\u2585", "\u2586", "\u2587", "\u2588"};
     std::string out;
     for (const auto &[at, kp] : w.kpRecent) out += kBars[std::clamp((int)std::lround(kp * 7 / 9), 0, 7)];
@@ -59,7 +59,7 @@ std::string kpBars(const adif::SpaceWeather &w) {
 void showSolarPopover();
 
 // The popover's content, again as the data changes.
-NSView *solarPopoverView() {
+static NSView *solarPopoverView() {
     const adif::SpaceWeather &w = solar::weather();
     bool on = settings::mapSolar.get();
     NSMutableArray<NSView *> *parts = [NSMutableArray array];

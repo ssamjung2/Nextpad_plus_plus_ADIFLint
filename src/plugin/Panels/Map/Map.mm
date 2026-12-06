@@ -247,7 +247,7 @@ void applyParkPlaces();
 void showContact(const ADIFMapHit &h, const std::string &text);
 
 // The zoom buttons on the map in the map's own light or dark.
-void updatePanelLook() {
+static void updatePanelLook() {
     mw.nav.appearance = [NSAppearance appearanceNamed:paletteAt(mw.view.look.palette).dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 }
 
@@ -287,7 +287,7 @@ adif::MapFilter savedPlaceFilter();
 void updateFilterButton();
 
 // Every other program: the common ones and any other SIG in the log.
-std::set<std::string> allPrograms() {
+static std::set<std::string> allPrograms() {
     std::set<std::string> all;
     for (size_t i = 0; i < kProgramCount; ++i) all.insert(kPrograms[i].key);
     for (const adif::MapPark &p : mw.data.parks)
@@ -371,7 +371,7 @@ NSView *findView(NSView *v, NSString *ident) {
 
 // Home: Settings → Your Station's grid, else the log's most used MY_GRIDSQUARE (`myGrids`: the
 // whole log's, so that the filters, the distance from home among them, can't move it).
-std::string homeGrid(const std::map<std::string, size_t> &myGrids) {
+static std::string homeGrid(const std::map<std::string, size_t> &myGrids) {
     std::string g = settings::stationGrid.get();
     double lat, lon;
     if (!g.empty() && adif::gridToLatLon(g, &lat, &lon)) return g;
@@ -383,7 +383,7 @@ std::string homeGrid(const std::map<std::string, size_t> &myGrids) {
 }
 
 // Each entity's land, worked out once from the country file's names and places.
-const std::map<int, std::vector<adif::RingRef>> &entityLand() {
+static const std::map<int, std::vector<adif::RingRef>> &entityLand() {
     static std::map<int, std::vector<adif::RingRef>> land;
     static size_t landFor = 0;
     const adif::CountryTable &countries = ADIFCountries();
@@ -423,7 +423,7 @@ int dxOnlyEntity() { return dxOnly() && !settings::mapSpotsOnly.get() && setting
 
 // The Mode filter's choices: the common modes, then the log's and the spots' (as they are heard),
 // each once. Kept by title when it is still there.
-std::set<std::string> gLogModes;
+static std::set<std::string> gLogModes;
 void fillModeChoices() {
     static const char *const kCommonModes[] = {"CW", "SSB", "FM", "AM", "FT8", "FT4", "RTTY", "PSK31", "JS8", "JT65", "JT9", "Q65", "MFSK", "OLIVIA", "SSTV", "DIGITALVOICE"};
     std::set<std::string> modes(gLogModes);

@@ -21,7 +21,7 @@ namespace map {
 
 // The location of your station (home), for the filter to start at: its US state, else the
 // nearest park's location; "" without home or the park list.
-std::string homeParkLocation() {
+static std::string homeParkLocation() {
     double lat, lon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &lat, &lon) || !ADIFPotaParks().size()) return "";
     return adif::parkLocationAt(ADIFPotaParks(), lat, lon);
@@ -69,7 +69,7 @@ void applyParkPlaces() {
 
 // The popover's fields from the settings; the counties offered are those of the US states chosen
 // (all of them when none is).
-void fillParkPlaces() {
+static void fillParkPlaces() {
     adif::ParkPlaces places = parkPlaces();
     NSMutableArray *locs = [NSMutableArray array], *counties = [NSMutableArray array];
     for (const std::string &l : places.locations) [locs addObject:ADIFString(l)];
@@ -92,7 +92,7 @@ void fillParkPlaces() {
 }
 
 // The fields changed: kept (no locations: everywhere), and applied.
-void parkPlacesChanged() {
+static void parkPlacesChanged() {
     std::vector<std::string> locs;
     for (std::string l : tokens(mw.parkLocations)) {
         for (char &c : l) c = (char)toupper((unsigned char)c);
