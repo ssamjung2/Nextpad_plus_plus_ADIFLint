@@ -13,7 +13,7 @@ void ADIFSetOffline(BOOL on) {
 }
 
 NSString *ADIFOfflineReason(void) {
-    return T(@"Offline mode is on, so ADIF Lint makes no network requests (ADIF Lint menu: Offline Mode).");
+    return T(@"Offline mode is on, so ADIF Lint makes no network requests (Settings, General: Offline Mode).");
 }
 
 BOOL ADIFSlowNetwork(void) { return settings::slowNetwork.get(); }
@@ -36,12 +36,13 @@ BOOL ADIFOpenURL(NSString *url) {
             [[NSString stringWithFormat:@"refused %@\n", url] writeToFile:@(log) atomically:YES encoding:NSUTF8StringEncoding error:nil];
             return NO;
         }
+        // Offline Mode's switch is in Settings, General (its command has no place in the menu); the button in the language chosen.
         NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = T(@"Offline mode is on");
-        alert.informativeText = [NSString stringWithFormat:T(@"ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to "
+        alert.informativeText = [NSString stringWithFormat:T(@"ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to "
                                                            @"open web pages again."),
                                                            u.host ?: url];
-        [alert addButtonWithTitle:@"OK"];
+        [alert addButtonWithTitle:T(@"OK")];
         [alert runModal];
         return NO;
     }

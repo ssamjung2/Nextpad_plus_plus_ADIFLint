@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.": {
+   "translations": {
+    "de": "ADIF Lint hat %@ nicht geöffnet. Schalten Sie im Menü ADIF Lint den Offline-Modus aus, um wieder Webseiten zu öffnen.",
+    "es": "ADIF Lint no abrió %@. Desactiva Modo sin conexión en el menú ADIF Lint para volver a abrir páginas web.",
+    "fr": "ADIF Lint n'a pas ouvert %@. Désactivez Mode hors ligne dans le menu ADIF Lint pour ouvrir de nouveau des pages web.",
+    "ja": "ADIF Lint は %@ を開きませんでした。Web ページを再び開くには、ADIF Lint メニューでオフラインモードをオフにしてください。",
+    "ko": "ADIF Lint가 %@을(를) 열지 않았습니다. 웹 페이지를 다시 열려면 ADIF Lint 메뉴에서 오프라인 모드를 끄세요."
+   },
+   "after": {
+    "de": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
+    "es": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
+    "fr": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
+    "ja": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
+    "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again."
+   }
+  },
   "About:": {
    "translations": {
     "de": "Über:",
@@ -783,6 +799,22 @@
     "fr": "Off##legend",
     "ja": "Off##legend",
     "ko": "Off##legend"
+   }
+  },
+  "Offline mode is on, so ADIF Lint makes no network requests (ADIF Lint menu: Offline Mode).": {
+   "translations": {
+    "de": "Der Offline-Modus ist an, daher stellt ADIF Lint keine Netzwerkanfragen (Menü ADIF Lint: Offline-Modus).",
+    "es": "El modo sin conexión está activado, así que ADIF Lint no hace peticiones de red (menú ADIF Lint: Modo sin conexión).",
+    "fr": "Le mode hors ligne est activé : ADIF Lint ne fait aucune requête réseau (menu ADIF Lint : Mode hors ligne).",
+    "ja": "オフラインモードがオンなので、ADIF Lint はネットワークにアクセスしません (ADIF Lint メニュー: オフラインモード)。",
+    "ko": "오프라인 모드가 켜져 있으므로 ADIF Lint는 네트워크 요청을 하지 않습니다(ADIF Lint 메뉴: 오프라인 모드)."
+   },
+   "after": {
+    "de": "Offline mode is on",
+    "es": "Offline mode is on",
+    "fr": "Offline mode is on",
+    "ja": "Offline mode is on",
+    "ko": "Offline mode is on"
    }
   },
   "On##summary": {
