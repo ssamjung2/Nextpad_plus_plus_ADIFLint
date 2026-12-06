@@ -2,7 +2,8 @@
 
 // The Interactive Map's benchmark (ADIFLINT_TEST_MAP_BENCHMARK; tools/map-benchmark.sh): the Map's frames timed while it is
 // dragged, panned, pinched, zoomed, turned (the globe) and hovered, on generated logs of 10,000, 30,000 and 100,000 QSOs, a frame
-// and a layer at a time (the Map's signposts, read through its timing hook), written as a Markdown table and a TSV. It measures and
+// and a layer at a time (the Map's signposts, read through its timing hook), written as a Markdown table and a TSV; and the Map's
+// first open (its window made from its parts and shown, then until the log is on it), in the results' setup. It measures and
 // checks nothing.
 //
 // Modes:    the benchmark only, its ini and park list seeded first (seedIni); the run then ends, exit 0, with no tear-down.
@@ -1444,8 +1445,12 @@ void benchmark() {
         notify(NPPN_BUFFERACTIVATED);
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         pump(0.3);
+        uint64_t opened = 0;  // the Map's first open: when its command was chosen
+        double openMade = NAN;
         if (!interactivemap::mapw) {
-            run("Map & Explorer...");
+            opened = mach_absolute_time();
+            run("Map & Explorer...");  // its window made and shown at once (map::cmdMap)
+            openMade = ms(mach_absolute_time() - opened);
             interactivemap::mapw = windowIdentified(@"map.window");
             NSMutableArray *views = [NSMutableArray array];
             collect(interactivemap::mapw.contentView, NSClassFromString(@"ADIFMapView"), views);
@@ -1453,6 +1458,13 @@ void benchmark() {
             interactivemap::proj = findPopupWith(interactivemap::mapw.contentView, @"Mercator");
         }
         waitUntil([&] { return interactivemap::mapw && ![interactivemap::mapSummary() isEqualToString:before ?: @""]; }, 60);
+        if (opened) {
+            double openShown = ms(mach_absolute_time() - opened);
+            setup.push_back("The Map's first open: its window made and shown in " + num(openMade, 1) + " ms; the log on it after " +
+                            num(openShown, 1) + " ms");
+            std::printf("map-benchmark: first open %.1f ms (made and shown), the log on it after %.1f ms\n", openMade, openShown);
+            std::fflush(stdout);
+        }
         if (!mapView) {
             std::printf("map-benchmark: no map\n");
             return;
