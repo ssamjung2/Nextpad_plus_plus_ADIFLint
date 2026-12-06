@@ -1009,7 +1009,10 @@ static void fillAwards() {
         wide.priority = NSLayoutPriorityDefaultLow;
         wide.active = YES;
         [bar.widthAnchor constraintGreaterThanOrEqualToConstant:24].active = YES;
-        for (NSView *v in @[ name, n ]) [v setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+        // A panel narrower than the rows: the bars give way first, then the names, the counts last. (Were the names and the
+        // counts alike, AppKit would choose between them as the window's constraints happened to be made.)
+        [name setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [n setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 2 forOrientation:NSLayoutConstraintOrientationHorizontal];
         bar.hidden = !a.goal && !a.total;
         [g addRowWithViews:@[ name, n, bar ]];
     }
