@@ -6,6 +6,7 @@
 #import "Foundation/Strings.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
+#import "UI/Presenting.h"
 #import "Foundation/Observe.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "Scintilla.h"
@@ -95,16 +96,6 @@ void plan() {
     }
 }
 
-std::string chooseSave(NSString *suggested) {
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return std::string(dir) + "/" + ADIFStd(suggested);
-    NSSavePanel *p = [NSSavePanel savePanel];
-    p.nameFieldStringValue = suggested;
-    if (UTType *t = [UTType typeWithFilenameExtension:@"pdf"]) p.allowedContentTypes = @[ t ];
-    p.canCreateDirectories = YES;
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
-}
-
 // The labels drawn into a PDF, one sheet per page; `start` skips labels already used on the first sheet.
 bool writePdf(const std::string &path, const adif::LabelSheet &sheet, size_t start, const std::string &me, const std::string &closing,
               std::string *error) {
@@ -158,6 +149,8 @@ bool writePdf(const std::string &path, const adif::LabelSheet &sheet, size_t sta
     return true;
 }
 
+void savePdfTo(const std::string &path, const std::string &me);
+
 void savePdf() {
     try {
         plan();
@@ -166,8 +159,17 @@ void savePdf() {
         std::string me = myCall(adifhost::text(h), lint(h).model);
         std::string base = documentName();
         if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
-        std::string path = chooseSave(ADIFString(base + " QSL labels.pdf"));
-        if (path.empty()) return;
+        ui::chooseSave(lw.w.window, ADIFString(base + " QSL labels.pdf"), @[ @"pdf" ], ^(const std::string &path) {
+            if (!path.empty()) savePdfTo(path, me);
+        });
+    } catch (...) {
+        [lw.w.pane setStatus:@"Something went wrong saving the labels." severity:2];
+    }
+}
+
+// The labels written to `path`, the sheet and closing kept for next time, and the PDF opened to print.
+void savePdfTo(const std::string &path, const std::string &me) {
+    try {
         std::string error;
         const adif::LabelSheet &sheet = chosenSheet();
         size_t start = (size_t)std::max(1L, (long)lw.start.integerValue) - 1;

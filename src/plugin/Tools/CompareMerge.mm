@@ -255,10 +255,11 @@ void cmdCompareLogs() {
         [cmp.from.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
         ADIFOnAction(choose, ^{
-            std::string p = chooseOpen(@"Choose the ADIF log to compare with", false);
-            if (p.empty()) return;
-            cmp.path = p;
-            cmpPlan(false);
+            chooseOpen(cmp.w.window, @"Choose the ADIF log to compare with", false, nil, ^(const std::string &p) {
+                if (p.empty()) return;
+                cmp.path = p;
+                cmpPlan(false);
+            });
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"With:"), cmp.from, choose ]];
         cmp.show = ADIFPopup(@[ @"Differences", @"Only in that log", @"Only in this log", @"In both, different", @"The same", @"Everything" ]);

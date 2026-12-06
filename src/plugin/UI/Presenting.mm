@@ -34,8 +34,18 @@ bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse re
 }
 
 // File dialogs. The test harness sets these variables to skip them.
-std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions) {
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return std::string(dir) + "/" + ADIFStd(suggested);
+void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url)) {
+    if (window.visible) {  // a window with a sheet up already queues this one until it ends (NSWindow's beginSheet:)
+        [panel beginSheetModalForWindow:window
+                      completionHandler:^(NSModalResponse r) {
+                          done(r == NSModalResponseOK ? panel.URL : nil);
+                      }];
+        return;
+    }
+    done([panel runModal] == NSModalResponseOK ? panel.URL : nil);
+}
+
+static NSSavePanel *savePanel(NSString *suggested, NSArray<NSString *> *extensions) {
     NSSavePanel *p = [NSSavePanel savePanel];
     p.nameFieldStringValue = suggested;
     NSMutableArray<UTType *> *types = [NSMutableArray array];
@@ -43,12 +53,10 @@ std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions) {
         if (UTType *t = [UTType typeWithFilenameExtension:ext]) [types addObject:t];
     p.allowedContentTypes = types;
     p.canCreateDirectories = YES;
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
+    return p;
 }
 
-std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *extensions) {
-    if (const char *env = getenv(folder ? "ADIFLINT_TEST_FOLDER" : "ADIFLINT_TEST_OPEN_FILE")) return env;
+static NSOpenPanel *openPanel(NSString *message, bool folder, NSArray<NSString *> *extensions) {
     NSOpenPanel *p = [NSOpenPanel openPanel];
     p.message = T(message);
     p.canChooseFiles = !folder;
@@ -61,25 +69,51 @@ std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *exte
             if (UTType *t = [UTType typeWithFilenameExtension:ext]) [types addObject:t];
         p.allowedContentTypes = types;
     }
+    return p;
+}
+
+void chooseSave(NSWindow *window, NSString *suggested, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path)) {
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return chosen(std::string(dir) + "/" + ADIFStd(suggested));
+    runPanel(savePanel(suggested, extensions), window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
+}
+
+void chooseOpen(NSWindow *window, NSString *message, bool folder, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path)) {
+    if (const char *env = getenv(folder ? "ADIFLINT_TEST_FOLDER" : "ADIFLINT_TEST_OPEN_FILE")) return chosen(env);
+    runPanel(openPanel(message, folder, extensions), window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
+}
+
+std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions) {
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return std::string(dir) + "/" + ADIFStd(suggested);
+    NSSavePanel *p = savePanel(suggested, extensions);
+    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
+    return ADIFStd(p.URL.path);
+}
+
+std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *extensions) {
+    if (const char *env = getenv(folder ? "ADIFLINT_TEST_FOLDER" : "ADIFLINT_TEST_OPEN_FILE")) return env;
+    NSOpenPanel *p = openPanel(message, folder, extensions);
     if ([p runModal] != NSModalResponseOK || !p.URL) return "";
     return ADIFStd(p.URL.path);
 }
 
 void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w) {
     try {
-        NppHandle h = scintilla();
         std::string name = documentName();
-        std::string dest = chooseSave(ADIFString(stem(path().empty() ? std::string("log") : name) + ".csv"), @[ @"csv" ]);
-        if (dest.empty()) return;
-        std::string error;
-        if (!writeFile(dest, adif::toCsv(recs, columns), &error)) {
-            if (w) [w setStatus:ADIFString(trf("Could not save: {why}", {{"why", error}})) severity:2];
-            else showTip(h, trf("ADIF Lint: could not save the CSV file: {why}", {{"why", error}}));
-            return;
-        }
-        std::string done = trf("Saved {records} to {file}.", {{"records", plural(recs.size(), "record")}, {"file", fileName(dest)}});
-        if (w) [w setStatus:ADIFString(done) severity:-1];
-        else showTip(h, "ADIF Lint: " + done);
+        std::string text = adif::toCsv(recs, columns);  // now: the records may change while the panel is up
+        const size_t count = recs.size();
+        chooseSave(w.view.window, ADIFString(stem(path().empty() ? std::string("log") : name) + ".csv"), @[ @"csv" ], ^(const std::string &dest) {
+            if (dest.empty()) return;
+            NppHandle h = scintilla();
+            std::string error;
+            if (!writeFile(dest, text, &error)) {
+                if (w) [w setStatus:ADIFString(trf("Could not save: {why}", {{"why", error}})) severity:2];
+                else showTip(h, trf("ADIF Lint: could not save the CSV file: {why}", {{"why", error}}));
+                return;
+            }
+            std::string done = trf("Saved {records} to {file}.", {{"records", plural(count, "record")}, {"file", fileName(dest)}});
+            if (w) [w setStatus:ADIFString(done) severity:-1];
+            else showTip(h, "ADIF Lint: " + done);
+        });
     } catch (...) {
     }
 }

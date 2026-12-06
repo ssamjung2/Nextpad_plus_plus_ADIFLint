@@ -157,13 +157,18 @@ def keys():
         at = places(src, rel)
         # T(@"...") TF(@"..." N(@"...") and the helpers' first literal
         for fn in [r'\bT', r'\bTF', r'\bN', r'ADIFLabel', r'ADIFCheckbox', r'ADIFTextField', r'smallButton', r'pullDown', r'sectionTitle',
-                   r'wrapping', r'\bheading', r'syncHeading', r'chooseOpen', r'rowItem']:
+                   r'wrapping', r'\bheading', r'syncHeading', r'rowItem']:
             for m in re.finditer(fn + r'\(', src):
                 for a in arguments(src, m.end() - 1, 1):
                     for t in literals(a, True):
                         add(t, at(m.start()))
         for m in re.finditer(r'\bTP\(\s*' + OBJC_SEQ + r'\s*,\s*' + OBJC_SEQ, src):
             add(joined(m.group(1), True) + '|' + joined(m.group(2), True), at(m.start()))
+        # ui::chooseOpen(@"message", ...) and ui::chooseOpen(window, @"message", ...): the open panel's message
+        for m in re.finditer(r'\bchooseOpen\(', src):
+            for a in arguments(src, m.end() - 1, 2):
+                for t in literals(a, True):
+                    add(t, at(m.start()))
         # smallButton(@"Title", @"tip", ...) and pullDown(@"Title", @"tip"): the second too
         for m in re.finditer(r'(?:smallButton|pullDown)\(\s*' + OBJC_SEQ + r'\s*,\s*' + OBJC_SEQ, src):
             add(joined(m.group(2), True), at(m.start()))

@@ -82,19 +82,13 @@ void cmdSummary() {
         summary.exportPng = [w.pane addButton:@"Export PNG..." trailing:NO action:^{
             std::string base = documentName();
             if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
-            std::string path;
-            if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) {
-                path = std::string(dir) + "/" + base + " summary.png";
-            } else {
-                NSSavePanel *p = [NSSavePanel savePanel];
-                p.nameFieldStringValue = ADIFString(base + " summary.png");
-                if (UTType *t = [UTType typeWithFilenameExtension:@"png"]) p.allowedContentTypes = @[ t ];
-                if ([p runModal] != NSModalResponseOK || !p.URL) return;
-                path = ADIFStd(p.URL.path);
-            }
-            bool ok = [[summary.charts pngData] writeToFile:ADIFString(path) atomically:YES];
-            [summary.w.pane setStatus:ok ? TF(@"Saved {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : T(@"Could not save the charts.")
-                             severity:ok ? -1 : 2];
+            NSData *png = [summary.charts pngData];  // now: the charts may be drawn again while the panel is up
+            chooseSave(summary.w.window, ADIFString(base + " summary.png"), @[ @"png" ], ^(const std::string &path) {
+                if (path.empty()) return;
+                bool ok = [png writeToFile:ADIFString(path) atomically:YES];
+                [summary.w.pane setStatus:ok ? TF(@"Saved {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : T(@"Could not save the charts.")
+                                 severity:ok ? -1 : 2];
+            });
         }];
     }
     summaryRefresh();

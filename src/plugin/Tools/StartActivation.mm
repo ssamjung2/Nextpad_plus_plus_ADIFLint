@@ -11,6 +11,7 @@
 #import "Foundation/Strings.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
+#import "UI/Presenting.h"
 #import "Services/PotaParks.h"
 #import "Services/Station.h"
 #import "Windowing/Console.h"
@@ -195,12 +196,13 @@ void cmdStartActivation() {
             panel.canChooseFiles = NO;
             panel.canCreateDirectories = YES;
             panel.message = T(@"Choose the folder for activation logs");
-            std::string dir;
-            if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) dir = test;
-            else if ([panel runModal] == NSModalResponseOK) dir = ADIFStd(panel.URL.path);
-            if (dir.empty()) return;
-            settings::activationFolder.set(dir);
-            starterShow();
+            auto chosen = ^(const std::string &dir) {
+                if (dir.empty()) return;
+                settings::activationFolder.set(dir);
+                starterShow();
+            };
+            if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) return chosen(test);
+            ui::runPanel(panel, st.w.window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Log to:"), st.target, ADIFLabel(@"in"), st.folder, choose ]];
         st.file = ADIFLabel(@"");

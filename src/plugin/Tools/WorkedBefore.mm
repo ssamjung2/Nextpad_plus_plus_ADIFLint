@@ -73,11 +73,12 @@ void cmdWorkedBefore() {
         [worked.folder.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
         ADIFOnAction(choose, ^{
-            std::string dir = chooseOpen(@"Choose the folder that holds your ADIF logs", true);
-            if (dir.empty()) return;
-            settings::logsFolder.set(dir);
-            indexRebuild();
-            workedRefresh();
+            chooseOpen(worked.w.window, @"Choose the folder that holds your ADIF logs", true, nil, ^(const std::string &dir) {
+                if (dir.empty()) return;
+                settings::logsFolder.set(dir);
+                indexRebuild();
+                workedRefresh();
+            });
         });
         NSButton *rescan = [NSButton buttonWithTitle:T(@"Rescan") target:nil action:nil];
         ADIFOnAction(rescan, ^{

@@ -87,11 +87,14 @@ void cmdExportCabrillo() {
             });
             [w.pane addButton:@"Save..." trailing:YES action:^{
                 std::string name = stem(path().empty() ? std::string("log") : documentName()) + ".log";
-                std::string dest = chooseSave(ADIFString(name), @[ @"log", @"cbr" ]);
-                if (dest.empty()) return;
-                std::string error;
-                if (!writeFile(dest, cab.log.text, &error)) [cab.w.pane setStatus:ADIFString("Could not save: " + error) severity:2];
-                else [cab.w.pane setStatus:ADIFString("Saved " + plural(cab.log.qsos, "QSO") + " to " + fileName(dest) + ".") severity:-1];
+                std::string text = cab.log.text;  // now: the log may change while the panel is up
+                const size_t qsos = cab.log.qsos;
+                chooseSave(cab.w.window, ADIFString(name), @[ @"log", @"cbr" ], ^(const std::string &dest) {
+                    if (dest.empty()) return;
+                    std::string error;
+                    if (!writeFile(dest, text, &error)) [cab.w.pane setStatus:ADIFString("Could not save: " + error) severity:2];
+                    else [cab.w.pane setStatus:ADIFString("Saved " + plural(qsos, "QSO") + " to " + fileName(dest) + ".") severity:-1];
+                });
             }];
         }
         std::set<std::string> contests;

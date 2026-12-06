@@ -84,11 +84,14 @@ static void potaSave() {
             return;
         }
         std::string dir = settings::potaFolder.get();
-        if (dir.empty()) {
-            dir = chooseOpen(@"Choose the folder for the activation logs", true);
-            if (dir.empty()) return;
-            settings::potaFolder.set(dir);
-            pota.folder.stringValue = tilde(dir);
+        if (dir.empty()) {  // the folder first, then this again with it
+            chooseOpen(pota.w.window, @"Choose the folder for the activation logs", true, nil, ^(const std::string &chosen) {
+                if (chosen.empty()) return;
+                settings::potaFolder.set(chosen);
+                pota.folder.stringValue = tilde(chosen);
+                potaSave();
+            });
+            return;
         }
         std::string station = ADIFStd(pota.station.stringValue);
         settings::potaStation.set(station);
@@ -179,10 +182,11 @@ void openPotaExport(adif::Program program) {
             [pota.folder.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
             NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
             ADIFOnAction(choose, ^{
-                std::string dir = chooseOpen(@"Choose the folder for the activation logs", true);
-                if (dir.empty()) return;
-                settings::potaFolder.set(dir);
-                potaPlan();
+                chooseOpen(pota.w.window, @"Choose the folder for the activation logs", true, nil, ^(const std::string &dir) {
+                    if (dir.empty()) return;
+                    settings::potaFolder.set(dir);
+                    potaPlan();
+                });
             });
             [w.pane addOptionRow:@[ ADIFLabel(@"Save to:"), pota.folder, choose ]];
             [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"file", "File", 250}, {"park", "Reference", 100}, {"date", "UTC Date", 84}, {"records", "Records", 60},

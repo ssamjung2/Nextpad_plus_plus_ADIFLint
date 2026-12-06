@@ -138,10 +138,11 @@ void cmdImportCsv() {
         [csvIn.from.widthAnchor constraintLessThanOrEqualToConstant:480].active = YES;
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
         ADIFOnAction(choose, ^{
-            std::string p = chooseOpen(@"Choose the CSV file to add from", false, @[ @"csv", @"txt", @"tsv" ]);
-            if (p.empty()) return;
-            csvIn.path = p;
-            csvPlan();
+            chooseOpen(csvIn.w.window, @"Choose the CSV file to add from", false, @[ @"csv", @"txt", @"tsv" ], ^(const std::string &p) {
+                if (p.empty()) return;
+                csvIn.path = p;
+                csvPlan();
+            });
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"From:"), csvIn.from, choose ]];
         csvIn.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);

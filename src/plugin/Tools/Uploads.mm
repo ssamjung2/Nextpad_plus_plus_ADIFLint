@@ -12,6 +12,7 @@
 #import "Services/TqslInternal.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
+#import "UI/Presenting.h"
 #include "Scintilla.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
@@ -1305,19 +1306,18 @@ void openUpload(adif::UploadService s) {
             [u.tqsl.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
             NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
             ADIFOnAction(choose, ^{
-                std::string p;
-                if (const char *env = getenv("ADIFLINT_TEST_OPEN_FILE")) p = env;
-                else {
-                    NSOpenPanel *op = [NSOpenPanel openPanel];
-                    op.message = T(@"Choose TQSL (tqsl.app)");
-                    op.directoryURL = [NSURL fileURLWithPath:@"/Applications"];
-                    op.treatsFilePackagesAsDirectories = NO;
-                    if ([op runModal] != NSModalResponseOK || !op.URL) return;
-                    p = ADIFStd(op.URL.path);
-                }
-                if (p.size() > 4 && p.substr(p.size() - 4) == ".app") p += "/Contents/MacOS/tqsl";
-                settings::tqslPath.set(p);
-                plan(*pu);
+                auto chosen = ^(std::string p) {
+                    if (p.empty()) return;
+                    if (p.size() > 4 && p.substr(p.size() - 4) == ".app") p += "/Contents/MacOS/tqsl";
+                    settings::tqslPath.set(p);
+                    plan(*pu);
+                };
+                if (const char *env = getenv("ADIFLINT_TEST_OPEN_FILE")) return chosen(env);
+                NSOpenPanel *op = [NSOpenPanel openPanel];
+                op.message = T(@"Choose TQSL (tqsl.app)");
+                op.directoryURL = [NSURL fileURLWithPath:@"/Applications"];
+                op.treatsFilePackagesAsDirectories = NO;
+                ui::runPanel(op, pu->w.window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
             });
             [w.pane addOptionRow:@[ ADIFLabel(@"TQSL:"), u.tqsl, choose ]];
             u.location = ADIFComboBox(tqslLocations(), 220);
