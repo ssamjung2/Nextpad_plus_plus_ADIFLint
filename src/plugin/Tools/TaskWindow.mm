@@ -24,6 +24,7 @@
     [_window center];
     // The pane's view as the content view, framed as the window's own was (a contentViewController sizes the window to its view).
     _pane = [[ADIFToolPane alloc] initWithSize:size headline:headline];
+    _pane.alignsOptions = YES;  // the option rows as a form, labels in a column (HIG: align labels and controls)
     _window.contentView = _pane.view;
     return self;
 }

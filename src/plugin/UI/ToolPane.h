@@ -18,8 +18,17 @@
 // `size`: the view's, as the content of a window of that size. `headline`: reserve a line of large text above the status.
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline;
 
+/// The option rows as an aligned form (HIG Layout: "Align elements to make them easier to scan"): an NSGridView of two columns, each
+/// row's label trailing-aligned in the first, on its control's baseline, and its controls from the leading edge of the second. Set
+/// before the first option row (task windows set it). Off, each row is a wrapping row of its own, as an operating panel's are.
+@property(nonatomic) BOOL alignsOptions;
+
 - (void)setTarget:(NSString *)text;  // e.g. "Log: US-7929.adi"
-- (NSView *)addOptionRow:(NSArray<NSView *> *)views;  // hide the returned row to remove it from the layout
+/// A row of options. In an aligned form, a row whose first view is a label, or a checkbox whose title ends in a colon, followed by
+/// controls puts that view in the label column; a label wider than the column's most goes on with its controls across both, as a
+/// sentence; a row of controls alone (checkboxes, a note) starts at the controls' edge. Hide the returned row to remove it (and its
+/// label) from the layout.
+- (NSView *)addOptionRow:(NSArray<NSView *> *)views;
 - (NSButton *)addButton:(NSString *)title trailing:(BOOL)trailing action:(void (^)(void))action;
 - (void)setDefaultButton:(NSButton *)button;  // Return presses it
 
