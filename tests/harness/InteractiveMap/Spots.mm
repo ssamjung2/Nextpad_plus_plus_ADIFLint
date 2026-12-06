@@ -137,7 +137,7 @@ void spots() {
     });
     dispatch_resume(acceptSrc);
 
-    // Settings → Spots: the cluster on the loopback port, PSKReporter with an address.
+    // Settings → Spot Sources: the cluster on the loopback port, PSKReporter with an address.
     run("Settings...");
     NSWindow *setw = settingsWindow();
     auto setField = [&](NSString *ident, NSString *value) {
@@ -658,7 +658,7 @@ void spots() {
     mapDisplayPick(@"spotters", @"Markers"), mapDisplayPick(@"spotlines", @"In the spot's colour"), mapDisplaySet(@"spotfreq", false),
         mapDisplaySet(@"spotfade", true);
     closeMapDisplay();  // Settings as it was, for its visit below
-    // Settings → Spots: PSKReporter around the grid square; switching doesn't ask again within five minutes.
+    // Settings → Spot Sources: PSKReporter around the grid square; switching doesn't ask again within five minutes.
     run("Settings...");
     openSettingsGroup(setw, @"settings.spots");  // its status line, in Settings' own window
     {  // PSKReporter's card, open

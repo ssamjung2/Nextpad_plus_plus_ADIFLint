@@ -369,7 +369,7 @@ void pota() {
         [from selectItemAtIndex:0];
         [from sendAction:from.action to:from.target];
     }
-    // Park Outlines (Settings → POTA Parks): US-NJ from a stand-in Overpass (US-2001's area) and PAD-US
+    // Park outlines (Settings → Reference Data): US-NJ from a stand-in Overpass (US-2001's area) and PAD-US
     // ("Test Park Hunted", matched to US-1234 by name and place); US-2006 gets none.
     {
         NSString *outDir = [tmp stringByAppendingPathComponent:@"outline-fixtures"];

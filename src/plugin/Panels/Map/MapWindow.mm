@@ -148,7 +148,7 @@ void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *foo
 // settings, new spots, the window's closing (or its frame's in the console), space weather.
 void observeWindow() {
     // New spots redraw the layer; closing the window stops the feeds.
-    // Outlines downloaded or removed, or shown or not (Settings → POTA): drawn again.
+    // Outlines downloaded or removed, or shown or not (Settings → Reference Data → Park outlines): drawn again.
     void (^outlines)(NSNotification *) = ^(NSNotification *) {
         [mw.view markChanges:mapview::kChangeParks];
         fillLook();  // outline only needs outlines
