@@ -1,4 +1,4 @@
-// The Map's controls: the token fields' completions, and menu items and swatches made alike.
+// The Map's controls: the token fields' completions, and menu items, swatches, lines and rows of views, and icon buttons made alike.
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "UI/Controls.h"
@@ -51,6 +51,25 @@ NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void
     if (action) ADIFBlockMenuItem(i, action);
     else i.enabled = NO;
     return i;
+}
+
+NSStackView *controlLine(NSArray<NSView *> *views) {
+    NSStackView *r = [NSStackView stackViewWithViews:views];
+    r.spacing = 8;
+    return r;
+}
+
+NSStackView *controlRows(NSArray<NSView *> *views, CGFloat spacing) {
+    NSStackView *c = [NSStackView stackViewWithViews:views];
+    c.orientation = NSUserInterfaceLayoutOrientationVertical;
+    c.alignment = NSLayoutAttributeLeading;
+    c.spacing = spacing;
+    return c;
+}
+
+void iconOnly(NSButton *b, NSString *symbol) {
+    b.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+    if (b.image) b.imagePosition = NSImageOnly;
 }
 
 }  // namespace map

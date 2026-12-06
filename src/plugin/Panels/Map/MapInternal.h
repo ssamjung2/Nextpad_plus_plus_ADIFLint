@@ -368,9 +368,29 @@ void updatePropagation();
 // MapControls.mm
 NSImage *swatch(NSColor *color, bool diamond);
 NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void));
+/// A line of views, 8 points apart, for a part to place.
+NSStackView *controlLine(NSArray<NSView *> *views);
+/// Views one under another, each at its own width, `spacing` apart.
+NSStackView *controlRows(NSArray<NSView *> *views, CGFloat spacing);
+/// The button's symbol instead of its title, which stays for VoiceOver (and the tests); its title shows if the symbol is missing.
+void iconOnly(NSButton *b, NSString *symbol);
 // UI/Controls.h's buttons and pull-downs, by the names the Map's parts call them
 using ui::smallButton;
 using ui::pullDown;
+
+// MapHeader.mm
+/// The header's two rows, as its part makes them: the header (`map.header`) and the toolbar under it (`map.toolbar`).
+struct MapHeader {
+    NSView *header = nil, *toolbar = nil;
+};
+/// The header and the toolbar under it, made once with the window, after the list (whose rows' delegate fills their menus) and
+/// the map view (the bell reads its look); not yet in the window: placeHeader puts them there. K2's NSToolbar replaces both.
+MapHeader makeHeader();
+/// The header's rows at the top of the window's root view, a rule under each; returns the anchor the panes hang from.
+NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &header);
+/// One of the controls that choose which QSOs show changed: the toolbar's band, mode, dates or confirmation, or the sidebar's
+/// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, and draws the map again.
+void qsoFilterChanged(NSControl *c);
 
 // MapExport.mm
 void exportPng();

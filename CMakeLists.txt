@@ -218,6 +218,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFooter.mm
         src/plugin/Panels/Map/MapGesture.mm
+        src/plugin/Panels/Map/MapHeader.mm
         src/plugin/Panels/Map/MapLayers.mm
         src/plugin/Panels/Map/MapList.mm
         src/plugin/Panels/Map/MapOsm.mm
