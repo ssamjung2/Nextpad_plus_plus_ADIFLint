@@ -986,4 +986,278 @@ void openRow(const ADIFViewRow &r) {
     mw.choosingFromList = false;
 }
 
+#pragma mark - The list, made with the window
+
+NSView *makeList() {
+    mw.listPanel = [[NSView alloc] initWithFrame:NSZeroRect];
+    mw.listPanel.identifier = @"map.list";
+    mw.listKind = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Selected"), T(@"Contacts"), T(@"Parks"), T(@"Spots"), T(@"Recent"), T(@"Issues"), T(@"DXCC") ]
+                                                     trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                           target:nil
+                                                           action:nil];
+    mw.listKind.selectedSegment = settings::mapListKind.get();
+    mw.listKind.toolTip = T(@"What the list shows: the QSOs of what you clicked on the map; the contacts (QSOs with a grid or a place), the POTA "
+                            @"parks or the spots in view; the log's QSOs, the newest first; Check Log's problems in them; or the DXCC "
+                            @"entities worked, by band and mode");
+    mw.listKind.identifier = @"map.list.kind";
+    ADIFOnAction(mw.listKind, ^{
+        mw.markedDxcc = 0;
+        mw.listBackKind = -1;
+        settings::mapListKind.set(mw.listKind.selectedSegment);
+        fillViewList();
+    });
+    mw.listTitle = ADIFLabel(@"Parks in View");
+    mw.listTitle.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
+    mw.listTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    mw.listTitle.identifier = @"map.list.title";
+    mw.listTitle.hidden = YES;  // the tabs say what they list, and how many
+    [mw.listTitle setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    mw.listUnits = [NSSegmentedControl segmentedControlWithLabels:@[ @"mi", @"km" ] trackingMode:NSSegmentSwitchTrackingSelectOne target:nil
+                                                           action:nil];
+    mw.listUnits.controlSize = NSControlSizeSmall;
+    mw.listUnits.selectedSegment = settings::mapListUnits.get() == "mi" ? 0 : 1;
+    mw.listUnits.toolTip = T(@"Distances in miles or kilometres");
+    mw.listUnits.identifier = @"map.list.units";
+    ADIFOnAction(mw.listUnits, ^{
+        settings::mapListUnits.set(mw.listUnits.selectedSegment == 0 ? "mi" : "km");
+        mw.view.scaleInMiles = mw.listUnits.selectedSegment == 0;  // the map's distance scale too (it marks what shows it)
+        fillViewList();
+    });
+    mw.listFrom = ADIFPopup(@[ @"Your station", @"Map centre", @"Grid square:" ]);
+    mw.listFrom.controlSize = NSControlSizeSmall;
+    mw.listFrom.font = theme::small();
+    mw.listFrom.autoenablesItems = NO;
+    [mw.listFrom selectItemAtIndex:settings::mapListFrom.get()];
+    mw.listFrom.toolTip = T(@"Where the distances and bearings are from, and so what comes first: your station's grid (Settings, Your "
+                            @"Station), the middle of the map, or a grid square you type");
+    mw.listFrom.identifier = @"map.list.from";
+    mw.listGrid = [NSTextField textFieldWithString:ADIFString(settings::mapListGrid.get())];
+    mw.listGrid.placeholderString = @"EN50";
+    mw.listGrid.toolTip = T(@"A grid square of 4, 6 or 8 characters");
+    mw.listGrid.identifier = @"map.list.grid";
+    ((NSTextFieldCell *)mw.listGrid.cell).sendsActionOnEndEditing = YES;
+    [mw.listGrid.widthAnchor constraintEqualToConstant:76].active = YES;
+    ADIFOnAction(mw.listFrom, ^{
+        settings::mapListFrom.set(mw.listFrom.indexOfSelectedItem);
+        fillViewList();
+        if (mw.listFrom.indexOfSelectedItem == 2 && !mw.listGrid.stringValue.length) makeFirstResponder(mw.listGrid);
+    });
+    ADIFOnAction(mw.listGrid, ^{
+        mw.listGrid.stringValue = [mw.listGrid.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        settings::mapListGrid.set(ADIFStd(mw.listGrid.stringValue));
+        fillViewList();
+    });
+    mw.listRows = [[ADIFViewList alloc] init];
+    mw.listRows.onChoose = ^(const ADIFViewRow &r) {
+        if (r.hit.kind == ADIFMapHit::None) return;  // a QSO chosen: double-click goes to it
+        mw.choosingFromList = true;
+        [mw.view selectHit:r.hit];
+        mw.choosingFromList = false;
+    };
+    mw.listRows.text = ^NSString *(const ADIFViewRow &r, const std::string &column) {
+        int kind = (int)mw.listKind.selectedSegment;
+        std::string text = cellText(kind, r, column);
+        if (column == "country" || column == "entity") text = flagged(cellDxcc(kind, r), text);  // shown, not sorted or searched by
+        return ADIFString(text);
+    };
+    mw.listRows.onSort = ^{
+        NSSortDescriptor *d = mw.listTable.sortDescriptors.firstObject;
+        if (!d) return;
+        int kind = (int)mw.listKind.selectedSegment;
+        settings::mapListSort.setText(std::to_string(kind), std::string(d.ascending ? "" : "-") + ADIFStd(d.key));
+        mw.listPage[kind] = 0;
+        fillViewList();
+    };
+    mw.listRows.onColumnsChanged = ^{ saveListColumns(); };
+    mw.listRows.onOpen = ^(const ADIFViewRow &r) { openRow(r); };
+    mw.listTable = [[NSTableView alloc] initWithFrame:NSZeroRect];
+    mw.listTable.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;  // each column as wide as it was left; scroll for more
+    mw.listTable.style = NSTableViewStylePlain;
+    mw.listTable.allowsColumnReordering = YES;
+    mw.listTable.headerView.menu = [[NSMenu alloc] init];  // right-click a title: which columns show
+    mw.listTable.headerView.menu.delegate = mw.listRows;
+    mw.listTable.intercellSpacing = NSMakeSize(4, 2);
+    mw.listTable.dataSource = mw.listRows;
+    mw.listTable.delegate = mw.listRows;
+    mw.listTable.target = mw.listRows;
+    mw.listTable.doubleAction = @selector(opened:);
+    mw.listTable.usesAlternatingRowBackgroundColors = YES;
+    mw.listTable.allowsEmptySelection = YES;
+    mw.listTable.identifier = @"map.list.table";
+    mw.listTable.accessibilityLabel = T(@"List");
+    NSScrollView *listScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    listScroll.documentView = mw.listTable;
+    listScroll.hasVerticalScroller = YES;
+    listScroll.hasHorizontalScroller = YES;
+    listScroll.autohidesScrollers = YES;
+    listScroll.borderType = NSBezelBorder;
+    mw.listHint = [NSTextField labelWithString:@""];  // one line in the list's footer; all of it as its tooltip
+    mw.listHint.font = theme::small();
+    mw.listHint.textColor = theme::faint();
+    mw.listHint.lineBreakMode = NSLineBreakByTruncatingTail;
+    [mw.listHint setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow - 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    mw.listHint.identifier = @"map.list.hint";
+    // The list's footer: the page (with the previous and next), how many a page, the columns.
+    mw.listPrev = smallButton(@"", @"The previous page", ^{
+        int kind = (int)mw.listKind.selectedSegment;
+        if (mw.listPage[kind] > 0) --mw.listPage[kind];
+        fillViewList();
+    });
+    mw.listPrev.image = [NSImage imageWithSystemSymbolName:@"chevron.left" accessibilityDescription:T(@"Previous Page")];
+    mw.listPrev.imagePosition = NSImageOnly;
+    mw.listPrev.identifier = @"map.list.prev";
+    mw.listNext = smallButton(@"", @"The next page", ^{
+        ++mw.listPage[mw.listKind.selectedSegment];
+        fillViewList();
+    });
+    mw.listNext.image = [NSImage imageWithSystemSymbolName:@"chevron.right" accessibilityDescription:T(@"Next Page")];
+    mw.listNext.imagePosition = NSImageOnly;
+    mw.listNext.identifier = @"map.list.next";
+    mw.listPageLabel = ADIFLabel(@"");
+    mw.listPageLabel.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
+    mw.listPageLabel.identifier = @"map.list.page";
+    mw.listPageSize = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    for (int n : {25, 50, 100, 250, 500}) [mw.listPageSize.menu addItemWithTitle:TF(@"{n} a page", @{@"n" : @(n)}) action:nil keyEquivalent:@""].tag = n;
+    if (![mw.listPageSize selectItemWithTag:settings::mapListPageSize.get()]) [mw.listPageSize selectItemWithTag:50];
+    mw.listPageSize.controlSize = NSControlSizeSmall;
+    mw.listPageSize.toolTip = T(@"How many rows a page shows");
+    mw.listPageSize.identifier = @"map.list.pagesize";
+    ADIFOnAction(mw.listPageSize, ^{
+        settings::mapListPageSize.set(mw.listPageSize.selectedTag);
+        for (size_t &page : mw.listPage) page = 0;
+        fillViewList();
+    });
+    mw.listColumnsMenu = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+    [mw.listColumnsMenu addItemWithTitle:T(@"Columns")];
+    mw.listColumnsMenu.controlSize = NSControlSizeSmall;
+    mw.listColumnsMenu.toolTip = T(@"Which columns show (also: right-click a column's title); drag a title to move its column, its edge to size it");
+    mw.listColumnsMenu.identifier = @"map.list.columns";
+    mw.listColumnsMenu.menu.delegate = mw.listRows;
+    {
+        // Both menus fill themselves as they open: the Columns button's under its own title.
+        NSMenu *columnsMenu = mw.listColumnsMenu.menu;
+        mw.listRowMenu = [[NSMenu alloc] init];
+        mw.listRowMenu.delegate = mw.listRows;
+        mw.listTable.menu = mw.listRowMenu;
+        mw.listRows.fillMenu = ^(NSMenu *menu) {
+            if (menu == mw.listRowMenu) fillRowMenu(menu);
+            else if (menu == mw.bellMenu) fillBellMenu(menu);
+            else if (menu == mw.homeMenu) fillHomeMenu(menu);
+            else if (menu == mw.findMenu) fillFindMenu(menu);
+            else if (menu == mw.viewsMenu) fillViewsMenu(menu);
+            else if (menu == mw.operatingStyleMenu.menu) fillOperatingStyleBar();
+            else if ([menu.title hasPrefix:@"layer:"]) fillLayerMenu(menu);
+            else fillColumnsMenu(menu, menu == columnsMenu);
+        };
+    }
+    mw.listSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+    mw.listSearch.placeholderString = T(@"Search: a call, reference, name...");
+    mw.listSearch.toolTip = T(@"Keep the rows with this in any column shown (or in the call, reference, name, park, country or grid)");
+    mw.listSearch.identifier = @"map.list.search";
+    mw.listSearch.controlSize = NSControlSizeSmall;
+    mw.listSearch.font = theme::small();
+    [mw.listSearch setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    ADIFOnAction(mw.listSearch, ^{
+        mw.listPage[mw.listKind.selectedSegment] = 0;
+        fillViewList();
+    });
+    mw.listWithin = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [mw.listWithin addItemWithTitle:T(@"Any distance")];
+    for (int n : {10, 25, 50, 100, 250, 500, 1000}) [mw.listWithin.menu addItemWithTitle:@"" action:nil keyEquivalent:@""].tag = n;
+    if (![mw.listWithin selectItemWithTag:settings::mapListWithin.get()]) [mw.listWithin selectItemAtIndex:0];
+    mw.listWithin.controlSize = NSControlSizeSmall;
+    mw.listWithin.font = theme::small();
+    mw.listWithin.toolTip = T(@"Keep the rows within this distance of where the list measures from (Nearest to)");
+    mw.listWithin.identifier = @"map.list.within";
+    for (NSMenuItem *item in mw.listWithin.itemArray)  // titled now; again by the list, as the units change
+        if (item.tag > 0) item.title = TF(settings::mapListUnits.get() == "mi" ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(item.tag)});
+    ADIFOnAction(mw.listWithin, ^{
+        settings::mapListWithin.set(mw.listWithin.selectedTag);
+        for (size_t &page : mw.listPage) page = 0;
+        fillViewList();
+    });
+    // Across its top: what it lists and its title, then the search and the distance; under the
+    // table: the pages, where it measures from, the hint, how many a page and the columns.
+    NSStackView *listTop = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    listTop.spacing = 8;
+    listTop.identifier = @"map.list.top";
+    for (NSView *v in @[ mw.listKind, mw.listTitle ]) [listTop addView:v inGravity:NSStackViewGravityLeading];
+    mw.listSortMenu = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    mw.listSortMenu.controlSize = NSControlSizeSmall;
+    mw.listSortMenu.font = theme::small();
+    mw.listSortMenu.toolTip = T(@"How the list is sorted (click a column's title to sort by it)");
+    mw.listSortMenu.identifier = @"map.list.sort";
+    ADIFOnAction(mw.listSortMenu, ^{
+        int kind = (int)mw.listKind.selectedSegment;
+        NSInteger i = mw.listSortMenu.indexOfSelectedItem;
+        const std::vector<SortChoice> &choices = sortChoices(kind);
+        if (i < 0 || (size_t)i >= choices.size()) return;
+        settings::mapListSort.setText(std::to_string(kind), std::string(choices[(size_t)i].ascending ? "" : "-") + choices[(size_t)i].id);
+        mw.listRows.building = YES;  // the column titles show it too; not a click on one
+        mw.listTable.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:ADIFString(choices[(size_t)i].id) ascending:choices[(size_t)i].ascending] ];
+        mw.listRows.building = NO;
+        mw.listPage[kind] = 0;
+        fillViewList();
+    });
+    [mw.listSortMenu setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    for (NSView *v in @[ mw.listSortMenu, mw.listSearch ]) [listTop addView:v inGravity:NSStackViewGravityTrailing];
+    mw.listTop = listTop;
+    listTop.detachesHiddenViews = YES;
+    mw.listBack = [NSButton buttonWithTitle:@"" target:nil action:nil];
+    mw.listBack.bordered = NO;
+    mw.listBack.font = theme::small();
+    mw.listBack.contentTintColor = NSColor.linkColor;
+    mw.listBack.toolTip = T(@"A click on the map showed its QSOs here; back to what the list showed");
+    mw.listBack.identifier = @"map.list.back";
+    mw.listBack.hidden = YES;
+    ADIFOnAction(mw.listBack, ^{
+        int kind = mw.listBackKind;
+        mw.listBackKind = -1;
+        if (kind > 0 && kind < kListKinds) showListKind(kind);
+    });
+    [listTop insertView:mw.listBack atIndex:1 inGravity:NSStackViewGravityLeading];
+    mw.listKind.controlSize = NSControlSizeSmall;
+    mw.listKind.font = theme::small();
+    [mw.listKind setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSLayoutConstraint *searchWidth = [mw.listSearch.widthAnchor constraintEqualToConstant:220];
+    searchWidth.priority = NSLayoutPriorityDefaultLow - 1;  // the tabs whole first
+    searchWidth.active = YES;
+    [mw.listSearch.widthAnchor constraintGreaterThanOrEqualToConstant:120].active = YES;
+    [mw.listWithin setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *listFooter = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    listFooter.spacing = 6;
+    listFooter.identifier = @"map.list.footer";
+    NSTextField *nearestTo = ADIFLabel(@"Nearest to:");
+    nearestTo.font = theme::small();
+    for (NSView *v in @[ mw.listPrev, mw.listPageLabel, mw.listNext, nearestTo, mw.listFrom, mw.listGrid, mw.listUnits, mw.listWithin, mw.listHint ])
+        [listFooter addView:v inGravity:NSStackViewGravityLeading];  // how far: beside where from and the units
+    [listFooter setCustomSpacing:14 afterView:mw.listNext];
+    // In a narrow window "Nearest to" gives way before the page size and the columns.
+    [mw.listFrom setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    for (NSView *v in @[ mw.listPageSize, mw.listColumnsMenu ])
+        [v setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [listFooter setCustomSpacing:14 afterView:mw.listUnits];
+    for (NSView *v in @[ mw.listPageSize, mw.listColumnsMenu ]) [listFooter addView:v inGravity:NSStackViewGravityTrailing];
+    mw.listFooter = listFooter;
+    mw.nearestTo = nearestTo;
+    listFooter.detachesHiddenViews = YES;
+    for (NSView *v in @[ listTop, listScroll, listFooter ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [mw.listPanel addSubview:v];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [listTop.topAnchor constraintEqualToAnchor:mw.listPanel.topAnchor constant:8],
+        [listTop.leadingAnchor constraintEqualToAnchor:mw.listPanel.leadingAnchor constant:10],
+        [listTop.trailingAnchor constraintEqualToAnchor:mw.listPanel.trailingAnchor constant:-10],
+        [listScroll.topAnchor constraintEqualToAnchor:listTop.bottomAnchor constant:6],
+        [listScroll.leadingAnchor constraintEqualToAnchor:mw.listPanel.leadingAnchor constant:10],
+        [listScroll.trailingAnchor constraintEqualToAnchor:mw.listPanel.trailingAnchor constant:-10],
+        [listFooter.topAnchor constraintEqualToAnchor:listScroll.bottomAnchor constant:6],
+        [listFooter.leadingAnchor constraintEqualToAnchor:mw.listPanel.leadingAnchor constant:10],
+        [listFooter.trailingAnchor constraintEqualToAnchor:mw.listPanel.trailingAnchor constant:-10],
+        [listFooter.bottomAnchor constraintEqualToAnchor:mw.listPanel.bottomAnchor constant:-6],
+    ]];
+    return mw.listPanel;
+}
+
 }  // namespace map

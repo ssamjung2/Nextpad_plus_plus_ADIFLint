@@ -434,6 +434,11 @@ void queueViewList();
 void showListRow(const ADIFMapHit &h);
 void fillRowMenu(NSMenu *menu);
 void openRow(const ADIFViewRow &r);
+/// The list under the map (`map.list`), made once with the window: what it lists, its title, search and sort across its top;
+/// the table; under it the pages, where it measures from, the units, the distance, the hint, how many a page and the columns.
+/// Returns `mw.listPanel`. Its rows' delegate (`mw.listRows`) fills every menu of the window as it opens: a part that makes a
+/// menu sets it as the menu's delegate, so the list is made first.
+NSView *makeList();
 
 // Workflows.mm
 std::vector<std::string> workflowKeys();
