@@ -19,7 +19,7 @@ struct ADIFEnrichRow {
 
 @interface ADIFEnrichLogWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate>
 
-@property(nonatomic, readonly) NSPanel *window;
+@property(nonatomic, readonly) NSWindow *window;  // a task window: a normal window (Tools/TaskWindow.h)
 @property(nonatomic, copy) void (^onOpenSettings)(void);
 @property(nonatomic, copy) void (^onChooseSource)(NSInteger source);  // the "Enrich from" popup (an ADIFSource)
 @property(nonatomic, copy) void (^onFind)(void);

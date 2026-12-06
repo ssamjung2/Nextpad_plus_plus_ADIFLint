@@ -3,6 +3,7 @@
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
+#import "Windowing/WindowHost.h"
 
 #import "Services/Lookup.h"
 
@@ -35,7 +36,7 @@ static const std::vector<FieldOption> &fieldOptions() {
 }
 
 @implementation ADIFEnrichLogWindow {
-    NSPanel *_window;
+    NSWindow *_window;
     NSTextField *_target, *_account, *_status, *_credit;
     NSPopUpButton *_sourcePopup;
     NSInteger _source;
@@ -48,16 +49,13 @@ static const std::vector<FieldOption> &fieldOptions() {
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _window = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 680, 640)
-                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                                   NSWindowStyleMaskResizable
-                                           backing:NSBackingStoreBuffered
-                                             defer:YES];
-    _window.title = T(@"Enrich Log");
-    theme::host(_window);
-    _window.floatingPanel = YES;
-    _window.hidesOnDeactivate = YES;
-    _window.releasedWhenClosed = NO;
+    // A task window, made as every other is (Tools/TaskWindow.h): a normal window, through the window host, which themes it as it shows.
+    _window = windowing::makeHost(nullptr, windowing::HostKind::Window, NSMakeRect(0, 0, 680, 640),
+                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                      NSWindowStyleMaskMiniaturizable,
+                                  T(@"Enrich Log"), nil);
+    _window.tabbingMode = NSWindowTabbingModeDisallowed;
+    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(560, 520);
     [_window center];
@@ -193,7 +191,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     return self;
 }
 
-- (NSPanel *)window {
+- (NSWindow *)window {
     return _window;
 }
 

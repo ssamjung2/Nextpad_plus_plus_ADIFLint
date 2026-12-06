@@ -4,6 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
+#import "Windowing/WindowHost.h"
 
 #include <algorithm>
 #include <map>
@@ -39,7 +40,7 @@ static NSScrollView *scrolling(NSTableView *t) {
 }
 
 @implementation ADIFQsoFieldsWindow {
-    NSPanel *_window;
+    NSWindow *_window;
     NSTableView *_table;      // the New QSO fields, in order
     NSTableView *_available;  // fields that can be added
     NSSearchField *_search;
@@ -52,15 +53,14 @@ static NSScrollView *scrolling(NSTableView *t) {
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _window = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 940, 600)
-                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                                           backing:NSBackingStoreBuffered
-                                             defer:YES];
-    _window.title = T(@"New QSO Fields");
-    theme::host(_window);
-    _window.floatingPanel = YES;
-    _window.hidesOnDeactivate = YES;
-    _window.releasedWhenClosed = NO;
+    // A task window (it is typed in: its search), made as the log tools' are (Tools/TaskWindow.h): a normal window, through the window
+    // host, which themes it as it shows.
+    _window = windowing::makeHost(nullptr, windowing::HostKind::Window, NSMakeRect(0, 0, 940, 600),
+                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                      NSWindowStyleMaskMiniaturizable,
+                                  T(@"New QSO Fields"), nil);
+    _window.tabbingMode = NSWindowTabbingModeDisallowed;
+    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(820, 480);
     NSView *root = _window.contentView;
@@ -155,7 +155,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     return self;
 }
 
-- (NSPanel *)window {
+- (NSWindow *)window {
     return _window;
 }
 

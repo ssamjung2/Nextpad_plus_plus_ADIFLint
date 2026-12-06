@@ -18,7 +18,7 @@ struct ADIFFieldChoice {
 
 @interface ADIFQsoFieldsWindow : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate, NSSearchFieldDelegate>
 
-@property(nonatomic, readonly) NSPanel *window;
+@property(nonatomic, readonly) NSWindow *window;  // a task window: a normal window
 // `automatic`: use the log's own fields (the list is then ignored).
 @property(nonatomic, copy) void (^onSave)(const std::vector<std::string> &fields, BOOL automatic, BOOL carryHidden);
 

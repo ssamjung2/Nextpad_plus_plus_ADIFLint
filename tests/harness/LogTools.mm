@@ -661,13 +661,13 @@ void stale() {
 #pragma mark - Task windows
 
 // The task windows the run has opened, by their English titles: the log tools', the imports', exports' and uploads' (each service's
-// own) and Scripts.
+// own), Scripts, Enrich Log (titled by its source) and New QSO Fields.
 static bool taskWindow(NSString *title) {
     static NSSet *titles = [NSSet setWithArray:@[ @"Check Log", @"Bulk Edit", @"Sort and Organize", @"Remove Duplicates", @"Compare and Merge Logs",
                                                  @"Log Summary", @"Worked Before", @"Activation Tracker", @"Start Activation", @"Contest", @"Awards",
-                                                 @"Uploads & Confirmations", @"Print QSL Labels", @"Scripts" ]];
+                                                 @"Uploads & Confirmations", @"Print QSL Labels", @"Scripts", @"New QSO Fields" ]];
     return [titles containsObject:title] || [title hasPrefix:@"Upload to "] || [title hasPrefix:@"Import from "] ||
-           [title isEqualToString:@"Import CSV"] || [title hasPrefix:@"Export "];
+           [title isEqualToString:@"Import CSV"] || [title hasPrefix:@"Export "] || [title hasPrefix:@"Enrich "];
 }
 
 void windows() {
