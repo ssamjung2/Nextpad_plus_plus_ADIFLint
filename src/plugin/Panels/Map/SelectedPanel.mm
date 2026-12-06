@@ -11,7 +11,9 @@
 #import "Services/PotaParks.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
+#import "UI/Cards.h"
 #import "UI/Controls.h"
+#import "UI/WrapRow.h"
 #include "adif_chase.h"
 #include "adif_beacons.h"
 #include "adif_enrich.h"
@@ -1192,6 +1194,215 @@ void showSituation() {
     }
     mw.air.stringValue = ADIFString(air);
     fillAwards();
+}
+
+#pragma mark - The selected panel, made with the window
+
+NSView *makeSelectedPanel() {
+    // The panel of what was chosen: its name, what it is, its entity's bands and modes, New QSO
+    // and Center; then the situation.
+    mw.status = [NSTextField wrappingLabelWithString:@""];
+    mw.status.identifier = @"map.status";
+    mw.status.maximumNumberOfLines = 16;
+    mw.status.font = theme::small();
+    mw.useSpot = smallButton(@"New QSO", @"Fill New QSO with the spot chosen on the map: its call, frequency, band, mode and reference",
+                             ^{ useSelectedSpot(); });
+    mw.useSpot.image = [NSImage imageWithSystemSymbolName:@"plus.circle" accessibilityDescription:nil];
+    mw.useSpot.imagePosition = NSImageLeading;
+    mw.useSpot.bezelColor = NSColor.systemGreenColor;
+    mw.useSpot.keyEquivalent = @"";
+    mw.useSpot.identifier = @"map.spots.use";
+    mw.useSpot.toolTip = [mw.useSpot.toolTip stringByAppendingString:@"  (\u2318\u21A9)"];
+    mw.useSpot.hidden = YES;
+    mw.slots = [NSTextField wrappingLabelWithString:@""];
+    mw.slots.identifier = @"map.contact.slots";
+    mw.slots.maximumNumberOfLines = 4;
+    mw.slots.toolTip = T(@"This station's DXCC entity in your log: its bands and modes, green confirmed, orange worked, grey not yet; and "
+                         @"your QSOs with the call");
+    auto small = [](NSString *ident, NSInteger lines) {
+        NSTextField *f = [NSTextField wrappingLabelWithString:@""];
+        f.identifier = ident;
+        f.maximumNumberOfLines = lines;
+        f.font = theme::small();
+        return f;
+    };
+    mw.situation = small(@"map.situation", 8);
+    mw.situation.hidden = YES;  // the rows say it (and it is their tooltip)
+    mw.today = small(@"map.today", 4);
+    mw.today.hidden = YES;      // a row says it
+    mw.statHost = [[NSView alloc] initWithFrame:NSZeroRect];
+    mw.air = small(@"map.air", 4);
+    mw.wantedLabel = [NSTextField wrappingLabelWithString:@""];
+    mw.wantedLabel.font = theme::small();
+    mw.wanted = [NSStackView stackViewWithViews:@[ mw.wantedLabel ]];
+    mw.wanted.orientation = NSUserInterfaceLayoutOrientationVertical;
+    mw.wanted.alignment = NSLayoutAttributeLeading;
+    mw.wanted.spacing = 2;
+    mw.wanted.identifier = @"map.wanted";
+    mw.wanted.detachesHiddenViews = YES;
+    [mw.wantedLabel.widthAnchor constraintEqualToAnchor:mw.wanted.widthAnchor].active = YES;
+    mw.contactTitle = [NSTextField labelWithString:@""];
+    mw.contactTitle.identifier = @"map.contact.title";
+    mw.contactTitle.font = [NSFont systemFontOfSize:NSFont.systemFontSize + 3 weight:NSFontWeightSemibold];
+    mw.contactTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    mw.contactTitle.allowsDefaultTighteningForTruncation = YES;
+    mw.centerButton = smallButton(@"Center", @"Centre the map on what you chose, at the zoom it has", ^{ centerChosen(); });
+    mw.centerButton.image = [NSImage imageWithSystemSymbolName:@"scope" accessibilityDescription:nil];
+    mw.centerButton.imagePosition = NSImageLeading;
+    mw.centerButton.identifier = @"map.center";
+    mw.centerButton.toolTip = [mw.centerButton.toolTip stringByAppendingString:@"  (\u2318L)"];
+    mw.centerButton.enabled = NO;
+    mw.centerButton.hidden = YES;
+    mw.viewQso = smallButton(@"View QSO", @"This QSO's record in the log", ^{
+        if (mw.listed.size() == 1) goToQso(mw.listed[0]);
+    });
+    mw.viewQso.image = [NSImage imageWithSystemSymbolName:@"doc.text.magnifyingglass" accessibilityDescription:nil];
+    mw.viewQso.imagePosition = NSImageLeading;
+    mw.viewQso.identifier = @"map.viewqso";
+    mw.viewQso.hidden = YES;
+    mw.watchButton = smallButton(@"Watch", @"Watch this station", ^{ toggleWatch(watchTokenFor(mw.view.selectedHit)); });
+    mw.watchButton.image = [NSImage imageWithSystemSymbolName:@"star" accessibilityDescription:nil];
+    mw.watchButton.imagePosition = NSImageLeading;
+    mw.watchButton.identifier = @"map.watch";
+    mw.watchButton.hidden = YES;
+    ADIFWrapRow *actions = [[ADIFWrapRow alloc] initWithFrame:NSZeroRect];  // a second line when the panel is narrow
+    actions.spacing = actions.lineSpacing = 8;
+    actions.identifier = @"map.actions";
+    mw.nextButton = smallButton(@"Next Opportunity", @"The next spot in Chasing's order: what each brings your log, weighed (\u2318G; \u21E7\u2318G the one before)",
+                                ^{ stepOpportunity(1); });
+    mw.nextButton.image = [NSImage imageWithSystemSymbolName:@"arrow.forward.circle" accessibilityDescription:nil];
+    mw.nextButton.imagePosition = NSImageLeading;
+    mw.nextButton.identifier = @"map.next";
+    mw.nextButton.hidden = YES;
+    for (NSView *v in @[ mw.centerButton, mw.viewQso, mw.watchButton, mw.nextButton ]) [actions addSubview:v];
+    mw.actions = actions;
+    mw.useSpot.controlSize = NSControlSizeLarge;  // the panel's one main action: a system push button, tinted green
+    mw.useSpot.bezelStyle = NSBezelStyleRounded;
+    // What kind of thing is chosen, beside its name; a line under it; its facts; why it's worth working.
+    mw.chosenBadge = [NSTextField labelWithString:@""];
+    mw.chosenBadge.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightBold];
+    mw.chosenBadge.textColor = NSColor.whiteColor;
+    mw.chosenBadge.wantsLayer = YES;
+    mw.chosenBadge.layer.cornerRadius = 4;
+    mw.chosenBadge.identifier = @"map.chosen.kind";
+    mw.chosenBadge.hidden = YES;
+    [mw.chosenBadge setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *titleRow = controlLine(@[ mw.contactTitle, mw.chosenBadge ]);
+    titleRow.detachesHiddenViews = YES;
+    mw.chosenSubtitle = [NSTextField labelWithString:@""];
+    mw.chosenSubtitle.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize + 1];
+    mw.chosenSubtitle.textColor = theme::faint();
+    mw.chosenSubtitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    mw.chosenSubtitle.identifier = @"map.chosen.subtitle";
+    mw.chosenFacts = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
+    mw.chosenFacts.rowSpacing = 6;
+    mw.chosenFacts.columnSpacing = 12;
+    mw.chosenFacts.identifier = @"map.chosen.facts";
+    mw.chosenFacts.hidden = YES;
+    mw.whyList = controlRows(@[], 5);
+    NSTextField *whyCaption = [NSTextField labelWithString:T(@"Why it's interesting")];  // sentence style, as the cards' groups
+    whyCaption.font = theme::small(NSFontWeightSemibold);
+    NSStackView *whyStack = controlRows(@[ whyCaption, mw.whyList ], 6);
+    [mw.whyList.widthAnchor constraintEqualToAnchor:whyStack.widthAnchor].active = YES;
+    mw.whyBox = [[ADIFInsetBox alloc] initWithTint:NSColor.systemGreenColor];  // set apart by a green tint, not a border
+    mw.whyBox.identifier = @"map.chosen.why";
+    mw.whyBox.hidden = YES;
+    whyStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [mw.whyBox addSubview:whyStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [whyStack.topAnchor constraintEqualToAnchor:mw.whyBox.topAnchor constant:10],
+        [whyStack.bottomAnchor constraintEqualToAnchor:mw.whyBox.bottomAnchor constant:-10],
+        [whyStack.leadingAnchor constraintEqualToAnchor:mw.whyBox.leadingAnchor constant:12],
+        [whyStack.trailingAnchor constraintEqualToAnchor:mw.whyBox.trailingAnchor constant:-12],
+    ]];
+    // A spot's Details: a group in Selected, closed at first (remembered).
+    mw.detailsText = [NSTextField wrappingLabelWithString:@""];
+    mw.detailsText.selectable = YES;
+    mw.detailsText.identifier = @"map.details";
+    ADIFCard *detailsSection = [[ADIFCard alloc] initWithIdentifier:@"map.details.section" title:N(@"Details") symbol:nil body:mw.detailsText level:1];
+    detailsSection.header.identifier = @"map.details.toggle";
+    detailsSection.hidden = YES;
+    detailsSection.open = settings::mapDetailsOpen.get();
+    detailsSection.onToggle = ^(BOOL open) { settings::mapDetailsOpen.set(open); };
+    mw.detailsSection = detailsSection;
+    mw.status.textColor = theme::faint();  // the description, under the facts
+    NSButton *closeChosen = smallButton(@"Hide", @"Hide this panel (the button at the right of the header shows it again)", ^{ showPane(2, false); });
+    iconOnly(closeChosen, @"xmark");
+    closeChosen.bordered = NO;
+    closeChosen.accessibilityLabel = T(@"Hide the selected panel");
+    closeChosen.identifier = @"map.selected.close";
+    // Live's newest spots, and View all spots.
+    NSButton *allSpots = smallButton(@"View all spots →", @"The list's Spots: every station spotted in view", ^{
+        mw.listKind.selectedSegment = kListSpots;
+        settings::mapListKind.set(kListSpots);
+        if (mw.listPanel.hidden) showPane(1, true);
+        fillViewList();
+    });
+    allSpots.bordered = NO;
+    allSpots.font = theme::small();
+    allSpots.contentTintColor = NSColor.linkColor;
+    allSpots.identifier = @"map.recent.all";
+    mw.recentHost = [[NSView alloc] initWithFrame:NSZeroRect];
+    ADIFCard *recentSection = [[ADIFCard alloc] initWithIdentifier:@"map.recent.section" title:N(@"Recent spots") symbol:nil body:mw.recentHost level:1];
+    recentSection.header.identifier = @"map.recent.toggle";
+    [recentSection.header addAccessory:allSpots];
+    recentSection.hidden = YES;
+    recentSection.open = !settings::mapRecentClosed.get();
+    recentSection.onToggle = ^(BOOL open) { settings::mapRecentClosed.set(!open); };
+    mw.recentSection = recentSection;
+    // Live's Band conditions, a group in Situation (remembered).
+    mw.bandLine = [NSTextField wrappingLabelWithString:@""];
+    mw.bandLine.font = theme::small();
+    mw.bandLine.identifier = @"map.bands.line";
+    mw.bandHost = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSStackView *bandBody = controlRows(@[ mw.bandLine, mw.bandHost ], 6);
+    mw.bandBody = bandBody;
+    bandBody.identifier = @"map.bands.body";
+    [mw.bandLine.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
+    [mw.bandHost.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
+    ADIFCard *bandSection = [[ADIFCard alloc] initWithIdentifier:@"map.bands.section" title:N(@"Band conditions") symbol:nil body:bandBody level:1];
+    bandSection.header.identifier = @"map.bands.toggle";
+    mw.bandCaption = bandSection.header.titleField;
+    mw.bandCaption.identifier = @"map.bands.caption";
+    bandSection.hidden = YES;
+    bandSection.toolTip = T(@"How the bands are doing, from the spots: the stations spotted on each, those heard by spotters within 1,500 km of "
+                            @"your station, and the best report they gave");
+    bandSection.open = !settings::mapBandsClosed.get();
+    bandSection.onToggle = ^(BOOL open) { settings::mapBandsClosed.set(!open); };
+    mw.bandSection = bandSection;
+    // History's award-by-award progress, in its own card.
+    mw.awardsHost = [[NSView alloc] initWithFrame:NSZeroRect];
+    // The panel's cards: Selected (what was chosen), Situation (the log's or the air's), Style
+    // Options, Settings, and History's Awards. Each is remembered open or closed.
+    NSStackView *chosenBody = controlRows(@[ titleRow, mw.chosenSubtitle, mw.chosenFacts, mw.whyBox, detailsSection, mw.useSpot, actions, mw.status, mw.slots ], 6);
+    for (NSView *v in @[ titleRow, mw.chosenSubtitle, mw.chosenFacts, mw.whyBox, detailsSection, mw.useSpot, actions, mw.status, mw.slots ])
+        [v.widthAnchor constraintEqualToAnchor:chosenBody.widthAnchor].active = YES;
+    // On a 4-point rhythm: the name with its line, then each part 12 apart, a part's own pieces 8.
+    [chosenBody setCustomSpacing:2 afterView:titleRow];
+    [chosenBody setCustomSpacing:12 afterView:mw.chosenSubtitle];
+    [chosenBody setCustomSpacing:12 afterView:mw.chosenFacts];
+    [chosenBody setCustomSpacing:8 afterView:mw.whyBox];
+    [chosenBody setCustomSpacing:12 afterView:detailsSection];
+    [chosenBody setCustomSpacing:8 afterView:mw.useSpot];
+    [chosenBody setCustomSpacing:12 afterView:actions];
+    [chosenBody setCustomSpacing:8 afterView:mw.status];
+    NSStackView *situationBody = controlRows(@[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, bandSection, recentSection ], 6);
+    for (NSView *v in @[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, bandSection, recentSection ])
+        [v.widthAnchor constraintEqualToAnchor:situationBody.widthAnchor].active = YES;
+    [situationBody setCustomSpacing:10 afterView:mw.air];
+    NSView *chosenCard = sectionCard(@"selected", N(@"Selected"), @"scope", chosenBody);
+    [mw.sectionCards[@"selected"].header addAccessory:closeChosen];
+    NSView *situationCard = sectionCard(@"situation", N(@"Situation"), @"chart.bar", situationBody);
+    ADIFCard *awardsCard = sectionCard(@"awards", N(@"Awards"), @"rosette", mw.awardsHost);
+    awardsCard.header.identifier = @"map.awards.toggle";
+    awardsCard.hidden = YES;
+    awardsCard.open = !settings::mapAwardsClosed.get();
+    awardsCard.onToggle = ^(BOOL open) { settings::mapAwardsClosed.set(!open); };
+    mw.awardsSection = awardsCard;
+    NSMutableArray<NSView *> *cards = [NSMutableArray arrayWithArray:@[ chosenCard, situationCard, awardsCard ]];
+    NSStackView *selectedColumn = cardColumn(cards, &settings::mapPanelOrder);
+    mw.selectedPanel = scrollingPane(selectedColumn, @"map.selected", NO);
+    return mw.selectedPanel;
 }
 
 }  // namespace map

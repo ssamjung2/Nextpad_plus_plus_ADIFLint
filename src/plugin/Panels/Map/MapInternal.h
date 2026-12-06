@@ -174,7 +174,7 @@ struct MapWindowState {
     NSTextField *bandLine = nil;
     NSView *whyBox = nil;
     NSStackView *whyList = nil;
-    NSView *detailsSection = nil, *detailsBody = nil;  // a spot's Details: who heard it, your QSOs with it, its references, its entity
+    NSView *detailsSection = nil;  // a spot's Details: who heard it, your QSOs with it, its references, its entity
     NSTextField *detailsText = nil;
     NSView *bandBody = nil;  // Band conditions' body, opened by a reason's arrow
     int markedDxcc = 0;      // the entity a reason's arrow marked in the list's DXCC (what is chosen on the map stays)
@@ -356,6 +356,9 @@ std::string describe(const ADIFMapHit &h);
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
 void selected(const ADIFMapHit &h);
 void showSituation();
+/// The selected panel (`map.selected`), made once with the window: its cards (Selected, Situation, Awards) and their parts, in a
+/// column the user can rearrange, scrolling. Returns `mw.selectedPanel`.
+NSView *makeSelectedPanel();
 
 // Propagation.mm
 std::string solarSummary();
