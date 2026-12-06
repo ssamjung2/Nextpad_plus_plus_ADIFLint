@@ -103,15 +103,6 @@ void cmdMap() {
         // buttons); the sidebar (Quick Views, Spots, Layers, Map, Filters); the map over its list;
         // the panel of what was chosen; a footer for what is under the pointer ──
         MapHeader header = makeHeader();
-        // What the map shows (in the status bar, under the map): History's QSOs and their dates; Live's
-        // stations, a dot of the feeds' health, and a click for Sources and Filters.
-        mw.scopeLabel = [NSTextField labelWithString:@""];
-        mw.scopeLabel.font = theme::small(NSFontWeightMedium);
-        mw.scopeLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        mw.scopeLabel.identifier = @"map.scope";
-        ADIFOnClick(mw.scopeLabel, ^{
-            if (live()) showSpotsPopover();
-        });
 
         CGFloat leastSidebar = 0;
         makeSidebar(&leastSidebar);
@@ -120,18 +111,7 @@ void cmdMap() {
 
         NSView *mapHost = makeFloatingControls();  // the map, its floating controls on it
 
-        // The status bar: what the map shows (the feeds' health in Live), then what is under the pointer.
-        mw.hover = [NSTextField labelWithString:@""];
-        mw.hover.font = theme::small();
-        mw.hover.textColor = theme::faint();
-        mw.hover.lineBreakMode = NSLineBreakByTruncatingTail;
-        [mw.hover setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-        mw.hover.identifier = @"map.hover";
-        NSStackView *footer = controlLine(@[ mw.scopeLabel, mw.hover ]);
-        footer.spacing = 18;
-        footer.edgeInsets = NSEdgeInsetsMake(4, 12, 5, 12);
-        footer.identifier = @"map.footer";
-        showHover(idleStatus());
+        NSView *footer = makeFooter();
 
         // The panes: the sidebar | the map over its list | the selected panel; dividers to drag.
         mw.splitKeeper = [[ADIFSplitKeeper alloc] init];

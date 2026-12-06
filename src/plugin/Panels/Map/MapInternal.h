@@ -279,6 +279,9 @@ bool live();
 int quickView();
 void fillQuickViews();
 void showHover(const std::string &text);
+/// The footer (`map.footer`), made once with the window: what the map shows (`mw.scopeLabel`; in Live the feeds' health, a click
+/// for Sources and Filters) and what is under the pointer (`mw.hover`, how to use the map at first).
+NSView *makeFooter();
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
 void applyViewFilters();
 int historyViewOf(int layer);
