@@ -185,6 +185,31 @@ void opening() {
     }
     run("Map & Explorer...");
     mapw = windowIdentified(@"map.window");
+    {  // The window made from its parts (Panels/Map/MapWindow.mm), each in it; given to its host, which shows it and which the
+       // Map asks whether it is made and shown (the Panels menu's title is the Map's answer).
+        NSMutableArray<NSString *> *missing = [NSMutableArray array];
+        for (NSString *part in @[ @"map.header", @"map.toolbar", @"map.sidebar", @"map.host", @"map.nav", @"map.list.kind", @"map.list.table",
+                                  @"map.selected", @"map.footer", @"map.body.split", @"map.middle.split" ])
+            if (!viewWithIdentifier(mapw.contentView, part)) [missing addObject:part];
+        CHECK(mapw && missing.count == 0,
+              "the Map's window made from its parts, each in it: the header and toolbar, the sidebar, the map with its floating controls, "
+              "the list, the selected panel, the footer, the panes (missing: %s)",
+              missing.count ? [missing componentsJoinedByString:@", "].UTF8String : "none");
+        NSUInteger windows = 0;
+        for (NSWindow *w in NSApp.windows)
+            if ([w.identifier isEqualToString:@"map.window"]) ++windows;
+        NSMenu *panels = nil;
+        for (NSMenuItem *mi in pluginMenu.itemArray)
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.menu.panels"]) panels = mi.submenu;
+        [panels.delegate menuNeedsUpdate:panels];  // as when it opens
+        NSString *said = nil;
+        for (NSMenuItem *mi in panels.itemArray)
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.map"]) said = mi.title;
+        CHECK(mapw.visible && windows == 1 && [said isEqualToString:@"Hide Interactive Map"],
+              "the Map's window given to its host: shown by it (%d), one window (%lu), and the Map, asking its host, says it is shown "
+              "(the Panels menu: %s)",
+              mapw.visible, (unsigned long)windows, said.UTF8String ?: "none");
+    }
     NSString *mapStatus = mapw ? mapSummary() : nil;
     NSButton *othersPullDown = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.programs");  // the Others pull-down, in the Programs card
     CHECK(mapw.visible && [mapStatus hasPrefix:@"4 grid squares (1 confirmed"] && [mapStatus containsString:@"1 POTA park"] &&
