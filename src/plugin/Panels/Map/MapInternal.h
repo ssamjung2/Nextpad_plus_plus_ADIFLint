@@ -102,8 +102,9 @@ struct ADIFWatchedSpot {
 };
 
 struct MapWindowState {
-    NSWindow<ADIFWindowHost> *window = nil;  // its own (windowing::makeHost's): shown only while the console doesn't hold it
-    ADIFPanelHost *host = nil;               // its content's host, which shows, hides and asks
+    // Its content's host, which shows, hides and asks; set as the window is made, so none until the Map is made. Its window (the
+    // host's, windowing::makeHost's) shows only while the console doesn't hold its content.
+    ADIFPanelHost *host = nil;
     ADIFMapView *view = nil;
     NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  // the layers' boxes (no Show for cities)
     NSButton *contacts = nil, *lines = nil, *mine = nil;

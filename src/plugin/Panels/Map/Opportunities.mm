@@ -80,7 +80,7 @@ size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
 bool stepOpportunity(int step) {
     ADIF_ASSERT_MAIN("the Map's next opportunity (opportunities::nextOpportunity)");
     std::vector<size_t> ranked = rankedSpots();
-    if (!mw.window || ranked.empty()) {
+    if (!mw.host || ranked.empty()) {
         NSBeep();
         return false;
     }
@@ -101,7 +101,7 @@ bool stepOpportunity(int step) {
 
 void advanceAfterLog(const std::string &call) {
     ADIF_ASSERT_MAIN("the Map told of a QSO logged (its next opportunity queued)");
-    if (!mw.window || operatingStyle() != adif::styles::OperatingStyle::Chasing || call.empty()) return;
+    if (!mw.host || operatingStyle() != adif::styles::OperatingStyle::Chasing || call.empty()) return;
     bool spotted = false;  // a station on the map (the log's change may have cleared what was chosen)
     for (const ADIFMapSpot &ms : mw.view.spots) spotted |= adif::lookupCall(ms.spot.activator) == adif::lookupCall(call);
     if (!spotted) return;

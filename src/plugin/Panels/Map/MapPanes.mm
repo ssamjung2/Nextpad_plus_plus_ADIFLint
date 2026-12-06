@@ -185,7 +185,7 @@ void revealSection(NSString *name) {
     bool right = [@[ @"selected", @"situation", @"awards", @"style", @"settings" ] containsObject:name];
     if (right ? mw.selectedPanel.hidden : mw.sidebar.hidden) showPane(right ? 2 : 0, true);
     if (!mw.sectionCards[name].open) setSectionOpen(name, true);
-    [mw.window layoutIfNeeded];
+    [mw.host.window layoutIfNeeded];
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
 }
 

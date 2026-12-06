@@ -171,7 +171,7 @@ static void fillRecentSpots() {
 
 // The spots to mark: the feeds' list through the filters, one per station and band, where each is.
 void refreshSpots() {
-    if (!mw.window) return;
+    if (!mw.host) return;
     ADIFMapLook st = mw.view.look;
     bool show = st[kLayerSpots].show;
     spotfeeds::setHomeGrid(mw.home);

@@ -40,18 +40,19 @@ NSTimer *sunTimer = nil;  // day and night, while it shows now
 #pragma mark - The window
 
 // The Map's window and its shortcuts, given to its host with a root view of its own, which the parts are placed in; the root
-// returned.
+// returned. The window is the host's from then on (mw.host.window).
 NSView *makeWindow() {
-    mw.window = windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
-                                    NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
-                                        NSWindowStyleMaskMiniaturizable,
-                                    T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
-    mw.window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
-    mw.window.contentMinSize = NSMakeSize(1100, 700);
+    NSWindow<ADIFWindowHost> *window =
+        windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
+                            NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                NSWindowStyleMaskMiniaturizable,
+                            T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
+    window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+    window.contentMinSize = NSMakeSize(1100, 700);
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
-    NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
-    mw.host = windowing::hostContent(mw.window, root);
-    mw.window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
+    NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];
+    mw.host = windowing::hostContent(window, root);
+    window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
     return root;
 }
 
@@ -180,7 +181,7 @@ void observeWindow() {
         [mw.beaconTimer invalidate];
         mw.beaconTimer = nil;
     };
-    ui::observe(NSWindowWillCloseNotification, mw.window, nil, closed);
+    ui::observe(NSWindowWillCloseNotification, mw.host.window, nil, closed);
     ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
     ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
         fillSolarTile();
@@ -195,7 +196,7 @@ void observeWindow() {
 #pragma mark - Made and shown
 
 void cmdMap() {
-    if (!mw.window) {
+    if (!mw.host) {  // not made yet
         NSView *root = makeWindow();
         NSView *list = makeList();
         makeMapView();
@@ -209,7 +210,8 @@ void cmdMap() {
         placeParts(root, header, body, footer);
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
-        [mw.window center];
+        NSWindow *window = mw.host.window;  // as an NSWindow: center is a method of other classes too
+        [window center];
         observeWindow();
     }
     if (!sunTimer)
@@ -224,7 +226,7 @@ void cmdMap() {
     refresh();
     [mw.host show];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height
-        [mw.window layoutIfNeeded];  // its own window's: in the console none of its content, which the console lays out after
+        [mw.host.window layoutIfNeeded];  // its own window's: in the console none of its content, which the console lays out after
         for (int i = 0; i < 3; ++i)
             if (paneWanted(i)) restorePane(i);
         mw.splitsRestored = true;

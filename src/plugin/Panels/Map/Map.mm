@@ -450,7 +450,7 @@ void fillModeChoices() {
 }
 
 void refresh() {
-    if (!mw.window) return;
+    if (!mw.host) return;
     try {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
@@ -691,7 +691,7 @@ NSWindow *contentWindow() { return mw.host.contentWindow; }
 // Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): in the console, the
 // console's, not its own, which is hidden; behind a tab, where its content is in none, its own.
 void announce(NSString *said) {
-    if (NSWindow *w = contentWindow() ?: mw.window)
+    if (NSWindow *w = contentWindow() ?: mw.host.window)
         NSAccessibilityPostNotificationWithUserInfo(w, NSAccessibilityAnnouncementRequestedNotification,
                                                     @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
 }
@@ -706,7 +706,7 @@ void cmdLiveMap() {
 // activators at them: the toolbar's program menu brings them back), at 2.5× about the Home View
 // you set, or about where the map is (your station when that can't be told yet).
 void showForLogging() {
-    if (!mw.window) return;
+    if (!mw.host) return;
     if (workflow() != 1) switchWorkflow(1);
     settings::mapQuickView.set(0);
     settings::mapSpotsProgram.set("-");
@@ -737,7 +737,7 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
 // choice of showing it stays as it was).
 void setListSuppressed(bool on) {
     static bool wasShown = false;
-    if (!mw.window || !mw.listPanel || on == gListSuppressed) return;
+    if (!mw.host || !mw.listPanel || on == gListSuppressed) return;
     gListSuppressed = on;
     if (on) {
         wasShown = !mw.listPanel.hidden;
@@ -751,7 +751,7 @@ void setListSuppressed(bool on) {
 }
 
 void applyPanes() {
-    if (!mw.window) return;
+    if (!mw.host) return;
     for (int i = 0; i < 3; ++i) {
         NSView *v = i == 0 ? mw.sidebar : i == 1 ? mw.listPanel : mw.selectedPanel;
         bool want = paneWanted(i);
