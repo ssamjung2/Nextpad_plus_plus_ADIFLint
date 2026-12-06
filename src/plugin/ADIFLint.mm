@@ -416,12 +416,11 @@ static void cmdSaveLogAs() {
         if ([p runModal] != NSModalResponseOK || !p.URL) return;
         file = ADIFStd(p.URL.path);
     }
-    if (!file.empty() && !adifhost::app(NPPM_SAVECURRENTFILEAS, 0, (intptr_t)file.c_str()) && !getenv("ADIFLINT_TEST_SAVE_LOG")) {
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = T(@"Nextpad++ didn't save the log there.");
-        alert.informativeText = T(@"Use File, Save As in Nextpad++ instead.");
-        [alert runModal];
-    }
+    // Refused: said where the plugin says what a command did, a call tip in the editor (NPPM_SETSTATUSBAR does nothing on macOS), not
+    // in an alert (HIG Alerts: "Avoid using an alert merely to provide information").
+    if (!file.empty() && !adifhost::app(NPPM_SAVECURRENTFILEAS, 0, (intptr_t)file.c_str()))
+        adifhost::showTip(adifhost::scintilla(), "ADIF Lint: " + tr("Nextpad++ didn't save the log there.") + " " +
+                                                     tr("Use File, Save As in Nextpad++ instead."));
 }
 
 // Offline Mode (the menu item and Settings): the tick and the Settings box follow the setting.
