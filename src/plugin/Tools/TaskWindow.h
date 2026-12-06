@@ -7,16 +7,17 @@
 
 @interface ADIFTaskWindow : NSObject <NSWindowDelegate>
 
-@property(nonatomic, readonly) NSWindow *window;  // a floating panel, or a normal window (initWithTitle:...normal:)
+/// A normal window (HIG Windows: an auxiliary window "presents a specific task"), never a panel: you type in task windows, and HIG
+/// Panels asks panels to avoid "controls that require typing text". It stays on screen while another app is in front, goes behind
+/// Nextpad++'s window when that is clicked, minimises to the Dock, shows in Mission Control, the Window menu and the window cycle
+/// (⌘`), never as a tab, and can be shown beside a full-screen Nextpad++ window.
+@property(nonatomic, readonly) NSWindow *window;
 @property(nonatomic, readonly) ADIFToolPane *pane;  // the window's content
 @property(nonatomic, copy) void (^onClose)(void);
 
-// `headline`: reserve a line of large text above the status. A floating panel (a tool beside the
-// log); `normal`: a normal window instead, for what you type into and keep open while operating
-// (HIG: no typing in floating panels): it stays in sight when you switch apps and minimizes to
-// the Dock.
+/// `headline`: reserve a line of large text above the status. The window is made centred, at `size` (its least size that size or
+/// 520 × 320, whichever is smaller), and kept by its tool, so it opens again where it was left while Nextpad++ runs.
 - (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline;
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline normal:(BOOL)normal;
 
 - (void)show;
 

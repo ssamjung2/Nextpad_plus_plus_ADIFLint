@@ -128,7 +128,7 @@ void apply() {
 }
 
 void make() {
-    ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Scripts" size:NSMakeSize(1000, 560) headline:NO normal:YES];  // typed into
+    ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Scripts" size:NSMakeSize(1000, 560) headline:NO];
     ed.w = w;
     [w.pane setTarget:T(@"Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's")];
     ed.name = ADIFTextField(T(@"Its name"), 220);

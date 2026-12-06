@@ -134,6 +134,7 @@ const std::vector<Mode> &modes() {
         {"EnrichLog", "stale", enrichlog::stale, {}},
         {"Imports", "stale", imports::stale, {"Settings.accounts"}},
         {"Uploads", "marks", uploads::marks, {"Settings.accounts"}},
+        {"LogTools", "windows", logtools::windows, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"Shell", "exports", shell::exports, {}},
         {"Settings", "changes", settings::changes, {"SyncActivity.capture", "InteractiveMap.opening"}},
         {"Settings", "results", settings::results, {}},

@@ -125,6 +125,8 @@ void distance();
 void sort();
 /// Bulk Edit, Remove Duplicates and Compare and Merge: a list made before the log changed writes nothing, and says so.
 void stale();
+/// Every task window the run opened: a normal window (HIG Windows), minimisable, never a tab, shown with a full-screen window.
+void windows();
 }  // namespace logtools
 
 #pragma mark - ActivationsSpots

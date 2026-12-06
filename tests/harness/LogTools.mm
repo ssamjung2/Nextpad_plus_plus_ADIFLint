@@ -2,7 +2,8 @@
 
 // The log tools' checks: Bulk Edit, Shift QSO Times, Sort and Organize, Remove Duplicates, Compare and Merge, Log Summary, Activation
 // Tracker, Worked Before; Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log; and a
-// list made before the log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge).
+// list made before the log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge); and every task window the run
+// opened a normal window.
 //
 // Needs:    the features log as the parts of it before leave it (New QSO's lookups; the CSV import).
 
@@ -655,6 +656,44 @@ void stale() {
     else setenv("ADIFLINT_TEST_OPEN_FILE", wasOpenFile.c_str(), 1);
     H.path = wasPath;
     shown(was);
+}
+
+#pragma mark - Task windows
+
+// The task windows the run has opened, by their English titles: the log tools', the imports', exports' and uploads' (each service's
+// own) and Scripts.
+static bool taskWindow(NSString *title) {
+    static NSSet *titles = [NSSet setWithArray:@[ @"Check Log", @"Bulk Edit", @"Sort and Organize", @"Remove Duplicates", @"Compare and Merge Logs",
+                                                 @"Log Summary", @"Worked Before", @"Activation Tracker", @"Start Activation", @"Contest", @"Awards",
+                                                 @"Uploads & Confirmations", @"Print QSL Labels", @"Scripts" ]];
+    return [titles containsObject:title] || [title hasPrefix:@"Upload to "] || [title hasPrefix:@"Import from "] ||
+           [title isEqualToString:@"Import CSV"] || [title hasPrefix:@"Export "];
+}
+
+void windows() {
+    // HIG Windows: an auxiliary window "presents a specific task"; HIG Panels: avoid "controls that require typing text" in a panel.
+    // So each is a normal window: at the normal level, on screen while another app is in front, minimisable, never a tab, and shown
+    // beside a full-screen window.
+    std::string bad, seen;
+    int count = 0;
+    for (NSWindow *w in NSApp.windows) {
+        if (!taskWindow(w.title)) continue;
+        ++count;
+        seen += std::string(seen.empty() ? "" : ", ") + w.title.UTF8String;
+        std::string off;
+        if ([w isKindOfClass:NSPanel.class]) off += " a panel;";
+        if (w.level != NSNormalWindowLevel) off += " level " + std::to_string((long)w.level) + ";";
+        if (w.hidesOnDeactivate) off += " hidden while the app is inactive;";
+        if (!(w.styleMask & NSWindowStyleMaskMiniaturizable)) off += " no minimise button;";
+        if (w.tabbingMode != NSWindowTabbingModeDisallowed) off += " may be a tab;";
+        if (!(w.collectionBehavior & NSWindowCollectionBehaviorFullScreenAuxiliary)) off += " not shown with a full-screen window;";
+        // NSWindow's canBecomeMainWindow (Apple's documentation): YES for a visible window, not an NSPanel, with a title bar; asked only
+        // of a window showing, since a window put away answers NO.
+        if (!(w.styleMask & NSWindowStyleMaskTitled) || (w.visible && !w.canBecomeMainWindow)) off += " never the main window;";
+        if (!off.empty()) bad += std::string(" ") + w.title.UTF8String + ":" + off;
+    }
+    CHECK(count >= 20 && bad.empty(), "task windows: each of the %d the run opened a normal window, minimisable, never a tab, shown with a "
+          "full-screen window (%s)%s", count, seen.c_str(), bad.c_str());
 }
 
 }  // namespace logtools
