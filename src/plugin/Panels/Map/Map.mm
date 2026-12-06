@@ -33,41 +33,6 @@ using namespace adifhost;
 
 using namespace mapview;
 
-@implementation ADIFMapPanel
-- (instancetype)initWithFrame:(NSRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        NSShadow *shadow = [[NSShadow alloc] init];
-        shadow.shadowColor = [NSColor colorWithCalibratedWhite:0 alpha:0.28];
-        shadow.shadowBlurRadius = 6;
-        shadow.shadowOffset = NSMakeSize(0, -1);
-        self.shadow = shadow;
-    }
-    return self;
-}
-- (void)drawRect:(NSRect)dirty {
-    NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:9 yRadius:9];
-    [[NSColor.windowBackgroundColor colorWithAlphaComponent:0.8] setFill];
-    [p fill];
-    [NSColor.separatorColor setStroke];
-    [p stroke];
-}
-- (BOOL)acceptsFirstMouse:(NSEvent *)event {
-    return YES;
-}
-- (BOOL)mouseDownCanMoveWindow {
-    return NO;
-}
-- (void)mouseDown:(NSEvent *)event {
-}
-- (void)rightMouseDown:(NSEvent *)event {
-}
-- (void)scrollWheel:(NSEvent *)event {
-}
-- (void)magnifyWithEvent:(NSEvent *)event {
-}
-@end
-
-
 namespace map {
 
 MapWindowState mw;

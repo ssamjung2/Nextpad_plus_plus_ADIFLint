@@ -43,23 +43,7 @@ void cmdMap() {
         // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
         NSView *root = [[NSView alloc] initWithFrame:mw.window.contentView.frame];
         mw.host = windowing::hostContent(mw.window, root);
-        mw.zoomLabel = ADIFLabel(@"1.0×");
-        [mw.zoomLabel.widthAnchor constraintEqualToConstant:42].active = YES;  // up to "16384×" (Map Detail)
-        NSButton *out = smallButton(@"−", @"Zoom out (−)", ^{ [mw.view zoomBy:1 / 1.5]; });
-        NSButton *in = smallButton(@"+", @"Zoom in (+, or double-click the map)", ^{ [mw.view zoomBy:1.5]; });
-        NSButton *fit = smallButton(@"Fit Log", @"Zoom to the log's QSOs (in Live, to the spots shown)", ^{
-            if (live()) [mw.view fitSpots];
-            else [mw.view fitLog];
-        });
-        NSButton *home = smallButton(@"Home", @"Your station in the middle of the map, at the zoom it has (Settings, Your Station's grid); or "
-                                              @"the Home view you set (right-click: Set Home View)",
-                                     ^{ goHomeView(); });
-        home.identifier = @"map.home";
-        mw.homeMenu = [[NSMenu alloc] init];  // filled by the list's menu delegate, made below
-        home.menu = mw.homeMenu;
-        NSButton *world = smallButton(@"World", @"The whole world (0)", ^{ [mw.view showWorld]; });
         makeList();
-        mw.homeMenu.delegate = mw.listRows;  // the list's delegate fills it as it opens
         mw.view = [[ADIFMapView alloc] initWithFrame:NSZeroRect];
         mw.view.onHover = ^(const ADIFMapHit &h) {  // what's under the pointer, in the footer; else how to use the map
             std::string d = describe(h);
@@ -134,50 +118,7 @@ void cmdMap() {
 
         makeSelectedPanel();
 
-        // The zoom buttons on the map, as on other maps: in, the zoom, out; then the log and the world.
-        auto mapButton = [&](NSButton *b, NSString *symbol, NSString *spoken) {
-            iconOnly(b, symbol);
-            b.bordered = NO;
-            b.accessibilityLabel = T(spoken);
-            [b.widthAnchor constraintEqualToConstant:30].active = YES;
-            [b.heightAnchor constraintEqualToConstant:22].active = YES;
-        };
-        mapButton(in, @"plus", N(@"Zoom In"));
-        mapButton(out, @"minus", N(@"Zoom Out"));
-        mapButton(fit, @"viewfinder", N(@"Fit Log"));
-        mapButton(world, @"globe", N(@"World"));
-        mapButton(home, @"house", N(@"Home"));
-        mw.zoomLabel.font = theme::digits(10, NSFontWeightMedium);
-        mw.zoomLabel.alignment = NSTextAlignmentCenter;
-        mw.zoomLabel.textColor = theme::faint();
-        NSBox *navRule = [[NSBox alloc] initWithFrame:NSZeroRect];
-        navRule.boxType = NSBoxSeparator;
-        [navRule.widthAnchor constraintEqualToConstant:24].active = YES;
-        NSStackView *navStack = controlRows(@[ in, mw.zoomLabel, out, navRule, home, fit, world ], 6);  // the buttons' frames reach 3 points past their faces
-        navStack.alignment = NSLayoutAttributeCenterX;
-        mw.nav = [[ADIFMapPanel alloc] initWithFrame:NSZeroRect];
-        mw.nav.identifier = @"map.nav";
-        navStack.translatesAutoresizingMaskIntoConstraints = NO;
-        [mw.nav addSubview:navStack];
-        NSView *mapHost = [[NSView alloc] initWithFrame:NSZeroRect];  // the map, the zoom buttons on it
-        mapHost.identifier = @"map.host";
-        for (NSView *v in @[ mw.view, mw.nav ]) {
-            v.translatesAutoresizingMaskIntoConstraints = NO;
-            [mapHost addSubview:v];
-        }
-        [NSLayoutConstraint activateConstraints:@[
-            [navStack.topAnchor constraintEqualToAnchor:mw.nav.topAnchor constant:5],
-            [navStack.bottomAnchor constraintEqualToAnchor:mw.nav.bottomAnchor constant:-5],
-            [navStack.leadingAnchor constraintEqualToAnchor:mw.nav.leadingAnchor constant:4],
-            [navStack.trailingAnchor constraintEqualToAnchor:mw.nav.trailingAnchor constant:-4],
-            [mw.view.topAnchor constraintEqualToAnchor:mapHost.topAnchor],
-            [mw.view.bottomAnchor constraintEqualToAnchor:mapHost.bottomAnchor],
-            [mw.view.leadingAnchor constraintEqualToAnchor:mapHost.leadingAnchor],
-            [mw.view.trailingAnchor constraintEqualToAnchor:mapHost.trailingAnchor],
-            [mw.nav.topAnchor constraintEqualToAnchor:mapHost.topAnchor constant:10],
-            [mw.nav.leadingAnchor constraintEqualToAnchor:mapHost.leadingAnchor constant:10],
-        ]];
-        mw.view.clearInsets = NSEdgeInsetsMake(0, mw.nav.fittingSize.width + 20, 0, 0);  // Fit Log and the rest keep clear of the buttons
+        NSView *mapHost = makeFloatingControls();  // the map, its floating controls on it
 
         // The status bar: what the map shows (the feeds' health in Live), then what is under the pointer.
         mw.hover = [NSTextField labelWithString:@""];

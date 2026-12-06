@@ -379,6 +379,12 @@ void iconOnly(NSButton *b, NSString *symbol);
 using ui::smallButton;
 using ui::pullDown;
 
+// MapFloatingControls.mm
+/// The map's area (`map.host`): the map view, made before it, with the floating controls on it (`map.nav`: zoom in, the zoom,
+/// zoom out, Home and its menu, Fit Log, World), made once with the window after the list (whose rows' delegate fills Home's
+/// menu). Sets the view's clear insets, the room the controls take.
+NSView *makeFloatingControls();
+
 // MapHeader.mm
 /// The header's two rows, as its part makes them: the header (`map.header`) and the toolbar under it (`map.toolbar`).
 struct MapHeader {
