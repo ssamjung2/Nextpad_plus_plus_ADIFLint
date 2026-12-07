@@ -52,6 +52,19 @@ struct ADIFMapHit {
     int layer = 0;  // Area: the MapLayerId
 };
 
+/// A row of the legend: what it shows (its kind and colour, its text), what a click turns off or on, and the layer it belongs to.
+struct ADIFLegendRow {
+    // 0 swatch, 1 dot, 2 triangle, 3 diamond, 4 star, 5 line, 6 contact marker, 7 heading, 8 plain text, 9 dashed box,
+    // 10 park badge (hunted), 11 park badge (activated), 12 park badge (not worked), 13 spotter, 14 spot, 15 POTA spot, 16 beacon
+    int kind;
+    NSColor *color;
+    std::string text;
+    std::string toggle = "";  // what a click turns off or on (onLegendToggle)
+    bool off = false;
+    bool note = false;  // a hint under the rest, quieter
+    int layer = -1;     // the MapLayerId whose section or colour key it is in; -1 the view's own
+};
+
 // The Map's layers of areas. Each has Show (the areas worked in the log, shaded), Overlay
 // (every area outlined) and Labels (their names or numbers); Cities has no Show. Spots: Show
 // marks the stations spotted now, Overlay draws a line from each spotter, Labels their calls.
@@ -403,6 +416,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     double _spotsAvg5;
     std::vector<std::pair<NSRect, std::string>> _legendKeys;  // its entries that a click turns off or on
     std::vector<std::pair<std::string, bool>> _legendNames;   // theirs as they read, and whether off (accessibility actions)
+    std::vector<int> _legendLayers;                            // the layers whose rows it drew last, in their order (MapLayerId)
     std::shared_ptr<struct ReliefShown> _reliefShown;          // the globe's terrain as last drawn (MapRelief.mm)
     std::shared_ptr<struct ReliefKept> _reliefKept;            // the terrain's shadows and light kept as grey images (MapRelief.mm)
     size_t _reliefMade, _reliefFreed, _reliefDrawn[2];          // those made, let go; drawings from them, from the indexed images
@@ -534,8 +548,22 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// What the drawing keeps now, a line a cache: its name, its entries and its size in bytes (estimated). For the benchmark.
 - (NSString *)cacheSizesForTests;
 /// The sidebar's layers as their table has them (MapLayerTable.h), a line a layer in its order, tab-separated: its identifier, its
-/// name, its sub-card, its boxes, its settings' keys (Show's "-" for none), whether it has words for VoiceOver. For the harness.
+/// name, its sub-card, its boxes, its settings' keys (Show's "-" for none), whether it has words for VoiceOver; its colour key ("-"
+/// none), its legend section's place and whether the view has its method (0 none). For the harness.
 + (NSString *)layerTableForTests;
+/// The layers whose rows the legend drew last, by their identifiers, in the legend's order (the colour key's, then each section's).
+/// For the harness.
+- (NSString *)legendLayersForTests;
+@end
+
+// The layers' own parts that their entries in the layer table name (MapLayerTable.h; MapView.mm).
+@interface ADIFMapView (LayerParts)
+/// POTA's section of the legend: its parks hunted and activated, and the parks not worked.
+- (void)potaLegend:(std::vector<ADIFLegendRow> &)rows;
+/// The spots' section of the legend: their colours as Colour by says, POTA's activators, the spotters.
+- (void)spotsLegend:(std::vector<ADIFLegendRow> &)rows;
+/// IOTA's section of the legend: its groups confirmed, worked, and not worked.
+- (void)iotaLegend:(std::vector<ADIFLegendRow> &)rows;
 @end
 
 // What MapView.mm implements for the layers and the window.

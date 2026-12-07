@@ -25,9 +25,11 @@
 
 #include "adif_settings.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <tuple>
+#include <vector>
 
 namespace mapview {
 
@@ -41,8 +43,17 @@ enum class LayerCard : uint8_t { Areas, Programs, Places };
 /// the spotters) a box of the Spots card's; ticking All ticks Labels.
 enum class LayerBoxes : uint8_t { WorkedAllLabels, AllLabelsLines };
 
+/// The legend's colour key a layer's Show is drawn in: none, the map's colours (confirmed, worked), or DXCC's.
+enum class ColourKey : uint8_t { None, Worked, Dxcc };
+
+/// One of a layer's parts the view does: its place among the others of its kind (a lower one first), and the view's method.
+struct LayerPart {
+    int place = 0;
+    SEL method = nullptr;  // none: nullptr
+};
+
 /// A sidebar layer: who it is (its identifier and name), its row (the sub-card, the boxes), the settings its boxes keep, their
-/// tooltips, and what it shows in a sentence.
+/// tooltips, what it shows in a sentence, and its legend row.
 struct MapLayerSpec {
     MapLayerId id;
     NSString *ident;  // its boxes' identifiers (map.show., map.overlay., map.labels. and this) and its name's (map.layername.)
@@ -54,6 +65,10 @@ struct MapLayerSpec {
     NSString *showTip, *overlayTip, *labelsTip;
     bool shadingMenu;  // its menu has Worked Areas' Shading
     NSString *about;   // what it shows, for VoiceOver: nil when its Worked box's tooltip says it (else its All box's)
+    // Its legend row: the colour key its Show is drawn in, or its own section (-[ADIFMapView drawLegend] adds the sections after the
+    // view's own, in their places; a layer with neither, the cities, draws nothing a key would explain).
+    ColourKey key;
+    LayerPart legend;  // (std::vector<ADIFLegendRow> &rows)
 };
 
 /// The sidebar's layers, in MapLayerId's order: the sidebar's rows are in this order, each in its sub-card. The keys are the ones the
@@ -62,29 +77,30 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
     namespace settings = adif::settings;
     using C = LayerCard;
     using B = LayerBoxes;
+    using K = ColourKey;
     static const std::array<MapLayerSpec, kLayerCount> table = {{
         {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels, &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
          N(@"Each grid square worked, in the map's colours"),
          N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
-         N(@"Field names (FN, EM...), and square names (FN31) when zoomed in"), true, nil},
+         N(@"Field names (FN, EM...), and square names (FN31) when zoomed in"), true, nil, K::Worked, {}},
         {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels, &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
          nullptr,
          N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
          @"a dot for one too small to shade"),
          N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen"),
-         true, nil},
+         true, nil, K::Dxcc, {}},
         {kLayerStates, @"states", N(@"US states"), C::Areas, B::WorkedAllLabels, &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels, nullptr,
          N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
-         N(@"Each state's postal code, where it fits"), true, nil},
+         N(@"Each state's postal code, where it fits"), true, nil, K::Worked, {}},
         {kLayerCounties, @"counties", N(@"US counties"), C::Areas, B::WorkedAllLabels, &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
          nullptr, N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
-         N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits"), true, nil},
+         N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits"), true, nil, K::Worked, {}},
         {kLayerCq, @"cq", N(@"CQ zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowCq, &settings::mapCqZones, &settings::mapCqLabels, nullptr,
          N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
-         N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers"), true, nil},
+         N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers"), true, nil, K::Worked, {}},
         {kLayerItu, @"itu", N(@"ITU zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels, nullptr,
          N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
-         N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers"), true, nil},
+         N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers"), true, nil, K::Worked, {}},
         // POTA's Show was the Parks box (mapParks): its default while Show was never set.
         {kLayerPota, @"pota", N(@"POTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels, &settings::mapParks,
          N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
@@ -92,24 +108,37 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
          N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
          @"names once zoomed in to fewer"),
-         false, nil},
+         false, nil, K::None, {1, @selector(potaLegend:)}},
         {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
          N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
-         N(@"Each group's reference (EU-005), and its name where there is room"), false, nil},
+         N(@"Each group's reference (EU-005), and its name where there is room"), false, nil, K::None, {3, @selector(iotaLegend:)}},
         {kLayerCities, @"cities", N(@"Cities"), C::Places, B::WorkedAllLabels, nullptr, &settings::mapCities, &settings::mapCityLabels, nullptr, nil,
          N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other"),
-         false, nil},
+         false, nil, K::None, {}},
         {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines, &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
          N(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), coloured as Colour by says"),
          N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), true,
          N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
-         @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade")},
+         @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
+         K::None, {2, @selector(spotsLegend:)}},
     }};
     return table;
 }
 
 /// A layer's entry.
 inline const MapLayerSpec &mapLayer(MapLayerId id) { return mapLayers()[(size_t)id]; }
+
+/// The layers with a section of their own in the legend, in their places.
+inline const std::vector<const MapLayerSpec *> &layersInLegend() {
+    static const std::vector<const MapLayerSpec *> out = [] {
+        std::vector<const MapLayerSpec *> v;
+        for (const MapLayerSpec &l : mapLayers())
+            if (l.legend.method) v.push_back(&l);
+        std::stable_sort(v.begin(), v.end(), [](const MapLayerSpec *a, const MapLayerSpec *b) { return a->legend.place < b->legend.place; });
+        return v;
+    }();
+    return out;
+}
 
 /// What a layer shows, in a sentence (untranslated): its own words, else its Worked box's tooltip, else its All box's.
 inline NSString *layerAbout(const MapLayerSpec &l) { return l.about ?: l.showTip ?: l.overlayTip; }

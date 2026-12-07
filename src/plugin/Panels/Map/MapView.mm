@@ -71,6 +71,13 @@ static int countBucket(size_t n) { return n <= 1 ? 0 : n <= 4 ? 1 : n <= 9 ? 2 :
 static const char *const kCountLabels[5] = {N_("1 QSO"), "2-4", "5-9", "10-24", "25+"};
 static const char *const kModeLabels[3] = {"CW", N_("Phone"), N_("Data")};
 
+// A legend row a click turns off or on (`id`, onLegendToggle), faded while off.
+static ADIFLegendRow switchableRow(int kind, NSColor *color, const std::string &text, const std::string &id, bool off) {
+    ADIFLegendRow e{kind, color, text};
+    e.toggle = id, e.off = off;
+    return e;
+}
+
 // ── Programs ──
 
 const ProgramInfo kPrograms[] = {{"WWFF", N_("WWFF (parks)")},       {"SOTA", N_("SOTA (summits)")},       {"IOTA", N_("IOTA (islands)")},        {"GMA", N_("GMA (mountains)")},
@@ -936,13 +943,15 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 }
 
 + (NSString *)layerTableForTests {
-    static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines"};
+    static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines"},
+                             *const kKeys[] = {"-", "worked", "dxcc"};
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (const mapview::MapLayerSpec &l : mapview::mapLayers())
-        [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d", (int)l.id, l.ident, l.title, kCards[(int)l.card],
-                                                    kBoxes[(int)l.boxes], l.showSetting ? l.showSetting->key() : "-",
-                                                    l.overlaySetting->key(), l.labelsSetting->key(),
-                                                    l.title.length && mapview::layerAbout(l).length]];
+        [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d", (int)l.id, l.ident, l.title,
+                                                    kCards[(int)l.card], kBoxes[(int)l.boxes], l.showSetting ? l.showSetting->key() : "-",
+                                                    l.overlaySetting->key(), l.labelsSetting->key(), l.title.length && mapview::layerAbout(l).length,
+                                                    kKeys[(int)l.key], l.legend.place,
+                                                    l.legend.method && [ADIFMapView instancesRespondToSelector:l.legend.method]]];
     return [lines componentsJoinedByString:@"\n"];
 }
 
@@ -1551,21 +1560,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     const MapPalette &pal = paletteAt(_look.palette);
     _legendKeys.clear();
     _legendNames.clear();
-    struct Entry {
-        // 0 swatch, 1 dot, 2 triangle, 3 diamond, 4 star, 5 line, 6 contact marker, 7 heading, 8 plain text, 9 dashed box,
-        // 10 park badge (hunted), 11 park badge (activated), 12 park badge (not worked), 13 spotter, 14 spot, 15 POTA spot
-        int kind;
-        NSColor *color;
-        std::string text;
-        std::string toggle = "";  // what a click turns off or on (onLegendToggle)
-        bool off = false;
-        bool note = false;  // a hint under the rest, quieter
-    };
-    auto switchable = [&](int kind, NSColor *color, const std::string &text, const std::string &id, bool off) {
-        Entry e{kind, color, text};
-        e.toggle = id, e.off = off;
-        return e;
-    };
+    _legendLayers.clear();
+    using Entry = ADIFLegendRow;
     std::vector<Entry> rows;
     if ([self globe]) {
         std::string centre = adif::squareAt(_pr.centerLon() >= 180 ? _pr.centerLon() - 360 : _pr.centerLon(), std::clamp(_pr.centerLat(), -89.999, 89.999));
@@ -1576,9 +1572,15 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     static const char *const kBy[] = {N_("Colour: confirmed or not"), N_("Colour: band (the most QSOs)"), N_("Colour: mode (the most QSOs)"),
                                       N_("Colour: QSO count"), N_("Colour: year first worked")};
     bool contacts = _showContacts && !_contacts.empty();
-    bool areas = false;  // states, counties or zones worked, shaded in the map's colours
-    for (int l : {kLayerStates, kLayerCounties, kLayerCq, kLayerItu}) areas |= _look.layer[l].show;
-    if (_look[kLayerSquares].show || _look[kLayerCountries].show || contacts || areas) {
+    // The colour key: for the layers whose Show is drawn in the map's colours or DXCC's (their entries' key), and the contacts.
+    bool worked = contacts, dxcc = false;
+    std::vector<int> keyed;
+    for (const mapview::MapLayerSpec &l : mapview::mapLayers())
+        if (l.key != mapview::ColourKey::None && _look[l.id].show) {
+            (l.key == mapview::ColourKey::Dxcc ? dxcc : worked) = true;
+            keyed.push_back(l.id);
+        }
+    if (worked || dxcc) {
         rows.push_back({7, nil, tr(kBy[std::clamp(_look.colorBy, 0, 4)])});
         switch (_look.colorBy) {
             case 1:
@@ -1611,10 +1613,11 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                     }
                 break;
             default:
-                if (_look[kLayerSquares].show || contacts || areas) rows.push_back({0, rgb(pal.confirmed), tr("confirmed")}), rows.push_back({0, rgb(pal.worked), tr("worked")});
-                if (_look[kLayerCountries].show) rows.push_back({1, rgb(pal.dxccConfirmed), tr("DXCC confirmed")}), rows.push_back({1, rgb(pal.dxccWorked), tr("DXCC worked")});
+                if (worked) rows.push_back({0, rgb(pal.confirmed), tr("confirmed")}), rows.push_back({0, rgb(pal.worked), tr("worked")});
+                if (dxcc) rows.push_back({1, rgb(pal.dxccConfirmed), tr("DXCC confirmed")}), rows.push_back({1, rgb(pal.dxccWorked), tr("DXCC worked")});
                 break;
         }
+        _legendLayers = keyed;
     }
     // The sums over the log's parks, kept until the log, the POTA layer's Show or the park list change (KeptLegendSums).
     mapview::KeptLegendSums &sums = [self caches].legend;
@@ -1633,7 +1636,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (contacts || parks || !programs.empty()) rows.push_back({7, nil, tr("Markers")});
     if (contacts) rows.push_back({6, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("contacts (exact place)")});
     if (parks) rows.push_back({2, rgb(pal.park), tr("POTA parks (at the QSO's grid)")});
-    for (const std::string &p : programs) rows.push_back(switchable(3, [self programColor:p], p, "program." + p, _hiddenPrograms.count(p) > 0));
+    for (const std::string &p : programs) rows.push_back(switchableRow(3, [self programColor:p], p, "program." + p, _hiddenPrograms.count(p) > 0));
     if (_look.mine && !_data.mine.empty()) rows.push_back({4, rgb(pal.me), tr("my station")});
     if (_look.paths) rows.push_back({5, [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6], tr("lines to contacts (in their colours)")});
     if (_look.dayNight || _look.greyLine) {
@@ -1667,78 +1670,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
             rows.push_back({16, [self bandColor:adif::kBeaconBandNames[band]], std::string(m) + ": " + adif::kBeacons[adif::beaconOn(band, now)].call});
         }
     }
-    if ((_look[kLayerPota].show || _look[kLayerPota].overlay) && ADIFPotaParks().size()) {
-        if (!sums.counted) {
-            MAP_INTERVAL("legendSummed");
-            std::set<std::string> hunted, activated;  // by the list's reference (K-0001 is US-0001)
-            for (const auto &[ref, w] : _potaWork) {
-                const adif::PotaPark *p = ADIFPotaParks().find(ref);
-                if (!w.hunted.empty()) hunted.insert(p ? p->ref : ref);
-                if (!w.activated.empty()) activated.insert(p ? p->ref : ref);
-            }
-            sums.hunted = hunted.size(), sums.activated = activated.size(), sums.counted = true;
-        }
-        rows.push_back({7, nil, trf("POTA parks: {hunted} hunted, {activated} activated",
-                                    {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
-        if (_look[kLayerPota].show) {
-            rows.push_back({10, rgb(pal.worked), tr("hunted (in the map's colours)")});
-            rows.push_back({11, rgb(pal.me), tr("activated by you")});
-        }
-        if (_look[kLayerPota].overlay)
-            rows.push_back({12, rgb(pal.park), _parkPlacesName.empty() ? tr("not worked") : trf("not worked, in {places}", {{"places", _parkPlacesName}})});
-    }
-    auto spotEntry = [&](int kind, NSColor *color, const std::string &text, const std::string &id) {
-        rows.push_back(switchable(kind, color, text, id, _look.legendHidden.count(id) > 0));
-    };
-    if (_look[kLayerSpots].show && (!_spots.empty() || !_legendSpotBands.empty())) {
-        rows.push_back({7, nil, tr("Spots")});
-        // The spots' colours, as Colour by says (their own key: the QSOs' may not show).
-        NSColor *grey = [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1];
-        switch (_look.colorBy) {
-            case 1: {
-                std::vector<std::string> bands = _legendSpotBands;  // those the legend hid too
-                for (const ADIFMapSpot &s : _spots)
-                    if (!s.spot.band.empty() && std::find(bands.begin(), bands.end(), s.spot.band) == bands.end()) bands.push_back(s.spot.band);
-                std::sort(bands.begin(), bands.end(), [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
-                if (bands.size() > 10) bands.resize(10);
-                rows.push_back({14, grey, tr("stations spotted (in their band's colour)")});
-                for (const std::string &b : bands) spotEntry(14, [self bandColor:b], b, "band." + b);
-                break;
-            }
-            case 2:
-                for (int m = 0; m < 3; ++m) rows.push_back({14, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
-                break;
-            case 3:
-            case 4: rows.push_back({14, grey, tr("stations spotted (by your QSOs with them; grey: none)")}); break;
-            default:
-                spotEntry(14, rgb(pal.needDxcc), tr("new DXCC"), "need.newdxcc");
-                spotEntry(14, rgb(pal.needBand), tr("new band or mode for its DXCC"), "need.newband");
-                spotEntry(14, rgb(pal.worked), tr("its DXCC worked on the band"), "need.worked");
-                spotEntry(14, rgb(pal.confirmed), tr("its DXCC confirmed on the band"), "need.confirmed");
-                break;
-        }
-        bool potaShown = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return potaSpot(s.spot); });
-        if (_look.colorBy == 0) {  // by their park: not hunted, hunted; both while either is hidden, so the legend keeps its rows
-            if (potaShown || _look.legendHidden.count("spot.pota.new") || _look.legendHidden.count("spot.pota.hunted")) {
-                spotEntry(15, rgb(pal.potaNew), tr("POTA activators: a park you haven't hunted"), "spot.pota.new");
-                spotEntry(15, rgb(pal.potaHunted), tr("POTA activators: a park you've hunted"), "spot.pota.hunted");
-            }
-        } else if (_look.legendHidden.count("spot.pota") || potaShown) {
-            spotEntry(15, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("POTA activators spotted (at their park)"), "spot.pota");
-        }
-        // Who hears turns the reports around: the triangle is the station chosen, the markers the stations that heard it.
-        bool whoHears = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return s.spot.hearer; });
-        if (_look.spotters != 0 && !_spotters.empty())
-            rows.push_back({13, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
-    }
-    if ((_look[kLayerIota].show || _look[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
-        NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);
-        rows.push_back({7, nil, tr("IOTA groups")});
-        if (_look[kLayerIota].show) {
-            rows.push_back({0, [tint colorWithAlphaComponent:0.42], tr("confirmed")});
-            rows.push_back({0, [tint colorWithAlphaComponent:0.22], tr("worked")});
-        }
-        if (_look[kLayerIota].overlay) rows.push_back({9, [tint colorWithAlphaComponent:0.75], tr("not worked")});
+    for (const mapview::MapLayerSpec *l : mapview::layersInLegend()) {  // the layers' own sections, each in its place
+        using Section = void (*)(id, SEL, std::vector<ADIFLegendRow> &);
+        size_t before = rows.size();
+        ((Section)[self methodForSelector:l->legend.method])(self, l->legend.method, rows);
+        for (size_t i = before; i < rows.size(); ++i) rows[i].layer = l->id;
+        if (rows.size() > before) _legendLayers.push_back(l->id);
     }
     if (rows.empty()) return [self legendAt:NSZeroRect];
     if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty(); })) rows.push_back({8, nil, tr("Click an entry to hide or show it"), "", false, true});
@@ -1891,6 +1828,100 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         }
         [NSGraphicsContext restoreGraphicsState];
     }
+}
+
+#pragma mark - The layers' legend sections
+
+- (void)potaLegend:(std::vector<ADIFLegendRow> &)rows {
+    const MapPalette &pal = paletteAt(_look.palette);
+    mapview::KeptLegendSums &sums = [self caches].legend;  // its key kept up to date by drawLegend
+    if ((_look[kLayerPota].show || _look[kLayerPota].overlay) && ADIFPotaParks().size()) {
+        if (!sums.counted) {
+            MAP_INTERVAL("legendSummed");
+            std::set<std::string> hunted, activated;  // by the list's reference (K-0001 is US-0001)
+            for (const auto &[ref, w] : _potaWork) {
+                const adif::PotaPark *p = ADIFPotaParks().find(ref);
+                if (!w.hunted.empty()) hunted.insert(p ? p->ref : ref);
+                if (!w.activated.empty()) activated.insert(p ? p->ref : ref);
+            }
+            sums.hunted = hunted.size(), sums.activated = activated.size(), sums.counted = true;
+        }
+        rows.push_back({7, nil, trf("POTA parks: {hunted} hunted, {activated} activated",
+                                    {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
+        if (_look[kLayerPota].show) {
+            rows.push_back({10, rgb(pal.worked), tr("hunted (in the map's colours)")});
+            rows.push_back({11, rgb(pal.me), tr("activated by you")});
+        }
+        if (_look[kLayerPota].overlay)
+            rows.push_back({12, rgb(pal.park), _parkPlacesName.empty() ? tr("not worked") : trf("not worked, in {places}", {{"places", _parkPlacesName}})});
+    }
+}
+
+- (void)spotsLegend:(std::vector<ADIFLegendRow> &)rows {
+    const MapPalette &pal = paletteAt(_look.palette);
+    auto spotEntry = [&](int kind, NSColor *color, const std::string &text, const std::string &id) {
+        rows.push_back(switchableRow(kind, color, text, id, _look.legendHidden.count(id) > 0));
+    };
+    if (_look[kLayerSpots].show && (!_spots.empty() || !_legendSpotBands.empty())) {
+        rows.push_back({7, nil, tr("Spots")});
+        // The spots' colours, as Colour by says (their own key: the QSOs' may not show).
+        NSColor *grey = [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1];
+        switch (_look.colorBy) {
+            case 1: {
+                std::vector<std::string> bands = _legendSpotBands;  // those the legend hid too
+                for (const ADIFMapSpot &s : _spots)
+                    if (!s.spot.band.empty() && std::find(bands.begin(), bands.end(), s.spot.band) == bands.end()) bands.push_back(s.spot.band);
+                std::sort(bands.begin(), bands.end(), [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
+                if (bands.size() > 10) bands.resize(10);
+                rows.push_back({14, grey, tr("stations spotted (in their band's colour)")});
+                for (const std::string &b : bands) spotEntry(14, [self bandColor:b], b, "band." + b);
+                break;
+            }
+            case 2:
+                for (int m = 0; m < 3; ++m) rows.push_back({14, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
+                break;
+            case 3:
+            case 4: rows.push_back({14, grey, tr("stations spotted (by your QSOs with them; grey: none)")}); break;
+            default:
+                spotEntry(14, rgb(pal.needDxcc), tr("new DXCC"), "need.newdxcc");
+                spotEntry(14, rgb(pal.needBand), tr("new band or mode for its DXCC"), "need.newband");
+                spotEntry(14, rgb(pal.worked), tr("its DXCC worked on the band"), "need.worked");
+                spotEntry(14, rgb(pal.confirmed), tr("its DXCC confirmed on the band"), "need.confirmed");
+                break;
+        }
+        bool potaShown = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return potaSpot(s.spot); });
+        if (_look.colorBy == 0) {  // by their park: not hunted, hunted; both while either is hidden, so the legend keeps its rows
+            if (potaShown || _look.legendHidden.count("spot.pota.new") || _look.legendHidden.count("spot.pota.hunted")) {
+                spotEntry(15, rgb(pal.potaNew), tr("POTA activators: a park you haven't hunted"), "spot.pota.new");
+                spotEntry(15, rgb(pal.potaHunted), tr("POTA activators: a park you've hunted"), "spot.pota.hunted");
+            }
+        } else if (_look.legendHidden.count("spot.pota") || potaShown) {
+            spotEntry(15, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("POTA activators spotted (at their park)"), "spot.pota");
+        }
+        // Who hears turns the reports around: the triangle is the station chosen, the markers the stations that heard it.
+        bool whoHears = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return s.spot.hearer; });
+        if (_look.spotters != 0 && !_spotters.empty())
+            rows.push_back({13, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
+    }
+}
+
+- (void)iotaLegend:(std::vector<ADIFLegendRow> &)rows {
+    const MapPalette &pal = paletteAt(_look.palette);
+    if ((_look[kLayerIota].show || _look[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
+        NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);
+        rows.push_back({7, nil, tr("IOTA groups")});
+        if (_look[kLayerIota].show) {
+            rows.push_back({0, [tint colorWithAlphaComponent:0.42], tr("confirmed")});
+            rows.push_back({0, [tint colorWithAlphaComponent:0.22], tr("worked")});
+        }
+        if (_look[kLayerIota].overlay) rows.push_back({9, [tint colorWithAlphaComponent:0.75], tr("not worked")});
+    }
+}
+
+- (NSString *)legendLayersForTests {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (int l : _legendLayers) [names addObject:mapview::mapLayer((MapLayerId)l).ident];
+    return [names componentsJoinedByString:@" "];
 }
 
 // ── Pointer and keys ──

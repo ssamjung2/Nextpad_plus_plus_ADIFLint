@@ -273,6 +273,65 @@ static void layerTableBoxes() {
           strays.empty() ? "each its own" : strays.c_str());
 }
 
+// The layers whose rows the legend drew last (-[ADIFMapView legendLayersForTests]), the map drawn first.
+static std::string legendLayers() {
+    SEL sel = NSSelectorFromString(@"legendLayersForTests");
+    if (![mapView respondsToSelector:sel]) return "(none)";
+    [mapView display];
+    NSString *names = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, sel);
+    return names.UTF8String;
+}
+
+// Each layer's legend row from its entry: a layer with a Show box has the colour key its Show is drawn in, or a section of its own;
+// shown alone, the legend draws its row and no other layer's; all shown, the legend draws them in the table's order (the colour key's
+// layers, then the sections by their places).
+static void layerTableLegend() {
+    std::vector<std::vector<std::string>> table = layerTable();
+    std::string none;
+    for (const std::vector<std::string> &t : table)
+        if (t.size() < 12 || (t[5] != "-" && t[9] == "-" && (t[10] == "0" || t[11] != "1"))) none += " " + (t.size() > 2 ? t[2] : "?") + ";";
+    CHECK(table.size() == std::size(kLayersKept) && none.empty(), "each layer with a Show box has its legend row: a colour key or a section of its own (%s)",
+          none.empty() ? "all" : none.c_str());
+    // Every layer off but one, then all; the contacts off (they share the colour key); the spots left (their feeds), none in view here.
+    NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
+    std::map<std::string, std::vector<NSControlStateValue>> was;
+    for (const auto &k : kLayersKept)
+        for (NSString *kind in kinds) was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
+    NSControlStateValue contactsWere = contactsBox.state;
+    setBox(contactsBox, false);
+    auto allOff = [&] {
+        for (const auto &k : kLayersKept) {
+            if (!std::strcmp(k[0], "spots")) continue;
+            for (NSString *kind in @[ @"show", @"overlay" ])
+                if (NSButton *b = mapBox(kind, @(k[0])); b && b.state == NSControlStateValueOn) setBox(b, false);
+        }
+    };
+    std::string alone, sections, keyed;
+    std::vector<std::pair<int, std::string>> placed;
+    for (const std::vector<std::string> &t : table) {
+        if (t.size() < 12 || t[5] == "-" || t[1] == "spots") continue;
+        allOff();
+        setBox(mapBox(@"show", @(t[1].c_str())), true);
+        std::string drawn = legendLayers();
+        if (drawn != t[1]) alone += " " + t[2] + " alone: " + (drawn.empty() ? "nothing" : drawn) + ";";
+        if (t[9] != "-") keyed += (keyed.empty() ? "" : " ") + t[1];
+        else placed.push_back({std::atoi(t[10].c_str()), t[1]});
+    }
+    std::stable_sort(placed.begin(), placed.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::string expected = keyed;
+    for (const auto &[place, ident] : placed) expected += " " + ident;
+    for (const std::vector<std::string> &t : table)
+        if (t.size() >= 12 && t[5] != "-" && t[1] != "spots") setBox(mapBox(@"show", @(t[1].c_str())), true);
+    std::string together = legendLayers();
+    CHECK(alone.empty() && together == expected, "each layer shown alone draws its legend row and no other's; all shown, the legend has them in "
+          "the table's order (%s; %s)", alone.empty() ? "each its own" : alone.c_str(), together.c_str());
+    allOff();
+    for (const auto &k : kLayersKept)
+        for (NSUInteger b = 0; b < kinds.count; ++b)
+            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b]) setBox(box, was[k[0]][b] == NSControlStateValueOn);
+    setBox(contactsBox, contactsWere == NSControlStateValueOn);
+}
+
 #pragma mark - Other programs and the Layers section
 
 void programs() {
@@ -362,6 +421,7 @@ void programs() {
               "the sidebar's palettes: Light chosen with a click, then back (%s)", setting(@"mapPalette").UTF8String);
     }
     layerTableBoxes();
+    layerTableLegend();
     [mapw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(mapw.contentView) == 0, "the map's controls do not overlap (%d)", overlaps(mapw.contentView));
 }

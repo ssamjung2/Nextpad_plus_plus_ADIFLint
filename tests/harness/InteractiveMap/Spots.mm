@@ -488,6 +488,10 @@ void spots() {
             NSString *all = [names componentsJoinedByString:@" | "];
             CHECK([all containsString:@"POTA activators: a park you haven't hunted"] && [all containsString:@"POTA activators: a park you've hunted"],
                   "the legend: POTA activators by their park (%s)", all.UTF8String);
+            SEL drawnSel = NSSelectorFromString(@"legendLayersForTests");  // the layers whose rows it drew, the spots' among them
+            NSString *drawn = [mapView respondsToSelector:drawnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, drawnSel) : @"";
+            CHECK([[drawn componentsSeparatedByString:@" "] containsObject:@"spots"], "the legend: the spots' section, from the Spots layer's entry (%s)",
+                  drawn.UTF8String);
         }
         pick(colour, @"Colour by band");
         [kind sendAction:kind.action to:kind.target];
