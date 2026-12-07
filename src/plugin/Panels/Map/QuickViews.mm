@@ -374,8 +374,8 @@ void chooseQuickView(NSInteger row) {
     }
     if (row < 0 || (size_t)row >= sizeof kHistoryViews / sizeof kHistoryViews[0]) return;
     const HistoryView &v = kHistoryViews[row];
-    for (const LayerUi &l : kLayerUi) {
-        if (l.id == kLayerSpots || l.id == kLayerCities) continue;
+    for (const MapLayerSpec &l : mapLayers()) {
+        if (!l.showSetting || l.boxes != LayerBoxes::WorkedAllLabels) continue;  // a layer with Worked: not the cities, nor the spots
         bool focus = v.layer == -1 || v.layer == -3 ? l.id == kLayerSquares || l.id == kLayerCountries || l.id == kLayerPota : l.id == v.layer;
         if (l.showSetting) l.showSetting->set(focus);
         l.overlaySetting->set(focus && v.layer >= 0 ? true : l.overlaySetting->byDefault());

@@ -239,9 +239,9 @@ static std::pair<std::string, std::string> describeStyleSetting(const std::strin
     };
     for (const auto &[box, name] : kBoxes)
         if (key == box->key()) return {tr(name), onOff(box->byDefault())};
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         std::string layer = ADIFStd(T(l.title));
-        bool spots = l.id == kLayerSpots;
+        bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // All is Show; the overlay is the lines from the spotters
         if (l.showSetting && key == l.showSetting->key())
             return {spots ? layer : trf("{layer}: worked", {{"layer", layer}}), onOff(l.showSetting->byDefault())};
         if (key == l.overlaySetting->key())

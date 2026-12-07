@@ -62,8 +62,8 @@ bool mapShortcut(NSEvent *e) {
 void fillLayerMenu(NSMenu *menu) {
     [menu removeAllItems];
     std::string ident = ADIFStd(menu.title).substr(6);  // "layer:grid"
-    const LayerUi *layer = nullptr;
-    for (const LayerUi &l : kLayerUi)
+    const MapLayerSpec *layer = nullptr;
+    for (const MapLayerSpec &l : mapLayers())
         if (ADIFStd(l.ident) == ident) layer = &l;
     if (!layer) return;
     MapLayerId id = layer->id;
@@ -78,7 +78,7 @@ void fillLayerMenu(NSMenu *menu) {
         });
     };
     menu.autoenablesItems = NO;
-    if (id == kLayerSpots) {  // as its row: All, Labels; and the lines from the spotters
+    if (layer->boxes == LayerBoxes::AllLabelsLines) {  // as its row: All, Labels; and the lines from the spotters
         toggle(N(@"All"), mw.show[id]);
         toggle(N(@"Labels"), mw.labels[id]);
         toggle(N(@"Lines from the spotters"), mw.overlay[id]);
@@ -90,8 +90,8 @@ void fillLayerMenu(NSMenu *menu) {
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *only = [menu addItemWithTitle:T(@"Only This Layer") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(only, ^{  // this one shown, with its labels; the other layers (not the spots) off
-        for (const LayerUi &l : kLayerUi) {
-            if (l.id == kLayerSpots) continue;
+        for (const MapLayerSpec &l : mapLayers()) {
+            if (l.boxes == LayerBoxes::AllLabelsLines) continue;
             bool me = l.id == id;
             if (mw.show[l.id]) mw.show[l.id].state = me ? NSControlStateValueOn : NSControlStateValueOff;
             mw.overlay[l.id].state = me ? NSControlStateValueOn : NSControlStateValueOff;
@@ -99,7 +99,7 @@ void fillLayerMenu(NSMenu *menu) {
         }
         layerChanged(id, 1);
     });
-    if (layer->showSetting && id != kLayerPota && id != kLayerIota) {
+    if (layer->shadingMenu) {
         NSMenuItem *shade = [menu addItemWithTitle:T(@"Worked Areas' Shading") action:nil keyEquivalent:@""];
         NSMenu *sub = [[NSMenu alloc] init];
         int now = settings::mapAreaShade.get();

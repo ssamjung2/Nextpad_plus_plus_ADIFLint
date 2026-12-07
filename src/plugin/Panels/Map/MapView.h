@@ -533,6 +533,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)dropCachesForTests;
 /// What the drawing keeps now, a line a cache: its name, its entries and its size in bytes (estimated). For the benchmark.
 - (NSString *)cacheSizesForTests;
+/// The sidebar's layers as their table has them (MapLayerTable.h), a line a layer in its order, tab-separated: its identifier, its
+/// name, its sub-card, its boxes, its settings' keys (Show's "-" for none), whether it has words for VoiceOver. For the harness.
++ (NSString *)layerTableForTests;
 @end
 
 // What MapView.mm implements for the layers and the window.

@@ -542,7 +542,7 @@ void showSpotsPopover() {
 // A Labels box works while its layer shows (outlined, or its worked areas); off, it is faded, so
 // that it doesn't look like a box merely unticked.
 void labelsFollow() {
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         NSButton *b = mw.labels[l.id];
         b.enabled = mw.overlay[l.id].state == NSControlStateValueOn || (mw.show[l.id] && mw.show[l.id].state == NSControlStateValueOn);
         b.alphaValue = b.enabled ? 1 : moreContrast() ? 0.55 : 0.35;
@@ -550,14 +550,14 @@ void labelsFollow() {
     }
 }
 
-// A layer's box changed (0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Overlay
-// and Labels on too: the worked areas among all of them, named.
+// A layer's box changed (0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where Show
+// is Worked (the worked areas among all of them, named; spots: the lines from the spotters only when asked).
 void layerChanged(MapLayerId id, int which) {
     if (which == 0 && mw.show[id].state == NSControlStateValueOn) {
-        if (id != kLayerSpots) mw.overlay[id].state = NSControlStateValueOn;  // spots: lines from the spotters only when asked
+        if (mapLayer(id).boxes == LayerBoxes::WorkedAllLabels) mw.overlay[id].state = NSControlStateValueOn;
         mw.labels[id].state = NSControlStateValueOn;
     }
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         if (l.showSetting) l.showSetting->set(mw.show[l.id].state == NSControlStateValueOn);
         l.overlaySetting->set(mw.overlay[l.id].state == NSControlStateValueOn);
         l.labelsSetting->set(mw.labels[l.id].state == NSControlStateValueOn);

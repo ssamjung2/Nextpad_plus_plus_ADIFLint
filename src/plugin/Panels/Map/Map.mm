@@ -61,45 +61,6 @@ void saveHidden(const std::set<std::string> &hidden) {
     settings::mapHiddenProgramsSet.set("1");
 }
 
-// The layers' boxes: each layer's identifier, column title and settings (their defaults the boxes' at first). The keys are the
-// ones the earlier Show, Overlays and Labels rows saved, so choices carry over.
-const LayerUi kLayerUi[] = {
-    {kLayerSquares, @"grid", N(@"Grid squares"), &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, N(@"Each grid square worked, in the map's colours"),
-     N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
-     N(@"Field names (FN, EM...), and square names (FN31) when zoomed in")},
-    {kLayerCountries, @"countries", N(@"Countries"), &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
-     N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
-     @"a dot for one too small to shade"),
-     N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen")},
-    {kLayerStates, @"states", N(@"US states"), &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels,
-     N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
-     N(@"Each state's postal code, where it fits")},
-    {kLayerCounties, @"counties", N(@"US counties"), &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
-     N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
-     N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits")},
-    {kLayerCq, @"cq", N(@"CQ zones"), &settings::mapShowCq, &settings::mapCqZones, &settings::mapCqLabels,
-     N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
-     N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers")},
-    {kLayerItu, @"itu", N(@"ITU zones"), &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels,
-     N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
-     N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers")},
-    {kLayerPota, @"pota", N(@"POTA"), &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels,
-     N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
-     @"POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"),
-     N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
-     N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
-     @"names once zoomed in to fewer")},
-    {kLayerIota, @"iota", N(@"IOTA"), &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels,
-     N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
-     N(@"Each group's reference (EU-005), and its name where there is room")},
-    {kLayerCities, @"cities", N(@"Cities"), nullptr, &settings::mapCities, &settings::mapCityLabels, nil,
-     N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other")},
-    {kLayerSpots, @"spots", N(@"Spots"), &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels,
-     N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
-     @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
-     N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room")},
-};
-
 ADIFMapLook savedLook() {
     ADIFMapLook s;
     static const double kSizes[] = {0.75, 1.0, 1.4, 1.9};
@@ -109,10 +70,9 @@ ADIFMapLook savedLook() {
     s.fill = settings::mapSquareFill.get();
     s.marker = kSizes[settings::mapMarkerSize.get()];
     s.contact = settings::mapContactMarker.get();
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         LayerState &st = s.layer[l.id];
-        // POTA's Show was the Parks box (mapParks): its default when Show was never set.
-        bool showOn = l.id == kLayerPota ? settings::mapParks.get() : l.showSetting && l.showSetting->byDefault();
+        bool showOn = l.showDefault ? l.showDefault->get() : l.showSetting && l.showSetting->byDefault();
         st.show = l.showSetting && l.showSetting->get(showOn);
         st.overlay = l.overlaySetting->get();
         st.labels = l.labelsSetting->get();

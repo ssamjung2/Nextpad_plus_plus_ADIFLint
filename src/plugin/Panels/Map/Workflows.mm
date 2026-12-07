@@ -26,7 +26,7 @@ int quickView() {
 // layer table's). A saved view writes its values in this order, and mapUserViews' JSON shows it.
 std::vector<std::string> workflowKeys() {
     auto box = [](const settings::Spec *s) {
-        for (const LayerUi &l : kLayerUi)
+        for (const MapLayerSpec &l : mapLayers())
             if ((l.showSetting && &l.showSetting->spec == s) || &l.overlaySetting->spec == s || &l.labelsSetting->spec == s) return true;
         return false;
     };
@@ -89,7 +89,7 @@ void workflowBars(int wf) {
 void syncControls() {
     ADIFMapLook saved = savedLook();
     auto state = [](bool on) { return on ? NSControlStateValueOn : NSControlStateValueOff; };
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         if (mw.show[l.id]) mw.show[l.id].state = state(saved[l.id].show);
         mw.overlay[l.id].state = state(saved[l.id].overlay);
         mw.labels[l.id].state = state(saved[l.id].labels);

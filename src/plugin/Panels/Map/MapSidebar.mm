@@ -148,10 +148,10 @@ NSView *spotsCardBody() {
 #pragma mark - The Layers card
 
 // The layers' boxes, a row a layer in the Layers card's first three sub-cards (worked areas, programs, places), with their
-// Worked, All and Labels boxes under their headings.
+// Worked, All and Labels boxes under their headings: each layer's from its entry (mapLayers), in the table's order.
 NSMutableArray<NSView *> *layerGroupCards() {
     ADIFMapLook saved = savedLook();
-    auto box = [](bool on, NSString *kind, const LayerUi &l, NSString *tip, NSString *spoken) {
+    auto box = [](bool on, NSString *kind, const MapLayerSpec &l, NSString *tip, NSString *spoken) {
         NSButton *b = ADIFCheckbox(@"", on);
         b.identifier = [NSString stringWithFormat:@"map.%@.%@", kind, l.ident];
         b.toolTip = T(tip);
@@ -203,31 +203,28 @@ NSMutableArray<NSView *> *layerGroupCards() {
     std::vector<LayerGroup> layerGroups = {{@"areas", N(@"Worked areas"), @"square.grid.3x3.fill", [NSMutableArray array]},
                                            {@"programs", N(@"Programs"), @"leaf", [NSMutableArray array]},
                                            {@"places", N(@"Places"), @"mappin.and.ellipse", [NSMutableArray array]}};
-    size_t group = 0;
-    for (const LayerUi &l : kLayerUi) {
-        mw.show[l.id] = l.showSetting ? box(saved[l.id].show, @"show", l, l.showTip, l.id == kLayerSpots ? N(@"Show %@") : N(@"Show worked %@")) : nil;
+    for (const MapLayerSpec &l : mapLayers()) {
+        bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // spots are never "worked": All shows them, Labels their calls
+        mw.show[l.id] = l.showSetting ? box(saved[l.id].show, @"show", l, l.showTip, spots ? N(@"Show %@") : N(@"Show worked %@")) : nil;
         mw.overlay[l.id] = box(saved[l.id].overlay, @"overlay", l, l.overlayTip, N(@"Overlay %@"));
         mw.labels[l.id] = box(saved[l.id].labels, @"labels", l, l.labelsTip, N(@"Labels for %@"));
-        if (l.id == kLayerPota || l.id == kLayerCities) {
-            if (l.id == kLayerCities)  // the programs' last row: the others
-                [layerGroups[group].rows addObject:@[ mw.programs, mw.otherBox, [NSGridCell emptyContentView], [NSGridCell emptyContentView] ]];
-            group = l.id == kLayerPota ? 1 : 2;
-        }
+        NSMutableArray *rows = layerGroups[(size_t)l.card].rows;
         NSTextField *name = ADIFLabel(l.title);
         name.menu = [[NSMenu alloc] initWithTitle:[@"layer:" stringByAppendingString:l.ident]];  // filled by the list's menu delegate
         name.toolTip = T(@"Right-click for this layer's menu: its boxes, this layer only, the shading");
         name.identifier = [@"map.layername." stringByAppendingString:l.ident];
         name.menu.delegate = mw.listRows;  // which fills it as it opens
-        if (l.id == kLayerSpots) {  // spots are never "worked": All shows them, Labels their calls; the lines from the spotters are in Spots
-            mw.show[l.id].toolTip = T(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), "
-                                      @"coloured as Colour by says");
-            [layerGroups[group].rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], mw.labels[l.id] ]];
+        if (spots) {  // All and Labels in the row; the lines from the spotters a box of the Spots card's
+            [rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], mw.labels[l.id] ]];
             mw.overlay[l.id].title = T(@"Lines from the spotters");
             mw.overlay[l.id].accessibilityLabel = nil;  // its title says it now
             continue;
         }
-        [layerGroups[group].rows addObject:@[ name, mw.show[l.id] ?: [NSGridCell emptyContentView], mw.overlay[l.id], mw.labels[l.id] ]];
+        [rows addObject:@[ name, mw.show[l.id] ?: [NSGridCell emptyContentView], mw.overlay[l.id], mw.labels[l.id] ]];
     }
+    // The programs' last row: the others.
+    [layerGroups[(size_t)LayerCard::Programs].rows
+        addObject:@[ mw.programs, mw.otherBox, [NSGridCell emptyContentView], [NSGridCell emptyContentView] ]];
     NSMutableArray<NSView *> *layerCards = [NSMutableArray array];
     // The boxes' columns: each as wide as its heading or its box in this language, and the same in
     // every card, so the boxes line up under the headings from one card to the next.
@@ -253,7 +250,7 @@ NSMutableArray<NSView *> *layerGroupCards() {
         [layerCards addObject:layerGroupCard(g.name, g.title, g.symbol, grid)];
     }
     labelsFollow();
-    for (const LayerUi &l : kLayerUi) {
+    for (const MapLayerSpec &l : mapLayers()) {
         MapLayerId id = l.id;
         if (mw.show[id]) ADIFOnAction(mw.show[id], ^{ layerChanged(id, 0); });
         ADIFOnAction(mw.overlay[id], ^{ layerChanged(id, 1); });

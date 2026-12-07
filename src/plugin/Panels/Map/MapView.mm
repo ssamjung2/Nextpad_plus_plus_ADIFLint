@@ -935,6 +935,17 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     ] componentsJoinedByString:@"; "];
 }
 
++ (NSString *)layerTableForTests {
+    static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines"};
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (const mapview::MapLayerSpec &l : mapview::mapLayers())
+        [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d", (int)l.id, l.ident, l.title, kCards[(int)l.card],
+                                                    kBoxes[(int)l.boxes], l.showSetting ? l.showSetting->key() : "-",
+                                                    l.overlaySetting->key(), l.labelsSetting->key(),
+                                                    l.title.length && mapview::layerAbout(l).length]];
+    return [lines componentsJoinedByString:@"\n"];
+}
+
 // A point on the map in view coordinates; far outside the view when it has no place.
 - (NSPoint)viewPointForLon:(double)lon lat:(double)lat {
     double x, y;

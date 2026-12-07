@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's layers: Region with the zones and states, Countries, worked states shaded, More Filters' places, US counties
-// and cities to city level, IOTA (its groups downloaded in Settings); then the other programs' box and the Layers section's groups.
+// and cities to city level, IOTA (its groups downloaded in Settings); then the other programs' box, the Layers section's groups, and
+// the layer table (each layer's entry, its row and its boxes' settings).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -150,6 +151,128 @@ void overlays() {
 
 }
 
+#pragma mark - The layer table
+
+// The sidebar's layers as the stored keys have them (never changed): identifier, name, sub-card, then Show's key ("-": none), All's
+// and Labels'.
+static const char *const kLayersKept[][6] = {
+    {"grid", "Grid squares", "areas", "mapSquares", "mapGrid", "mapLabels"},
+    {"countries", "Countries", "areas", "mapDxcc", "mapCountries", "mapCountryLabels"},
+    {"states", "US states", "areas", "mapShowStates", "mapUsStates", "mapStateLabels"},
+    {"counties", "US counties", "areas", "mapShowCounties", "mapCounties", "mapCountyLabels"},
+    {"cq", "CQ zones", "areas", "mapShowCq", "mapCqZones", "mapCqLabels"},
+    {"itu", "ITU zones", "areas", "mapShowItu", "mapItuZones", "mapItuLabels"},
+    {"pota", "POTA", "programs", "mapShowPota", "mapPota", "mapPotaLabels"},
+    {"iota", "IOTA", "programs", "mapShowIota", "mapIota", "mapIotaLabels"},
+    {"cities", "Cities", "places", "-", "mapCities", "mapCityLabels"},
+    {"spots", "Spots", "places", "mapShowSpots", "mapSpotLines", "mapSpotLabels"},
+};
+
+// The layer table's lines (+[ADIFMapView layerTableForTests]), each split at its tabs.
+static std::vector<std::vector<std::string>> layerTable() {
+    Class view = NSClassFromString(@"ADIFMapView");
+    SEL sel = NSSelectorFromString(@"layerTableForTests");
+    std::vector<std::vector<std::string>> out;
+    if (![view respondsToSelector:sel]) return out;
+    NSString *table = ((NSString * (*)(id, SEL)) objc_msgSend)(view, sel);
+    for (NSString *line in [table componentsSeparatedByString:@"\n"]) {
+        std::vector<std::string> fields;
+        for (NSString *f in [line componentsSeparatedByString:@"\t"]) fields.push_back(f.UTF8String);
+        out.push_back(fields);
+    }
+    return out;
+}
+
+// The sidebar's layers come from their table: each layer's entry has the identifier, name, sub-card and settings it had and words
+// for VoiceOver; the sidebar shows them in the table's order, each in its sub-card; each box keeps its own layer's setting, no other.
+static void layerTableBoxes() {
+    std::vector<std::vector<std::string>> table = layerTable();
+    std::string wrong;
+    for (size_t i = 0; i < std::size(kLayersKept); ++i) {
+        const char *const *k = kLayersKept[i];
+        if (i >= table.size() || table[i].size() < 9) {
+            wrong += std::string(" ") + k[1] + ": no entry;";
+            continue;
+        }
+        const std::vector<std::string> &t = table[i];
+        static const char *const kWhat[] = {"identifier", "name", "sub-card", "Show's key", "All's key", "Labels' key"};
+        const size_t kField[] = {1, 2, 3, 5, 6, 7};
+        if (t[0] != std::to_string(i)) wrong += std::string(" ") + k[1] + ": not at its place;";
+        for (size_t f = 0; f < 6; ++f)
+            if (t[kField[f]] != k[f]) wrong += std::string(" ") + k[1] + ": its " + kWhat[f] + " " + t[kField[f]] + " (not " + k[f] + ");";
+        if (t[8] != "1") wrong += std::string(" ") + k[1] + ": no words for VoiceOver;";
+    }
+    if (table.size() != std::size(kLayersKept)) wrong += " " + std::to_string(table.size()) + " entries;";
+    CHECK(wrong.empty(), "the layer table: its %zu layers in order, each with its identifier, name, sub-card, settings and words for VoiceOver (%s)",
+          std::size(kLayersKept), wrong.empty() ? "all" : wrong.c_str());
+
+    // The sidebar's rows: the layers' names in the table's order, each in its sub-card (the programs' Others row after them).
+    std::string order, expected;
+    for (NSString *card in @[ @"areas", @"programs", @"places" ]) {
+        NSGridView *grid = (NSGridView *)viewWithIdentifier(mapw.contentView, [@"map.layers." stringByAppendingString:card]);
+        order += std::string(order.empty() ? "" : "; ") + card.UTF8String + ":";
+        expected += std::string(expected.empty() ? "" : "; ") + card.UTF8String + ":";
+        for (NSInteger r = 0; [grid isKindOfClass:NSGridView.class] && r < grid.numberOfRows; ++r) {
+            NSString *ident = [grid cellAtColumnIndex:0 rowIndex:r].contentView.identifier;
+            if ([ident hasPrefix:@"map.layername."]) order += std::string(" ") + [ident substringFromIndex:14].UTF8String;
+        }
+        for (const std::vector<std::string> &t : table)
+            if (t.size() > 3 && t[3] == card.UTF8String) expected += " " + t[1];
+    }
+    CHECK(order == expected && table.size() == std::size(kLayersKept), "the sidebar shows the table's layers in its order, each in its sub-card (%s)",
+          order.c_str());
+
+    // Each box keeps its own layer's setting: ticked or not, its key follows and no other layer's key changes. (Not the spots' All,
+    // which starts their feeds: the table's line above holds its key.)
+    std::vector<std::string> keys;
+    for (const auto &k : kLayersKept)
+        for (int f = 3; f < 6; ++f)
+            if (std::strcmp(k[f], "-")) keys.push_back(k[f]);
+    auto values = [&] {
+        std::map<std::string, std::string> v;
+        for (const std::string &key : keys) v[key] = iniValue(key);
+        return v;
+    };
+    std::map<std::string, std::string> before = values();
+    std::string quickView = iniValue("mapQuickView"), strays;
+    size_t flipped = 0;
+    for (size_t i = 0; i < std::size(kLayersKept); ++i) {
+        const char *const *k = kLayersKept[i];
+        NSString *ident = @(k[0]);
+        NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
+        NSButton *boxes[3];
+        NSControlStateValue was[3];
+        for (int b = 0; b < 3; ++b) boxes[b] = mapBox(kinds[b], ident), was[b] = boxes[b].state;
+        for (int b = 0; b < 3; ++b) {
+            const char *key = k[3 + b];
+            if (!std::strcmp(key, "-") || (b == 0 && !std::strcmp(k[0], "spots"))) continue;
+            if (!boxes[b]) {
+                strays += std::string(" ") + k[1] + ": no " + kinds[b].UTF8String + " box;";
+                continue;
+            }
+            for (int pass = 0; pass < 2; ++pass) {
+                std::map<std::string, std::string> then = values();
+                bool on = boxes[b].state != NSControlStateValueOn;
+                setBox(boxes[b], on);
+                std::map<std::string, std::string> now = values();
+                if (now[key] != (on ? "1" : "0")) strays += std::string(" ") + k[1] + "'s " + kinds[b].UTF8String + " box: " + key + " is " + now[key] + ";";
+                for (const std::string &other : keys)
+                    if (now[other] != then[other] && other != k[3] && other != k[4] && other != k[5])
+                        strays += std::string(" ") + k[1] + "'s " + kinds[b].UTF8String + " box changed " + other + ";";
+                ++flipped;
+            }
+        }
+        for (int b = 0; b < 3; ++b)
+            if (boxes[b] && boxes[b].state != was[b]) setBox(boxes[b], was[b] == NSControlStateValueOn);
+    }
+    std::map<std::string, std::string> after = values();
+    for (const std::string &key : keys)
+        if (!before[key].empty() && after[key] != before[key]) strays += " " + key + " not as it was;";  // empty: never set yet
+    if (iniValue("mapQuickView") != quickView) strays += " the Quick View not as it was;";
+    CHECK(strays.empty() && flipped >= 50, "each layer's boxes keep that layer's settings and no other's, %zu ticks (%s)", flipped,
+          strays.empty() ? "each its own" : strays.c_str());
+}
+
 #pragma mark - Other programs and the Layers section
 
 void programs() {
@@ -238,6 +361,7 @@ void programs() {
         CHECK(light && [setting(@"mapPalette") isEqualToString:wasText],
               "the sidebar's palettes: Light chosen with a click, then back (%s)", setting(@"mapPalette").UTF8String);
     }
+    layerTableBoxes();
     [mapw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(mapw.contentView) == 0, "the map's controls do not overlap (%d)", overlaps(mapw.contentView));
 }

@@ -318,13 +318,11 @@ bool moreContrast();
 NSColor *faintInk();
 std::set<std::string> hiddenPrograms();
 void saveHidden(const std::set<std::string> &hidden);
-struct LayerUi {
-    MapLayerId id;
-    NSString *ident, *title;
-    const settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no Show box: nullptr
-    NSString *showTip, *overlayTip, *labelsTip;
-};
-extern const LayerUi kLayerUi[kLayerCount];
+using mapview::MapLayerSpec;  // the sidebar's layers (MapLayerTable.h)
+using mapview::mapLayers;
+using mapview::mapLayer;
+using mapview::LayerBoxes;
+using mapview::LayerCard;
 using mapdisplay::spottersFallback;
 using mapdisplay::kPaletteTitles;
 ADIFMapLook savedLook();

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's picture layers: the map is drawn as these, bottom first, each a view of its own drawn again only when what it
+// The Interactive Map's layer tables: the sidebar's layers (mapLayers: what a layer is to the person, its boxes and their settings),
+// and the picture's layers (pictureLayers: how the map is drawn, and which sidebar layers each draws).
+//
+// The sidebar's layers: a layer (MapLayerId) is its entry here and its own drawing. The sidebar's rows, the boxes' identifiers,
+//            settings and tooltips, the layer's menu, What Changed's names, the boxes a Quick View sets and the saved look come from
+//            its entry (MapSidebar.mm, MapShortcuts.mm, OperatingStyles.mm, QuickViews.mm, SpotsSection.mm, Map.mm).
+//
+// The picture's layers: the map is drawn as these, bottom first, each a view of its own drawn again only when what it
 // shows changes. Each is a run of the drawing's parts in their order, so drawn in this order into one picture they give the bytes
 // one drawing of them all gives. During a gesture (MapGesture.mm) the surface's layers are drawn again for the view at each step on
 // the flat maps, and on the globe turned on the GPU (MapTurn.mm) or drawn again; the marks' layers are children of the marks' mover,
@@ -13,13 +20,101 @@
 // See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/WINDOWING_ARCHITECTURE.md, G5 and 10.6.
 #pragma once
 
+#import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
+
+#include "adif_settings.h"
 
 #include <array>
 #include <cstdint>
 #include <tuple>
 
 namespace mapview {
+
+#pragma mark - The sidebar's layers
+
+/// The Layers card's sub-cards a layer's row can be in, in the card's order.
+enum class LayerCard : uint8_t { Areas, Programs, Places };
+
+/// A layer's boxes. Most have Worked (Show: what the log worked on it), All (the overlay: the whole layer) and Labels in their row;
+/// ticking Worked ticks All and Labels too. Spots are never worked: All (Show) and Labels in their row, the overlay (the lines from
+/// the spotters) a box of the Spots card's; ticking All ticks Labels.
+enum class LayerBoxes : uint8_t { WorkedAllLabels, AllLabelsLines };
+
+/// A sidebar layer: who it is (its identifier and name), its row (the sub-card, the boxes), the settings its boxes keep, their
+/// tooltips, and what it shows in a sentence.
+struct MapLayerSpec {
+    MapLayerId id;
+    NSString *ident;  // its boxes' identifiers (map.show., map.overlay., map.labels. and this) and its name's (map.layername.)
+    NSString *title;  // its name: in its row, its boxes' spoken names, What Changed
+    LayerCard card;
+    LayerBoxes boxes;
+    const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no Show box: nullptr
+    const adif::settings::Flag *showDefault;  // Show's default while Show was never set: another setting's (a box before it), else nullptr
+    NSString *showTip, *overlayTip, *labelsTip;
+    bool shadingMenu;  // its menu has Worked Areas' Shading
+    NSString *about;   // what it shows, for VoiceOver: nil when its Worked box's tooltip says it (else its All box's)
+};
+
+/// The sidebar's layers, in MapLayerId's order: the sidebar's rows are in this order, each in its sub-card. The keys are the ones the
+/// earlier Show, Overlays and Labels rows saved, so choices carry over.
+inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
+    namespace settings = adif::settings;
+    using C = LayerCard;
+    using B = LayerBoxes;
+    static const std::array<MapLayerSpec, kLayerCount> table = {{
+        {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels, &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
+         N(@"Each grid square worked, in the map's colours"),
+         N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
+         N(@"Field names (FN, EM...), and square names (FN31) when zoomed in"), true, nil},
+        {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels, &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
+         nullptr,
+         N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
+         @"a dot for one too small to shade"),
+         N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen"),
+         true, nil},
+        {kLayerStates, @"states", N(@"US states"), C::Areas, B::WorkedAllLabels, &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels, nullptr,
+         N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
+         N(@"Each state's postal code, where it fits"), true, nil},
+        {kLayerCounties, @"counties", N(@"US counties"), C::Areas, B::WorkedAllLabels, &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
+         nullptr, N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
+         N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits"), true, nil},
+        {kLayerCq, @"cq", N(@"CQ zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowCq, &settings::mapCqZones, &settings::mapCqLabels, nullptr,
+         N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
+         N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers"), true, nil},
+        {kLayerItu, @"itu", N(@"ITU zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels, nullptr,
+         N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
+         N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers"), true, nil},
+        // POTA's Show was the Parks box (mapParks): its default while Show was never set.
+        {kLayerPota, @"pota", N(@"POTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels, &settings::mapParks,
+         N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
+         @"POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"),
+         N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
+         N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
+         @"names once zoomed in to fewer"),
+         false, nil},
+        {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
+         N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
+         N(@"Each group's reference (EU-005), and its name where there is room"), false, nil},
+        {kLayerCities, @"cities", N(@"Cities"), C::Places, B::WorkedAllLabels, nullptr, &settings::mapCities, &settings::mapCityLabels, nullptr, nil,
+         N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other"),
+         false, nil},
+        {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines, &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
+         N(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), coloured as Colour by says"),
+         N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), true,
+         N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
+         @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade")},
+    }};
+    return table;
+}
+
+/// A layer's entry.
+inline const MapLayerSpec &mapLayer(MapLayerId id) { return mapLayers()[(size_t)id]; }
+
+/// What a layer shows, in a sentence (untranslated): its own words, else its Worked box's tooltip, else its All box's.
+inline NSString *layerAbout(const MapLayerSpec &l) { return l.about ?: l.showTip ?: l.overlayTip; }
+
+#pragma mark - The picture's layers
 
 /// The picture's layers, bottom first. Ground holds the base map past the view's edges (a layer of its own, MapPicture.mm: a pan by
 /// less than its margin places it by whole pixels instead of drawing it again); Ground to Sky are the surface, Lines to Selection the
