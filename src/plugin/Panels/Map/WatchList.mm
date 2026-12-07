@@ -21,6 +21,12 @@ namespace map {
 
 // ── The watch list: the calls, references and DXCC entities you want to know are on the air ──
 
+// The watch list's editor: its popover and its tokens, made the first time it is shown.
+static struct {
+    NSPopover *popover = nil;
+    NSTokenField *tokens = nil;
+} watchEditor;
+
 std::vector<std::string> watchList() { return adif::watchList(settings::mapWatch.get()); }
 
 bool onWatchList(const std::string &token) {
@@ -73,10 +79,10 @@ void showWatchButton(const ADIFMapHit &h) {
 
 // The editor's tokens, as the list has them.
 static void fillWatchList() {
-    if (!mw.watchTokens) return;
+    if (!watchEditor.tokens) return;
     NSMutableArray *tokens = [NSMutableArray array];
     for (const std::string &w : watchList()) [tokens addObject:ADIFString(w)];
-    mw.watchTokens.objectValue = tokens;
+    watchEditor.tokens.objectValue = tokens;
 }
 
 // The list changed: saved; the spots, the panel and the editor follow it.
@@ -100,23 +106,23 @@ void toggleWatch(const std::string &token) {
 
 // The watch list's editor, beside `anchor` (Watch List... in Spots, or the bell).
 void showWatchList(NSView *anchor) {
-    if (!mw.watchPopover) {
+    if (!watchEditor.popover) {
         ADIFTokenCompleter *names = [[ADIFTokenCompleter alloc] init];  // the DXCC entities, by name
         NSMutableArray *entities = [NSMutableArray array];
         for (const adif::CountryInfo &c : ADIFCountries().all()) [entities addObject:ADIFString(c.name)];
         names.candidates = entities;
         if (!mw.completers) mw.completers = [NSMutableArray array];
         [mw.completers addObject:names];
-        mw.watchTokens = [[NSTokenField alloc] initWithFrame:NSMakeRect(0, 0, 340, 48)];
-        mw.watchTokens.identifier = @"map.watch.tokens";
-        mw.watchTokens.placeholderString = T(@"e.g. K1ABC, US-1234, EU-005, Bhutan");
-        mw.watchTokens.tokenizingCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@",\n"];
-        mw.watchTokens.delegate = names;
-        mw.watchTokens.translatesAutoresizingMaskIntoConstraints = NO;
-        [mw.watchTokens.heightAnchor constraintGreaterThanOrEqualToConstant:48].active = YES;
-        ADIFOnAction(mw.watchTokens, ^{
+        watchEditor.tokens = [[NSTokenField alloc] initWithFrame:NSMakeRect(0, 0, 340, 48)];
+        watchEditor.tokens.identifier = @"map.watch.tokens";
+        watchEditor.tokens.placeholderString = T(@"e.g. K1ABC, US-1234, EU-005, Bhutan");
+        watchEditor.tokens.tokenizingCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@",\n"];
+        watchEditor.tokens.delegate = names;
+        watchEditor.tokens.translatesAutoresizingMaskIntoConstraints = NO;
+        [watchEditor.tokens.heightAnchor constraintGreaterThanOrEqualToConstant:48].active = YES;
+        ADIFOnAction(watchEditor.tokens, ^{
             NSMutableArray *parts = [NSMutableArray array];
-            for (id t in (NSArray *)mw.watchTokens.objectValue) [parts addObject:[t description]];
+            for (id t in (NSArray *)watchEditor.tokens.objectValue) [parts addObject:[t description]];
             saveWatchList(adif::watchList(ADIFStd([parts componentsJoinedByString:@","])));
         });
         NSTextField *help = [NSTextField
@@ -129,21 +135,21 @@ void showWatchList(NSView *anchor) {
         NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
         content.identifier = @"map.watch";
         [content addSubview:help];
-        [content addSubview:mw.watchTokens];
+        [content addSubview:watchEditor.tokens];
         [NSLayoutConstraint activateConstraints:@[
             [help.topAnchor constraintEqualToAnchor:content.topAnchor constant:14],
             [help.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:14],
             [help.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
             [help.widthAnchor constraintEqualToConstant:340],
-            [mw.watchTokens.topAnchor constraintEqualToAnchor:help.bottomAnchor constant:10],
-            [mw.watchTokens.leadingAnchor constraintEqualToAnchor:help.leadingAnchor],
-            [mw.watchTokens.trailingAnchor constraintEqualToAnchor:help.trailingAnchor],
-            [mw.watchTokens.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
+            [watchEditor.tokens.topAnchor constraintEqualToAnchor:help.bottomAnchor constant:10],
+            [watchEditor.tokens.leadingAnchor constraintEqualToAnchor:help.leadingAnchor],
+            [watchEditor.tokens.trailingAnchor constraintEqualToAnchor:help.trailingAnchor],
+            [watchEditor.tokens.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-14],
         ]];
-        mw.watchPopover = ui::popover(NSPopoverBehaviorTransient, content);
+        watchEditor.popover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillWatchList();
-    [mw.watchPopover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxY];
+    [watchEditor.popover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxY];
 }
 
 // A spotted station chosen on the map, in Live (My watch list, when the Quick View hides it).

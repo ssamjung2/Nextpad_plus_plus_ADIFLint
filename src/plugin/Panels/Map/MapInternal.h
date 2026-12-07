@@ -126,7 +126,6 @@ struct MapWindowState {
     NSSegmentedControl *workflow = nil;
     NSSegmentedControl *operatingStyleBar = nil;  // the toolbar's styles: Social, Chasing, Contest, Portable (operatingStyle)
     NSPopUpButton *operatingStyleMenu = nil;      // beside them: No Style, Reset, Restore Previous Layout, What Changed
-    NSPopover *styleChangesPopover = nil;    // its What Changed
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;
     NSButton *paneToggle[3] = {};  // the sidebar, the list, the selected panel
     NSButton *focusButton = nil;    // the toolbar's Focus Map: the panes hidden, or back
@@ -191,8 +190,6 @@ struct MapWindowState {
     NSMenu *homeMenu = nil;  // the Home button's own: set or forget the Home view
     NSSearchField *findField = nil;  // the header's search: a call, grid square, DXCC entity or park, found on the map
     NSMenu *findMenu = nil;          // what it found, when more than one
-    NSPopover *watchPopover = nil;
-    NSTokenField *watchTokens = nil;
     std::vector<ADIFWatchedSpot> watchedSpots;  // newest first, whichever Quick View is chosen
     std::set<std::string> bellSeen;             // "call|band" of those listed when the bell was last opened
     long long newestSpot = 0;                   // the newest spot of all, for whether the feeds went quiet
@@ -238,12 +235,8 @@ struct MapWindowState {
     size_t listPage[kListKinds] = {};  // each kind's page
     std::vector<ADIFIssue> issues;     // Check Log's errors and warnings in the QSOs shown
     bool choosingFromList = false;    // a row chose it: the list stays as it is
-    // POTA parks in: the park filter's button and popover.
+    // POTA parks in: the park filter's button (its popover ParkFilter.mm's).
     NSButton *parkPlacesButton = nil;
-    NSPopover *parkPlacesPopover = nil;
-    NSTokenField *parkLocations = nil, *parkCounties = nil;
-    NSButton *parkHome = nil;
-    ADIFTokenCompleter *countyCompleter = nil;
     void (^spotHandler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
     adif::MapData data;
     std::vector<ADIFMapEntity> dxcc;

@@ -35,6 +35,7 @@ static void styleSet(const std::string &key, const std::string &value) { setting
 
 // This session's last change of style: What Changed shows it, Restore Previous Layout undoes it.
 static std::optional<styles::Transition> lastStyleChange;
+static NSPopover *styleChangesPopover = nil;  // What Changed's, kept while it shows
 
 void fillOperatingStyleBar();
 
@@ -417,7 +418,7 @@ static void showStyleInfo() {
         if (![v isKindOfClass:NSTextField.class]) wide = std::max(wide, v.fittingSize.width);
     pop.contentSize = NSMakeSize(wide + body.edgeInsets.left + body.edgeInsets.right, body.fittingSize.height);
     [pop showRelativeToRect:mw.operatingStyleMenu.bounds ofView:mw.operatingStyleMenu preferredEdge:NSRectEdgeMaxY];
-    mw.styleChangesPopover = pop;
+    styleChangesPopover = pop;
 }
 
 // The styles' segments (the one chosen selected, a dot after its name once its settings were
