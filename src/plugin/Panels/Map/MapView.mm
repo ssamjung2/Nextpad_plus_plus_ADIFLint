@@ -943,15 +943,27 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 }
 
 + (NSString *)layerTableForTests {
+    auto hitPlaces = [](const mapview::MapLayerSpec &l) {
+        std::string out;
+        for (const mapview::LayerPart &part : l.hits)
+            if (part.method) out += (out.empty() ? "" : ",") + std::to_string(part.place);
+        return out.empty() ? std::string("-") : out;
+    };
+    auto hitsMade = [](const mapview::MapLayerSpec &l) {
+        for (const mapview::LayerPart &part : l.hits)
+            if (part.method && ![ADIFMapView instancesRespondToSelector:part.method]) return 0;
+        return 1;
+    };
     static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines"},
                              *const kKeys[] = {"-", "worked", "dxcc"};
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (const mapview::MapLayerSpec &l : mapview::mapLayers())
-        [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d", (int)l.id, l.ident, l.title,
+        [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d\t%s\t%d", (int)l.id, l.ident, l.title,
                                                     kCards[(int)l.card], kBoxes[(int)l.boxes], l.showSetting ? l.showSetting->key() : "-",
                                                     l.overlaySetting->key(), l.labelsSetting->key(), l.title.length && mapview::layerAbout(l).length,
                                                     kKeys[(int)l.key], l.legend.place,
-                                                    l.legend.method && [ADIFMapView instancesRespondToSelector:l.legend.method]]];
+                                                    l.legend.method && [ADIFMapView instancesRespondToSelector:l.legend.method],
+                                                    hitPlaces(l).c_str(), hitsMade(l)]];
     return [lines componentsJoinedByString:@"\n"];
 }
 
@@ -1927,92 +1939,179 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 // ── Pointer and keys ──
 
 - (ADIFMapHit)hitAt:(NSPoint)p {
+    return [self hitAt:p by:nullptr];
+}
+
+// The hit test: its parts in their order (mapview::hitOrder: the layers' entries' and the view's own), the first that finds its
+// own at the point; `by`, when given, the part that did.
+- (ADIFMapHit)hitAt:(NSPoint)p by:(const mapview::HitStep **)by {
     MAP_INTERVAL("hitAt");
     ADIFMapHit h;
     double lon, lat;
     if (![self lonLatAt:p lon:&lon lat:&lat]) return h;
     h.square = adif::squareAt(lon, lat);
     if (h.square.empty()) return h;
-    if (size_t k = [self spotAt:p]; k != (size_t)-1) return h.kind = ADIFMapHit::Spot, h.index = k, h;  // drawn on top
-    if (size_t k = [self spotterAt:p]; k != (size_t)-1) return h.kind = ADIFMapHit::Spotter, h.index = k, h;
-    if (size_t k = [self beaconAt:p]; k != (size_t)-1) return h.kind = ADIFMapHit::Beacon, h.index = k, h;
-    // POTA: the badges of parks you worked (drawn last, on top), the others', then the outlines.
-    [self placeParks];
-    {  // a worked park's badge first (they're on top), else the nearest other badge or dot within reach
-        const ADIFParkSpot *best = nullptr;
-        double bestDistance = 1e9;
-        for (auto it = _potaSpots.rbegin(); it != _potaSpots.rend(); ++it) {
-            if (it->outlined) continue;  // found inside its outline, below
-            double d = std::hypot(it->at.x - p.x, it->at.y - p.y);
-            if (d > (it->dot ? 3 : [self parkBadgeRadius:*it] + 2)) continue;
-            if (it->pin) {
-                best = &*it;
-                break;
-            }
-            if (d < bestDistance) best = &*it, bestDistance = d;
+    using Part = BOOL (*)(id, SEL, ADIFMapHit &, MapLayerId, NSPoint, double, double);
+    for (const mapview::HitStep &s : mapview::hitOrder())
+        if (((Part)[self methodForSelector:s.method])(self, s.method, h, s.layer, p, lon, lat)) {
+            if (by) *by = &s;
+            return h;
         }
-        if (best) return h.kind = ADIFMapHit::Pota, h.index = best->park, h;
-        if (size_t k = [self parkOutlineAt:lon lat:lat]; k != (size_t)-1) return h.kind = ADIFMapHit::Pota, h.index = k, h;  // inside its outline
+    h.kind = ADIFMapHit::Empty;
+    return h;
+}
+
+- (NSString *)hitForTests:(NSPoint)inWindow {
+    const mapview::HitStep *by = nullptr;
+    ADIFMapHit h = [self hitAt:[self convertPoint:inWindow fromView:nil] by:&by];
+    static const char *const kKinds[] = {"none", "square", "dxcc", "park", "contact", "iota", "pota", "area", "spot", "spotter", "empty", "beacon"};
+    if (!by) return @(kKinds[h.kind]);
+    return [NSString stringWithFormat:@"%s %@", kKinds[h.kind],
+                                      by->layer < kLayerCount ? mapview::mapLayer(by->layer).ident : NSStringFromSelector(by->method)];
+}
+
+#pragma mark - The hit test's parts
+
+- (BOOL)hitSpot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // drawn on top
+    size_t k = [self spotAt:p];
+    if (k == (size_t)-1) return NO;
+    h.kind = ADIFMapHit::Spot, h.index = k;
+    return YES;
+}
+
+- (BOOL)hitSpotter:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    size_t k = [self spotterAt:p];
+    if (k == (size_t)-1) return NO;
+    h.kind = ADIFMapHit::Spotter, h.index = k;
+    return YES;
+}
+
+- (BOOL)hitBeacon:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    size_t k = [self beaconAt:p];
+    if (k == (size_t)-1) return NO;
+    h.kind = ADIFMapHit::Beacon, h.index = k;
+    return YES;
+}
+
+// POTA: the badges of parks you worked (drawn last, on top), the others', then the outlines.
+- (BOOL)hitPotaPark:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    [self placeParks];
+    const ADIFParkSpot *best = nullptr;  // a worked park's badge first (they're on top), else the nearest other badge or dot within reach
+    double bestDistance = 1e9;
+    for (auto it = _potaSpots.rbegin(); it != _potaSpots.rend(); ++it) {
+        if (it->outlined) continue;  // found inside its outline, below
+        double d = std::hypot(it->at.x - p.x, it->at.y - p.y);
+        if (d > (it->dot ? 3 : [self parkBadgeRadius:*it] + 2)) continue;
+        if (it->pin) {
+            best = &*it;
+            break;
+        }
+        if (d < bestDistance) best = &*it, bestDistance = d;
     }
+    if (best) {
+        h.kind = ADIFMapHit::Pota, h.index = best->park;
+        return YES;
+    }
+    size_t k = [self parkOutlineAt:lon lat:lat];  // inside its outline
+    if (k == (size_t)-1) return NO;
+    h.kind = ADIFMapHit::Pota, h.index = k;
+    return YES;
+}
+
+- (BOOL)hitProgramPlace:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
     for (size_t i = 0; i < _data.parks.size(); ++i) {
         if (![self programShown:_data.parks[i]] || [self parkPinned:_data.parks[i]]) continue;
         double plat, plon;
         if (!adif::gridToLatLon(_data.parks[i].grid, &plat, &plon)) continue;
         NSPoint q = [self viewPointForLon:plon lat:plat];
-        if (std::hypot(q.x - p.x, q.y - p.y) <= 7 * _look.marker) return h.kind = ADIFMapHit::Park, h.index = i, h;
-    }
-    if (_showContacts)  // the pin's head, or the dot or crosshair
-        for (size_t i = 0; i < _contacts.size(); ++i) {
-            NSPoint q = [self viewPointForLon:_contacts[i].lon lat:_contacts[i].lat];
-            if (_look.contact == 0) q.y += 2.2 * kPin * _look.marker;
-            if (std::hypot(q.x - p.x, q.y - p.y) <= 5 * _look.marker + 1) return h.kind = ADIFMapHit::Contact, h.index = i, h;
-        }
-    if (_look[kLayerCountries].show)
-        for (size_t i = 0; i < _entities.size(); ++i) {
-            if (i < _entityDot.size() && !_entityDot[i]) continue;  // its land is shaded: found below, after the squares
-            NSPoint q = [self viewPointForLon:_entities[i].lon lat:_entities[i].lat];
-            if (std::hypot(q.x - p.x, q.y - p.y) <= [self dotRadius:_entities[i].qsos.size()] + 2)
-                return h.kind = ADIFMapHit::Dxcc, h.index = i, h;
-        }
-    if (_look[kLayerSquares].show)
-        for (size_t i = 0; i < _data.squares.size(); ++i)
-            if (_data.squares[i].grid == h.square) return h.kind = ADIFMapHit::Square, h.index = i, h;
-    // A worked county or state, more particular than the country around it.
-    for (MapLayerId l : {kLayerCounties, kLayerStates})
-        if (_look[l].show)
-            if (size_t i = [self workedAreaAt:l lon:lon lat:lat]; i != adif::AreaIndex::npos) return h.kind = ADIFMapHit::Area, h.layer = l, h.index = i, h;
-    if (_look[kLayerCountries].show) {  // a shaded entity: the point is inside an odd number of its rings
-        const OverlayCache &land = overlay(adif::Overlay::Subunits);
-        for (size_t i = 0; i < _entities.size(); ++i) {
-            if (i >= _entityDot.size() || _entityDot[i]) continue;
-            bool in = false;
-            for (const adif::RingRef &ref : _entities[i].land) {
-                if (ref.area >= land.areas.size() || ref.ring >= land.areas[ref.area].rings.size()) continue;
-                const auto &r = land.areas[ref.area].rings[ref.ring];
-                for (size_t k = 0, j = r.size() - 1; k < r.size(); j = k++)
-                    if ((r[k].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
-                        in = !in;
-            }
-            if (in) return h.kind = ADIFMapHit::Dxcc, h.index = i, h;
+        if (std::hypot(q.x - p.x, q.y - p.y) <= 7 * _look.marker) {
+            h.kind = ADIFMapHit::Park, h.index = i;
+            return YES;
         }
     }
-    for (MapLayerId l : {kLayerCq, kLayerItu})
-        if (_look[l].show)
-            if (size_t i = [self workedAreaAt:l lon:lon lat:lat]; i != adif::AreaIndex::npos) return h.kind = ADIFMapHit::Area, h.layer = l, h.index = i, h;
-    if (_look[kLayerIota].show || _look[kLayerIota].overlay) {  // the smallest IOTA box the point is in
-        const std::vector<adif::IotaGroup> &groups = ADIFIotaGroups();
-        double best = 1e9;
-        for (size_t i = 0; i < groups.size(); ++i) {
-            if (!(_iotaQsos.count(groups[i].ref) ? _look[kLayerIota].show : _look[kLayerIota].overlay)) continue;
-            for (const std::array<double, 4> &box : adif::iotaBoxes(groups[i])) {
-                double size = (groups[i].east - groups[i].west) * (groups[i].north - groups[i].south);
-                if (lon >= box[0] && lon <= box[2] && lat >= box[1] && lat <= box[3] && size < best) best = size, h.kind = ADIFMapHit::Iota, h.index = i;
-            }
+    return NO;
+}
+
+- (BOOL)hitContact:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    if (!_showContacts) return NO;
+    for (size_t i = 0; i < _contacts.size(); ++i) {  // the pin's head, or the dot or crosshair
+        NSPoint q = [self viewPointForLon:_contacts[i].lon lat:_contacts[i].lat];
+        if (_look.contact == 0) q.y += 2.2 * kPin * _look.marker;
+        if (std::hypot(q.x - p.x, q.y - p.y) <= 5 * _look.marker + 1) {
+            h.kind = ADIFMapHit::Contact, h.index = i;
+            return YES;
         }
-        if (h.kind == ADIFMapHit::Iota) return h;
     }
-    h.kind = ADIFMapHit::Empty;
-    return h;
+    return NO;
+}
+
+- (BOOL)hitEntityDot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    if (!_look[layer].show) return NO;
+    for (size_t i = 0; i < _entities.size(); ++i) {
+        if (i < _entityDot.size() && !_entityDot[i]) continue;  // its land is shaded: found by hitEntityLand, after the squares
+        NSPoint q = [self viewPointForLon:_entities[i].lon lat:_entities[i].lat];
+        if (std::hypot(q.x - p.x, q.y - p.y) <= [self dotRadius:_entities[i].qsos.size()] + 2) {
+            h.kind = ADIFMapHit::Dxcc, h.index = i;
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (BOOL)hitSquare:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    if (!_look[layer].show) return NO;
+    for (size_t i = 0; i < _data.squares.size(); ++i)
+        if (_data.squares[i].grid == h.square) {
+            h.kind = ADIFMapHit::Square, h.index = i;
+            return YES;
+        }
+    return NO;
+}
+
+// A worked county or state comes before the country around it, a zone after it (their places in the table).
+- (BOOL)hitWorkedArea:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
+    if (!_look[layer].show) return NO;
+    size_t i = [self workedAreaAt:layer lon:lon lat:lat];
+    if (i == adif::AreaIndex::npos) return NO;
+    h.kind = ADIFMapHit::Area, h.layer = layer, h.index = i;
+    return YES;
+}
+
+- (BOOL)hitEntityLand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // a shaded entity: the point is inside an odd number of its rings
+    if (!_look[layer].show) return NO;
+    const OverlayCache &land = overlay(adif::Overlay::Subunits);
+    for (size_t i = 0; i < _entities.size(); ++i) {
+        if (i >= _entityDot.size() || _entityDot[i]) continue;
+        bool in = false;
+        for (const adif::RingRef &ref : _entities[i].land) {
+            if (ref.area >= land.areas.size() || ref.ring >= land.areas[ref.area].rings.size()) continue;
+            const auto &r = land.areas[ref.area].rings[ref.ring];
+            for (size_t k = 0, j = r.size() - 1; k < r.size(); j = k++)
+                if ((r[k].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
+                    in = !in;
+        }
+        if (in) {
+            h.kind = ADIFMapHit::Dxcc, h.index = i;
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (BOOL)hitIotaGroup:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // the smallest IOTA box the point is in
+    if (!_look[layer].show && !_look[layer].overlay) return NO;
+    const std::vector<adif::IotaGroup> &groups = ADIFIotaGroups();
+    double best = 1e9;
+    bool found = false;
+    for (size_t i = 0; i < groups.size(); ++i) {
+        if (!(_iotaQsos.count(groups[i].ref) ? _look[layer].show : _look[layer].overlay)) continue;
+        for (const std::array<double, 4> &box : adif::iotaBoxes(groups[i])) {
+            double size = (groups[i].east - groups[i].west) * (groups[i].north - groups[i].south);
+            if (lon >= box[0] && lon <= box[2] && lat >= box[1] && lat <= box[3] && size < best)
+                best = size, h.kind = ADIFMapHit::Iota, h.index = i, found = true;
+        }
+    }
+    return found;
 }
 
 - (void)mouseMoved:(NSEvent *)event {

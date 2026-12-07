@@ -549,11 +549,15 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (NSString *)cacheSizesForTests;
 /// The sidebar's layers as their table has them (MapLayerTable.h), a line a layer in its order, tab-separated: its identifier, its
 /// name, its sub-card, its boxes, its settings' keys (Show's "-" for none), whether it has words for VoiceOver; its colour key ("-"
-/// none), its legend section's place and whether the view has its method (0 none). For the harness.
+/// none), its legend section's place and whether the view has its method (0 none); its hit test parts' places ("-" none) and whether
+/// the view has their methods. For the harness.
 + (NSString *)layerTableForTests;
 /// The layers whose rows the legend drew last, by their identifiers, in the legend's order (the colour key's, then each section's).
 /// For the harness.
 - (NSString *)legendLayersForTests;
+/// What the hit test finds at a point of the window, and which part found it: "<kind> <the layer's identifier, or the view's own
+/// part's method>"; "empty" for nothing. For the harness.
+- (NSString *)hitForTests:(NSPoint)inWindow;
 @end
 
 // The layers' own parts that their entries in the layer table name (MapLayerTable.h; MapView.mm).
@@ -564,6 +568,31 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)spotsLegend:(std::vector<ADIFLegendRow> &)rows;
 /// IOTA's section of the legend: its groups confirmed, worked, and not worked.
 - (void)iotaLegend:(std::vector<ADIFLegendRow> &)rows;
+// The hit test's parts, each a layer's (its entry names it) or the view's own: given what is under view point `p` (at lon, lat; its
+// square in h.square), each says whether it found its own there and, if so, sets h.
+/// The spots' markers (drawn on top).
+- (BOOL)hitSpot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// The spotters' markers.
+- (BOOL)hitSpotter:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// The NCDXF beacons sending now (the view's own).
+- (BOOL)hitBeacon:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// POTA's parks: a worked park's badge first (on top), else the nearest other badge or dot within reach, else the outline the point
+/// is in.
+- (BOOL)hitPotaPark:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// The programs' references at their QSOs' grids, POTA's not pinned at its park (the view's own: the Others row's and POTA's).
+- (BOOL)hitProgramPlace:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// The contacts' markers (the view's own: QSO markers).
+- (BOOL)hitContact:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// A worked DXCC entity too small to shade: its dot.
+- (BOOL)hitEntityDot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// A worked grid square.
+- (BOOL)hitSquare:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// A worked area of `layer` (a US state or county, a CQ or ITU zone), from where the point is.
+- (BOOL)hitWorkedArea:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// A worked DXCC entity's shaded land: the point inside an odd number of its rings.
+- (BOOL)hitEntityLand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+/// The smallest IOTA group's box the point is in, worked (Show) or not (All).
+- (BOOL)hitIotaGroup:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
 @end
 
 // What MapView.mm implements for the layers and the window.

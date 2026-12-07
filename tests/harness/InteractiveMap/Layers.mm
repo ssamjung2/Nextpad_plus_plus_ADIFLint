@@ -332,6 +332,60 @@ static void layerTableLegend() {
     setBox(contactsBox, contactsWere == NSControlStateValueOn);
 }
 
+// Each layer's hit test from its entry: a layer with a Show box has its parts, each a method the view has; shown alone, a point of
+// what the log worked on it is found by its own part (K1AB's place, FN31pr: its square, Connecticut, its county, CQ zone 5, ITU zone
+// 8; 1A's dot; the North Sea, IOTA's EU-005), and with nothing shown by none.
+static void layerTableHits() {
+    std::vector<std::vector<std::string>> table = layerTable();
+    std::string none;
+    for (const std::vector<std::string> &t : table)
+        if (t.size() < 14 || (t[5] != "-" && (t[12] == "-" || t[13] != "1"))) none += " " + (t.size() > 2 ? t[2] : "?") + ";";
+    CHECK(table.size() == std::size(kLayersKept) && none.empty(), "each layer with a Show box has its hit test parts, each a method the view has (%s)",
+          none.empty() ? "all" : none.c_str());
+    SEL hitSel = NSSelectorFromString(@"hitForTests:");
+    auto hit = [&](double lon, double lat) -> std::string {
+        if (![mapView respondsToSelector:hitSel]) return "(none)";
+        NSString *found = ((NSString * (*)(id, SEL, NSPoint)) objc_msgSend)(mapView, hitSel, pointFor(lon, lat));
+        return found.UTF8String;
+    };
+    NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
+    std::map<std::string, std::vector<NSControlStateValue>> was;
+    for (const auto &k : kLayersKept)
+        for (NSString *kind in kinds) was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
+    NSControlStateValue contactsWere = contactsBox.state;
+    setBox(contactsBox, false);
+    auto allOff = [&] {
+        for (const auto &k : kLayersKept) {
+            if (!std::strcmp(k[0], "spots")) continue;
+            for (NSString *kind in @[ @"show", @"overlay" ])
+                if (NSButton *b = mapBox(kind, @(k[0])); b && b.state == NSControlStateValueOn) setBox(b, false);
+        }
+    };
+    struct Place {  // on the world as programs() shows it
+        const char *layer, *expected;
+        double lon, lat;
+    };
+    static const Place kPlaces[] = {{"grid", "square grid", -72.7083, 41.7292},      {"countries", "dxcc countries", 12.43, 41.90},
+                                    {"states", "area states", -72.7083, 41.7292},    {"counties", "area counties", -72.7083, 41.7292},
+                                    {"cq", "area cq", -72.7083, 41.7292},            {"itu", "area itu", -72.7083, 41.7292},
+                                    {"iota", "iota iota", 1.5, 58.0}};
+    allOff();
+    std::string found, nothing = hit(-72.7083, 41.7292);
+    for (const Place &pl : kPlaces) {
+        allOff();
+        setBox(mapBox(@"show", @(pl.layer)), true);
+        std::string h = hit(pl.lon, pl.lat);
+        if (h != pl.expected) found += std::string(" ") + pl.layer + ": " + h + " (not " + pl.expected + ");";
+    }
+    allOff();
+    for (const auto &k : kLayersKept)
+        for (NSUInteger b = 0; b < kinds.count; ++b)
+            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b]) setBox(box, was[k[0]][b] == NSControlStateValueOn);
+    setBox(contactsBox, contactsWere == NSControlStateValueOn);
+    CHECK(found.empty() && nothing == "empty", "each layer shown alone: a click on what it worked is found by its own part (%s; nothing shown: %s)",
+          found.empty() ? "each its own" : found.c_str(), nothing.c_str());
+}
+
 #pragma mark - Other programs and the Layers section
 
 void programs() {
@@ -422,6 +476,7 @@ void programs() {
     }
     layerTableBoxes();
     layerTableLegend();
+    layerTableHits();
     [mapw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(mapw.contentView) == 0, "the map's controls do not overlap (%d)", overlaps(mapw.contentView));
 }
