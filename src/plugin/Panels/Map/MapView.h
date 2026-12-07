@@ -225,8 +225,6 @@ struct OverlayCache {
 const OverlayCache &overlay(adif::Overlay o);
 const adif::MapDetail &mapDetail();
 double webZoom(double zoom);
-CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east, double north,
-                            const std::function<bool(int)> &keep);
 CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRank = 99);
 // The overlay a layer of worked areas is drawn from (states, counties, CQ and ITU zones).
 inline adif::Overlay layerOverlay(int layer) {

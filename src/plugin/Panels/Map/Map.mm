@@ -35,6 +35,8 @@ using namespace mapview;
 
 namespace map {
 
+static void setMapTitle(NSString *title);  // its window's, and in the console its frame's
+
 MapWindowState mw;
 
 // Faint text, as faint as the system's Increase contrast (Accessibility) allows: secondary then.
@@ -319,14 +321,6 @@ void otherProgramsChanged() {
     }
     applyLook();
     fillPrograms();
-}
-
-// The view with this identifier inside v, or nil.
-NSView *findView(NSView *v, NSString *ident) {
-    if ([v.identifier isEqualToString:ident]) return v;
-    for (NSView *sub in v.subviews)
-        if (NSView *found = findView(sub, ident)) return found;
-    return nil;
 }
 
 // Home: Settings → Your Station's grid, else the log's most used MY_GRIDSQUARE (`myGrids`: the
@@ -640,13 +634,13 @@ void closeMap() {
     if (mapShown()) [mw.host hide];  // in the console, its frame closes
 }
 
-void setMapTitle(NSString *title) {
+static void setMapTitle(NSString *title) {
     mw.host.title = title;  // its frame's too, which its window's title doesn't reach
 }
 
 bool makeFirstResponder(NSResponder *responder) { return [mw.host makeFirstResponder:responder]; }
 
-NSWindow *contentWindow() { return mw.host.contentWindow; }
+static NSWindow *contentWindow() { return mw.host.contentWindow; }
 
 // Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): in the console, the
 // console's, not its own, which is hidden; behind a tab, where its content is in none, its own.

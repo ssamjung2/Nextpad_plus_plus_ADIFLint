@@ -211,7 +211,7 @@ static std::pair<std::string, bool> listSort(int kind) {
 }
 
 // The list's Sort menu: the orders that matter for each kind (a column clicked can sort by any).
-const std::vector<SortChoice> &sortChoices(int kind) {
+static const std::vector<SortChoice> &sortChoices(int kind) {
     static const std::vector<SortChoice> kSpots = {{N_("Best opportunity"), "need", true}, {N_("Newest"), "age", true},
                                                    {N_("Nearest"), "distance", true},      {N_("Strongest signal"), "snr", false},
                                                    {N_("Band"), "band", true},             {N_("Call"), "call", true}};
@@ -277,7 +277,7 @@ static void setListColumns(int kind, bool force = false) {
 }
 
 // The columns as the user left them (order and widths), kept for the kind.
-void saveListColumns() {
+static void saveListColumns() {
     std::vector<std::string> items;
     for (NSTableColumn *col in mw.listTable.tableColumns)
         if (![col.identifier isEqualToString:@"mark"]) items.push_back(ADIFStd(col.identifier) + ":" + std::to_string((int)std::lround(col.width)));
@@ -286,7 +286,7 @@ void saveListColumns() {
 
 // The columns menu (the header's, and the Columns button's): a column each, ticked when shown;
 // choosing one shows or hides it; Reset Columns goes back to the kind's own.
-void fillColumnsMenu(NSMenu *menu, bool pullDown) {
+static void fillColumnsMenu(NSMenu *menu, bool pullDown) {
     [menu removeAllItems];
     if (pullDown) [menu addItemWithTitle:T(@"Columns") action:nil keyEquivalent:@""];  // the pull-down's own title
     int kind = mw.listColumnsFor < 0 ? 0 : mw.listColumnsFor;
@@ -484,7 +484,7 @@ static std::string entityContinent(int dxcc) {
 }
 
 // The DXCC entity of a list row, for its flag: an entity's, a spot's, a QSO's; 0 for the others.
-int cellDxcc(int kind, const ADIFViewRow &r) {
+static int cellDxcc(int kind, const ADIFViewRow &r) {
     if (kind == kListDxcc) return r.item < mw.dxcc.size() ? mw.dxcc[r.item].dxcc : 0;
     if (kind == kListSpots) return r.item < mw.view.spots.size() && !mw.view.spots[r.item].spot.heardMe ? mw.view.spots[r.item].status.dxcc : 0;
     size_t qso = r.item;
@@ -511,7 +511,7 @@ std::string entityName(int dxcc, const std::string &call) {
 }
 
 // A row's text in a column.
-std::string cellText(int kind, const ADIFViewRow &r, const std::string &id) {
+static std::string cellText(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "distance") return r.km < 0 ? "" : (r.rough ? "\u2248 " : "") + adif::distanceText(r.km, mw.listUnits.selectedSegment == 0);
     if (id == "bearing") {
         if (r.km < 0) return "";
@@ -924,10 +924,10 @@ void showListRow(const ADIFMapHit &h) {
 
 void useSelectedSpot();
 void centerChosen();
-void openRow(const ADIFViewRow &r);
+static void openRow(const ADIFViewRow &r);
 
 // A row's own menu (right-click): for a spot New QSO, for a QSO View QSO; Center and Zoom to It.
-void fillRowMenu(NSMenu *menu) {
+static void fillRowMenu(NSMenu *menu) {
     [menu removeAllItems];
     NSInteger row = mw.listTable.clickedRow >= 0 ? mw.listTable.clickedRow : mw.listTable.selectedRow;  // the row clicked, else the one chosen
     if (row < 0 || (size_t)row >= mw.listRows.rows.size()) return;
@@ -971,7 +971,7 @@ void fillRowMenu(NSMenu *menu) {
 
 // Double-click: a QSO chosen goes to its record; anything else fills the map (a park's outline
 // where downloaded, a square, else a little round it), chosen.
-void openRow(const ADIFViewRow &r) {
+static void openRow(const ADIFViewRow &r) {
     if (mw.listKind.selectedSegment == kListSelected || mw.listKind.selectedSegment == kListRecent) return goToQso(r.item);
     if (mw.listKind.selectedSegment == kListIssues) return goToIssue(r.item);
     double w, s, e, n;

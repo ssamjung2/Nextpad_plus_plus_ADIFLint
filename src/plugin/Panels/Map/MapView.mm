@@ -125,7 +125,7 @@ double webZoom(double zoom) { return std::log2(std::max(1.0, zoom)) + 2; }
 
 // A detail layer's shapes in a box of longitude and latitude, on the plane; `keep` decides by
 // a shape's rank.
-CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east, double north,
+static CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east, double north,
                             const std::function<bool(int)> &keep) {
     MAP_INTERVAL("detailPath");
     const adif::MapDetail &detail = mapDetail();

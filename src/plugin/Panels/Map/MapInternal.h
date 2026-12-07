@@ -254,9 +254,7 @@ struct MapWindowState {
 extern MapWindowState mw;
 
 // Its window or its frame, through its host (Map.mm).
-void setMapTitle(NSString *title);           // its window's, and in the console its frame's
 bool makeFirstResponder(NSResponder *responder);  // the keyboard to a view of its content, in the window its content is in
-NSWindow *contentWindow();                   // the window its content is in now: its own, or docked the console's (none behind a tab)
 void announce(NSString *said);               // said by VoiceOver, from the window its content is in
 
 // Saved choices, in ADIFLint.ini.
@@ -331,7 +329,6 @@ void applyLook();
 void fillLook();
 void fillPrograms();
 void otherProgramsChanged();
-NSView *findView(NSView *v, NSString *ident);
 int homeEntity();
 bool dxOnly();
 int dxOnlyEntity();
@@ -403,8 +400,6 @@ extern bool gListSuppressed;
 void restorePane(int pane);
 std::vector<const panels::Spec *> toolbarPanels();
 void syncPanelButtons();
-bool closedAtFirst(NSString *name);
-void setSectionOpen(NSString *name, bool open);
 void setLayerGroupOpen(NSString *name, bool open);
 /// The panes, made once with the window from its parts: the sidebar, the map's area over the list, the selected panel, in their
 /// split views (`map.body.split`, `map.middle.split`) with the split keeper (`leastSidebar` its least width for the sidebar),
@@ -462,18 +457,11 @@ struct SortChoice {
     const char *title, *id;
     bool ascending;
 };
-const std::vector<SortChoice> &sortChoices(int kind);
-void saveListColumns();
-void fillColumnsMenu(NSMenu *menu, bool pullDown);
-int cellDxcc(int kind, const ADIFViewRow &r);
 std::string entityName(int dxcc, const std::string &call);
-std::string cellText(int kind, const ADIFViewRow &r, const std::string &id);
 void fitListBars();
 void fillViewList();
 void queueViewList();
 void showListRow(const ADIFMapHit &h);
-void fillRowMenu(NSMenu *menu);
-void openRow(const ADIFViewRow &r);
 /// The list under the map (`map.list`), made once with the window: what it lists, its title, search and sort across its top;
 /// the table; under it the pages, where it measures from, the units, the distance, the hint, how many a page and the columns.
 /// Returns `mw.listPanel`. Its rows' delegate (`mw.listRows`) fills every menu of the window as it opens: a part that makes a

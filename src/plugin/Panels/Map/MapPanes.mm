@@ -145,11 +145,11 @@ void showPane(int pane, bool on) {
 }
 
 // The cards closed until opened: Style Options and Settings, in the selected panel.
-bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [name isEqualToString:@"settings"]; }
+static bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [name isEqualToString:@"settings"]; }
 
 // A card in the sidebar or the selected panel open or closed (its header's chevron); remembered:
 // the cards closed (the others open at first), or opened (those closed at first).
-void setSectionOpen(NSString *name, bool open) {
+static void setSectionOpen(NSString *name, bool open) {
     ADIFCard *card = mw.sectionCards[name];
     if (!card) return;
     card.open = open;
