@@ -361,7 +361,8 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
     // The frame's row (empty, no height, in the Map's own window, whose toolbar has its controls), then the filter bar, a rule under.
     NSBox *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];
     underToolbar.boxType = NSBoxSeparator;
-    for (NSView *v in @[ h.bar, h.toolbar, underToolbar ]) {
+    NSView *filters = filterSlot(h.toolbar);  // in a frame, the filter bar leaves it for Filters (n)'s popover
+    for (NSView *v in @[ h.bar, filters, underToolbar ]) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];
     }
@@ -369,10 +370,10 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
         [h.bar.topAnchor constraintEqualToAnchor:root.topAnchor],
         [h.bar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [h.bar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [h.toolbar.topAnchor constraintEqualToAnchor:h.bar.bottomAnchor constant:6],
-        [h.toolbar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-        [h.toolbar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-12],
-        [underToolbar.topAnchor constraintEqualToAnchor:h.toolbar.bottomAnchor constant:6],
+        [filters.topAnchor constraintEqualToAnchor:h.bar.bottomAnchor],
+        [filters.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+        [filters.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [underToolbar.topAnchor constraintEqualToAnchor:filters.bottomAnchor],
         [underToolbar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [underToolbar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
     ]];

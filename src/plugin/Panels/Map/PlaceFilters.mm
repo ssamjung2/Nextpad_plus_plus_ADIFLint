@@ -231,6 +231,7 @@ void updateFilterButton() {
     mw.clearFilters.title = active.empty() ? T(@"Clear") : TF(@"Clear ({n})", @{@"n" : @(active.size())});
     mw.clearFilters.toolTip = active.empty() ? T(@"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)")
                                              : ADIFString(trf("Clear: {filters}", {{"filters", list}}));
+    showFilterCount(active.size(), ADIFString(list));  // the frame's row: Filters (n)
     fillContinentPopup();
     fillFilterChips();
 }

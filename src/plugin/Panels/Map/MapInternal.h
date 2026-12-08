@@ -388,6 +388,10 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &header);
 // MapToolbar.mm
 /// The Map's root view, which tells the toolbar when it moves (into its own window, or a console frame).
 NSView *makeRootView(NSRect frame);
+/// The filter bar's place under the toolbar (placeHeader's), which it leaves for a popover from the frame's row (Filters (n), D10).
+NSView *filterSlot(NSView *filters);
+/// The frame row's Filters button says how many filters are on (`on`), and which (`which`, Clear's tooltip).
+void showFilterCount(size_t on, NSString *which);
 /// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
 /// `root` where a popover shows whose control is out of sight.
 NSView *makeFrameBar(NSView *root);

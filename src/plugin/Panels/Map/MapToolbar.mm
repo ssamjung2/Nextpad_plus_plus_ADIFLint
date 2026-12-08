@@ -12,7 +12,8 @@
 // Identifiers:  map.window.toolbar; each item its control's (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar,
 //               map.bell, map.find, map.list.toggle, map.selected.toggle) and map.more; More's items map.toolbar.saveview,
 //               map.toolbar.copy, map.toolbar.export, map.toolbar.focus, map.display.open, map.more.panels(.<panel id>), map.help;
-//               the frame's row map.frame.bar. Nothing stored: not customisable, no configuration autosaved.
+//               the frame's row map.frame.bar, its Filters (n) map.frame.filters. Nothing stored: not customisable, no configuration
+//               autosaved.
 // See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2; HIG Toolbars; AppKit's NSToolbar headers (the macOS 27.2 SDK, read
 //               2026-12-08).
 
@@ -101,6 +102,8 @@ int paneOf(NSString *ident) { return [ident isEqualToString:kSidebar] ? 0 : [ide
 void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil]; }
 
 NSView *anchorView = nil;  // where a popover shows when its control is out of sight (anchorFor)
+NSButton *filtersButton = nil;  // the frame row's Filters (n) (D10)
+void showFilters();             // the filter bar in a popover under it
 
 }  // namespace
 
@@ -317,10 +320,18 @@ using namespace map;
     gap.tag = 7;
     [menu addItem:gap];
     for (const Item &i : kItems) {
-        if (![out containsObject:controlOf(i.ident)]) continue;
-        NSMenuItem *form = [self formOf:i.ident];
-        form.tag = 7;
-        [menu addItem:form];
+        if ([out containsObject:controlOf(i.ident)]) {
+            NSMenuItem *form = [self formOf:i.ident];
+            form.tag = 7;
+            [menu addItem:form];
+        }
+        if ([i.ident isEqualToString:kStyle] && [out containsObject:filtersButton]) {  // Filters (n), after the styles as in the row
+            NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:filtersButton.title action:nil keyEquivalent:@""];
+            form.identifier = @"map.frame.filters.form";
+            ADIFBlockMenuItem(form, ^{ showFilters(); });
+            form.tag = 7;
+            [menu addItem:form];
+        }
     }
 }
 
@@ -345,6 +356,59 @@ namespace {
 ADIFMapToolbar *toolbar = nil;
 bool placed = false, wasInFrame = false;
 
+// The filter bar: its home is a slot under the toolbar. In the Map's own window the slot shows it; in a frame the slot is hidden and
+// closed, and the bar goes to a popover from the row's Filters (n) only while that is open (D10). At home it stays in the Map's view
+// tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a frame too.
+NSView *filterBar = nil, *slot = nil;
+NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
+NSPopover *filtersPopover = nil;
+
+// `v` in `into`, `across` points in from its sides and `down` from its top and bottom; the bottom gives way (below required) when
+// `into` is held shorter, as the closed slot is.
+void pinInside(NSView *v, NSView *into, CGFloat across, CGFloat down) {
+    v.translatesAutoresizingMaskIntoConstraints = NO;
+    [into addSubview:v];
+    NSLayoutConstraint *bottom = [v.bottomAnchor constraintEqualToAnchor:into.bottomAnchor constant:-down];
+    bottom.priority = NSLayoutPriorityRequired - 1;
+    [NSLayoutConstraint activateConstraints:@[
+        [v.topAnchor constraintEqualToAnchor:into.topAnchor constant:down], bottom,
+        [v.leadingAnchor constraintEqualToAnchor:into.leadingAnchor constant:across], [v.trailingAnchor constraintEqualToAnchor:into.trailingAnchor constant:-across]
+    ]];
+}
+
+// The filter bar back in its slot (the popover closed, or the Map back in its own window).
+void homeFilterBar() {
+    if (!filterBar || filterBar.superview == slot) return;
+    [filterBar removeFromSuperview];
+    pinInside(filterBar, slot, 12, 6);
+}
+
+// The filter bar in a popover under Filters (n), as wide as a frame's row usually is, as tall as its rows wrap to.
+void showFilters() {
+    if (!filtersPopover) {
+        filtersPopover = [[NSPopover alloc] init];
+        filtersPopover.behavior = NSPopoverBehaviorTransient;
+        NSViewController *vc = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+        vc.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 80)];
+        [vc.view.widthAnchor constraintEqualToConstant:620].active = YES;
+        filtersPopover.contentViewController = vc;
+        [NSNotificationCenter.defaultCenter addObserverForName:NSPopoverDidCloseNotification
+                                                        object:filtersPopover
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *) { homeFilterBar(); }];
+    }
+    NSView *content = filtersPopover.contentViewController.view;
+    if (filterBar.superview != content) {
+        [filterBar removeFromSuperview];
+        pinInside(filterBar, content, 12, 12);
+    }
+    theme::hostPopover(filtersPopover);
+    [content layoutSubtreeIfNeeded];
+    filtersPopover.contentSize = NSMakeSize(620, content.fittingSize.height);
+    NSView *at = anchorFor(filtersButton);
+    [filtersPopover showRelativeToRect:at.bounds ofView:at preferredEdge:NSRectEdgeMaxY];
+}
+
 // NSStackView's priorities for the row, in the table's order: those that stay held, the rest as AppKit's toolbar ranks them.
 NSStackViewVisibilityPriority rowPriority(NSToolbarItemVisibilityPriority p) {
     if (p >= NSToolbarItemVisibilityPriorityUser) return NSStackViewVisibilityPriorityMustHold;
@@ -361,7 +425,14 @@ void fillRow() {
                                                           : NSStackViewGravityTrailing;
         [bar addView:v inGravity:g];
         [bar setVisibilityPriority:rowPriority(i.priority) forView:v];
+        if ([i.ident isEqualToString:kStyle]) {  // then Filters (n): the filter bar in a popover, the row one row (D10)
+            [bar addView:filtersButton inGravity:NSStackViewGravityCenter];
+            [bar setVisibilityPriority:rowPriority(NSToolbarItemVisibilityPriorityHigh + 35) forView:filtersButton];
+        }
     }
+    homeFilterBar();
+    slot.hidden = YES;
+    slotClosed.active = YES;
     toolbar.barClosed.active = NO;
     bar.hidden = NO;
 }
@@ -370,6 +441,10 @@ void emptyRow() {
     for (NSView *v in toolbar.bar.views.copy) [toolbar.bar removeView:v];
     toolbar.bar.hidden = YES;
     toolbar.barClosed.active = YES;
+    [filtersPopover close];
+    homeFilterBar();
+    slot.hidden = NO;
+    slotClosed.active = NO;
 }
 
 }  // namespace
@@ -396,6 +471,13 @@ NSView *makeFrameBar(NSView *root) {
     button.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(@"More")];
     ((NSPopUpButtonCell *)more.cell).arrowPosition = NSPopUpNoArrow;
     toolbar.barMore = more;
+    filtersButton = [NSButton buttonWithTitle:T(@"Filters") target:nil action:nil];
+    filtersButton.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal.decrease.circle" accessibilityDescription:nil];
+    filtersButton.imagePosition = NSImageLeading;
+    filtersButton.bezelStyle = NSBezelStyleToolbar;
+    filtersButton.identifier = @"map.frame.filters";
+    filtersButton.toolTip = T(@"The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear");
+    ADIFOnAction(filtersButton, ^{ showFilters(); });
     // Where a popover shows when its control is in the overflow menu or More: the top trailing corner of the Map's content.
     anchorView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
     anchorView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -409,6 +491,20 @@ NSView *makeFrameBar(NSView *root) {
 }
 
 NSView *makeRootView(NSRect frame) { return [[ADIFMapRootView alloc] initWithFrame:frame]; }
+
+NSView *filterSlot(NSView *filters) {
+    filterBar = filters;
+    slot = [[NSView alloc] initWithFrame:NSZeroRect];
+    slotClosed = [slot.heightAnchor constraintEqualToConstant:0];
+    pinInside(filters, slot, 12, 6);
+    return slot;
+}
+
+void showFilterCount(size_t on, NSString *which) {
+    if (!filtersButton) return;
+    filtersButton.title = on ? TF(@"Filters ({n})", @{@"n" : @(on)}) : T(@"Filters");
+    filtersButton.toolTip = on ? which : T(@"The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear");
+}
 
 void placeToolbar() {
     ADIF_ASSERT_MAIN("the Map's toolbar placed");
