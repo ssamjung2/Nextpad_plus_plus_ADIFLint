@@ -16,8 +16,8 @@ void panes() {
         [mapw.contentView layoutSubtreeIfNeeded];
         CGFloat wide = mapView.frame.size.width, tall = mapView.frame.size.height, sideWidth = inWindow(@"map.sidebar").size.width;
         NSArray<NSButton *> *toggles = @[
-            (NSButton *)viewWithIdentifier(mapw.contentView, @"map.sidebar.toggle"), (NSButton *)viewWithIdentifier(mapw.contentView, @"map.list.toggle"),
-            (NSButton *)viewWithIdentifier(mapw.contentView, @"map.selected.toggle")
+            (NSButton *)mapControl(@"map.sidebar.toggle"), (NSButton *)mapControl(@"map.list.toggle"),
+            (NSButton *)mapControl(@"map.selected.toggle")
         ];
         for (NSButton *t in toggles) [t performClick:nil];
         [mapw.contentView layoutSubtreeIfNeeded];
@@ -31,30 +31,32 @@ void panes() {
                   std::fabs(mapView.frame.size.height - tall) < 3 && std::fabs(inWindow(@"map.sidebar").size.width - sideWidth) < 3,
               "and shown again at their sizes (%.0f x %.0f, was %.0f x %.0f; sidebar %.0f, was %.0f)", mapView.frame.size.width, mapView.frame.size.height,
               wide, tall, inWindow(@"map.sidebar").size.width, sideWidth);
-        {  // the toolbar's own three: Focus Map (the map alone, then the panes back), Copy Map, Save View...
-            NSButton *focus = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.focus");
+        {  // More's own three: Focus Map (the map alone, then the panes back; ticked while alone), Copy Map, Save View...
+            bool there = moreItem(@"map.toolbar.focus");
             [toggles[1] performClick:nil];  // the list hidden first: Focus Map brings back only the panes it hid
-            [focus performClick:nil];
+            chooseMore(@"map.toolbar.focus");
             [mapw.contentView layoutSubtreeIfNeeded];
-            bool alone = !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") && focus.state == NSControlStateValueOn;
-            [focus performClick:nil];
+            bool alone = !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") &&
+                         moreItem(@"map.toolbar.focus").state == NSControlStateValueOn;
+            chooseMore(@"map.toolbar.focus");
             [mapw.contentView layoutSubtreeIfNeeded];
-            bool back = shown(@"map.sidebar") && !shown(@"map.list") && shown(@"map.selected") && focus.state == NSControlStateValueOff;
+            bool back = shown(@"map.sidebar") && !shown(@"map.list") && shown(@"map.selected") &&
+                        moreItem(@"map.toolbar.focus").state == NSControlStateValueOff;
             [toggles[1] performClick:nil];
-            CHECK(focus && alone && back, "Focus Map: the map alone (%d), then the panes it hid back (%d)", alone, back);
+            CHECK(there && alone && back, "More's Focus Map: the map alone, ticked (%d), then the panes it hid back (%d)", alone, back);
             NSPasteboard *pb = gClipboard;
             [pb clearContents];
-            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.copy") performClick:nil];
+            chooseMore(@"map.toolbar.copy");
             NSData *copied = [pb dataForType:NSPasteboardTypePNG];
             NSBitmapImageRep *copiedRep = copied ? [NSBitmapImageRep imageRepWithData:copied] : nil;
             CHECK(copiedRep && copiedRep.pixelsWide == (NSInteger)(mapView.bounds.size.width * 2) && [pb dataForType:NSPasteboardTypeTIFF],
                   "Copy Map: the map as a PNG (and TIFF) on the clipboard, %ld px wide", (long)copiedRep.pixelsWide);
-            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.saveview") performClick:nil];
+            chooseMore(@"map.toolbar.saveview");
             pump(0.2);
             NSTextField *named = nil;
             for (NSWindow *w in NSApp.windows)
                 if (!named && w.visible) named = (NSTextField *)viewWithIdentifier(w.contentView, @"map.views.name");
-            CHECK(named, "the toolbar's Save View... asks for the view's name");
+            CHECK(named, "More's Save View... asks for the view's name");
             for (NSWindow *w in [NSApp.windows copy])
                 if (viewWithIdentifier(w.contentView, @"map.views.name")) [w orderOut:nil];
         }

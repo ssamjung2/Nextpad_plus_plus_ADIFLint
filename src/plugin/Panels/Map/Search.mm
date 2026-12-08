@@ -281,7 +281,7 @@ void findTyped() {
         return;
     }
     if (found.size() == 1) return found[0].choose();
-    [mw.findMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(mw.findField.bounds) + 4) inView:mw.findField];
+    [mw.findMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(anchorFor(mw.findField).bounds) + 4) inView:anchorFor(mw.findField)];
 }
 
 // The header's QSL Sync: when confirmations were last downloaded (the latest of the services),

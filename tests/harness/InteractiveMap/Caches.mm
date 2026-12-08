@@ -29,14 +29,14 @@ NSData *pictureAfresh(CGFloat scale = 0) {
 }
 
 void segment(NSString *ident, NSInteger i) {
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, ident);
+    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(ident);
     if (!bar || bar.selectedSegment == i) return;
     bar.selectedSegment = i;
     [bar sendAction:bar.action to:bar.target];
     pump(0.2);
 }
 
-NSInteger segmentNow(NSString *ident) { return ((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, ident)).selectedSegment; }
+NSInteger segmentNow(NSString *ident) { return ((NSSegmentedControl *)mapControl(ident)).selectedSegment; }
 
 // The document changed as the editor would tell of it, and the Map followed (its picture changed, up to a few seconds).
 void edited(const std::string &doc, NSData *was) {

@@ -157,7 +157,7 @@ void pota() {
         NSPopUpButton *from = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.list.from");
         NSTextField *grid = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.list.grid");
         NSSegmentedControl *units = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.units");
-        NSButton *toggle = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.list.toggle");
+        NSButton *toggle = (NSButton *)mapControl(@"map.list.toggle");
         NSTextField *title = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.list.title");
         NSTextField *hint = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.list.hint");
         kind.selectedSegment = 2;  // Parks
@@ -222,7 +222,7 @@ void pota() {
                   "DXCC Progress: %ld entity, 20m and CW confirmed, chosen on the map (%s)", (long)entities, chosenTitle.UTF8String);
             {  // The header's search: a call found chooses its QSOs (1A0C, without a grid: its entity on the map); a grid square
                // and the rest in its menu.
-                NSSearchField *find = (NSSearchField *)viewWithIdentifier(mapw.contentView, @"map.find");
+                NSSearchField *find = (NSSearchField *)mapControl(@"map.find");
                 find.stringValue = @"1a0c";
                 [find sendAction:find.action to:find.target];
                 pump(0.3);

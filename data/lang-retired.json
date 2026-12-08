@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "ADIF Lint's Settings: your station, the spot sources, park and map data": {
+   "translations": {
+    "de": "Die Einstellungen von ADIF Lint: Ihre Station, die Spot-Quellen, Park- und Kartendaten",
+    "es": "Ajustes de ADIF Lint: tu estación, las fuentes de spots, los datos de parques y del mapa",
+    "fr": "Réglages d'ADIF Lint : votre station, les sources de spots, les données des parcs et de la carte",
+    "ja": "ADIF Lintの設定: 自局、スポットのソース、公園と地図のデータ",
+    "ko": "ADIF Lint 설정: 내 국, 스팟 소스, 공원과 지도 데이터"
+   },
+   "after": {
+    "de": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "es": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "fr": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "ja": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again."
+   }
+  },
   "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.": {
    "translations": {
     "de": "ADIF Lint hat %@ nicht geöffnet. Schalten Sie im Menü ADIF Lint den Offline-Modus aus, um wieder Webseiten zu öffnen.",
@@ -191,6 +207,22 @@
     "fr": "Contacts in View ({n})",
     "ja": "Contacts in View ({n})",
     "ko": "Contacts in View ({n})"
+   }
+  },
+  "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
+   "translations": {
+    "de": "Die Karte so kopieren, wie sie jetzt zu sehen ist, mit Legende, zum Einfügen in eine Nachricht oder ein Dokument (PNG exportieren... speichert sie)",
+    "es": "Copia el mapa tal como se ve ahora, con su leyenda, para pegarlo en un mensaje o documento (Exportar PNG... lo guarda)",
+    "fr": "Copier la carte telle qu'elle est affichée, avec sa légende, pour la coller dans un message ou un document (Exporter en PNG... l'enregistre)",
+    "ja": "今表示されている地図を凡例ごとコピーし、メッセージや文書に貼り付けます(PNG書き出し...は保存します)",
+    "ko": "지금 보이는 지도를 범례와 함께 복사해 메시지나 문서에 붙여넣습니다(PNG 내보내기...는 파일로 저장)"
+   },
+   "after": {
+    "de": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
+    "es": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
+    "fr": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
+    "ja": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
+    "ko": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept"
    }
   },
   "Country data, LoTW users, award references and service accounts.": {
@@ -513,6 +545,22 @@
     "ko": "Grid squares"
    }
   },
+  "Help": {
+   "translations": {
+    "de": "Hilfe",
+    "es": "Ayuda",
+    "fr": "Aide",
+    "ja": "ヘルプ",
+    "ko": "도움말"
+   },
+   "after": {
+    "de": "Heat map",
+    "es": "Heat map",
+    "fr": "Heat map",
+    "ja": "Heat map",
+    "ko": "Heat map"
+   }
+  },
   "IOTA Groups": {
    "translations": {
     "de": "IOTA-Gruppen",
@@ -687,6 +735,22 @@
     "fr": "Interactive Map",
     "ja": "Interactive Map",
     "ko": "Interactive Map"
+   }
+  },
+  "Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, distance rings, day and night, the grey line": {
+   "translations": {
+    "de": "Kartenanzeige, in den Einstellungen: Farben, Markierungen, Schattierung gearbeiteter Gebiete, Linien zu Kontakten, Legende, Entfernungsringe, Tag und Nacht, Grey Line",
+    "es": "Vista del mapa, en Ajustes: colores, marcadores, sombreado de las zonas trabajadas, líneas a los contactos, leyenda, círculos de distancia, día y noche, línea gris",
+    "fr": "Affichage de la carte, dans les Réglages : couleurs, marqueurs, ombrage des zones contactées, lignes vers les contacts, légende, cercles de distance, jour et nuit, ligne grise",
+    "ja": "マップ表示 (設定): 色、マーカー、交信済み地域の塗り、交信相手への線、凡例、距離の円、昼と夜、グレイライン",
+    "ko": "지도 표시(설정): 색상, 마커, 교신한 지역의 음영, 교신 상대까지의 선, 범례, 거리 원, 낮과 밤, 그레이 라인"
+   },
+   "after": {
+    "de": "ADIF Lint Settings",
+    "es": "ADIF Lint Settings",
+    "fr": "ADIF Lint Settings",
+    "ja": "ADIF Lint Settings",
+    "ko": "ADIF Lint Settings"
    }
   },
   "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": {
@@ -1185,6 +1249,22 @@
     "ko": "Console Layout Options"
    }
   },
+  "Save the map as it is shown now, with its legend": {
+   "translations": {
+    "de": "Die Karte so sichern, wie sie jetzt aussieht, mit Legende",
+    "es": "Guardar el mapa tal como se ve ahora, con su leyenda",
+    "fr": "Enregistrer la carte telle qu'elle s'affiche, avec sa légende",
+    "ja": "現在の表示のまま凡例付きでマップを保存",
+    "ko": "지금 보이는 그대로 범례와 함께 지도를 저장"
+   },
+   "after": {
+    "de": "Save View... keeps yours here",
+    "es": "Save View... keeps yours here",
+    "fr": "Save View... keeps yours here",
+    "ja": "Save View... keeps yours here",
+    "ko": "Save View... keeps yours here"
+   }
+  },
   "Saved in your Keychain (type to replace)": {
    "translations": {
     "de": "Im Schlüsselbund gesichert (tippen zum Ersetzen)",
@@ -1247,6 +1327,22 @@
     "fr": "Accounts for the online services ADIF Lint looks up and uploads to.",
     "ja": "Accounts for the online services ADIF Lint looks up and uploads to.",
     "ko": "Accounts for the online services ADIF Lint looks up and uploads to."
+   }
+  },
+  "Settings": {
+   "translations": {
+    "de": "Einstellungen",
+    "es": "Ajustes",
+    "fr": "Réglages",
+    "ja": "設定",
+    "ko": "설정"
+   },
+   "after": {
+    "de": "Set a field",
+    "es": "Set a field",
+    "fr": "Set a field",
+    "ja": "Set a field",
+    "ko": "Set a field"
    }
   },
   "Shape:": {
@@ -1439,6 +1535,38 @@
     "fr": "The POTA parks you have QSOs with (hunted)",
     "ja": "The POTA parks you have QSOs with (hunted)",
     "ko": "The POTA parks you have QSOs with (hunted)"
+   }
+  },
+  "The map alone: hide the sidebar, the list and the selected panel (again to bring them back)": {
+   "translations": {
+    "de": "Nur die Karte: Seitenleiste, Liste und Auswahlbereich ausblenden (erneut, um sie zurückzuholen)",
+    "es": "Solo el mapa: oculta la barra lateral, la lista y el panel de selección (otra vez para recuperarlos)",
+    "fr": "La carte seule : masquer la barre latérale, la liste et le panneau de sélection (de nouveau pour les rétablir)",
+    "ja": "地図のみ: サイドバー、リスト、選択パネルを隠します(もう一度で戻ります)",
+    "ko": "지도만: 사이드바, 목록, 선택 패널을 숨깁니다(다시 누르면 돌아옵니다)"
+   },
+   "after": {
+    "de": "The lookup was cancelled.",
+    "es": "The lookup was cancelled.",
+    "fr": "The lookup was cancelled.",
+    "ja": "The lookup was cancelled.",
+    "ko": "The lookup was cancelled."
+   }
+  },
+  "The user guide's Map section, in your browser": {
+   "translations": {
+    "de": "Der Kartenabschnitt der Anleitung, im Browser",
+    "es": "La sección Mapa de la guía, en tu navegador",
+    "fr": "La section Carte du guide, dans votre navigateur",
+    "ja": "ユーザーガイドのマップの章 (ブラウザで)",
+    "ko": "사용자 가이드의 지도 부분 (브라우저에서)"
+   },
+   "after": {
+    "de": "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings",
+    "es": "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings",
+    "fr": "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings",
+    "ja": "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings",
+    "ko": "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings"
    }
   },
   "The version each log declares (ADIF_VER)": {

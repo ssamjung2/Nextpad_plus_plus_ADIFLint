@@ -467,7 +467,7 @@ void pictureLayers() {
             settle();
             NSPasteboard *pb = gClipboard;
             [pb clearContents];
-            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.toolbar.copy") performClick:nil];
+            chooseMore(@"map.toolbar.copy");
             NSData *png = [pb dataForType:NSPasteboardTypePNG];
             NSBitmapImageRep *copied = png ? [NSBitmapImageRep imageRepWithData:png] : nil, *view = drawnImage(mapView, 2);
             *of = 0;

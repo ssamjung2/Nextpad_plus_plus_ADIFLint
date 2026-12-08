@@ -120,13 +120,6 @@ void showPane(int pane, bool on) {
             restorePane(1);
         });
     if (pane == 1 && on) queueViewList();
-    if (mw.focusButton) {  // on while the map is alone
-        bool alone = true;
-        for (int i = 0; i < 3; ++i) alone = alone && mw.paneToggle[i].state != NSControlStateValueOn;
-        mw.focusButton.state = alone ? NSControlStateValueOn : NSControlStateValueOff;
-        mw.focusButton.image = [NSImage imageWithSystemSymbolName:alone ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right"
-                                         accessibilityDescription:nil];
-    }
 }
 
 // The cards closed until opened: Style Options and Settings, in the selected panel.

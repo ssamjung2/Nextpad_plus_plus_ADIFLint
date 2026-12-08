@@ -22,7 +22,7 @@ void docs() {
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         pump(0.3);
         run("Map & Explorer...");
-        if (NSSegmentedControl *wf = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow")) {  // History: the log
+        if (NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow")) {  // History: the log
             wf.selectedSegment = 0;
             [wf sendAction:wf.action to:wf.target];
         }
@@ -164,7 +164,7 @@ void docs() {
         {
             NSButton *beaconsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.beacons");
             setBox(beaconsBox, true);
-            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.solar") performClick:nil];
+            [(NSButton *)mapControl(@"map.solar") performClick:nil];
             pump(0.2);
             for (NSWindow *w in NSApp.windows)
                 if (NSButton *on = (NSButton *)viewWithIdentifier(w.contentView, @"map.solar.on")) setBox(on, true);
@@ -175,7 +175,7 @@ void docs() {
             [findButton(mapw.contentView, @"World") performClick:nil];
             snapshot(mapw, "docs-map-propagation");
             setBox(beaconsBox, false);
-            [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.solar") performClick:nil];
+            [(NSButton *)mapControl(@"map.solar") performClick:nil];
             pump(0.2);
             for (NSWindow *w in NSApp.windows)
                 if (NSButton *on = (NSButton *)viewWithIdentifier(w.contentView, @"map.solar.on")) setBox(on, false);

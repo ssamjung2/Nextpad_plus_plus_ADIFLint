@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's toolbar (K2, D8 to D11): one table of its items, shown two ways. In the Map's own window, an NSToolbar unified with the
+// title bar, in three groups: leading, the sidebar and the workflows; centre, the operating styles and their menu; trailing, space
+// weather and the watch list's bell (D11: in sight), Find, the list and the selected panel, then More. In a console frame, which
+// has no toolbar, one row at the top of the Map's content made from the same items (D10), its More listing what the row has no
+// room for. The controls are the ones the header makes (MapHeader.mm), moved between the two as the Map moves; More's menu (Save
+// View, Copy Map, Export PNG, Focus Map, Map Display, Panels, Help) is made by one builder for both. Its parts: the item table, the
+// items' menu forms, More, ADIFMapToolbar (the toolbar's delegate), the frame's row, the root view, placeToolbar.
+//
+// Hosting:      the Map's root view (MapWindow.mm), which says when it moves (ADIFMapRootView); its host says where (mw.host.place).
+// Identifiers:  map.window.toolbar; each item its control's (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar,
+//               map.bell, map.find, map.list.toggle, map.selected.toggle) and map.more; More's items map.toolbar.saveview,
+//               map.toolbar.copy, map.toolbar.export, map.toolbar.focus, map.display.open, map.more.panels(.<panel id>), map.help;
+//               the frame's row map.frame.bar. Nothing stored: not customisable, no configuration autosaved.
+// See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2; HIG Toolbars; AppKit's NSToolbar headers (the macOS 27.2 SDK, read
+//               2026-12-08).
+
+#import "Panels/Map/MapInternal.h"
+#import "Foundation/L10n.h"
+#import "Foundation/MainThread.h"
+#import "Foundation/Network.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#import "UI/Controls.h"
+#import "UI/Theme.h"
+#import "Windowing/PanelHost.h"
+#import "Windowing/Panels.h"
+
+#include <algorithm>
+#include <vector>
+
+using namespace adifhost;
+
+namespace map {
+namespace {
+
+#pragma mark - The item table
+
+enum class Group { leading, centre, trailing };
+
+// An item of the Map's toolbar: its identifier (its control's, which the harness and VoiceOver know), its name (English, translated
+// where it shows: the overflow menu, More, VoiceOver), its group, and how long it stays as the window narrows (AppKit: the lowest
+// goes into the overflow menu first; above High and below User, "always remain visible" where it can).
+struct Item {
+    NSString *ident;
+    NSString *label;
+    Group group;
+    NSToolbarItemVisibilityPriority priority;
+};
+
+NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workflow", *const kStyle = @"map.operatingstyle",
+                *const kSolar = @"map.solar", *const kBell = @"map.bell", *const kFind = @"map.find", *const kList = @"map.list.toggle",
+                *const kSelected = @"map.selected.toggle", *const kMore = @"map.more";
+
+// In the order they show. Narrowed, the styles go first, then the selected panel's and the list's buttons, then space weather, the
+// bell, Find and the workflows; the sidebar's button and More stay.
+const Item kItems[] = {
+    {kSidebar, N(@"Sidebar"), Group::leading, NSToolbarItemVisibilityPriorityUser},
+    {kWorkflow, N(@"Workflow"), Group::leading, NSToolbarItemVisibilityPriorityHigh + 40},
+    {kStyle, N(@"Operating style"), Group::centre, NSToolbarItemVisibilityPriorityLow},
+    {kSolar, N(@"Space weather"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 10},
+    {kBell, N(@"Watch list alerts"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 20},
+    {kFind, N(@"Search"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 30},
+    {kList, N(@"List"), Group::trailing, NSToolbarItemVisibilityPriorityStandard + 10},
+    {kSelected, N(@"Selected"), Group::trailing, NSToolbarItemVisibilityPriorityStandard},
+    {kMore, N(@"More"), Group::trailing, NSToolbarItemVisibilityPriorityUser},
+};
+
+const Item *tableEntry(NSString *ident) {
+    for (const Item &i : kItems)
+        if ([i.ident isEqualToString:ident]) return &i;
+    return nullptr;
+}
+
+NSStackView *styleGroup = nil;  // the styles and their menu, one item
+
+// The control an item shows (the header's), made before the toolbar.
+NSView *controlOf(NSString *ident) {
+    if ([ident isEqualToString:kSidebar]) return mw.paneToggle[0];
+    if ([ident isEqualToString:kList]) return mw.paneToggle[1];
+    if ([ident isEqualToString:kSelected]) return mw.paneToggle[2];
+    if ([ident isEqualToString:kWorkflow]) return mw.workflow;
+    if ([ident isEqualToString:kSolar]) return mw.solarTile;
+    if ([ident isEqualToString:kBell]) return mw.bell;
+    if ([ident isEqualToString:kFind]) return mw.findField;
+    if ([ident isEqualToString:kStyle]) {
+        if (!styleGroup) {
+            styleGroup = [NSStackView stackViewWithViews:@[ mw.operatingStyleBar, mw.operatingStyleMenu ]];
+            styleGroup.spacing = 2;
+        }
+        return styleGroup;
+    }
+    return nil;
+}
+
+int paneOf(NSString *ident) { return [ident isEqualToString:kSidebar] ? 0 : [ident isEqualToString:kList] ? 1 : [ident isEqualToString:kSelected] ? 2 : -1; }
+
+// A menu popped up where the pointer is: the bell's and the styles' menus, from an item in the overflow menu or More, whose control
+// isn't in a window then.
+void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil]; }
+
+NSView *anchorView = nil;  // where a popover shows when its control is out of sight (anchorFor)
+
+}  // namespace
+
+NSView *anchorFor(NSView *control) {
+    if (control.window && !control.hiddenOrHasHiddenAncestor) return control;
+    return anchorView ?: mw.view;
+}
+
+}  // namespace map
+
+using namespace map;
+
+#pragma mark - The delegate
+
+/// The Map's toolbar and its menus' delegate and target, made once with the window. Main thread only.
+@interface ADIFMapToolbar : NSObject <NSToolbarDelegate, NSMenuDelegate, NSMenuItemValidation>
+@property(nonatomic, readonly) NSSearchToolbarItem *searchItem;  // the toolbar's Find, while it has one
+@property(nonatomic, strong) NSStackView *bar;                     // the frame's row
+@property(nonatomic, strong) NSLayoutConstraint *barClosed;        // its height nothing, in the window
+@property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
+- (NSToolbar *)makeToolbar;
+- (NSMenu *)moreMenu:(BOOL)inFrame;
+@end
+
+@implementation ADIFMapToolbar {
+    NSSearchToolbarItem *_searchItem;
+}
+
+- (NSToolbar *)makeToolbar {
+    NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:@"map.window.toolbar"];
+    t.delegate = self;
+    // Not customisable, and nothing kept (a customised toolbar is kept in the host's defaults, not ADIFLint.ini: K1).
+    t.allowsUserCustomization = NO;
+    t.autosavesConfiguration = NO;
+    if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
+    t.displayMode = NSToolbarDisplayModeIconOnly;
+    // The styles at the window's middle (13.0's set; 10.14's single identifier before): without it the unified bar gives the title
+    // every point after it, and every item sits at the trailing edge (K1, macOS 27.2).
+    if (@available(macOS 13.0, *)) t.centeredItemIdentifiers = [NSSet setWithObject:kStyle];
+    else t.centeredItemIdentifier = kStyle;
+    return t;
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    NSMutableArray *ids = [NSMutableArray array];
+    for (Group g : {Group::leading, Group::centre, Group::trailing}) {
+        if (g != Group::leading) [ids addObject:NSToolbarFlexibleSpaceItemIdentifier];
+        for (const Item &i : kItems)
+            if (i.group == g) [ids addObject:i.ident];
+    }
+    return ids;
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
+    return [self toolbarDefaultItemIdentifiers:toolbar];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar:(BOOL)flag {
+    ADIF_ASSERT_MAIN("the Map's toolbar made an item");
+    const Item *spec = tableEntry(ident);
+    if (!spec) return nil;
+    NSToolbarItem *item = nil;
+    if ([ident isEqualToString:kFind]) {  // AppKit's search item, with the Map's own field (11.0); it shrinks to a button when short
+        _searchItem = [[NSSearchToolbarItem alloc] initWithItemIdentifier:ident];
+        _searchItem.searchField = mw.findField;
+        _searchItem.preferredWidthForSearchField = 230;
+        item = _searchItem;
+    } else if ([ident isEqualToString:kMore]) {  // More (HIG Toolbars: the rest, in a menu): a pull-down of its own (10.15)
+        NSMenuToolbarItem *more = [[NSMenuToolbarItem alloc] initWithItemIdentifier:ident];
+        more.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(spec->label)];
+        more.menu = [self moreMenu:NO];
+        more.showsIndicator = NO;
+        item = more;
+    } else {
+        item = [[NSToolbarItem alloc] initWithItemIdentifier:ident];
+        item.view = controlOf(ident);
+        item.menuFormRepresentation = [self formOf:ident];
+    }
+    item.label = T(spec->label);
+    item.paletteLabel = item.label;
+    NSView *control = controlOf(ident);
+    if (control.toolTip && ![ident isEqualToString:kFind]) item.toolTip = control.toolTip;
+    if ([ident isEqualToString:kMore]) item.toolTip = T(@"More: Save View, Copy Map, Export PNG, Focus Map, Map Display, the panels, Help");
+    item.visibilityPriority = spec->priority;
+    return item;
+}
+
+- (NSSearchToolbarItem *)searchItem {
+    return _searchItem.toolbar ? _searchItem : nil;
+}
+
+#pragma mark - The menu forms
+
+// An item's form, in the overflow menu and in the row's More: a pane's button its Show or Hide; the workflows and the styles a
+// submenu each, the one in force ticked; space weather and the bell, what a click on them shows.
+- (NSMenuItem *)formOf:(NSString *)ident {
+    const Item *spec = tableEntry(ident);
+    NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(spec->label) action:@selector(formChosen:) keyEquivalent:@""];
+    form.target = self;
+    form.identifier = [ident stringByAppendingString:@".form"];
+    form.representedObject = ident;
+    if ([ident isEqualToString:kWorkflow]) {
+        form.action = nil;
+        form.submenu = [[NSMenu alloc] initWithTitle:form.title];
+        for (NSInteger s = 0; s < mw.workflow.segmentCount; ++s) {
+            NSMenuItem *w = [form.submenu addItemWithTitle:[mw.workflow labelForSegment:s] action:@selector(workflowChosen:) keyEquivalent:@""];
+            w.target = self;
+            w.tag = s;
+        }
+    } else if ([ident isEqualToString:kStyle]) {
+        form.action = nil;
+        form.submenu = [[NSMenu alloc] initWithTitle:form.title];
+        for (int s = 0; s < adif::styles::kStyleCount; ++s) {
+            NSMenuItem *w = [form.submenu addItemWithTitle:T(ADIFString(adif::styles::title((adif::styles::OperatingStyle)s)))
+                                                    action:@selector(styleChosen:)
+                                             keyEquivalent:@""];
+            w.target = self;
+            w.tag = s;
+        }
+        NSMenuItem *none = [form.submenu addItemWithTitle:T(@"No style") action:@selector(styleChosen:) keyEquivalent:@""];
+        none.target = self;
+        none.tag = -1;
+        [form.submenu addItem:NSMenuItem.separatorItem];
+        NSMenuItem *options = [form.submenu addItemWithTitle:T(@"Operating style options") action:@selector(formChosen:) keyEquivalent:@""];
+        options.target = self;
+        options.representedObject = @"map.operatingstyle.menu";
+    }
+    return form;
+}
+
+- (void)formChosen:(NSMenuItem *)item {
+    NSString *ident = item.representedObject;
+    int pane = paneOf(ident);
+    if (pane >= 0) return showPane(pane, mw.paneToggle[pane].state != NSControlStateValueOn);
+    if ([ident isEqualToString:kSolar]) return showSolarPopover();
+    if ([ident isEqualToString:kBell]) return popUpHere(mw.bellMenu);
+    if ([ident isEqualToString:@"map.operatingstyle.menu"]) return popUpHere(mw.operatingStyleMenu.menu);
+    if ([ident isEqualToString:kFind]) return (void)makeFirstResponder(mw.findField);
+}
+
+- (void)workflowChosen:(NSMenuItem *)item {
+    if (item.tag != workflow()) switchWorkflow((int)item.tag);
+}
+
+- (void)styleChosen:(NSMenuItem *)item {
+    chooseOperatingStyle(item.tag < 0 ? std::nullopt : std::optional<adif::styles::OperatingStyle>((adif::styles::OperatingStyle)item.tag));
+    fillOperatingStyleBar();
+}
+
+// Each form as the Map is now: a pane's Show or Hide ticked while it shows, the workflow and the style in force ticked, Focus Map
+// ticked while the map is alone.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    NSString *ident = item.representedObject;
+    int pane = [ident isKindOfClass:NSString.class] ? paneOf(ident) : -1;
+    if (pane >= 0) item.state = mw.paneToggle[pane].state;
+    if (item.action == @selector(workflowChosen:)) item.state = item.tag == workflow() ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == @selector(styleChosen:)) {
+        std::optional<adif::styles::OperatingStyle> now = operatingStyle();
+        item.state = (item.tag < 0 ? !now : now == (adif::styles::OperatingStyle)item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    return YES;
+}
+
+#pragma mark - More
+
+// More's menu: the map kept, copied, saved and alone; Map Display and the panels (in its own window: in a frame, the frame's menu
+// has Interactive Map Settings and the console's toolbar the panels); Help. One builder for the window's and the row's.
+- (NSMenu *)moreMenu:(BOOL)inFrame {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"More")];
+    menu.delegate = self;
+    menu.autoenablesItems = YES;
+    if (inFrame) [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];  // a pull-down's first item is its button
+    auto add = [&](NSString *ident, NSString *title, void (^run)(void)) {
+        NSMenuItem *i = [[NSMenuItem alloc] initWithTitle:T(title) action:nil keyEquivalent:@""];
+        i.identifier = ident;
+        ADIFBlockMenuItem(i, run);
+        [menu addItem:i];
+        return i;
+    };
+    add(@"map.toolbar.saveview", N(@"Save View..."), ^{ showSaveView(anchorFor(nil)); });
+    add(@"map.toolbar.copy", N(@"Copy Map"), ^{ copyMap(); });
+    add(@"map.toolbar.export", N(@"Export PNG..."), ^{ exportPng(); });
+    [menu addItem:NSMenuItem.separatorItem];
+    add(@"map.toolbar.focus", N(@"Focus Map"), ^{ focusMap(); });
+    [menu addItem:NSMenuItem.separatorItem];
+    if (!inFrame) {
+        add(@"map.display.open", N(@"Map Display..."), ^{ openSettings(-7); });  // Settings at its Map Display page (D9)
+        std::vector<const panels::Spec *> buttoned;
+        for (const panels::Spec &p : panels::all())
+            if (p.toolbar) buttoned.push_back(&p);
+        NSMenuItem *panelsItem = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
+        panelsItem.identifier = @"map.more.panels";
+        panelsItem.submenu = panels::menu(buttoned, @"map.more.panels.");
+        [menu addItem:panelsItem];
+        [menu addItem:NSMenuItem.separatorItem];
+    }
+    add(@"map.help", N(@"Interactive Map Help"), ^{
+        ADIFOpenURL(@"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/USER_GUIDE.md#interactive-map");
+    });
+    return menu;
+}
+
+// More opening: Focus Map ticked while the map is alone; in the frame's row, what the row has no room for, after the rest.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    bool alone = true;
+    for (int i = 0; i < 3; ++i) alone = alone && mw.paneToggle[i].state != NSControlStateValueOn;
+    for (NSMenuItem *i in menu.itemArray)
+        if ([i.identifier isEqualToString:@"map.toolbar.focus"]) i.state = alone ? NSControlStateValueOn : NSControlStateValueOff;
+    if (menu != self.barMore.menu) return;
+    while (menu.itemArray.lastObject.tag == 7) [menu removeItem:menu.itemArray.lastObject];  // the last opening's
+    NSArray<NSView *> *out = self.bar.detachedViews;
+    if (!out.count) return;
+    NSMenuItem *gap = NSMenuItem.separatorItem;
+    gap.tag = 7;
+    [menu addItem:gap];
+    for (const Item &i : kItems) {
+        if (![out containsObject:controlOf(i.ident)]) continue;
+        NSMenuItem *form = [self formOf:i.ident];
+        form.tag = 7;
+        [menu addItem:form];
+    }
+}
+
+@end
+
+#pragma mark - The root view
+
+/// The Map's root view: tells the toolbar when it has moved, into its own window or a console frame.
+@interface ADIFMapRootView : NSView
+@end
+
+@implementation ADIFMapRootView
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window) map::placeToolbar();
+}
+@end
+
+namespace map {
+namespace {
+
+ADIFMapToolbar *toolbar = nil;
+bool placed = false, wasInFrame = false;
+
+// NSStackView's priorities for the row, in the table's order: those that stay held, the rest as AppKit's toolbar ranks them.
+NSStackViewVisibilityPriority rowPriority(NSToolbarItemVisibilityPriority p) {
+    if (p >= NSToolbarItemVisibilityPriorityUser) return NSStackViewVisibilityPriorityMustHold;
+    return (NSStackViewVisibilityPriority)std::clamp(500.0f + (float)p / 4.0f, 1.0f, 899.0f);
+}
+
+// The frame's row: the items in their groups, its More last.
+void fillRow() {
+    NSStackView *bar = toolbar.bar;
+    for (const Item &i : kItems) {
+        NSView *v = [i.ident isEqualToString:kMore] ? toolbar.barMore : controlOf(i.ident);
+        NSStackViewGravity g = i.group == Group::leading ? NSStackViewGravityLeading
+                               : i.group == Group::centre ? NSStackViewGravityCenter
+                                                          : NSStackViewGravityTrailing;
+        [bar addView:v inGravity:g];
+        [bar setVisibilityPriority:rowPriority(i.priority) forView:v];
+    }
+    toolbar.barClosed.active = NO;
+    bar.hidden = NO;
+}
+
+void emptyRow() {
+    for (NSView *v in toolbar.bar.views.copy) [toolbar.bar removeView:v];
+    toolbar.bar.hidden = YES;
+    toolbar.barClosed.active = YES;
+}
+
+}  // namespace
+
+NSView *makeFrameBar(NSView *root) {
+    toolbar = [[ADIFMapToolbar alloc] init];
+    NSStackView *bar = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    bar.identifier = @"map.frame.bar";
+    bar.spacing = 8;
+    bar.edgeInsets = NSEdgeInsetsMake(6, 12, 6, 12);
+    bar.detachesHiddenViews = YES;
+    // Narrower than its items, it lets them go (their priorities, More listing them) rather than widen the frame's content (a frame
+    // grows to what its content needs: Console.mm).
+    [bar setClippingResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    toolbar.bar = bar;
+    toolbar.barClosed = [bar.heightAnchor constraintEqualToConstant:0];
+    NSPopUpButton *more = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+    more.menu = [toolbar moreMenu:YES];
+    more.bordered = NO;
+    more.identifier = kMore;
+    more.toolTip = T(@"More: Save View, Copy Map, Export PNG, Focus Map, Help, and what the row has no room for");
+    more.accessibilityLabel = T(@"More");
+    NSMenuItem *button = more.menu.itemArray.firstObject;
+    button.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(@"More")];
+    ((NSPopUpButtonCell *)more.cell).arrowPosition = NSPopUpNoArrow;
+    toolbar.barMore = more;
+    // Where a popover shows when its control is in the overflow menu or More: the top trailing corner of the Map's content.
+    anchorView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
+    anchorView.translatesAutoresizingMaskIntoConstraints = NO;
+    [root addSubview:anchorView];
+    [NSLayoutConstraint activateConstraints:@[
+        [anchorView.topAnchor constraintEqualToAnchor:root.topAnchor], [anchorView.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-24],
+        [anchorView.widthAnchor constraintEqualToConstant:1], [anchorView.heightAnchor constraintEqualToConstant:1]
+    ]];
+    emptyRow();
+    return bar;
+}
+
+NSView *makeRootView(NSRect frame) { return [[ADIFMapRootView alloc] initWithFrame:frame]; }
+
+void placeToolbar() {
+    ADIF_ASSERT_MAIN("the Map's toolbar placed");
+    if (!mw.host || !toolbar) return;  // not made yet
+    bool inFrame = mw.host.place == ADIFPanelPlaceConsole;
+    if (placed && inFrame == wasInFrame) return;
+    placed = true;
+    wasInFrame = inFrame;
+    NSWindow *own = mw.host.window;
+    NSRect was = own.frame;
+    if (inFrame) {  // the controls out of the window's toolbar (its search item lets go of the field), into the row
+        if (NSSearchToolbarItem *search = toolbar.searchItem) search.searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+        own.toolbar = nil;
+        [own setFrame:was display:NO];
+        fillRow();
+    } else {  // out of the row, into a toolbar made afresh, the window its size
+        emptyRow();
+        own.toolbarStyle = NSWindowToolbarStyleUnified;
+        own.toolbar = [toolbar makeToolbar];
+        [own setFrame:was display:NO];
+    }
+}
+
+void beginFind() {
+    if (NSSearchToolbarItem *search = toolbar.searchItem) return [search beginSearchInteraction];
+    makeFirstResponder(mw.findField);
+}
+
+}  // namespace map

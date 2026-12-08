@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's header: the row across the top of its window (space weather, Find, the watch list's
-// bell, Map Display, Export PNG, Settings, Help) and the toolbar under it (the sidebar's button, the operating styles, the
-// workflows, the panes' buttons, the filters and their tags, More Filters, Clear, Save View, Copy Map, Focus
-// Map). Its parts: the QSO filters' action, makeHeader, placeHeader (interface in MapInternal.h).
+// The Map's header: its controls, which its toolbar shows (MapToolbar.mm: the window's NSToolbar, or the frame's row), and the
+// filter bar under them, in the content (the QSO and spot filters, their tags, More Filters, Clear). Its parts: the QSO filters'
+// action, makeHeader, placeHeader (interface in MapInternal.h).
 //
-// Hosting:      the Map's root view, at its top (MapWindow.mm); K2 replaces both with the window's NSToolbar (D8).
-// Identifiers:  map.header, map.toolbar, map.toolbar.*, map.filter.*, map.workflow, map.operatingstyle(.menu), the panes'
-//               map.*.toggle, map.solar, map.find, map.bell, map.display.open, map.settings, map.help,
-//               map.chips; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
+// Hosting:      the Map's root view, at its top (MapWindow.mm): the frame's row, then the filter bar; the toolbar's controls in the
+//               window's toolbar or that row (MapToolbar.mm).
+// Identifiers:  map.toolbar (the filter bar), map.filter.*, map.chips, map.workflow, map.operatingstyle(.menu), the panes'
+//               map.*.toggle, map.solar, map.find, map.bell; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
 // See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
@@ -146,12 +145,7 @@ MapHeader makeHeader() {
                                 @"Not confirmed on LoTW" ]);
     mw.confirmed.toolTip = T(@"Confirmed by any of card (QSL_RCVD), LoTW or eQSL, or by one of them; or not");
     mw.confirmed.identifier = @"map.filter.confirmed";
-    NSButton *displayButton = smallButton(@"Map Display...", @"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the legend, "
-                                                         @"distance rings, day and night, the grey line",
-                                        ^{ openSettings(-7); });  // Settings at its Map Display page
-    displayButton.identifier = @"map.display.open";
     for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) ADIFOnAction(c, ^{ qsoFilterChanged(c); });
-    NSButton *save = smallButton(@"Export PNG...", @"Save the map as it is shown now, with its legend", ^{ exportPng(); });
     // Who hears a station (More Filters' Spots): its spots turned around, as on PSKReporter's map.
     mw.spotsOnly = ADIFCheckbox(@"Show who hears", settings::mapSpotsOnly.get());
     mw.spotsOnly.toolTip = T(@"Turn the spots around: the stations that heard this one (you, when the callsign is empty), each where it is with "
@@ -209,15 +203,10 @@ MapHeader makeHeader() {
         refresh();
     });
     mw.clearFilters.identifier = @"map.filter.clear";
-    auto toolbarIcon = [&](NSButton *b, NSString *symbol) {
+    auto toolbarIcon = [&](NSButton *b, NSString *symbol) {  // as a toolbar's button: its bezel, its size the toolbar's
         iconOnly(b, symbol);
         b.controlSize = NSControlSizeRegular;
-        b.bezelStyle = NSBezelStyleRounded;
-        if (b.image)
-            b.image = [b.image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:16
-                                                                                                             weight:NSFontWeightMedium]];
-        [b.widthAnchor constraintEqualToConstant:36].active = YES;
-        [b.heightAnchor constraintEqualToConstant:30].active = YES;
+        b.bezelStyle = NSBezelStyleToolbar;
     };
     // The workflows: History, the log; Live, the spots.
     mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"History"), T(@"Live"), T(@"DX Chase"), T(@"POTA") ]
@@ -292,25 +281,11 @@ MapHeader makeHeader() {
         ADIFOnAction(b, ^{ showPane(pane, mw.paneToggle[pane].state == NSControlStateValueOn); });
         mw.paneToggle[i] = b;
     }
-    toolbarIcon(displayButton, @"paintpalette");
-    toolbarIcon(save, @"square.and.arrow.up");
-    NSStackView *header = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    header.spacing = 12;
-    header.edgeInsets = NSEdgeInsetsMake(8, 12, 8, 12);
-    header.identifier = @"map.header";
-    NSButton *settings = smallButton(@"Settings", @"ADIF Lint's Settings: your station, the spot sources, park and map data", ^{ openSettings(-1); });
-    toolbarIcon(settings, @"gearshape");
-    settings.identifier = @"map.settings";
-    NSButton *help = smallButton(@"Help", @"The user guide's Map section, in your browser", ^{
-        ADIFOpenURL(@"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/USER_GUIDE.md#interactive-map");
-    });
-    toolbarIcon(help, @"questionmark.circle");
-    help.identifier = @"map.help";
     // The bell: the stations on your watch list spotted now, in a menu.
     mw.bell = [NSButton buttonWithTitle:@"" target:nil action:nil];
     mw.bell.controlSize = NSControlSizeRegular;
     mw.bell.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    mw.bell.bezelStyle = NSBezelStyleRounded;
+    mw.bell.bezelStyle = NSBezelStyleToolbar;
     mw.bell.identifier = @"map.bell";
     mw.bell.accessibilityLabel = T(@"Watch list alerts");
     mw.bellMenu = [[NSMenu alloc] init];
@@ -326,10 +301,6 @@ MapHeader makeHeader() {
     mw.findField.toolTip = [mw.findField.toolTip stringByAppendingString:@"  (\u2318F)"];
     mw.findField.sendsWholeSearchString = YES;
     mw.findField.controlSize = NSControlSizeSmall;
-    NSLayoutConstraint *findWidth = [mw.findField.widthAnchor constraintEqualToConstant:230];
-    findWidth.priority = NSLayoutPriorityDefaultLow;
-    findWidth.active = YES;
-    [mw.findField.widthAnchor constraintGreaterThanOrEqualToConstant:140].active = YES;
     mw.findMenu = [[NSMenu alloc] init];
     mw.findMenu.delegate = mw.listRows;
     mw.findField.menu = mw.findMenu;  // right-click: the results too
@@ -345,18 +316,8 @@ MapHeader makeHeader() {
     ADIFOnAction(mw.solarTile, ^{ showSolarPopover(); });
     [mw.solarTile setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     fillSolarTile();
-    for (NSView *v in @[ mw.solarTile, mw.findField, mw.bell, displayButton, save, settings, help ])
-        [header addView:v inGravity:NSStackViewGravityTrailing];
-    [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 forView:mw.solarTile];  // the first to go when narrow
-    [header setCustomSpacing:14 afterView:mw.solarTile];
-    [header setCustomSpacing:14 afterView:mw.findField];
-    [header setCustomSpacing:20 afterView:mw.bell];
-    [header setCustomSpacing:6 afterView:displayButton];
-    [header setCustomSpacing:20 afterView:save];
-    [header setCustomSpacing:6 afterView:settings];
 
-    // The toolbar under the header: History or Live; what the map shows now (the QSOs and their
-    // dates, or the stations spotted); the filters, the ones it can't show as tags; Clear.
+    // The filter bar, under the toolbar: the filters, the ones it can't show as tags; Clear.
     mw.continentPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     mw.continentPopup.toolTip = T(@"Keep the QSOs and spots on one continent (More Filters can choose several)");
     mw.continentPopup.identifier = @"map.filter.continent";
@@ -387,53 +348,28 @@ MapHeader makeHeader() {
     toolbar.spacing = toolbar.lineSpacing = 15;
     toolbar.rules = YES;
     toolbar.identifier = @"map.toolbar";
-    // Its own actions, at its end: the view kept as a Quick View, the map copied, the map alone.
-    NSButton *keepView = smallButton(@"Save View...", @"Keep the layers, colours and filters as they are now as a Quick View of your own, in "
-                                                      @"this workflow (right-click one of yours to remove it)",
-                                     ^{});
-    __weak NSButton *weakKeep = keepView;
-    ADIFOnAction(keepView, ^{ showSaveView(weakKeep); });
-    toolbarIcon(keepView, @"bookmark");
-    keepView.identifier = @"map.toolbar.saveview";
-    NSButton *copyButton = smallButton(@"Copy Map", @"Copy the map as it is shown now, with its legend, to paste into a message or document "
-                                                    @"(Export PNG... saves it)",
-                                       ^{ copyMap(); });
-    toolbarIcon(copyButton, @"doc.on.doc");
-    copyButton.identifier = @"map.toolbar.copy";
-    mw.focusButton = smallButton(@"Focus Map", @"The map alone: hide the sidebar, the list and the selected panel (again to bring them back)",
-                                 ^{ focusMap(); });
-    [mw.focusButton setButtonType:NSButtonTypePushOnPushOff];
-    toolbarIcon(mw.focusButton, @"arrow.up.left.and.arrow.down.right");
-    mw.focusButton.identifier = @"map.toolbar.focus";
-    // The panes: Apple's order (HIG Toolbars): the sidebar button at the leading edge, beside the sidebar; the list and the
-    // selected panel (the inspector) at the trailing edge, beside it. The panels' buttons are the Operating Console's toolbar's.
-    NSStackView *windowsAndPanes = cluster(@[ mw.paneToggle[1], mw.paneToggle[2] ]);
-    windowsAndPanes.identifier = @"map.toolbar.panes";
-    toolbar.pinnedRight = windowsAndPanes;
-    NSStackView *leading = cluster(@[ mw.paneToggle[0], mw.operatingStyleBar, mw.operatingStyleMenu ]);
-    [leading setCustomSpacing:12 afterView:mw.paneToggle[0]];
-    leading.identifier = @"map.toolbar.leading";
-    for (NSView *v in @[ leading, mw.workflow, windowsAndPanes, cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.moreFilters ]),
-                         cluster(@[ mw.chips, mw.clearFilters ]), cluster(@[ keepView, copyButton, mw.focusButton ]) ])
+    // The filters, then their tags and Clear. The workflows, the styles and the panes' buttons are the toolbar's (MapToolbar.mm),
+    // and so is what was at the toolbar's end (Save View, Copy Map, Focus Map: in More).
+    for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
+                                    mw.moreFilters ]),
+                         cluster(@[ mw.chips, mw.clearFilters ]) ])
         [toolbar addSubview:v];
-    return MapHeader{header, toolbar};
+    return MapHeader{nil, toolbar};
 }
 
 NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
-    NSBox *underHeader = [[NSBox alloc] initWithFrame:NSZeroRect], *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];
-    underHeader.boxType = underToolbar.boxType = NSBoxSeparator;
-    for (NSView *v in @[ h.header, underHeader, h.toolbar, underToolbar ]) {
+    // The frame's row (empty, no height, in the Map's own window, whose toolbar has its controls), then the filter bar, a rule under.
+    NSBox *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];
+    underToolbar.boxType = NSBoxSeparator;
+    for (NSView *v in @[ h.bar, h.toolbar, underToolbar ]) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];
     }
     [NSLayoutConstraint activateConstraints:@[
-        [h.header.topAnchor constraintEqualToAnchor:root.topAnchor],
-        [h.header.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-        [h.header.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [underHeader.topAnchor constraintEqualToAnchor:h.header.bottomAnchor],
-        [underHeader.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-        [underHeader.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [h.toolbar.topAnchor constraintEqualToAnchor:underHeader.bottomAnchor constant:6],
+        [h.bar.topAnchor constraintEqualToAnchor:root.topAnchor],
+        [h.bar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+        [h.bar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [h.toolbar.topAnchor constraintEqualToAnchor:h.bar.bottomAnchor constant:6],
         [h.toolbar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
         [h.toolbar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-12],
         [underToolbar.topAnchor constraintEqualToAnchor:h.toolbar.bottomAnchor constant:6],

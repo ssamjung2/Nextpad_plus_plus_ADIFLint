@@ -149,7 +149,7 @@ void showWatchList(NSView *anchor) {
         watchEditor.popover = ui::popover(NSPopoverBehaviorTransient, content);
     }
     fillWatchList();
-    [watchEditor.popover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxY];
+    [watchEditor.popover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxY];
 }
 
 // A spotted station chosen on the map, in Live (My watch list, when the Quick View hides it).

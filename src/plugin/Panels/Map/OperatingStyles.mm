@@ -417,7 +417,7 @@ static void showStyleInfo() {
     for (NSView *v in parts)
         if (![v isKindOfClass:NSTextField.class]) wide = std::max(wide, v.fittingSize.width);
     pop.contentSize = NSMakeSize(wide + body.edgeInsets.left + body.edgeInsets.right, body.fittingSize.height);
-    [pop showRelativeToRect:mw.operatingStyleMenu.bounds ofView:mw.operatingStyleMenu preferredEdge:NSRectEdgeMaxY];
+    [pop showRelativeToRect:anchorFor(mw.operatingStyleMenu).bounds ofView:anchorFor(mw.operatingStyleMenu) preferredEdge:NSRectEdgeMaxY];
     styleChangesPopover = pop;
 }
 

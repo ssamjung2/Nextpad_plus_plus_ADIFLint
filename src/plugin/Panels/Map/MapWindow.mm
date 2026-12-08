@@ -49,8 +49,9 @@ NSView *makeWindow() {
                             T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
     window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     window.contentMinSize = NSMakeSize(1100, 700);
+    window.toolbarStyle = NSWindowToolbarStyleUnified;  // the toolbar beside the title (11.0); its items MapToolbar.mm's
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
-    NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];
+    NSView *root = makeRootView(window.contentView.frame);
     mw.host = windowing::hostContent(window, root);
     window.keyEquivalent = ^BOOL(NSEvent *e) { return mapShortcut(e); };
     return root;
@@ -201,6 +202,7 @@ void cmdMap() {
         NSView *list = makeList();
         makeMapView();
         MapHeader header = makeHeader();
+        header.bar = makeFrameBar(root);
         CGFloat leastSidebar = 0;
         NSView *sidebar = makeSidebar(&leastSidebar);
         NSView *selected = makeSelectedPanel();
@@ -208,6 +210,7 @@ void cmdMap() {
         NSView *footer = makeFooter();
         NSSplitView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
         placeParts(root, header, body, footer);
+        placeToolbar();  // its own window's toolbar, or the frame's row
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         NSWindow *window = mw.host.window;  // as an NSWindow: center is a method of other classes too

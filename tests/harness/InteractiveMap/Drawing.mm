@@ -448,7 +448,7 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
 
 void propagation() {  // Propagation: space weather from NOAA SWPC (the fixtures), the aurora, the NCDXF beacons
     closeMapDisplay();
-    NSButton *tile = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.solar");
+    NSButton *tile = (NSButton *)mapControl(@"map.solar");
     auto inPopover = [&](NSString *ident) -> NSView * {
         for (NSWindow *w in NSApp.windows)
             if (NSView *v = viewWithIdentifier(w.contentView, ident)) return v;

@@ -73,12 +73,12 @@ void stylesFirst() {
     // Previous Layout and What Changed; the map's place never moves.
     run("Map & Explorer...");
     pump(0.2);
-    styleBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle");
+    styleBar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     if (!styleBar) {
         CHECK(false, "the Map's toolbar has the style menu");
         return;
     }
-    styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle.menu");
+    styleActions = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
     const std::vector<std::string> watched = {"mapWorkflow", "mapQuickView", "mapPalette", "mapTextSize", "mapRings", "mapShowSpots", "mapGreyLine",
                                               "mapDayNight", "mapDxcc", "mapSpotLabels", "mapShowCq", "mapCqZones", "mapShowPota", "mapSpotsProgram",
                                               "mapContacts", "mapPaths"};
@@ -103,7 +103,7 @@ void stylesFirst() {
         snprintf(b, sizeof b, "%.3f,%.3f,%.3f", lon, lat, zoom);
         return std::string(b);
     };
-    wfBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+    wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
     NSTableView *quick = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
     std::string start = values(), where = place();
     CHECK(styleShown().empty(), "the styles: none chosen at first (%s)", styleShown().c_str());
@@ -273,19 +273,20 @@ void stylesFirst() {
     [bandMenu selectItemAtIndex:0];
     [bandMenu sendAction:bandMenu.action to:bandMenu.target];
 
-    // The keyboard and VoiceOver (criterion 8): the menu first in the toolbar's Tab order, before the
-    // workflow; labelled, its value the style; each item named; What Changed in words, each cell a label.
+    // The keyboard and VoiceOver (criterion 8): the menu in the toolbar's Tab order, after the workflow as they show (K2: the workflows
+    // lead, the styles centred; before K2 the styles came first); labelled, its value the style; each item named; What Changed in
+    // words, each cell a label.
     [mapw recalculateKeyViewLoop];
     NSInteger styleAt = -1, workflowAt = -1, step = 0;
-    NSView *loopStart = mapw.contentView, *k = loopStart;
+    NSView *loopStart = wfBar, *k = loopStart;
     do {
-        if (k == styleBar) styleAt = step;
+        if (k == styleBar || [k isDescendantOf:styleBar]) styleAt = styleAt < 0 ? step : styleAt;
         if (k == wfBar) workflowAt = step;
         k = k.nextKeyView;
         ++step;
     } while (k && k != loopStart && step < 5000);
-    CHECK(styleAt >= 0 && workflowAt > styleAt && !styleBar.refusesFirstResponder,
-          "the keyboard: the style menu in the Tab order, before the workflow (%ld, %ld)", (long)styleAt, (long)workflowAt);
+    CHECK(workflowAt == 0 && styleAt > workflowAt && !styleBar.refusesFirstResponder,
+          "the keyboard: the style menu in the toolbar's Tab order, after the workflow (%ld, %ld)", (long)styleAt, (long)workflowAt);
     [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
     bool named = styleActions.accessibilityLabel.length > 0;
     for (NSInteger i = 1; i < styleActions.menu.numberOfItems; ++i) {
@@ -357,20 +358,24 @@ void arrangePanels() {
         CHECK(saveOn && consoleOf(logW) == console && kept.find("\"logtable\"") != std::string::npos && kept.find("\"spots\"") == std::string::npos &&
                   ownPanels == "Its panels: Yours, kept with Save",
               "Save with the panels moved: the console's arrangement kept as Chasing's own (%s)", ownPanels.c_str());
-        {  // The Map's Log Table button closes its frame, and opens it again in its place there, not as a window of its own
-            NSButton *logButton = (NSButton *)viewWithIdentifier(panelView(mapw), @"map.logtable");  // docked
+        {  // The console's Log Table button (D7: the Map's panel buttons are its toolbar's) closes its frame, and opens it again in its
+           // place there, not as a window of its own
+            NSToolbarItemGroup *group = nil;
+            NSInteger at = -1;
+            bool button = toolbarItem(console, @"console.toolbar.logtable", &group, &at) && group;
+            auto on = [&]() { return button && [group isSelectedAtIndex:at]; };
             auto where = [&]() {
                 NSView *v = panelView(logW);
                 return NSStringFromRect([v convertRect:v.bounds toView:nil]);
             };
             NSString *was = where();
-            [logButton performClick:nil];
+            clickToolbarItem(console, @"console.toolbar.logtable");
             pump(0.4);
-            bool closed = consoleOf(logW) != console && !panelShown(logW) && logButton.state == NSControlStateValueOff;
-            [logButton performClick:nil];
+            bool closed = consoleOf(logW) != console && !panelShown(logW) && !on();
+            clickToolbarItem(console, @"console.toolbar.logtable");
             pump(0.4);
             NSString *now = where();
-            CHECK(logButton && closed && consoleOf(logW) == console && logButton.state == NSControlStateValueOn && [now isEqualToString:was],
+            CHECK(button && closed && consoleOf(logW) == console && on() && [now isEqualToString:was],
                   "the Log Table button closes its frame (%d) and opens it in its place in the console again (%s, was %s)", closed,
                   now.UTF8String, was.UTF8String);
         }
@@ -406,21 +411,28 @@ void arrangePanels() {
 #pragma mark - The panels in the toolbar
 
 void toolbarPanels() {
-    // The panels' buttons are the Operating Console's toolbar's (K1, D7): none in the Map's toolbar. Its panes' buttons in Apple's
-    // order (HIG Toolbars): the sidebar's first, at the leading edge; the selected panel's last, at the trailing edge.
+    // The Map's own window's toolbar (K2, D8): three groups, its items in Apple's order (HIG Toolbars): the sidebar's button first, at
+    // the leading edge, then the workflows; the operating styles in the middle; space weather and the bell (D11), Find, the list's
+    // and the selected panel's buttons, More last at the trailing edge. No panel's button (the console's toolbar has them, K1); More
+    // has their Panels menu.
     run("Map & Explorer...");
     pump(0.2);
-    NSView *group = viewWithIdentifier(mapw.contentView, @"map.toolbar.panes");
-    NSView *wf = viewWithIdentifier(mapw.contentView, @"map.workflow");
-    bool placed = group && [viewWithIdentifier(mapw.contentView, @"map.sidebar.toggle") isDescendantOf:viewWithIdentifier(mapw.contentView, @"map.toolbar.leading")] &&
-                  [[viewWithIdentifier(mapw.contentView, @"map.toolbar.leading") subviews].firstObject.identifier isEqualToString:@"map.sidebar.toggle"] &&
-                  [((NSStackView *)group).arrangedSubviews.lastObject.identifier isEqualToString:@"map.selected.toggle"] &&
-                  NSMaxX(group.frame) >= NSWidth(group.superview.bounds) - 1 && std::fabs(NSMidY(group.frame) - NSMidY(wf.frame)) < 2;
+    NSMutableArray<NSString *> *order = [NSMutableArray array];
+    for (NSToolbarItem *i in mapw.toolbar.items)
+        if (![i.itemIdentifier hasPrefix:@"NSToolbar"]) [order addObject:i.itemIdentifier];
+    NSArray *want = @[ @"map.sidebar.toggle", @"map.workflow", @"map.operatingstyle", @"map.solar", @"map.bell", @"map.find", @"map.list.toggle",
+                       @"map.selected.toggle", @"map.more" ];
+    bool centred = false;
+    if (@available(macOS 13.0, *)) centred = [mapw.toolbar.centeredItemIdentifiers isEqualToSet:[NSSet setWithObject:@"map.operatingstyle"]];
     std::string found;
     for (NSString *ident in @[ @"map.newqso", @"map.logtable", @"map.spotstable", @"map.contactmap", @"map.qsodetails" ])
-        if (viewWithIdentifier(mapw.contentView, ident)) found += std::string(" ") + ident.UTF8String;
-    CHECK(placed && found.empty(), "Apple's order: the sidebar button first, the selected panel's last (%d); no panel's button in the Map's "
-          "toolbar (the console's has them):%s", placed, found.empty() ? " none" : found.c_str());
+        if (mapControl(ident)) found += std::string(" ") + ident.UTF8String;
+    NSMenuItem *panels = moreItem(@"map.more.panels");
+    CHECK([order isEqualToArray:want] && centred && found.empty() && panels.submenu.numberOfItems > 0 && !mapw.toolbar.allowsUserCustomization &&
+              !mapw.toolbar.autosavesConfiguration,
+          "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items); not customisable, "
+          "nothing kept",
+          [order componentsJoinedByString:@" "].UTF8String, centred, found.empty() ? " none" : found.c_str(), (long)panels.submenu.numberOfItems);
 }
 
 }  // namespace interactivemap

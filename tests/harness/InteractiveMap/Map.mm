@@ -24,8 +24,65 @@ NSString *mapSummary() {  // the log at a glance, as the selected panel's rows h
     return ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.situation")).stringValue;
 }
 
+// A button of the harness's own standing for More's item `ident` (the fixture clicks a button: mapDisplayPage()), a click choosing the
+// item; titled as the item. K2b's: the fixture choosing the item itself.
+}  // namespace interactivemap
+@interface K2aMoreStandIn : NSObject
+@property(nonatomic, copy) NSString *ident;
+@end
+@implementation K2aMoreStandIn
+- (void)choose:(id)sender {
+    interactivemap::chooseMore(self.ident);
+}
+@end
+namespace interactivemap {
+NSButton *moreStandIn(NSString *ident) {
+    static NSMutableArray *targets = [NSMutableArray array];
+    K2aMoreStandIn *t = [[K2aMoreStandIn alloc] init];
+    t.ident = ident;
+    [targets addObject:t];
+    NSButton *b = [NSButton buttonWithTitle:moreItem(ident).title ?: @"" target:t action:@selector(choose:)];
+    return b;
+}
+
+NSView *mapControl(NSString *ident) {
+    if (NSView *v = mapw.contentView ? viewWithIdentifier(mapw.contentView, ident) : nil) return v;
+    for (NSToolbarItem *item in mapw.toolbar.items) {
+        if ([item isKindOfClass:NSSearchToolbarItem.class]) {
+            NSSearchField *f = ((NSSearchToolbarItem *)item).searchField;
+            if ([f.identifier isEqualToString:ident]) return f;
+        } else if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
+    }
+    return nil;
+}
+
+// More's menu as when it opens (its delegate told), and the item with that identifier, in it or a submenu.
+NSMenuItem *moreItem(NSString *ident) {
+    NSMenuToolbarItem *more = (NSMenuToolbarItem *)toolbarItem(mapw, @"map.more");
+    if (![more isKindOfClass:NSMenuToolbarItem.class]) return nil;
+    NSMenu *menu = more.menu;
+    [menu.delegate menuNeedsUpdate:menu];
+    std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:ident]) return mi;
+            if (mi.submenu)
+                if (NSMenuItem *f = seek(mi.submenu)) return f;
+        }
+        return nil;
+    };
+    return seek(menu);
+}
+
+bool chooseMore(NSString *ident) {
+    NSMenuItem *mi = moreItem(ident);
+    if (!mi || !mi.menu) return false;
+    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    pump(0.2);
+    return true;
+}
+
 bool shown(NSString *ident) {
-    NSView *c = viewWithIdentifier(mapw.contentView, ident);
+    NSView *c = mapControl(ident);
     return c && !c.hidden;
 }
 
@@ -105,7 +162,7 @@ size_t pixelsApart(NSData *a, NSData *b, NSRect part) {
 }
 
 NSRect inWindow(NSString *ident) {
-    NSView *c = viewWithIdentifier(mapw.contentView, ident);
+    NSView *c = mapControl(ident);
     return c ? [c convertRect:c.bounds toView:nil] : NSZeroRect;
 }
 
@@ -188,11 +245,11 @@ void opening() {
     {  // The window made from its parts (Panels/Map/MapWindow.mm), each in it; given to its host, which shows it and which the
        // Map asks whether it is made and shown (the Panels menu's title is the Map's answer).
         NSMutableArray<NSString *> *missing = [NSMutableArray array];
-        for (NSString *part in @[ @"map.header", @"map.toolbar", @"map.sidebar", @"map.host", @"map.nav", @"map.list.kind", @"map.list.table",
+        for (NSString *part in @[ @"map.frame.bar", @"map.toolbar", @"map.sidebar", @"map.host", @"map.nav", @"map.list.kind", @"map.list.table",
                                   @"map.selected", @"map.footer", @"map.body.split", @"map.middle.split" ])
             if (!viewWithIdentifier(mapw.contentView, part)) [missing addObject:part];
         CHECK(mapw && missing.count == 0,
-              "the Map's window made from its parts, each in it: the header and toolbar, the sidebar, the map with its floating controls, "
+              "the Map's window made from its parts, each in it: the frame's row (empty in its window) and the filter bar, the sidebar, the map with its floating controls, "
               "the list, the selected panel, the footer, the panes (missing: %s)",
               missing.count ? [missing componentsJoinedByString:@", "].UTF8String : "none");
         NSUInteger windows = 0;
@@ -220,7 +277,7 @@ void opening() {
     NSString *mapDir = [tmp stringByAppendingPathComponent:@"mapout"];
     [[NSFileManager defaultManager] createDirectoryAtPath:mapDir withIntermediateDirectories:YES attributes:nil error:nil];
     setenv("ADIFLINT_TEST_SAVE_DIR", mapDir.UTF8String, 1);
-    [findButton(mapw.contentView, @"Export PNG...") performClick:nil];
+    chooseMore(@"map.toolbar.export");  // More's Export PNG...
     unsetenv("ADIFLINT_TEST_SAVE_DIR");
     NSData *png = [NSData dataWithContentsOfFile:[mapDir stringByAppendingPathComponent:@"map map.png"]];
     CHECK(png.length > 1000 && ((const unsigned char *)png.bytes)[1] == 'P', "the map exported as PNG (%lu bytes)", (unsigned long)png.length);
@@ -234,7 +291,7 @@ void opening() {
     [bandPopup sendAction:bandPopup.action to:bandPopup.target];
     if (mapw) {
         [mapw.contentView layoutSubtreeIfNeeded];
-        NSSegmentedControl *workflowSwitch = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+        NSSegmentedControl *workflowSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
         CHECK(!shown(@"map.filter.age") && !shown(@"map.filter.dxccneed"), "History at first: no Live menus in the toolbar");
         CHECK(workflowSwitch.selectedSegment == 0 && shown(@"map.sidebar") && shown(@"map.list") && shown(@"map.selected") &&
                   !shown(@"map.group.spots") && overlaps(mapw.contentView) == 0,
@@ -539,7 +596,11 @@ void opening() {
         {  // A drag held near the bottom of what shows scrolls the panel down, near the top up; neither once it has moved away or ended.
             NSClipView *clip = panelScroll.contentView;
             NSRect wasFrame = mapw.frame;
-            [mapw setContentSize:mapw.contentMinSize];  // short enough for the panel's cards to scroll
+            NSSize least = mapw.contentMinSize;
+            // Short enough for the panel's cards to scroll: with the toolbar in the title bar (K2) the content has the header's rows
+            // back, so shorter than its least size for this check.
+            mapw.contentMinSize = NSMakeSize(least.width, least.height - 160);
+            [mapw setContentSize:mapw.contentMinSize];
             pump(0.3);
             [clip scrollToPoint:NSZeroPoint];
             [panelScroll reflectScrolledClipView:clip];
@@ -566,6 +627,7 @@ void opening() {
             [clip scrollToPoint:NSZeroPoint];
             [panelScroll reflectScrolledClipView:clip];
             [mapw setFrame:wasFrame display:YES];
+            mapw.contentMinSize = least;
             pump(0.2);
             [fake.draggingPasteboard releaseGlobally];
         }
@@ -693,10 +755,10 @@ void opening() {
     // Projections, colours and styles: each draws, and a click still finds its square.
     proj = findPopupWith(mapw.contentView, @"Equal Earth");
     colour = findPopupWith(mapw.contentView, @"Colour by band");
-    mapDisplayButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.display.open");
+    mapDisplayButton = moreStandIn(@"map.display.open");  // More's Map Display... (D9), for the fixture's mapDisplayPage()
     programsMenu = findPopupWith(mapw.contentView, @"Show All");
     regionMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.region");
-    CHECK(proj && colour && [mapDisplayButton.title isEqualToString:@"Map Display..."] && !findPopupWith(mapw.contentView, @"Legend") &&
+    CHECK(proj && colour && [moreItem(@"map.display.open").title isEqualToString:@"Map Display..."] && !findPopupWith(mapw.contentView, @"Legend") &&
               programsMenu && regionMenu && (NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines") &&
               [proj itemAtIndex:3].enabled &&
               [[proj itemAtIndex:3].title isEqualToString:@"Globe from EN52WA"],

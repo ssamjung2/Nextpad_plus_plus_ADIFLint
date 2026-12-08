@@ -128,7 +128,6 @@ struct MapWindowState {
     NSPopUpButton *operatingStyleMenu = nil;      // beside them: No Style, Reset, Restore Previous Layout, What Changed
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;
     NSButton *paneToggle[3] = {};  // the sidebar, the list, the selected panel
-    NSButton *focusButton = nil;    // the toolbar's Focus Map: the panes hidden, or back
     bool focusRestore[3] = {};      // the panes Focus Map hid, to show again
     NSMutableDictionary<NSString *, ADIFCard *> *sectionCards = nil;
     // The Layers section's groups (areas, programs, places, contacts, sun), each closed on its
@@ -374,15 +373,31 @@ using ui::pullDown;
 NSView *makeFloatingControls();
 
 // MapHeader.mm
-/// The header's two rows, as its part makes them: the header (`map.header`) and the toolbar under it (`map.toolbar`).
+/// The header's two rows, as its parts make them: the frame's row (`map.frame.bar`, MapToolbar.mm's: the toolbar's controls while
+/// the Map is in a console frame; empty in its own window) and the filter bar under it (`map.toolbar`).
 struct MapHeader {
-    NSView *header = nil, *toolbar = nil;
+    NSView *bar = nil, *toolbar = nil;
 };
-/// The header and the toolbar under it, made once with the window, after the list (whose rows' delegate fills their menus) and
-/// the map view (the bell reads its look); not yet in the window: placeHeader puts them there. K2's NSToolbar replaces both.
+/// The toolbar's controls (the workflows, the styles and their menu, the panes' buttons, space weather, the bell, Find) and the
+/// filter bar, made once with the window, after the list (whose rows' delegate fills their menus) and the map view (the bell reads
+/// its look); the filter bar not yet in the window: placeHeader puts it there, under the frame's row.
 MapHeader makeHeader();
-/// The header's rows at the top of the window's root view, a rule under each; returns the anchor the panes hang from.
+/// The frame's row and the filter bar at the top of the window's root view, a rule under; returns the anchor the panes hang from.
 NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &header);
+
+// MapToolbar.mm
+/// The Map's root view, which tells the toolbar when it moves (into its own window, or a console frame).
+NSView *makeRootView(NSRect frame);
+/// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
+/// `root` where a popover shows whose control is out of sight.
+NSView *makeFrameBar(NSView *root);
+/// The toolbar's controls where the Map is now: its own window's NSToolbar, or the frame's row. On each move, and once made.
+void placeToolbar();
+/// Find (Command-F): the toolbar's search field, opened if it was a button.
+void beginFind();
+/// Where a popover for `control` shows: the control, while it is in sight; else the top trailing corner of the Map's content (its
+/// control in the toolbar's overflow menu or More).
+NSView *anchorFor(NSView *control);
 /// One of the controls that choose which QSOs show changed: the toolbar's band, mode, dates or confirmation, or the sidebar's
 /// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, and draws the map again.
 void qsoFilterChanged(NSControl *c);

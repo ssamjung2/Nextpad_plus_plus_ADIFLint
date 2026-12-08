@@ -269,7 +269,7 @@ void showSaveView(NSView *anchor) {
         mw.saveViewPopover = ui::popover(NSPopoverBehaviorTransient, stack);
     }
     mw.saveViewName.stringValue = @"";
-    [mw.saveViewPopover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMaxX];
+    [mw.saveViewPopover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxX];
 }
 
 // A Quick View's own menu (right-click): one of yours can be removed.

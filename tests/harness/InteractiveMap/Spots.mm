@@ -314,7 +314,7 @@ void spots() {
     feedsStart = (long long)time(nullptr);
     feedsClockAt(0);  // the feeds first asked now, by their clock
     [mapw makeKeyAndOrderFront:nil];
-    NSSegmentedControl *liveSwitch = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+    NSSegmentedControl *liveSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
     run("Live Map...");
     CHECK(liveSwitch.selectedSegment == 1, "Live Map... opens the Map in Live (%ld)", (long)liveSwitch.selectedSegment);
     CHECK(mapBox(@"show", @"spots").state == NSControlStateValueOn && mapBox(@"show", @"grid").state == NSControlStateValueOff &&
@@ -329,7 +329,7 @@ void spots() {
                 if (!foundMap) seek(sub);
         };
         seek(mapw.contentView);
-        NSSearchField *find = (NSSearchField *)viewWithIdentifier(mapw.contentView, @"map.find");
+        NSSearchField *find = (NSSearchField *)mapControl(@"map.find");
         double before = [[foundMap valueForKey:@"zoom"] doubleValue];
         find.stringValue = @"FN31";
         [find sendAction:find.action to:find.target];
@@ -710,7 +710,7 @@ void spots() {
     NSView *spotsContent = popoverView(@"map.spots");
     CHECK(spotsContent && spotsContent.contentFilters.count == 1, "Night Mode: the Spots popover too");
     {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own
-        NSPopUpButton *styleActions = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.operatingstyle.menu");
+        NSPopUpButton *styleActions = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
         [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
         NSInteger at = [styleActions.menu indexOfItemWithTitle:@"Info..."];
         if (at > 0) [styleActions.menu performActionForItemAtIndex:at];
@@ -917,7 +917,7 @@ void spotsAgain() {
     // Live's Quick Views: the spots by what they mean for the log. Each workflow is as it was left when
     // you come back to it.
     {
-        NSSegmentedControl *wf = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+        NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
         NSTableView *views = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
         NSTableView *rowsTable = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
         NSSegmentedControl *listKind = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
@@ -1031,7 +1031,7 @@ void spotsAgain() {
         // Watch: the station on your watch list; a star in the list, first among the spots, in My watch
         // list and under the bell, whose menu chooses it.
         NSButton *watch = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.watch");
-        NSButton *bell = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.bell");
+        NSButton *bell = (NSButton *)mapControl(@"map.bell");
         CHECK(watch && !watch.hidden && [watch.title isEqualToString:@"Watch"] && bell && bell.title.length == 0, "Watch shown for the spot (%s)",
               watch.title.UTF8String);
         [watch performClick:nil];
@@ -1210,6 +1210,7 @@ void spotsAgain() {
             [mapw performKeyEquivalent:key(@"d", NSEventModifierFlagCommand)];
             pump(0.2);
             [mapw performKeyEquivalent:key(@"f", NSEventModifierFlagCommand)];
+            pump(0.4);  // the toolbar's search item opens first when it was a button (NSSearchToolbarItem's beginSearchInteraction)
             NSResponder *focus = mapw.firstResponder;
             bool findFocused = [focus isKindOfClass:NSTextView.class] && [((NSTextView *)focus).delegate isKindOfClass:NSSearchField.class];
             CHECK(took && first == 0 && [chosenTitle hasPrefix:firstCall] && second == 1 && [watching isEqualToString:@"Watching"] &&
@@ -1301,7 +1302,7 @@ void spotsAgain() {
        // here is the first 60 lines of AD1C's, without the United States, so home goes to Rome (JN61) for
        // this: the Order of Malta is the only entity there, its land is Italy's, and 1A0KM is yours. Still
        // offline: the spots stay as they were, and no feed runs while Settings is open.
-        NSSegmentedControl *wf = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+        NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
         NSTableView *views = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
         NSTableView *rowsTable = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
         auto toWorkflow = [&](NSInteger w) {

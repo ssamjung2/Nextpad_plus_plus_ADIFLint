@@ -164,7 +164,7 @@ std::string sharpAtEnd(int draws) {
 }
 
 void segment(NSString *ident, NSInteger i) {
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, ident);
+    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(ident);
     if (!bar || bar.selectedSegment == i) return;
     bar.selectedSegment = i;
     [bar sendAction:bar.action to:bar.target];
@@ -187,7 +187,7 @@ void gestures() {
     NSInteger paletteWas = paletteBar.selectedSegment;
     segment(@"map.palette", 0);
     pick(proj, @"Equirectangular");
-    if (!shown(@"map.list")) [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.list.toggle") performClick:nil];
+    if (!shown(@"map.list")) [(NSButton *)mapControl(@"map.list.toggle") performClick:nil];
     // Off: what follows the clock (the spots' ages, the sun's shading, the aurora, the beacons' 10-second turns), which would draw the
     // map between the counts and tint the ocean the edges are compared with; put back at the end.
     std::vector<std::pair<NSButton *, NSControlStateValue>> boxesWas;

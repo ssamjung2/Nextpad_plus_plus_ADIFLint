@@ -148,7 +148,10 @@ void showSolarPopover() {
     [content layoutSubtreeIfNeeded];
     NSSize fit = content.fittingSize;
     mw.solarPopover.contentSize = NSMakeSize(std::max<CGFloat>(fit.width, 320) + 16, fit.height);  // room for the checkbox's whole title
-    if (!mw.solarPopover.shown) [mw.solarPopover showRelativeToRect:mw.solarTile.bounds ofView:mw.solarTile preferredEdge:NSRectEdgeMaxY];
+    if (!mw.solarPopover.shown) {
+        NSView *at = anchorFor(mw.solarTile);  // in the toolbar, or its overflow menu
+        [mw.solarPopover showRelativeToRect:at.bounds ofView:at preferredEdge:NSRectEdgeMaxY];
+    }
 }
 
 // What propagation wants while the Map is open: space weather (the tile's switch, the Aurora layer)
