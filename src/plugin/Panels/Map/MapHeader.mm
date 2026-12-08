@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's header: the row across the top of its window (the log's summary, space weather, QSL sync, Find, the watch list's
+// The Map's header: the row across the top of its window (space weather, Find, the watch list's
 // bell, Map Display, Export PNG, Settings, Help) and the toolbar under it (the sidebar's button, the operating styles, the
 // workflows, the panels' and the panes' buttons, the filters and their tags, More Filters, Clear, Save View, Copy Map, Focus
 // Map). Its parts: the QSO filters' action, makeHeader, placeHeader (interface in MapInternal.h).
 //
 // Hosting:      the Map's root view, at its top (MapWindow.mm); K2 replaces both with the window's NSToolbar (D8).
 // Identifiers:  map.header, map.toolbar, map.toolbar.*, map.filter.*, map.workflow, map.operatingstyle(.menu), the panes'
-//               map.*.toggle, map.summary, map.solar, map.synced, map.find, map.bell, map.display.open, map.settings, map.help,
+//               map.*.toggle, map.solar, map.find, map.bell, map.display.open, map.settings, map.help,
 //               map.chips; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
 // See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2.
 
@@ -273,11 +273,6 @@ MapHeader makeHeader() {
     mw.operatingStyleMenu.toolTip = T(@"No Style; Reset, Save and Info for the style chosen");
     mw.operatingStyleMenu.menu.delegate = mw.listRows;
     fillOperatingStyleBar();
-    mw.summaryLabel = [NSTextField labelWithString:@""];
-    mw.summaryLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
-    mw.summaryLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    [mw.summaryLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    mw.summaryLabel.identifier = @"map.summary";
     // The panes' buttons: the sidebar, the list, the selected panel.
     NSString *const paneTitles[3] = {N(@"Sidebar"), N(@"List"), N(@"Selected")};
     NSString *const paneSymbols[3] = {@"sidebar.left", @"rectangle.bottomthird.inset.fill", @"sidebar.right"};
@@ -303,7 +298,6 @@ MapHeader makeHeader() {
     header.spacing = 12;
     header.edgeInsets = NSEdgeInsetsMake(8, 12, 8, 12);
     header.identifier = @"map.header";
-    [header addView:mw.summaryLabel inGravity:NSStackViewGravityLeading];
     // The panels, beside the panes in the toolbar: on (blue) while each shows, as a window or a frame of
     // the Operating Console; a click opens or closes it.
     mw.panelButtons = [NSMutableArray array];
@@ -345,15 +339,6 @@ MapHeader makeHeader() {
     mw.bell.menu = mw.bellMenu;  // right-click too
     ADIFOnAction(mw.bell, ^{ [mw.bellMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(mw.bell.bounds) + 4) inView:mw.bell]; });
     fillBell();
-    mw.synced = [NSButton buttonWithTitle:@"" target:nil action:nil];
-    mw.synced.bordered = NO;
-    mw.synced.font = theme::small();
-    mw.synced.contentTintColor = theme::faint();
-    mw.synced.image = [NSImage imageWithSystemSymbolName:@"arrow.triangle.2.circlepath" accessibilityDescription:nil];
-    mw.synced.imagePosition = NSImageLeading;
-    mw.synced.identifier = @"map.synced";
-    ADIFOnAction(mw.synced, ^{ adifhost::openUploads(); });
-    [mw.synced setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     mw.findField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     mw.findField.placeholderString = T(@"Find a call, grid, DXCC entity or park");
     mw.findField.toolTip = T(@"Find on the map: a call (your QSOs with it, or its spot), a grid square, a DXCC entity you worked, a POTA park "
@@ -381,12 +366,10 @@ MapHeader makeHeader() {
     ADIFOnAction(mw.solarTile, ^{ showSolarPopover(); });
     [mw.solarTile setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     fillSolarTile();
-    for (NSView *v in @[ mw.solarTile, mw.synced, mw.findField, mw.bell, displayButton, save, settings, help ])
+    for (NSView *v in @[ mw.solarTile, mw.findField, mw.bell, displayButton, save, settings, help ])
         [header addView:v inGravity:NSStackViewGravityTrailing];
-    [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary forView:mw.synced];  // the first to go when narrow
-    [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 forView:mw.solarTile];
+    [header setVisibilityPriority:NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 forView:mw.solarTile];  // the first to go when narrow
     [header setCustomSpacing:14 afterView:mw.solarTile];
-    fillSynced();
     [header setCustomSpacing:14 afterView:mw.findField];
     [header setCustomSpacing:20 afterView:mw.bell];
     [header setCustomSpacing:6 afterView:displayButton];

@@ -913,6 +913,22 @@
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
    }
   },
+  "Operating Map": {
+   "translations": {
+    "de": "Funkbetriebskarte",
+    "es": "Mapa de operación",
+    "fr": "Carte de trafic",
+    "ja": "運用マップ",
+    "ko": "운용 지도"
+   },
+   "after": {
+    "de": "Opened {file}; New QSO opens on it.",
+    "es": "Opened {file}; New QSO opens on it.",
+    "fr": "Opened {file}; New QSO opens on it.",
+    "ja": "Opened {file}; New QSO opens on it.",
+    "ko": "Opened {file}; New QSO opens on it."
+   }
+  },
   "Other areas:": {
    "translations": {
     "de": "Andere Gebiete:",

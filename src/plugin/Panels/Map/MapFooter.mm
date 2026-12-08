@@ -1,12 +1,14 @@
-// The Map's footer: what the map shows and what is under the pointer; and the map centred on what was chosen.
+// The Map's footer, its status bar: what the map shows, what is under the pointer, the log and when its QSLs were last synced; and
+// the map centred on what was chosen.
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/MapView.h"
+#import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 
 namespace map {
 
-// ── The footer: what is under the pointer, and the workflow's state ──
+// ── The footer: what the map shows, what is under the pointer, the log and its QSL sync ──
 
 void showHover(const std::string &text) {
     mw.hover.stringValue = ADIFString(text);
@@ -15,7 +17,8 @@ void showHover(const std::string &text) {
 
 NSView *makeFooter() {
     // The status bar: what the map shows (History's QSOs and their dates; Live's stations, a dot of the feeds' health, and a
-    // click for Sources and Filters), then what is under the pointer.
+    // click for Sources and Filters), then what is under the pointer; at its trailing end the log (the station, the log's name,
+    // its QSOs) and when confirmations were last downloaded (a click opens Uploads & Confirmations).
     mw.scopeLabel = [NSTextField labelWithString:@""];
     mw.scopeLabel.font = theme::small(NSFontWeightMedium);
     mw.scopeLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -27,13 +30,31 @@ NSView *makeFooter() {
     mw.hover.font = theme::small();
     mw.hover.textColor = theme::faint();
     mw.hover.lineBreakMode = NSLineBreakByTruncatingTail;
-    [mw.hover setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [mw.hover setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow - 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     mw.hover.identifier = @"map.hover";
-    NSStackView *footer = controlLine(@[ mw.scopeLabel, mw.hover ]);
+    mw.summaryLabel = [NSTextField labelWithString:@""];
+    mw.summaryLabel.font = theme::small();
+    mw.summaryLabel.textColor = theme::faint();
+    mw.summaryLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    [mw.summaryLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    mw.summaryLabel.identifier = @"map.summary";
+    mw.synced = [NSButton buttonWithTitle:@"" target:nil action:nil];
+    mw.synced.bordered = NO;
+    mw.synced.font = theme::small();
+    mw.synced.contentTintColor = theme::faint();
+    mw.synced.image = [NSImage imageWithSystemSymbolName:@"arrow.triangle.2.circlepath" accessibilityDescription:nil];
+    mw.synced.imagePosition = NSImageLeading;
+    mw.synced.identifier = @"map.synced";
+    ADIFOnAction(mw.synced, ^{ adifhost::openUploads(); });
+    [mw.synced setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *footer = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    for (NSView *v in @[ mw.scopeLabel, mw.hover ]) [footer addView:v inGravity:NSStackViewGravityLeading];
+    for (NSView *v in @[ mw.summaryLabel, mw.synced ]) [footer addView:v inGravity:NSStackViewGravityTrailing];
     footer.spacing = 18;
     footer.edgeInsets = NSEdgeInsetsMake(4, 12, 5, 12);
     footer.identifier = @"map.footer";
     showHover(idleStatus());
+    fillSynced();
     return footer;
 }
 

@@ -567,17 +567,10 @@ void refresh() {
         showWatchButton(ADIFMapHit());
         mw.actions.needsLayout = YES;
         std::string call = settings::stationCall.get();
-        {  // the title line: what this is, then the station, the log and its QSOs
-            NSMutableAttributedString *line = [[NSMutableAttributedString alloc]
-                initWithString:T(@"Operating Map")
-                    attributes:@{NSFontAttributeName : [NSFont systemFontOfSize:NSFont.systemFontSize + 1 weight:NSFontWeightBold]}];
-            [line appendAttributedString:[[NSAttributedString alloc]
-                                             initWithString:ADIFString("   " + (call.empty() ? "" : call + "  \u00B7  ") + documentName() + "  \u00B7  " +
-                                                                       plural(mw.data.qsos.size(), "QSO"))
-                                                 attributes:@{NSFontAttributeName : [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightMedium],
-                                                              NSForegroundColorAttributeName : theme::faint()}]];
-            mw.summaryLabel.attributedStringValue = line;
-            mw.summaryLabel.toolTip = line.string;
+        {  // the status bar's log: the station, the log and its QSOs (the window's title says what this is)
+            NSString *line = ADIFString((call.empty() ? "" : call + "  \u00B7  ") + documentName() + "  \u00B7  " + plural(mw.data.qsos.size(), "QSO"));
+            mw.summaryLabel.stringValue = line;
+            mw.summaryLabel.toolTip = line;
         }
         fillSynced();
         if (!live()) {

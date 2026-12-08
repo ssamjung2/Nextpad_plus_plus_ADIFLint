@@ -1425,7 +1425,6 @@
   "OpenStreetMap: Overpass is busy; download again later for its outlines": "OpenStreetMap: Overpass が混雑しています。その輪郭は後でもう一度ダウンロードしてください",
   "OpenStreetMap: {why}": "OpenStreetMap: {why}",
   "Opened {file}; New QSO opens on it.": "{file} を開きました。新規 QSO はこのファイルで開きます。",
-  "Operating Map": "運用マップ",
   "Operator": "オペレーター",
   "Option-Up Arrow and Option-Down Arrow move this card": "Option-↑ と Option-↓ でこのセクションを移動",
   "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.": "オレンジの行には CALL、有効な日付と時刻、BAND か FREQ、MODE のいずれかがありません。検証で印が付きます。",

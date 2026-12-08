@@ -156,7 +156,8 @@ void panes() {
                   [clearButton.toolTip isEqualToString:@"Clear: 15m"],
               "the band menu says Band: while it filters (%.0f, was %.0f); %s, %s", bands.cell.cellSize.width, allWide, clearButton.title.UTF8String,
               clearButton.toolTip.UTF8String);
-        {  // The header's title line, and when QSL Sync last downloaded (a click opens it).
+        {  // The status bar's log (the station, the log, its QSOs), and when QSL Sync last downloaded (a click opens it).
+            NSView *footer = viewWithIdentifier(mapw.contentView, @"map.footer");
             NSTextField *title = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.summary");
             NSButton *synced = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.synced");
             [synced performClick:nil];
@@ -164,8 +165,9 @@ void panes() {
             NSWindow *sync = nil;
             for (NSWindow *w in NSApp.windows)
                 if (w.visible && [w.title isEqualToString:@"Uploads & Confirmations"]) sync = w;
-            CHECK([title.stringValue hasPrefix:@"Operating Map"] && [synced.title hasPrefix:@"QSL"] && sync, "the header: %s; %s opens QSL Sync",
-                  title.stringValue.UTF8String, synced.title.UTF8String);
+            CHECK([title.stringValue containsString:@"map.adi  ·  1 QSO"] && [title isDescendantOf:footer] && [synced isDescendantOf:footer] &&
+                      [synced.title hasPrefix:@"QSL"] && sync,
+                  "the status bar: %s; %s opens QSL Sync", title.stringValue.UTF8String, synced.title.UTF8String);
             [sync orderOut:nil];
         }
         CHECK(clearButton.enabled && [scope.stringValue hasPrefix:@"1 of 5 QSOs on the map"], "one filter on: Clear enabled, %s", scope.stringValue.UTF8String);

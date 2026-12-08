@@ -1425,7 +1425,6 @@
   "OpenStreetMap: Overpass is busy; download again later for its outlines": "OpenStreetMap: Overpass가 바쁩니다. 그 윤곽은 나중에 다시 다운로드하세요",
   "OpenStreetMap: {why}": "OpenStreetMap: {why}",
   "Opened {file}; New QSO opens on it.": "{file}을(를) 열었습니다. 새 QSO가 그 파일에서 열립니다.",
-  "Operating Map": "운용 지도",
   "Operator": "운용자",
   "Option-Up Arrow and Option-Down Arrow move this card": "Option-↑, Option-↓ 키로 이 섹션 이동",
   "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.": "주황색 행에는 CALL, 유효한 날짜와 시각, BAND 또는 FREQ, MODE 중 하나가 없습니다. 검사기가 표시합니다.",

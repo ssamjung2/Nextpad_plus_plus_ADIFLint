@@ -1435,7 +1435,6 @@
   "OpenStreetMap: Overpass is busy; download again later for its outlines": "OpenStreetMap : Overpass est occupé ; téléchargez plus tard pour ses contours",
   "OpenStreetMap: {why}": "OpenStreetMap : {why}",
   "Opened {file}; New QSO opens on it.": "{file} ouvert ; Nouveau QSO s'ouvre dessus.",
-  "Operating Map": "Carte de trafic",
   "Operator": "Opérateur",
   "Option-Up Arrow and Option-Down Arrow move this card": "Option-Flèche haut et Option-Flèche bas déplacent cette section",
   "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.": "Les lignes orange n'ont pas de CALL, de date et heure valides, de BAND ou FREQ, ou de MODE : le validateur les marquera.",
