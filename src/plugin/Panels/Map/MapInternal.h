@@ -82,6 +82,10 @@ struct ADIFQuickRow {
 
 namespace map {
 
+// The Map's least width: its own window's content (MapWindow.mm), and in a console frame its root view's, the frame scrolling
+// rather than squeezing the panes (the sidebar and the selected panel at their widths, the map between them 420 at least).
+constexpr CGFloat kLeastWidth = 1100;
+
 // What the list under the map lists.
 enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
 const int kListKinds = 7;
@@ -402,8 +406,8 @@ void placeToolbar();
 void showTitle();
 /// Find (Command-F): the toolbar's search field, opened if it was a button.
 void beginFind();
-/// Where a popover for `control` shows: the control, while it is in sight; else the top trailing corner of the Map's content (its
-/// control in the toolbar's overflow menu or More).
+/// Where a popover for `control` shows: the control, while it is in sight; else, in a frame, the row's More (its control let go
+/// there); else the top trailing corner of the Map's content (its control in the toolbar's overflow menu or More).
 NSView *anchorFor(NSView *control);
 /// One of the controls that choose which QSOs show changed: the toolbar's band, mode, dates or confirmation, or the sidebar's
 /// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, and draws the map again.

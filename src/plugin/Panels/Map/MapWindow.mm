@@ -48,7 +48,7 @@ NSView *makeWindow() {
                                 NSWindowStyleMaskMiniaturizable,
                             T(@"Interactive Map"), @"map.window" /* its subtitle names the log */, NO);
     window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
-    window.contentMinSize = NSMakeSize(1100, 700);
+    window.contentMinSize = NSMakeSize(kLeastWidth, 700);
     window.toolbarStyle = NSWindowToolbarStyleUnified;  // the toolbar beside the title (11.0); its items MapToolbar.mm's
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
     NSView *root = makeRootView(window.contentView.frame);

@@ -102,13 +102,17 @@ int paneOf(NSString *ident) { return [ident isEqualToString:kSidebar] ? 0 : [ide
 void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil]; }
 
 NSView *anchorView = nil;  // where a popover shows when its control is out of sight (anchorFor)
+NSView *rowMore = nil;     // the frame row's More (anchorFor)
 NSButton *filtersButton = nil;  // the frame row's Filters (n) (D10)
 void showFilters();             // the filter bar in a popover under it
+
+bool inSight(NSView *v) { return v.window && !v.hiddenOrHasHiddenAncestor && !NSIsEmptyRect(v.visibleRect); }
 
 }  // namespace
 
 NSView *anchorFor(NSView *control) {
-    if (control.window && !control.hiddenOrHasHiddenAncestor) return control;
+    if (inSight(control)) return control;
+    if (inSight(rowMore)) return rowMore;
     return anchorView ?: mw.view;
 }
 
@@ -123,6 +127,8 @@ using namespace map;
 @property(nonatomic, readonly) NSSearchToolbarItem *searchItem;  // the toolbar's Find, while it has one
 @property(nonatomic, strong) NSStackView *bar;                     // the frame's row
 @property(nonatomic, strong) NSLayoutConstraint *barClosed;        // its height nothing, in the window
+@property(nonatomic, strong) NSLayoutConstraint *barCap;           // its width what the frame shows of the Map (capRow)
+@property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root kLeastWidth wide at least, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
 - (NSToolbar *)makeToolbar;
 - (NSMenu *)moreMenu:(BOOL)inFrame;
@@ -362,6 +368,7 @@ bool placed = false, wasInFrame = false;
 NSView *filterBar = nil, *slot = nil;
 NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
 NSPopover *filtersPopover = nil;
+NSLayoutConstraint *filtersWidth = nil;  // the popover's width: its widest group of filters (they don't wrap within a group)
 
 // `v` in `into`, `across` points in from its sides and `down` from its top and bottom; the bottom gives way (below required) when
 // `into` is held shorter, as the closed slot is.
@@ -383,14 +390,15 @@ void homeFilterBar() {
     pinInside(filterBar, slot, 12, 6);
 }
 
-// The filter bar in a popover under Filters (n), as wide as a frame's row usually is, as tall as its rows wrap to.
+// The filter bar in a popover under Filters (n), as wide as its widest group of filters (within the screen), as tall as it wraps to.
 void showFilters() {
     if (!filtersPopover) {
         filtersPopover = [[NSPopover alloc] init];
         filtersPopover.behavior = NSPopoverBehaviorTransient;
         NSViewController *vc = [[NSViewController alloc] initWithNibName:nil bundle:nil];
         vc.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 80)];
-        [vc.view.widthAnchor constraintEqualToConstant:620].active = YES;
+        filtersWidth = [vc.view.widthAnchor constraintEqualToConstant:620];
+        filtersWidth.active = YES;
         filtersPopover.contentViewController = vc;
         [NSNotificationCenter.defaultCenter addObserverForName:NSPopoverDidCloseNotification
                                                         object:filtersPopover
@@ -402,10 +410,16 @@ void showFilters() {
         [filterBar removeFromSuperview];
         pinInside(filterBar, content, 12, 12);
     }
-    theme::hostPopover(filtersPopover);
-    [content layoutSubtreeIfNeeded];
-    filtersPopover.contentSize = NSMakeSize(620, content.fittingSize.height);
     NSView *at = anchorFor(filtersButton);
+    CGFloat widest = 0;
+    for (NSView *group in filterBar.subviews) widest = std::max(widest, group.fittingSize.width);
+    CGFloat screen = at.window.screen ? NSWidth(at.window.screen.visibleFrame) - 40 : 1200;
+    filtersWidth.constant = std::max<CGFloat>(480, std::min<CGFloat>(widest + 24, screen));
+    theme::hostPopover(filtersPopover);
+    // Twice: the bar wraps to the popover's width, then its height follows (WrapRow sets its height after a layout at a new width).
+    [content layoutSubtreeIfNeeded];
+    [content layoutSubtreeIfNeeded];
+    filtersPopover.contentSize = NSMakeSize(filtersWidth.constant, content.fittingSize.height);
     [filtersPopover showRelativeToRect:at.bounds ofView:at preferredEdge:NSRectEdgeMaxY];
 }
 
@@ -415,30 +429,79 @@ NSStackViewVisibilityPriority rowPriority(NSToolbarItemVisibilityPriority p) {
     return (NSStackViewVisibilityPriority)std::clamp(500.0f + (float)p / 4.0f, 1.0f, 899.0f);
 }
 
+// Each of the row's views' own priority (fillRow's), which fitRow lowers to NotVisible for those the row has no room for.
+NSMapTable<NSView *, NSNumber *> *rowOwn = nil;
+id clipWatch = nil;        // the frame's clip or the Map's root resized, or scrolled: the row capped again (capRow)
+bool capPending = false;   // capRow queued once for the next turn of the run loop
+
+// The row's width: what the frame shows of the Map, held there while the Map is in a frame. A frame narrower than the Map's least
+// shows its leading part and scrolls (Console.mm), so the row ends at the frame's edge and fitRow lets go what doesn't fit there;
+// and, held, the row never widens the Map (its centred group would, at a priority above the frame's own wish to fit). Run after
+// layout (queued), never in it; the frame's size doesn't depend on it, so the two don't chase each other.
+void capRow() {
+    capPending = false;
+    NSStackView *bar = toolbar.bar;
+    if (!bar || bar.hidden || !bar.superview) return (void)(toolbar.barCap.active = NO);
+    CGFloat seen = std::floor(NSWidth(bar.superview.visibleRect));
+    if (seen <= 0) return;  // not laid out yet: the next layout queues it again
+    if (std::fabs(toolbar.barCap.constant - seen) >= 1) toolbar.barCap.constant = seen;
+    if (!toolbar.barCap.active) toolbar.barCap.active = YES;
+}
+void capRowSoon() {
+    if (capPending) return;
+    capPending = true;
+    dispatch_async(dispatch_get_main_queue(), ^{ capRow(); });
+}
+
 // The frame's row: the items in their groups, its More last.
 void fillRow() {
     NSStackView *bar = toolbar.bar;
+    if (!rowOwn) rowOwn = [NSMapTable weakToStrongObjectsMapTable];
+    auto add = [&](NSView *v, NSStackViewGravity g, NSStackViewVisibilityPriority own) {
+        [bar addView:v inGravity:g];
+        [bar setVisibilityPriority:own forView:v];
+        [rowOwn setObject:@(own) forKey:v];
+    };
     for (const Item &i : kItems) {
         NSView *v = [i.ident isEqualToString:kMore] ? toolbar.barMore : controlOf(i.ident);
-        NSStackViewGravity g = i.group == Group::leading ? NSStackViewGravityLeading
-                               : i.group == Group::centre ? NSStackViewGravityCenter
-                                                          : NSStackViewGravityTrailing;
-        [bar addView:v inGravity:g];
-        [bar setVisibilityPriority:rowPriority(i.priority) forView:v];
-        if ([i.ident isEqualToString:kStyle]) {  // then Filters (n): the filter bar in a popover, the row one row (D10)
-            [bar addView:filtersButton inGravity:NSStackViewGravityCenter];
-            [bar setVisibilityPriority:rowPriority(NSToolbarItemVisibilityPriorityHigh + 35) forView:filtersButton];
-        }
+        // Space weather and the bell the last to go, after the workflows (D11: they need to stay in sight; the window's toolbar keeps
+        // them longest too, measured).
+        bool d11 = [i.ident isEqualToString:kSolar] || [i.ident isEqualToString:kBell];
+        add(v, i.group == Group::leading ? NSStackViewGravityLeading : i.group == Group::centre ? NSStackViewGravityCenter : NSStackViewGravityTrailing,
+            d11 ? NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 : rowPriority(i.priority));
+        if ([i.ident isEqualToString:kStyle])  // then Filters (n): the filter bar in a popover, the row one row (D10)
+            add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
     }
     homeFilterBar();
     slot.hidden = YES;
     slotClosed.active = YES;
     toolbar.barClosed.active = NO;
     bar.hidden = NO;
+    // The Map at its least width in a frame, as in its own window: a narrower frame shows its leading part and scrolls (Console.mm)
+    // rather than squeeze the map between the sidebar and the selected panel (whose widths, squeezed, would be kept); the row fits
+    // the part that shows (capRow).
+    toolbar.rootLeast.active = YES;
+    if (NSClipView *clip = bar.enclosingScrollView.contentView) {
+        NSView *root = bar.superview;
+        clip.postsFrameChangedNotifications = clip.postsBoundsChangedNotifications = root.postsFrameChangedNotifications = YES;
+        void (^again)(NSNotification *) = ^(NSNotification *) { capRowSoon(); };
+        NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+        clipWatch = @[
+            [nc addObserverForName:NSViewFrameDidChangeNotification object:clip queue:nil usingBlock:again],
+            [nc addObserverForName:NSViewBoundsDidChangeNotification object:clip queue:nil usingBlock:again],
+            [nc addObserverForName:NSViewFrameDidChangeNotification object:root queue:nil usingBlock:again]
+        ];
+    }
+    capRowSoon();
 }
 
 void emptyRow() {
     for (NSView *v in toolbar.bar.views.copy) [toolbar.bar removeView:v];
+    [rowOwn removeAllObjects];
+    for (id token in (NSArray *)clipWatch) [NSNotificationCenter.defaultCenter removeObserver:token];
+    clipWatch = nil;
+    toolbar.barCap.active = NO;
+    toolbar.rootLeast.active = NO;
     toolbar.bar.hidden = YES;
     toolbar.barClosed.active = YES;
     [filtersPopover close];
@@ -447,20 +510,64 @@ void emptyRow() {
     slotClosed.active = NO;
 }
 
+// The row's items that fit its width; the rest let go, the lowest priority first and among equals the trailing first (as AppKit's
+// toolbar does), detached (NotVisible) so its More lists them. NSStackView alone either widens the frame to hold them all (its
+// clipping resistance required: a frame grows to what its content needs, Console.mm) or, held back, clips them; so the row decides.
+void fitRow(NSStackView *bar) {
+    if (bar.hidden || !rowOwn.count) return;
+    capRowSoon();  // after this layout: its width still what the frame shows (a no-op when it is)
+    NSArray<NSView *> *views = bar.views;
+    CGFloat room = NSWidth(bar.bounds) - bar.edgeInsets.left - bar.edgeInsets.right;
+    CGFloat need = bar.spacing * (CGFloat)(views.count + 1);  // between the views, and between the groups
+    for (NSView *v in views) need += v.fittingSize.width;
+    NSMutableArray<NSView *> *order = [NSMutableArray array];
+    for (NSView *v in views.reverseObjectEnumerator)  // trailing first, then the stable sort keeps that order among equals
+        if ([rowOwn objectForKey:v].floatValue < NSStackViewVisibilityPriorityMustHold) [order addObject:v];
+    [order sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+        return [[rowOwn objectForKey:a] compare:[rowOwn objectForKey:b]];
+    }];
+    NSMutableSet<NSView *> *out = [NSMutableSet set];
+    for (NSView *v in order) {
+        if (need <= room) break;
+        [out addObject:v];
+        need -= v.fittingSize.width + bar.spacing;
+    }
+    for (NSView *v in views) {
+        NSStackViewVisibilityPriority want = [out containsObject:v] ? NSStackViewVisibilityPriorityNotVisible : [rowOwn objectForKey:v].floatValue;
+        if ([bar visibilityPriorityForView:v] != want) [bar setVisibilityPriority:want forView:v];
+    }
+}
+
 }  // namespace
+}  // namespace map
+
+/// The frame's row: an NSStackView that fits its items to its width at each layout (fitRow).
+@interface ADIFMapRow : NSStackView
+@end
+
+@implementation ADIFMapRow
+- (void)layout {
+    [super layout];
+    fitRow(self);
+}
+@end
+
+namespace map {
 
 NSView *makeFrameBar(NSView *root) {
     toolbar = [[ADIFMapToolbar alloc] init];
-    NSStackView *bar = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSStackView *bar = [[ADIFMapRow alloc] initWithFrame:NSZeroRect];
     bar.identifier = @"map.frame.bar";
     bar.spacing = 8;
     bar.edgeInsets = NSEdgeInsetsMake(6, 12, 6, 12);
     bar.detachesHiddenViews = YES;
-    // Narrower than its items, it lets them go (their priorities, More listing them) rather than widen the frame's content (a frame
-    // grows to what its content needs: Console.mm).
-    [bar setClippingResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    // Never wider than the frame gives it: its clipping resistance below the frame's wish to be as wide as it shows (Console.mm's
+    // body, DefaultLow), so the row never widens the Map in a frame; fitRow lets go what doesn't fit.
+    [bar setClippingResistancePriority:NSLayoutPriorityDefaultLow - 10 forOrientation:NSLayoutConstraintOrientationHorizontal];
     toolbar.bar = bar;
     toolbar.barClosed = [bar.heightAnchor constraintEqualToConstant:0];
+    toolbar.barCap = [bar.widthAnchor constraintLessThanOrEqualToConstant:10000];
+    toolbar.rootLeast = [root.widthAnchor constraintGreaterThanOrEqualToConstant:kLeastWidth];
     NSPopUpButton *more = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
     more.menu = [toolbar moreMenu:YES];
     more.bordered = NO;
@@ -470,7 +577,7 @@ NSView *makeFrameBar(NSView *root) {
     NSMenuItem *button = more.menu.itemArray.firstObject;
     button.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(@"More")];
     ((NSPopUpButtonCell *)more.cell).arrowPosition = NSPopUpNoArrow;
-    toolbar.barMore = more;
+    rowMore = toolbar.barMore = more;
     filtersButton = [NSButton buttonWithTitle:T(@"Filters") target:nil action:nil];
     filtersButton.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal.decrease.circle" accessibilityDescription:nil];
     filtersButton.imagePosition = NSImageLeading;

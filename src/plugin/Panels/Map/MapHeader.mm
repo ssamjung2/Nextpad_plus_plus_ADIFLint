@@ -357,6 +357,13 @@ MapHeader makeHeader() {
     return MapHeader{nil, toolbar};
 }
 
+// `v`'s trailing edge at `root`'s, giving way (below required) to the frame's row's cap (capRow, MapToolbar.mm).
+static NSLayoutConstraint *trailingUnlessCapped(NSView *v, NSView *root) {
+    NSLayoutConstraint *c = [v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor];
+    c.priority = NSLayoutPriorityRequired - 1;
+    return c;
+}
+
 NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
     // The frame's row (empty, no height, in the Map's own window, whose toolbar has its controls), then the filter bar, a rule under.
     NSBox *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];
@@ -369,7 +376,7 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
     [NSLayoutConstraint activateConstraints:@[
         [h.bar.topAnchor constraintEqualToAnchor:root.topAnchor],
         [h.bar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
-        [h.bar.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        trailingUnlessCapped(h.bar, root),
         [filters.topAnchor constraintEqualToAnchor:h.bar.bottomAnchor],
         [filters.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [filters.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
