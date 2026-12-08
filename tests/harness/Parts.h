@@ -327,7 +327,7 @@ void gestures();
 void pictureLayers();
 /// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
 void arrangePanels();
-/// The panels' buttons in the toolbar, in Apple's order; each on while its panel shows.
+/// The Map's toolbar: its panes' buttons in Apple's order, and no panel's button (the console's toolbar has them, K1).
 void toolbarPanels();
 /// The documentation's screenshots (ADIFLINT_DOCS only).
 void docs();

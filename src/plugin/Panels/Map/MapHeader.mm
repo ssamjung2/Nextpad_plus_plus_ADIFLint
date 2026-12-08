@@ -2,7 +2,7 @@
 
 // The Map's header: the row across the top of its window (space weather, Find, the watch list's
 // bell, Map Display, Export PNG, Settings, Help) and the toolbar under it (the sidebar's button, the operating styles, the
-// workflows, the panels' and the panes' buttons, the filters and their tags, More Filters, Clear, Save View, Copy Map, Focus
+// workflows, the panes' buttons, the filters and their tags, More Filters, Clear, Save View, Copy Map, Focus
 // Map). Its parts: the QSO filters' action, makeHeader, placeHeader (interface in MapInternal.h).
 //
 // Hosting:      the Map's root view, at its top (MapWindow.mm); K2 replaces both with the window's NSToolbar (D8).
@@ -298,27 +298,6 @@ MapHeader makeHeader() {
     header.spacing = 12;
     header.edgeInsets = NSEdgeInsetsMake(8, 12, 8, 12);
     header.identifier = @"map.header";
-    // The panels, beside the panes in the toolbar: on (blue) while each shows, as a window or a frame of
-    // the Operating Console; a click opens or closes it.
-    mw.panelButtons = [NSMutableArray array];
-    for (const panels::Spec *p : toolbarPanels()) {
-        std::string id = p->id;
-        __block NSButton *me = nil;
-        NSButton *b = smallButton(p->title, p->tip, ^{
-            bool want = me.state == NSControlStateValueOn;  // what the click asks for: on shows it, off closes it
-            if (want != panels::shown(id)) panels::setShown(id, want);
-            syncPanelButtons();
-        });
-        me = b;
-        [b setButtonType:NSButtonTypePushOnPushOff];
-        toolbarIcon(b, p->symbol);
-        b.identifier = p->identifier;
-        [mw.panelButtons addObject:b];
-    }
-    // Any window closed, shown or hidden, or made key: one of them, perhaps (a window hidden doesn't close).
-    for (NSNotificationName name in @[ ADIFPanelShownNotification, NSWindowWillCloseNotification, NSWindowDidChangeOcclusionStateNotification,
-                                       NSWindowDidBecomeKeyNotification ])
-        ui::observe(name, nil, nil, ^(NSNotification *) { dispatch_async(dispatch_get_main_queue(), ^{ syncPanelButtons(); }); });
     NSButton *settings = smallButton(@"Settings", @"ADIF Lint's Settings: your station, the spot sources, park and map data", ^{ openSettings(-1); });
     toolbarIcon(settings, @"gearshape");
     settings.identifier = @"map.settings";
@@ -426,14 +405,11 @@ MapHeader makeHeader() {
     [mw.focusButton setButtonType:NSButtonTypePushOnPushOff];
     toolbarIcon(mw.focusButton, @"arrow.up.left.and.arrow.down.right");
     mw.focusButton.identifier = @"map.toolbar.focus";
-    // New QSO, the Log Table and the panes: a group of their own at the right of the styles and workflows.
-    // Apple's order (HIG Toolbars): the sidebar button at the leading edge, beside the sidebar; the
-    // panels; the list and the selected panel (the inspector) at the trailing edge, beside it.
-    NSStackView *windowsAndPanes = cluster([mw.panelButtons arrayByAddingObjectsFromArray:@[ mw.paneToggle[1], mw.paneToggle[2] ]]);
+    // The panes: Apple's order (HIG Toolbars): the sidebar button at the leading edge, beside the sidebar; the list and the
+    // selected panel (the inspector) at the trailing edge, beside it. The panels' buttons are the Operating Console's toolbar's.
+    NSStackView *windowsAndPanes = cluster(@[ mw.paneToggle[1], mw.paneToggle[2] ]);
     windowsAndPanes.identifier = @"map.toolbar.panes";
-    [windowsAndPanes setCustomSpacing:14 afterView:mw.panelButtons.lastObject];  // the panels, then the Map's own panes
     toolbar.pinnedRight = windowsAndPanes;
-    syncPanelButtons();
     NSStackView *leading = cluster(@[ mw.paneToggle[0], mw.operatingStyleBar, mw.operatingStyleMenu ]);
     [leading setCustomSpacing:12 afterView:mw.paneToggle[0]];
     leading.identifier = @"map.toolbar.leading";

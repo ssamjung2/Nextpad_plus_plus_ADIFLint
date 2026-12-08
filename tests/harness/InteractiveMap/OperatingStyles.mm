@@ -406,37 +406,21 @@ void arrangePanels() {
 #pragma mark - The panels in the toolbar
 
 void toolbarPanels() {
-    // The panels in the toolbar, right of the styles and workflows: New QSO, the Log Table, Activations & Spots, the
-    // Static Map and QSO Details, then the Map's panes; each on while it shows, a click opening or closing it.
+    // The panels' buttons are the Operating Console's toolbar's (K1, D7): none in the Map's toolbar. Its panes' buttons in Apple's
+    // order (HIG Toolbars): the sidebar's first, at the leading edge; the selected panel's last, at the trailing edge.
     run("Map & Explorer...");
     pump(0.2);
-    {
-        std::string wasFake = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
-        NSString *quiet = [tmp stringByAppendingPathComponent:@"panels-net"];  // Spots asks for spots: logged here, not in the fixtures
-        [[NSFileManager defaultManager] createDirectoryAtPath:quiet withIntermediateDirectories:YES attributes:nil error:nil];
-        setenv("ADIFLINT_FAKE_LOOKUP_DIR", quiet.UTF8String, 1);
-        NSView *group = viewWithIdentifier(mapw.contentView, @"map.toolbar.panes");
-        NSView *wf = viewWithIdentifier(mapw.contentView, @"map.workflow");
-        bool placed = group && !viewWithIdentifier(viewWithIdentifier(mapw.contentView, @"map.header"), @"map.logtable") &&
-                      [viewWithIdentifier(mapw.contentView, @"map.sidebar.toggle") isDescendantOf:viewWithIdentifier(mapw.contentView, @"map.toolbar.leading")] &&
-                      [[viewWithIdentifier(mapw.contentView, @"map.toolbar.leading") subviews].firstObject.identifier isEqualToString:@"map.sidebar.toggle"] &&
-                      [((NSStackView *)group).arrangedSubviews.lastObject.identifier isEqualToString:@"map.selected.toggle"] &&
-                      NSMaxX(group.frame) >= NSWidth(group.superview.bounds) - 1 && std::fabs(NSMidY(group.frame) - NSMidY(wf.frame)) < 2;
-        std::string failed;
-        for (NSString *ident in @[ @"map.newqso", @"map.logtable", @"map.spotstable", @"map.contactmap", @"map.qsodetails" ]) {
-            NSButton *b = (NSButton *)viewWithIdentifier(mapw.contentView, ident);
-            if (b.state == NSControlStateValueOn) [b performClick:nil], pump(0.3);  // already open: closed first
-            [b performClick:nil];
-            pump(0.4);
-            bool on = b.state == NSControlStateValueOn;
-            [b performClick:nil];
-            pump(0.4);
-            if (!b || !on || b.state != NSControlStateValueOff) failed += std::string(" ") + ident.UTF8String + (on ? " (stayed on)" : " (not on)");
-        }
-        CHECK(placed && failed.empty(), "Apple's order: the sidebar button first, the panels' buttons right of the workflows, the selected panel's last (%d); each panel's on while it shows, off once closed:%s",
-              placed, failed.c_str());
-        setenv("ADIFLINT_FAKE_LOOKUP_DIR", wasFake.c_str(), 1);
-    }
+    NSView *group = viewWithIdentifier(mapw.contentView, @"map.toolbar.panes");
+    NSView *wf = viewWithIdentifier(mapw.contentView, @"map.workflow");
+    bool placed = group && [viewWithIdentifier(mapw.contentView, @"map.sidebar.toggle") isDescendantOf:viewWithIdentifier(mapw.contentView, @"map.toolbar.leading")] &&
+                  [[viewWithIdentifier(mapw.contentView, @"map.toolbar.leading") subviews].firstObject.identifier isEqualToString:@"map.sidebar.toggle"] &&
+                  [((NSStackView *)group).arrangedSubviews.lastObject.identifier isEqualToString:@"map.selected.toggle"] &&
+                  NSMaxX(group.frame) >= NSWidth(group.superview.bounds) - 1 && std::fabs(NSMidY(group.frame) - NSMidY(wf.frame)) < 2;
+    std::string found;
+    for (NSString *ident in @[ @"map.newqso", @"map.logtable", @"map.spotstable", @"map.contactmap", @"map.qsodetails" ])
+        if (viewWithIdentifier(mapw.contentView, ident)) found += std::string(" ") + ident.UTF8String;
+    CHECK(placed && found.empty(), "Apple's order: the sidebar button first, the selected panel's last (%d); no panel's button in the Map's "
+          "toolbar (the console's has them):%s", placed, found.empty() ? " none" : found.c_str());
 }
 
 }  // namespace interactivemap

@@ -100,21 +100,6 @@ void restorePane(int pane) {
 }
 
 // A pane shown or hidden (its button at the right of the header): hidden, the map takes its room.
-// The panels' buttons (Panels.h's, but the Map's own): one each, in the registry's order.
-std::vector<const panels::Spec *> toolbarPanels() {
-    std::vector<const panels::Spec *> out;
-    for (const panels::Spec &p : panels::all())
-        if (p.toolbar) out.push_back(&p);
-    return out;
-}
-
-// Each panel's button on while it shows.
-void syncPanelButtons() {
-    std::vector<const panels::Spec *> list = toolbarPanels();
-    for (NSUInteger i = 0; i < mw.panelButtons.count && i < list.size(); ++i)
-        mw.panelButtons[i].state = panels::shown(list[i]->id) ? NSControlStateValueOn : NSControlStateValueOff;
-}
-
 void showPane(int pane, bool on) {
     console::setPane(adif::layout::kMap, kPaneNames[pane], on);
     mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
