@@ -430,6 +430,7 @@ void placeToolbar() {
         own.toolbar = [toolbar makeToolbar];
         [own setFrame:was display:NO];
     }
+    showTitle();
 }
 
 void beginFind() {

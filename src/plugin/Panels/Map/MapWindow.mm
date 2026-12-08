@@ -46,7 +46,7 @@ NSView *makeWindow() {
         windowing::makeHost(adif::layout::kMap, windowing::HostKind::Window, NSMakeRect(0, 0, 1460, 900),
                             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                 NSWindowStyleMaskMiniaturizable,
-                            T(@"Interactive Map"), @"map.window" /* its title names the log */, NO);
+                            T(@"Interactive Map"), @"map.window" /* its subtitle names the log */, NO);
     window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     window.contentMinSize = NSMakeSize(1100, 700);
     window.toolbarStyle = NSWindowToolbarStyleUnified;  // the toolbar beside the title (11.0); its items MapToolbar.mm's

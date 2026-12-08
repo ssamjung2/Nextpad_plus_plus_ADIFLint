@@ -35,8 +35,6 @@ using namespace mapview;
 
 namespace map {
 
-static void setMapTitle(NSString *title);  // its window's, and in the console its frame's
-
 MapWindowState mw;
 
 // Faint text, as faint as the system's Increase contrast (Accessibility) allows: secondary then.
@@ -410,7 +408,7 @@ void refresh() {
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
         mw.buffer = buffer();
-        setMapTitle(TF(@"Interactive Map — {name}", @{@"name" : ADIFString(documentName())}));
+        showTitle();
         // The bands, modes and years in the log, for the filters.
         std::set<std::string> bands, modes, years;
         std::map<std::string, size_t> qsosPerBand, myGrids;
@@ -627,8 +625,15 @@ void closeMap() {
     if (mapShown()) [mw.host hide];  // in the console, its frame closes
 }
 
-static void setMapTitle(NSString *title) {
-    mw.host.title = title;  // its frame's too, which its window's title doesn't reach
+// In its own window, "Interactive Map", the log its subtitle (NSWindow.subtitle, 11.0; HIG Windows: the title names the window, the
+// subtitle adds context, here the log); in a console frame, which has no subtitle, "Interactive Map — {log}", the frame showing what
+// follows the panel's name. Through its host: the frame's too, which its window's title doesn't reach.
+void showTitle() {
+    if (!mw.host) return;
+    NSString *log = ADIFString(documentName());
+    bool inFrame = mw.host.place == ADIFPanelPlaceConsole;
+    mw.host.title = inFrame ? TF(@"Interactive Map — {name}", @{@"name" : log}) : T(@"Interactive Map");
+    mw.host.window.subtitle = inFrame ? @"" : log;
 }
 
 bool makeFirstResponder(NSResponder *responder) { return [mw.host makeFirstResponder:responder]; }

@@ -393,6 +393,9 @@ NSView *makeRootView(NSRect frame);
 NSView *makeFrameBar(NSView *root);
 /// The toolbar's controls where the Map is now: its own window's NSToolbar, or the frame's row. On each move, and once made.
 void placeToolbar();
+/// The Map's title (Map.mm): "Interactive Map" with the log as its own window's subtitle; in a console frame, "Interactive Map —
+/// {log}". On each refresh and each move.
+void showTitle();
 /// Find (Command-F): the toolbar's search field, opened if it was a button.
 void beginFind();
 /// Where a popover for `control` shows: the control, while it is in sight; else the top trailing corner of the Map's content (its
