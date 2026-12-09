@@ -54,14 +54,15 @@ NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workf
                 *const kSolar = @"map.solar", *const kBell = @"map.bell", *const kFind = @"map.find", *const kList = @"map.list.toggle",
                 *const kSelected = @"map.selected.toggle", *const kMore = @"map.more";
 
-// In the order they show. Narrowed, the styles go first, then the selected panel's and the list's buttons, then space weather, the
-// bell, Find and the workflows; the sidebar's button and More stay.
+// In the order they show. Narrowed, the styles go first, then the selected panel's and the list's buttons, Find and the workflows;
+// space weather and the bell last (D11: they need to stay in sight), in the window's toolbar and the frame's row alike; the sidebar's
+// button and More stay.
 const Item kItems[] = {
     {kSidebar, N(@"Sidebar"), Group::leading, NSToolbarItemVisibilityPriorityUser},
     {kWorkflow, N(@"Workflow"), Group::leading, NSToolbarItemVisibilityPriorityHigh + 40},
     {kStyle, N(@"Operating style"), Group::centre, NSToolbarItemVisibilityPriorityLow},
-    {kSolar, N(@"Space weather"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 10},
-    {kBell, N(@"Watch list alerts"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 20},
+    {kSolar, N(@"Space weather"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 50},
+    {kBell, N(@"Watch list alerts"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 60},
     {kFind, N(@"Search"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 30},
     {kList, N(@"List"), Group::trailing, NSToolbarItemVisibilityPriorityStandard + 10},
     {kSelected, N(@"Selected"), Group::trailing, NSToolbarItemVisibilityPriorityStandard},
@@ -464,11 +465,8 @@ void fillRow() {
     };
     for (const Item &i : kItems) {
         NSView *v = [i.ident isEqualToString:kMore] ? toolbar.barMore : controlOf(i.ident);
-        // Space weather and the bell the last to go, after the workflows (D11: they need to stay in sight; the window's toolbar keeps
-        // them longest too, measured).
-        bool d11 = [i.ident isEqualToString:kSolar] || [i.ident isEqualToString:kBell];
         add(v, i.group == Group::leading ? NSStackViewGravityLeading : i.group == Group::centre ? NSStackViewGravityCenter : NSStackViewGravityTrailing,
-            d11 ? NSStackViewVisibilityPriorityDetachOnlyIfNecessary - 1 : rowPriority(i.priority));
+            rowPriority(i.priority));
         if ([i.ident isEqualToString:kStyle])  // then Filters (n): the filter bar in a popover, the row one row (D10)
             add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
     }

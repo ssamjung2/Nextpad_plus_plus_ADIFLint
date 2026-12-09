@@ -433,6 +433,34 @@ void toolbarPanels() {
           "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items); not customisable, "
           "nothing kept",
           [order componentsJoinedByString:@" "].UTF8String, centred, found.empty() ? " none" : found.c_str(), (long)panels.submenu.numberOfItems);
+
+    // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the styles first, then the
+    // selected panel's and the list's buttons, Find and the workflows; space weather and the bell last (D11). What has gone at each
+    // width is the start of that order.
+    NSArray<NSString *> *goes = @[ @"Operating style", @"Selected", @"List", @"Search", @"Workflow", @"Space weather", @"Watch list alerts" ];
+    NSRect was = mapw.frame;
+    for (CGFloat width : {1100.0, 900.0, 700.0}) {
+        [mapw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), width, NSHeight(was)) display:YES];
+        pump(0.3);
+        std::vector<std::string> out = toolbarOverflow(mapw);
+        NSMutableSet<NSString *> *gone = [NSMutableSet set];
+        std::string said;
+        for (const std::string &line : out) {
+            NSString *title = @(line.c_str());
+            if (NSRange r = [title rangeOfString:@" >"]; r.location != NSNotFound) title = [title substringToIndex:r.location];
+            [gone addObject:title];
+            said += (said.empty() ? "" : ", ") + line.substr(0, line.find(" >"));
+        }
+        bool prefix = true, seenKept = false;
+        for (NSString *t in goes) {
+            if ([gone containsObject:t] && seenKept) prefix = false;
+            if (![gone containsObject:t]) seenKept = true;
+        }
+        CHECK(prefix, "the Map's toolbar %.0f wide: what went into its overflow went in the table's order, space weather and the bell "
+                      "last (%s)", NSWidth(mapw.frame), said.empty() ? "none" : said.c_str());
+    }
+    [mapw setFrame:was display:YES];
+    pump(0.3);
 }
 
 }  // namespace interactivemap
