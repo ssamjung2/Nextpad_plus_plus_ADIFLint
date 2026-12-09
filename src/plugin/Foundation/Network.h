@@ -28,6 +28,9 @@ NSString *ADIFSlowNetworkReason(void);  // why a heavy request waits, for a stat
 // Opens an http or https page in the browser; in offline mode, says why it can't (an alert) and
 // returns NO. Other URLs (files) open as usual.
 BOOL ADIFOpenURL(NSString *url);
+/// The same from a window with a status line (a task window's): in offline mode `refused` is given why, for that line, and no alert
+/// shows (HIG Alerts: "Avoid using an alert merely to provide information").
+BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why));
 
 // Map Detail's downloads (Settings → Map Detail). A small file whole, or a byte range of a big
 // one: HTTP Range, where only a 206 answer counts; with an ETag given, If-Match keeps every

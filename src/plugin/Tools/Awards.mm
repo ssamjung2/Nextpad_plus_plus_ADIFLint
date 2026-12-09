@@ -3,6 +3,7 @@
 #import "UI/BadgeArt.h"
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Network.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
@@ -599,8 +600,12 @@ void cmdAwards() {
         win.settings.toolTip = T(@"The site's account in Settings (its token, key or sign-in), or Your Station for POTA");
         win.website = [w.pane addButton:@"Open Awards Page" trailing:YES action:^{
             int k = chosenSite();
+            // Through Offline Mode, as every page the plugin opens (Foundation/Network.h); refused, said in the status line.
             if (k >= 0)
-                if (NSURL *u = [NSURL URLWithString:ADIFString(sites[k].website)]) [NSWorkspace.sharedWorkspace openURL:u];
+                ADIFOpenURL(ADIFString(sites[k].website), ^(NSString *why) {
+                    [win.w.pane setStatus:why severity:1];
+                    [win.w.pane announce:why];
+                });
         }];
     }
     [win.w show];

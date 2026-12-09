@@ -213,8 +213,11 @@ void cmdStartActivation() {
         [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
         st.finish = [w.pane addButton:@"Finish..." trailing:NO action:^{ finishActivation(); }];
         st.pota = [w.pane addButton:@"Open pota.app Uploads" trailing:NO action:^{
-            // docs.pota.app "Submitting logs" (checked 2026-10-09) links this page.
-            ADIFOpenURL(@"https://pota.app/#/user/logs");
+            // docs.pota.app "Submitting logs" (checked 2026-10-09) links this page. Refused in Offline Mode, said in the status line.
+            ADIFOpenURL(@"https://pota.app/#/user/logs", ^(NSString *why) {
+                [st.w.pane setStatus:why severity:1];
+                [st.w.pane announce:why];
+            });
         }];
         st.start = [w.pane addButton:@"Start" trailing:YES action:^{ startActivation(); }];
         [w.pane setDefaultButton:st.start];

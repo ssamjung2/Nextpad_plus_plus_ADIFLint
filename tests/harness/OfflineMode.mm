@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Offline Mode's checks: every request refused and links not opened while it is on; the menu's tick and Settings' switch agree.
+// Offline Mode's checks: every request refused and links not opened while it is on, a task window saying so in its status line with no
+// alert; the menu's tick and Settings' switch agree.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -34,6 +35,39 @@ void offline() {
     [potaApp performClick:nil];
     NSString *urls = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil];
     CHECK([urls isEqualToString:@"refused https://pota.app/#/user/logs\n"], "offline: pota.app not opened: %s", urls.UTF8String);
+    // HIG Alerts: "Avoid using an alert merely to provide information". A task window says it in its status line: pressed again with the
+    // URL log away (the tests' only guard against the alert), any alert is noted and ended by a timer that runs in a modal loop too.
+    __block bool alerted = false;
+    NSTimer *watch = [NSTimer timerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *) {
+        if (NSApp.modalWindow) alerted = true, [NSApp abortModal];
+    }];
+    [NSRunLoop.currentRunLoop addTimer:watch forMode:NSRunLoopCommonModes];
+    unsetenv("ADIFLINT_TEST_URL_LOG");
+    [potaApp performClick:nil];
+    pump(0.6);
+    setenv("ADIFLINT_TEST_URL_LOG", urlLog.UTF8String, 1);
+    NSString *said = labelContaining(aw.contentView, @"didn't open pota.app") ?: @"(nothing)";
+    CHECK(!alerted && [said containsString:@"Turn Offline Mode off in Settings, General"],
+          "offline: Start Activation says it in its status line, no alert (alert %d): %s", alerted, said.UTF8String);
+    // Awards' Open Awards Page goes through Offline Mode too, said in its status line: the sites' refused requests answered first (each
+    // answer redraws the status line), the site chosen before put back.
+    run("Awards...");
+    NSWindow *awards = windowTitled(@"Awards");
+    NSPopUpButton *site = (NSPopUpButton *)viewWithIdentifier(awards.contentView, @"awards.site");
+    NSInteger chosenBefore = site.indexOfSelectedItem;
+    [site selectItemWithTitle:@"ClubsOTA"];
+    [site sendAction:site.action to:site.target];
+    pump(0.5);
+    [findButton(awards.contentView, @"Open Awards Page") performClick:nil];
+    [watch invalidate];
+    urls = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil];
+    NSString *awardsSaid = labelContaining(awards.contentView, @"didn't open") ?: @"(nothing)";
+    CHECK(!alerted && [urls isEqualToString:@"refused https://clubsota.app/awards\n"] &&
+              [awardsSaid containsString:@"Turn Offline Mode off in Settings, General"],
+          "offline: Awards' page not opened (%s), said in its status line: %s", urls.UTF8String, awardsSaid.UTF8String);
+    [site selectItemAtIndex:chosenBefore];
+    [site sendAction:site.action to:site.target];
+    [awards orderOut:nil];
     run("Settings...");
     NSWindow *setw = settingsWindow();
     NSSwitch *box = (NSSwitch *)viewWithIdentifier(setw.contentView, @"settings.offline.switch");
