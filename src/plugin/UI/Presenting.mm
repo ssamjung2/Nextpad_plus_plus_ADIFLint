@@ -82,20 +82,6 @@ void chooseOpen(NSWindow *window, NSString *message, bool folder, NSArray<NSStri
     runPanel(openPanel(message, folder, extensions), window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
 }
 
-std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions) {
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return std::string(dir) + "/" + ADIFStd(suggested);
-    NSSavePanel *p = savePanel(suggested, extensions);
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
-}
-
-std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *extensions) {
-    if (const char *env = getenv(folder ? "ADIFLINT_TEST_FOLDER" : "ADIFLINT_TEST_OPEN_FILE")) return env;
-    NSOpenPanel *p = openPanel(message, folder, extensions);
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
-}
-
 void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w) {
     try {
         std::string name = documentName();

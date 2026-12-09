@@ -30,10 +30,6 @@ void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url));
 /// ADIFLINT_TEST_OPEN_FILE answer at once, with no panel.
 void chooseSave(NSWindow *window, NSString *suggested, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path));
 void chooseOpen(NSWindow *window, NSString *message, bool folder, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path));
-/// The same, app-modal, the path returned: for a caller with no window of its own to put a sheet on (the Log Table's New Log and Open
-/// Log use these).
-std::string chooseSave(NSString *suggested, NSArray<NSString *> *extensions);
-std::string chooseOpen(NSString *message, bool folder, NSArray<NSString *> *extensions = nil);
 // The records as a CSV file, a column for each of `columns`, saved where the user chooses (a sheet on `w`'s window); the outcome in
 // `w`'s status (none: a call tip).
 void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w);

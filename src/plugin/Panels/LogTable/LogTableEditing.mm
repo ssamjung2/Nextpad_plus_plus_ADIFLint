@@ -359,22 +359,26 @@ void tableDeleteRows() {
 }
 
 // New File...: a new log (its header only), saved where you choose and opened in Nextpad++; the
-// table then shows it, as it shows whichever log is active. Open File...: a log already made.
+// table then shows it, as it shows whichever log is active. Open File...: a log already made. Each
+// panel is a sheet on the window the table is in (its own, or the Operating Console's when it is in a
+// frame): only that window waits (HIG Sheets, "choosing a location to save it").
 void tableNewFile() {
-    std::string path = ui::chooseSave(ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ]);
-    if (path.empty()) return;
-    std::string header = adif::newLogHeader(ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"), "\n");
-    NSError *error = nil;
-    if (![[NSData dataWithBytes:header.data() length:header.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error]) {
-        [table.w setStatus:TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"}) severity:2];
-        return;
-    }
-    if (!openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the new log. Open it from the folder.") severity:2];
+    ui::chooseSave(table.w.view.window, ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ], ^(const std::string &path) {
+        if (path.empty()) return;
+        std::string header = adif::newLogHeader(ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"), "\n");
+        NSError *error = nil;
+        if (![[NSData dataWithBytes:header.data() length:header.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error]) {
+            [table.w setStatus:TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"}) severity:2];
+            return;
+        }
+        if (!openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the new log. Open it from the folder.") severity:2];
+    });
 }
 
 void tableOpenFile() {
-    std::string path = ui::chooseOpen(@"Choose a log to open.", false);
-    if (!path.empty() && !openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the log.") severity:2];
+    ui::chooseOpen(table.w.view.window, @"Choose a log to open.", false, nil, ^(const std::string &path) {
+        if (!path.empty() && !openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the log.") severity:2];
+    });
 }
 
 // A new QSO at the end: today's UTC date and time and the station's fields from

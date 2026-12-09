@@ -98,6 +98,43 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
         return doc;
     };
     const size_t top = head.size();
+
+    // New File... and Open File...: a save and an open panel, each a sheet on the window the table is in (its own; docked, the console's),
+    // not app-modal (HIG Sheets: a sheet for "a scoped task", such as "choosing a location to save it"); each cancelled, nothing made or
+    // opened. The tests' answers put away while each is pressed; a panel run app-modal is ended by a timer that runs in its loop too.
+    {
+        find();
+        NSWindow *window = pane.window;
+        bool modal = false, *ranModal = &modal;  // the timer's block sets it through the pointer (the waits' lambdas read it)
+        NSTimer *watch = [NSTimer timerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *) {
+            if (NSApp.modalWindow) *ranModal = true, [NSApp abortModal];
+        }];
+        [NSRunLoop.currentRunLoop addTimer:watch forMode:NSRunLoopCommonModes];
+        std::string said;
+        int sheets = 0;
+        const std::string doc = H.doc;
+        for (NSString *ident in @[ @"table.newfile", @"table.openfile" ]) {
+            const char *answer = [ident isEqualToString:@"table.newfile"] ? "ADIFLINT_TEST_SAVE_DIR" : "ADIFLINT_TEST_OPEN_FILE";
+            std::string kept = getenv(answer) ?: "";
+            unsetenv(answer);
+            [(NSButton *)viewWithIdentifier(pane, ident) performClick:nil];
+            waitUntil([&] { return window.attachedSheet != nil || modal; }, 10);
+            NSWindow *sheet = window.attachedSheet;
+            bool ok = [sheet isKindOfClass:[ident isEqualToString:@"table.newfile"] ? NSSavePanel.class : NSOpenPanel.class] &&
+                      sheet.sheetParent == window;
+            sheets += ok;
+            said += std::string(said.empty() ? "" : "; ") + ident.UTF8String + ": " +
+                    (sheet ? NSStringFromClass(sheet.class).UTF8String : "no sheet") + " on " +
+                    (window.identifier ?: window.title ?: @"?").UTF8String;
+            if ([sheet isKindOfClass:NSSavePanel.class]) [(NSSavePanel *)sheet cancel:nil];
+            waitUntil([&] { return window.attachedSheet == nil; }, 10);
+            if (!kept.empty()) setenv(answer, kept.c_str(), 1);
+        }
+        [watch invalidate];
+        CHECK(sheets == 2 && !modal && !window.attachedSheet && H.doc == doc,
+              "Log Table %s: New File... and Open File... each a sheet on its window, cancelled with nothing made (%s)%s", where,
+              said.c_str(), modal ? "; app-modal" : "");
+    }
     const size_t belowIt = top + 2 * rec("K7TDX", "1000").size();  // just after K7AFS
 
     // A record arriving above the edited one, below it, and at the end; Return: the edit in its record, the log otherwise as
