@@ -208,20 +208,17 @@ MapHeader makeHeader() {
         b.controlSize = NSControlSizeRegular;
         b.bezelStyle = NSBezelStyleToolbar;
     };
-    // The workflows: History, the log; Live, the spots.
+    // The workflows: History, the log; Live, the spots. Their names alone (HIG Segmented controls: text or images, not both); the
+    // operating styles beside them are symbols, the one chosen in its own colour, as it shows a state.
     mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"History"), T(@"Live"), T(@"DX Chase"), T(@"POTA") ]
                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
                                                            target:nil
                                                            action:nil];
-    [mw.workflow setImage:[NSImage imageWithSystemSymbolName:@"clock.arrow.circlepath" accessibilityDescription:nil] forSegment:0];
-    [mw.workflow setImage:[NSImage imageWithSystemSymbolName:@"antenna.radiowaves.left.and.right" accessibilityDescription:nil] forSegment:1];
     [mw.workflow setToolTip:T(@"History: your log on the map, and what it reached on each layer (squares, countries, states, zones, parks), "
                               @"to look back and plan")
                  forSegment:0];
     [mw.workflow setToolTip:T(@"Live: the stations spotted now, and which of them your log needs (a new DXCC, band, mode or park)")
                  forSegment:1];
-    [mw.workflow setImage:[NSImage imageWithSystemSymbolName:@"scope" accessibilityDescription:nil] forSegment:2];
-    [mw.workflow setImage:[NSImage imageWithSystemSymbolName:@"leaf" accessibilityDescription:nil] forSegment:3];
     [mw.workflow setToolTip:T(@"DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX "
                               @"spots, none from your own country, the grey line. It keeps its own settings")
                  forSegment:2];
