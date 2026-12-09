@@ -11,12 +11,99 @@
 // The label column's most: a longer label is a sentence, and goes on with its controls across both columns.
 static const CGFloat kFormLabelMost = 220;
 
+#pragma mark - The aligned form
+
+// Whether `v`, first in a row with controls after it, is the row's label: a label, or a checkbox titled as one ("Sort the records by:").
+static BOOL isRowLabel(NSView *v) {
+    if ([v isKindOfClass:NSTextField.class]) {
+        NSTextField *f = (NSTextField *)v;
+        return !f.editable && !f.bezeled && !f.drawsBackground;
+    }
+    if ([v isKindOfClass:NSButton.class]) {  // a push button's title never ends in a colon; a checkbox's does when it reads as a label
+        NSString *title = [((NSButton *)v).title stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        return [title hasSuffix:@":"] || [title hasSuffix:@"\uFF1A"];  // a full-width colon in Japanese
+    }
+    return NO;
+}
+
+@implementation ADIFFormView {
+    NSMapTable<NSView *, NSGridRow *> *_rows;  // each row's controls (the view addOptionRow returns) and its row of the grid
+}
+
++ (instancetype)form {
+    ADIFFormView *form = [self gridViewWithNumberOfColumns:2 rows:0];
+    form.identifier = @"options.form";
+    form.rowSpacing = 8;
+    form.columnSpacing = theme::kSpacing;
+    form.translatesAutoresizingMaskIntoConstraints = NO;
+    [form columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
+    [form columnAtIndex:1].xPlacement = NSGridCellPlacementFill;
+    [form columnAtIndex:0].width = 0;
+    [form columnAtIndex:0].hidden = YES;  // until a row has a label: a form of controls alone starts at the margin
+    form.yPlacement = NSGridCellPlacementTop;
+    form->_rows = [NSMapTable weakToStrongObjectsMapTable];
+    return form;
+}
+
+- (NSView *)addOptionRow:(NSArray<NSView *> *)views {
+    NSView *label = views.count > 1 && isRowLabel(views.firstObject) ? views.firstObject : nil;
+    BOOL sentence = label && label.fittingSize.width > kFormLabelMost;
+    ADIFWrapRow *controls = [ADIFWrapRow buttonRow];
+    controls.spacing = 6;
+    for (NSView *v in views)
+        if (v != label || sentence) [controls addLeading:v];
+    NSGridRow *row;
+    if (label && !sentence) {
+        label.translatesAutoresizingMaskIntoConstraints = NO;
+        row = [self addRowWithViews:@[ label, controls ]];
+        // The label level with its first control, not on the row's top. Centred on a one-line control, as ADIFWrapRow centres the
+        // labels within the row (a combo box's first baseline is not its text's: on it, the label sat 3 points high); on the first
+        // baseline of a taller one, so the label stays by its first line.
+        NSGridCell *cell = [row cellAtIndex:0];
+        cell.yPlacement = NSGridCellPlacementNone;
+        NSView *first = views[1];
+        CGFloat height = first.intrinsicContentSize.height;
+        BOOL oneLine = height > 0 && height <= 2 * label.intrinsicContentSize.height;
+        cell.customPlacementConstraints = @[ oneLine ? [label.centerYAnchor constraintEqualToAnchor:first.centerYAnchor]
+                                                     : [label.firstBaselineAnchor constraintEqualToAnchor:first.firstBaselineAnchor] ];
+        [label setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [self columnAtIndex:0].width = std::max([self columnAtIndex:0].width, std::ceil(label.fittingSize.width));
+        [self columnAtIndex:0].hidden = NO;
+    } else if (sentence) {
+        // Merged cells keep only "the top-leading" one's view (NSGridView.h), so the controls go first; filled across both columns,
+        // not placed as the label column's cells are.
+        row = [self addRowWithViews:@[ controls, NSGridCell.emptyContentView ]];
+        [row mergeCellsInRange:NSMakeRange(0, 2)];
+        [row cellAtIndex:0].xPlacement = NSGridCellPlacementFill;
+    } else {
+        row = [self addRowWithViews:@[ NSGridCell.emptyContentView, controls ]];
+    }
+    [_rows setObject:row forKey:controls];
+    [controls addObserver:self forKeyPath:@"hidden" options:0 context:(__bridge void *)_rows];
+    return controls;
+}
+
+// A row's controls hidden or shown (the view addOptionRow returned): its row of the grid with it, its label too.
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    if (context != (__bridge void *)_rows) return [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+    NSGridRow *row = [_rows objectForKey:object];
+    BOOL hidden = ((NSView *)object).hidden;
+    if (row && row.hidden != hidden) row.hidden = hidden;
+}
+
+- (void)dealloc {
+    for (NSView *controls in _rows.keyEnumerator) [controls removeObserver:self forKeyPath:@"hidden" context:(__bridge void *)_rows];
+}
+
+@end
+
+#pragma mark - The tool pane
+
 @implementation ADIFToolPane {
     NSTextField *_target, *_headline, *_status;
     NSLayoutConstraint *_targetTop, *_targetGap, *_targetHeight;
     NSStackView *_options;
-    NSGridView *_form;                          // the aligned form's grid (alignsOptions), made with its first row
-    NSMapTable<NSView *, NSGridRow *> *_formRows;  // each row's controls (the view addOptionRow returns) and its row of the grid
+    ADIFFormView *_form;  // the aligned form (alignsOptions), made with its first row
     ADIFWrapRow *_bottom;
     NSScrollView *_scroll;  // the table's, showing the table, the text report or a view of your own
     NSTextView *_textView;
@@ -103,92 +190,21 @@ static const CGFloat kFormLabelMost = 220;
 }
 
 - (NSView *)addOptionRow:(NSArray<NSView *> *)views {
-    if (_alignsOptions) return [self addFormRow:views];
+    if (_alignsOptions) {
+        if (!_form) {
+            _form = [ADIFFormView form];
+            _form.rowSpacing = _options.spacing;
+            [_options addArrangedSubview:_form];
+            [_form.widthAnchor constraintEqualToAnchor:_options.widthAnchor].active = YES;
+        }
+        return [_form addOptionRow:views];
+    }
     ADIFWrapRow *row = [ADIFWrapRow buttonRow];
     row.spacing = 6;
     for (NSView *v in views) [row addLeading:v];
     [_options addArrangedSubview:row];
     [row.widthAnchor constraintEqualToAnchor:_options.widthAnchor].active = YES;
     return row;
-}
-
-#pragma mark - The aligned form
-
-// Whether `v`, first in a row with controls after it, is the row's label: a label, or a checkbox titled as one ("Sort the records by:").
-static BOOL isRowLabel(NSView *v) {
-    if ([v isKindOfClass:NSTextField.class]) {
-        NSTextField *f = (NSTextField *)v;
-        return !f.editable && !f.bezeled && !f.drawsBackground;
-    }
-    if ([v isKindOfClass:NSButton.class]) {  // a push button's title never ends in a colon; a checkbox's does when it reads as a label
-        NSString *title = [((NSButton *)v).title stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-        return [title hasSuffix:@":"] || [title hasSuffix:@"\uFF1A"];  // a full-width colon in Japanese
-    }
-    return NO;
-}
-
-- (NSView *)addFormRow:(NSArray<NSView *> *)views {
-    if (!_form) {
-        _form = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
-        _form.rowSpacing = _options.spacing;
-        _form.columnSpacing = theme::kSpacing;
-        _form.translatesAutoresizingMaskIntoConstraints = NO;
-        [_form columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
-        [_form columnAtIndex:1].xPlacement = NSGridCellPlacementFill;
-        [_form columnAtIndex:0].width = 0;
-        [_form columnAtIndex:0].hidden = YES;  // until a row has a label: a form of controls alone starts at the margin
-        _form.yPlacement = NSGridCellPlacementTop;
-        _formRows = [NSMapTable weakToStrongObjectsMapTable];
-        [_options addArrangedSubview:_form];
-        [_form.widthAnchor constraintEqualToAnchor:_options.widthAnchor].active = YES;
-    }
-    NSView *label = views.count > 1 && isRowLabel(views.firstObject) ? views.firstObject : nil;
-    BOOL sentence = label && label.fittingSize.width > kFormLabelMost;
-    ADIFWrapRow *controls = [ADIFWrapRow buttonRow];
-    controls.spacing = 6;
-    for (NSView *v in views)
-        if (v != label || sentence) [controls addLeading:v];
-    NSGridRow *row;
-    if (label && !sentence) {
-        label.translatesAutoresizingMaskIntoConstraints = NO;
-        row = [_form addRowWithViews:@[ label, controls ]];
-        // The label level with its first control, not on the row's top. Centred on a one-line control, as ADIFWrapRow centres the
-        // labels within the row (a combo box's first baseline is not its text's: on it, the label sat 3 points high); on the first
-        // baseline of a taller one, so the label stays by its first line.
-        NSGridCell *cell = [row cellAtIndex:0];
-        cell.yPlacement = NSGridCellPlacementNone;
-        NSView *first = views[1];
-        CGFloat height = first.intrinsicContentSize.height;
-        BOOL oneLine = height > 0 && height <= 2 * label.intrinsicContentSize.height;
-        cell.customPlacementConstraints = @[ oneLine ? [label.centerYAnchor constraintEqualToAnchor:first.centerYAnchor]
-                                                     : [label.firstBaselineAnchor constraintEqualToAnchor:first.firstBaselineAnchor] ];
-        [label setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [_form columnAtIndex:0].width = std::max([_form columnAtIndex:0].width, std::ceil(label.fittingSize.width));
-        [_form columnAtIndex:0].hidden = NO;
-    } else if (sentence) {
-        // Merged cells keep only "the top-leading" one's view (NSGridView.h), so the controls go first; filled across both columns,
-        // not placed as the label column's cells are.
-        row = [_form addRowWithViews:@[ controls, NSGridCell.emptyContentView ]];
-        [row mergeCellsInRange:NSMakeRange(0, 2)];
-        [row cellAtIndex:0].xPlacement = NSGridCellPlacementFill;
-    } else {
-        row = [_form addRowWithViews:@[ NSGridCell.emptyContentView, controls ]];
-    }
-    [_formRows setObject:row forKey:controls];
-    [controls addObserver:self forKeyPath:@"hidden" options:0 context:(__bridge void *)_formRows];
-    return controls;
-}
-
-// A row's controls hidden or shown (the view addOptionRow returned): its row of the grid with it, its label too.
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
-    if (context != (__bridge void *)_formRows) return [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
-    NSGridRow *row = [_formRows objectForKey:object];
-    BOOL hidden = ((NSView *)object).hidden;
-    if (row && row.hidden != hidden) row.hidden = hidden;
-}
-
-- (void)dealloc {
-    for (NSView *controls in _formRows.keyEnumerator) [controls removeObserver:self forKeyPath:@"hidden" context:(__bridge void *)_formRows];
 }
 
 - (NSButton *)addButton:(NSString *)title trailing:(BOOL)trailing action:(void (^)(void))action {

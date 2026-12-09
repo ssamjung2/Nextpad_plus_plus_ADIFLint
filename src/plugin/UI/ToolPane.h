@@ -8,6 +8,17 @@
 
 #import "UI/RecordsTable.h"
 
+/// An aligned form of option rows (HIG Layout: "Align elements to make them easier to scan"): an NSGridView of two columns, each row's
+/// label trailing-aligned in the first, level with its first control, and its controls from the leading edge of the second. A task
+/// window's tool pane makes one (alignsOptions); a task window that lays out its own view (Enrich Log) puts its labelled rows in one.
+@interface ADIFFormView : NSGridView
++ (instancetype)form;  // empty, its label column hidden until a row has a label
+/// A row of options. A row whose first view is a label, or a checkbox whose title ends in a colon, followed by controls puts that view
+/// in the label column; a label wider than the column's most goes on with its controls across both, as a sentence; a row of controls
+/// alone (checkboxes, a note) starts at the controls' edge. Hide the returned row to remove it (and its label) from the layout.
+- (NSView *)addOptionRow:(NSArray<NSView *> *)views;
+@end
+
 @interface ADIFToolPane : NSViewController
 
 @property(nonatomic, readonly) ADIFRecordsTable *table;
@@ -18,16 +29,13 @@
 // `size`: the view's, as the content of a window of that size. `headline`: reserve a line of large text above the status.
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline;
 
-/// The option rows as an aligned form (HIG Layout: "Align elements to make them easier to scan"): an NSGridView of two columns, each
-/// row's label trailing-aligned in the first, level with its first control, and its controls from the leading edge of the second. Set
-/// before the first option row (task windows set it). Off, each row is a wrapping row of its own, as an operating panel's are.
+/// The option rows as an aligned form (ADIFFormView). Set before the first option row (task windows set it). Off, each row is a
+/// wrapping row of its own, as an operating panel's are.
 @property(nonatomic) BOOL alignsOptions;
 
 - (void)setTarget:(NSString *)text;  // e.g. "Log: US-7929.adi"
-/// A row of options. In an aligned form, a row whose first view is a label, or a checkbox whose title ends in a colon, followed by
-/// controls puts that view in the label column; a label wider than the column's most goes on with its controls across both, as a
-/// sentence; a row of controls alone (checkboxes, a note) starts at the controls' edge. Hide the returned row to remove it (and its
-/// label) from the layout.
+/// A row of options: in an aligned form, as ADIFFormView's addOptionRow: places it. Hide the returned row to remove it (and its label)
+/// from the layout.
 - (NSView *)addOptionRow:(NSArray<NSView *> *)views;
 - (NSButton *)addButton:(NSString *)title trailing:(BOOL)trailing action:(void (^)(void))action;
 - (void)setDefaultButton:(NSButton *)button;  // Return presses it

@@ -3,6 +3,7 @@
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Strings.h"
+#import "UI/ToolPane.h"
 #import "Windowing/WindowHost.h"
 
 #import "Services/Lookup.h"
@@ -71,7 +72,6 @@ static const std::vector<FieldOption> &fieldOptions() {
                                        forOrientation:NSLayoutConstraintOrientationHorizontal];
     _settings = [NSButton buttonWithTitle:T(@"Settings...") target:self action:@selector(openSettings:)];
     _settings.toolTip = T(@"Accounts and API keys, kept in your Keychain");
-    NSStackView *sourceRow = [NSStackView stackViewWithViews:@[ [NSTextField labelWithString:T(@"Account:")], _account, _settings ]];
     _sourcePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     struct { NSString *title; NSInteger source; } sources[] = {
         {@"QRZ.com", ADIFSourceQRZ}, {@"HamQTH", ADIFSourceHamQTH}, {N(@"Country Data (offline)"), ADIFSourceCountryData}};
@@ -81,7 +81,12 @@ static const std::vector<FieldOption> &fieldOptions() {
     }
     _sourcePopup.target = self;
     _sourcePopup.action = @selector(sourceChosen:);
-    NSStackView *fromRow = [NSStackView stackViewWithViews:@[ [NSTextField labelWithString:T(@"Enrich from:")], _sourcePopup ]];
+    // The labelled rows as every task window's (UI/ToolPane.h's form): their labels in a column, trailing, the controls from its edge.
+    // The field list's heading is a sentence over its boxes, and the two checkboxes stay at the margin, as wide as the window allows
+    // (French's second runs to 98 characters).
+    ADIFFormView *form = [ADIFFormView form];
+    [form addOptionRow:@[ [NSTextField labelWithString:T(@"Enrich from:")], _sourcePopup ]];
+    [form addOptionRow:@[ [NSTextField labelWithString:T(@"Account:")], _account, _settings ]];
 
     NSTextField *fieldsLabel = [NSTextField labelWithString:T(@"Add these fields to records that don't have them:")];
     _fieldBoxes = [NSMutableArray array];
@@ -166,7 +171,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     [bottom addView:_apply inGravity:NSStackViewGravityTrailing];
 
     NSArray<NSView *> *views =
-        @[ _target, fromRow, sourceRow, fieldsLabel, fieldGrid, _selectionOnly, _skipAway, findRow, _status, scroll, bottom ];
+        @[ _target, form, fieldsLabel, fieldGrid, _selectionOnly, _skipAway, findRow, _status, scroll, bottom ];
     for (NSView *v in views) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];
@@ -176,7 +181,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     NSView *above = nil;
     for (NSView *v in views) {
         [c addObject:[v.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:v == fieldGrid ? m + 12 : m]];
-        if (v != fieldGrid && v != findRow && v != _selectionOnly && v != _skipAway && v != fromRow)
+        if (v != fieldGrid && v != findRow && v != _selectionOnly && v != _skipAway)
             [c addObject:[v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m]];
         [c addObject:above ? [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:(v == scroll || v == fieldGrid) ? 6 : 10]
                            : [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m]];

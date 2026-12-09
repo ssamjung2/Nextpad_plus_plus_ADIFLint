@@ -3,7 +3,7 @@
 // The log tools' checks: Bulk Edit, Shift QSO Times, Sort and Organize, Remove Duplicates, Compare and Merge, Log Summary, Activation
 // Tracker, Worked Before; Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log; and a
 // list made before the log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge); and every task window the run
-// opened a normal window.
+// opened a normal window, its labelled option rows in an aligned form.
 //
 // Needs:    the features log as the parts of it before leave it (New QSO's lookups; the CSV import).
 
@@ -670,16 +670,56 @@ static bool taskWindow(NSString *title) {
            [title isEqualToString:@"Import CSV"] || [title hasPrefix:@"Export "] || [title hasPrefix:@"Enrich "];
 }
 
+// A window's labels that end in a colon, and its controls (a plain label is neither), each shown; tables left out.
+static void labelsAndControls(NSView *v, std::vector<NSTextField *> &labels, std::vector<NSView *> &controls) {
+    if (v.hidden || [v isKindOfClass:NSTableView.class]) return;
+    if ([v isKindOfClass:NSTextField.class] && !((NSTextField *)v).editable && !((NSTextField *)v).bezeled) {
+        NSString *s = [((NSTextField *)v).stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if ([s hasSuffix:@":"] || [s hasSuffix:@"\uFF1A"]) labels.push_back((NSTextField *)v);
+        return;
+    }
+    if ([v isKindOfClass:NSControl.class]) {
+        controls.push_back(v);
+        return;
+    }
+    for (NSView *sub in v.subviews) labelsAndControls(sub, labels, controls);
+}
+
+// A labelled option row's label (one ending in a colon, a control after it on its line) that isn't in its window's aligned form
+// (ADIFFormView, "options.form"): HIG Layout, "Align elements to make them easier to scan".
+static std::string outsideTheForm(NSWindow *w) {
+    std::vector<NSTextField *> labels;
+    std::vector<NSView *> controls;
+    labelsAndControls(w.contentView, labels, controls);
+    NSView *form = viewWithIdentifier(w.contentView, @"options.form");
+    std::string out;
+    for (NSTextField *l : labels) {
+        if (form && [l isDescendantOf:form]) continue;
+        NSRect lf = [l convertRect:l.bounds toView:nil];
+        for (NSView *c : controls) {
+            NSRect cf = [c convertRect:c.bounds toView:nil];
+            if (NSMinX(cf) >= NSMaxX(lf) - 1 && NSMinY(cf) < NSMaxY(lf) && NSMaxY(cf) > NSMinY(lf)) {
+                out += std::string(" '") + l.stringValue.UTF8String + "'";
+                break;
+            }
+        }
+    }
+    return out;
+}
+
 void windows() {
     // HIG Windows: an auxiliary window "presents a specific task"; HIG Panels: avoid "controls that require typing text" in a panel.
     // So each is a normal window: at the normal level, on screen while another app is in front, minimisable, never a tab, and shown
     // beside a full-screen window.
-    std::string bad, seen;
-    int count = 0;
+    std::string bad, seen, loose;
+    int count = 0, forms = 0;
     for (NSWindow *w in NSApp.windows) {
         if (!taskWindow(w.title)) continue;
         ++count;
         seen += std::string(seen.empty() ? "" : ", ") + w.title.UTF8String;
+        if (viewWithIdentifier(w.contentView, @"options.form")) ++forms;
+        std::string outside = outsideTheForm(w);
+        if (!outside.empty()) loose += std::string(" ") + w.title.UTF8String + ":" + outside + ";";
         std::string off;
         if ([w isKindOfClass:NSPanel.class]) off += " a panel;";
         if (w.level != NSNormalWindowLevel) off += " level " + std::to_string((long)w.level) + ";";
@@ -694,6 +734,8 @@ void windows() {
     }
     CHECK(count >= 20 && bad.empty(), "task windows: each of the %d the run opened a normal window, minimisable, never a tab, shown with a "
           "full-screen window (%s)%s", count, seen.c_str(), bad.c_str());
+    CHECK(count >= 20 && forms >= 20 && loose.empty(), "task windows: each labelled option row in its window's aligned form, its label in "
+          "the form's column or a sentence across it (%d of the %d with a form)%s", forms, count, loose.c_str());
 }
 
 }  // namespace logtools
