@@ -5,6 +5,7 @@
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 #import "UI/Controls.h"
+#import "UI/Presenting.h"
 #import "Foundation/Observe.h"
 
 #import "Services/LocalDB.h"
@@ -552,17 +553,19 @@ std::string idPart(NSView *v, NSUInteger n) {
 }
 
 // A local log file it takes QSOs from: not one an application writes (its QSOs come through the application already).
+// The log chosen in an open panel, a sheet on the window the button is in; the tests' ADIFLINT_TEST_SYNC_SOURCE answers.
 - (void)syncAddFile:(NSButton *)sender {
-    NSString *chosen = nil;
-    if (const char *test = getenv("ADIFLINT_TEST_SYNC_SOURCE")) chosen = @(test);
-    else {
-        NSOpenPanel *panel = [NSOpenPanel openPanel];
-        panel.message = T(@"Choose a log: each QSO added to it from now on goes through this pipeline");
-        panel.canChooseFiles = YES;
-        panel.canChooseDirectories = NO;
-        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
-        chosen = panel.URL.path;
-    }
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_SOURCE")) return [self syncAddFile:sender chosen:@(test)];
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.message = T(@"Choose a log: each QSO added to it from now on goes through this pipeline");
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    ui::runPanel(panel, sender.window, ^(NSURL *url) {
+        if (url) [self syncAddFile:sender chosen:url.path];
+    });
+}
+
+- (void)syncAddFile:(NSButton *)sender chosen:(NSString *)chosen {
     std::string file = ADIFStd(chosen), src = "file:" + file;
     for (const adif::apps::Instance &i : applications::instances())
         if (i.path == file) {
@@ -693,18 +696,16 @@ std::string idPart(NSView *v, NSUInteger n) {
     }];
 }
 
+// The log chosen in an open panel, a sheet on the window the button is in; the tests' ADIFLINT_TEST_SYNC_LOG answers.
 - (void)syncChooseLog:(NSButton *)sender {
-    NSString *chosen = nil;
-    if (const char *test = getenv("ADIFLINT_TEST_SYNC_LOG")) chosen = @(test);
-    else {
-        NSOpenPanel *panel = [NSOpenPanel openPanel];
-        panel.message = T(@"Choose the log this pipeline's QSOs go into");
-        panel.canChooseFiles = YES;
-        panel.canChooseDirectories = NO;
-        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
-        chosen = panel.URL.path;
-    }
-    [self syncSetLog:chosen for:sender];
+    if (const char *test = getenv("ADIFLINT_TEST_SYNC_LOG")) return [self syncSetLog:@(test) for:sender];
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.message = T(@"Choose the log this pipeline's QSOs go into");
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    ui::runPanel(panel, sender.window, ^(NSURL *url) {
+        if (url) [self syncSetLog:url.path for:sender];
+    });
 }
 
 - (void)syncUseOpenLog:(NSButton *)sender {

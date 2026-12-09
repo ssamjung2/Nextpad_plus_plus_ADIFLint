@@ -8,6 +8,7 @@
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
 
+#import "UI/Presenting.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
@@ -226,18 +227,16 @@ static std::string trimmed(std::string_view s) {
     station::cmdStationProfiles();
 }
 
+// The folder chosen in an open panel, a sheet on the window the button is in (Settings', or Your Station's as a panel); the tests'
+// ADIFLINT_TEST_FOLDER answers.
 - (void)chooseFolder:(id)sender {
-    NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.canChooseDirectories = YES;
-    panel.canChooseFiles = NO;
-    panel.message = T(@"Choose the folder of logs that Worked Before searches");
-    std::string dir;
-    if (const char *test = getenv("ADIFLINT_TEST_FOLDER")) dir = test;
-    else if ([panel runModal] == NSModalResponseOK) dir = panel.URL.path.UTF8String ?: "";
-    if (dir.empty()) return;
-    settings::logsFolder.set(dir);
-    [self setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
-              logsFolder:ADIFString(dir)];
+    NSWindow *window = ([sender isKindOfClass:NSView.class] ? ((NSView *)sender).window : nil) ?: self.settings.view.window;
+    ui::chooseOpen(window, @"Choose the folder of logs that Worked Before searches", true, nil, ^(const std::string &dir) {
+        if (dir.empty()) return;
+        settings::logsFolder.set(dir);
+        [self setStationCall:ADIFString(settings::stationCall.get()) grid:ADIFString(settings::stationGrid.get())
+                  logsFolder:ADIFString(dir)];
+    });
 }
 
 // The callsign or the grid, left after typing: kept upper case (a grid's square, its subsquare as typed), or, a grid that isn't one,

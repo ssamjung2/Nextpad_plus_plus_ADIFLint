@@ -38,6 +38,10 @@ void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url)) {
     if (window.visible) {  // a window with a sheet up already queues this one until it ends (NSWindow's beginSheet:)
         [panel beginSheetModalForWindow:window
                       completionHandler:^(NSModalResponse r) {
+                          // Off the window before `done`, which may put up a sheet of its own (NSSavePanel.h: "the open/save panel
+                          // sheet may still be on screen. If you require the sheet to be offscreen (for example, to show an alert),
+                          // first call [savePanel orderOut:nil]").
+                          [panel orderOut:nil];
                           done(r == NSModalResponseOK ? panel.URL : nil);
                       }];
         return;

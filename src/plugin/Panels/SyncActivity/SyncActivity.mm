@@ -12,6 +12,7 @@
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "UI/Pills.h"
+#import "UI/Presenting.h"
 #import "Windowing/Panels.h"
 #import "Windowing/Console.h"
 #import "Windowing/PanelHost.h"
@@ -59,8 +60,10 @@ struct State {
 
 // ── The window ──
 
-std::string chooseFile(const char *testVariable, NSString *message) {
-    if (const char *test = getenv(testVariable)) return test;
+// A log chosen in an open panel, a sheet on the window the panel is in (its own, or the Operating Console's in a frame); the tests name
+// it in `testVariable`. `chosen` gets "" when cancelled.
+void chooseFile(const char *testVariable, NSString *message, void (^chosen)(const std::string &path)) {
+    if (const char *test = getenv(testVariable)) return chosen(test);
     NSOpenPanel *p = [NSOpenPanel openPanel];
     p.message = T(message);
     p.canChooseFiles = YES;
@@ -70,8 +73,7 @@ std::string chooseFile(const char *testVariable, NSString *message) {
     for (NSString *ext in @[ @"adi", @"adif" ])
         if (UTType *t = [UTType typeWithFilenameExtension:ext]) [types addObject:t];
     p.allowedContentTypes = types;
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
+    ui::runPanel(p, m.w.view.window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
 }
 
 void setTarget(const std::string &p) {
@@ -298,7 +300,9 @@ void cmdMonitor() {
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [m.targetLabel.widthAnchor constraintLessThanOrEqualToConstant:380].active = YES;
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
-        ADIFOnAction(choose, ^{ setTarget(chooseFile("ADIFLINT_TEST_TARGET", N(@"Choose the log captured QSOs go into"))); });
+        ADIFOnAction(choose, ^{
+            chooseFile("ADIFLINT_TEST_TARGET", N(@"Choose the log captured QSOs go into"), ^(const std::string &p) { setTarget(p); });
+        });
         NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:nil action:nil];
         ADIFOnAction(useOpen, ^{
             if (path().empty()) {

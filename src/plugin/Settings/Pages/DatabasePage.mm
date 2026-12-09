@@ -3,6 +3,7 @@
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
 
+#import "UI/Presenting.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
@@ -278,21 +279,17 @@ static long long dbBookOf(NSView *v) {
     long long id_ = dbBookOf(sender);
     NSString *name = _dbBookNames[[NSString stringWithFormat:@"%lld", id_]].stringValue ?: @"Logbook";
     NSString *suggested = [name stringByAppendingPathExtension:@"adi"];
-    std::string path;
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
-    else {
-        NSSavePanel *panel = [NSSavePanel savePanel];
-        panel.nameFieldStringValue = suggested;
-        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
-        path = ADIFStd(panel.URL.path);
-    }
-    std::string text;
-    std::string now = adifhost::utcNow("%Y%m%d %H%M%S");
-    localdb::with([&](adif::db::Database &d) { text = d.exportAdif(id_, ADIFLINT_VERSION, now); });
-    NSError *error = nil;
-    BOOL ok = [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error];
-    _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
-        ok ? TF(@"Exported to {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : (error.localizedDescription ?: T(@"Not exported."));
+    // A sheet on the window the button is in (HIG Sheets: "choosing a location to save it"); the tests' ADIFLINT_TEST_SAVE_DIR answers.
+    ui::chooseSave(sender.window ?: self.settings.view.window, suggested, nil, ^(const std::string &path) {
+        if (path.empty()) return;
+        std::string text;
+        std::string now = adifhost::utcNow("%Y%m%d %H%M%S");
+        localdb::with([&](adif::db::Database &d) { text = d.exportAdif(id_, ADIFLINT_VERSION, now); });
+        NSError *error = nil;
+        BOOL ok = [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error];
+        self->_dbBookCards[[NSString stringWithFormat:@"db.book.%lld", id_]].statusLine.stringValue =
+            ok ? TF(@"Exported to {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : (error.localizedDescription ?: T(@"Not exported."));
+    });
 }
 
 - (void)dbAddOpenLog:(NSButton *)sender {
@@ -350,31 +347,32 @@ static long long dbBookOf(NSView *v) {
 
 - (void)dbBackUp:(id)sender {
     NSString *suggested = ADIFString("ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite");
-    std::string path;
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) path = std::string(dir) + "/" + ADIFStd(suggested);
-    else {
-        NSSavePanel *panel = [NSSavePanel savePanel];
-        panel.nameFieldStringValue = suggested;
-        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
-        path = ADIFStd(panel.URL.path);
-    }
-    std::string error;
-    bool ok = localdb::backupTo(path, &error);
-    [self fillDatabase];
-    _dbBackupStatus.stringValue = ok ? TF(@"Backed up to {file}.", @{@"file" : ADIFString(path).lastPathComponent})
-                                              : TF(@"Not backed up: {why}", @{@"why" : ADIFString(error)});
+    NSWindow *window = ([sender isKindOfClass:NSView.class] ? ((NSView *)sender).window : nil) ?: self.settings.view.window;
+    ui::chooseSave(window, suggested, nil, ^(const std::string &path) {  // a sheet on its window; the tests' ADIFLINT_TEST_SAVE_DIR answers
+        if (path.empty()) return;
+        std::string error;
+        bool ok = localdb::backupTo(path, &error);
+        [self fillDatabase];
+        self->_dbBackupStatus.stringValue = ok ? TF(@"Backed up to {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                                : TF(@"Not backed up: {why}", @{@"why" : ADIFString(error)});
+    });
 }
 
 - (void)dbRestore:(id)sender {
-    std::string path;
-    if (const char *file = getenv("ADIFLINT_TEST_OPEN_FILE")) path = file;
-    else {
-        NSOpenPanel *panel = [NSOpenPanel openPanel];
-        panel.canChooseDirectories = NO;
-        panel.directoryURL = [NSURL fileURLWithPath:ADIFString(localdb::backupFolder())];
-        if ([panel runModal] != NSModalResponseOK || !panel.URL) return;
-        path = ADIFStd(panel.URL.path);
-    }
+    // The backup chosen in an open panel, a sheet on the window the button is in; the tests' ADIFLINT_TEST_OPEN_FILE answers.
+    if (const char *file = getenv("ADIFLINT_TEST_OPEN_FILE")) return [self restoreFrom:std::string(file) askedBy:sender];
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseDirectories = NO;
+    panel.directoryURL = [NSURL fileURLWithPath:ADIFString(localdb::backupFolder())];
+    NSWindow *window = ([sender isKindOfClass:NSView.class] ? ((NSView *)sender).window : nil) ?: self.settings.view.window;
+    ui::runPanel(panel, window, ^(NSURL *url) {
+        if (url) [self restoreFrom:ADIFStd(url.path) askedBy:sender];
+    });
+}
+
+// The backup at `path` read, then restored once asked (from `sender`, whose window the question is a sheet on). `path` by value: the
+// answer's block keeps its own copy.
+- (void)restoreFrom:(std::string)path askedBy:(id)sender {
     adif::db::BackupInfo info;
     std::string error;
     if (!adif::db::Database::readBackup(path, &info, &error)) {

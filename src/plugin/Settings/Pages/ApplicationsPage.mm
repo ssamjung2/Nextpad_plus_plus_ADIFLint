@@ -385,30 +385,34 @@ static std::string appIdOf(NSView *v) {
            }];
 }
 
-// A file to watch, chosen (the tests name it in ADIFLINT_TEST_WATCH).
-static std::string chooseWatchedFile() {
-    if (const char *test = getenv("ADIFLINT_TEST_WATCH")) return test;
+// A file to watch, chosen in an open panel: a sheet on `window`, app-modal with none (ui::runPanel); the tests name it in
+// ADIFLINT_TEST_WATCH. `chosen` gets "" when cancelled.
+static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string &path)) {
+    if (const char *test = getenv("ADIFLINT_TEST_WATCH")) return chosen(test);
     NSOpenPanel *p = [NSOpenPanel openPanel];
     p.message = T(@"Choose a log file another program adds QSOs to");
     p.canChooseFiles = YES;
     p.canChooseDirectories = NO;
     p.allowsMultipleSelection = NO;
-    if ([p runModal] != NSModalResponseOK || !p.URL) return "";
-    return ADIFStd(p.URL.path);
+    ui::runPanel(p, window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
 }
 
 - (void)appChooseFile:(NSButton *)sender {
-    std::string id = appIdOf(sender), path = chooseWatchedFile();
-    if (path.empty()) return;
-    if (path == settings::monitorTarget.get()) {
-        _appCards[appKey(id)].statusLine.stringValue = T(@"That is the log Sync Activity writes QSOs into; it can't also be watched. Choose another file.");
-        return;
-    }
-    std::vector<adif::apps::Instance> list = applications::instances();
-    for (adif::apps::Instance &i : list)
-        if (i.id == id) i.path = path;
-    applications::setInstances(list);
-    [self fillApps];
+    std::string id = appIdOf(sender);
+    // A sheet on the window the card is in (HIG Sheets: "choosing a location"), so only that window waits.
+    chooseWatchedFile(sender.window ?: self.settings.view.window, ^(const std::string &path) {
+        if (path.empty()) return;
+        if (path == settings::monitorTarget.get()) {
+            self->_appCards[appKey(id)].statusLine.stringValue =
+                T(@"That is the log Sync Activity writes QSOs into; it can't also be watched. Choose another file.");
+            return;
+        }
+        std::vector<adif::apps::Instance> list = applications::instances();
+        for (adif::apps::Instance &i : list)
+            if (i.id == id) i.path = path;
+        applications::setInstances(list);
+        [self fillApps];
+    });
 }
 
 - (void)appsOptionChanged:(id)sender {
@@ -552,8 +556,12 @@ static std::string chooseWatchedFile() {
     adif::apps::Instance i = adif::apps::make(*a, list);
     if (appId == "wsjtx-log") i.path = applications::wsjtxLogPath();
     if (appId == "adif-file") {
-        i.path = chooseWatchedFile();
-        if (i.path.empty()) return;
+        // App-modal, answered before this goes on: the Add Application sheet is up on Settings' window, and a sheet there would wait
+        // behind it until it ends (NSWindow's beginSheet: queues them), which it does only once a file is chosen.
+        __block std::string chosen;
+        chooseWatchedFile(nil, ^(const std::string &path) { chosen = path; });
+        if (chosen.empty()) return;
+        i.path = chosen;
     }
     // A second rigctld or radio-giving program doesn't take the radio from the first.
     list.push_back(i);
