@@ -15,9 +15,8 @@
                                       NSWindowStyleMaskMiniaturizable,
                                   nil, nil);
     _window.tabbingMode = NSWindowTabbingModeDisallowed;  // never a tab of another window, whatever the Mac's "prefer tabs" says
-    // At the normal level a window is in Mission Control, Spaces and the window cycle by default (NSWindow.h); this lets it show on
-    // the same space as a full-screen Nextpad++ window, as a floating panel did.
-    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
+    // At the normal level a window is in Mission Control, Spaces and the window cycle by default (NSWindow.h); its host shows it
+    // beside a full-screen window (WindowHost.h).
     _window.title = T(title);
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(MIN(size.width, 520), MIN(size.height, 320));

@@ -17,12 +17,20 @@
 @end
 
 // For an NSWindow or NSPanel subclass that is a window host: declare <ADIFWindowHost> and put this in its @implementation.
-// It is themed as it shows; the last is the Map's: its shortcuts before the app's menus see them (keyEquivalent).
+// It is themed as it shows; it keeps one full-screen behaviour (NSWindow.h: "You may specify at most one of
+// NSWindowCollectionBehaviorFullScreenPrimary, NSWindowCollectionBehaviorFullScreenAuxiliary, or NSWindowCollectionBehaviorFullScreenNone";
+// AppKit keeps both if asked, macOS 27.2), so a maker that asks for its window to go full screen itself, or never, replaces the auxiliary
+// one makeHost gives every host; the last is the Map's: its shortcuts before the app's menus see them (keyEquivalent).
 #define ADIF_WINDOW_HOST                                                                                        \
     @synthesize panelId = _panelId;                                                                            \
     -(void)orderWindow : (NSWindowOrderingMode)place relativeTo : (NSInteger)other {                           \
         if (place != NSWindowOut) theme::host(self); /* themed by being shown, with no call of its own */      \
         [super orderWindow:place relativeTo:other];                                                            \
+    }                                                                                                          \
+    -(void)setCollectionBehavior : (NSWindowCollectionBehavior)behavior {                                      \
+        if (behavior & (NSWindowCollectionBehaviorFullScreenPrimary | NSWindowCollectionBehaviorFullScreenNone)) \
+            behavior &= ~NSWindowCollectionBehaviorFullScreenAuxiliary;                                        \
+        [super setCollectionBehavior:behavior];                                                                \
     }                                                                                                          \
     -(BOOL)performKeyEquivalent : (NSEvent *)event {                                                           \
         if (self.keyEquivalent && self.keyEquivalent(event)) return YES;                                       \
@@ -48,6 +56,10 @@ __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, 
     if (identifier) host.identifier = identifier;
     host.releasedWhenClosed = NO;
     if (kind == HostKind::FloatingPanel) ((ADIFHostPanel *)host).floatingPanel = YES;
+    // Shown beside a full-screen window (Nextpad++'s, the console's or the Map's), on that window's space: "Windows with this
+    // collection behavior can be shown with the fullscreen window" (NSWindow.h, FullScreenAuxiliary, macOS 10.7). Every kind, so
+    // operating panels' windows and task windows behave alike in full screen; the Map's own window asks to go full screen itself after.
+    host.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     // HIG Windows: a panel becomes "the key window only when people click the window's title bar or a component that requires keyboard
     // input", so a click on an operating panel leaves the keyboard where it was (the editor's). AppKit makes it key then only for a
     // view whose needsPanelToBecomeKey is YES (a text field's). Task windows' panels have fields to type in: they stay as they are.

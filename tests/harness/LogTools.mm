@@ -734,6 +734,20 @@ void windows() {
     }
     CHECK(count >= 20 && bad.empty(), "task windows: each of the %d the run opened a normal window, minimisable, never a tab, shown with a "
           "full-screen window (%s)%s", count, seen.c_str(), bad.c_str());
+    // The panels' own windows the run has made, by their hosts: each shown beside a full-screen window as the task windows are
+    // (FullScreenAuxiliary), but the Map's own, which goes full screen itself (FullScreenPrimary), and never both (NSWindow.h: "at most
+    // one").
+    std::string panels, wrong;
+    for (NSWindow *w in NSApp.windows) {
+        NSString *panel = [w respondsToSelector:NSSelectorFromString(@"panelId")] ? [w valueForKey:@"panelId"] : nil;
+        if (!panel) continue;
+        NSWindowCollectionBehavior b = w.collectionBehavior;
+        bool primary = b & NSWindowCollectionBehaviorFullScreenPrimary, auxiliary = b & NSWindowCollectionBehaviorFullScreenAuxiliary;
+        panels += std::string(panels.empty() ? "" : ", ") + panel.UTF8String + (primary ? " (its own full screen)" : "");
+        if ([panel isEqualToString:@"map"] ? !primary || auxiliary : primary || !auxiliary) wrong += std::string(" ") + panel.UTF8String;
+    }
+    CHECK(!panels.empty() && wrong.empty(), "the panels' own windows: each shown with a full-screen window, the Map's going full screen "
+          "itself (%s)%s%s", panels.c_str(), wrong.empty() ? "" : "; not so:", wrong.c_str());
     CHECK(count >= 20 && forms >= 20 && loose.empty(), "task windows: each labelled option row in its window's aligned form, its label in "
           "the form's column or a sentence across it (%d of the %d with a form)%s", forms, count, loose.c_str());
 }

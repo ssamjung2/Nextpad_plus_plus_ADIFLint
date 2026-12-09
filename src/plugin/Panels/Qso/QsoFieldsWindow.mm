@@ -60,7 +60,6 @@ static NSScrollView *scrolling(NSTableView *t) {
                                       NSWindowStyleMaskMiniaturizable,
                                   T(@"New QSO Fields"), nil);
     _window.tabbingMode = NSWindowTabbingModeDisallowed;
-    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(820, 480);
     NSView *root = _window.contentView;

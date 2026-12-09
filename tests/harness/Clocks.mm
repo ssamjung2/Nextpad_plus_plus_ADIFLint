@@ -38,12 +38,14 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
     NSString *utcSpoken = utcClock.accessibilityLabel;
     // Its own window a normal window (HIG Panels: panels hide while the app is inactive; a clock is wanted in sight, which a normal window
     // is by nature): no panel, at the normal level (above no other window), not hidden while the app is inactive, key and main when
-    // clicked, in Mission Control and the window cycle as a normal window is (AppKit's default at that level), a minimise button, as the
-    // panels' other normal windows have; its identifier and least size as they were.
+    // clicked, in Mission Control and the window cycle as a normal window is (AppKit's default at that level), shown beside a full-screen
+    // window as every window host is (FullScreenAuxiliary), a minimise button, as the panels' other normal windows have; its identifier
+    // and least size as they were.
     const NSWindowCollectionBehavior managed = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorStationary |
                                                NSWindowCollectionBehaviorIgnoresCycle;
     CHECK(cw && ![cw isKindOfClass:NSPanel.class] && cw.level == NSNormalWindowLevel && !cw.hidesOnDeactivate && cw.canBecomeKeyWindow &&
-              cw.canBecomeMainWindow && !(cw.collectionBehavior & managed) && (cw.styleMask & NSWindowStyleMaskMiniaturizable) &&
+              cw.canBecomeMainWindow && !(cw.collectionBehavior & managed) &&
+              (cw.collectionBehavior & NSWindowCollectionBehaviorFullScreenAuxiliary) && (cw.styleMask & NSWindowStyleMaskMiniaturizable) &&
               cw.tabbingMode == NSWindowTabbingModeDisallowed && [cw.identifier isEqualToString:@"clocks.window"] &&
               NSEqualSizes(cw.contentMinSize, NSMakeSize(220, 90)) && [cw.title isEqualToString:@"Clocks"],
           "Clocks: its own window a normal window, '%s' (%s, level %ld, hidden while the app is inactive: %s, key %s, main %s, its "

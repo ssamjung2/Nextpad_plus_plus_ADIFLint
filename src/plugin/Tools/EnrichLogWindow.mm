@@ -56,7 +56,6 @@ static const std::vector<FieldOption> &fieldOptions() {
                                       NSWindowStyleMaskMiniaturizable,
                                   T(@"Enrich Log"), nil);
     _window.tabbingMode = NSWindowTabbingModeDisallowed;
-    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(560, 520);
     [_window center];
