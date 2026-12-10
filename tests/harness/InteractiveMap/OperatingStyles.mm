@@ -502,6 +502,22 @@ void toolbarPanels() {
     [mapw setFrame:was display:YES];
     pump(0.3);
 
+    // Export PNG...'s save panel: a sheet on the window the Map is in, here its own (cancelled: nothing saved).
+    auto exportSheet = [&](NSWindow *on) {
+        std::string said = "no sheet";
+        chooseMore(@"map.toolbar.export");
+        pump(0.6);
+        NSWindow *sheet = on.attachedSheet;
+        if (sheet) said = NSStringFromClass(sheet.class).UTF8String;
+        bool saving = [sheet isKindOfClass:NSSavePanel.class];
+        if (sheet) [on endSheet:sheet returnCode:NSModalResponseCancel];
+        pump(0.4);
+        return saving && !on.attachedSheet ? std::string() : said;
+    };
+    std::string ownSheet = exportSheet(mapw);
+    CHECK(ownSheet.empty(), "Export PNG... in the Map's own window: its save panel a sheet on that window, gone when cancelled (%s)",
+          ownSheet.empty() ? "so" : ownSheet.c_str());
+
     // Customisable: the person arranges it; AppKit keeps the arrangement in the host's defaults, not ADIFLint.ini. The palette
     // offers every item and AppKit's space and flexible space; while it is open the controls stay in the toolbar (the palette has
     // likenesses of them).
@@ -563,6 +579,9 @@ void toolbarPanels() {
     CHECK(symbolOf(rowMore) == "chevron.down.circle" && symbolOf(frameMore) == "ellipsis.circle",
           "the Map's row in a frame: its More a chevron in a circle (%s), the frame's own menu ⋯ (%s)", symbolOf(rowMore).c_str(),
           symbolOf(frameMore).c_str());
+    std::string consoleSheet = console ? exportSheet(console) : "no console";
+    CHECK(consoleSheet.empty(), "Export PNG... from the Map in a console frame: its save panel a sheet on the Operating Console, gone "
+          "when cancelled (%s)", consoleSheet.empty() ? "so" : consoleSheet.c_str());
 
     // Map Display's Reset to Defaults, the Map still in its frame: the row has the bell again at once; the console closed and the Map
     // opened again, its toolbar the default, AppKit keeping no arrangement of its items.

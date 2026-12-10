@@ -12,25 +12,34 @@ namespace map {
 
 static NSBitmapImageRep *mapImage();
 
-void exportPng() {
-    std::string base = documentName();
-    if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
-    std::string path;
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) {
-        path = std::string(dir) + "/" + base + " map.png";
-    } else {
-        NSSavePanel *p = [NSSavePanel savePanel];
-        p.nameFieldStringValue = ADIFString(base + " map.png");
-        if (UTType *t = [UTType typeWithFilenameExtension:@"png"]) p.allowedContentTypes = @[ t ];
-        if ([p runModal] != NSModalResponseOK || !p.URL) return;
-        path = ADIFStd(p.URL.path);
-    }
-    NSData *png = [mapImage() representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+// The picture saved at `path`, the outcome in the status line.
+static void savePng(NSBitmapImageRep *picture, const std::string &path) {
+    NSData *png = [picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
     if (![png writeToFile:ADIFString(path) atomically:YES]) {
         setStatus("Could not save the map.");
         return;
     }
     setStatus("Saved " + ADIFStd(ADIFString(path).lastPathComponent) + ".");
+}
+
+// Export PNG: the map as it is when chosen, saved where the save panel says. The panel a sheet on the window the Map is in: its own,
+// or the Operating Console's when the Map is in a frame there (HIG Sheets: a sheet for a task in one window, which stays usable
+// elsewhere); a panel of its own only when the Map is in no window that shows.
+void exportPng() {
+    std::string base = documentName();
+    if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
+    NSBitmapImageRep *picture = mapImage();
+    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return savePng(picture, std::string(dir) + "/" + base + " map.png");
+    NSSavePanel *p = [NSSavePanel savePanel];
+    p.nameFieldStringValue = ADIFString(base + " map.png");
+    if (UTType *t = [UTType typeWithFilenameExtension:@"png"]) p.allowedContentTypes = @[ t ];
+    void (^chosen)(NSModalResponse) = ^(NSModalResponse r) {
+        [p orderOut:nil];  // the panel gone before the file is written and the status line says so
+        if (r == NSModalResponseOK && p.URL) savePng(picture, ADIFStd(p.URL.path));
+    };
+    NSWindow *in = mw.view.window;
+    if (in.visible) [p beginSheetModalForWindow:in completionHandler:chosen];
+    else chosen([p runModal]);
 }
 
 // Copy Map: the picture Export PNG saves, on the clipboard (a test's own pasteboard in the tests).
