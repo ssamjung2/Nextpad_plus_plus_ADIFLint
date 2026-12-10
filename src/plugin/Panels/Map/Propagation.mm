@@ -124,7 +124,8 @@ static NSView *solarPopoverView() {
         source.bordered = NO;
         source.contentTintColor = NSColor.linkColor;
         source.toolTip = T(@"The Space Weather Prediction Center's site, in your browser");
-        ADIFOnAction(source, ^{ ADIFOpenURL(@"https://www.swpc.noaa.gov/"); });
+        // Offline Mode: why not, in the Map's status line (no alert)
+        ADIFOnAction(source, ^{ ADIFOpenURL(@"https://www.swpc.noaa.gov/", ^(NSString *why) { setStatus(ADIFStd(why)); }); });
         NSStackView *buttons = [NSStackView stackViewWithViews:@[ refreshButton, source ]];
         [parts addObject:buttons];
     }

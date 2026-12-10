@@ -405,8 +405,9 @@ using namespace map;
         [menu addItem:panelsItem];
         [menu addItem:NSMenuItem.separatorItem];
     }
-    add(@"map.help", N(@"Interactive Map Help"), ^{
-        ADIFOpenURL(@"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/USER_GUIDE.md#interactive-map");
+    add(@"map.help", N(@"Interactive Map Help"), ^{  // Offline Mode: why not, in the Map's status line (no alert)
+        ADIFOpenURL(@"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/USER_GUIDE.md#interactive-map",
+                    ^(NSString *why) { setStatus(ADIFStd(why)); });
     });
     return menu;
 }
