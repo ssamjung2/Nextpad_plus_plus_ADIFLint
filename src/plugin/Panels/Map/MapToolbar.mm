@@ -113,6 +113,8 @@ NSView *likeness(NSView *v) {
         copy.spacing = ((NSStackView *)v).spacing;
         return copy;
     }
+    // A segmented control's with no segment chosen: the palette shows the item, not its state (a chosen segment there loses its
+    // label, macOS 27.2).
     if ([v isKindOfClass:NSSegmentedControl.class]) {
         NSSegmentedControl *was = (NSSegmentedControl *)v, *copy = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
         copy.segmentCount = was.segmentCount;
@@ -121,7 +123,6 @@ NSView *likeness(NSView *v) {
         for (NSInteger s = 0; s < was.segmentCount; ++s) {
             [copy setLabel:[was labelForSegment:s] forSegment:s];
             [copy setImage:[was imageForSegment:s] forSegment:s];
-            [copy setSelected:[was isSelectedForSegment:s] forSegment:s];
         }
         return copy;
     }
