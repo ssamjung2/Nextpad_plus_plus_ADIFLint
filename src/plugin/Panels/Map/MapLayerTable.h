@@ -63,7 +63,7 @@ struct MapLayerSpec {
     const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no Show box: nullptr
     const adif::settings::Flag *showDefault;  // Show's default while Show was never set: another setting's (a box before it), else nullptr
     NSString *showTip, *overlayTip, *labelsTip;
-    bool shadingMenu;  // its menu has Worked Areas' Shading
+    bool shadingMenu;  // its menu has Worked Areas' Shading (the layers that shade what was worked: the Areas card's)
     NSString *about;   // what it shows, for VoiceOver: nil when its Worked box's tooltip says it (else its All box's)
     // Its legend row: the colour key its Show is drawn in, or its own section (-[ADIFMapView drawLegend] adds the sections after the
     // view's own, in their places; a layer with neither, the cities, draws nothing a key would explain).
@@ -124,7 +124,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          false, nil, K::None, {}, {}},
         {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines, &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
          N(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), coloured as Colour by says"),
-         N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), true,
+         N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), false,
          N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
          @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
          K::None, {3, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},

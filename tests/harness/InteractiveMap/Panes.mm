@@ -330,6 +330,14 @@ void panes() {
                          mapBox(@"overlay", @"grid").state == NSControlStateValueOff;
             CHECK([[titles componentsJoinedByString:@","] isEqualToString:@"Worked,All,Labels,Only This Layer,Worked Areas' Shading"] && alone,
                   "a layer's menu: %s; Only This Layer (%d)", [titles componentsJoinedByString:@","].UTF8String, alone);
+            // The spots' menu has no shading: the spots shade nothing.
+            NSMenu *spotsMenu = viewWithIdentifier(mapw.contentView, @"map.layername.spots").menu;
+            [spotsMenu.delegate menuNeedsUpdate:spotsMenu];
+            NSMutableArray *spotTitles = [NSMutableArray array];
+            for (NSMenuItem *i in spotsMenu.itemArray)
+                if (!i.isSeparatorItem) [spotTitles addObject:i.title];
+            CHECK(spotsMenu && spotTitles.count && ![spotTitles containsObject:@"Worked Areas' Shading"],
+                  "the Spots layer's menu: %s; no Worked Areas' Shading", [spotTitles componentsJoinedByString:@","].UTF8String);
             setBox(mapBox(@"show", @"states"), false), setBox(mapBox(@"overlay", @"states"), false);
             setBox(mapBox(@"overlay", @"grid"), true);
         }
