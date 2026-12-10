@@ -4,7 +4,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "UI/Presenting.h"
 
 using namespace adifhost;
 
@@ -23,23 +23,16 @@ static void savePng(NSBitmapImageRep *picture, const std::string &path) {
 }
 
 // Export PNG: the map as it is when chosen, saved where the save panel says. The panel a sheet on the window the Map is in: its own,
-// or the Operating Console's when the Map is in a frame there (HIG Sheets: a sheet for a task in one window, which stays usable
-// elsewhere); a panel of its own only when the Map is in no window that shows.
+// or the Operating Console's when the Map is in a frame there (ui::chooseSave, as every plugin window's: HIG Sheets, a sheet for a
+// task in one window, which stays usable elsewhere); app-modal only when the Map is in no window that shows. The harness's
+// ADIFLINT_TEST_SAVE_DIR answers at once.
 void exportPng() {
     std::string base = documentName();
     if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
     NSBitmapImageRep *picture = mapImage();
-    if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return savePng(picture, std::string(dir) + "/" + base + " map.png");
-    NSSavePanel *p = [NSSavePanel savePanel];
-    p.nameFieldStringValue = ADIFString(base + " map.png");
-    if (UTType *t = [UTType typeWithFilenameExtension:@"png"]) p.allowedContentTypes = @[ t ];
-    void (^chosen)(NSModalResponse) = ^(NSModalResponse r) {
-        [p orderOut:nil];  // the panel gone before the file is written and the status line says so
-        if (r == NSModalResponseOK && p.URL) savePng(picture, ADIFStd(p.URL.path));
-    };
-    NSWindow *in = mw.view.window;
-    if (in.visible) [p beginSheetModalForWindow:in completionHandler:chosen];
-    else chosen([p runModal]);
+    ui::chooseSave(mw.view.window, ADIFString(base + " map.png"), @[ @"png" ], ^(const std::string &path) {
+        if (!path.empty()) savePng(picture, path);
+    });
 }
 
 // Copy Map: the picture Export PNG saves, on the clipboard (a test's own pasteboard in the tests).
