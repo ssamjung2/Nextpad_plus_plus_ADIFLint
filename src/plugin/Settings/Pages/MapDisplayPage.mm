@@ -27,20 +27,22 @@ using namespace settingsinternal;
 namespace {
 
 // A choice of how the Map looks: the setting it is kept in (a popup's number, a switch's flag), its control's identifier, a popup's
-// items (nil: a switch), its name and its tooltip; a popup's value when its setting is empty, its declaration's unless said.
+// items (nil: a switch), its name and its tooltip; a popup's value when its setting is empty: its declaration's, unless a rule
+// says, asked each time the popup shows it (the rule the Map asks as it draws).
 struct DisplayChoice {
     const settings::Number *number;
     const settings::Flag *flag;
     NSString *ident;
     NSArray<NSString *> *titles;
     NSString *title, *tip;
-    int whenEmpty;
-    DisplayChoice(const settings::Number &n, NSString *ident, NSArray<NSString *> *titles, NSString *title, NSString *tip)
-        : DisplayChoice(n, ident, titles, title, tip, (int)n.byDefault()) {}
-    DisplayChoice(const settings::Number &n, NSString *ident, NSArray<NSString *> *titles, NSString *title, NSString *tip, int whenEmpty)
-        : number(&n), flag(nullptr), ident(ident), titles(titles), title(title), tip(tip), whenEmpty(whenEmpty) {}
+    int (*emptyRule)();  // nullptr: the declaration's default
+    DisplayChoice(const settings::Number &n, NSString *ident, NSArray<NSString *> *titles, NSString *title, NSString *tip,
+                  int (*emptyRule)() = nullptr)
+        : number(&n), flag(nullptr), ident(ident), titles(titles), title(title), tip(tip), emptyRule(emptyRule) {}
     DisplayChoice(const settings::Flag &f, NSString *ident, NSString *title, NSString *tip)
-        : number(nullptr), flag(&f), ident(ident), titles(nil), title(title), tip(tip), whenEmpty(0) {}
+        : number(nullptr), flag(&f), ident(ident), titles(nil), title(title), tip(tip), emptyRule(nullptr) {}
+    /// The popup's value as kept: its setting's, else the rule's now (else the declaration's default).
+    int value() const { return number->get(emptyRule ? emptyRule() : (int)number->byDefault()); }
 };
 
 // A row of the page: a group (its name, settings.mapdisplay.<name>, its title and symbol), a note over the switches after it, or a
@@ -52,7 +54,6 @@ struct DisplayRow {
 };
 
 // The page's rows, in its order: what it builds and what search finds on it (searchEntries), each label written here once.
-// Made when asked: Spotters' choice when never made follows mapSpotters as it is then (the Map asks each time it draws).
 std::vector<DisplayRow> displayRows() {
     std::vector<DisplayRow> rows;
     auto group = [&](NSString *name, NSString *title, NSString *symbol) { rows.push_back({name, title, symbol, false, {}}); };
@@ -83,12 +84,12 @@ std::vector<DisplayRow> displayRows() {
          N(@"On the globe, draw each line as an arch rising over it (for looks: the true path, and the beam heading, is the straight line "
          @"you get with this off)")});
     group(@"spots", N(@"Spots"), @"antenna.radiowaves.left.and.right");
-    // Spotters: when never chosen, as mapSpotters said when the page was made (the Map asks each time it draws).
+    // Spotters: when never chosen, as mapSpotters says now, the rule the Map asks each time it draws (spottersFallback).
     add({settings::mapSpotterStyle, @"settings.mapdisplay.spotters",
          @[ N(@"Hidden##spotters"), N(@"Faint grey"), N(@"Markers"), N(@"Markers and calls") ], N(@"Spotters"),
          N(@"The stations that heard the spots (a cluster's spotters, RBN skimmers; for PSKReporter, you), each a triangle. Point at a "
          @"spot or a spotter for its lines"),
-         spottersFallback()});
+         spottersFallback});
     add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotlines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
          N(@"Lines"),
          N(@"The lines from the spotters (the Spots layer's Overlay). The spot under the pointer always shows its lines in its own colour")});
@@ -246,7 +247,7 @@ bool noted(NSString *ident) {
 // Each control as its setting is saved, and each group's heading its popups' choices.
 - (void)fillChoices {
     for (const auto &[c, control] : _controls) {
-        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)];
+        if (c.titles) [(NSPopUpButton *)control selectItemAtIndex:std::clamp(c.value(), 0, (int)c.titles.count - 1)];
         else ((NSSwitch *)control).state = c.flag->get() ? NSControlStateValueOn : NSControlStateValueOff;
     }
     for (const auto &[group, popups] : _groupPopups) {
@@ -373,7 +374,7 @@ bool noted(NSString *ident) {
                 heading.shown = ^NSString * {
                     NSMutableArray *chosen = [NSMutableArray array];
                     for (const DisplayChoice &c : popups)
-                        [chosen addObject:T(c.titles[(NSUInteger)std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)])];
+                        [chosen addObject:T(c.titles[(NSUInteger)std::clamp(c.value(), 0, (int)c.titles.count - 1)])];
                     return [chosen componentsJoinedByString:@" · "];
                 };
             out.push_back(heading);
@@ -382,7 +383,7 @@ bool noted(NSString *ident) {
         } else {
             const DisplayChoice c = r.choice.front();
             settingssearch::Entry e{group, c.ident, c.title, nil, c.number ? &c.number->spec : &c.flag->spec};
-            if (c.titles) e.shown = ^NSString * { return T(c.titles[(NSUInteger)std::clamp(c.number->get(c.whenEmpty), 0, (int)c.titles.count - 1)]); };
+            if (c.titles) e.shown = ^NSString * { return T(c.titles[(NSUInteger)std::clamp(c.value(), 0, (int)c.titles.count - 1)]); };
             out.push_back(e);
         }
     }

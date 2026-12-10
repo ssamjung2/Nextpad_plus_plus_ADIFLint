@@ -4,7 +4,8 @@
 // Map's spots (Services/Opportunities) before the Interactive Map has opened, in the Chasing style saved before the plugin started:
 // each answers as a Map with no spots, and the Map is never made.
 //
-// Modes:    the unopened mode only, its ini seeded first (seedIni: Chasing, mapStyleGroupsOpen, Operating Aids' old Minimal).
+// Modes:    the unopened mode only, its ini seeded first (seedIni: Chasing, mapStyleGroupsOpen, Operating Aids' old Minimal, the
+//           spotters hidden as mapSpotters said before Faint grey).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -12,12 +13,11 @@
 namespace interactivemap {
 
 void seedIni() {  // its checks: the Chasing style saved before the plugin reads its settings
-    // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open), and
-    // Operating Aids' layout from before the guide's three (Minimal: read as the list, the line kept until another is chosen)
-    [@"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
-                                                                                    atomically:YES
-                                                                                      encoding:NSUTF8StringEncoding
-                                                                                         error:nil];
+    // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open),
+    // Operating Aids' layout from before the guide's three (Minimal: read as the list, the line kept until another is chosen), and
+    // the spotters hidden, as mapSpotters said (0) before mapSpotterStyle: Spotters' choice never made, read from it
+    NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\n";
+    [ini writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 #pragma mark - Unopened
@@ -158,6 +158,24 @@ void unopened() {
           "Unopened Map: Settings' Map Display shows, a palette chosen is kept, the rings unavailable (no home yet), the Map never made");
     [palette selectItemWithTitle:@"Standard"];
     [palette sendAction:palette.action to:palette.target];
+    // Spotters never chosen: as mapSpotters says, read when the popup shows, as the Map reads it as it draws: Hidden, as seeded.
+    // Reset to Defaults takes mapSpotters away too: the page, not made again, shows Markers, what the Map would draw now. And the
+    // Map's toolbar arrangement AppKit kept (here host_harness's defaults), with no Map to hold it, goes.
+    NSPopUpButton *spotters = (NSPopUpButton *)viewWithIdentifier(display, @"settings.mapdisplay.spotters");
+    std::string seeded = spotters.titleOfSelectedItem.UTF8String ?: "none";
+    NSString *const toolbarKey = @"NSToolbar Configuration map.window.toolbar";
+    [NSUserDefaults.standardUserDefaults setObject:@{@"TB Item Identifiers" : @[ @"map.sidebar.toggle", @"map.more" ]} forKey:toolbarKey];
+    NSButton *reset = (NSButton *)viewWithIdentifier(display, @"settings.mapdisplay.reset");
+    [reset performClick:nil];
+    pump(0.3);
+    std::string afterReset = spotters.titleOfSelectedItem.UTF8String ?: "none";
+    CHECK(seeded == "Hidden" && afterReset == "Markers" && iniValue("mapSpotters").empty() && iniValue("mapSpotterStyle").empty() &&
+              viewWithIdentifier(settingsWindow().contentView, @"settings.mapdisplay.spotters") == spotters &&
+              ![NSUserDefaults.standardUserDefaults objectForKey:toolbarKey] && !mapMade(),
+          "Unopened Map: Map Display's Spotters, never chosen, as mapSpotters says when it shows (%s); after Reset to Defaults, on the same "
+          "page, Markers (%s); the Map's kept toolbar arrangement gone, the Map never made",
+          seeded.c_str(), afterReset.c_str());
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:toolbarKey];
     doneWithSettings();
     // The cards' old memory, seeded before the plugin started, kept as it was: reserved, never read or written (the groups are
     // always open).
