@@ -292,6 +292,14 @@ static void layerTableLegend() {
         if (t.size() < 12 || (t[5] != "-" && t[9] == "-" && (t[10] == "0" || t[11] != "1"))) none += " " + (t.size() > 2 ? t[2] : "?") + ";";
     CHECK(table.size() == std::size(kLayersKept) && none.empty(), "each layer with a Show box has its legend row: a colour key or a section of its own (%s)",
           none.empty() ? "all" : none.c_str());
+    {  // The programs' sections before the spots': POTA, IOTA, then Spots, as the sidebar lists the programs before the places
+        std::map<std::string, std::string> place;
+        for (const std::vector<std::string> &t : table)
+            if (t.size() >= 12) place[t[1]] = t[10];
+        CHECK(place["pota"] == "1" && place["iota"] == "2" && place["spots"] == "3",
+              "the legend's own sections in order: POTA, IOTA, Spots (places %s, %s, %s)", place["pota"].c_str(), place["iota"].c_str(),
+              place["spots"].c_str());
+    }
     // Every layer off but one, then all; the contacts off (they share the colour key); the spots left (their feeds), none in view here.
     NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
     std::map<std::string, std::vector<NSControlStateValue>> was;

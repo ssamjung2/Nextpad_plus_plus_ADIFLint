@@ -117,7 +117,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          false, nil, K::None, {1, @selector(potaLegend:)}, {{{40, @selector(hitPotaPark:layer:at:lon:lat:)}}}},
         {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
          N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
-         N(@"Each group's reference (EU-005), and its name where there is room"), false, nil, K::None, {3, @selector(iotaLegend:)},
+         N(@"Each group's reference (EU-005), and its name where there is room"), false, nil, K::None, {2, @selector(iotaLegend:)},
          {{{140, @selector(hitIotaGroup:layer:at:lon:lat:)}}}},
         {kLayerCities, @"cities", N(@"Cities"), C::Places, B::WorkedAllLabels, nullptr, &settings::mapCities, &settings::mapCityLabels, nullptr, nil,
          N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other"),
@@ -127,7 +127,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), true,
          N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
          @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
-         K::None, {2, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},
+         K::None, {3, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},
     }};
     return table;
 }
