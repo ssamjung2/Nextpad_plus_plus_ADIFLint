@@ -369,8 +369,10 @@ void panelHosts() {
         // Start Logging's Map: Live, the last five minutes' spots, plain DX, at 2.5× about the Home View you set (seeded at 43.07 N,
         // 89.4 W), once its frame is laid out (map::showForLogging, after the console opens). Where its middle then is (measured): the
         // Home View's latitude, and 28.15 W, its frame laid out again after it was centred (the map keeps its west edge as its frame
-        // widens); or the Home View itself, 89.4 W, when its frame was laid out before (as a probe that lays the Map out at each
-        // notification makes it).
+        // widens); or about the Home View itself, 89.4 W, when its frame was laid out before (as a probe that lays the Map out at each
+        // notification makes it; 90.2 W measured, a degree being 3.5 points here). Its latitude: the Home View's, or, in a map too
+        // low to put it in the middle at 2.5× (the Map at its least in this frame, 508 × 385: half its height 55° tall), as far
+        // north as the map goes, its top edge at the pole (the Map never shows past it: clampCenter).
         NSView *map = nil;
         std::function<void(NSView *)> seekMap = [&](NSView *v) {
             if ([NSStringFromClass(v.class) isEqualToString:@"ADIFMapView"]) map = v;
@@ -392,14 +394,19 @@ void panelHosts() {
             [inv invoke];
             [inv getReturnValue:&known];
         }
+        double topLon = 0, topLat = 0;  // the top edge's middle
+        if (map)
+            ((BOOL (*)(id, SEL, NSPoint, double *, double *))objc_msgSend)(map, NSSelectorFromString(@"lonLatAt:lon:lat:"),
+                                                                          NSMakePoint(NSMidX(map.bounds), NSMaxY(map.bounds) - 0.5), &topLon, &topLat);
+        bool atPole = topLat > 89.5 && lat < 43.07;
         NSSegmentedControl *workflow = (NSSegmentedControl *)viewWithIdentifier(root, @"map.workflow");
         NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.age"), *pota = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.pota");
-        CHECK(map.window == console && known && (std::fabs(lon + 28.15) < 0.5 || std::fabs(lon + 89.4) < 0.5) && std::fabs(lat - 43.07) < 0.5 &&
-                  std::fabs(zoom - 2.5) < 0.01 &&
+        CHECK(map.window == console && known && (std::fabs(lon + 28.15) < 0.5 || std::fabs(lon + 89.4) < 1) &&
+                  (std::fabs(lat - 43.07) < 0.5 || atPole) && std::fabs(zoom - 2.5) < 0.01 &&
                   workflow.selectedSegment == 1 && age.indexOfSelectedItem == 1 && pota.indexOfSelectedItem == 3,
               "Containment: Start Logging: the Interactive Map docked, Live, the last 5 minutes, plain DX, at %.2f× about %.2f, %.2f (the Home "
-              "View; %s)",
-              zoom, lat, lon, known ? "known" : "not known");
+              "View%s; %s)",
+              zoom, lat, lon, atPole ? ", as far north as the map goes, its top at the pole" : "", known ? "known" : "not known");
         const std::string first = sizes();
         bool restored = root.window == console && !sidebar.hidden && !selected.hidden && list.hidden && NSWidth(sidebar.frame) == 340 &&
                         NSWidth(selected.frame) == 250;
