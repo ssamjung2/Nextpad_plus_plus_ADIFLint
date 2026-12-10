@@ -2,7 +2,9 @@
 
 // The Interactive Map's operating styles (docs/OPERATING_STYLES_PLAN.md): the toolbar's style menu sets the Map for Social, Chasing,
 // Contest or Portable; each keeps its changes; Reset, Save, Restore Previous Layout, What Changed, Info; the map's place never moves;
-// VoiceOver and the keyboard; Arrange Panels putting the console in each style's layout; then the panels' buttons in the toolbar.
+// VoiceOver and the keyboard; Arrange Panels putting the console in each style's layout; then the Map's toolbar: its items, how they
+// go as it narrows, and arranged by the person (Customize Toolbar), the frame's row following it and Map Display's Reset putting both
+// back.
 //
 // Shares:   the style bar and styleMenu() (Operating Aids follow the style chosen).
 // Needs:    for Arrange Panels, the console and New QSO as Operating Aids' checks leave them.
@@ -410,6 +412,46 @@ void arrangePanels() {
 
 #pragma mark - The panels in the toolbar
 
+// The identifiers of a toolbar's items in its order, AppKit's spaces left out.
+static NSMutableArray<NSString *> *toolbarIds(NSArray *ids) {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (id i in ids) {
+        NSString *ident = [i isKindOfClass:NSToolbarItem.class] ? ((NSToolbarItem *)i).itemIdentifier : i;
+        if (![ident hasPrefix:@"NSToolbar"]) [out addObject:ident];
+    }
+    return out;
+}
+
+// The arrangement AppKit keeps of the Map's toolbar, in the host's defaults (here host_harness's): its items, nil when none is kept.
+static NSArray<NSString *> *keptIds() {
+    NSArray *ids = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NSToolbar Configuration map.window.toolbar"][@"TB Item Identifiers"];
+    return ids ? toolbarIds(ids) : nil;
+}
+
+// The Map's row in its console frame, its views' identifiers in its order (the styles' group by its segmented control's).
+static NSMutableArray<NSString *> *rowIds() {
+    NSStackView *bar = (NSStackView *)viewWithIdentifier(panelView(mapw), @"map.frame.bar");
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (NSView *v in bar.views) {
+        NSString *ident = v.identifier;
+        if (!ident.length && [v isKindOfClass:NSStackView.class])
+            for (NSView *k in ((NSStackView *)v).arrangedSubviews)
+                if (!ident.length && k.identifier.length) ident = k.identifier;
+        [out addObject:ident.length ? ident : @"?"];
+    }
+    return out;
+}
+
+// The toolbar's items with the frame row's Filters (n) after the styles, as the row has them.
+static NSMutableArray<NSString *> *asRow(NSArray<NSString *> *ids) {
+    NSMutableArray<NSString *> *out = [ids mutableCopy];
+    NSUInteger at = [out indexOfObject:@"map.operatingstyle"];
+    if (at != NSNotFound) [out insertObject:@"map.frame.filters" atIndex:at + 1];
+    return out;
+}
+
+static std::string joined(NSArray<NSString *> *ids) { return ids ? [ids componentsJoinedByString:@" "].UTF8String : "none kept"; }
+
 void toolbarPanels() {
     // The Map's own window's toolbar (K2, D8): three groups, its items in Apple's order (HIG Toolbars): the sidebar's button first, at
     // the leading edge, then the workflows; the operating styles in the middle; space weather and the bell (D11), Find, the list's
@@ -428,10 +470,8 @@ void toolbarPanels() {
     for (NSString *ident in @[ @"map.newqso", @"map.logtable", @"map.spotstable", @"map.contactmap", @"map.qsodetails" ])
         if (mapControl(ident)) found += std::string(" ") + ident.UTF8String;
     NSMenuItem *panels = moreItem(@"map.more.panels");
-    CHECK([order isEqualToArray:want] && centred && found.empty() && panels.submenu.numberOfItems > 0 && !mapw.toolbar.allowsUserCustomization &&
-              !mapw.toolbar.autosavesConfiguration,
-          "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items); not customisable, "
-          "nothing kept",
+    CHECK([order isEqualToArray:want] && centred && found.empty() && panels.submenu.numberOfItems > 0,
+          "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items)",
           [order componentsJoinedByString:@" "].UTF8String, centred, found.empty() ? " none" : found.c_str(), (long)panels.submenu.numberOfItems);
 
     // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the styles first, then the
@@ -461,6 +501,76 @@ void toolbarPanels() {
     }
     [mapw setFrame:was display:YES];
     pump(0.3);
+
+    // Customisable: the person arranges it; AppKit keeps the arrangement in the host's defaults, not ADIFLint.ini. The palette
+    // offers every item and AppKit's space and flexible space; while it is open the controls stay in the toolbar (the palette has
+    // likenesses of them).
+    NSToolbar *t = mapw.toolbar;
+    NSArray *allowed = [t.delegate toolbarAllowedItemIdentifiers:t];
+    bool offered = [[NSSet setWithArray:allowed] isEqualToSet:[[NSSet setWithArray:want] setByAddingObjectsFromArray:@[
+                       NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier
+                   ]]];
+    [t runCustomizationPalette:nil];
+    pump(0.6);
+    bool running = t.customizationPaletteIsRunning;
+    NSWindow *sheet = mapw.attachedSheet;
+    bool stayed = mapControl(@"map.workflow").window == mapw && mapControl(@"map.find").window == mapw;
+    if (NSButton *done = sheet ? findButton(sheet.contentView, @"Done") : nil) [done performClick:nil];
+    else if (sheet) [mapw endSheet:sheet];
+    pump(0.5);
+    CHECK(t.allowsUserCustomization && t.autosavesConfiguration && offered && running && stayed && !t.customizationPaletteIsRunning &&
+              !mapw.attachedSheet,
+          "the Map's toolbar is the person's to arrange, kept by AppKit (customisable %d, autosaved %d); Customize Toolbar offers every "
+          "item and the spaces (%d), the controls staying in the toolbar while it is open (%d, %d), Done closes it",
+          t.allowsUserCustomization, t.autosavesConfiguration, offered, running, stayed);
+
+    // The bell taken out (as the palette's drag does, through the toolbar's API): it stays out with the Map closed and opened again,
+    // kept in the defaults without it; nothing in ADIFLint.ini.
+    NSUInteger bell = [toolbarIds(t.items) indexOfObject:@"map.bell"];
+    if (bell != NSNotFound) [t removeItemAtIndex:(NSInteger)[[t.items valueForKey:@"itemIdentifier"] indexOfObject:@"map.bell"]];
+    pump(0.3);
+    [mapw performClose:nil];
+    pump(0.3);
+    run("Map & Explorer...");
+    pump(0.5);
+    NSMutableArray<NSString *> *less = [want mutableCopy];
+    [less removeObject:@"map.bell"];
+    NSArray<NSString *> *reopened = toolbarIds(mapw.toolbar.items), *kept = keptIds();
+    CHECK(bell != NSNotFound && [reopened isEqualToArray:less] && !mapControl(@"map.bell") && [kept isEqualToArray:less] &&
+              ini().find("toolbar") == std::string::npos,
+          "the bell taken out of the Map's toolbar stays out, the Map closed and opened again (%s); kept in the host's defaults (%s), "
+          "nothing in the ini",
+          joined(reopened).c_str(), joined(kept).c_str());
+
+    // In a console frame (Start Logging) the Map's row has the toolbar's items in its order, the bell not among them.
+    run("Start Logging");
+    pump(0.6);
+    NSWindow *console = windowTitled(@"Operating Console");
+    NSMutableArray<NSString *> *row = rowIds();
+    CHECK(console && consoleOf(mapw) == console && [row isEqualToArray:asRow(less)],
+          "the Map in a console frame: its row the toolbar's items in the toolbar's order, the bell taken out not among them (%s)",
+          joined(row).c_str());
+
+    // Map Display's Reset to Defaults, the Map still in its frame: the row has the bell again at once; the console closed and the Map
+    // opened again, its toolbar the default, AppKit keeping no arrangement of its items.
+    run("Settings...");
+    pump(0.2);
+    showSettingsPage(@"map-display");
+    NSView *page = settingsWindow() ? viewWithIdentifier(settingsWindow().contentView, @"settings.page.map-display") : nil;
+    NSButton *reset = (NSButton *)viewWithIdentifier(page, @"settings.mapdisplay.reset");
+    [reset performClick:nil];
+    pump(0.4);
+    NSMutableArray<NSString *> *rowAfter = rowIds();
+    doneWithSettings();
+    [console performClose:nil];
+    pump(0.3);
+    run("Map & Explorer...");
+    pump(0.5);
+    NSArray<NSString *> *back = toolbarIds(mapw.toolbar.items), *keptAfter = keptIds();
+    CHECK(reset && [rowAfter isEqualToArray:asRow(want)] && [back isEqualToArray:want] && mapControl(@"map.bell").window == mapw &&
+              (!keptAfter || [keptAfter isEqualToArray:want]),
+          "Map Display's Reset to Defaults puts the bell back: in the frame's row at once (%s), and in the toolbar (%s); kept: %s",
+          joined(rowAfter).c_str(), joined(back).c_str(), joined(keptAfter).c_str());
 }
 
 }  // namespace interactivemap

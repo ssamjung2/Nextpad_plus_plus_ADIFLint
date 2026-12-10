@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's toolbar (K2, D8 to D11): one table of its items, shown two ways. In the Map's own window, an NSToolbar unified with the
-// title bar, in three groups: leading, the sidebar and the workflows; centre, the operating styles and their menu; trailing, space
-// weather and the watch list's bell (D11: in sight), Find, the list and the selected panel, then More. In a console frame, which
-// has no toolbar, one row at the top of the Map's content made from the same items (D10), its More listing what the row has no
-// room for. The controls are the ones the header makes (MapHeader.mm), moved between the two as the Map moves; More's menu (Save
-// View, Copy Map, Export PNG, Focus Map, Map Display, Panels, Help) is made by one builder for both. Its parts: the item table, the
-// items' menu forms, More, ADIFMapToolbar (the toolbar's delegate), the frame's row, the root view, placeToolbar.
+// title bar, by default in three groups: leading, the sidebar and the workflows; centre, the operating styles and their menu;
+// trailing, space weather and the watch list's bell (D11: in sight), Find, the list and the selected panel, then More. The person
+// arranges it (Customize Toolbar..., in the toolbar's own menu); Map Display's Reset to Defaults puts it back. In a console frame,
+// which has no toolbar, one row at the top of the Map's content made from the toolbar's items in the toolbar's order (D10), its More
+// listing what the row has no room for. The toolbar stays with the Map's own window, shown or not, so the row follows it. The
+// controls are the ones the header makes (MapHeader.mm), moved between the two as the Map moves (the toolbar showing likenesses of
+// them meanwhile, as its Customize palette does); More's menu (Save View, Copy Map, Export PNG, Focus Map, Map Display, Panels, Help)
+// is made by one builder for both. Its parts: the item table, likenesses, the items' menu forms, More, ADIFMapToolbar (the
+// toolbar's delegate), the frame's row, the root view, placeToolbar.
 //
 // Hosting:      the Map's root view (MapWindow.mm), which says when it moves (ADIFMapRootView); its host says where (mw.host.place).
 // Identifiers:  map.window.toolbar; each item its control's (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar,
 //               map.bell, map.find, map.list.toggle, map.selected.toggle) and map.more; More's items map.toolbar.saveview,
 //               map.toolbar.copy, map.toolbar.export, map.toolbar.focus, map.display.open, map.more.panels(.<panel id>), map.help;
-//               the frame's row map.frame.bar, its Filters (n) map.frame.filters. Nothing stored: not customisable, no configuration
-//               autosaved.
+//               the frame's row map.frame.bar, its Filters (n) map.frame.filters.
+// Stored:       the toolbar's arrangement, by AppKit, in the host's defaults ("NSToolbar Configuration map.window.toolbar"), not
+//               ADIFLint.ini (AppKit's autosave keeps it there, not the plugin); Reset to Defaults (MapDisplayPage.mm) puts the
+//               items back and AppKit drops them from it.
 // See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2; HIG Toolbars; AppKit's NSToolbar headers (the macOS 27.2 SDK, read
 //               2026-12-08).
 
@@ -96,6 +101,51 @@ NSView *controlOf(NSString *ident) {
     return nil;
 }
 
+#pragma mark - Likenesses
+
+// A control's likeness: how it looks, doing nothing, with no identifier (the harness and VoiceOver find the control alone). The
+// Customize palette shows these, and the toolbar holds them while the frame's row has the controls (a view has one superview).
+NSView *likeness(NSView *v) {
+    if ([v isKindOfClass:NSStackView.class]) {
+        NSMutableArray<NSView *> *parts = [NSMutableArray array];
+        for (NSView *k in ((NSStackView *)v).arrangedSubviews) [parts addObject:likeness(k)];
+        NSStackView *copy = [NSStackView stackViewWithViews:parts];
+        copy.spacing = ((NSStackView *)v).spacing;
+        return copy;
+    }
+    if ([v isKindOfClass:NSSegmentedControl.class]) {
+        NSSegmentedControl *was = (NSSegmentedControl *)v, *copy = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
+        copy.segmentCount = was.segmentCount;
+        copy.trackingMode = was.trackingMode;
+        copy.controlSize = was.controlSize;
+        for (NSInteger s = 0; s < was.segmentCount; ++s) {
+            [copy setLabel:[was labelForSegment:s] forSegment:s];
+            [copy setImage:[was imageForSegment:s] forSegment:s];
+            [copy setSelected:[was isSelectedForSegment:s] forSegment:s];
+        }
+        return copy;
+    }
+    if ([v isKindOfClass:NSPopUpButton.class]) {
+        NSPopUpButton *was = (NSPopUpButton *)v, *copy = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:was.pullsDown];
+        copy.bordered = was.bordered;
+        NSMenuItem *first = was.itemArray.firstObject;
+        [copy addItemWithTitle:first.title ?: @""];
+        copy.itemArray.firstObject.image = first.image;
+        return copy;
+    }
+    if ([v isKindOfClass:NSButton.class]) {
+        NSButton *was = (NSButton *)v, *copy = [NSButton buttonWithTitle:was.title target:nil action:nil];
+        copy.bordered = was.bordered;
+        if (was.bordered) copy.bezelStyle = was.bezelStyle;
+        copy.controlSize = was.controlSize;
+        copy.font = was.font;
+        copy.image = was.image;
+        copy.imagePosition = was.imagePosition;
+        return copy;
+    }
+    return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, v.fittingSize.width, v.fittingSize.height)];
+}
+
 int paneOf(NSString *ident) { return [ident isEqualToString:kSidebar] ? 0 : [ident isEqualToString:kList] ? 1 : [ident isEqualToString:kSelected] ? 2 : -1; }
 
 // A menu popped up where the pointer is: the bell's and the styles' menus, from an item in the overflow menu or More, whose control
@@ -131,20 +181,25 @@ using namespace map;
 @property(nonatomic, strong) NSLayoutConstraint *barCap;           // its width what the frame shows of the Map (capRow)
 @property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root kLeastWidth wide at least, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
+@property(nonatomic) BOOL live;  // the toolbar's items show the controls (the Map in its own window), else their likenesses
+@property(nonatomic, copy) void (^changed)(void);  // the toolbar's items added or removed (the row follows, in a frame)
 - (NSToolbar *)makeToolbar;
+- (void)liven:(BOOL)live toolbar:(NSToolbar *)t;
 - (NSMenu *)moreMenu:(BOOL)inFrame;
 @end
 
 @implementation ADIFMapToolbar {
     NSSearchToolbarItem *_searchItem;
+    BOOL _changePending;  // changedSoon queued
 }
 
 - (NSToolbar *)makeToolbar {
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:@"map.window.toolbar"];
     t.delegate = self;
-    // Not customisable, and nothing kept (a customised toolbar is kept in the host's defaults, not ADIFLint.ini: K1).
-    t.allowsUserCustomization = NO;
-    t.autosavesConfiguration = NO;
+    // The person's to arrange (HIG Toolbars: "consider letting people customize the toolbar"), kept by AppKit in the host's defaults,
+    // not ADIFLint.ini; set before the window has it, which then loads what was kept.
+    t.allowsUserCustomization = YES;
+    t.autosavesConfiguration = YES;
     if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
     t.displayMode = NSToolbarDisplayModeIconOnly;
     // The styles at the window's middle (13.0's set; 10.14's single identifier before): without it the unified bar gives the title
@@ -164,20 +219,62 @@ using namespace map;
     return ids;
 }
 
+// Every item of the table, and AppKit's space and flexible space (its separator is deprecated and does nothing since 10.7; the
+// tracking separators belong with panes that collapse, which these don't yet).
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
-    return [self toolbarDefaultItemIdentifiers:toolbar];
+    NSMutableArray *ids = [NSMutableArray array];
+    for (const Item &i : kItems) [ids addObject:i.ident];
+    [ids addObjectsFromArray:@[ NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier ]];
+    return ids;
+}
+
+// An item added or removed: `changed` once on the next turn of the run loop, after AppKit has the items (a Reset's dozen at once).
+- (void)toolbarWillAddItem:(NSNotification *)note {
+    [self changedSoon];
+}
+
+- (void)toolbarDidRemoveItem:(NSNotification *)note {
+    [self changedSoon];
+}
+
+- (void)changedSoon {
+    if (!self.changed || _changePending) return;
+    _changePending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self->_changePending = NO;
+        if (self.changed) self.changed();
+    });
+}
+
+// The items' views: the controls, or their likenesses while the frame's row has the controls; Find's field likewise.
+- (void)liven:(BOOL)live toolbar:(NSToolbar *)t {
+    self.live = live;
+    for (NSToolbarItem *item in t.items) {
+        NSString *ident = item.itemIdentifier;
+        if ([ident isEqualToString:kFind] && [item isKindOfClass:NSSearchToolbarItem.class]) {
+            NSSearchToolbarItem *search = (NSSearchToolbarItem *)item;
+            if (live ? search.searchField != mw.findField : search.searchField == mw.findField)
+                search.searchField = live ? mw.findField : [[NSSearchField alloc] initWithFrame:NSZeroRect];
+        } else if (NSView *control = tableEntry(ident) ? controlOf(ident) : nil) {
+            if (live ? item.view != control : item.view == control) item.view = live ? control : likeness(control);
+        }
+    }
 }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar:(BOOL)flag {
     ADIF_ASSERT_MAIN("the Map's toolbar made an item");
     const Item *spec = tableEntry(ident);
     if (!spec) return nil;
+    // The control itself only for the toolbar of the Map's own window as it shows; the palette's copies (flag NO) and a toolbar out
+    // of sight while the frame's row has the controls, a likeness.
+    bool live = flag && self.live;
     NSToolbarItem *item = nil;
     if ([ident isEqualToString:kFind]) {  // AppKit's search item, with the Map's own field (11.0); it shrinks to a button when short
-        _searchItem = [[NSSearchToolbarItem alloc] initWithItemIdentifier:ident];
-        _searchItem.searchField = mw.findField;
-        _searchItem.preferredWidthForSearchField = 230;
-        item = _searchItem;
+        NSSearchToolbarItem *search = [[NSSearchToolbarItem alloc] initWithItemIdentifier:ident];
+        if (live) search.searchField = mw.findField;
+        search.preferredWidthForSearchField = 230;
+        if (flag) _searchItem = search;
+        item = search;
     } else if ([ident isEqualToString:kMore]) {  // More (HIG Toolbars: the rest, in a menu): a pull-down of its own (10.15)
         NSMenuToolbarItem *more = [[NSMenuToolbarItem alloc] initWithItemIdentifier:ident];
         more.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(spec->label)];
@@ -186,7 +283,7 @@ using namespace map;
         item = more;
     } else {
         item = [[NSToolbarItem alloc] initWithItemIdentifier:ident];
-        item.view = controlOf(ident);
+        item.view = live ? controlOf(ident) : likeness(controlOf(ident));
         item.menuFormRepresentation = [self formOf:ident];
     }
     item.label = T(spec->label);
@@ -454,22 +551,52 @@ void capRowSoon() {
     dispatch_async(dispatch_get_main_queue(), ^{ capRow(); });
 }
 
-// The frame's row: the items in their groups, its More last.
+// The frame's row: the toolbar's items in the toolbar's order (the person's arrangement, or the default). Up to the first flexible
+// space at the leading edge; the styles in the middle, with what sits between the flexible spaces either side of them; after that,
+// the trailing edge; a space a wider gap. Filters (n) after the styles (in the middle without them); the row's More where the
+// toolbar has More, else last (it holds what the row has no room for, so it is always there).
 void fillRow() {
     NSStackView *bar = toolbar.bar;
     if (!rowOwn) rowOwn = [NSMapTable weakToStrongObjectsMapTable];
+    for (NSView *v in bar.views.copy) [bar removeView:v];
+    [rowOwn removeAllObjects];
+    NSView *last = nil;
     auto add = [&](NSView *v, NSStackViewGravity g, NSStackViewVisibilityPriority own) {
         [bar addView:v inGravity:g];
+        [bar setCustomSpacing:NSStackViewSpacingUseDefault afterView:v];
         [bar setVisibilityPriority:own forView:v];
         [rowOwn setObject:@(own) forKey:v];
+        last = v;
     };
-    for (const Item &i : kItems) {
-        NSView *v = [i.ident isEqualToString:kMore] ? toolbar.barMore : controlOf(i.ident);
-        add(v, i.group == Group::leading ? NSStackViewGravityLeading : i.group == Group::centre ? NSStackViewGravityCenter : NSStackViewGravityTrailing,
-            rowPriority(i.priority));
-        if ([i.ident isEqualToString:kStyle])  // then Filters (n): the filter bar in a popover, the row one row (D10)
+    NSToolbar *t = mw.host.window.toolbar;
+    NSArray<NSString *> *ids = t ? [t.items valueForKey:@"itemIdentifier"] : [toolbar toolbarDefaultItemIdentifiers:t];
+    NSUInteger styles = [ids indexOfObject:kStyle];
+    NSStackViewGravity g = NSStackViewGravityLeading;
+    for (NSUInteger k = 0; k < ids.count; ++k) {
+        NSString *ident = ids[k];
+        if ([ident isEqualToString:NSToolbarFlexibleSpaceItemIdentifier]) {
+            g = styles != NSNotFound && k < styles ? NSStackViewGravityCenter : NSStackViewGravityTrailing;
+            continue;
+        }
+        if ([ident isEqualToString:NSToolbarSpaceItemIdentifier]) {
+            if (last) [bar setCustomSpacing:bar.spacing * 3 afterView:last];
+            continue;
+        }
+        const Item *spec = tableEntry(ident);
+        if (!spec) continue;
+        if (k == styles) g = NSStackViewGravityCenter;  // centred, as the toolbar holds them
+        add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
+        if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row (D10)
             add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
     }
+    if (styles == NSNotFound) add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
+    if (![ids containsObject:kMore]) add(toolbar.barMore, NSStackViewGravityTrailing, rowPriority(NSToolbarItemVisibilityPriorityUser));
+}
+
+// The row shown in a frame, the filter bar's slot closed.
+void showRow() {
+    NSStackView *bar = toolbar.bar;
+    fillRow();
     homeFilterBar();
     slot.hidden = YES;
     slotClosed.active = YES;
@@ -619,23 +746,29 @@ void placeToolbar() {
     placed = true;
     wasInFrame = inFrame;
     NSWindow *own = mw.host.window;
-    NSRect was = own.frame;
-    if (inFrame) {  // the controls out of the window's toolbar (its search item lets go of the field), into the row
-        if (NSSearchToolbarItem *search = toolbar.searchItem) search.searchField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-        own.toolbar = nil;
-        [own setFrame:was display:NO];
-        fillRow();
-    } else {  // out of the row, into a toolbar made afresh, the window its size
-        emptyRow();
+    if (!own.toolbar) {  // once: the toolbar stays with the Map's own window, shown or not, the window its size
+        NSRect was = own.frame;
+        toolbar.live = !inFrame;
         own.toolbarStyle = NSWindowToolbarStyleUnified;
         own.toolbar = [toolbar makeToolbar];
         [own setFrame:was display:NO];
+        toolbar.changed = ^{  // arranged, or put back by Reset to Defaults, while the Map is in a frame: the row follows
+            if (wasInFrame) fillRow();
+        };
+    }
+    if (inFrame) {  // the controls out of the window's toolbar (likenesses there meanwhile), into the row
+        [toolbar liven:NO toolbar:own.toolbar];
+        showRow();
+    } else {  // out of the row, into the toolbar
+        emptyRow();
+        [toolbar liven:YES toolbar:own.toolbar];
     }
     showTitle();
 }
 
+// ⌘F: the toolbar's search item in the Map's own window (it may show as a button), else the field where it is (the frame's row).
 void beginFind() {
-    if (NSSearchToolbarItem *search = toolbar.searchItem) return [search beginSearchInteraction];
+    if (NSSearchToolbarItem *search = toolbar.live ? toolbar.searchItem : nil) return [search beginSearchInteraction];
     makeFirstResponder(mw.findField);
 }
 

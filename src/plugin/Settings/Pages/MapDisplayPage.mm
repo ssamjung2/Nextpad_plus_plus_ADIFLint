@@ -141,6 +141,29 @@ std::vector<DisplayRow> displayRows() {
 // Map Display's Reset to Defaults, at the page's foot.
 NSString *const kResetTitle = N(@"Reset to Defaults");
 
+// The Map's toolbar as it came, for Reset to Defaults: its default items in their order, shown, icons only, in the Map's own window
+// (which keeps it while the Map is in a console frame; the frame's row follows it). AppKit keeps the arrangement in the host's
+// defaults, not ADIFLint.ini, and drops it once the items are the default again; the Map not made yet, the kept arrangement goes.
+// Found by its identifier: the Map is another unit (MapToolbar.mm makes it). Removed and inserted one by one, as every macOS this
+// runs on has (10.0; NSToolbar's itemIdentifiers setter is 15.0's).
+void resetMapToolbar() {
+    NSString *const ident = @"map.window.toolbar";
+    bool live = false;
+    for (NSWindow *w in NSApp.windows) {
+        NSToolbar *t = w.toolbar;
+        if (![t.identifier isEqualToString:ident] || ![t.delegate respondsToSelector:@selector(toolbarDefaultItemIdentifiers:)]) continue;
+        live = true;
+        NSArray<NSToolbarItemIdentifier> *defaults = [t.delegate toolbarDefaultItemIdentifiers:t];
+        if (![[t.items valueForKey:@"itemIdentifier"] isEqualToArray:defaults]) {
+            while (t.items.count) [t removeItemAtIndex:(NSInteger)t.items.count - 1];
+            for (NSToolbarItemIdentifier i in defaults) [t insertItemWithItemIdentifier:i atIndex:(NSInteger)t.items.count];
+        }
+        t.displayMode = NSToolbarDisplayModeIconOnly;
+        t.visible = YES;
+    }
+    if (!live) [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"NSToolbar Configuration " stringByAppendingString:ident]];
+}
+
 // The choices whose name doesn't say enough by itself: their tooltip's words are their row's note too (a note only
 // where the name isn't enough, in today's words). The rest keep them as their control's tooltip only.
 bool noted(NSString *ident) {
@@ -302,11 +325,13 @@ bool noted(NSString *ident) {
     }
     NSButton *reset = [NSButton buttonWithTitle:T(kResetTitle) target:nil action:nil];
     reset.identifier = @"settings.mapdisplay.reset";
-    reset.toolTip = T(@"Every Map Display setting back as it was at first (the Map's layers stay as they are)");
+    reset.toolTip = T(@"Every Map Display setting back as it was at first, and the Map's toolbar as it came (the Map's layers stay as "
+                      @"they are)");
     ADIFOnAction(reset, ^{
         // Every declaration in Map Display's Reset (adif_settings.h, kResetByMapDisplay), as at first. The Map: applyLook();
-        // fillPrograms(); fillLook();
+        // fillPrograms(); fillLook(). Then the Map's toolbar, kept outside ADIFLint.ini.
         [weakSelf write:^{ settings::reset(settings::kResetByMapDisplay); }];
+        resetMapToolbar();
     });
     // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, which
     // remembered the cards opened here before the groups were Settings', is reserved: never to be read or written again (an ini that

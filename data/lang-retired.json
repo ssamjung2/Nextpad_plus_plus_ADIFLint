@@ -401,6 +401,22 @@
     "ko": "Each US state worked, shaded: from STATE, else where the QSO was"
    }
   },
+  "Every Map Display setting back as it was at first (the Map's layers stay as they are)": {
+   "translations": {
+    "de": "Alle Einstellungen der Kartenanzeige auf den Anfangszustand zurücksetzen (die Ebenen der Karte bleiben, wie sie sind)",
+    "es": "Devuelve cada ajuste de Vista del mapa a como estaba al principio (las capas del mapa se quedan como están)",
+    "fr": "Remettre chaque réglage d'Affichage de la carte comme au début (les calques de la carte restent tels quels)",
+    "ja": "マップ表示のすべての設定を最初の状態に戻します (マップのレイヤーはそのまま)",
+    "ko": "지도 표시의 모든 설정을 처음 상태로 되돌립니다(지도의 레이어는 그대로 둡니다)"
+   },
+   "after": {
+    "de": "Every POTA activator spotted",
+    "es": "Every POTA activator spotted",
+    "fr": "Every POTA activator spotted",
+    "ja": "Every POTA activator spotted",
+    "ko": "Every POTA activator spotted"
+   }
+  },
   "Expand": {
    "translations": {
     "de": "Öffnen",
