@@ -17,6 +17,13 @@ its toolbar button open it). **Import…**,
 each switches to the others; **Uploads & Confirmations…** (it was QSL Sync…) opens each upload window. Every change a command
 makes to your log is one undo step, and nothing is saved to disk until you save the file.
 
+The windows the commands open (Check Log, Bulk Edit, Import, Export, Enrich Log and the rest) are normal windows: they
+go behind Nextpad++'s window when you click there and come in front when you click them, minimize to the Dock, and
+show in Mission Control and when you cycle windows with ⌘`. With Nextpad++, the Operating Console or the Map full
+screen, these windows, Clocks and the panels' own windows open on its space. A file to open or save is chosen in a
+panel that slides down from the window you asked in, so only that window waits; **Open Log…** and **Save Log As…**,
+which have no window of their own, show theirs on its own.
+
 **Getting started** (ten minutes)
 
 1. Open an `.adi` file in Nextpad++: problems are marked as you type
@@ -1325,7 +1332,8 @@ Editing:
 
 Buttons:
 
-- **New File…** creates a new, empty log (a header only) where you choose and opens it;
+- **New File…** creates a new, empty log (a header only) where you choose (the panel slides down from the table's
+  window, or the console's when the table is in it) and opens it;
   **Open File…** opens a log you have. The table then shows that log.
 - **Organize Log…** opens [Sort and Organize](#sort-and-organize) with the table's sort
   and its columns as shown, so the file can take the order you see.
@@ -3137,9 +3145,10 @@ nothing is sent:
   outlines, IOTA groups, map regions),
   and the weekly LoTW users refresh;
 - web pages ADIF Lint would open in your browser (About's links, pota.app's uploads and spot
-  pages, the Map's Help and NOAA SWPC links).
+  pages, an award site's page, the Map's Help and NOAA SWPC links).
 
-Each says "Offline mode is on" instead. Everything that works on your Mac's own files goes
+Each says "Offline mode is on" instead; Start Activation and Awards say in their status line which page wasn't
+opened, with no alert. Everything that works on your Mac's own files goes
 on as usual: checking and editing logs, the QSO panel, the Map, the exports, and Sync Activity, which
 only listens to the programs on your Mac. The setting is kept until you turn it off.
 

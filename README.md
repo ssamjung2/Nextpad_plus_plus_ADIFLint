@@ -345,7 +345,7 @@ the file.
 ADIF Lint only goes online when you use a command that needs it, and every request uses
 HTTPS, except a DX cluster's telnet connection and an OpenHamClock or Wavelog you run at an `http://` address (below).
 The radio link to Hamlib's rigctld (its card in Settings → Applications, none at first) asks it only for the frequency, mode
-and PTT, at the host and port you give (127.0.0.1:4532), and sets nothing on the radio. **Offline Mode** (in the menu, or Settings) stops every request below, TQSL and
+and PTT, at the host and port you give (127.0.0.1:4532), and sets nothing on the radio. **Offline Mode** (Settings, General) stops every request below, TQSL and
 links to web pages too, until you turn it off; Sync Activity still listens to the programs on
 your Mac.
 
