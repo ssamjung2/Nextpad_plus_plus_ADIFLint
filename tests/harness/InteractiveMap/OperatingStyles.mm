@@ -542,14 +542,27 @@ void toolbarPanels() {
           "nothing in the ini",
           joined(reopened).c_str(), joined(kept).c_str());
 
-    // In a console frame (Start Logging) the Map's row has the toolbar's items in its order, the bell not among them.
+    // In a console frame (Start Logging) the Map's row has the toolbar's items in its order, the bell not among them; its More a
+    // chevron in a circle, not the frame's ⋯ (AppKit names an image's symbol in its description, macOS 27.2).
     run("Start Logging");
     pump(0.6);
     NSWindow *console = windowTitled(@"Operating Console");
     NSMutableArray<NSString *> *row = rowIds();
+    NSView *frame = panelView(mapw);
+    while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
+    NSPopUpButton *rowMore = (NSPopUpButton *)viewWithIdentifier(panelView(mapw), @"map.more");
+    NSPopUpButton *frameMore = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
+    auto symbolOf = [](NSPopUpButton *b) -> std::string {  // "... symbol = <name>>"
+        NSString *d = b.itemArray.firstObject.image.description ?: @"";
+        NSRange r = [d rangeOfString:@"symbol = "];
+        return r.location == NSNotFound ? "none" : [[d substringFromIndex:NSMaxRange(r)] stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@">"]].UTF8String;
+    };
     CHECK(console && consoleOf(mapw) == console && [row isEqualToArray:asRow(less)],
           "the Map in a console frame: its row the toolbar's items in the toolbar's order, the bell taken out not among them (%s)",
           joined(row).c_str());
+    CHECK(symbolOf(rowMore) == "chevron.down.circle" && symbolOf(frameMore) == "ellipsis.circle",
+          "the Map's row in a frame: its More a chevron in a circle (%s), the frame's own menu ⋯ (%s)", symbolOf(rowMore).c_str(),
+          symbolOf(frameMore).c_str());
 
     // Map Display's Reset to Defaults, the Map still in its frame: the row has the bell again at once; the console closed and the Map
     // opened again, its toolbar the default, AppKit keeping no arrangement of its items.

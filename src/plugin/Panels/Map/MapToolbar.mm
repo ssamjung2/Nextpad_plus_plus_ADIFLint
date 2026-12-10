@@ -699,8 +699,10 @@ NSView *makeFrameBar(NSView *root) {
     more.identifier = kMore;
     more.toolTip = T(@"More: Save View, Copy Map, Export PNG, Focus Map, Help, and what the row has no room for");
     more.accessibilityLabel = T(@"More");
+    // Its symbol a chevron in a circle (macOS 10.15's), not the frame's ⋯ (ellipsis.circle) beside it, nor AppKit's » for a
+    // toolbar's overflow: a menu opens here, whether or not the row has let any item go.
     NSMenuItem *button = more.menu.itemArray.firstObject;
-    button.image = [NSImage imageWithSystemSymbolName:@"ellipsis.circle" accessibilityDescription:T(@"More")];
+    button.image = [NSImage imageWithSystemSymbolName:@"chevron.down.circle" accessibilityDescription:T(@"More")];
     ((NSPopUpButtonCell *)more.cell).arrowPosition = NSPopUpNoArrow;
     rowMore = toolbar.barMore = more;
     filtersButton = [NSButton buttonWithTitle:T(@"Filters") target:nil action:nil];
