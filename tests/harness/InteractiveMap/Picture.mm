@@ -8,7 +8,8 @@
 // layer left stale), read from the window server's own picture of the window; the band counts, the parks' filter and park places
 // set again unchanged draw nothing. By Night the layers are the day's, drawn as by day for the screen and recoloured by the filters on
 // the picture's frame, hover's and the chrome's views: a drag's step and hover recolour nothing on the CPU; the filters follow the
-// palette.
+// palette. Night Mode reddens the Map window's title bar and toolbar as it does its content (UI/Night.mm), read from the window
+// server's picture of the title bar.
 //
 // Needs:    the Map open (after gestures).
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
@@ -22,6 +23,7 @@
 
 #include <dlfcn.h>
 #include <map>
+#include <vector>
 
 #include "adif_world.h"
 #include "adif_worked.h"
@@ -156,6 +158,46 @@ struct DisplayAwake {
         if (awake) release(awake);
     }
 };
+
+// The window server's picture of a window's title bar (its toolbar's too: above its content's layout rect), drawn into 8-bit sRGB as
+// mapShown does (the picture's own pixels may be wider): how many of its pixels are not red (green or blue above 0.6 of their red, and
+// 8 of 255: the filter's pure red keeps a little green and blue in sRGB), and how many are lit red (above 24), each as a share of them
+// all.
+struct TitleBarSays {
+    double coloured = -1, lit = -1;
+};
+TitleBarSays titleBarShown(NSWindow *w) {
+    using CaptureFn = CGImageRef (*)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
+    static CaptureFn capture = (CaptureFn)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+    TitleBarSays says;
+    if (!capture || !w.windowNumber) return says;
+    CGImageRef img = capture(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)w.windowNumber,
+                             kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution);
+    if (!img) return says;
+    size_t width = CGImageGetWidth(img), height = CGImageGetHeight(img);
+    size_t bar = std::min(height, (size_t)std::lround((NSHeight(w.frame) - NSMaxY(w.contentLayoutRect)) * (CGFloat)width / NSWidth(w.frame)));
+    std::vector<uint8_t> px(width * height * 4);
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(px.data(), width, height, 8, width * 4, space, kCGImageAlphaPremultipliedLast);
+    if (ctx) {
+        CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+        CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)width, (CGFloat)height), img);
+        CGContextRelease(ctx);
+    }
+    CGColorSpaceRelease(space);
+    CGImageRelease(img);
+    if (!ctx) return says;
+    long n = 0, coloured = 0, lit = 0;
+    for (size_t y = 2; y + 2 < bar; y += 2)  // the bitmap's rows from the top
+        for (size_t x = 4; x + 4 < width; x += 2) {
+            const uint8_t *p = &px[(y * width + x) * 4];
+            ++n;
+            coloured += std::max(p[1], p[2]) > 0.6 * p[0] + 8;
+            lit += p[0] > 24;
+        }
+    if (n) says = {(double)coloured / (double)n, (double)lit / (double)n};
+    return says;
+}
 
 }  // namespace
 
@@ -578,6 +620,22 @@ void pictureLayers() {
     pump(0.5);
     [findButton(mapw.contentView, @"World") performClick:nil];
     settle();
+
+    // Night Mode: the Map's own window red on black in its title bar and toolbar as in its content, one filter's behaviour for the
+    // whole window; by day again, the title bar as it was.
+    [mapw makeKeyAndOrderFront:nil];
+    pump(0.5);
+    TitleBarSays day = titleBarShown(mapw);
+    run("Night Mode");
+    pump(0.8);
+    TitleBarSays night = titleBarShown(mapw);
+    run("Night Mode");
+    pump(0.8);
+    TitleBarSays dayAgain = titleBarShown(mapw);
+    CHECK(day.coloured > 0.5 && night.coloured >= 0 && night.coloured < 0.01 && night.lit > 0.001 && dayAgain.coloured > 0.5,
+          "Night Mode: the Map window's title bar and toolbar red on black (%.1f%% of their pixels not red, %.1f%% lit red; by day %.1f%% "
+          "not red, and %.1f%% again after)",
+          100 * night.coloured, 100 * night.lit, 100 * day.coloured, 100 * dayAgain.coloured);
 }
 
 }  // namespace interactivemap

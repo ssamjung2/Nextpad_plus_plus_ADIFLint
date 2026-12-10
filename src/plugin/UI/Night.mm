@@ -50,6 +50,11 @@ void tintWindow(NSWindow *w, BOOL on) {
         w.appearance = nil;
     }
     tint(w.contentView, on);  // a panel in the console has none here: its view is under the console's filter only
+    // The title bar and its toolbar: AppKit's views beside the content view in the window's frame view (the title bar's container,
+    // the window's background), tinted as the content is, so the whole window is one red. A titled window has the container from the
+    // start, and it keeps its filter when a toolbar is set later (macOS 27.2, tried).
+    for (NSView *v in w.contentView.superview.subviews)
+        if (v != w.contentView) tint(v, on);
 }
 
 // Every window of the application, not only ADIF Lint's: Nextpad++'s editor windows and its own panels too (a plugin
