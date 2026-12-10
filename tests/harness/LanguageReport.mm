@@ -3,9 +3,10 @@
 // The language report (ADIFLINT_TEST_LANG_REPORT; tools/lang-report.sh and the lang_layout test read it): every command run and every
 // window it opens visited, the families' popups and the Map's panels too, listing each text the language's table didn't change
 // (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). A window's toolbar too: its items' names, titles,
-// tooltips and menu forms, and the controls it draws in the title bar; the Operating Console's again at its least size; a window's
-// title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure). Its own mode, as one sweep over every
-// window.
+// tooltips and menu forms, a menu item's menu (the Map's More), and the controls it draws in the title bar; the Operating Console's
+// again at its least size; the Map's at its window's default size, where no item may go into the overflow menu (said as CLIPPED); a
+// window's title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure). Its own mode, as one sweep
+// over every window.
 //
 // Modes:    the language report only (after the shell's menu sections); the run then ends, exit 0, with no tear-down.
 
@@ -68,7 +69,14 @@ void report() {
         NSString *t = nil;
         if ([v isKindOfClass:NSPopUpButton.class]) t = ((NSPopUpButton *)v).titleOfSelectedItem;
         else if ([v isKindOfClass:NSButton.class]) t = ((NSButton *)v).title;
-        else if ([v isKindOfClass:NSTextField.class]) {
+        else if ([v isKindOfClass:NSSegmentedControl.class] && v.window.contentView && ![v isDescendantOf:v.window.contentView]) {
+            // In a toolbar (the title bar's): its segments' labels, each needing its own room (the Map's workflows)
+            NSSegmentedControl *seg = (NSSegmentedControl *)v;
+            NSMutableArray<NSString *> *labels = [NSMutableArray array];
+            for (NSInteger k = 0; k < seg.segmentCount; ++k)
+                if ([seg labelForSegment:k].length) [labels addObject:[seg labelForSegment:k]];
+            t = [labels componentsJoinedByString:@" | "];
+        } else if ([v isKindOfClass:NSTextField.class]) {
             NSTextField *f = (NSTextField *)v;
             if (!f.editable && !f.cell.wraps && f.maximumNumberOfLines <= 1) t = f.stringValue;
             if ([f.toolTip isEqualToString:t]) t = nil;  // cut short by design, all of it in its tooltip
@@ -123,6 +131,16 @@ void report() {
             add(form.title);
             [form.submenu.delegate menuNeedsUpdate:form.submenu];
             for (NSMenuItem *mi in form.submenu.itemArray) add(mi.title);
+            if ([item isKindOfClass:NSMenuToolbarItem.class]) {  // a menu of its own (the Map's More), its submenus' items too
+                std::function<void(NSMenu *)> menuTexts = [&](NSMenu *m) {
+                    [m.delegate menuNeedsUpdate:m];
+                    for (NSMenuItem *mi in m.itemArray) {
+                        add(mi.title);
+                        if (mi.submenu) menuTexts(mi.submenu);
+                    }
+                };
+                menuTexts(((NSMenuToolbarItem *)item).menu);
+            }
         }
     };
     auto toolbarView = [&](NSWindow *w) -> NSView * {
@@ -153,6 +171,20 @@ void report() {
                     pump(0.3);
                     [w.contentView.superview layoutSubtreeIfNeeded];
                     clips(bar, clipped[name + " at its least size"]);
+                    [w setFrame:was display:NO];
+                    pump(0.1);
+                }
+                // The Map's at its window's default size (1460 × 900, MapWindow.mm): every item in the bar, none in its overflow menu
+                // (HIG Toolbars: "avoid layouts that cause toolbar items to overflow by default"), the workflows' names and the
+                // styles widest in German and French.
+                if ([w.identifier isEqualToString:@"map.window"]) {
+                    NSRect was = w.frame;
+                    [w setContentSize:NSMakeSize(1460, 900)];
+                    pump(0.3);
+                    [w.contentView.superview layoutSubtreeIfNeeded];
+                    for (const std::string &gone : toolbarOverflow(w))
+                        clipped[name + " at its default size"].insert("(toolbar overflow) " + gone.substr(0, gone.find(" >")));
+                    clips(bar, clipped[name + " at its default size"]);
                     [w setFrame:was display:NO];
                     pump(0.1);
                 }
