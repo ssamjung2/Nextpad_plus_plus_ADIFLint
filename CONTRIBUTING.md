@@ -60,7 +60,10 @@ cd build && ctest --output-on-failure
 The harness is `tests/harness/`: a file for each surface (`LogTable.mm`, `InteractiveMap/Spots.mm`, …) over a shared
 fixture (`Harness.h`, `Fixture/`), run in order by `main.mm`. A failure names its file and line
 (`FAIL LogTable.mm:<line>: …`). A new check goes in its surface's file, and a helper two surfaces use goes in the
-fixture. While working on one surface, run it alone; the parts of other surfaces it needs run first, unprinted:
+fixture. The Interactive Map's controls are found with the fixture's `mapControl(id)` wherever they are (its content,
+a console frame's row, or its own window's toolbar, in sight or in the overflow); More's items with `moreItem(id)`,
+chosen with `chooseMore(id)`. State AppKit keeps (the Map's toolbar arrangement) goes in the harness's own defaults,
+removed by the check that made it. While working on one surface, run it alone; the parts of other surfaces it needs run first, unprinted:
 
 ```bash
 build/host_harness build/ADIFLint.dylib tests/fixtures/lookup LogTable

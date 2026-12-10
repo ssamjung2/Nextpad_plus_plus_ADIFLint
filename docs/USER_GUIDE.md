@@ -1396,7 +1396,7 @@ countries and parks you worked shaded and the grey line on.
 
 ### Operating styles
 
-The four segments at the very left of the toolbar, **Social**, **Chasing**, **Contest** and
+The four segments in the middle of the toolbar, **Social**, **Chasing**, **Contest** and
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
 the chosen one again for no style. The chosen one takes its style's colour: Social purple,
 Chasing orange, Contest red, Portable green (the workflows stay blue). The menu beside them
@@ -1447,42 +1447,43 @@ square, a contact or a spotted station stays chosen while it is still on the map
 touches Offline Mode, the spot sources, your accounts, the log, an activation or a contest.
 Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
 
-From the keyboard, the styles are the first control in the toolbar (Tab to them with
-Keyboard navigation on, then the arrow keys and Space). VoiceOver reads them as "Operating
+From the keyboard, Tab to the styles in the toolbar (with Keyboard navigation on), then use the
+arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
 
 The window, from the top (the Map is a window like any other: it minimizes to the Dock and
 goes full screen with the green button):
 
-- **The header**: **Operating Map**, your callsign, the log and its QSOs; at the right,
-  **Space weather** (see [Space weather and propagation](#space-weather-and-propagation)), when
-  you last downloaded confirmations (**QSL synced**, the latest of LoTW, QRZ.com and eQSL; a
-  click opens Uploads & Confirmations), **Find** (a call, a grid
-  square, a DXCC entity or a POTA park: Return chooses it on the map, or offers a menu when
-  several match; a call chooses your QSOs with it, or its spot), the **bell** (see
-  [The watch list](#the-watch-list)), **Map Display...** (the palette: Settings at its Map Display page), **Export PNG**
-  (the arrow out of a box), **Settings** (the gear: the Settings window) and **Help** (this
-  guide, in your browser). The window's title names the
-  log too.
-- **The toolbar**, in the order Apple's guidelines give: at the far left the **sidebar** button
-  (beside the sidebar it shows or hides), then the operating style (see
-  [Operating styles](#operating-styles)); **History**, **Live**, **DX Chase** or **POTA**; at the
-  right, buttons for the panels: **QSO**, **Log Table**, **Activations & Spots**,
-  **Static Map** and **QSO Details** (each blue while it shows, as a window or a frame of the
-  Operating Console; a click opens or closes it), then at the far right the **list** and the
-  **selected panel** buttons. In a narrow window the right-hand group keeps to the right of the
-  line it falls on. Below them the
+- **The toolbar**, in the window's title bar (the title is **Interactive Map**, the log under it), in the order
+  Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
+  **History**, **Live**, **DX Chase** or **POTA**; in the middle the operating styles (see
+  [Operating styles](#operating-styles)); at the right **Space weather** (see
+  [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
+  [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
+  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, or its spot;
+  **⌘F**), the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
+  Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
+  document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
+  again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (QSO, Log
+  Table, Activations & Spots, Static Map and QSO Details, each ticked while it shows; the Operating Console's
+  toolbar has their buttons) and **Help** (this guide, in your browser). In a narrow window the styles go into
+  the toolbar's **»** menu first, and space weather and the bell last.
+  - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**,
+    then drag items in, out or along, or drag the default set back. It is kept; **Reset to Defaults** in Map
+    Display puts it back as it came.
+  - **In the Operating Console**, the Map's frame has one row at its top in place of the toolbar: the same
+    controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
+    are on: the filters in a popover) after the styles, and its own **More** (a chevron in a circle, beside the
+    frame's own **⋯**), which also lists what the frame is too narrow to show.
+- **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
   dates and confirmation; in Live **DXCC** (which spots by what they mean for your DXCC, as
   the Quick Views), **Spots** (any program, POTA only, new POTA parks, or plain DX only), how
   new the spots are and from which source, as in Sources and Filters; and the continent),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
-  tooltip. Three buttons end it: **Save View…** (the bookmark; as under the Quick Views),
-  **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message
-  or document) and **Focus Map** (the map alone: the sidebar, the list and the selected panel
-  hidden; again, the ones it hid come back). A filter the
-  toolbar can't show (a place chosen in More Filters; in Live, the dates and confirmation,
+  tooltip. A filter the
+  filter bar can't show (a place chosen in More Filters; in Live, the dates and confirmation,
   which spots don't follow, and the Quick View) is a tag beside it: click the tag to remove
   that filter.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
@@ -1537,8 +1538,9 @@ goes full screen with the green button):
   turned on is answering; orange when the spots are older or a source's last request failed
   (then named, such as "DX cluster not answering", or Offline Mode on); grey with spots off.
   Point at it for what each feed did and when; click it for Sources and Filters. The time is
-  when a spot source last brought spots; the header's **QSL synced** is when your log's
-  confirmations were last downloaded.
+  when a spot source last brought spots. At its right, your callsign, the log and its QSOs, and **QSL synced**:
+  when your log's confirmations were last downloaded (the latest of LoTW, QRZ.com and eQSL; a click opens
+  Uploads & Confirmations).
 
 Drag the dividers to give the sidebar, the list or the selected panel more room. Every
 choice, the cards and groups open or closed and where the dividers were left are remembered.
@@ -1765,7 +1767,7 @@ heard 3 stations: JA1XYZ 20m, …"). Signal reports come from RBN skimmers and P
 Spothole has no field for them, so they are read from its spots' comments ("CW 20 dB 25
 WPM").
 
-With the selected panel hidden (the button at the right of the header), a click on a spot or
+With the selected panel hidden (the button at the right of the toolbar), a click on a spot or
 a spotter opens an information box at the bottom right of the map instead, with everything
 known about the station:
 
@@ -2017,7 +2019,7 @@ US only, so elsewhere a location is the finest choice.
 
 ![The list beside the map: the parks the map shows around northern New Jersey, nearest first, with distance and bearing](images/map-parks.png)
 
-The list under the map (its button is at the right of the header) can be made taller or
+The list under the map (its button is at the right of the toolbar) can be made taller or
 shorter by dragging the divider above it. Choose what it lists at its top; each tab says
 how many it has, as the filters leave them:
 
@@ -2120,7 +2122,7 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   map at the zoom it has. With one QSO chosen, **View QSO** goes to its record in the log.
   **Watch** puts the station's call (or the park's or IOTA group's reference, or the DXCC
   entity) on [your watch list](#the-watch-list); it says **Watching** while it is on it.
-  The **×** at the panel's top right hides it (the header's button shows it again).
+  The **×** at the panel's top right hides it (the toolbar's button shows it again).
 - Its description, and for a station its **DXCC entity in your log**: each band from 160m
   to 6m (and any other you worked it on) green when confirmed, orange when only worked, grey
   when not yet; the same for CW, phone and data; and your QSOs with the call.
@@ -2171,9 +2173,9 @@ list's Spots.
 
 ### Space weather and propagation
 
-![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours, and space weather in the header (test data)](images/map-propagation.png)
+![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours, and space weather in the toolbar (test data)](images/map-propagation.png)
 
-**Space weather**, at the right of the header, shows the solar flux, the planetary K index and
+**Space weather**, at the right of the toolbar, shows the solar flux, the planetary K index and
 the A index from NOAA's Space Weather Prediction Center (SWPC, public domain), such as "SFI 101
 · K 2- · A 11", orange during a minor or moderate geomagnetic storm (G1 or G2) and red from G3.
 Nothing is fetched until you click it and tick **Get space weather from NOAA SWPC**; from then
@@ -2215,7 +2217,7 @@ spotted:
 - its call has a star on the map, its row a star in the list (the **★** column), and it comes
   first under **Sort: Best opportunity**; **Why it matters** begins with **Watched**, and the
   selected panel says **On your watch list**;
-- the **bell** in the header counts it. The bell is orange when one was spotted since you
+- the **bell** in the toolbar counts it. The bell is orange when one was spotted since you
   last opened it, or when the feeds have sent nothing for 15 minutes; click it for the
   stations (choose one to show its spot, in Live), the feeds' state when they went quiet, and
   **Edit Watch List…**.
@@ -2268,13 +2270,13 @@ your own use; if you pass them on, the licence goes with them.
 ### Map Display and export
 
 **Map Display** is a page of Settings, after **Map** (it was Map Appearance, a panel of its own, and before that
-the Style Options card in the selected panel): the header's palette button, **Map Display...**, opens Settings at
+the Style Options card in the selected panel): the Map's **More** menu's **Map Display…** opens Settings at
 it, wherever the Map is, and **Settings… → Map Display** does too. Its settings are in
 groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
 for the lines); each choice is a menu at the right of its name, or a switch for what is on or off. A choice that
 can't be used now is dimmed, and the line under its name says why: Contact paths or Show Spots off in the Map's
 sidebar, no park outlines downloaded, Day and night and Grey line off, no grid yet, or Night Mode on. Each choice applies at once and is kept; **Reset to Defaults**, at the right of the page's foot, puts them all
-back (the layers stay as they are).
+back, and the Map's toolbar as it came (the layers stay as they are).
 
 - **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and the line under
   **Palette** says so.
@@ -2343,7 +2345,8 @@ Spratly Islands and Scarborough Reef (disputed), the Sovereign Military Order of
 deleted entities have none. The flags are shown only: sorting and the list's search use the
 names.
 
-**Export PNG…** saves the map as it is shown, legend included, at twice the screen's size.
+**Export PNG…** (in the Map's **More**) saves the map as it is shown, legend included, at twice the screen's size;
+the panel slides down from the Map's window, or the console's when the Map is in it.
 
 ## Activations: POTA, WWFF and SOTA
 
@@ -2805,7 +2808,7 @@ Rules for every source:
 ## Settings
 
 Settings is a window of its own (it was a card in the Map's selected panel): **Settings…** in the
-ADIF Lint menu, the gear in the Map's header, and every "add one in Settings" open it, at the
+ADIF Lint menu, the Map's **Map Display…** (at its own page), and every "add one in Settings" open it, at the
 section that needs you; otherwise it opens at the page you saw last, after a restart too. Its
 title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**. A sidebar,
 as in macOS System Settings, lists eleven pages under five headings, each page with its icon:
@@ -3157,11 +3160,11 @@ only listens to the programs on your Mac. The setting is kept until you turn it 
 **Night Mode** (**Settings → General → Night Mode**) keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
 the Spots window, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
-any window opened while it is on; the Map takes its **Night (red)** palette. Map Display's
+any window opened while it is on, title bars and toolbars included; the Map takes its **Night (red)** palette. Map Display's
 palette choice, and each Nextpad++ window's own look, come back when you turn it off. The setting
 is kept.
 
-Title bars, menus and the menu bar are drawn by macOS, outside any app. For the whole
+Menus and the menu bar are drawn by macOS, outside any app. For the whole
 screen, macOS has a red tint: **System Settings → Accessibility → Display → Color filters**,
 with **Filter type** set to **Color Tint** and a red tint colour, and **Intensity** to taste.
 **Option-Command-F5** (or three quick presses of Touch ID) opens the Accessibility Shortcuts
