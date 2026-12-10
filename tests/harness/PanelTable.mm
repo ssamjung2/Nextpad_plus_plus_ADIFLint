@@ -256,10 +256,25 @@ std::map<std::string, NSViewController *> &controllers() {
     return seen;
 }
 
-// The Interactive Map's view, wherever it is (nil until the Map is first made).
-NSView *mapRoot() {
-    NSViewController *vc = controllers()["map"];
-    return vc.viewLoaded ? vc.view : nil;
+// The Map's More ▸ Panels in its own window's toolbar, as it is when it opens: there while the Map is in a frame too (the toolbar
+// stays with the window), though only the window's toolbar shows it; nil before the Map is made.
+NSMenu *mapPanelsMenu() {
+    NSMenuToolbarItem *more = (NSMenuToolbarItem *)toolbarItem(windowIdentified(@"map.window"), @"map.more");
+    if (![more isKindOfClass:NSMenuToolbarItem.class]) return nil;
+    for (NSMenuItem *mi in more.menu.itemArray)
+        if ([mi.identifier isEqualToString:@"map.more.panels"]) {
+            [mi.submenu.delegate menuNeedsUpdate:mi.submenu];
+            return mi.submenu;
+        }
+    return nil;
+}
+
+// The Map's More ▸ Panels item for a panel (by its id) where it can be chosen, nil when More has none (the Map in a frame, whose
+// row's More has no Panels: the console's toolbar has them; or the Map not made).
+NSMenuItem *morePanel(const std::string &id) {
+    for (NSMenuItem *mi in moreItem(@"map.more.panels").submenu.itemArray)
+        if ([mi.representedObject isEqual:@(id.c_str())]) return mi;
+    return nil;
 }
 
 // What every place says of every panel now.
@@ -318,14 +333,12 @@ Said panelStates() {
         }
         s.panels.push_back(p);
     }
-    // The buttons that stand for a panel: the Map's toolbar (each named as its panel), and New QSO's link to QSO Details.
-    NSView *group = map ? viewWithIdentifier(map, @"map.toolbar.panes") : nil;
+    // What stands for a panel: the Map's More ▸ Panels (in its own window: Hide while the panel shows), and New QSO's link to QSO
+    // Details.
     NSView *qso = controllers()["newqso"].viewLoaded ? controllers()["newqso"].view : nil;
     NSButton *link = qso ? (NSButton *)viewWithIdentifier(qso, @"qso.lookup.details") : nil;
     for (PanelSays &p : s.panels) {
-        for (NSView *b in group.subviews)
-            if ([b isKindOfClass:NSButton.class] && [((NSButton *)b).title isEqualToString:@(p.name.c_str())])
-                p.button = ((NSButton *)b).state == NSControlStateValueOn;
+        if (NSMenuItem *mi = morePanel(p.id)) p.button = [mi.title hasPrefix:@"Hide "];
         if (p.id == "qsodetails" && link) p.link = !link.hidden;
         p.consoleButton = consoleState(p.id);
     }
@@ -334,10 +347,10 @@ Said panelStates() {
     NSString *const toggles[3] = {@"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle"};
     NSString *const panes[3] = {@"map.sidebar", @"map.list", @"map.selected"};
     for (int i = 0; map && i < 3; ++i) {
-        s.paneOn[i] = ((NSButton *)viewWithIdentifier(map, toggles[i])).state == NSControlStateValueOn;
+        s.paneOn[i] = ((NSButton *)mapControl(toggles[i])).state == NSControlStateValueOn;  // the toolbar's, or the frame's row's
         s.paneShown[i] = !viewWithIdentifier(map, panes[i]).hidden;
     }
-    if (map) s.focus = ((NSButton *)viewWithIdentifier(map, @"map.toolbar.focus")).state == NSControlStateValueOn;
+    if (map) s.focus = moreItem(@"map.toolbar.focus").state == NSControlStateValueOn;  // More's Focus Map, ticked while the map is alone
     return s;
 }
 
@@ -365,11 +378,12 @@ struct Disagreement {
 // Every panel's places compared with where the panel is on screen (its own window shown, or a frame of the visible console holding it,
 // in front or behind a tab), each place by the name a known exception gives it: the "Panels menu"; "its window, the console" (both at
 // once) and "the console" (two frames); "its controller" (hosted by its window, or a child of the console's, as it shows) and "its
-// view" (in that window or that frame's body, in no window behind a tab or hidden); "the Map's button"; "the console's button" (its
-// toolbar's, lit, whether the console shows or not); "Layout Options" (Console Layout Options' tick, the console open); "the details
-// link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings' section" (a section panel's controls in it, and
-// Settings' note saying so, while it shows). Each frame's "frame header", "frame menu" and "close button" with the panels it holds. The
-// Map's "pane buttons" with its panes, and "Focus Map" on when all three are off.
+// view" (in that window or that frame's body, in no window behind a tab or hidden); "the Map's More" (its Panels' Show or Hide, in its
+// own window); "the console's button" (its toolbar's, lit, whether the console shows or not); "Layout Options" (Console Layout
+// Options' tick, the console open); "the details link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings'
+// section" (a section panel's controls in it, and Settings' note saying so, while it shows). Each frame's "frame header", "frame
+// menu" and "close button" with the panels it holds. The Map's "pane buttons" with its panes, and "Focus Map" (More's) on when all
+// three are off.
 std::vector<Disagreement> disagreements(const Said &s) {
     std::vector<Disagreement> out;
     NSWindow *console = consoleWindow();
@@ -398,7 +412,7 @@ std::vector<Disagreement> disagreements(const Said &s) {
                         (p.viewWindow.visible ? "" : " (not shown)") + "; " + screen);
             }
         }
-        if (p.button >= 0 && (p.button == 1) != p.shown()) add(p.name, "the Map's button", std::string(p.button ? "on" : "off") + "; " + screen);
+        if (p.button >= 0 && (p.button == 1) != p.shown()) add(p.name, "the Map's More", std::string(p.button ? "Hide" : "Show") + "; " + screen);
         if (p.consoleButton >= 0 && (p.consoleButton == 1) != p.shown())
             add(p.name, "the console's button", std::string(p.consoleButton ? "lit" : "not lit") + "; " + screen);
         if (p.tick >= 0 && (p.tick == 1) != p.inConsole())
@@ -597,20 +611,12 @@ NSString *nameShown(NSMenuItem *mi) {
     return @"";
 }
 
-// The Map's toolbar group of panel buttons and its own panes' toggles (map.toolbar.panes), wherever the Map's view is; nil before the
-// Map is made.
-NSView *mapToolbarPanes() {
-    if (NSView *root = mapRoot()) return viewWithIdentifier(root, @"map.toolbar.panes");
-    for (NSWindow *w in NSApp.windows)
-        if (NSView *v = w.contentView ? viewWithIdentifier(w.contentView, @"map.toolbar.panes") : nil) return v;
-    return nil;
-}
 
 // Now: each place that names a panel, against the Panels menu's name for it. The places: its own window's title (once made; the
 // Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console Layout
-// Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip) and the Map's
-// toolbar: a button standing for a panel (by its title) and its tooltip, each tooltip starting with the name (but kTips's). Each text
-// read with its no-break spaces plain (folded()). `when` names the moment in a message.
+// Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with the
+// name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or Hide and the name, by its panel's id). Each
+// text read with its no-break spaces plain (folded()). `when` names the moment in a message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
     ++seen.times;
     std::map<std::string, std::string> names;
@@ -665,33 +671,19 @@ void noteTitles(const std::string &when, TitlesSeen &seen) {
         if (named != tipListed(id)) seen.places[id].insert("the console's tooltip");
         else otherwise("the console's button's tooltip for " + id, folded(b.toolTip), tipListed(id) ? "(listed in kTips)" : names[id] + ": …");
     }
-    for (NSView *v in mapToolbarPanes().subviews) {
-        if (![v isKindOfClass:NSButton.class] || [@[ @"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle" ] containsObject:v.identifier])
-            continue;
-        NSButton *b = (NSButton *)v;
-        std::string id;
-        for (const auto &[pid, name] : names)
-            if (folded(b.title) == name) id = pid;
-        if (id.empty()) {
-            otherwise("the Map's button " + std::string(b.identifier.UTF8String ?: "?"), folded(b.title), "an entry's name");
-            continue;
-        }
-        seen.places[id].insert("the Map's button");
-        const bool named = folded(b.toolTip).rfind(names[id], 0) == 0, listed = tipListed(id);
-        if (named != listed) seen.places[id].insert("its tooltip");
-        else otherwise("the Map's button's tooltip for " + id, folded(b.toolTip), listed ? "(listed in kTips)" : names[id] + ": …");
-    }
+    for (NSMenuItem *mi in mapPanelsMenu().itemArray)
+        check([mi.representedObject UTF8String] ?: "", "the Map's More", nameShown(mi));
 }
 
 // The places every entry has (its window once made, by the time the titles are checked): the entries never seen saying its name in
-// one, each with the place; and the panels the Map's toolbar and the console's have a button for, by id.
+// one, each with the place; and the panels the Map's More lists and the console's toolbar has a button for, by id.
 std::string unseenTitles(const TitlesSeen &seen, std::string &buttons, std::string &consoleButtons) {
     std::string out;
     for (const auto &[id, mi] : entries()) {
         const std::set<std::string> &at = seen.places.count(id) ? seen.places.at(id) : std::set<std::string>();
         for (const char *place : {"its window", "a frame's menu", "Layout Options"})
             if (!at.count(place)) out += "; " + id + " never named so in " + place;
-        if (at.count("the Map's button")) buttons += (buttons.empty() ? "" : ", ") + id + (at.count("its tooltip") ? "" : " (not its tooltip)");
+        if (at.count("the Map's More")) buttons += (buttons.empty() ? "" : ", ") + id;
         if (at.count("the console's button"))
             consoleButtons += (consoleButtons.empty() ? "" : ", ") + id + (at.count("the console's tooltip") ? "" : " (not its tooltip)");
     }
@@ -1098,31 +1090,42 @@ bool drag(NSView *from, NSView *onto, Drop where) {
     return took;
 }
 
-// A button of the Map's (its view's identifier, or a panel's button by its name), clicked; whether it was there.
+// The Map's More ▸ Panels item for a panel named in English (its Show or Hide less), nil when More has none (in a frame, or not made).
+NSMenuItem *morePanelNamed(NSString *name) {
+    for (NSMenuItem *mi in moreItem(@"map.more.panels").submenu.itemArray)
+        if ([nameOf(mi) isEqualToString:name]) return mi;
+    return nil;
+}
+
+// One of the Map's controls (by its identifier: the toolbar's or the frame's row's, the selected panel's Hide), More's Focus Map
+// (map.toolbar.focus), or More ▸ Panels' item for a panel (by its name), clicked or chosen; whether it was there.
 bool mapClick(NSString *identOrName) {
-    NSView *map = mapRoot();
-    NSButton *b = map ? (NSButton *)viewWithIdentifier(map, identOrName) : nil;
-    for (NSView *v in viewWithIdentifier(map, @"map.toolbar.panes").subviews)
-        if (!b && [v isKindOfClass:NSButton.class] && [((NSButton *)v).title isEqualToString:identOrName]) b = (NSButton *)v;
+    if ([identOrName isEqualToString:@"map.toolbar.focus"]) return chooseMore(identOrName);
+    if (NSMenuItem *mi = morePanelNamed(identOrName)) {
+        [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+        return true;
+    }
+    NSButton *b = (NSButton *)mapControl(identOrName);
     [b performClick:nil];
     return b != nil;
 }
 
-// A Map button's state (on: 1), -1 none.
+// The state of one of those (on: 1; a panel's item Hide while it shows), -1 none.
 int mapState(NSString *identOrName) {
-    NSView *map = mapRoot();
-    NSButton *b = map ? (NSButton *)viewWithIdentifier(map, identOrName) : nil;
-    for (NSView *v in viewWithIdentifier(map, @"map.toolbar.panes").subviews)
-        if (!b && [v isKindOfClass:NSButton.class] && [((NSButton *)v).title isEqualToString:identOrName]) b = (NSButton *)v;
+    if ([identOrName isEqualToString:@"map.toolbar.focus"]) {
+        NSMenuItem *focus = moreItem(identOrName);
+        return focus ? focus.state == NSControlStateValueOn : -1;
+    }
+    if (NSMenuItem *mi = morePanelNamed(identOrName)) return [mi.title hasPrefix:@"Hide "];
+    NSButton *b = (NSButton *)mapControl(identOrName);
     return b ? b.state == NSControlStateValueOn : -1;
 }
 
 // The operating style chosen in the Map's toolbar: a style by its id (its segment), else the menu beside them by an item's title
 // (No Style, Reset, Save, Arrange Panels; Restore Previous Layout through Info's popover), when enabled; whether it was there.
 bool style(NSString *idOrTitle) {
-    NSView *map = mapRoot();
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(map, @"map.operatingstyle");
-    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(map, @"map.operatingstyle.menu");
+    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
+    NSPopUpButton *menu = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
     NSUInteger seg = [@[ @"social", @"chasing", @"contest", @"portable" ] indexOfObject:idOrTitle];
     if (bar && seg != NSNotFound) {
         [bar setSelected:YES forSegment:(NSInteger)seg];
@@ -1155,14 +1158,14 @@ bool style(NSString *idOrTitle) {
 
 // The style chosen now (its id, "" none), and whether Arrange Panels is on.
 std::string styleNow() {
-    NSSegmentedControl *bar = (NSSegmentedControl *)viewWithIdentifier(mapRoot(), @"map.operatingstyle");
+    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     NSArray<NSString *> *ids = @[ @"social", @"chasing", @"contest", @"portable" ];
     for (NSInteger k = 0; k < bar.segmentCount && k < (NSInteger)ids.count; ++k)
         if ([bar isSelectedForSegment:k]) return ids[(NSUInteger)k].UTF8String;
     return "";
 }
 bool arrangeOn() {
-    NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(mapRoot(), @"map.operatingstyle.menu");
+    NSPopUpButton *menu = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
     [menu.menu.delegate menuNeedsUpdate:menu.menu];
     for (NSMenuItem *mi in menu.menu.itemArray)
         if ([mi.identifier isEqualToString:@"map.operatingstyle.arrange"]) return mi.state == NSControlStateValueOn;
@@ -1282,7 +1285,7 @@ void commands() {
     const int panesWere[3] = {mapState(toggles[0]), mapState(toggles[1]), mapState(toggles[2])};
     const std::string styleWas = styleNow();
     const bool arrangeWas = arrangeOn();
-    NSSegmentedControl *workflow = (NSSegmentedControl *)viewWithIdentifier(mapRoot(), @"map.workflow");
+    NSSegmentedControl *workflow = (NSSegmentedControl *)mapControl(@"map.workflow");
     const NSInteger workflowWas = workflow ? workflow.selectedSegment : -1;
     std::map<std::string, std::string> names;  // each panel's name, by id
     for (const auto &[id, mi] : list) names[id] = nameOf(mi).UTF8String;
@@ -1337,7 +1340,8 @@ void commands() {
         menuHide(id);
     }
 
-    // The Map's buttons: each panel's, on and off (the console closed, each opens in its window; open, in its frame or its window).
+    // The Map's More ▸ Panels: each panel's item, Show and Hide (the console closed, each opens in its window; open, in its frame or
+    // its window); none while the Map is in a frame, where the console's toolbar has them.
     menuShow("map");
     auto mapButtons = [&](const std::string &where) {
         for (const auto &[id, mi] : list) {
@@ -1345,7 +1349,7 @@ void commands() {
             if (was < 0) continue;
             for (int k = 0; k < 2; ++k) {
                 mapClick(name(id));
-                agreeAfter("the Map's " + names[id] + " button " + ((was ^ k) ? "off" : "on") + where);
+                agreeAfter("the Map's More: " + std::string((was ^ k) ? "Hide " : "Show ") + names[id] + where);
             }
         }
     };
@@ -1673,7 +1677,7 @@ void commands() {
         }
 
     // Start Logging's layout again; a panel it doesn't hold shown from the Panels menu (its own window, the console open), closed, and
-    // then moved from its window into the console from Console Layout Options; the Map's buttons and its panes, the Map in the console.
+    // then moved from its window into the console from Console Layout Options; the Map's More ▸ Panels and its panes, the console open.
     runItem("Start Logging");
     agreeAfter("Start Logging, the console open");
     reset();
@@ -1686,12 +1690,13 @@ void commands() {
     tick("clocks");
     mapButtons(", the console open");
     // The console's toolbar buttons, each on and off: a click shows or hides its panel, as its Panels menu item does. The buttons are
-    // those the Map's toolbar has (the panel table's toolbar flag), in the Panels menu's order.
+    // the panels the Map's More ▸ Panels lists (the panel table's toolbar flag), in the Panels menu's order.
     {
         std::string unlike, consoleIds, mapIds;
         int clicks = 0;
         for (const auto &[id, mi] : list) {
-            if (mapState(name(id)) >= 0) mapIds += " " + id;
+            for (NSMenuItem *mi in mapPanelsMenu().itemArray)
+                if ([mi.representedObject isEqual:@(id.c_str())]) mapIds += " " + id;
             int was = consoleState(id);
             if (was < 0) continue;
             consoleIds += " " + id;
@@ -1823,9 +1828,7 @@ void titles() {
         if (!ownWindow(id)) choose(id), choose(id);
     if (NSWindow *console = consoleWindow()) [console performClose:nil];  // the report orders every window out, the console too
     settle();
-    NSSegmentedControl *bar = nil;  // the Map's operating styles, wherever its view is
-    for (NSWindow *w in NSApp.windows)
-        if (!bar && w.contentView) bar = (NSSegmentedControl *)viewWithIdentifier(w.contentView, @"map.operatingstyle");
+    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");  // the Map's operating styles, wherever they are
     [bar setSelected:YES forSegment:0];  // Social: with Arrange Panels (on at first), it opens the console in its layout
     [bar sendAction:bar.action to:bar.target];
     settle();

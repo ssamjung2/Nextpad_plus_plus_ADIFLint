@@ -235,6 +235,15 @@ bool clickToolbarItem(NSWindow *w, NSString *ident);
 /// and closed again at once: each of its items' titles, a submenu's items after its item's (" > ", each "|" apart, titled as they
 /// would be when it opens). Empty when the window has no such button now, or nothing opened.
 std::vector<std::string> toolbarOverflow(NSWindow *w);
+/// The Interactive Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), or
+/// in its own window's toolbar (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none, or the Map
+/// not made.
+NSView *mapControl(NSString *ident);
+/// The Map's More menu as it is when it opens (its delegate told): its own window's toolbar's More, or in a console frame the row's;
+/// its item with that identifier, in it or a submenu (a submenu's items as they are when it opens too). Nil: none.
+NSMenuItem *moreItem(NSString *ident);
+/// More's item with that identifier chosen, as a click does; whether it was there.
+bool chooseMore(NSString *ident);
 /// The popup offering `item` (a window can have several).
 NSPopUpButton *findPopupWith(NSView *v, NSString *item);
 /// The first popup in `v`.
@@ -427,15 +436,13 @@ void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::stri
 /// left as found. What isn't so, returned ("" none); what was done, in `said`.
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said);
 
-/// The Map's Map Display... button (map.display.open), which opens Settings at its Map Display page; set when the Map first opens.
-extern NSButton *mapDisplayButton;
 /// The page Settings showed before Map Display... showed it (put back by closeMapDisplay), and whether Settings was open then.
 extern NSString *mapDisplayPageWas;
 extern bool mapDisplaySettingsWasOpen;
 /// Settings' window, where Map Display is.
 NSWindow *mapDisplayWindow();
-/// Map Display's page, shown by the Map's button (the page Settings showed before, and whether it was open, noted first); nil if it
-/// doesn't show.
+/// Map Display's page, shown by the Map's More menu, its Map Display... (map.display.open; the page Settings showed before, and
+/// whether it was open, noted first); nil if it doesn't show.
 NSView *mapDisplayPage();
 /// Settings put back as it was before Map Display... showed it: its page, and closed unless it was open.
 void closeMapDisplay();

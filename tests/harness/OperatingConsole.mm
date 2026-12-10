@@ -626,8 +626,7 @@ void layouts() {
             bool kept = frameShowing(qdw) != nil && !frameShowing(tw);
             [options.delegate menuNeedsUpdate:options];
             bool resettable = item(options, @"org.nextpad.adiflint.layouts.reset").enabled;
-            NSButton *logButton = (NSButton *)viewWithIdentifier(panelView(mapw0), @"map.logtable");  // docked
-            [logButton performClick:nil];
+            bool logButton = clickToolbarItem(host, @"console.toolbar.logtable");  // the console's Log Table button (D7: no longer the Map's)
             pump(0.4);
             bool placed = frameShowing(tw) != nil && panelShown(tw);
             bool reset = resetLayout(options);
@@ -669,8 +668,8 @@ void layouts() {
             pump(0.2);
         }
         {  // Map Appearance, Settings' Map Display page now (decision 8), is no panel: the Map's frame offers it in none of its
-           // menus (Add Tab, Split Right, Split Down, its contents), nor does Visible Panels. The docked Map's Map Display... shows
-           // Settings, open behind the console, in front of it at Map Display; Settings put back after.
+           // menus (Add Tab, Split Right, Split Down, its contents), nor does Visible Panels. The docked Map's frame's Interactive Map
+           // Settings... shows Settings, open behind the console, in front of it at Map Display; Settings put back after.
             chooseLayout(8);
             pump(0.3);
             NSView *mapFrame = frameShowing(mapw0);
@@ -709,14 +708,17 @@ void layouts() {
                 return s != NSNotFound && c != NSNotFound && s < c;
             };
             bool behind = settingsWindow().visible && gAskedFront == host;
-            NSButton *docked = mapFrame ? (NSButton *)viewWithIdentifier(mapFrame, @"map.display.open") : nil;
-            [docked performClick:nil];
+            NSMenuItem *docked = nil;  // the frame's ⋯: Interactive Map Settings... (the frame's row has no Map Display...)
+            [more.menu.delegate menuNeedsUpdate:more.menu];
+            for (NSMenuItem *mi in more.menu.itemArray)
+                if ([mi.identifier isEqualToString:@"frame.actions.settings"]) docked = mi;
+            if (docked) [more.menu performActionForItemAtIndex:[more.menu indexOfItem:docked]];
             pump(0.2);
             NSView *displayPage = viewWithIdentifier(settingsWindow().contentView, @"settings.page.map-display");
             CHECK(behind && docked && gAskedFront == settingsWindow() && displayPage && !displayPage.hidden &&
                       [settingsPageShown() isEqualToString:@"map-display"],
-                  "the docked Map's Map Display...: Settings, open behind the console (%d), asked in front of it at Map Display (%s, "
-                  "%s; in front now: %d)",
+                  "the docked Map's frame's Interactive Map Settings...: Settings, open behind the console (%d), asked in front of it at Map "
+                  "Display (%s, %s; in front now: %d)",
                   behind, gAskedFront.title.UTF8String ?: "none", settingsPageShown().UTF8String, above());
             showSettingsPage(pageWas);
             doneWithSettings();
@@ -829,7 +831,7 @@ void layouts() {
     // The Map again, on its own (the tests after use it): as a user would, from the menu.
     run("Map & Explorer...");
     pump(0.3);
-    CHECK(mapw.visible && mapw.contentView.window == mapw && [viewWithIdentifier(mapw.contentView, @"map.workflow") window] == mapw,
+    CHECK(mapw.visible && mapw.contentView.window == mapw && mapControl(@"map.workflow").window == mapw,
           "Map & Explorer after the console closed: the Map in its own window again");
     {  // Start Contest: the console in the Contest layout (New QSO over the log, the Map beside them), then the Contest window
         run("Start Contest...");

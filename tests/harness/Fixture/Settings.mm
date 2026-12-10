@@ -530,19 +530,18 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
 }
 
 #pragma mark - Map Display
-NSButton *mapDisplayButton;
-// Map Display: Settings' page (it was the Map's Map Appearance panel, the Style Options card before), opened by the Map's button;
+// Map Display: Settings' page (it was the Map's Map Appearance panel, the Style Options card before), opened by the Map's More menu;
 // its controls by identifier (settings.mapdisplay.<name>: a popup, or a switch where Map Appearance had a checkbox). Settings put
-// back after as it was before the button: its page, and closed unless it was open, so that the checks after that open Settings see
+// back after as it was before More's item: its page, and closed unless it was open, so that the checks after that open Settings see
 // what they did.
 NSWindow *mapDisplayWindow() { return settingsWindow(); }
 
-NSString *mapDisplayPageWas = nil;  // the page Settings showed before the button (kept while Map Display shows for it), and if it was open
+NSString *mapDisplayPageWas = nil;  // the page Settings showed before More's item (kept while Map Display shows for it), and if it was open
 bool mapDisplaySettingsWasOpen = false;
 NSView *mapDisplayPage() {
     if (!mapDisplayPageWas || ![settingsPageShown() isEqualToString:@"map-display"])
         mapDisplayPageWas = settingsPageShown() ?: @"station", mapDisplaySettingsWasOpen = settingsWindow().visible;
-    [mapDisplayButton performClick:nil];
+    chooseMore(@"map.display.open");
     NSWindow *w = mapDisplayWindow();
     NSView *page = w.visible ? viewWithIdentifier(w.contentView, @"settings.page.map-display") : nil;
     return page && !page.hidden ? page : nil;

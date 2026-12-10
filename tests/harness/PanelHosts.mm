@@ -810,12 +810,12 @@ void panelHosts() {
         run("Map & Explorer...");
         pump(0.3);
         NSWindow *mapW = windowIdentified(@"map.window");
-        NSButton *b = mapW ? (NSButton *)viewWithIdentifier(mapW.contentView, @"map.display.open") : nil;
+        NSMenuItem *item = mapW ? moreItem(@"map.display.open") : nil;  // the Map's More: Map Display...
         watchFront();
-        [b performClick:nil];
+        chooseMore(@"map.display.open");
         std::string said;
         bool shown = settingsWindow() && settingsAtMapDisplay(&said);
-        CHECK(unmade && b && shown, "Containment: Map Display... with Settings never made: made, and shown at Map Display (%s)", said.c_str());
+        CHECK(unmade && item && shown, "Containment: Map Display... with Settings never made: made, and shown at Map Display (%s)", said.c_str());
         if (settingsWindow()) showSettingsPage(@"station");
         doneWithSettings();
         if (!mapWas) [mapW performClose:nil];

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Map Display's checks (Settings' page, opened by the Map's Map Display... button): the button's title, tooltip and symbol; Settings
+// Map Display's checks (Settings' page, opened by the Map's More menu, its Map Display...): the item's title; Settings
 // shown at the page and put back as it was; the Map following the page live; Reset to Defaults, the headings following at once; the
 // cards' old memory (mapStyleGroupsOpen, a stored key) never written.
 //
@@ -13,27 +13,23 @@ namespace mapdisplay {
 
 using namespace interactivemap;
 
-#pragma mark - The Map's button
+#pragma mark - The Map's Map Display...
 
 void button() {
-    // The Map's look button opens Settings' Map Display page (decision 8). It shows its symbol alone: its title and its tooltip name the
-    // page; its symbol is as it was, its identifier map.display.open (it was map.style.open: no view has that now). (VoiceOver's label
-    // is AppKit's, from the symbol, as it was: none is set.)
-    CHECK([mapDisplayButton.title isEqualToString:@"Map Display..."] &&
-              [mapDisplayButton.toolTip isEqualToString:@"Map Display, in Settings: colours, markers, how worked areas are shaded, lines to contacts, the "
-                                                 @"legend, distance rings, day and night, the grey line"] &&
-              mapDisplayButton.imagePosition == NSImageOnly && [mapDisplayButton.image.description containsString:@"paintpalette"] &&
-              !viewWithIdentifier(mapw.contentView, @"map.style.open"),
-          "the Map's Map Display... button: its title, tooltip and symbol (%s; %s; VoiceOver's label %s)", mapDisplayButton.title.UTF8String,
-          mapDisplayButton.toolTip.UTF8String, mapDisplayButton.accessibilityLabel.UTF8String ?: "none");
-    // The button shows Settings at Map Display (settingsAtMapDisplay): first with Settings closed (made, at another page); then open at
+    // The Map's own window's More menu opens Settings' Map Display page (decision 8; D9: More, not a button in the toolbar): its item
+    // titled as the page, with the identifier the header's button had (map.display.open; before that map.style.open, which no view
+    // has now). A menu item has no tooltip or symbol of its own: the button's are gone with it.
+    NSMenuItem *item = moreItem(@"map.display.open");
+    CHECK([item.title isEqualToString:@"Map Display..."] && !mapControl(@"map.display.open") && !mapControl(@"map.style.open"),
+          "the Map's More: Map Display... (%s), no button for it in the Map's window", item.title.UTF8String ?: "none");
+    // More's item shows Settings at Map Display (settingsAtMapDisplay): first with Settings closed (made, at another page); then open at
     // Station, with a callsign typed there and not saved, which it keeps. Each time Settings put back as it was.
     {
         auto atMapDisplay = [&](std::string *said) { return settingsAtMapDisplay(said); };
         NSString *pageWas = settingsPageShown();
         bool closedBefore = settingsWindow() && !settingsWindow().visible && pageWas && ![pageWas isEqualToString:@"map-display"];
         watchFront();
-        [mapDisplayButton performClick:nil];
+        chooseMore(@"map.display.open");
         std::string said;
         bool opened = atMapDisplay(&said);
         showSettingsPage(pageWas);
@@ -46,7 +42,7 @@ void button() {
         NSString *callWas = call.stringValue;
         call.stringValue = @"N0CALL";
         watchFront();
-        [mapDisplayButton performClick:nil];
+        chooseMore(@"map.display.open");
         std::string switched;
         bool fromStation = atMapDisplay(&switched);
         showSettingsPage(@"station");
@@ -105,8 +101,8 @@ void live() {  // The Map to Map Display, live: with the page open, and never op
     run("Night Mode");
     pump(0.1);
     bool nightUnset = palette.enabled && nightNote.hidden;
+    showSettingsPage(@"general");  // then its switch: Settings makes a page when first shown, so it may not be there before
     NSSwitch *night = (NSSwitch *)viewWithIdentifier(mapDisplayWindow().contentView, @"settings.night.switch");
-    showSettingsPage(@"general");
     night.state = NSControlStateValueOn;
     [night sendAction:night.action to:night.target];
     showSettingsPage(@"map-display");

@@ -234,15 +234,6 @@ extern NSButton *contactsBox;
 extern NSPopUpButton *proj, *colour, *programsMenu, *regionMenu;
 /// The log at a glance, as the selected panel's rows have it (map.situation).
 NSString *mapSummary();
-/// The Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), or in its own
-/// window's toolbar (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none.
-NSView *mapControl(NSString *ident);
-/// More's item with that identifier (the toolbar's More in its own window), as it is when More opens; nil: none.
-NSMenuItem *moreItem(NSString *ident);
-/// A button of the harness's own standing for More's item, a click choosing it (for the fixture, which clicks a button).
-NSButton *moreStandIn(NSString *ident);
-/// More's item chosen, as a click does; whether it was there.
-bool chooseMore(NSString *ident);
 /// Whether the Map's view with that identifier shows.
 bool shown(NSString *ident);
 /// Whether a layer of the Map's picture (map.layer.*; a build before the layers: its canvas) is marked and not drawn yet.

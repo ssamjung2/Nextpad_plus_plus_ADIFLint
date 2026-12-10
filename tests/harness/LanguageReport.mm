@@ -182,14 +182,18 @@ void report() {
                 pump(0.2);
                 visit();
             }
-            for (NSString *ident in @[ @"map.display.open", @"map.filter.more" ])
-                if (NSButton *b = (NSButton *)viewWithIdentifier(w.contentView, ident)) {
-                    NSString *pageWas = settingsPageShown() ?: @"station";  // Map Display opens Settings at its page: the one before put back
-                    [b performClick:nil];
-                    pump(0.2);
-                    visit();
-                    if ([ident isEqualToString:@"map.display.open"]) showSettingsPage(pageWas);
-                }
+            if (NSButton *b = (NSButton *)viewWithIdentifier(w.contentView, @"map.filter.more")) {
+                [b performClick:nil];
+                pump(0.2);
+                visit();
+            }
+            if ([w.identifier isEqualToString:@"map.window"] && moreItem(@"map.display.open")) {
+                NSString *pageWas = settingsPageShown() ?: @"station";  // Map Display opens Settings at its page: the one before put back
+                chooseMore(@"map.display.open");
+                pump(0.2);
+                visit();
+                showSettingsPage(pageWas);
+            }
         }
         if (const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR"))
             for (NSWindow *w in NSApp.windows)
@@ -212,7 +216,8 @@ void report() {
         auto shown = [&](NSString *ident) -> NSView * {
             for (NSWindow *w in NSApp.windows)
                 if (NSView *v = w.visible ? viewWithIdentifier(w.contentView, ident) : nil) return v;
-            return nil;
+            NSView *inToolbar = [ident hasPrefix:@"map."] ? mapControl(ident) : nil;  // the Map's own window: its toolbar's
+            return inToolbar.window.visible ? inToolbar : nil;
         };
         auto show = [&](NSString *panel, NSString *ident) {  // from the Panels menu, until its view shows (its item may say Hide first)
             for (int tries = 0; tries < 2 && !shown(ident); ++tries) {

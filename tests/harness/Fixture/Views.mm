@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Finding views, their texts and their layout: tables, buttons, popups, labels, a view by its identifier, the review tables' rows,
-// and the overlap check; and the stand-in for a drag in progress.
+// a toolbar's items and the Interactive Map's (its controls wherever they are, its More menu), and the overlap check; and the
+// stand-in for a drag in progress.
 
 #import "Harness.h"
 
@@ -218,6 +219,54 @@ std::vector<std::string> toolbarOverflow(NSWindow *w) {
     pump(0.2);
     [NSNotificationCenter.defaultCenter removeObserver:observer];
     return out;
+}
+
+#pragma mark - The Map's toolbar
+
+NSView *mapControl(NSString *ident) {
+    NSWindow *w = windowIdentified(@"map.window");
+    NSView *root = w ? panelView(w) : nil;  // the Map's content: its own window's, or its frame's in the console
+    if (NSView *v = root ? viewWithIdentifier(root, ident) : nil) return v;
+    if (!w || panelController(w)) return nil;  // in a frame the row holds the toolbar's controls
+    for (NSToolbarItem *item in w.toolbar.items) {
+        if ([item isKindOfClass:NSSearchToolbarItem.class]) {
+            NSSearchField *f = ((NSSearchToolbarItem *)item).searchField;
+            if ([f.identifier isEqualToString:ident]) return f;
+        } else if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
+    }
+    return nil;
+}
+
+NSMenuItem *moreItem(NSString *ident) {
+    NSWindow *w = windowIdentified(@"map.window");
+    NSMenu *menu = nil;
+    if (w && panelController(w)) menu = ((NSPopUpButton *)viewWithIdentifier(panelView(w), @"map.more")).menu;  // the frame's row's
+    else if (NSMenuToolbarItem *more = (NSMenuToolbarItem *)toolbarItem(w, @"map.more"); [more isKindOfClass:NSMenuToolbarItem.class])
+        menu = more.menu;
+    if (!menu) return nil;
+    [menu.delegate menuNeedsUpdate:menu];  // as when it opens
+    std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:ident]) {
+                [mi.submenu.delegate menuNeedsUpdate:mi.submenu];  // its own items too, as when it opens
+                return mi;
+            }
+            if (mi.submenu) {
+                [mi.submenu.delegate menuNeedsUpdate:mi.submenu];  // as when it opens (Panels: Show or Hide each)
+                if (NSMenuItem *f = seek(mi.submenu)) return f;
+            }
+        }
+        return nil;
+    };
+    return seek(menu);
+}
+
+bool chooseMore(NSString *ident) {
+    NSMenuItem *mi = moreItem(ident);
+    if (!mi || !mi.menu) return false;
+    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    pump(0.2);
+    return true;
 }
 
 // A view's area in window coordinates, clipped by the scroll views it is in:
