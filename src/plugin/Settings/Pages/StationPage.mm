@@ -470,8 +470,9 @@ static std::string trimmed(std::string_view s) {
 // Remove asks first (the base page's question, a sheet on the window the card and its Remove button are in: Settings', as Your
 // Station's panel takes only Your Station's rows), naming the profile as its card does and saying what goes with it. Answered Remove,
 // the profile it named goes, found again by its name (no two profiles share one) among the profiles as they are then, so a list changed
-// while it asked loses no other. The default is cleared with it; the profile in use stays named in qsoProfile, which then matches no
-// profile (station::chosenProfile() is 0), so New QSO writes the log's own station fields.
+// while it asked loses no other. The default and the profile in use are cleared with it, told together: New QSO then writes the log's
+// own station fields (station::chosenProfile() is 0, Log's Own), and a profile given the name later (Add's "Profile N", a Duplicate)
+// isn't in use unasked.
 - (void)profileCardRemove:(ADIFProfileCard *)card {
     std::vector<adif::StationProfile> list = station::profiles();
     NSUInteger index = [self profileIndex:card in:list];
@@ -504,7 +505,11 @@ static std::string trimmed(std::string_view s) {
                    [[me profileCardNamed:name] setStatus:T(@"The profiles file could not be written.") failed:YES];
                    return;
                }
-               if (station::defaultProfile() == key) station::setDefaultProfile("");
+               {
+                   settings::Batch cleared;
+                   if (station::defaultProfile() == key) station::setDefaultProfile("");
+                   if (settings::qsoProfile.get() == key) settings::qsoProfile.set("");
+               }
                [me rebuildProfiles];
                [me summarize];
                [me setProfilesStatus:TF(@"Removed {name}.", @{@"name" : name}) failed:NO];

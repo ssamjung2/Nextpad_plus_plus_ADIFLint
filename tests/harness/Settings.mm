@@ -2942,9 +2942,27 @@ void removes() {
               "with it, the ini's other lines as they were (%d); \"%s\"",
               listed.c_str(), profileNames().c_str(), iniExactly, said.UTF8String);
     }
-    {  // The profile in use removed (it stays named in qsoProfile, matching none), then the copy; what was in use and the default put back.
+    {  // The profile in use removed: its name cleared from qsoProfile, so the log's own fields are in use (Profile in use says Log's Own;
+       // New QSO's Station, when it shows, From the log), and a profile given that name later isn't in use unasked. Then the copy; what
+       // was in use and the default put back.
         SheetQuestion active = askedBy(removeOf(first), @"Remove", @"Remove", w);
-        bool activeGone = !profileCard(@"Removes A") && iniValue("qsoProfile") == "Removes A";
+        auto logsOwn = [&] {  // Profile in use, and New QSO's Station if it shows: the log's own fields
+            NSControl *chosen = (NSControl *)viewWithIdentifier(page, @"settings.station.profile");
+            NSInteger at = [chosen isKindOfClass:NSSegmentedControl.class] ? ((NSSegmentedControl *)chosen).selectedSegment
+                                                                            : ((NSPopUpButton *)chosen).indexOfSelectedItem;
+            NSWindow *qw = qsoWindow();
+            NSPopUpButton *station = qw.visible ? (NSPopUpButton *)viewWithIdentifier(qw.contentView, @"qso.station") : nil;
+            return chosen && at == 0 && (!station || station.indexOfSelectedItem == 0);
+        };
+        bool activeGone = !profileCard(@"Removes A") && iniValue("qsoProfile").empty() && logsOwn();
+        NSView *again = addProfile(@"Removes A");
+        bool notInUse = again && iniValue("qsoProfile").empty() && viewWithIdentifier(again, @"profile.newqso").hidden &&
+                        !viewWithIdentifier(again, @"profile.activate").hidden;
+        SheetQuestion added = askedBy(removeOf(again), @"Remove", @"Remove", w);
+        CHECK(active.ok && activeGone && notInUse && added.ok && added.details == goes && !profileCard(@"Removes A"),
+              "The profile in use removed: qsoProfile no longer names it (\"%s\"), the log's own fields in use (%d); a profile added with "
+              "its name isn't in use (%d), and its Remove says nothing of being in use (\"%s\")",
+              iniValue("qsoProfile").c_str(), activeGone, notInUse, added.details.c_str());
         SheetQuestion copy = askedBy(removeOf(profileCard(@"Removes A copy")), @"Remove", @"Remove", w);
         if (!defaultWas.empty()) press(profileCard(@(defaultWas.c_str())), @"profile.makedefault");
         if (NSView *was = inUseWas.empty() ? nil : profileCard(@(inUseWas.c_str()))) press(was, @"profile.activate");
