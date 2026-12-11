@@ -62,6 +62,10 @@ bool darkColour(NSColor *c) {
     return s && 0.2126 * s.redComponent + 0.7152 * s.greenComponent + 0.0722 * s.blueComponent < 0.22;
 }
 
+// By Night every colour shows as a red of its brightness on a near-black ground, where a dark edge is lost (1.3:1 at most against
+// Night's land and ocean, WCAG 2's contrast) and a light one stands out (4:1 or more), whatever the mark's own colour.
+bool lightEdge(NSColor *c, const MapPalette &pal) { return pal.dark && (pal.night || darkColour(c)); }
+
 static NSColor *ramp(double t, const MapPalette &p) {
     return rgb(adif::viridisColour(p.rampFrom + std::clamp(t, 0.0, 1.0) * (1 - p.rampFrom) * (p.dark ? 1 : 0.9)));
 }

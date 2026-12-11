@@ -1154,7 +1154,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             NSBezierPath *m = [self contactMarkerAt:p];
             NSColor *c = [self colorFor:_contactAgg[i] entity:NO];
             NSColor *edge = lit ? [NSColor colorWithCalibratedWhite:ink alpha:1]
-                                : [NSColor colorWithCalibratedWhite:pal.dark && darkColour(c) ? 1 : 0 alpha:0.85];
+                                : [NSColor colorWithCalibratedWhite:lightEdge(c, pal) ? 1 : 0 alpha:0.85];
             if (_look.contact == 2) {  // crosshairs: a dark halo under the coloured lines
                 m.lineWidth = 3.2;
                 [edge setStroke];
@@ -1488,7 +1488,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     NSBezierPath *disc = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - r, c.y - r, 2 * r, 2 * r)];
     if (worked && !lit) {  // a white halo, so it shows on an area shaded in its own colour
         NSBezierPath *halo = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - r - 1.6, c.y - r - 1.6, 2 * r + 3.2, 2 * r + 3.2)];
-        [[NSColor colorWithCalibratedWhite:pal.night ? 0.6 : 1 alpha:0.9] setFill];
+        [[NSColor colorWithCalibratedWhite:pal.night ? 0.85 : 1 alpha:0.9] setFill];  // by Night 3.4:1 or more against the ground
         [halo fill];
     }
     NSColor *fill = worked ? [color colorWithAlphaComponent:0.96]
@@ -2207,12 +2207,13 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     NSColor *textColor = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9];
     NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                             NSForegroundColorAttributeName : textColor, NSShadowAttributeName : halo};
-    // The detail under a call, and a spotter's call, in Footnote's size (10 at the default text scale: no text under 10 points).
+    // The detail under a call, and a spotter's call, in Footnote's size (10 at the default text scale: no text under 10 points); a
+    // spotter's call fainter, but by Night as bright as the rest (at 0.7 it is 3.7:1 against its halo there, WCAG 2 wanting 4.5).
     const CGFloat footnote = theme::footnote().pointSize * _look.textScale;
     NSDictionary *small = @{NSFontAttributeName : [NSFont systemFontOfSize:footnote], NSForegroundColorAttributeName : textColor,
                             NSShadowAttributeName : halo};
     NSDictionary *spotterAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:footnote weight:NSFontWeightRegular],
-                                   NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.7],
+                                   NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:pal.night ? 0.9 : 0.7],
                                    NSShadowAttributeName : halo};
     std::vector<NSRect> taken = d.taken;
     // The oldest first, so the newest are on top.
@@ -2233,7 +2234,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         [c setFill];
         [dot fill];
         [self strokeSpotRings:s at:p radius:ring color:c lit:lit hovered:hovered];
-        [[NSColor colorWithCalibratedWhite:lit ? ink : (pal.dark && darkColour(c) ? 1 : 0) alpha:lit ? 1 : 0.7 * alpha] setStroke];
+        [[NSColor colorWithCalibratedWhite:lit ? ink : (lightEdge(c, pal) ? 1 : 0) alpha:lit ? 1 : 0.7 * alpha] setStroke];
         dot.lineWidth = lit ? 1.4 : 0.8;
         [dot stroke];
     }

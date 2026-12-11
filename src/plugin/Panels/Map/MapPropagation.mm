@@ -159,11 +159,11 @@ double heatAt(double lon, double lat) {
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.85];
-    // A beacon's call in Footnote's size (10 at the default text scale: no text under 10 points), fainter; the one sending now in
-    // semibold.
+    // A beacon's call in Footnote's size (10 at the default text scale: no text under 10 points), fainter but by Night as bright as
+    // the rest (at 0.7 it is 3.7:1 against its halo there, WCAG 2 wanting 4.5); the one sending now in semibold.
     const CGFloat footnote = theme::footnote().pointSize * _look.textScale;
     NSDictionary *callAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:footnote weight:NSFontWeightRegular],
-                                NSForegroundColorAttributeName : [ink colorWithAlphaComponent:0.7], NSShadowAttributeName : halo};
+                                NSForegroundColorAttributeName : [ink colorWithAlphaComponent:pal.night ? 0.9 : 0.7], NSShadowAttributeName : halo};
     NSDictionary *litAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                                NSForegroundColorAttributeName : ink, NSShadowAttributeName : halo};
     for (size_t i = 0; i < adif::kBeaconCount; ++i) {

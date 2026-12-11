@@ -217,6 +217,8 @@ const MapPalette &paletteAt(int i);
 void setFill(CGContextRef ctx, unsigned hex, CGFloat a = 1);
 void setStroke(CGContextRef ctx, unsigned hex, CGFloat a = 1);
 bool darkColour(NSColor *c);  // needs a light edge to show on a dark map (60m's navy)
+/// Whether a mark in this colour takes a light edge on this palette: a dark colour on a dark map, and by Night every colour.
+bool lightEdge(NSColor *c, const MapPalette &pal);
 NSBezierPath *ADIFTreePath(NSPoint c, double h);  // POTA's conifer, h tall, its middle at c
 bool potaSpot(const adif::Spot &s);              // a POTA activator's spot
 
