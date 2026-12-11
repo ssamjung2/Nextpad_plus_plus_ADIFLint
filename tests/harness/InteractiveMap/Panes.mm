@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's panes: the sidebar, the list and the selected panel, each hidden and shown (the map to the window's edges),
-// dragged (the map keeping its least, the sidebar giving way) and kept; the Map at its smallest,
+// sliding unless Reduce Motion is on, dragged (the map keeping its least, the sidebar giving way) and kept; the Map at its smallest,
 // the header and the panes fitting, nothing overlapping or off the window; the panes in each layout's console frame and back, their
 // sizes kept.
+//
+// Reduce Motion: stood in for the whole run (on: a pane hidden or shown anywhere changes at once, as the other surfaces' checks
+// expect); the panes' checks turn it off to see a pane slide. The Mac's own setting never reaches the run.
 
 #import "Harness.h"
 #import "Parts.h"
 
+#import <objc/runtime.h>
+
 namespace interactivemap {
 
 namespace {
+
+bool reduceMotion = true;  // what NSWorkspace's accessibilityDisplayShouldReduceMotion answers in this run
+
+// The stand-in, made before the plugin loads: NSWorkspace's getter (macOS 10.12) answers reduceMotion.
+__attribute__((constructor)) void standInReduceMotion() {
+    Method getter = class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion));
+    if (getter) method_setImplementation(getter, imp_implementationWithBlock(^BOOL(id) { return reduceMotion; }));
+}
 
 // The map's area in its window's coordinates, as laid out now (none forced: a slide is seen as it is).
 NSRect mapAt() { return [mapView convertRect:mapView.bounds toView:nil]; }
@@ -22,6 +35,12 @@ bool mapAtEdges() {
     NSRect m = mapAt(), body = inWindow(@"map.body.split");
     return content && !NSIsEmptyRect(body) && NSMinX(m) <= NSMinX(content.frame) + 0.5 && NSMaxX(m) >= NSMaxX(content.frame) - 0.5 &&
            NSMinY(m) <= NSMinY(body) + 0.5;
+}
+
+// Whether the map reaches the left edge of the Map's content (the sidebar hidden).
+bool mapAtLeftEdge() {
+    NSView *content = mapView.window.contentView;
+    return content && NSMinX(mapAt()) <= NSMinX(content.frame) + 0.5;
 }
 
 // A pane's width (the sidebar's, the selected panel's) or the list's height, as laid out now.
@@ -215,6 +234,46 @@ void panes() {
                       std::fabs(listHeight() - list) < 0.5,
                   "the panes dragged back as they were: %.0f, %.0f, %.0f (were %.0f, %.0f, %.0f)", widthOf(@"map.sidebar"),
                   widthOf(@"map.selected"), listHeight(), side, sel, list);
+        }
+        {  // Reduce Motion off: a pane hidden or shown slides (seen part-way; its view hidden once it has gone, the map then at the edge).
+           // Turned on, the next is at once: it is asked each time, so a change to it is followed without a restart.
+            reduceMotion = false;
+            NSButton *sideToggle = (NSButton *)mapControl(@"map.sidebar.toggle");
+            [mapw.contentView layoutSubtreeIfNeeded];
+            CGFloat from = NSMinX(mapAt()), side = widthOf(@"map.sidebar");
+            [sideToggle performClick:nil];
+            bool startsShown = shown(@"map.sidebar"), partWay = false, backPartWay = false;
+            waitUntil(
+                [&] {
+                    CGFloat x = NSMinX(mapAt());
+                    partWay |= x > 1 && x < from - 1;
+                    return !shown(@"map.sidebar");
+                },
+                3);
+            [mapw.contentView layoutSubtreeIfNeeded];
+            bool gone = !shown(@"map.sidebar") && mapAtLeftEdge();
+            [sideToggle performClick:nil];
+            waitUntil(
+                [&] {
+                    CGFloat x = NSMinX(mapAt());
+                    backPartWay |= x > 1 && x < from - 1;
+                    return std::fabs(x - from) < 0.5;
+                },
+                3);
+            pump(0.1);
+            [mapw.contentView layoutSubtreeIfNeeded];
+            bool back = shown(@"map.sidebar") && std::fabs(widthOf(@"map.sidebar") - side) < 0.5;
+            CHECK(startsShown && partWay && gone && backPartWay && back,
+                  "Reduce Motion off: the sidebar slides away (shown as it starts %d, seen part-way %d, gone with the map at the edge %d) and "
+                  "back (part-way %d, at its width %d: %.0f, was %.0f)", startsShown, partWay, gone, backPartWay, back, widthOf(@"map.sidebar"),
+                  side);
+            reduceMotion = true;
+            [sideToggle performClick:nil];
+            bool atOnce = !shown(@"map.sidebar") && mapAtLeftEdge();
+            [sideToggle performClick:nil];
+            [mapw.contentView layoutSubtreeIfNeeded];
+            bool backAtOnce = shown(@"map.sidebar") && std::fabs(widthOf(@"map.sidebar") - side) < 0.5;
+            CHECK(atOnce && backAtOnce, "Reduce Motion turned on: the sidebar hidden and shown again at once (%d, %d)", atOnce, backAtOnce);
         }
         {  // VoiceOver: each split view a split group, its dividers splitters (AppKit's own: their values are the dividers' places).
             NSView *bodySplit = mapControl(@"map.body.split"), *middleSplit = mapControl(@"map.middle.split");

@@ -4,8 +4,8 @@
 // macOS 10.10; the items' least and most thickness 10.11): the body's (sidebar | middle | selected) and the middle's (the map over
 // the list). The items' thicknesses keep each pane's least and most and their holding priorities say which takes a window's
 // change (the map); each pane is laid out at its item's size, so what it holds can't hold a divider. A hidden pane is its item
-// collapsed, the map then reaching the window's edges. Each divider the person moves keeps its pane's size; a pane a smaller
-// window squeezed goes back to it once there is room.
+// collapsed, the map then reaching the window's edges. A pane the person hides or shows slides, at once while Reduce Motion is
+// on. Each divider the person moves keeps its pane's size; a pane a smaller window squeezed goes back to it once there is room.
 // Focus Map. The cards and columns of the sidebar and the selected panel. Its parts: ADIFMapSplitView, ADIFMapPanes,
 // ADIFMapPaneHolder, focusMap, showPane, restorePane, revealSection, makePanes, the cards (interface in MapInternal.h).
 //
@@ -44,6 +44,7 @@ const NSLayoutPriority kHoldMap = NSLayoutPriorityDefaultLow - 10, kHoldList = N
 NSSplitViewController *bodyPanes = nil, *middlePanes = nil;
 NSSplitViewItem *sidebarItem = nil, *middleItem = nil, *selectedItem = nil, *mapItem = nil, *listItem = nil;
 CGFloat leastSidebar = kSidebarLeast;
+int sliding = 0;             // slides under way: no size is kept meanwhile
 int tracking = 0;            // a divider's drag under way: the panes are where the person puts them
 bool restoreQueued[2];       // a squeezed pane's restoring asked for, after the layout under way: the body's, the middle's
 
@@ -69,10 +70,10 @@ CGFloat keptList() {
     return h >= kListLeast ? h : 230;
 }
 
-// A divider the person moved (dragged, or set by VoiceOver: AppKit sets its place), once the panes are restored: each shown
-// pane of that split view keeps its size.
+// A divider the person moved (dragged, or set by VoiceOver: AppKit sets its place), once the panes are restored and while no pane
+// slides: each shown pane of that split view keeps its size.
 void moved(NSSplitView *sv) {
-    if (!mw.splitsRestored) return;
+    if (!mw.splitsRestored || sliding) return;
     [sv layoutSubtreeIfNeeded];
     if (sv == mw.bodySplit && !sidebarItem.collapsed) settings::mapSidebarWidth.setRounded(sizeOf(0));
     if (sv == mw.bodySplit && !selectedItem.collapsed) settings::mapSelectedWidth.setRounded(sizeOf(2));
@@ -84,7 +85,7 @@ void moved(NSSplitView *sv) {
 // as room allows (restorePane sets the dividers, which the items' least sizes hold): nothing is kept.
 void resized(NSSplitView *sv) {
     int which = sv == mw.bodySplit ? 0 : 1;
-    if (!mw.splitsRestored || tracking || restoreQueued[which]) return;
+    if (!mw.splitsRestored || sliding || tracking || restoreQueued[which]) return;
     bool squeezed = sv == mw.bodySplit ? (!sidebarItem.collapsed && sizeOf(0) < keptSidebar() - 0.5) ||
                                            (!selectedItem.collapsed && sizeOf(2) < keptSelected() - 0.5)
                                      : !listItem.collapsed && sizeOf(1) < keptList() - 0.5;
@@ -92,8 +93,14 @@ void resized(NSSplitView *sv) {
     restoreQueued[which] = true;
     dispatch_async(dispatch_get_main_queue(), ^{
         restoreQueued[which] = false;
-        if (mw.splitsRestored && !tracking) restorePane(which);
+        if (mw.splitsRestored && !sliding && !tracking) restorePane(which);
     });
+}
+
+// Whether a pane the person hides or shows slides: not while Reduce Motion is on (NSWorkspace, macOS 10.12, asked each time, so
+// a change to it is followed at once), nor while the Map isn't on screen or its panes are first set.
+bool slides() {
+    return mw.splitsRestored && mw.host.contentWindow.visible && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 }
 
 }  // namespace
@@ -178,9 +185,11 @@ namespace map {
 
 namespace {
 
-// A pane shown or hidden: its item collapsed or not, its view hidden as the pane is. A pane shown again is at its kept size once
-// the panes are restored. Its button and its place in the console's arrangement follow.
-void setShown(int pane, bool on) {
+// A pane shown or hidden: its item collapsed or not, sliding (the controller's animator: AppKit's own way for a sidebar, HIG
+// Sidebars) when `slide`; its view hidden as the pane is, once a slide that hides it has ended (so the slide shows it going). A
+// pane shown again is at its kept size once the panes are restored. Its button and its place in the console's arrangement follow
+// at once.
+void setShown(int pane, bool on, bool slide) {
     console::setPane(adif::layout::kMap, kPaneNames[pane], on);
     mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
     if (pane == 2) mw.view.infoHidden = on;  // the selected panel has what the map's information box would
@@ -188,20 +197,33 @@ void setShown(int pane, bool on) {
     NSView *v = viewOf(pane);
     if (on) v.hidden = NO;
     if (pane == 1 && on) queueViewList();
-    if (item.collapsed == !on) {  // as asked already
-        if (!on) v.hidden = YES;
+    if (item.collapsed == !on) {  // as asked already, or sliding there
+        if (!on && !sliding) v.hidden = YES;
         return;
     }
-    bool restored = mw.splitsRestored;
-    mw.splitsRestored = false;  // the dividers moving now aren't the person's: the sizes stay as they were left
-    item.collapsed = !on;
-    [mw.bodySplit layoutSubtreeIfNeeded];
-    mw.splitsRestored = restored;
-    if (!on) v.hidden = YES;
-    if (mw.splitsRestored) {  // the others at their kept sizes (one squeezed while this pane took room has room again)
-        restorePane(0);
-        restorePane(1);
+    // Once the pane is where it goes: hidden, unless shown again meanwhile; once no pane slides, the others at their kept sizes
+    // (one squeezed while this pane took room has room again).
+    void (^ended)(void) = ^{
+        if (item.collapsed) v.hidden = YES;
+        if (!sliding && mw.splitsRestored) {
+            restorePane(0);
+            restorePane(1);
+        }
+    };
+    if (!slide) {
+        bool restored = mw.splitsRestored;
+        mw.splitsRestored = false;  // the dividers moving now aren't the person's: the sizes stay as they were left
+        item.collapsed = !on;
+        [mw.bodySplit layoutSubtreeIfNeeded];
+        mw.splitsRestored = restored;
+        return ended();
     }
+    ++sliding;
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *) { item.animator.collapsed = !on; }
+                        completionHandler:^{
+                            --sliding;
+                            ended();
+                        }];
 }
 
 }  // namespace
@@ -252,8 +274,8 @@ void restorePane(int pane) {
 }
 
 // A pane shown or hidden by the person (its button, its menu, Focus Map) or by what the Map follows (a layout, the Log Table beside
-// it): hidden, the map takes its room, to the window's edge.
-void showPane(int pane, bool on) { setShown(pane, on); }
+// it): hidden, the map takes its room, to the window's edge. It slides while the Map is on screen and Reduce Motion is off.
+void showPane(int pane, bool on) { setShown(pane, on, slides()); }
 
 // The cards closed until opened: Style Options and Settings, in the selected panel.
 static bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [name isEqualToString:@"settings"]; }
@@ -294,7 +316,7 @@ void switchWorkflow(int to);
 void revealSection(NSString *name) {
     if ([name isEqualToString:@"spots"] && !live()) switchWorkflow(1);
     bool right = [@[ @"selected", @"situation", @"awards", @"style", @"settings" ] containsObject:name];
-    if (paneItem(right ? 2 : 0).collapsed) setShown(right ? 2 : 0, true);
+    if (paneItem(right ? 2 : 0).collapsed) setShown(right ? 2 : 0, true, false);  // at once: its button is wanted where it ends
     if (!mw.sectionCards[name].open) setSectionOpen(name, true);
     [mw.host.window layoutIfNeeded];
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover

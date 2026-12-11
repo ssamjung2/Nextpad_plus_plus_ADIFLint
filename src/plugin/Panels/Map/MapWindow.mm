@@ -215,7 +215,7 @@ void cmdMap() {
         NSView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
         placeParts(root, header, body, footer);
         placeToolbar();  // its own window's toolbar, or the frame's row
-        for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
+        for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));  // at once: the panes aren't restored yet
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         NSWindow *window = mw.host.window;  // as an NSWindow: center is a method of other classes too
         [window center];
