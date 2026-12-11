@@ -155,7 +155,7 @@ static std::string operatorName(const std::string &call) {
     std::string service = source < 0 ? "" : ADIFSourceName((ADIFSource)source).UTF8String;
     if (auto it = mw.callbookNames.find(key); it != mw.callbookNames.end()) {
         if (!it->second.empty()) return it->second;
-        return mw.callbookAsking.count(key) ? trf("asking {service}...", {{"service", service}})
+        return mw.callbookAsking.count(key) ? trf("asking {service}…", {{"service", service}})
                                             : trf("not in your log or {service}", {{"service", service}});
     }
     if (source < 0 || ADIFOffline() || !ADIFSavedAccount((ADIFSource)source) || !ADIFHasSecret((ADIFSource)source))
@@ -179,7 +179,7 @@ static std::string operatorName(const std::string &call) {
                  ADIFMapHit::Kind shown = mw.view.selectedHit.kind;
                  if (shown == ADIFMapHit::Spot || shown == ADIFMapHit::Contact) showChosenFacts(mw.view.selectedHit);
              }];
-    return trf("asking {service}...", {{"service", service}});
+    return trf("asking {service}…", {{"service", service}});
 }
 
 // The selected panel's badge, the line under the name, the facts (a label and a value a row), and

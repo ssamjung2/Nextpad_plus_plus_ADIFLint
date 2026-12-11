@@ -285,7 +285,7 @@ void updateAids(bool pause, bool logged) {
                 ADIFAidRow r;
                 r.symbol = @"flag.checkered";
                 if (cs.preset == adif::ContestPreset::None) {
-                    r.text = tr("No contest is running: Contest... in New QSO chooses one, and its exchange");
+                    r.text = tr("No contest is running: Contest… in New QSO chooses one, and its exchange");
                     r.severity = 1;
                     rows.push_back(r);
                 } else {
@@ -336,7 +336,7 @@ void updateAids(bool pause, bool logged) {
                 if (!gAids.earlierNotes.empty()) {
                     ADIFAidRow n;
                     n.symbol = @"note.text";
-                    std::string notes = gAids.earlierNotes.size() > 160 ? gAids.earlierNotes.substr(0, 157) + "..." : gAids.earlierNotes;
+                    std::string notes = gAids.earlierNotes.size() > 160 ? gAids.earlierNotes.substr(0, 157) + "…" : gAids.earlierNotes;
                     n.text = trf("Your notes then: {notes}", {{"notes", notes}});
                     n.why = gAids.earlierNotes;
                     rows.push_back(n);
@@ -567,9 +567,9 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
         choice(mode, T(ADIFString(sc::modeGroupTitle(m))), chosenMode == sc::modeGroupId(m),
                keep(settings::aidsScriptsMode.key(), std::string(sc::modeGroupId(m))));
     }
-    NSMenuItem *edit = [scripts addItemWithTitle:T(@"Edit Scripts...") action:nil keyEquivalent:@""];
+    NSMenuItem *edit = [scripts addItemWithTitle:T(@"Edit Scripts…") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(edit, ^{ adifhost::openEditScripts(); });
-    NSMenuItem *facts = [scripts addItemWithTitle:T(@"Station Facts...") action:nil keyEquivalent:@""];
+    NSMenuItem *facts = [scripts addItemWithTitle:T(@"Station Facts…") action:nil keyEquivalent:@""];
     facts.toolTip = T(@"Your name, QTH, rig, antenna, weather and more, as the scripts say them: in the station profile New QSO uses");
     ADIFBlockMenuItem(facts, ^{ station::cmdStationFacts(); });
 

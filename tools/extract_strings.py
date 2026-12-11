@@ -8,7 +8,8 @@ language's table (data/lang/<code>.json) and of the retired strings (data/lang-r
     tools/extract_strings.py --check         exit 1 when a table is malformed: a key no source
                                              has (stale), placeholders that differ, a plural
                                              without its forms; when the tables' keys differ;
-                                             or when a source uses a retired string again
+                                             or when a source uses a retired string again;
+                                             or when a text breaks the ellipsis rule (below)
                                              (the lang_check test runs this)
     tools/extract_strings.py --retire        move every stale key, with its translations, from
                                              the tables to the retired strings
@@ -21,6 +22,12 @@ names and notes (data/integrations/catalog.json), the plugin helpers' literal ar
 ADIFCheckbox, ADIFTextField, ADIFPopup items, addButton:, initWithTitle:, setStatus:, column
 titles, smallButton, pullDown, sectionTitle, wrapping, heading, syncHeading), the menu's names
 (setItem) and plural(n, "word") ("{n} word|{n} words").
+
+The ellipsis: ADIF Lint's own windows (buttons, their menus and frames, labels, sheets, statuses) write the single "…" (U+2026),
+as Apple does; the commands' titles registered with Nextpad++ (setItem) keep three periods, in English and in every table, as
+their shortcuts are kept under them (D17); so do the few texts ELLIPSIS_KEPT names, which write code's own notation or mirror a
+document. --check reads every literal of the plugin's and the core's sources (comments aside; the panel table, PanelTable.mm, among
+them) and every table's keys and texts.
 
 Every table has the same keys. A string no source uses any more is retired, not deleted: its
 entries go, with the key each followed in its table, to data/lang-retired.json, so that it comes
@@ -76,6 +83,10 @@ def joined(seq, objc):
     return ''.join(unescape(m) for m in re.findall(OBJC if objc else CPP, seq))
 
 
+# The number a ' follows, when it is C++14's digit separator (100'000, 0xFF'FF): it ends where the ' is.
+DIGITS = re.compile(r"(?<![\w.])[0-9][\w.']*$")
+
+
 def strip_comments(src):
     out, i, n = [], 0, len(src)
     while i < n:
@@ -86,6 +97,9 @@ def strip_comments(src):
                 j += 2 if src[j] == '\\' else 1
             out.append(src[i:j + 1])
             i = j + 1
+        elif c == "'" and DIGITS.search(src, max(0, i - 40), i):  # a digit separator (100'000), not a character
+            out.append(c)
+            i += 1
         elif c == "'":
             j = i + 1
             while j < n and src[j] != "'":
@@ -224,6 +238,50 @@ def keys():
         for m in re.finditer(r'\btrp\(\s*' + CPP_SEQ + r'\s*,\s*' + CPP_SEQ, src):
             add(joined(m.group(1), False) + '|' + joined(m.group(2), False), at(m.start()))
     return found
+
+
+# Where three periods stay (the ellipsis rule, above): (file, text in the literal); '' matches any.
+ELLIPSIS_KEPT = [
+    ('src/core/adif_rules.cpp', ''),   # the rule catalogue, as docs/RULES.md has it (the conformance test compares them)
+    ('src/core/adif_settings.h', ''),  # a stored record's key pattern, not shown
+    ('', '<!DOCTYPE ...>'),            # XML's own notation
+    ('', 'APP_...'),                   # a field name's pattern: APP_ and anything after it
+]
+COMMAND = re.compile(r'setItem\(\s*kCmd\w+\s*,\s*$')
+
+
+def ellipsis_kept(rel, text):
+    return any((not f or f == rel) and (not t or t in text) for f, t in ELLIPSIS_KEPT)
+
+
+def ellipsis_problems(have):
+    """Three periods where a window shows text, "…" in a command's title (its English or a table's), as the rule above says."""
+    problems, commands = [], set()
+    paths = (glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) + glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True) +
+             glob.glob(os.path.join(ROOT, 'src/core/*.cpp')) + glob.glob(os.path.join(ROOT, 'src/core/*.h')))
+    for path in sorted(paths):
+        rel = os.path.relpath(path, ROOT)
+        src = strip_comments(open(path, encoding='utf-8').read())
+        at = places(src, rel)
+        for m in re.finditer(r'(?<![\w\'])@?"((?:[^"\\\n]|\\.)*)"', src):
+            text = unescape(m.group(1))
+            command = rel == 'src/plugin/ADIFLint.mm' and COMMAND.search(src[src.rfind('\n', 0, m.start()) + 1:m.start()])
+            if command:
+                commands.add(text)
+                if '\u2026' in text:
+                    problems.append(f'{at(m.start())}: a command\'s title keeps three periods, as Nextpad++ has it (D17): {text!r}')
+            elif '...' in text and not ellipsis_kept(rel, text):
+                problems.append(f'{at(m.start())}: three periods where a window shows text: "\u2026" (U+2026): {text!r}')
+    for path, strings in sorted(have.items()):
+        for key, value in strings.items():
+            if key not in commands and '...' in key and not ellipsis_kept('', key):
+                problems.append(f'{path}: three periods in a window\'s text: "\u2026" (U+2026): {key!r}')
+            for text in (value.values() if isinstance(value, dict) else [value]):
+                if key in commands and '\u2026' in text:
+                    problems.append(f'{path}: a command\'s title keeps three periods in every language (D17): {key!r} -> {text!r}')
+                elif key not in commands and '...' in text and not ellipsis_kept('', key):
+                    problems.append(f'{path}: three periods in a window\'s text: "\u2026" (U+2026): {key!r} -> {text!r}')
+    return problems, sum('...' in c for c in commands)
 
 
 PRINTF = re.compile(r'%(\d+\$)?[-+ #0\']*[\d*]*(?:\.[\d*]+)?(?:hh|h|ll|l|z|j|t|L|q)?([@diouxXeEfFgGcsp])')
@@ -553,6 +611,9 @@ def main():
     problems += retired_problems(retired, found, have)
     bad += problems
     print(f'{os.path.basename(RETIRED)}: {len(retired)} retired strings, {len(problems)} problems')
+    problems, commands = ellipsis_problems(have)
+    bad += problems
+    print(f'ellipsis: "\u2026" in the windows\' texts, three periods in the {commands} commands\' titles that have them (D17), {len(problems)} problems')
     for p in bad[:60]:
         print(p)
     if any(': stale (no source has it): ' in p for p in bad):

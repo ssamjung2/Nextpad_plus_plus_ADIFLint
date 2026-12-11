@@ -193,7 +193,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     {
         bool started = edit(base, "K7AFS");
         std::string arrived = arrive(rec("K9NEW", "0900"), top);
-        [findButton(pane, @"Bulk Edit Selected...") performClick:nil];
+        [findButton(pane, @"Bulk Edit Selected…") performClick:nil];
         pump(0.2);
         NSWindow *bw = windowTitled(@"Bulk Edit");
         NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
@@ -524,7 +524,7 @@ void spreadsheet() {
               "the new QSO: today's date, BAND and MODE carried from the last record, CALL typed:\n%s", H.doc.c_str());
 
         // Add a field as a column, fill one cell, then remove the field from every record.
-        menuItem(gt.headerView.menu, @"Add Field...");
+        menuItem(gt.headerView.menu, @"Add Field…");
         NSMutableArray *combos = [NSMutableArray array];
         collect(gw.contentView, NSComboBox.class, combos);
         NSComboBox *addName = nil;
@@ -694,7 +694,7 @@ void rows() {
     shown(base);
     chosen = select({"K7BKV"}, nil);
     arrived = arriveAbove();
-    press(findButton(pane, @"Bulk Edit Selected..."));
+    press(findButton(pane, @"Bulk Edit Selected…"));
     NSWindow *bw = windowTitled(@"Bulk Edit");
     NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
                    *boxes = [NSMutableArray array];

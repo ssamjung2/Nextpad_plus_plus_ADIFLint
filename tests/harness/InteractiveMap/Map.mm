@@ -700,7 +700,7 @@ void opening() {
     colour = findPopupWith(mapw.contentView, @"Colour by band");
     programsMenu = findPopupWith(mapw.contentView, @"Show All");
     regionMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.region");
-    CHECK(proj && colour && [moreItem(@"map.display.open").title isEqualToString:@"Map Display..."] && !findPopupWith(mapw.contentView, @"Legend") &&
+    CHECK(proj && colour && [moreItem(@"map.display.open").title isEqualToString:@"Map Display…"] && !findPopupWith(mapw.contentView, @"Legend") &&
               programsMenu && regionMenu && (NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines") &&
               [proj itemAtIndex:3].enabled &&
               [[proj itemAtIndex:3].title isEqualToString:@"Globe from EN52WA"],

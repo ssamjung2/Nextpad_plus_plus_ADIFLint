@@ -45,11 +45,11 @@ const settingssearch::Entries &entries() {
         {@"settings.pota", @"settings.pota.update", N(@"Download"), N(@"Update")},
         {@"settings.outlines", nil, N(@"Park outlines")},
         {@"settings.outlines", @"settings.outlines.location", @"", nil, &settings::outlinesLocation.spec, true, N(@"POTA location, such as US-IL")},
-        {@"settings.outlines", @"settings.outlines.manage", N(@"Manage...")},
+        {@"settings.outlines", @"settings.outlines.manage", N(@"Manage…")},
         {@"settings.outlines", @"settings.outlines.download", N(@"Download")},
         {@"settings.mapdetail", nil, N(@"Map detail")},
         {@"settings.mapregions", nil, N(@"Offline map regions")},
-        {@"settings.mapregions", @"settings.mapregions.manage", N(@"Manage...")},
+        {@"settings.mapregions", @"settings.mapregions.manage", N(@"Manage…")},
         {@"settings.mapregions", @"settings.mapdetail.region", N(@"Region"), nil, nullptr, true},
         {@"settings.mapregions", @"settings.mapdetail.level", N(@"Detail"), nil, nullptr, true},
         {@"settings.mapregions", @"settings.mapdetail.check", N(@"Check Size")},
@@ -187,7 +187,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _lotwBusy = YES;
     _lotwFailed = NO;
     _lotwUpdate.enabled = NO;
-    _lotwStatus.stringValue = T(@"Downloading ARRL's LoTW user list...");
+    _lotwStatus.stringValue = T(@"Downloading ARRL's LoTW user list…");
     _lotwStatus.textColor = theme::faint();  // not a failure's red, as the others
     [self summarize];
     ADIFUpdateLotwUsers(^(BOOL ok, NSString *message) { [self setLotwUsersStatus:message ok:ok]; });
@@ -214,7 +214,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _iotaBusy = YES;
     _iotaFailed = NO;
     _iotaUpdate.enabled = NO;
-    _iotaStatus.stringValue = T(@"Downloading IOTA's group list...");
+    _iotaStatus.stringValue = T(@"Downloading IOTA's group list…");
     _iotaStatus.textColor = theme::faint();
     [self summarize];
     ADIFUpdateIotaGroups(^(BOOL ok, NSString *message) {
@@ -236,7 +236,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _countryBusy = YES;
     _countryFailed = NO;
     _countryUpdate.enabled = NO;
-    _countryStatus.stringValue = T(@"Downloading the newest country file...");
+    _countryStatus.stringValue = T(@"Downloading the newest country file…");
     _countryStatus.textColor = theme::faint();
     [self summarize];
     ADIFUpdateCountryData(^(BOOL ok, NSString *message) { [self setCountryStatus:message ok:ok]; });
@@ -451,7 +451,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _potaBusy = YES;
     _potaFailed = NO;
     _potaUpdate.enabled = NO;
-    _potaStatus.stringValue = T(@"Downloading POTA's park list...");
+    _potaStatus.stringValue = T(@"Downloading POTA's park list…");
     _potaStatus.textColor = theme::faint();
     [self summarize];
     ADIFUpdatePotaParks(^(BOOL ok, NSString *message) {
@@ -533,7 +533,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 // with its results watched (HIG, Sheets: "Use a panel instead of a sheet if people need to repeatedly provide input and observe
 // results"), and a download that takes minutes would hold a sheet over the whole window; Settings' account cards open in place too.
 - (NSButton *)manageButton:(NSString *)ident {
-    NSButton *manage = [NSButton buttonWithTitle:T(@"Manage...") target:self action:@selector(manage:)];
+    NSButton *manage = [NSButton buttonWithTitle:T(@"Manage…") target:self action:@selector(manage:)];
     [manage setButtonType:NSButtonTypePushOnPushOff];  // pressed while its parts show
     manage.identifier = ident;
     manage.accessibilityExpanded = NO;
@@ -649,7 +649,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailDownload.enabled = checked && !busy;
     _detailStop.enabled = busy;
     _detailCheck.enabled = !busy;
-    NSString *why = [message isEqualToString:@"Checking..."] ? T(@"Checking...") : T(@"Downloading");  // what runs
+    NSString *why = [message isEqualToString:@"Checking…"] ? T(@"Checking…") : T(@"Downloading");  // what runs
     [_detailRegionRow setAvailable:!busy reason:why];
     [_detailLevelRow setAvailable:!busy reason:why];
     _detailFailed = !ok;
@@ -669,7 +669,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     NSString *choice = _detailRegion.selectedItem.representedObject;
     NSNumber *zoom = [self selectedDetailZoom];
     if (choice && zoom) {
-        [self setMapDetailState:@"Checking..." ok:YES checked:NO busy:YES];
+        [self setMapDetailState:@"Checking…" ok:YES checked:NO busy:YES];
         mapdetail::check(choice.UTF8String ?: "", (int)zoom.integerValue, ^(BOOL ok, NSString *message) {
             [self setMapDetailState:message ok:ok checked:ok busy:NO];
         });

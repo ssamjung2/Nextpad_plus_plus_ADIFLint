@@ -176,7 +176,7 @@ MapHeader makeHeader() {
                                                      @"those in the POTA locations and US counties you choose (at first, your station's)",
                                       ^{ showParkPlaces(); });
     mw.parkPlacesButton.identifier = @"map.parkplaces.open";
-    mw.moreFilters = smallButton(@"More Filters...", @"Keep the QSOs in chosen places: continents, countries, zones, US states, counties and "
+    mw.moreFilters = smallButton(@"More Filters…", @"Keep the QSOs in chosen places: continents, countries, zones, US states, counties and "
                                                       @"regions, POTA locations; choose where unworked POTA parks show", ^{ showMoreFilters(); });
     mw.moreFilters.identifier = @"map.filter.more";
     mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)", ^{

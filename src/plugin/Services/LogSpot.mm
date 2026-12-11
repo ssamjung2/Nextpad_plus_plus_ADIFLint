@@ -186,7 +186,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
             else {
                 std::string json = adif::services::clubsotaSpotJson(myCall, first, field(fields, "FREQ"), mode,
                                                                     others.empty() ? "" : trf("also {refs}", {{"refs", others}}));
-                put(kClubsota, tr("ClubsOTA: sending..."));
+                put(kClubsota, tr("ClubsOTA: sending…"));
                 ADIFClubsotaSpot(agent, ADIFString(json), ^(BOOL ok, NSString *message) {
                     if (ok) clubsotaSpotted[key] = (long long)time(nullptr);
                     put(kClubsota, ok ? trf("ClubsOTA: spotted at {ref}.", {{"ref", first}})
@@ -205,7 +205,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
             else if (command.empty())
                 put(kCluster, tr("DX cluster: not sent (that callsign or frequency can't be spotted)."));
             else {
-                put(kCluster, tr("DX cluster: sending..."));  // first: clusterPost answers at once when the connection is down
+                put(kCluster, tr("DX cluster: sending…"));  // first: clusterPost answers at once when the connection is down
                 spotfeeds::clusterPost(command, call, ^(bool ok, const std::string &answer) {
                     if (ok) clusterSpotted[key] = (long long)time(nullptr);
                     bool unconfirmed = ok && answer == tr(spotfeeds::kPostUnconfirmed);  // posted, but the node didn't echo it
@@ -223,7 +223,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
             if (khz <= 0)
                 put(kHrdlog, tr("HRDLog.net On Air: not sent (no frequency)."));
             else if (!saidLately) {
-                put(kHrdlog, tr("HRDLog.net On Air: sending..."));
+                put(kHrdlog, tr("HRDLog.net On Air: sending…"));
                 long long hz = (long long)std::llround(khz * 1000);
                 ADIFHrdlogOnAir(agent, hz, ADIFString(mode), ADIFString(field(fields, "MY_RIG")), ADIFString(station), ^(BOOL ok, NSString *message) {
                     if (ok) onAirSent[key] = (long long)time(nullptr);
@@ -240,7 +240,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
         if (json.empty())
             put(kOpenHamClock, tr("OpenHamClock: not shown (it needs the station's grid)."));
         else {
-            put(kOpenHamClock, tr("OpenHamClock: sending..."));
+            put(kOpenHamClock, tr("OpenHamClock: sending…"));
             ADIFOpenHamClockQso(agent, ADIFString(json), ^(BOOL ok, NSString *message) {
                 put(kOpenHamClock, ok ? tr("OpenHamClock: on its map.") : trf("OpenHamClock: not shown: {why}", {{"why", ADIFStd(message ?: @"")}}));
             });

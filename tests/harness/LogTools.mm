@@ -100,7 +100,7 @@ void tools() {
         [sw2.contentView layoutSubtreeIfNeeded];
         NSView *charts = viewWithIdentifier(sw2.contentView, @"summary.charts");
         NSString *spoken = charts.accessibilityLabel;
-        NSButton *exportPng = findButton(sw2.contentView, @"Export PNG...");
+        NSButton *exportPng = findButton(sw2.contentView, @"Export PNG…");
         CHECK(charts && charts.window == sw2 && NSHeight(charts.frame) > 600 && [spoken hasPrefix:@"Charts of 11 QSOs"] &&
                   [spoken containsString:@"Most on "] && exportPng && !exportPng.hidden,
               "Log Summary's charts: %.0f points tall; \"%s\"", NSHeight(charts.frame), spoken.UTF8String);
@@ -353,7 +353,7 @@ void tools() {
     NSWindow *mw = windowTitled(@"Compare and Merge Logs");
     CHECK(mw != nil, "Compare and Merge Logs opens");
     if (mw) {
-        [findButton(mw.contentView, @"Choose...") performClick:nil];
+        [findButton(mw.contentView, @"Choose…") performClick:nil];
         NSTableView *mt = findTable(mw.contentView);
         NSInteger k1ab = -1, w2xy = -1;
         for (NSInteger row = 0; row < tableRows(mt); ++row) {
@@ -383,14 +383,14 @@ void tools() {
     run("Worked Before...");
     NSWindow *ww = windowTitled(@"Worked Before");
     if (ww) {
-        [findButton(ww.contentView, @"Choose...") performClick:nil];
+        [findButton(ww.contentView, @"Choose…") performClick:nil];
         NSMutableArray *searches = [NSMutableArray array];
         collect(ww.contentView, NSSearchField.class, searches);
         NSSearchField *callField = searches.firstObject;
         // The folder indexed: the window says so only when asked again (its search, still empty), not when the index is done.
         waitUntil([&] {
             [callField sendAction:callField.action to:callField.target];
-            return status(ww).find("Searched") != std::string::npos && status(ww).find("Updating...") == std::string::npos;
+            return status(ww).find("Searched") != std::string::npos && status(ww).find("Updating…") == std::string::npos;
         });
         callField.stringValue = @"VE3/K1AD/P";
         [callField sendAction:callField.action to:callField.target];
@@ -523,7 +523,7 @@ void sort() {
         for (NSTableColumn *c in tt.tableColumns)
             if ([c.title isEqualToString:@"TIME_ON"]) timeCol = c.identifier.integerValue;
         tt.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:[NSString stringWithFormat:@"%ld", (long)timeCol] ascending:NO] ];
-        [findButton(tw2.contentView, @"Organize Log...") performClick:nil];
+        [findButton(tw2.contentView, @"Organize Log…") performClick:nil];
         NSWindow *ow2 = windowTitled(@"Sort and Organize");
         NSMutableArray *combos = [NSMutableArray array], *pops = [NSMutableArray array];
         if (ow2) {
@@ -643,7 +643,7 @@ void stale() {
     run("Compare and Merge Logs...");
     NSWindow *mw = windowTitled(@"Compare and Merge Logs");
     if (mw) {
-        [findButton(mw.contentView, @"Choose...") performClick:nil];
+        [findButton(mw.contentView, @"Choose…") performClick:nil];
         NSButton *apply = findButton(mw.contentView, @"Apply 1");
         std::string then = edited();
         press(apply);

@@ -69,7 +69,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     _account.lineBreakMode = NSLineBreakByTruncatingTail;
     [_account setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                        forOrientation:NSLayoutConstraintOrientationHorizontal];
-    _settings = [NSButton buttonWithTitle:T(@"Settings...") target:self action:@selector(openSettings:)];
+    _settings = [NSButton buttonWithTitle:T(@"Settings…") target:self action:@selector(openSettings:)];
     _settings.toolTip = T(@"Accounts and API keys, kept in your Keychain");
     _sourcePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     struct { NSString *title; NSInteger source; } sources[] = {

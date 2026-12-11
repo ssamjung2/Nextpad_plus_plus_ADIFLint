@@ -85,7 +85,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
         {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels, &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
          N(@"Each grid square worked, in the map's colours"),
          N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
-         N(@"Field names (FN, EM...), and square names (FN31) when zoomed in"), true, nil, K::Worked, {}, {{{80, @selector(hitSquare:layer:at:lon:lat:)}}}},
+         N(@"Field names (FN, EM…), and square names (FN31) when zoomed in"), true, nil, K::Worked, {}, {{{80, @selector(hitSquare:layer:at:lon:lat:)}}}},
         {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels, &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
          nullptr,
          N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
@@ -125,7 +125,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
         {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines, &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
          N(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), coloured as Colour by says"),
          N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), false,
-         N(@"The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
+         N(@"The stations spotted now, from the sources chosen in Spots… (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
          @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
          K::None, {3, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},
     }};

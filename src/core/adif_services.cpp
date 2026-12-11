@@ -672,7 +672,7 @@ std::string pageWords(std::string_view html) {
             }
         }
         if (out.size() > 240) {
-            out += "...";
+            out += "…";
             break;
         }
     }

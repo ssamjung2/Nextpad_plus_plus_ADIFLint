@@ -22,12 +22,12 @@ static std::string indexStatus() {
     std::string folder = logsFolder();
     if (folder.empty()) return tr("Choose the folder that holds your logs. Its .adi and .adif files (and those in its subfolders) are searched.");
     std::string where = ADIFStd(tilde(folder));
-    if (idx.building && idx.folder != folder) return trf("Reading the logs in {folder}...", {{"folder", where}});
+    if (idx.building && idx.folder != folder) return trf("Reading the logs in {folder}…", {{"folder", where}});
     if (!idx.error.empty()) return trf("Could not read {folder}: {why}.", {{"folder", where}, {"why", idx.error}});
     std::string s = trf("Searched {qsos} in {logs} under {folder}.",
                         {{"qsos", plural(idx.qsos, "QSO")}, {"logs", plural(idx.logs.size(), "log")}, {"folder", where}});
     if (idx.skipped) s += " " + trf("Skipped {files} (unreadable, over 64 MB, or past 5000 files).", {{"files", plural(idx.skipped, "file")}});
-    if (idx.building) s += " " + tr("Updating...");
+    if (idx.building) s += " " + tr("Updating…");
     return s;
 }
 
@@ -71,7 +71,7 @@ void cmdWorkedBefore() {
         worked.folder = ADIFLabel(@"");
         worked.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [worked.folder.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
             chooseOpen(worked.w.window, @"Choose the folder that holds your ADIF logs", true, nil, ^(const std::string &dir) {
                 if (dir.empty()) return;

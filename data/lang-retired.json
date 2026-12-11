@@ -81,6 +81,38 @@
     "ko": "Account:"
    }
   },
+  "Add Field...": {
+   "translations": {
+    "de": "Feld hinzufügen...",
+    "es": "Añadir campo...",
+    "fr": "Ajouter un champ...",
+    "ja": "フィールドを追加...",
+    "ko": "필드 추가..."
+   },
+   "after": {
+    "de": "Add Column",
+    "es": "Add Column",
+    "fr": "Add Column",
+    "ja": "Add Column",
+    "ko": "Add Column"
+   }
+  },
+  "Add...": {
+   "translations": {
+    "de": "Hinzufügen...",
+    "es": "Añadir...",
+    "fr": "Ajouter...",
+    "ja": "追加...",
+    "ko": "추가..."
+   },
+   "after": {
+    "de": "Configured Accounts",
+    "es": "Configured Accounts",
+    "fr": "Configured Accounts",
+    "ja": "Configured Accounts",
+    "ko": "Configured Accounts"
+   }
+  },
   "Age:": {
    "translations": {
     "de": "Alter:",
@@ -95,6 +127,38 @@
     "fr": "Age##person",
     "ja": "Age##person",
     "ko": "Age##person"
+   }
+  },
+  "Applications...": {
+   "translations": {
+    "de": "Anwendungen...",
+    "es": "Aplicaciones...",
+    "fr": "Applications...",
+    "ja": "アプリケーション...",
+    "ko": "애플리케이션..."
+   },
+   "after": {
+    "de": "Applications",
+    "es": "Applications",
+    "fr": "Applications",
+    "ja": "Applications",
+    "ko": "Applications"
+   }
+  },
+  "Bulk Edit Selected...": {
+   "translations": {
+    "de": "Auswahl gemeinsam bearbeiten...",
+    "es": "Edición en bloque de la selección...",
+    "fr": "Modification groupée de la sélection...",
+    "ja": "選択項目を一括編集...",
+    "ko": "선택 항목 일괄 편집..."
+   },
+   "after": {
+    "de": "Bulk Edit",
+    "es": "Bulk Edit",
+    "fr": "Bulk Edit",
+    "ja": "Bulk Edit",
+    "ko": "Bulk Edit"
    }
   },
   "By layer: dots, triangles, diamonds": {
@@ -113,6 +177,22 @@
     "ko": "By a fixed amount"
    }
   },
+  "Calls, references (a POTA park, an IOTA group...) and DXCC entities to watch for. When one is spotted, it shows in My watch list (Live's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.": {
+   "translations": {
+    "de": "Rufzeichen, Referenzen (ein POTA-Park, eine IOTA-Gruppe...) und DXCC-Gebiete, auf die geachtet wird. Wird eines gespottet, erscheint es in Meine Beobachtungsliste (Schnellansichten von Live), mit einem Stern zuerst unter den Spots und unter der Glocke oben. Beobachten im Auswahlbereich fügt das Gewählte hinzu.",
+    "es": "Indicativos, referencias (un parque POTA, un grupo IOTA...) y entidades DXCC que vigilar. Cuando se spotea uno, aparece en Mi lista de vigilancia (las vistas rápidas de En vivo), primero entre los spots con una estrella, y bajo la campana de arriba. Vigilar, en el panel de selección, añade lo que elegiste.",
+    "fr": "Les indicatifs, les références (un parc POTA, un groupe IOTA...) et les entités DXCC à surveiller. Quand l'un d'eux est spotté, il apparaît dans Ma liste de surveillance (les vues rapides d'En direct), en tête des spots avec une étoile, et sous la cloche en haut. Surveiller, dans le panneau de sélection, ajoute ce que vous avez choisi.",
+    "ja": "注目するコールサイン、リファレンス(POTA公園、IOTAグループ...)、DXCCエンティティです。いずれかがスポットされると、マイ注目リスト(ライブのクイックビュー)に、スポットの先頭に星付きで、上部のベルの下に表示されます。選択パネルの「注目」で選んだものを追加できます。",
+    "ko": "지켜볼 호출부호, 참조 번호(POTA 공원, IOTA 그룹...)와 DXCC 엔티티입니다. 하나가 스팟되면 내 관심 목록(라이브의 빠른 보기)에, 스팟 중 맨 앞에 별과 함께, 그리고 위쪽의 종 아래에 나타납니다. 선택 패널의 관심 등록은 고른 것을 추가합니다."
+   },
+   "after": {
+    "de": "Callbook data from HamQTH.com",
+    "es": "Callbook data from HamQTH.com",
+    "fr": "Callbook data from HamQTH.com",
+    "ja": "Callbook data from HamQTH.com",
+    "ko": "Callbook data from HamQTH.com"
+   }
+  },
   "Chasing: the Map over the spots, New QSO and Operating Aids beside them": {
    "translations": {
     "de": "Jagd: die Karte über den Spots, daneben Neues QSO und Betriebshilfen",
@@ -127,6 +207,22 @@
     "fr": "Add Clock",
     "ja": "Add Clock",
     "ko": "Add Clock"
+   }
+  },
+  "Checking...": {
+   "translations": {
+    "de": "Wird geprüft...",
+    "es": "Comprobando...",
+    "fr": "Vérification...",
+    "ja": "確認中...",
+    "ko": "확인 중..."
+   },
+   "after": {
+    "de": "Checked against ADIF {version}; the log declares no version.",
+    "es": "Checked against ADIF {version}; the log declares no version.",
+    "fr": "Checked against ADIF {version}; the log declares no version.",
+    "ja": "Checked against ADIF {version}; the log declares no version.",
+    "ko": "Checked against ADIF {version}; the log declares no version."
    }
   },
   "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3. Country data by Jim Reisert AD1C (MIT licence).": {
@@ -159,6 +255,22 @@
     "fr": "Choose a log file another program adds QSOs to",
     "ja": "Choose a log file another program adds QSOs to",
     "ko": "Choose a log file another program adds QSOs to"
+   }
+  },
+  "Choose...": {
+   "translations": {
+    "de": "Wählen...",
+    "es": "Elegir...",
+    "fr": "Choisir...",
+    "ja": "選択...",
+    "ko": "선택..."
+   },
+   "after": {
+    "de": "Choose the scripts to remove.",
+    "es": "Choose the scripts to remove.",
+    "fr": "Choose the scripts to remove.",
+    "ja": "Choose the scripts to remove.",
+    "ko": "Choose the scripts to remove."
    }
   },
   "Club:": {
@@ -209,6 +321,22 @@
     "ko": "Contacts in View ({n})"
    }
   },
+  "Contest...": {
+   "translations": {
+    "de": "Contest...",
+    "es": "Concurso...",
+    "fr": "Concours...",
+    "ja": "コンテスト...",
+    "ko": "콘테스트..."
+   },
+   "after": {
+    "de": "Contest",
+    "es": "Contest",
+    "fr": "Contest",
+    "ja": "Contest",
+    "ko": "Contest"
+   }
+  },
   "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
    "translations": {
     "de": "Die Karte so kopieren, wie sie jetzt zu sehen ist, mit Legende, zum Einfügen in eine Nachricht oder ein Dokument (PNG exportieren... speichert sie)",
@@ -241,6 +369,70 @@
     "ko": "{h} h {m} min"
    }
   },
+  "Custom Range...": {
+   "translations": {
+    "de": "Eigener Zeitraum...",
+    "es": "Rango personalizado...",
+    "fr": "Période choisie...",
+    "ja": "期間を指定...",
+    "ko": "기간 지정..."
+   },
+   "after": {
+    "de": "Crosshairs",
+    "es": "Crosshairs",
+    "fr": "Crosshairs",
+    "ja": "Crosshairs",
+    "ko": "Crosshairs"
+   }
+  },
+  "DX cluster: connected to {node}, logging in...": {
+   "translations": {
+    "de": "DX-Cluster: mit {node} verbunden, Anmeldung...",
+    "es": "DX cluster: conectado a {node}, iniciando sesión...",
+    "fr": "DX cluster : connecté à {node}, connexion de l'indicatif...",
+    "ja": "DX クラスター: {node} に接続しました。ログイン中...",
+    "ko": "DX 클러스터: {node}에 연결됨, 로그인하는 중..."
+   },
+   "after": {
+    "de": "DX cluster: connected to {node} as {call}.",
+    "es": "DX cluster: connected to {node} as {call}.",
+    "fr": "DX cluster: connected to {node} as {call}.",
+    "ja": "DX cluster: connected to {node} as {call}.",
+    "ko": "DX cluster: connected to {node} as {call}."
+   }
+  },
+  "DX cluster: connecting to {node}...": {
+   "translations": {
+    "de": "DX-Cluster: Verbindung zu {node}...",
+    "es": "DX cluster: conectando con {node}...",
+    "fr": "DX cluster : connexion à {node}...",
+    "ja": "DX クラスター: {node} に接続中...",
+    "ko": "DX 클러스터: {node}에 연결하는 중..."
+   },
+   "after": {
+    "de": "DX cluster: connected to {node}, logging in…",
+    "es": "DX cluster: connected to {node}, logging in…",
+    "fr": "DX cluster: connected to {node}, logging in…",
+    "ja": "DX cluster: connected to {node}, logging in…",
+    "ko": "DX cluster: connected to {node}, logging in…"
+   }
+  },
+  "DX cluster: sending...": {
+   "translations": {
+    "de": "DX-Cluster: wird gesendet...",
+    "es": "DX cluster: enviando...",
+    "fr": "DX cluster : envoi...",
+    "ja": "DX クラスター: 送信中...",
+    "ko": "DX 클러스터: 보내는 중..."
+   },
+   "after": {
+    "de": "DX cluster: not spotted: {answer}",
+    "es": "DX cluster: not spotted: {answer}",
+    "fr": "DX cluster: not spotted: {answer}",
+    "ja": "DX cluster: not spotted: {answer}",
+    "ko": "DX cluster: not spotted: {answer}"
+   }
+  },
   "DXCC entity, CQ and ITU zones and continent from a call's prefix, offline, for Enrich from Country Data and New QSO. From Jim Reisert AD1C's country files (country-files.com, MIT licence), updated every few weeks. Update downloads the newest release.": {
    "translations": {
     "de": "DXCC-Gebiet, CQ- und ITU-Zone und Kontinent aus dem Präfix eines Rufzeichens, offline, für Ergänzen aus Länderdaten und Neues QSO. Aus den Länderdateien von Jim Reisert AD1C (country-files.com, MIT-Lizenz), alle paar Wochen aktualisiert. Aktualisieren lädt die neueste Ausgabe.",
@@ -271,6 +463,22 @@
     "fr": "Country data, LoTW users, award references and service accounts.",
     "ja": "Country data, LoTW users, award references and service accounts.",
     "ko": "Country data, LoTW users, award references and service accounts."
+   }
+  },
+  "Delete Saved Layout...": {
+   "translations": {
+    "de": "Gespeichertes Layout löschen...",
+    "es": "Eliminar diseño guardado...",
+    "fr": "Supprimer la disposition enregistrée...",
+    "ja": "保存したレイアウトを削除...",
+    "ko": "저장된 레이아웃 삭제..."
+   },
+   "after": {
+    "de": "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.",
+    "es": "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.",
+    "fr": "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.",
+    "ja": "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.",
+    "ko": "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others."
    }
   },
   "Digital (RTTY, PSK...)": {
@@ -337,6 +545,118 @@
     "ko": "Downloaded {region}: {size}. Zoom in on the Map to see it."
    }
   },
+  "Downloading ARRL's LoTW user list...": {
+   "translations": {
+    "de": "ARRLs LoTW-Nutzerliste wird geladen...",
+    "es": "Descargando la lista de usuarios de LoTW de la ARRL...",
+    "fr": "Téléchargement de la liste des utilisateurs LoTW de l'ARRL...",
+    "ja": "ARRL の LoTW ユーザー一覧をダウンロード中...",
+    "ko": "ARRL의 LoTW 사용자 목록을 내려받는 중..."
+   },
+   "after": {
+    "de": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "es": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "fr": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "ja": "Downloaded {region}: {size}. Zoom in on the Map to see it.",
+    "ko": "Downloaded {region}: {size}. Zoom in on the Map to see it."
+   }
+  },
+  "Downloading IOTA's group list...": {
+   "translations": {
+    "de": "IOTA-Gruppenliste wird geladen...",
+    "es": "Descargando la lista de grupos IOTA...",
+    "fr": "Téléchargement de la liste des groupes IOTA...",
+    "ja": "IOTA のグループ一覧をダウンロード中...",
+    "ko": "IOTA 그룹 목록을 내려받는 중..."
+   },
+   "after": {
+    "de": "Downloading ARRL's LoTW user list…",
+    "es": "Downloading ARRL's LoTW user list…",
+    "fr": "Downloading ARRL's LoTW user list…",
+    "ja": "Downloading ARRL's LoTW user list…",
+    "ko": "Downloading ARRL's LoTW user list…"
+   }
+  },
+  "Downloading POTA's park list...": {
+   "translations": {
+    "de": "POTA-Parkliste wird geladen...",
+    "es": "Descargando la lista de parques de POTA...",
+    "fr": "Téléchargement de la liste des parcs POTA...",
+    "ja": "POTA の公園一覧をダウンロード中...",
+    "ko": "POTA 공원 목록을 내려받는 중..."
+   },
+   "after": {
+    "de": "Downloading IOTA's group list…",
+    "es": "Downloading IOTA's group list…",
+    "fr": "Downloading IOTA's group list…",
+    "ja": "Downloading IOTA's group list…",
+    "ko": "Downloading IOTA's group list…"
+   }
+  },
+  "Downloading the newest country file...": {
+   "translations": {
+    "de": "Neueste Länderdatei wird geladen...",
+    "es": "Descargando el archivo de países más reciente...",
+    "fr": "Téléchargement du fichier de pays le plus récent...",
+    "ja": "最新の国ファイルをダウンロード中...",
+    "ko": "최신 국가 파일을 내려받는 중..."
+   },
+   "after": {
+    "de": "Downloading POTA's park list…",
+    "es": "Downloading POTA's park list…",
+    "fr": "Downloading POTA's park list…",
+    "ja": "Downloading POTA's park list…",
+    "ko": "Downloading POTA's park list…"
+   }
+  },
+  "Downloading your QSOs from {site}...": {
+   "translations": {
+    "de": "Ihre QSOs werden von {site} geladen...",
+    "es": "Descargando tus QSO de {site}...",
+    "fr": "Téléchargement de vos QSO depuis {site}...",
+    "ja": "{site} から自分の QSO をダウンロード中...",
+    "ko": "{site}에서 내 QSO를 내려받는 중..."
+   },
+   "after": {
+    "de": "Downloading the newest country file…",
+    "es": "Downloading the newest country file…",
+    "fr": "Downloading the newest country file…",
+    "ja": "Downloading the newest country file…",
+    "ko": "Downloading the newest country file…"
+   }
+  },
+  "Downloading {region}: {done} of {total}...": {
+   "translations": {
+    "de": "{region} wird geladen: {done} von {total}...",
+    "es": "Descargando {region}: {done} de {total}...",
+    "fr": "Téléchargement de {region} : {done} sur {total}...",
+    "ja": "{region} をダウンロード中: {total} 中 {done}...",
+    "ko": "{region} 내려받는 중: {total} 중 {done}..."
+   },
+   "after": {
+    "de": "Downloading your QSOs from {site}…",
+    "es": "Downloading your QSOs from {site}…",
+    "fr": "Downloading your QSOs from {site}…",
+    "ja": "Downloading your QSOs from {site}…",
+    "ko": "Downloading your QSOs from {site}…"
+   }
+  },
+  "Downloading {region}: {size}...": {
+   "translations": {
+    "de": "{region} wird geladen: {size}...",
+    "es": "Descargando {region}: {size}...",
+    "fr": "Téléchargement de {region} : {size}...",
+    "ja": "{region} をダウンロード中: {size}...",
+    "ko": "{region} 내려받는 중: {size}..."
+   },
+   "after": {
+    "de": "Downloading {region}: {done} of {total}…",
+    "es": "Downloading {region}: {done} of {total}…",
+    "fr": "Downloading {region}: {done} of {total}…",
+    "ja": "Downloading {region}: {done} of {total}…",
+    "ko": "Downloading {region}: {done} of {total}…"
+   }
+  },
   "Draws IOTA's island groups on the Map (Overlays: IOTA), with the groups in your log filled in. The group list is © RSGB and IOTA Ltd, who allow downloading it for your own personal, non-commercial use, so ADIF Lint doesn't include it: Download fetches it from iota-world.org (about 290 KB) into the plugin's settings folder on this Mac. Download again to update it.": {
    "translations": {
     "de": "Zeichnet die IOTA-Inselgruppen auf die Karte (Überlagerungen: IOTA) und füllt die Gruppen in Ihrem Log. Die Gruppenliste ist © RSGB and IOTA Ltd, die das Herunterladen nur für den persönlichen, nichtkommerziellen Gebrauch erlauben; deshalb liegt sie ADIF Lint nicht bei: Herunterladen holt sie von iota-world.org (etwa 290 KB) in den Einstellungsordner des Plugins auf diesem Mac. Erneut herunterladen, um sie zu aktualisieren.",
@@ -401,6 +721,54 @@
     "ko": "Each US state worked, shaded: from STATE, else where the QSO was"
    }
   },
+  "Edit Profiles...": {
+   "translations": {
+    "de": "Profile bearbeiten...",
+    "es": "Editar perfiles...",
+    "fr": "Modifier les profils...",
+    "ja": "プロファイルを編集...",
+    "ko": "프로필 편집..."
+   },
+   "after": {
+    "de": "East South Central",
+    "es": "East South Central",
+    "fr": "East South Central",
+    "ja": "East South Central",
+    "ko": "East South Central"
+   }
+  },
+  "Edit Scripts...": {
+   "translations": {
+    "de": "Skripte bearbeiten...",
+    "es": "Editar guiones...",
+    "fr": "Modifier les scripts...",
+    "ja": "スクリプトを編集...",
+    "ko": "스크립트 편집..."
+   },
+   "after": {
+    "de": "Edit Settings",
+    "es": "Edit Settings",
+    "fr": "Edit Settings",
+    "ja": "Edit Settings",
+    "ko": "Edit Settings"
+   }
+  },
+  "Edit Watch List...": {
+   "translations": {
+    "de": "Beobachtungsliste bearbeiten...",
+    "es": "Editar la lista de vigilancia...",
+    "fr": "Modifier la liste de surveillance...",
+    "ja": "注目リストを編集...",
+    "ko": "관심 목록 편집..."
+   },
+   "after": {
+    "de": "Edit Scripts…",
+    "es": "Edit Scripts…",
+    "fr": "Edit Scripts…",
+    "ja": "Edit Scripts…",
+    "ko": "Edit Scripts…"
+   }
+  },
   "Every Map Display setting back as it was at first (the Map's layers stay as they are)": {
    "translations": {
     "de": "Alle Einstellungen der Kartenanzeige auf den Anfangszustand zurücksetzen (die Ebenen der Karte bleiben, wie sie sind)",
@@ -447,6 +815,70 @@
     "fr": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
     "ja": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default.",
     "ko": "Each account signs ADIF Lint in to an online service. Look up uses the account marked as the default."
+   }
+  },
+  "Export CSV...": {
+   "translations": {
+    "de": "CSV exportieren...",
+    "es": "Exportar CSV...",
+    "fr": "Exporter en CSV...",
+    "ja": "CSV をエクスポート...",
+    "ko": "CSV 내보내기..."
+   },
+   "after": {
+    "de": "Export CSV",
+    "es": "Export CSV",
+    "fr": "Export CSV",
+    "ja": "Export CSV",
+    "ko": "Export CSV"
+   }
+  },
+  "Export Logs...": {
+   "translations": {
+    "de": "Logs exportieren...",
+    "es": "Exportar logs...",
+    "fr": "Exporter les journaux...",
+    "ja": "ログをエクスポート...",
+    "ko": "로그 내보내기..."
+   },
+   "after": {
+    "de": "Export Cabrillo",
+    "es": "Export Cabrillo",
+    "fr": "Export Cabrillo",
+    "ja": "Export Cabrillo",
+    "ko": "Export Cabrillo"
+   }
+  },
+  "Export PNG...": {
+   "translations": {
+    "de": "PNG exportieren...",
+    "es": "Exportar PNG...",
+    "fr": "Exporter en PNG...",
+    "ja": "PNG をエクスポート...",
+    "ko": "PNG 내보내기..."
+   },
+   "after": {
+    "de": "Export Logs…",
+    "es": "Export Logs…",
+    "fr": "Export Logs…",
+    "ja": "Export Logs…",
+    "ko": "Export Logs…"
+   }
+  },
+  "Fetching spots from {site}...": {
+   "translations": {
+    "de": "Spots werden von {site} abgerufen...",
+    "es": "Obteniendo spots de {site}...",
+    "fr": "Récupération des spots depuis {site}...",
+    "ja": "{site} からスポットを取得中...",
+    "ko": "{site}에서 스팟을 가져오는 중..."
+   },
+   "after": {
+    "de": "Faint, in the spot's colour",
+    "es": "Faint, in the spot's colour",
+    "fr": "Faint, in the spot's colour",
+    "ja": "Faint, in the spot's colour",
+    "ko": "Faint, in the spot's colour"
    }
   },
   "Field Day: answer with your exchange": {
@@ -513,6 +945,118 @@
     "ko": "Field Day: received, RR73"
    }
   },
+  "Field names (FN, EM...), and square names (FN31) when zoomed in": {
+   "translations": {
+    "de": "Feldnamen (FN, EM...) und beim Zoomen Quadratnamen (FN31)",
+    "es": "Nombres de campos (FN, EM...) y de cuadrículas (FN31) al acercar",
+    "fr": "Noms des champs (FN, EM...), et des carrés (FN31) en zoomant",
+    "ja": "フィールド名 (FN、EM...)、拡大するとスクエア名 (FN31)",
+    "ko": "필드 이름(FN, EM...), 확대하면 스퀘어 이름(FN31)"
+   },
+   "after": {
+    "de": "Field name, e.g. RST_SENT",
+    "es": "Field name, e.g. RST_SENT",
+    "fr": "Field name, e.g. RST_SENT",
+    "ja": "Field name, e.g. RST_SENT",
+    "ko": "Field name, e.g. RST_SENT"
+   }
+  },
+  "Fields...": {
+   "translations": {
+    "de": "Felder...",
+    "es": "Campos...",
+    "fr": "Champs...",
+    "ja": "フィールド...",
+    "ko": "필드..."
+   },
+   "after": {
+    "de": "Fields you can add",
+    "es": "Fields you can add",
+    "fr": "Fields you can add",
+    "ja": "Fields you can add",
+    "ko": "Fields you can add"
+   }
+  },
+  "Filter: call, park, mode...": {
+   "translations": {
+    "de": "Filter: Rufzeichen, Park, Betriebsart...",
+    "es": "Filtro: indicativo, parque, modo...",
+    "fr": "Filtre : indicatif, parc, mode...",
+    "ja": "フィルタ: コールサイン、公園、モード...",
+    "ko": "필터: 호출부호, 공원, 모드..."
+   },
+   "after": {
+    "de": "Filled {field} = {value} down {records} (one undo step).",
+    "es": "Filled {field} = {value} down {records} (one undo step).",
+    "fr": "Filled {field} = {value} down {records} (one undo step).",
+    "ja": "Filled {field} = {value} down {records} (one undo step).",
+    "ko": "Filled {field} = {value} down {records} (one undo step)."
+   }
+  },
+  "Filter: call, park, state...": {
+   "translations": {
+    "de": "Filter: Rufzeichen, Park, Bundesstaat...",
+    "es": "Filtro: indicativo, parque, estado...",
+    "fr": "Filtre : indicatif, parc, État...",
+    "ja": "フィルタ: コールサイン、公園、州...",
+    "ko": "필터: 호출부호, 공원, 주..."
+   },
+   "after": {
+    "de": "Filter: call, park, mode…",
+    "es": "Filter: call, park, mode…",
+    "fr": "Filter: call, park, mode…",
+    "ja": "Filter: call, park, mode…",
+    "ko": "Filter: call, park, mode…"
+   }
+  },
+  "Filter: field, words...": {
+   "translations": {
+    "de": "Filter: Feld, Wörter...",
+    "es": "Filtro: campo, palabras...",
+    "fr": "Filtre : champ, mots...",
+    "ja": "フィルタ: フィールド、語句...",
+    "ko": "필터: 필드, 단어..."
+   },
+   "after": {
+    "de": "Filter: call, park, state…",
+    "es": "Filter: call, park, state…",
+    "fr": "Filter: call, park, state…",
+    "ja": "Filter: call, park, state…",
+    "ko": "Filter: call, park, state…"
+   }
+  },
+  "Finish...": {
+   "translations": {
+    "de": "Beenden...",
+    "es": "Terminar...",
+    "fr": "Terminer...",
+    "ja": "終了...",
+    "ko": "완료..."
+   },
+   "after": {
+    "de": "Find:",
+    "es": "Find:",
+    "fr": "Find:",
+    "ja": "Find:",
+    "ko": "Find:"
+   }
+  },
+  "Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload... sends the QSOs to QRZ.com, LoTW, Club Log or eQSL.": {
+   "translations": {
+    "de": "{refs} beendet. Beheben Sie, was Log prüfen auflistet, sichern Sie die Dateien unter Exportieren, dann {next}. Hochladen... sendet die QSOs an QRZ.com, LoTW, Club Log oder eQSL.",
+    "es": "{refs} terminada. Repara lo que liste Comprobar el log, guarda los archivos en Exportar y luego {next}. Subir... envía los QSO a QRZ.com, LoTW, Club Log o eQSL.",
+    "fr": "{refs} terminé. Réparez ce que liste Vérifier le journal, enregistrez les fichiers dans Exporter, puis {next}. Envoyer... transmet les QSO à QRZ.com, LoTW, Club Log ou eQSL.",
+    "ja": "{refs} を終了しました。「ログをチェック」に出る問題を直し、「エクスポート」でファイルを保存してから、{next}。「アップロード...」で QSO を QRZ.com、LoTW、Club Log、eQSL に送ります。",
+    "ko": "{refs}을(를) 마쳤습니다. 로그 검사에 나오는 문제를 고치고, 내보내기에서 파일을 저장한 뒤 {next}. 업로드...는 QSO를 QRZ.com, LoTW, Club Log, eQSL로 보냅니다."
+   },
+   "after": {
+    "de": "Finish…",
+    "es": "Finish…",
+    "fr": "Finish…",
+    "ja": "Finish…",
+    "ko": "Finish…"
+   }
+  },
   "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": {
    "translations": {
     "de": "Für die Parks, deren Umrisse Sie heruntergeladen haben (Einstellungen, POTA-Parks, Park-Umrisse): ein Abzeichen auf dem Umriss, oder nur der Umriss und die Beschriftung des Parks, sobald er groß genug zu sehen ist (weiter herausgezoomt wieder das Abzeichen)",
@@ -543,6 +1087,22 @@
     "fr": "Data & Awards",
     "ja": "Data & Awards",
     "ko": "Data & Awards"
+   }
+  },
+  "Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie...), above all when signals are weak": {
+   "translations": {
+    "de": "Ihr Rufzeichen im ITU-Buchstabieralphabet geben (Alfa, Bravo, Charlie...), vor allem bei schwachen Signalen",
+    "es": "Dé su indicativo con el alfabeto fonético de la UIT (Alfa, Bravo, Charlie...), sobre todo con señales débiles",
+    "fr": "Donnez votre indicatif avec l’alphabet phonétique de l’UIT (Alfa, Bravo, Charlie...), surtout quand les signaux sont faibles",
+    "ja": "特に信号が弱いときは、自局のコールサインを ITU フォネティック (Alfa、Bravo、Charlie...) で",
+    "ko": "특히 신호가 약할 때는 내 호출부호를 ITU 음성 문자(Alfa, Bravo, Charlie...)로"
+   },
+   "after": {
+    "de": "Get space weather from NOAA SWPC",
+    "es": "Get space weather from NOAA SWPC",
+    "fr": "Get space weather from NOAA SWPC",
+    "ja": "Get space weather from NOAA SWPC",
+    "ko": "Get space weather from NOAA SWPC"
    }
   },
   "Grid squares:": {
@@ -607,6 +1167,38 @@
     "fr": "IOTA groups confirmed, of those in IOTA's list",
     "ja": "IOTA groups confirmed, of those in IOTA's list",
     "ko": "IOTA groups confirmed, of those in IOTA's list"
+   }
+  },
+  "Info...": {
+   "translations": {
+    "de": "Info...",
+    "es": "Información...",
+    "fr": "Infos...",
+    "ja": "情報...",
+    "ko": "정보..."
+   },
+   "after": {
+    "de": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "es": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "fr": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "ja": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "ko": "Forget the defaults you saved for this style, and reset it to the recommended ones"
+   }
+  },
+  "It leaves the list until you add it again (Add...).": {
+   "translations": {
+    "de": "Sie verschwindet aus der Liste, bis Sie sie erneut hinzufügen (Hinzufügen...).",
+    "es": "Sale de la lista hasta que vuelvas a añadirla (Añadir...).",
+    "fr": "Elle quitte la liste jusqu'à ce que vous la rajoutiez (Ajouter...).",
+    "ja": "もう一度追加する (追加...) まで、一覧から外れます。",
+    "ko": "다시 추가할 때(추가...)까지 목록에서 빠집니다."
+   },
+   "after": {
+    "de": "It isn't an ADIF log.",
+    "es": "It isn't an ADIF log.",
+    "fr": "It isn't an ADIF log.",
+    "ja": "It isn't an ADIF log.",
+    "ko": "It isn't an ADIF log."
    }
   },
   "Labels show:": {
@@ -737,6 +1329,38 @@
     "ko": "LoTW (last upload)"
    }
   },
+  "Looking up %zu calls, %zu at a time...": {
+   "translations": {
+    "de": "%zu Rufzeichen werden nachgeschlagen, %zu auf einmal...",
+    "es": "Buscando %zu indicativos, %zu a la vez...",
+    "fr": "Recherche de %zu indicatifs, %zu à la fois...",
+    "ja": "%zu 件のコールサインを検索中、一度に %zu 件...",
+    "ko": "호출부호 %zu개 조회 중, 한 번에 %zu개..."
+   },
+   "after": {
+    "de": "Looked up {n} of {count} calls",
+    "es": "Looked up {n} of {count} calls",
+    "fr": "Looked up {n} of {count} calls",
+    "ja": "Looked up {n} of {count} calls",
+    "ko": "Looked up {n} of {count} calls"
+   }
+  },
+  "Manage...": {
+   "translations": {
+    "de": "Verwalten...",
+    "es": "Gestionar...",
+    "fr": "Gérer...",
+    "ja": "管理...",
+    "ko": "관리..."
+   },
+   "after": {
+    "de": "Lookups",
+    "es": "Lookups",
+    "fr": "Lookups",
+    "ja": "Lookups",
+    "ko": "Lookups"
+   }
+  },
   "Map Detail": {
    "translations": {
     "de": "Kartendetails",
@@ -767,6 +1391,22 @@
     "fr": "ADIF Lint Settings",
     "ja": "ADIF Lint Settings",
     "ko": "ADIF Lint Settings"
+   }
+  },
+  "Map Display...": {
+   "translations": {
+    "de": "Kartenanzeige...",
+    "es": "Vista del mapa...",
+    "fr": "Affichage de la carte...",
+    "ja": "マップ表示...",
+    "ko": "지도 표시..."
+   },
+   "after": {
+    "de": "Map Display",
+    "es": "Map Display",
+    "fr": "Map Display",
+    "ja": "Map Display",
+    "ko": "Map Display"
    }
   },
   "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": {
@@ -817,6 +1457,70 @@
     "ko": "Markers and calls"
    }
   },
+  "More Filters (%zu)...": {
+   "translations": {
+    "de": "Weitere Filter (%zu)...",
+    "es": "Más filtros (%zu)...",
+    "fr": "Autres filtres (%zu)...",
+    "ja": "その他のフィルタ (%zu)...",
+    "ko": "필터 더 보기(%zu)..."
+   },
+   "after": {
+    "de": "Monday",
+    "es": "Monday",
+    "fr": "Monday",
+    "ja": "Monday",
+    "ko": "Monday"
+   }
+  },
+  "More Filters...": {
+   "translations": {
+    "de": "Weitere Filter...",
+    "es": "Más filtros...",
+    "fr": "Autres filtres...",
+    "ja": "その他のフィルタ...",
+    "ko": "필터 더 보기..."
+   },
+   "after": {
+    "de": "More Filters (%zu)…",
+    "es": "More Filters (%zu)…",
+    "fr": "More Filters (%zu)…",
+    "ja": "More Filters (%zu)…",
+    "ko": "More Filters (%zu)…"
+   }
+  },
+  "NOAA SWPC: asking...": {
+   "translations": {
+    "de": "NOAA SWPC: wird abgefragt...",
+    "es": "NOAA SWPC: consultando...",
+    "fr": "NOAA SWPC : interrogation...",
+    "ja": "NOAA SWPC: 問い合わせ中...",
+    "ko": "NOAA SWPC: 요청 중..."
+   },
+   "after": {
+    "de": "NOAA SWPC was asked less than a minute ago",
+    "es": "NOAA SWPC was asked less than a minute ago",
+    "fr": "NOAA SWPC was asked less than a minute ago",
+    "ja": "NOAA SWPC was asked less than a minute ago",
+    "ko": "NOAA SWPC was asked less than a minute ago"
+   }
+  },
+  "New File...": {
+   "translations": {
+    "de": "Neue Datei...",
+    "es": "Nuevo archivo...",
+    "fr": "Nouveau fichier...",
+    "ja": "新規ファイル...",
+    "ko": "새 파일..."
+   },
+   "after": {
+    "de": "{distance} at {bearing}°",
+    "es": "{distance} at {bearing}°",
+    "fr": "{distance} at {bearing}°",
+    "ja": "{distance} at {bearing}°",
+    "ko": "{distance} at {bearing}°"
+   }
+  },
   "Night Mode sets the Night (red) palette while it is on (Preferences).": {
    "translations": {
     "de": "Der Nachtmodus stellt die Palette Nacht (rot) ein, solange er an ist (Einstellungen).",
@@ -831,6 +1535,38 @@
     "fr": "Night Mode sets the Night (red) palette while it is on (General).",
     "ja": "Night Mode sets the Night (red) palette while it is on (General).",
     "ko": "Night Mode sets the Night (red) palette while it is on (General)."
+   }
+  },
+  "No contest is running: Contest... in New QSO chooses one, and its exchange": {
+   "translations": {
+    "de": "Kein Contest läuft: „Contest...“ in „Neues QSO“ wählt einen, mit seinem Austausch",
+    "es": "No hay ningún concurso en marcha: «Concurso...» en Nuevo QSO elige uno, y su intercambio",
+    "fr": "Aucun concours en cours : « Concours... » dans Nouveau QSO en choisit un, et son échange",
+    "ja": "実施中のコンテストはありません。新規 QSO の「コンテスト...」で選び、ナンバーも決めます",
+    "ko": "진행 중인 콘테스트가 없습니다. 새 QSO의 '콘테스트...'에서 고르고 교환 정보도 정합니다"
+   },
+   "after": {
+    "de": "Night Mode sets the Night (red) palette while it is on (General).",
+    "es": "Night Mode sets the Night (red) palette while it is on (General).",
+    "fr": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ja": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ko": "Night Mode sets the Night (red) palette while it is on (General)."
+   }
+  },
+  "No new spots for {age}: the feeds' state...": {
+   "translations": {
+    "de": "Seit {age} keine neuen Spots: Zustand der Quellen...",
+    "es": "Sin spots nuevos desde hace {age}: el estado de las fuentes...",
+    "fr": "Aucun nouveau spot depuis {age} : l'état des sources...",
+    "ja": "{age}間新しいスポットなし: フィードの状態...",
+    "ko": "{age} 동안 새 스팟 없음: 피드 상태..."
+   },
+   "after": {
+    "de": "No new spots for 15 minutes or more: the feeds may have stopped",
+    "es": "No new spots for 15 minutes or more: the feeds may have stopped",
+    "fr": "No new spots for 15 minutes or more: the feeds may have stopped",
+    "ja": "No new spots for 15 minutes or more: the feeds may have stopped",
+    "ko": "No new spots for 15 minutes or more: the feeds may have stopped"
    }
   },
   "Not set.": {
@@ -929,6 +1665,22 @@
     "ko": "Downloaded"
    }
   },
+  "Open File...": {
+   "translations": {
+    "de": "Datei öffnen...",
+    "es": "Abrir archivo...",
+    "fr": "Ouvrir un fichier...",
+    "ja": "ファイルを開く...",
+    "ko": "파일 열기..."
+   },
+   "after": {
+    "de": "New File…",
+    "es": "New File…",
+    "fr": "New File…",
+    "ja": "New File…",
+    "ko": "New File…"
+   }
+  },
   "Operating Aids ({style})": {
    "translations": {
     "de": "Betriebshilfen ({style})",
@@ -1009,6 +1761,22 @@
     "ko": "Opened {file}; New QSO opens on it."
    }
   },
+  "Organize Log...": {
+   "translations": {
+    "de": "Log ordnen...",
+    "es": "Organizar el log...",
+    "fr": "Organiser le journal...",
+    "ja": "ログを整理...",
+    "ko": "로그 정리..."
+   },
+   "after": {
+    "de": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "es": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "fr": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "ja": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "ko": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them."
+   }
+  },
   "Other areas:": {
    "translations": {
     "de": "Andere Gebiete:",
@@ -1023,6 +1791,22 @@
     "fr": "Other",
     "ja": "Other",
     "ko": "Other"
+   }
+  },
+  "Other programs' references, a colour each: WWFF parks, SOTA summits, IOTA islands, GMA, bunkers, castles... (IOTA starts hidden: callbooks fill it in for every island station)": {
+   "translations": {
+    "de": "Referenzen anderer Programme, jedes in einer Farbe: WWFF-Parks, SOTA-Gipfel, IOTA-Inseln, GMA, Bunker, Burgen... (IOTA ist anfangs ausgeblendet: Callbooks tragen es bei jeder Inselstation ein)",
+    "es": "Referencias de otros programas, cada una de un color: parques WWFF, cumbres SOTA, islas IOTA, GMA, búnkeres, castillos... (IOTA empieza oculto: los callbooks lo rellenan en cada estación de una isla)",
+    "fr": "Les références des autres programmes, chacun sa couleur : parcs WWFF, sommets SOTA, îles IOTA, GMA, bunkers, châteaux... (IOTA est masqué au départ : les callbooks le remplissent pour chaque station insulaire)",
+    "ja": "他のプログラムのリファレンスを色分けして表示: WWFF の公園、SOTA のサミット、IOTA の島、GMA、バンカー、城... (IOTA は最初は非表示。コールブックが島の局すべてに入れるため)",
+    "ko": "다른 프로그램의 레퍼런스, 각각 다른 색: WWFF 공원, SOTA 서밋, IOTA 섬, GMA, 벙커, 성... (IOTA는 숨긴 채 시작: 콜북이 모든 섬 국에 채워 넣기 때문)"
+   },
+   "after": {
+    "de": "Other programs",
+    "es": "Other programs",
+    "fr": "Other programs",
+    "ja": "Other programs",
+    "ko": "Other programs"
    }
   },
   "POTA Parks": {
@@ -1071,6 +1855,22 @@
     "fr": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
     "ja": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
     "ko": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings"
+   }
+  },
+  "PSKReporter: connecting to the live feed...": {
+   "translations": {
+    "de": "PSKReporter: Verbindung zum Live-Feed wird hergestellt...",
+    "es": "PSKReporter: conectando con el canal en vivo...",
+    "fr": "PSKReporter : connexion au flux en direct...",
+    "ja": "PSKReporter: ライブフィードに接続しています...",
+    "ko": "PSKReporter: 라이브 피드에 연결하는 중..."
+   },
+   "after": {
+    "de": "PSKReporter live: {n} report received so far.|PSKReporter live: {n} reports received so far.",
+    "es": "PSKReporter live: {n} report received so far.|PSKReporter live: {n} reports received so far.",
+    "fr": "PSKReporter live: {n} report received so far.|PSKReporter live: {n} reports received so far.",
+    "ja": "PSKReporter live: {n} report received so far.|PSKReporter live: {n} reports received so far.",
+    "ko": "PSKReporter live: {n} report received so far.|PSKReporter live: {n} reports received so far."
    }
   },
   "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).": {
@@ -1169,6 +1969,22 @@
     "ko": "POTA activators: a park you've hunted"
    }
   },
+  "Profiles...": {
+   "translations": {
+    "de": "Profile...",
+    "es": "Perfiles...",
+    "fr": "Profils...",
+    "ja": "プロファイル...",
+    "ko": "프로필..."
+   },
+   "after": {
+    "de": "Profile {n}",
+    "es": "Profile {n}",
+    "fr": "Profile {n}",
+    "ja": "Profile {n}",
+    "ko": "Profile {n}"
+   }
+  },
   "QTH:": {
    "translations": {
     "de": "QTH:",
@@ -1183,6 +1999,22 @@
     "fr": "QTH",
     "ja": "QTH",
     "ko": "QTH"
+   }
+  },
+  "Reading the logs in {folder}...": {
+   "translations": {
+    "de": "Logs in {folder} werden gelesen...",
+    "es": "Leyendo los logs de {folder}...",
+    "fr": "Lecture des journaux de {folder}...",
+    "ja": "{folder} のログを読み込み中...",
+    "ko": "{folder}의 로그를 읽는 중..."
+   },
+   "after": {
+    "de": "Reading the build's directories: {why}",
+    "es": "Reading the build's directories: {why}",
+    "fr": "Reading the build's directories: {why}",
+    "ja": "Reading the build's directories: {why}",
+    "ko": "Reading the build's directories: {why}"
    }
   },
   "Received: RR73": {
@@ -1297,6 +2129,118 @@
     "ko": "Console Layout Options"
    }
   },
+  "STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR and the MY_ fields (MY_SIG_INFO, MY_STATE, ...): written with each new QSO, and listed in the New QSO window.": {
+   "translations": {
+    "de": "STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR und die MY_-Felder (MY_SIG_INFO, MY_STATE, ...): mit jedem neuen QSO geschrieben und im Fenster Neues QSO aufgeführt.",
+    "es": "STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR y los campos MY_ (MY_SIG_INFO, MY_STATE, ...): se escriben con cada QSO nuevo y aparecen en la ventana Nuevo QSO.",
+    "fr": "STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR et les champs MY_ (MY_SIG_INFO, MY_STATE, ...) : écrits avec chaque nouveau QSO, et listés dans la fenêtre Nouveau QSO.",
+    "ja": "STATION_CALLSIGN、OPERATOR、OWNER_CALLSIGN、TX_PWR と MY_ のフィールド (MY_SIG_INFO、MY_STATE、...): 新しい QSO ごとに書き込まれ、新規 QSO ウインドウに表示されます。",
+    "ko": "STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR와 MY_ 필드(MY_SIG_INFO, MY_STATE, ...): 새 QSO마다 기록되며 새 QSO 창에 표시됩니다."
+   },
+   "after": {
+    "de": "STATION_CALLSIGN {call} added to {n} record|STATION_CALLSIGN {call} added to {n} records",
+    "es": "STATION_CALLSIGN {call} added to {n} record|STATION_CALLSIGN {call} added to {n} records",
+    "fr": "STATION_CALLSIGN {call} added to {n} record|STATION_CALLSIGN {call} added to {n} records",
+    "ja": "STATION_CALLSIGN {call} added to {n} record|STATION_CALLSIGN {call} added to {n} records",
+    "ko": "STATION_CALLSIGN {call} added to {n} record|STATION_CALLSIGN {call} added to {n} records"
+   }
+  },
+  "Save CSV...": {
+   "translations": {
+    "de": "CSV sichern...",
+    "es": "Guardar CSV...",
+    "fr": "Enregistrer en CSV...",
+    "ja": "CSV を保存...",
+    "ko": "CSV 저장..."
+   },
+   "after": {
+    "de": "Save",
+    "es": "Save",
+    "fr": "Save",
+    "ja": "Save",
+    "ko": "Save"
+   }
+  },
+  "Save Layout As...": {
+   "translations": {
+    "de": "Anordnung sichern unter...",
+    "es": "Guardar disposición como...",
+    "fr": "Enregistrer la disposition sous...",
+    "ja": "レイアウトに名前を付けて保存...",
+    "ko": "레이아웃을 다른 이름으로 저장..."
+   },
+   "after": {
+    "de": "Save Layout As",
+    "es": "Save Layout As",
+    "fr": "Save Layout As",
+    "ja": "Save Layout As",
+    "ko": "Save Layout As"
+   }
+  },
+  "Save PDF...": {
+   "translations": {
+    "de": "PDF sichern...",
+    "es": "Guardar PDF...",
+    "fr": "Enregistrer en PDF...",
+    "ja": "PDF を保存...",
+    "ko": "PDF 저장..."
+   },
+   "after": {
+    "de": "Save Files",
+    "es": "Save Files",
+    "fr": "Save Files",
+    "ja": "Save Files",
+    "ko": "Save Files"
+   }
+  },
+  "Save PDF... and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step).": {
+   "translations": {
+    "de": "PDF sichern... und es drucken, mit 100% (ohne Skalierung); probieren Sie zuerst eine Seite auf Normalpapier gegen einen Bogen. Als gesendet markieren setzt dann QSL_SENT Y und QSLSDATE auf heute (ein Widerrufen-Schritt).",
+    "es": "Guardar PDF... e imprímelo al 100 % (sin escalar); prueba antes una página en papel normal contra una hoja de etiquetas. Marcar como enviado pone luego QSL_SENT Y y QSLSDATE de hoy (un solo paso de deshacer).",
+    "fr": "Enregistrer en PDF... puis imprimez à 100 % (sans mise à l'échelle) ; essayez d'abord une page sur papier ordinaire contre une planche. Marquer comme envoyé met ensuite QSL_SENT Y et QSLSDATE à aujourd'hui (une seule annulation).",
+    "ja": "「PDF を保存...」を押し、100% (拡大縮小なし) で印刷してください。先に普通紙に 1 ページ印刷し、ラベルシートと重ねて確かめてください。その後「送付済みにする」で QSL_SENT Y と今日の QSLSDATE を付けます (1 回の取り消しで元に戻せます)。",
+    "ko": "PDF 저장...을 누르고 100%(크기 조정 없음)로 인쇄하세요. 먼저 일반 용지에 한 장 인쇄해 라벨 시트와 대 보세요. 그다음 보냄으로 표시를 누르면 QSL_SENT Y와 오늘 날짜의 QSLSDATE를 설정합니다(실행 취소 한 번으로 되돌림)."
+   },
+   "after": {
+    "de": "Save PDF…",
+    "es": "Save PDF…",
+    "fr": "Save PDF…",
+    "ja": "Save PDF…",
+    "ko": "Save PDF…"
+   }
+  },
+  "Save View...": {
+   "translations": {
+    "de": "Ansicht sichern...",
+    "es": "Guardar la vista...",
+    "fr": "Enregistrer la vue...",
+    "ja": "ビューを保存...",
+    "ko": "보기 저장..."
+   },
+   "after": {
+    "de": "Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step).",
+    "es": "Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step).",
+    "fr": "Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step).",
+    "ja": "Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step).",
+    "ko": "Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then sets QSL_SENT Y and QSLSDATE today (one undo step)."
+   }
+  },
+  "Save View... keeps yours here": {
+   "translations": {
+    "de": "Ansicht sichern... legt Ihre hier ab",
+    "es": "Guardar la vista... deja las tuyas aquí",
+    "fr": "Enregistrer la vue... range les vôtres ici",
+    "ja": "「ビューを保存...」で作ったビューがここに入ります",
+    "ko": "보기 저장...으로 만든 보기가 여기에 놓입니다"
+   },
+   "after": {
+    "de": "Save View…",
+    "es": "Save View…",
+    "fr": "Save View…",
+    "ja": "Save View…",
+    "ko": "Save View…"
+   }
+  },
   "Save the map as it is shown now, with its legend": {
    "translations": {
     "de": "Die Karte so sichern, wie sie jetzt aussieht, mit Legende",
@@ -1311,6 +2255,22 @@
     "fr": "Save View... keeps yours here",
     "ja": "Save View... keeps yours here",
     "ko": "Save View... keeps yours here"
+   }
+  },
+  "Save...": {
+   "translations": {
+    "de": "Sichern...",
+    "es": "Guardar...",
+    "fr": "Enregistrer...",
+    "ja": "保存...",
+    "ko": "저장..."
+   },
+   "after": {
+    "de": "Save {n} Files",
+    "es": "Save {n} Files",
+    "fr": "Save {n} Files",
+    "ja": "Save {n} Files",
+    "ko": "Save {n} Files"
    }
   },
   "Saved in your Keychain (type to replace)": {
@@ -1359,6 +2319,70 @@
     "fr": "ADIF Version",
     "ja": "ADIF Version",
     "ko": "ADIF Version"
+   }
+  },
+  "Search: a call, reference, name...": {
+   "translations": {
+    "de": "Suchen: ein Rufzeichen, eine Referenz, ein Name...",
+    "es": "Buscar: un indicativo, una referencia, un nombre...",
+    "fr": "Rechercher : un indicatif, une référence, un nom...",
+    "ja": "検索: コールサイン、リファレンス、名前...",
+    "ko": "검색: 콜사인, 레퍼런스, 이름..."
+   },
+   "after": {
+    "de": "Search names and descriptions, e.g. park, power, grid",
+    "es": "Search names and descriptions, e.g. park, power, grid",
+    "fr": "Search names and descriptions, e.g. park, power, grid",
+    "ja": "Search names and descriptions, e.g. park, power, grid",
+    "ko": "Search names and descriptions, e.g. park, power, grid"
+   }
+  },
+  "Sending {n} of {count}: {call} (3 at a time)...": {
+   "translations": {
+    "de": "Sende {n} von {count}: {call} (3 auf einmal)...",
+    "es": "Enviando {n} de {count}: {call} (3 a la vez)...",
+    "fr": "Envoi de {n} sur {count} : {call} (3 à la fois)...",
+    "ja": "{count} 件中 {n} 件目を送信中: {call} (一度に 3 件)...",
+    "ko": "{count}개 중 {n}번째 보내는 중: {call}(한 번에 3개)..."
+   },
+   "after": {
+    "de": "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.",
+    "es": "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.",
+    "fr": "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.",
+    "ja": "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.",
+    "ko": "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band."
+   }
+  },
+  "Sending {n} of {count}: {call}...": {
+   "translations": {
+    "de": "Sende {n} von {count}: {call}...",
+    "es": "Enviando {n} de {count}: {call}...",
+    "fr": "Envoi de {n} sur {count} : {call}...",
+    "ja": "{count} 件中 {n} 件目を送信中: {call}...",
+    "ko": "{count}개 중 {n}번째 보내는 중: {call}..."
+   },
+   "after": {
+    "de": "Sending {n} of {count}: {call} (3 at a time)…",
+    "es": "Sending {n} of {count}: {call} (3 at a time)…",
+    "fr": "Sending {n} of {count}: {call} (3 at a time)…",
+    "ja": "Sending {n} of {count}: {call} (3 at a time)…",
+    "ko": "Sending {n} of {count}: {call} (3 at a time)…"
+   }
+  },
+  "Sending {qsos} to World Radio League...": {
+   "translations": {
+    "de": "{qsos} werden an World Radio League gesendet...",
+    "es": "Enviando {qsos} a World Radio League...",
+    "fr": "Envoi de {qsos} à World Radio League...",
+    "ja": "{qsos} を World Radio League に送信中...",
+    "ko": "{qsos}을(를) World Radio League로 보내는 중..."
+   },
+   "after": {
+    "de": "Sending {n} of {count}: {call}…",
+    "es": "Sending {n} of {count}: {call}…",
+    "fr": "Sending {n} of {count}: {call}…",
+    "ja": "Sending {n} of {count}: {call}…",
+    "ko": "Sending {n} of {count}: {call}…"
    }
   },
   "Service Accounts": {
@@ -1425,6 +2449,22 @@
     "ko": "Show All"
    }
   },
+  "Signing in...": {
+   "translations": {
+    "de": "Anmelden...",
+    "es": "Iniciando sesión...",
+    "fr": "Connexion...",
+    "ja": "サインイン中...",
+    "ko": "로그인하는 중..."
+   },
+   "after": {
+    "de": "Signed in.",
+    "es": "Signed in.",
+    "fr": "Signed in.",
+    "ja": "Signed in.",
+    "ko": "Signed in."
+   }
+  },
   "Size:": {
    "translations": {
     "de": "Größe:",
@@ -1457,6 +2497,38 @@
     "ko": "Show who hears"
    }
   },
+  "Sources and Filters...": {
+   "translations": {
+    "de": "Quellen und Filter...",
+    "es": "Fuentes y filtros...",
+    "fr": "Sources et filtres...",
+    "ja": "ソースとフィルター...",
+    "ko": "소스와 필터..."
+   },
+   "after": {
+    "de": "Source",
+    "es": "Source",
+    "fr": "Source",
+    "ja": "Source",
+    "ko": "Source"
+   }
+  },
+  "Spots...": {
+   "translations": {
+    "de": "Spots...",
+    "es": "Spots...",
+    "fr": "Spots...",
+    "ja": "スポット...",
+    "ko": "스팟..."
+   },
+   "after": {
+    "de": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
+    "es": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
+    "fr": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
+    "ja": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
+    "ko": "Spots older than 10 minutes fainter, down to half at the Spots filter's age"
+   }
+  },
   "Spotters:": {
    "translations": {
     "de": "Spotter:",
@@ -1471,6 +2543,38 @@
     "fr": "Spotter",
     "ja": "Spotter",
     "ko": "Spotter"
+   }
+  },
+  "Starting an import of {qsos} at World Radio League...": {
+   "translations": {
+    "de": "Import von {qsos} bei World Radio League wird gestartet...",
+    "es": "Iniciando una importación de {qsos} en World Radio League...",
+    "fr": "Démarrage d'une importation de {qsos} sur World Radio League...",
+    "ja": "World Radio League で {qsos} のインポートを開始中...",
+    "ko": "World Radio League에서 {qsos} 가져오기를 시작하는 중..."
+   },
+   "after": {
+    "de": "Started {file}; New QSO opens on it.",
+    "es": "Started {file}; New QSO opens on it.",
+    "fr": "Started {file}; New QSO opens on it.",
+    "ja": "Started {file}; New QSO opens on it.",
+    "ko": "Started {file}; New QSO opens on it."
+   }
+  },
+  "Station Facts...": {
+   "translations": {
+    "de": "Stationsangaben...",
+    "es": "Datos de la estación...",
+    "fr": "Informations de station...",
+    "ja": "局の情報...",
+    "ko": "국 정보..."
+   },
+   "after": {
+    "de": "Operating Layouts",
+    "es": "Operating Layouts",
+    "fr": "Operating Layouts",
+    "ja": "Operating Layouts",
+    "ko": "Operating Layouts"
    }
   },
   "Station identity, callsign, grid square and logs folder.": {
@@ -1537,6 +2641,38 @@
     "ko": "Sun at {grid}: up {deg}°"
    }
   },
+  "Sync Settings...": {
+   "translations": {
+    "de": "Synchronisierungseinstellungen...",
+    "es": "Ajustes de sincronización...",
+    "fr": "Réglages de synchronisation...",
+    "ja": "同期の設定...",
+    "ko": "동기화 설정..."
+   },
+   "after": {
+    "de": "Sync Activity…",
+    "es": "Sync Activity…",
+    "fr": "Sync Activity…",
+    "ja": "Sync Activity…",
+    "ko": "Sync Activity…"
+   }
+  },
+  "TQSL is signing and uploading {qsos}...": {
+   "translations": {
+    "de": "TQSL signiert und lädt {qsos} hoch...",
+    "es": "TQSL está firmando y subiendo {qsos}...",
+    "fr": "TQSL signe et envoie {qsos}...",
+    "ja": "TQSL が {qsos} に署名してアップロード中...",
+    "ko": "TQSL이 {qsos}에 서명하고 업로드하는 중..."
+   },
+   "after": {
+    "de": "TQSL is busy: its uploads database is in use",
+    "es": "TQSL is busy: its uploads database is in use",
+    "fr": "TQSL is busy: its uploads database is in use",
+    "ja": "TQSL is busy: its uploads database is in use",
+    "ko": "TQSL is busy: its uploads database is in use"
+   }
+  },
   "Thanks, in free text (13 characters at most)": {
    "translations": {
     "de": "Danke, als freier Text (höchstens 13 Zeichen)",
@@ -1585,6 +2721,22 @@
     "ko": "The POTA parks you have QSOs with (hunted)"
    }
   },
+  "The calls, references and DXCC entities you watch, when spotted (Watch List... in Spots)": {
+   "translations": {
+    "de": "Die beobachteten Rufzeichen, Referenzen und DXCC-Gebiete, wenn sie gespottet sind (Beobachtungsliste... unter Spots)",
+    "es": "Los indicativos, referencias y entidades DXCC que vigilas, cuando se spotean (Lista de vigilancia... en Spots)",
+    "fr": "Les indicatifs, références et entités DXCC que vous surveillez, quand ils sont spottés (Liste de surveillance... dans Spots)",
+    "ja": "注目しているコールサイン、リファレンス、DXCCエンティティのスポット(スポットの「注目リスト...」)",
+    "ko": "지켜보는 호출부호, 참조 번호, DXCC 엔티티가 스팟되었을 때(스팟의 관심 목록...)"
+   },
+   "after": {
+    "de": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "es": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "fr": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "ja": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "ko": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell"
+   }
+  },
   "The map alone: hide the sidebar, the list and the selected panel (again to bring them back)": {
    "translations": {
     "de": "Nur die Karte: Seitenleiste, Liste und Auswahlbereich ausblenden (erneut, um sie zurückzuholen)",
@@ -1601,6 +2753,38 @@
     "ko": "The lookup was cancelled."
    }
   },
+  "The records that don't match: not is, not contains, not between...": {
+   "translations": {
+    "de": "Die Datensätze, die nicht passen: ist nicht, enthält nicht, nicht zwischen...",
+    "es": "Los registros que no coinciden: no es, no contiene, no está entre...",
+    "fr": "Les enregistrements qui ne correspondent pas : n'est pas, ne contient pas, pas entre...",
+    "ja": "一致しないレコード: ではない、含まない、範囲外...",
+    "ko": "맞지 않는 레코드: 아님, 포함 안 함, 사이 아님..."
+   },
+   "after": {
+    "de": "The previous page",
+    "es": "The previous page",
+    "fr": "The previous page",
+    "ja": "The previous page",
+    "ko": "The previous page"
+   }
+  },
+  "The references of other programs you worked (WWFF, SOTA, IOTA...), a colour each; the name chooses which": {
+   "translations": {
+    "de": "Die Referenzen anderer gearbeiteter Programme (WWFF, SOTA, IOTA...), je eine Farbe; der Name wählt, welche",
+    "es": "Las referencias de otros programas trabajados (WWFF, SOTA, IOTA...), un color cada uno; el nombre elige cuáles",
+    "fr": "Les références des autres programmes contactés (WWFF, SOTA, IOTA...), une couleur chacun ; le nom choisit lesquels",
+    "ja": "交信した他のプログラム(WWFF、SOTA、IOTA...)のリファレンス、プログラムごとに1色。名前でどれを表示するか選べます",
+    "ko": "교신한 다른 프로그램(WWFF, SOTA, IOTA...)의 참조 번호, 프로그램마다 한 가지 색; 이름을 누르면 어느 것을 보일지 고릅니다"
+   },
+   "after": {
+    "de": "The records that don't match: not is, not contains, not between…",
+    "es": "The records that don't match: not is, not contains, not between…",
+    "fr": "The records that don't match: not is, not contains, not between…",
+    "ja": "The records that don't match: not is, not contains, not between…",
+    "ko": "The records that don't match: not is, not contains, not between…"
+   }
+  },
   "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": {
    "translations": {
     "de": "Die Spots, die die Spots-Ebene zeigt. Woher sie kommen, legen Sie in den Einstellungen fest (Spots); die Band-, Betriebsart- und Ortsfilter der Karte gelten auch für sie.",
@@ -1615,6 +2799,22 @@
     "fr": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
     "ja": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
     "ko": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)"
+   }
+  },
+  "The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says (by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade": {
+   "translations": {
+    "de": "Die jetzt gespotteten Stationen, aus den unter Spots... gewählten Quellen (Spothole, ein DX-Cluster, PSKReporter), gefärbt wie Färben nach es sagt (nach Bestätigung: ein neues DXCC, ein neues Band oder eine neue Betriebsart, gearbeitet, bestätigt); ältere Spots verblassen",
+    "es": "Las estaciones con spot ahora, de las fuentes elegidas en Spots... (Spothole, un DX cluster, PSKReporter), coloreadas según Colorear por (por confirmación: un DXCC nuevo, una banda o modo nuevo, trabajado, confirmado); los spots antiguos se atenúan",
+    "fr": "Les stations signalées maintenant, des sources choisies dans Spots... (Spothole, un DX cluster, PSKReporter), colorées comme le dit Couleur selon (par confirmation : un nouveau DXCC, une nouvelle bande ou un nouveau mode, contacté, confirmé) ; les spots anciens s'estompent",
+    "ja": "今スポットされている局。「スポット...」で選んだ出典 (Spothole、DX クラスター、PSKReporter) から、色分けの選択どおりに色付け (確認では: 新しい DXCC、新しいバンドかモード、交信済み、確認済み)。古いスポットは薄くなります",
+    "ko": "지금 스팟된 국. 스팟...에서 고른 출처(Spothole, DX 클러스터, PSKReporter)에서 오며, 색 기준에 따라 색칠됩니다(확인 기준: 새 DXCC, 새 밴드나 모드, 교신함, 확인됨). 오래된 스팟은 흐려집니다"
+   },
+   "after": {
+    "de": "The station, on the DX cluster",
+    "es": "The station, on the DX cluster",
+    "fr": "The station, on the DX cluster",
+    "ja": "The station, on the DX cluster",
+    "ko": "The station, on the DX cluster"
    }
   },
   "The user guide's Map section, in your browser": {
@@ -1649,6 +2849,38 @@
     "ko": "The schema {schema} could not be applied (libxml2 error {code})."
    }
   },
+  "Updating...": {
+   "translations": {
+    "de": "Wird aktualisiert...",
+    "es": "Actualizando...",
+    "fr": "Mise à jour...",
+    "ja": "更新中...",
+    "ko": "업데이트 중..."
+   },
+   "after": {
+    "de": "Updated to %@: %zu entities.",
+    "es": "Updated to %@: %zu entities.",
+    "fr": "Updated to %@: %zu entities.",
+    "ja": "Updated to %@: %zu entities.",
+    "ko": "Updated to %@: %zu entities."
+   }
+  },
+  "Upload...": {
+   "translations": {
+    "de": "Hochladen...",
+    "es": "Subir...",
+    "fr": "Envoyer...",
+    "ja": "アップロード...",
+    "ko": "업로드..."
+   },
+   "after": {
+    "de": "Upload {n} QSO|Upload {n} QSOs",
+    "es": "Upload {n} QSO|Upload {n} QSOs",
+    "fr": "Upload {n} QSO|Upload {n} QSOs",
+    "ja": "Upload {n} QSO|Upload {n} QSOs",
+    "ko": "Upload {n} QSO|Upload {n} QSOs"
+   }
+  },
   "VISIBLE PANELS": {
    "translations": {
     "de": "SICHTBARE BEREICHE",
@@ -1681,6 +2913,38 @@
     "ko": "Violet"
    }
   },
+  "WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose... the wsjtx_log.adi to compare with.": {
+   "translations": {
+    "de": "Das Log von WSJT-X liegt nicht unter {path} (WSJT-X legt es auf einem Mac dort ab). Wählen... Sie die wsjtx_log.adi zum Vergleichen.",
+    "es": "El log de WSJT-X no está en {path} (WSJT-X lo guarda ahí en un Mac). Usa Elegir... para el wsjtx_log.adi con el que comparar.",
+    "fr": "Le journal de WSJT-X n'est pas à {path} (WSJT-X le garde là sur un Mac). Choisir... le wsjtx_log.adi à comparer.",
+    "ja": "WSJT-X のログが {path} にありません (Mac では WSJT-X はそこに置きます)。「選択...」で比較する wsjtx_log.adi を選んでください。",
+    "ko": "WSJT-X의 로그가 {path}에 없습니다(Mac에서는 WSJT-X가 그곳에 둡니다). 선택...을 눌러 비교할 wsjtx_log.adi를 고르세요."
+   },
+   "after": {
+    "de": "WSJT-X log file",
+    "es": "WSJT-X log file",
+    "fr": "WSJT-X log file",
+    "ja": "WSJT-X log file",
+    "ko": "WSJT-X log file"
+   }
+  },
+  "Watch List...": {
+   "translations": {
+    "de": "Beobachtungsliste...",
+    "es": "Lista de vigilancia...",
+    "fr": "Liste de surveillance...",
+    "ja": "注目リスト...",
+    "ko": "관심 목록..."
+   },
+   "after": {
+    "de": "Watch",
+    "es": "Watch",
+    "fr": "Watch",
+    "ja": "Watch",
+    "ko": "Watch"
+   }
+  },
   "Weather:": {
    "translations": {
     "de": "Wetter:",
@@ -1697,6 +2961,22 @@
     "ko": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"
    }
   },
+  "What to say or send: {CALL} DE {MYCALL}...": {
+   "translations": {
+    "de": "Was Sie sagen oder senden: {CALL} DE {MYCALL}...",
+    "es": "Qué decir o enviar: {CALL} DE {MYCALL}...",
+    "fr": "Ce que vous dites ou envoyez : {CALL} DE {MYCALL}...",
+    "ja": "言うこと・送ること: {CALL} DE {MYCALL}...",
+    "ko": "말하거나 보낼 내용: {CALL} DE {MYCALL}..."
+   },
+   "after": {
+    "de": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
+    "es": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
+    "fr": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
+    "ja": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
+    "ko": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."
+   }
+  },
   "Width:": {
    "translations": {
     "de": "Breite:",
@@ -1711,6 +2991,118 @@
     "fr": "Why it's interesting",
     "ja": "Why it's interesting",
     "ko": "Why it's interesting"
+   }
+  },
+  "World Radio League has queued the import...": {
+   "translations": {
+    "de": "World Radio League hat den Import eingereiht...",
+    "es": "World Radio League ha puesto la importación en cola...",
+    "fr": "World Radio League a mis l'importation en file d'attente...",
+    "ja": "World Radio League がインポートを順番待ちに入れました...",
+    "ko": "World Radio League가 가져오기를 대기열에 넣었습니다..."
+   },
+   "after": {
+    "de": "World Radio League gave no import or upload address.",
+    "es": "World Radio League gave no import or upload address.",
+    "fr": "World Radio League gave no import or upload address.",
+    "ja": "World Radio League gave no import or upload address.",
+    "ko": "World Radio League gave no import or upload address."
+   }
+  },
+  "World Radio League has the file and is checking it...": {
+   "translations": {
+    "de": "World Radio League hat die Datei und prüft sie...",
+    "es": "World Radio League tiene el archivo y lo está revisando...",
+    "fr": "World Radio League a le fichier et le vérifie...",
+    "ja": "World Radio League がファイルを受け取り、確認しています...",
+    "ko": "World Radio League가 파일을 받아 확인하는 중입니다..."
+   },
+   "after": {
+    "de": "World Radio League has queued the import…",
+    "es": "World Radio League has queued the import…",
+    "fr": "World Radio League has queued the import…",
+    "ja": "World Radio League has queued the import…",
+    "ko": "World Radio League has queued the import…"
+   }
+  },
+  "World Radio League is importing ({percent} done)...": {
+   "translations": {
+    "de": "World Radio League importiert ({percent} erledigt)...",
+    "es": "World Radio League está importando ({percent} hecho)...",
+    "fr": "World Radio League importe ({percent} effectués)...",
+    "ja": "World Radio League がインポート中です ({percent} 完了)...",
+    "ko": "World Radio League가 가져오는 중입니다({percent} 완료)..."
+   },
+   "after": {
+    "de": "World Radio League imported {imported} of {n} QSO|World Radio League imported {imported} of {n} QSOs",
+    "es": "World Radio League imported {imported} of {n} QSO|World Radio League imported {imported} of {n} QSOs",
+    "fr": "World Radio League imported {imported} of {n} QSO|World Radio League imported {imported} of {n} QSOs",
+    "ja": "World Radio League imported {imported} of {n} QSO|World Radio League imported {imported} of {n} QSOs",
+    "ko": "World Radio League imported {imported} of {n} QSO|World Radio League imported {imported} of {n} QSOs"
+   }
+  },
+  "World Radio League is importing...": {
+   "translations": {
+    "de": "World Radio League importiert...",
+    "es": "World Radio League está importando...",
+    "fr": "World Radio League importe...",
+    "ja": "World Radio League がインポート中です...",
+    "ko": "World Radio League가 가져오는 중입니다..."
+   },
+   "after": {
+    "de": "World Radio League is importing ({percent} done)…",
+    "es": "World Radio League is importing ({percent} done)…",
+    "fr": "World Radio League is importing ({percent} done)…",
+    "ja": "World Radio League is importing ({percent} done)…",
+    "ko": "World Radio League is importing ({percent} done)…"
+   }
+  },
+  "World Radio League is waiting for the file...": {
+   "translations": {
+    "de": "World Radio League wartet auf die Datei...",
+    "es": "World Radio League está esperando el archivo...",
+    "fr": "World Radio League attend le fichier...",
+    "ja": "World Radio League がファイルを待っています...",
+    "ko": "World Radio League가 파일을 기다리는 중입니다..."
+   },
+   "after": {
+    "de": "World Radio League is still working on the import.",
+    "es": "World Radio League is still working on the import.",
+    "fr": "World Radio League is still working on the import.",
+    "ja": "World Radio League is still working on the import.",
+    "ko": "World Radio League is still working on the import."
+   }
+  },
+  "asking {service} for {call}...": {
+   "translations": {
+    "de": "{service} wird nach {call} gefragt...",
+    "es": "preguntando a {service} por {call}...",
+    "fr": "interrogation de {service} pour {call}...",
+    "ja": "{service} に {call} を問い合わせています...",
+    "ko": "{service}에 {call} 조회 중..."
+   },
+   "after": {
+    "de": "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console",
+    "es": "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console",
+    "fr": "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console",
+    "ja": "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console",
+    "ko": "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console"
+   }
+  },
+  "asking {service}...": {
+   "translations": {
+    "de": "{service} wird gefragt...",
+    "es": "preguntando a {service}...",
+    "fr": "demande à {service}...",
+    "ja": "{service} に問い合わせ中...",
+    "ko": "{service}에 묻는 중..."
+   },
+   "after": {
+    "de": "as named in TQSL",
+    "es": "as named in TQSL",
+    "fr": "as named in TQSL",
+    "ja": "as named in TQSL",
+    "ko": "as named in TQSL"
    }
   },
   "none downloaded": {
@@ -1775,6 +3167,54 @@
     "fr": "{labels} for {qsos}, {pages}.",
     "ja": "{labels} for {qsos}, {pages}.",
     "ko": "{labels} for {qsos}, {pages}."
+   }
+  },
+  "{location}: asking OpenStreetMap (Overpass)...": {
+   "translations": {
+    "de": "{location}: OpenStreetMap (Overpass) wird abgefragt...",
+    "es": "{location}: consultando OpenStreetMap (Overpass)...",
+    "fr": "{location} : interrogation d'OpenStreetMap (Overpass)...",
+    "ja": "{location}: OpenStreetMap (Overpass) に問い合わせ中...",
+    "ko": "{location}: OpenStreetMap(Overpass)에 묻는 중..."
+   },
+   "after": {
+    "de": "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).",
+    "es": "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).",
+    "fr": "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).",
+    "ja": "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).",
+    "ko": "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%)."
+   }
+  },
+  "{location}: asking PAD-US ({n} of {total} parks)...": {
+   "translations": {
+    "de": "{location}: PAD-US wird abgefragt ({n} von {total} Parks)...",
+    "es": "{location}: consultando PAD-US ({n} de {total} parques)...",
+    "fr": "{location} : interrogation de PAD-US ({n} parcs sur {total})...",
+    "ja": "{location}: PAD-US に問い合わせ中 ({total} 公園中 {n})...",
+    "ko": "{location}: PAD-US에 묻는 중(공원 {total}곳 중 {n}곳)..."
+   },
+   "after": {
+    "de": "{location}: asking OpenStreetMap (Overpass)…",
+    "es": "{location}: asking OpenStreetMap (Overpass)…",
+    "fr": "{location}: asking OpenStreetMap (Overpass)…",
+    "ja": "{location}: asking OpenStreetMap (Overpass)…",
+    "ko": "{location}: asking OpenStreetMap (Overpass)…"
+   }
+  },
+  "{location}: asking pota-map.info...": {
+   "translations": {
+    "de": "{location}: pota-map.info wird abgefragt...",
+    "es": "{location}: consultando pota-map.info...",
+    "fr": "{location} : interrogation de pota-map.info...",
+    "ja": "{location}: pota-map.info に問い合わせ中...",
+    "ko": "{location}: pota-map.info에 묻는 중..."
+   },
+   "after": {
+    "de": "{location}: asking PAD-US ({n} of {total} parks)…",
+    "es": "{location}: asking PAD-US ({n} of {total} parks)…",
+    "fr": "{location}: asking PAD-US ({n} of {total} parks)…",
+    "ja": "{location}: asking PAD-US ({n} of {total} parks)…",
+    "ko": "{location}: asking PAD-US ({n} of {total} parks)…"
    }
   },
   "{n} Queued QSO|{n} Queued QSOs": {
@@ -1854,6 +3294,22 @@
     "ko": "{on} of {all} on · ADIF {version}"
    }
   },
+  "{panel} Settings...": {
+   "translations": {
+    "de": "Einstellungen für {panel}...",
+    "es": "Ajustes de {panel}...",
+    "fr": "Réglages de {panel}...",
+    "ja": "{panel} の設定...",
+    "ko": "{panel} 설정..."
+   },
+   "after": {
+    "de": "A dark block lit in the colour, as the Clocks are, the same in light and dark",
+    "es": "A dark block lit in the colour, as the Clocks are, the same in light and dark",
+    "fr": "A dark block lit in the colour, as the Clocks are, the same in light and dark",
+    "ja": "A dark block lit in the colour, as the Clocks are, the same in light and dark",
+    "ko": "A dark block lit in the colour, as the Clocks are, the same in light and dark"
+   }
+  },
   "{records} changed or were in another document, so their status was not set.": {
    "translations": {
     "de": "{records} haben sich geändert oder waren in einem anderen Dokument, daher wurde ihr Status nicht gesetzt.",
@@ -1868,6 +3324,22 @@
     "fr": "{qsos}, confirmed ({calls})",
     "ja": "{qsos}, confirmed ({calls})",
     "ko": "{qsos}, confirmed ({calls})"
+   }
+  },
+  "{squares} ({confirmed} confirmed), {dxcc} DXCC ({dxccConfirmed} confirmed), {parks} where the QSO has a grid, {others} (WWFF, IOTA, SOTA... under Other programs)": {
+   "translations": {
+    "de": "{squares} ({confirmed} bestätigt), {dxcc} DXCC ({dxccConfirmed} bestätigt), {parks}, wo das QSO einen Locator hat, {others} (WWFF, IOTA, SOTA... unter Andere Programme)",
+    "es": "{squares} ({confirmed} confirmadas), {dxcc} DXCC ({dxccConfirmed} confirmadas), {parks} donde el QSO tiene cuadrícula, {others} (WWFF, IOTA, SOTA... en Otros programas)",
+    "fr": "{squares} ({confirmed} confirmés), {dxcc} DXCC ({dxccConfirmed} confirmées), {parks} là où le QSO a un locator, {others} (WWFF, IOTA, SOTA... sous Autres programmes)",
+    "ja": "{squares} (確認 {confirmed})、DXCC {dxcc} (確認 {dxccConfirmed})、QSO にグリッドのある {parks}、{others} (WWFF、IOTA、SOTA... は「その他のプログラム」に)",
+    "ko": "{squares}(확인 {confirmed}), DXCC {dxcc}(확인 {dxccConfirmed}), QSO에 그리드가 있는 {parks}, {others}(WWFF, IOTA, SOTA... 기타 프로그램 아래)"
+   },
+   "after": {
+    "de": "{spots} of {all}",
+    "es": "{spots} of {all}",
+    "fr": "{spots} of {all}",
+    "ja": "{spots} of {all}",
+    "ko": "{spots} of {all}"
    }
   }
  }

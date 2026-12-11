@@ -34,10 +34,10 @@ namespace {
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.sync", nil, N(@"Pipelines")},
-        {@"settings.sync", @"settings.sync.add", N(@"Add...")},
+        {@"settings.sync", @"settings.sync.add", N(@"Add…")},
         {@"settings.sync", @"settings.sync.startstop", N(@"Start Sync")},
         {@"settings.sync", @"settings.sync.autostart", N(@"Start when Nextpad++ starts"), nil, &settings::monitorAutoStart.spec},
-        {@"settings.sync", @"settings.sync.activity", N(@"Sync Activity...")},
+        {@"settings.sync", @"settings.sync.activity", N(@"Sync Activity…")},
     };
     return table;
 }
@@ -156,7 +156,7 @@ NSString *stepTitle(const adif::sync::Step &st) {
     return stepKindTitle(st.kind);
 }
 NSString *stepAbout(const adif::sync::Step &st) {
-    if (st.kind == "station") return T(@"The fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG...) from the station profile for its STATION_CALLSIGN, else the active profile.");
+    if (st.kind == "station") return T(@"The fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG…) from the station profile for its STATION_CALLSIGN, else the active profile.");
     if (st.kind == "country") return T(@"DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix (Country data, in Reference Data), where the QSO has none.");
     if (st.kind == "park")
         return T(@"The POTA or WWFF park the other station is activating: from its newest spot on the band, up to an hour before the QSO "
@@ -209,7 +209,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     [_syncCardsByKey removeAllObjects];
     std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
     if (list.empty()) {
-        NSTextField *none = wrapping(@"No pipelines yet: Add... makes one that takes your applications' QSOs into a log.", NSFont.smallSystemFontSize,
+        NSTextField *none = wrapping(@"No pipelines yet: Add… makes one that takes your applications' QSOs into a log.", NSFont.smallSystemFontSize,
                                      theme::faint());
         none.identifier = @"settings.sync.none";
         [_syncCards addArrangedSubview:none];
@@ -272,7 +272,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             [fromBody addObject:row];
             [fromNames addObject:path.lastPathComponent];
         }
-        NSButton *addFile = [NSButton buttonWithTitle:T(@"Add Log File...") target:self action:@selector(syncAddFile:)];
+        NSButton *addFile = [NSButton buttonWithTitle:T(@"Add Log File…") target:self action:@selector(syncAddFile:)];
         addFile.identifier = ident(@"files.add");
         addFile.toolTip = T(@"A log on this Mac: each QSO added to it from now on (by New QSO, or typed) goes through this pipeline. Those in it "
                             @"already are left as they are.");
@@ -341,7 +341,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), NSFont.smallSystemFontSize,
                                           NSColor.labelColor);
         pathLabel.identifier = ident(@"log.path");
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(syncChooseLog:)];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:self action:@selector(syncChooseLog:)];
         choose.identifier = ident(@"log.choose");
         NSButton *useOpen = [NSButton buttonWithTitle:T(@"Use the Open Log") target:self action:@selector(syncUseOpenLog:)];
         useOpen.identifier = ident(@"log.useopen");

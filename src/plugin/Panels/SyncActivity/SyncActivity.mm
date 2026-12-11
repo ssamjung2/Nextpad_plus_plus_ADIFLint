@@ -299,7 +299,7 @@ void cmdMonitor() {
         m.targetLabel = ADIFLabel(@"");
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [m.targetLabel.widthAnchor constraintLessThanOrEqualToConstant:380].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
             chooseFile("ADIFLINT_TEST_TARGET", N(@"Choose the log captured QSOs go into"), ^(const std::string &p) { setTarget(p); });
         });
@@ -319,7 +319,7 @@ void cmdMonitor() {
         m.appsLabel.identifier = @"monitor.applications";
         m.appsLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [m.appsLabel.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
-        NSButton *apps = [NSButton buttonWithTitle:T(@"Applications...") target:nil action:nil];
+        NSButton *apps = [NSButton buttonWithTitle:T(@"Applications…") target:nil action:nil];
         apps.identifier = @"monitor.applications.open";
         apps.toolTip = T(@"Settings, Applications: the programs Sync Activity listens to, their ports, the files it watches and the radio New QSO follows");
         ADIFOnAction(apps, ^{ openSettings(-5); });
@@ -344,7 +344,7 @@ void cmdMonitor() {
             syncengine::sendNow("", "");
             capture::refresh();
         });
-        NSButton *syncSettings = [NSButton buttonWithTitle:T(@"Sync Settings...") target:nil action:nil];
+        NSButton *syncSettings = [NSButton buttonWithTitle:T(@"Sync Settings…") target:nil action:nil];
         syncSettings.identifier = @"activity.sync.settings";
         syncSettings.toolTip = T(@"Settings, Sync: the pipelines that take your applications' QSOs into logs, local logbooks and online logbooks");
         ADIFOnAction(syncSettings, ^{ openSettings(-6); });

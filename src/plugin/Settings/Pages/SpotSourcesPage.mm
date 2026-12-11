@@ -34,7 +34,7 @@ NSArray<NSString *> *clubsotaBoards() { return @[ N(@"Its own spots and the RBN'
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.spots", nil, N(@"Configured Sources")},
-        {@"settings.spots", @"settings.spots.add", N(@"Add...")},
+        {@"settings.spots", @"settings.spots.add", N(@"Add…")},
         // Each card: its name, which is its switch's (a row named as the card: search finds the switch by it, and shows it with the
         // card opened), the line under it, then what it holds.
         {@"settings.spots", @"settings.spots.spothole", @"SpotHole", nil, &settings::spotsSpothole.spec, false},
@@ -54,11 +54,11 @@ const settingssearch::Entries &entries() {
         {@"settings.spots", @"settings.spots.card.clubsota", N(@"Park activations, from an independent club programme")},
         {@"settings.spots", @"settings.spots.clubsotawhich", N(@"Spots"), nil, &settings::spotsClubsotaBoard.spec, true, nil,
          ^NSString * { return T(clubsotaBoards()[spotfeeds::config().clubsotaBoard ? 1 : 0]); }},
-        {@"settings.spots", @"settings.spots.account.clubsota", N(@"Account...")},
+        {@"settings.spots", @"settings.spots.account.clubsota", N(@"Account…")},
         {@"settings.spots", @"settings.spots.clubsota.remove", N(@"Remove")},
         {@"settings.spots", @"settings.spots.hrdlog", @"HRDLog.net On Air", nil, &settings::spotsHrdlog.spec, false},
         {@"settings.spots", @"settings.spots.card.hrdlog", N(@"Your frequency, mode and rig, as you log")},
-        {@"settings.spots", @"settings.spots.account.hrdlog", N(@"Account...")},
+        {@"settings.spots", @"settings.spots.account.hrdlog", N(@"Account…")},
     };
     return table;
 }
@@ -257,7 +257,7 @@ NSArray<NSString *> *naturalSpotKeys(const spotfeeds::Config &c) {
         @"CW, RTTY and FT8 and spot every station calling CQ. They are decoded by machine (their spotter's call ends in -#), and "
         @"there are tens of thousands an hour, so turn them on at a node (its set/skimmer command) rather than from the RBN itself, "
         @"whose servers are meant for clusters. Program spots are activators at parks, summits and other places (POTA, WWFF, "
-        @"SOTA...), which Spothole and ClubsOTA gather. Reception reports (PSKReporter) are what digital-mode programs decoded, "
+        @"SOTA…), which Spothole and ClubsOTA gather. Reception reports (PSKReporter) are what digital-mode programs decoded, "
         @"sent by themselves: who hears whom, not spots.\n\nPosting: spot other stations, not yourself, on a DX cluster; contests "
         @"have their own rules (CQ WW's forbid self-spotting, and skimmer spots are for assisted entries). POTA asks activators "
         @"to spot themselves on its own site, which ClubsOTA does for its programme.");
@@ -704,7 +704,7 @@ static std::string nodeIdOf(NSButton *b) {
     NSString *name = settingssearch::title(entries(), @"settings.spots", @"settings.spots.clubsota");
     __weak ADIFSpotSourcesPage *weakSelf = self;
     [self ask:TF(@"Remove the spot source {name}?", @{@"name" : name})
-        details:T(@"It leaves the list until you add it again (Add...).")
+        details:T(@"It leaves the list until you add it again (Add…).")
          action:T(@"Remove")
            from:sender
            then:^{

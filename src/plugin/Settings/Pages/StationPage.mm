@@ -49,10 +49,10 @@ const settingssearch::Entries &entries() {
              NSString *folder = @(settings::logsFolder.get().c_str());
              return folder.length ? folder.stringByAbbreviatingWithTildeInPath : T(@"(none)");
          }},
-        {@"settings.station", @"settings.station.folder.choose", N(@"Choose...")},
+        {@"settings.station", @"settings.station.folder.choose", N(@"Choose…")},
         {@"settings.station", @"settings.station.profile", N(@"Profile in use"), nil, &settings::qsoProfile.spec},
         {@"settings.profiles", nil, N(@"Station Profiles")},
-        {@"settings.profiles", @"settings.profiles.add", N(@"Add...")},
+        {@"settings.profiles", @"settings.profiles.add", N(@"Add…")},
     };
     return table;
 }

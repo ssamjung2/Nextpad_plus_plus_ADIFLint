@@ -196,7 +196,7 @@ static void fillFilterChips() {
 
 void updateFilterButton() {
     size_t n = placeKinds(savedPlaceFilter()), spotKinds = 0;
-    mw.moreFilters.title = n ? [NSString stringWithFormat:T(@"More Filters (%zu)..."), n] : T(@"More Filters...");
+    mw.moreFilters.title = n ? [NSString stringWithFormat:T(@"More Filters (%zu)…"), n] : T(@"More Filters…");
     // Clear says how many filters are on, and its tooltip which, in a line ("20m · FT8 · New band").
     std::vector<std::string> active;
     for (NSPopUpButton *p : {mw.band, mw.mode})
@@ -222,7 +222,7 @@ void updateFilterButton() {
             active.push_back(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get() : settings::mapSpotsOnlyCall.get()}}));
             ++spotKinds;
         }
-        if (spotKinds) mw.moreFilters.title = [NSString stringWithFormat:T(@"More Filters (%zu)..."), n + spotKinds];  // its Spots too
+        if (spotKinds) mw.moreFilters.title = [NSString stringWithFormat:T(@"More Filters (%zu)…"), n + spotKinds];  // its Spots too
     }
     if (n) active.push_back(trp("{n} more filter", "{n} more filters", (long long)n));
     std::string list;

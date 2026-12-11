@@ -226,7 +226,7 @@ void startDownload(Import &u) {
         }
     }
     setRunning(u, true);
-    [u.w.pane setStatus:ADIFString(trf("Downloading your QSOs from {site}...", {{"site", adif::importSiteName(u.site)}})) severity:-1];
+    [u.w.pane setStatus:ADIFString(trf("Downloading your QSOs from {site}…", {{"site", adif::importSiteName(u.site)}})) severity:-1];
     Import *pu = &u;
     ADIFDownloadSiteQsos(u.site, ADIFString(u.from), ADIFString(u.to), ^(NSString *adifText, NSString *error) {
         setRunning(*pu, false);
@@ -345,7 +345,7 @@ void openImport(adif::ImportSite s) {
         [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites
         u.account = ADIFLabel(@"");
         u.account.lineBreakMode = NSLineBreakByTruncatingTail;
-        NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
+        NSButton *settings = [NSButton buttonWithTitle:T(@"Settings…") target:nil action:nil];
         ADIFOnAction(settings, ^{ openSiteSettings(pu->site); });
         [w.pane addOptionRow:@[ ADIFLabel(@"Account:"), u.account, settings ]];
         u.dates = ADIFPopup(@[ @"QSOs on the log's dates", @"All your QSOs" ]);

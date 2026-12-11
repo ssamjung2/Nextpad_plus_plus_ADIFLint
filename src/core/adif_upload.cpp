@@ -519,12 +519,12 @@ std::string wrlImportSummary(const WrlImport &imp) {
                                      : trf("The import failed ({why}).", {{"why", e.empty() ? tr("no reason given") : e}});
     if (s == "expired") return tr("The import expired: World Radio League got no file within two hours.");
     if (s == "cancelled") return tr("The import was cancelled in World Radio League.");
-    if (s == "awaiting_upload") return tr("World Radio League is waiting for the file...");
-    if (s == "uploaded") return tr("World Radio League has the file and is checking it...");
-    if (s == "queued") return tr("World Radio League has queued the import...");
+    if (s == "awaiting_upload") return tr("World Radio League is waiting for the file…");
+    if (s == "uploaded") return tr("World Radio League has the file and is checking it…");
+    if (s == "queued") return tr("World Radio League has queued the import…");
     if (s == "processing")
-        return imp.progress >= 0 ? trf("World Radio League is importing ({percent} done)...", {{"percent", std::to_string((int)imp.progress) + "%"}})
-                                 : tr("World Radio League is importing...");
+        return imp.progress >= 0 ? trf("World Radio League is importing ({percent} done)…", {{"percent", std::to_string((int)imp.progress) + "%"}})
+                                 : tr("World Radio League is importing…");
     return trf("World Radio League: {status}", {{"status", s}});
 }
 

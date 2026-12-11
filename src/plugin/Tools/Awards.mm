@@ -311,14 +311,14 @@ void refreshView() {
         size_t earned = (size_t)std::count_if(s.awards.begin(), s.awards.end(), [](const Award &a) { return a.earned; });
         std::string count = trf("{earned} of {awards} earned", {{"earned", std::to_string(earned)}, {"awards", plural(s.awards.size(), "award")}});
         sec.subtitle = s.awards.empty() ? tr(s.note) : count + " · " + tr(s.note);
-        if (s.loading) sec.message = trf("Asking {site}...", {{"site", s.name}}), sec.severity = -1;
+        if (s.loading) sec.message = trf("Asking {site}…", {{"site", s.name}}), sec.severity = -1;
         else sec.message = s.message, sec.severity = s.severity;
         for (const Award &a : s.awards)
             if (filter == 0 || (filter == 1) == a.earned) sec.awards.push_back(a);
         if (!s.loading && sec.awards.empty() && !s.awards.empty())
             sec.message += std::string(sec.message.empty() ? "" : " ") + (filter == 1 ? tr("None earned yet.") : tr("None left to earn."));
         secs.push_back(std::move(sec));
-        std::string line = s.loading ? trf("{site}: asking...", {{"site", s.name}})
+        std::string line = s.loading ? trf("{site}: asking…", {{"site", s.name}})
                            : !s.awards.empty() ? trf("{site}: {count}", {{"site", s.name}, {"count", count}})
                            : !s.message.empty() ? trf("{site}: see below", {{"site", s.name}})
                                                 : "";
@@ -589,7 +589,7 @@ void cmdAwards() {
         win.view.identifier = @"awards.view";
         [w.pane setDocumentView:win.view];
         [w.pane addButton:@"Refresh" trailing:NO action:^{ fetchAll(); }];
-        win.settings = [w.pane addButton:@"Settings..." trailing:NO action:^{
+        win.settings = [w.pane addButton:@"Settings…" trailing:NO action:^{
             int k = chosenSite();
             if (k < 0)  // all: the first site with something to set up, else the first
                 for (size_t i = 0; i < kSites && k < 0; ++i)

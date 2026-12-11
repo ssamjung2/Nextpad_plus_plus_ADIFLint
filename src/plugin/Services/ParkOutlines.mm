@@ -152,7 +152,7 @@ void askOverpass(std::shared_ptr<Job> job) {
     NSString *query = [NSString stringWithFormat:@"[out:json][timeout:180];(way[\"communication:amateur_radio:pota\"](%s);"
                                                  @"relation[\"communication:amateur_radio:pota\"](%s););out geom;",
                                                  bbox, bbox];
-    job->progress(ADIFString(trf("{location}: asking OpenStreetMap (Overpass)...", {{"location", job->location}})));
+    job->progress(ADIFString(trf("{location}: asking OpenStreetMap (Overpass)…", {{"location", job->location}})));
     ADIFOutlineRequest([NSURL URLWithString:kOverpass], formEncode(@{@"data" : query}), ^(NSData *body, NSInteger status, NSString *error) {
         if (error)
             job->notes.push_back(busyStatus(status) ? tr("OpenStreetMap: Overpass is busy; download again later for its outlines")
@@ -173,7 +173,7 @@ void askOverpass(std::shared_ptr<Job> job) {
 void askPotaMap(std::shared_ptr<Job> job, bool country) {
     std::string cc = job->location.substr(0, job->location.find('-'));
     std::string name = (country ? cc : job->location) + ".geojson";
-    job->progress(ADIFString(trf("{location}: asking pota-map.info...", {{"location", job->location}})));
+    job->progress(ADIFString(trf("{location}: asking pota-map.info…", {{"location", job->location}})));
     ADIFOutlineRequest([NSURL URLWithString:[kPotaMap stringByAppendingString:ADIFString(name)]], nil, ^(NSData *body, NSInteger status, NSString *error) {
         if (error && status == 404 && !country && cc != "DE") return askPotaMap(job, true);
         if (error) job->notes.push_back(trf("pota-map.info: {why}", {{"why", ADIFStd(error)}}));
@@ -204,7 +204,7 @@ void askPadUs(std::shared_ptr<Job> job) {
     std::vector<std::vector<std::string>> names;
     for (size_t i = job->batch; i < end; ++i) names.push_back(adif::parkNameWords(job->sites[i].name));
     std::string state = job->location.substr(3);
-    job->progress(ADIFString(trf("{location}: asking PAD-US ({n} of {total} parks)...",
+    job->progress(ADIFString(trf("{location}: asking PAD-US ({n} of {total} parks)…",
                                  {{"location", job->location}, {"n", std::to_string(end)}, {"total", std::to_string(job->sites.size())}})));
     NSDictionary *form = @{
         @"where" : ADIFString(adif::padUsWhere(state, names)),

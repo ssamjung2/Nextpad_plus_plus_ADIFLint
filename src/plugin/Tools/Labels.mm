@@ -89,7 +89,7 @@ void plan() {
                              : trf("{labels} for {qsos}, {pages}.", {{"labels", plural(lw.labels.size(), "label")}, {"qsos", plural(lw.groups.size(), "QSO")},
                                                                     {"pages", plural(pages, "page")}}) +
                                    " " +
-                                   tr("Save PDF... and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then "
+                                   tr("Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then "
                                       "sets QSL_SENT Y and QSLSDATE today (one undo step).");
         [lw.w.pane setStatus:ADIFString(st) severity:lw.labels.empty() ? 1 : -1];
     } catch (...) {
@@ -246,7 +246,7 @@ void cmdQslLabels() {
             checkboxes:NO
               sortable:NO];
         lw.mark = [w.pane addButton:@"Mark as Sent" trailing:NO action:^{ markSent(); }];
-        lw.save = [w.pane addButton:@"Save PDF..." trailing:YES action:^{ savePdf(); }];
+        lw.save = [w.pane addButton:@"Save PDF…" trailing:YES action:^{ savePdf(); }];
         [w.pane setDefaultButton:lw.save];
     }
     plan();

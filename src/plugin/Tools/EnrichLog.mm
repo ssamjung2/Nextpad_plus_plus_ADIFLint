@@ -206,7 +206,7 @@ static void enrichNextLookup() {
                                               : trf("about {n} minutes left", {{"n", std::to_string((left + 30) / 60)}}));
                   }
                   if (x.parallel == 1 && x.failed) st += " " + tr("(one at a time after an error)");
-                  [x.panel setStatus:@((st + "...").c_str()) severity:-1];
+                  [x.panel setStatus:@((st + "…").c_str()) severity:-1];
                   if (x.parallel == 1)
                       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(),
                                      ^{ enrichNextLookup(); });
@@ -294,7 +294,7 @@ static void enrichFind() {
             return;
         }
         if (!e.client) e.client = [[ADIFCallbookClient alloc] initWithSource:e.source agent:@"ADIFLint-" ADIFLINT_VERSION];
-        [e.panel setStatus:[NSString stringWithFormat:T(@"Looking up %zu calls, %zu at a time..."), e.calls.size(), e.parallel] severity:-1];
+        [e.panel setStatus:[NSString stringWithFormat:T(@"Looking up %zu calls, %zu at a time…"), e.calls.size(), e.parallel] severity:-1];
         enrichNextLookup();
     } catch (...) {
         enrichFail(T(@"Something went wrong starting the lookups."));

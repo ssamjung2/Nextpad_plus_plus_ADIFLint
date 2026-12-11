@@ -19,8 +19,8 @@ void fieldDay() {
     pump(0.3);
     run("New QSO...");
     NSWindow *qwc = qsoWindow();
-    CHECK(qwc && findButton(panelView(qwc), @"Contest...") != nil, "New QSO has a Contest button");
-    [findButton(panelView(qwc), @"Contest...") performClick:nil];
+    CHECK(qwc && findButton(panelView(qwc), @"Contest…") != nil, "New QSO has a Contest button");
+    [findButton(panelView(qwc), @"Contest…") performClick:nil];
     NSWindow *cwin = windowTitled(@"Contest");
     CHECK(cwin.visible, "the Contest window opens");
     NSMutableArray *cfields = [NSMutableArray array];

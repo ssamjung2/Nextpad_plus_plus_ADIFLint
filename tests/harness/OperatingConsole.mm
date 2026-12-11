@@ -109,7 +109,7 @@ void layouts() {
     // The Log Table's New File... and Open File..., before Bulk Edit Selected...
     NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newfile") : nil;
     NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openfile") : nil;
-    NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected...") : nil;
+    NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected…") : nil;
     CHECK(newFile && openFile && bulk &&
               [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
               [openFile convertRect:openFile.bounds toView:nil].origin.x < [bulk convertRect:bulk.bounds toView:nil].origin.x,
@@ -209,7 +209,7 @@ void layouts() {
             rects.push_back(r);
         }
         for (NSWindow *w : {qwL, tw})
-            for (NSString *title : {@"Log QSO", @"Close", @"Fields...", @"Spots...", @"Contest..."}) {
+            for (NSString *title : {@"Log QSO", @"Close", @"Fields…", @"Spots…", @"Contest…"}) {
                 NSButton *btn = findButton(panelView(w), title);
                 if (!btn || btn.hidden) continue;
                 NSRect vis = btn.visibleRect;
@@ -337,7 +337,7 @@ void layouts() {
         pump(0.3);
         [host.contentView layoutSubtreeIfNeeded];
         std::string bad;
-        for (NSString *title : {@"Log QSO", @"Close", @"Fields...", @"Spots...", @"Contest..."}) {
+        for (NSString *title : {@"Log QSO", @"Close", @"Fields…", @"Spots…", @"Contest…"}) {
             NSButton *btn = findButton(panelView(qwL), title);
             if (btn && (btn.visibleRect.size.width < btn.bounds.size.width - 0.5 || btn.visibleRect.size.height < btn.bounds.size.height - 0.5))
                 bad += std::string(" ") + title.UTF8String;
@@ -797,7 +797,7 @@ void layouts() {
             NSMenuItem *gone = remove.submenu.itemArray.firstObject;
             if (gone) [remove.submenu performActionForItemAtIndex:0];
             pump(0.2);
-            CHECK(remove.enabled && [remove.title isEqualToString:@"Delete Saved Layout..."] &&
+            CHECK(remove.enabled && [remove.title isEqualToString:@"Delete Saved Layout…"] &&
                       [gone.title isEqualToString:@"Test Evening"] && !item(@"org.nextpad.adiflint.layouts.mine.Test Evening") &&
                       !item(@"org.nextpad.adiflint.layouts.delete").enabled && ![ini() containsString:@"Test Evening"] && !sidebar.hidden,
                   "Delete Saved Layout: your layout gone from the menu and settings; the console stays as it is");

@@ -85,7 +85,7 @@ void cmdExportCabrillo() {
                 NSView *v = n.object;
                 if ([v isKindOfClass:NSView.class] && v.window == cab.w.window) cabPlan();
             });
-            [w.pane addButton:@"Save..." trailing:YES action:^{
+            [w.pane addButton:@"Save…" trailing:YES action:^{
                 std::string name = stem(path().empty() ? std::string("log") : documentName()) + ".log";
                 std::string text = cab.log.text;  // now: the log may change while the panel is up
                 const size_t qsos = cab.log.qsos;

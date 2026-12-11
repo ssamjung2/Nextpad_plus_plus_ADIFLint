@@ -156,7 +156,7 @@ void make() {
         [modeRow addObject:b];
     }
     [w.pane addOptionRow:modeRow];
-    ed.text = ADIFTextField(T(@"What to say or send: {CALL} DE {MYCALL}..."), 600);
+    ed.text = ADIFTextField(T(@"What to say or send: {CALL} DE {MYCALL}…"), 600);
     ed.text.identifier = @"scripts.text";
     ed.text.cell.wraps = YES;
     ed.text.cell.scrollable = NO;

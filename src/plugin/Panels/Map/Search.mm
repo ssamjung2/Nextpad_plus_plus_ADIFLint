@@ -135,7 +135,7 @@ static void locateCall(const std::string &call) {
         mw.callbook = [[ADIFCallbookClient alloc] initWithSource:(ADIFSource)source agent:@"ADIFLint-" ADIFLINT_VERSION];
         mw.callbookSource = source;
     }
-    setStatus(trf("asking {service} for {call}...", {{"service", service}, {"call", call}}));
+    setStatus(trf("asking {service} for {call}…", {{"service", service}, {"call", call}}));
     [mw.callbook lookup:ADIFString(key)
              completion:^(BOOL found, const std::map<std::string, std::string> &raw, NSString *, BOOL fatal) {
                  if (fatal) mw.callbook = nil;

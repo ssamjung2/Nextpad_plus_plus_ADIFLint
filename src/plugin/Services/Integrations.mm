@@ -447,7 +447,7 @@ NSString *unmetWith(const Account &a, Capability c, const Has &has) {
             if (!partner || !other.has(c) || !supported(other)) continue;
             bool have = std::any_of(config().accounts.begin(), config().accounts.end(),
                                     [&](const Account &b) { return b.integration == other.id && usableWith(b, has); });
-            if (!have) return TF(@"It needs your {name} account too: add it with Add..., or switch it on.", @{@"name" : T(ADIFString(other.name))});
+            if (!have) return TF(@"It needs your {name} account too: add it with Add…, or switch it on.", @{@"name" : T(ADIFString(other.name))});
         }
     }
     return p->unmet ? p->unmet(*in, c) : nil;

@@ -125,7 +125,7 @@ void cmdActivationTracker() {
         w.pane.table.onActivateRow = ^(NSInteger row) {
             if ((size_t)row < tracker.starts.size()) goTo(scintilla(), tracker.starts[(size_t)row], true);
         };
-        [w.pane addButton:@"Export Logs..." trailing:NO action:^{ openPotaExport(trackerProgram()); }];
+        [w.pane addButton:@"Export Logs…" trailing:NO action:^{ openPotaExport(trackerProgram()); }];
     }
     trackerRefresh();
     [tracker.w show];

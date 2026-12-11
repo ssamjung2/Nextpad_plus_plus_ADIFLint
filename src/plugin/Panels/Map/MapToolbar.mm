@@ -388,14 +388,14 @@ using namespace map;
         [menu addItem:i];
         return i;
     };
-    add(@"map.toolbar.saveview", N(@"Save View..."), ^{ showSaveView(anchorFor(nil)); });
+    add(@"map.toolbar.saveview", N(@"Save View…"), ^{ showSaveView(anchorFor(nil)); });
     add(@"map.toolbar.copy", N(@"Copy Map"), ^{ copyMap(); });
-    add(@"map.toolbar.export", N(@"Export PNG..."), ^{ exportPng(); });
+    add(@"map.toolbar.export", N(@"Export PNG…"), ^{ exportPng(); });
     [menu addItem:NSMenuItem.separatorItem];
     add(@"map.toolbar.focus", N(@"Focus Map"), ^{ focusMap(); });
     [menu addItem:NSMenuItem.separatorItem];
     if (!inFrame) {
-        add(@"map.display.open", N(@"Map Display..."), ^{ openSettings(-7); });  // Settings at its Map Display page (D9)
+        add(@"map.display.open", N(@"Map Display…"), ^{ openSettings(-7); });  // Settings at its Map Display page (D9)
         std::vector<const panels::Spec *> buttoned;
         for (const panels::Spec &p : panels::all())
             if (p.toolbar) buttoned.push_back(&p);

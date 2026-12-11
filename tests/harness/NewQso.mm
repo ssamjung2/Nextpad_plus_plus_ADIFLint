@@ -99,7 +99,7 @@ void fields() {
         run("New QSO...");
         std::vector<std::string> names = qsoRowNames(qw);
         CHECK(contains(names, "MY_SIG_INFO") && contains(names, "RST_RCVD"), "automatic: the log's fields plus the core ones");
-        [findButton(qw.contentView, @"Fields...") performClick:nil];
+        [findButton(qw.contentView, @"Fields…") performClick:nil];
         NSWindow *fw = windowTitled(@"New QSO Fields");
         CHECK(fw != nil, "New QSO Fields window opened");
         if (fw) {
@@ -199,7 +199,7 @@ void fields() {
                   "hidden station fields written:\n%s", H.doc.substr(rec == std::string::npos ? 0 : rec).c_str());
 
             // Back to the log's own fields.
-            [findButton(qw.contentView, @"Fields...") performClick:nil];
+            [findButton(qw.contentView, @"Fields…") performClick:nil];
             [findButton(fw.contentView, @"Use the Log's Fields") performClick:nil];
             names = qsoRowNames(qw);
             CHECK(contains(names, "MY_SIG_INFO") && contains(names, "SIG_INFO") && contains(names, "RST_RCVD"),

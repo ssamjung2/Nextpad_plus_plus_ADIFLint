@@ -136,7 +136,7 @@ void cmdImportCsv() {
         csvIn.from = ADIFLabel(@"");
         csvIn.from.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [csvIn.from.widthAnchor constraintLessThanOrEqualToConstant:480].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
             chooseOpen(csvIn.w.window, @"Choose the CSV file to add from", false, @[ @"csv", @"txt", @"tsv" ], ^(const std::string &p) {
                 if (p.empty()) return;

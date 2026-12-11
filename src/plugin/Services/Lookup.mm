@@ -1025,8 +1025,8 @@ static void wrlReply(NSInteger status, NSData *body, long long retryAfter, NSStr
     }
     NSDictionary *e = [envelope[@"error"] isKindOfClass:NSDictionary.class] ? envelope[@"error"] : nil;
     std::string message = jsonText(e[@"message"]), hint = jsonText(e[@"hint"]);
-    if (message.size() > 300) message = message.substr(0, 300) + "...";
-    if (hint.size() > 300) hint = hint.substr(0, 300) + "...";
+    if (message.size() > 300) message = message.substr(0, 300) + "…";
+    if (hint.size() > 300) hint = hint.substr(0, 300) + "…";
     done(nil, retryAfter, utf8(adif::wrlErrorText((int)status, jsonText(e[@"code"]), message, hint, retryAfter)));
 }
 
@@ -1090,7 +1090,7 @@ static NSString *problemDetail(NSData *body) {
     id obj = body.length ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
     id detail = [obj isKindOfClass:NSDictionary.class] ? obj[@"detail"] : nil;
     NSString *d = [detail isKindOfClass:NSString.class] ? detail : @"";
-    return d.length > 300 ? [[d substringToIndex:300] stringByAppendingString:@"..."] : d;
+    return d.length > 300 ? [[d substringToIndex:300] stringByAppendingString:@"…"] : d;
 }
 
 static void hamqthLogin(NSString *agent, void (^done)(NSString *token, NSString *error)) {
@@ -1785,7 +1785,7 @@ static void testDxqso(NSString *label, void (^done)(BOOL ok, NSString *message))
     NSString *vendor = vendorLabel ? secretOf("dxqso-vendor", vendorLabel.length ? vendorLabel : nil) : nil;
     if (!vendor.length) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            done(NO, T(@"Add the DxQSO vendor token first (Add... > DxQSO vendor token): DxQSO needs it with your station token."));
+            done(NO, T(@"Add the DxQSO vendor token first (Add… > DxQSO vendor token): DxQSO needs it with your station token."));
         });
         return;
     }
@@ -2135,7 +2135,7 @@ static NSMutableURLRequest *dxqsoRequest(NSString *path, NSString *method, NSStr
         return nil;
     }
     if (!vendor.length) {
-        *why = T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).");
+        *why = T(@"DxQSO needs its vendor token as well: add it in Settings (Add… > DxQSO vendor token).");
         return nil;
     }
     NSMutableURLRequest *r = jsonRequest([kDxqsoApi stringByAppendingString:path], method, vendor);
@@ -2152,7 +2152,7 @@ void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger sta
     }
     if (fakeNet()) {
         if (!usableSecret("dxqso").length || !usableSecret("dxqso-vendor").length) {
-            dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).")); });
+            dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"DxQSO needs its vendor token as well: add it in Settings (Add… > DxQSO vendor token).")); });
             return;
         }
         fakeUploadLog([@"DXQSO UPLOAD " stringByAppendingString:adif]);
@@ -2193,7 +2193,7 @@ struct DxqsoPaging {
 
 static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
     constexpr int kMaxPages = 2000;  // far beyond any log: a loop that never ends stops here
-    NSString *missing = T(@"DxQSO needs its vendor token as well: add it in Settings (Add... > DxQSO vendor token).");
+    NSString *missing = T(@"DxQSO needs its vendor token as well: add it in Settings (Add… > DxQSO vendor token).");
     if (fakeNet()) {
         if (!usableSecret("dxqso").length || !usableSecret("dxqso-vendor").length) {
             dispatch_async(dispatch_get_main_queue(), ^{ st->done(nil, missing); });

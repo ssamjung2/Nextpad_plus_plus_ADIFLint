@@ -79,7 +79,7 @@ void cmdSummary() {
             }
             [summary.w.pane setStatus:@"Copied." severity:-1];
         }];
-        summary.exportPng = [w.pane addButton:@"Export PNG..." trailing:NO action:^{
+        summary.exportPng = [w.pane addButton:@"Export PNG…" trailing:NO action:^{
             std::string base = documentName();
             if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
             NSData *png = [summary.charts pngData];  // now: the charts may be drawn again while the panel is up

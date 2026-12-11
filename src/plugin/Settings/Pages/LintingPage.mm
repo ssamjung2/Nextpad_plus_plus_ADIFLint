@@ -171,7 +171,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 
 - (void)fillAdifUpdate {
     if (!_adifUpdate) return;
-    _adifUpdate.stringValue = adifupdates::checking() ? T(@"Looking at adif.org.uk...") : ADIFString(adifupdates::status());
+    _adifUpdate.stringValue = adifupdates::checking() ? T(@"Looking at adif.org.uk…") : ADIFString(adifupdates::status());
     _adifWeekly.state = adifupdates::weekly() ? NSControlStateValueOn : NSControlStateValueOff;
     _adifCheck.enabled = !adifupdates::checking();
 }

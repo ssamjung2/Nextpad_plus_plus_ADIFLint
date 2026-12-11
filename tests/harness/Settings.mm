@@ -1060,7 +1060,7 @@ void accounts() {
             SettingsRow row = accountRow(sw, [@"settings.account." stringByAppendingString:ident]);
             openAccount(row);
             [findButton(row.box, @"Test Sign-In") performClick:nil];
-            waitUntil([&] { return ![row.pill.stringValue isEqualToString:@"Signing in..."]; });
+            waitUntil([&] { return ![row.pill.stringValue isEqualToString:@"Signing in…"]; });
             return std::string(row.pill.stringValue.UTF8String ?: "") + ": " + (row.pill.toolTip.UTF8String ?: "");
         };
         std::string club = testSignIn(@"clubsota"), info = testSignIn(@"eqsl-info"), dx = testSignIn(@"dxqso"), cq = testSignIn(@"qrzcq"),
@@ -1298,7 +1298,7 @@ void accounts() {
         pump(0.3);
         waitUntil([&] {  // its pill says Checking... until the statuses come (the status snapshot's queue): waited for
             SettingsRow r = accountRow(sw, @"settings.account.qrz-logbook.W1AW");
-            return !sw.attachedSheet && r.box && ![r.pill.stringValue isEqualToString:@"Checking..."];
+            return !sw.attachedSheet && r.box && ![r.pill.stringValue isEqualToString:@"Checking…"];
         });
         SettingsRow w1aw = accountRow(sw, @"settings.account.qrz-logbook.W1AW");
         CHECK(!sw.attachedSheet && w1aw.box && [w1aw.pill.stringValue isEqualToString:@"Saved"] && [accountsOrder() hasSuffix:@"qrz-logbook:W1AW"],
@@ -1744,8 +1744,8 @@ int stillChecking() {
     collect(settingsWindow().contentView, NSView.class, views);
     int n = 0;
     for (NSView *v in views) {
-        n += [v.identifier isEqualToString:@"account.pill"] && [((NSTextField *)v).stringValue isEqualToString:@"Checking..."];
-        n += [v.identifier isEqualToString:@"profile.certificate"] && [((NSPopUpButton *)v).titleOfSelectedItem isEqualToString:@"Checking..."];
+        n += [v.identifier isEqualToString:@"account.pill"] && [((NSTextField *)v).stringValue isEqualToString:@"Checking…"];
+        n += [v.identifier isEqualToString:@"profile.certificate"] && [((NSPopUpButton *)v).titleOfSelectedItem isEqualToString:@"Checking…"];
     }
     return n;
 }
@@ -2122,7 +2122,7 @@ void statuses() {
     std::string reads = mainThreadReads(t0, t1);
     bool in = waitUntil([] { return stillChecking() == 0; });
     uint64_t t2 = mach_absolute_time();
-    CHECK([first isEqualToString:@"Checking..."] && in && [pillOf(@"settings.account.qrz-xml") isEqualToString:@"Saved"] && reads.empty(),
+    CHECK([first isEqualToString:@"Checking…"] && in && [pillOf(@"settings.account.qrz-xml") isEqualToString:@"Saved"] && reads.empty(),
           "A first open: QRZ.com's card at once, its pill '%s' until the statuses come, then '%s'; no Keychain query or certificate read on "
           "the main thread (%s)",
           first.UTF8String, pillOf(@"settings.account.qrz-xml").UTF8String, reads.empty() ? "none" : reads.c_str());
@@ -2307,8 +2307,8 @@ void referenceData() {
     CHECK(off.empty(), "Reference Data's rows alike: a 13-point medium name with an i, a 12-point secondary purpose, the pill and the action "
           "trailing (not:%s)", off.empty() ? " none" : off.c_str());
     CHECK(seen == "Country data: Installed (green), Update; LoTW users: Not installed (plain), Download; IOTA groups: Not installed (plain), "
-                  "Download; POTA parks: Not installed (plain), Download; Park outlines: Not installed (plain), Manage...; Offline map regions: "
-                  "Not installed (plain), Manage...",
+                  "Download; POTA parks: Not installed (plain), Download; Park outlines: Not installed (plain), Manage…; Offline map regions: "
+                  "Not installed (plain), Manage…",
           "Reference Data's rows before their downloads: %s", seen.c_str());
     DataRow outlines = dataRow(w, @"settings.outlines");
     CHECK([outlines.status.stringValue isEqualToString:@"Download POTA's park list first."] && !outlines.statusRed(),
@@ -2469,7 +2469,7 @@ void downloads() {
         std::string during = dataRow(w, @"settings.mapregions").said(), dimDuring = dimming();
         bool downloaded = says(@"Downloaded Wisconsin");
         std::string dimAfter = dimming();
-        CHECK(dimChecking == " mapdetail.region mapdetail.level, under the card 'Checking...'" &&
+        CHECK(dimChecking == " mapdetail.region mapdetail.level, under the card 'Checking…'" &&
                   dimDuring == " mapdetail.region mapdetail.level, under the card 'Downloading'" &&
                   dimReady == " none" && dimAfter == " none",
               "Map Detail's Region and Detail dimmed while its work runs, saying which: checking:%s; checked:%s; downloading:%s; downloaded:%s",
@@ -2516,8 +2516,8 @@ void downloads() {
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ADIFMapDetailChanged" object:nil];  // as Map Detail posts it
         run("Settings...");
         std::string regionGone = dataRow(w, @"settings.mapregions").said();
-        CHECK(reopened == "Installed (green), Update" && regionDuring == "Downloading (busy), Stop" && regionAfter == "1 region (green), Manage..." &&
-                  regionGone == "Not installed (plain), Manage...",
+        CHECK(reopened == "Installed (green), Update" && regionDuring == "Downloading (busy), Stop" && regionAfter == "1 region (green), Manage…" &&
+                  regionGone == "Not installed (plain), Manage…",
               "A download under way as the window closes: LoTW users %s while closed, %s when it opens again; Map Detail's region %s when "
               "opened mid-download, %s once it is in; removed while closed: %s", closedDuring.c_str(), reopened.c_str(), regionDuring.c_str(),
               regionAfter.c_str(), regionGone.c_str());
@@ -2681,7 +2681,7 @@ void removes() {
     SheetQuestion clubGone = askedBy((NSButton *)viewWithIdentifier(page, @"settings.spots.clubsota.remove"), @"Remove", @"Remove", w);
     bool clubOut = !viewWithIdentifier(page, @"settings.spots.card.clubsota") && iniValue("spotsClubsotaAdded") == "0";
     CHECK(offered && clubKept.ok && clubStays && clubGone.ok && clubOut && clubKept.message == "Remove the spot source ClubsOTA?" &&
-              clubKept.details == "It leaves the list until you add it again (Add...).",
+              clubKept.details == "It leaves the list until you add it again (Add…).",
           "ClubsOTA added without its account: its Remove asks first (%s; \"%s\" \"%s\"); Cancel keeps it and the ini (%d); Remove takes it out of "
           "the list (%d)", clubKept.said.c_str(), clubKept.message.c_str(), clubKept.details.c_str(), clubStays, clubOut);
 

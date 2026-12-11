@@ -40,7 +40,7 @@ static void closePopovers() {
 
 bool styleMenu(NSString *titleOrId) {
     if ([titleOrId isEqualToString:@"Restore Previous Layout"]) {  // Info's button
-        styleMenu(@"Info...");
+        styleMenu(@"Info…");
         NSButton *b = (NSButton *)inPopover(@"map.operatingstyle.restore");
         bool ok = b.enabled;
         if (ok) [b performClick:nil];
@@ -114,13 +114,13 @@ void stylesFirst() {
         bool onAtFirst = at > 0 && [styleActions.menu itemAtIndex:at].state == NSControlStateValueOn;
         styleMenu(@"Arrange Panels");
         at = styleItem(@"Arrange Panels");
-        CHECK(onAtFirst && at > styleItem(@"Info...") && [styleActions.menu itemAtIndex:at].state == NSControlStateValueOff &&
+        CHECK(onAtFirst && at > styleItem(@"Info…") && [styleActions.menu itemAtIndex:at].state == NSControlStateValueOff &&
                   iniValue("stylesArrangePanels") == "0",
               "the styles' menu: Arrange Panels, on at first, after Info; off when chosen");
     }
     CHECK(styleBar.accessibilityLabel.length && styleBar.segmentCount == 4 && [[styleBar labelForSegment:0] isEqualToString:@"Social"] &&
               [[styleBar labelForSegment:3] isEqualToString:@"Portable"] && styleActions && styleItem(@"No Style") == 1 && styleItem(@"Reset") > 1 &&
-              styleItem(@"Save") > styleItem(@"Reset") && styleItem(@"Info...") > styleItem(@"Save") &&
+              styleItem(@"Save") > styleItem(@"Reset") && styleItem(@"Info…") > styleItem(@"Save") &&
               ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled,
           "the styles: four segments, as the workflows', labelled for VoiceOver; their menu No Style, Reset, Save, Info");
 
@@ -129,7 +129,7 @@ void stylesFirst() {
               styleShown() == "Chasing",
           "Chasing: DX Chase, Needed on its band, the grey line (%s)", values().c_str());
     CHECK(place() == where, "a style leaves the map where it was (%s, was %s)", place().c_str(), where.c_str());
-    styleMenu(@"Info...");
+    styleMenu(@"Info…");
     NSGridView *changes = nil;
     for (NSWindow *w in NSApp.windows)
         if (!changes) changes = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingstyle.changes");
@@ -193,7 +193,7 @@ void stylesFirst() {
     pump(0.2);
     styleMenu(@"Reset");
     CHECK(iniValue("mapGreyLine") == "0" && styleShown() == "Chasing", "Reset: Chasing's saved defaults, the grey line off (%s)", iniValue("mapGreyLine").c_str());
-    styleMenu(@"Info...");
+    styleMenu(@"Info…");
     NSTextField *infoTitle = nil;
     bool yours = false;
     if (NSView *info = inPopover(@"map.operatingstyle.info"))
@@ -251,7 +251,7 @@ void stylesFirst() {
           "Contest: the beacons off, so nothing moves by itself; the band, what is chosen (%s) and the map's place (%s) kept",
           chosenTitle.stringValue.UTF8String, place().c_str());
     // VoiceOver (criterion 8): Info reads as words, each cell a label.
-    styleMenu(@"Info...");
+    styleMenu(@"Info…");
     NSGridView *said = nil;
     for (NSWindow *w in NSApp.windows)
         if (!said && w.visible) said = (NSGridView *)viewWithIdentifier(w.contentView, @"map.operatingstyle.changes");
@@ -313,7 +313,7 @@ void arrangePanels() {
     if (!styleBar) return;
     {  // Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout; the recommended again
         auto infoPanels = [&]() -> std::string {
-            styleMenu(@"Info...");
+            styleMenu(@"Info…");
             NSTextField *f = (NSTextField *)inPopover(@"map.operatingstyle.layout");
             std::string t = f ? f.stringValue.UTF8String : "";
             closePopovers();
@@ -389,7 +389,7 @@ void arrangePanels() {
         pump(0.5);
         CHECK(social && restored && styleShown() == "Chasing" && consoleOf(logW) == console && consoleOf(detailsW) != console && consoleOf(mapw) == console,
               "Social arranges its panels (the Map, New QSO, QSO Details); Restore Previous Layout puts back Chasing and its own panels");
-        styleMenu(@"Info...");
+        styleMenu(@"Info…");
         if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
         pump(0.5);
         closePopovers();

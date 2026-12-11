@@ -1151,7 +1151,7 @@ NSView *makeList() {
         };
     }
     mw.listSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-    mw.listSearch.placeholderString = T(@"Search: a call, reference, name...");
+    mw.listSearch.placeholderString = T(@"Search: a call, reference, name…");
     mw.listSearch.toolTip = T(@"Keep the rows with this in any column shown (or in the call, reference, name, park, country or grid)");
     mw.listSearch.identifier = @"map.list.search";
     mw.listSearch.controlSize = NSControlSizeSmall;

@@ -420,7 +420,7 @@ void openBulkEdit(bool shift, bool fromTable) {
             bulk.filterField = ADIFComboBox(@[], 140);
             bulk.filterField.placeholderString = T(@"field");
             bulk.filterNot = ADIFCheckbox(@"not", NO);
-            bulk.filterNot.toolTip = T(@"The records that don't match: not is, not contains, not between...");
+            bulk.filterNot.toolTip = T(@"The records that don't match: not is, not contains, not between…");
             bulk.filterKind = ADIFPopup(@[ @"is", @"contains", @"starts with", @"ends with", @"is one of", @"matches pattern",
                                            @"matches regular expression", @"is less than", @"is greater than", @"is between",
                                            @"is missing", @"is present" ]);

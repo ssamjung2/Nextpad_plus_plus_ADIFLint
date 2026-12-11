@@ -504,7 +504,7 @@ void showSpotsPopover() {
         mw.spotStatus.font = theme::small();
         mw.spotStatus.textColor = theme::faint();
         mw.spotStatus.identifier = @"map.spots.status";
-        NSButton *settings = [NSButton buttonWithTitle:T(@"Settings...") target:nil action:nil];
+        NSButton *settings = [NSButton buttonWithTitle:T(@"Settings…") target:nil action:nil];
         ADIFOnAction(settings, ^{ openSettings(-4); });
         NSGridView *grid = [NSGridView gridViewWithViews:@[
             @[ ADIFLabel(@"Newer than:"), mw.spotAge ], @[ ADIFLabel(@"From:"), sourceRow ], @[ ADIFLabel(@"Program:"), mw.spotProgram ],

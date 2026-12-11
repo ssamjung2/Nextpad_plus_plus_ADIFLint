@@ -75,7 +75,7 @@ void run(const char *name) {
             CHECK(row >= 0, "%s: QSL Sync lists %s", name, hub.item.UTF8String);
             if (row >= 0) {
                 [qt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
-                NSButton *upload = findButton(qw.contentView, @"Upload...");
+                NSButton *upload = findButton(qw.contentView, @"Upload…");
                 CHECK(upload.enabled, "%s: Upload... is enabled for the selected service", name);
                 [upload performClick:nil];
                 pump(0.05);
@@ -104,7 +104,7 @@ void run(const char *name) {
             [cw.contentView layoutSubtreeIfNeeded];
             snapshot(cw, "export-csv");
             CHECK(cw && overlaps(cw.contentView) == 0, "Export CSV does not overlap");
-            [findButton(cw.contentView, @"Save CSV...") performClick:nil];
+            [findButton(cw.contentView, @"Save CSV…") performClick:nil];
             [cw orderOut:nil];
         }
         return;

@@ -182,7 +182,7 @@ void uploads() {
     run("Upload to World Radio League...");
     NSWindow *wl = windowTitled(@"Upload to World Radio League");
     auto waitWrl = [&](NSWindow *w) {  // its steps say "..." until the run is over
-        waitUntil([&] { return !status(w).empty() && status(w).rfind("...") != status(w).size() - 3; });
+        waitUntil([&] { return !status(w).empty() && status(w).rfind("…") != status(w).size() - 3; });
     };
     if (wl) {
         CHECK([labelContaining(wl.contentView, @"World Radio League API key saved") containsString:@"default logbook"],
@@ -401,7 +401,7 @@ void uploads() {
     run("Upload to LoTW (TQSL)...");
     NSWindow *lw = windowTitled(@"Upload to LoTW (TQSL)");
     if (lw) {
-        [findButton(lw.contentView, @"Choose...") performClick:nil];
+        [findButton(lw.contentView, @"Choose…") performClick:nil];
         NSMutableArray *combos = [NSMutableArray array];
         collect(lw.contentView, NSComboBox.class, combos);
         ((NSComboBox *)combos.firstObject).stringValue = @"Home QTH";
@@ -436,7 +436,7 @@ void uploads() {
         [@"#!/bin/sh\nexec sleep 30\n" writeToFile:slow atomically:YES encoding:NSUTF8StringEncoding error:nil];
         chmod(slow.fileSystemRepresentation, 0755);
         setenv("ADIFLINT_TEST_OPEN_FILE", slow.UTF8String, 1);
-        [findButton(lw.contentView, @"Choose...") performClick:nil];
+        [findButton(lw.contentView, @"Choose…") performClick:nil];
         setenv("ADIFLINT_TEST_TQSL_SECONDS", "1", 1);
         [findButton(lw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitUntil([&] { return status(lw).find("did not finish") != std::string::npos; });
@@ -517,7 +517,7 @@ void uploads() {
         cert.stringValue = @"KW9D";
         [cert sendAction:cert.action to:cert.target];
         setenv("ADIFLINT_TEST_OPEN_FILE", script.UTF8String, 1);
-        [findButton(lw.contentView, @"Choose...") performClick:nil];
+        [findButton(lw.contentView, @"Choose…") performClick:nil];
         [findButton(lw.contentView, @"Upload 1 QSO") performClick:nil];
         waitDone(lw);
         NSString *certArgs = [NSString stringWithContentsOfFile:argsFile encoding:NSUTF8StringEncoding error:nil];
@@ -543,7 +543,7 @@ void uploads() {
           "QSL Sync: eQSL uploaded %s, Club Log confirmations %s, LoTW last download %s", cell(syncTable, 3, @"4").UTF8String,
           cell(syncTable, 2, @"6").UTF8String, cell(syncTable, 1, @"8").UTF8String);
     [syncTable selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
-    CHECK(findButton(sync.contentView, @"Upload...").enabled && !findButton(sync.contentView, @"Download...").enabled,
+    CHECK(findButton(sync.contentView, @"Upload…").enabled && !findButton(sync.contentView, @"Download…").enabled,
           "Club Log: Upload, but no confirmations to download");
     if (sync) {
         [sync.contentView layoutSubtreeIfNeeded];

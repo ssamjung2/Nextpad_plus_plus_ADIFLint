@@ -98,7 +98,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     _carry = [NSButton checkboxWithTitle:T(@"Also copy this station's details from the last record when they aren't listed")
                                   target:nil
                                   action:nil];
-    _carry.toolTip = T(@"STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR and the MY_ fields (MY_SIG_INFO, MY_STATE, ...): "
+    _carry.toolTip = T(@"STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR and the MY_ fields (MY_SIG_INFO, MY_STATE, …): "
                      @"written with each new QSO, and listed in the New QSO window.");
 
     NSButton *automatic = [NSButton buttonWithTitle:T(@"Use the Log's Fields") target:self action:@selector(useAutomatic:)];

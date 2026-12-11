@@ -468,7 +468,7 @@ void refresh() {
         fillModeChoices();
         bool customDates = mw.dates.indexOfSelectedItem == 4;  // its title is the range: kept by place, not title
         if (customDates) [mw.dates selectItemAtIndex:0];
-        fill(mw.dates, @[ N(@"All dates"), N(@"Last 30 days"), N(@"Last 12 months"), N(@"This year"), N(@"Custom Range...") ],
+        fill(mw.dates, @[ N(@"All dates"), N(@"Last 30 days"), N(@"Last 12 months"), N(@"This year"), N(@"Custom Range…") ],
              std::vector<std::string>(years.rbegin(), years.rend()));
         if (customDates) {
             [mw.dates selectItemAtIndex:4];
@@ -567,7 +567,7 @@ void refresh() {
         std::set<std::string> parkRefs, otherRefs;
         for (const adif::MapPark &p : mw.data.parks) (p.program == "POTA" ? parkRefs : otherRefs).insert(p.program + " " + p.reference);
         mw.summary = trf("{squares} ({confirmed} confirmed), {dxcc} DXCC ({dxccConfirmed} confirmed), {parks} where the QSO has a grid, "
-                         "{others} (WWFF, IOTA, SOTA... under Other programs)",
+                         "{others} (WWFF, IOTA, SOTA… under Other programs)",
                          {{"squares", plural(mw.data.squares.size(), "grid square")}, {"confirmed", std::to_string(confirmedSquares)},
                           {"dxcc", std::to_string(mw.dxcc.size())}, {"dxccConfirmed", std::to_string(confirmedDxcc)},
                           {"parks", plural(parkRefs.size(), "POTA park")}, {"others", plural(otherRefs.size(), "other reference")}}) +

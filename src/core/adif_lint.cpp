@@ -102,7 +102,7 @@ std::string snippet(std::string_view s, size_t max = 40) {
     if (i < s.size()) {
         while (!out.empty() && isUtf8Continuation((unsigned char)out.back())) out.pop_back();
         if (!out.empty() && (unsigned char)out.back() >= 0xC0) out.pop_back();  // drop a cut lead byte
-        out += "...";
+        out += "…";
     }
     return out;
 }

@@ -134,7 +134,7 @@ void tableRefresh() {
             });
         }
         [table.menu addItem:NSMenuItem.separatorItem];
-        ADIFBlockMenuItem([table.menu addItemWithTitle:T(@"Add Field...") action:nil keyEquivalent:@""], ^{ tableShowAddField(); });
+        ADIFBlockMenuItem([table.menu addItemWithTitle:T(@"Add Field…") action:nil keyEquivalent:@""], ^{ tableShowAddField(); });
         table.removeItem = [table.menu addItemWithTitle:T(@"Remove Field from Every Record") action:nil keyEquivalent:@""];
         ADIFBlockMenuItem(table.removeItem, ^{
             tableRemoveField(table.menuField.empty() ? tableField(table.w.table.activeColumn) : table.menuField);
@@ -216,7 +216,7 @@ void open() {
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         table.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-        table.search.placeholderString = T(@"Filter: call, park, mode...");
+        table.search.placeholderString = T(@"Filter: call, park, mode…");
         table.search.sendsSearchStringImmediately = YES;
         [table.search.widthAnchor constraintEqualToConstant:260].active = YES;
         table.count = ADIFLabel(@"");
@@ -274,7 +274,7 @@ void open() {
         rowItem(@"Delete Rows", back, NSEventModifierFlagCommand, ^{ tableDeleteRows(); });
         [rowMenu addItem:NSMenuItem.separatorItem];
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
-        rowItem(@"Add Field...", @"", 0, ^{ tableShowAddField(); });
+        rowItem(@"Add Field…", @"", 0, ^{ tableShowAddField(); });
         rowItem(@"Remove This Column's Field from Every Record", @"", 0, ^{ tableRemoveField(tableField(table.w.table.activeColumn)); });
         [w.table setRowMenu:rowMenu];
         w.table.onSortChanged = ^(NSInteger column, BOOL ascending) {
@@ -289,12 +289,12 @@ void open() {
         table.menu = [[NSMenu alloc] initWithTitle:@"Columns"];
         table.menu.autoenablesItems = NO;  // the Remove item is enabled for a column's heading only
         [w.table setHeaderMenu:table.menu];
-        [w addButton:@"New File..." trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newfile";
-        [w addButton:@"Open File..." trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openfile";
-        [w addButton:@"Bulk Edit Selected..." trailing:NO action:^{ adifhost::openBulkEdit(false, true); }];
-        [w addButton:@"Organize Log..." trailing:NO action:^{ openOrganizeFromTable(); }];
+        [w addButton:@"New File…" trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newfile";
+        [w addButton:@"Open File…" trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openfile";
+        [w addButton:@"Bulk Edit Selected…" trailing:NO action:^{ adifhost::openBulkEdit(false, true); }];
+        [w addButton:@"Organize Log…" trailing:NO action:^{ openOrganizeFromTable(); }];
         [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }];
-        [w addButton:@"Export CSV..." trailing:NO action:^{
+        [w addButton:@"Export CSV…" trailing:NO action:^{
             std::vector<adif::Record> shown;
             for (NSInteger row : [table.w.table shownRows])
                 if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);

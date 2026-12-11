@@ -180,7 +180,7 @@ void restart() {
         case kOff: setStatus(tr("Off"), 0); return;
         case kRigctld:
             if (!r.queue) r.queue = dispatch_queue_create("ADIFLint.radio", DISPATCH_QUEUE_SERIAL);
-            setStatus(trf("Asking rigctld at {address}...", {{"address", rigctldAddress()}}), 1);
+            setStatus(trf("Asking rigctld at {address}…", {{"address", rigctldAddress()}}), 1);
             r.polling = true;
             poll(r.generation);
             return;

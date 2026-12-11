@@ -125,7 +125,7 @@ const std::vector<Prompt> &library() {
          N_("Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)"), "",
          false, 0, N_("47 CFR §97.119(a); IARU Ethics and Operating Procedures, 4th edition, §12.4")},
         {"phonetics", Category::Practice, kSocial | kPortable | kChasing | kContest,
-         N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie...), above all when signals are weak"), "", false,
+         N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie…), above all when signals are weak"), "", false,
          scripts::modeBit(scripts::ModeGroup::Phone), N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
         {"friendly", Category::Practice, kSocial, N_("Operate slowly and patiently when asked, and help newcomers along"), "", false, 0,
          N_("The Amateur's Code (ARRL): Friendly")},

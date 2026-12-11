@@ -35,7 +35,7 @@ NSString *keepTitle(int d) { return d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.database", nil, N(@"Local Logbooks")},
-        {@"settings.database", @"settings.database.add", N(@"Add...")},
+        {@"settings.database", @"settings.database.add", N(@"Add…")},
         {@"settings.database.data", nil, N(@"Spots and Backups")},
         {@"settings.database.data", @"settings.db.spots.switch", N(@"Recorded Spots"), nil, &settings::dbRecordSpots.spec},
         {@"settings.database.data", @"settings.db.spots.keep", N(@"Keep them"), nil, &settings::dbKeepSpotDays.spec, true, nil,
@@ -46,8 +46,8 @@ const settingssearch::Entries &entries() {
          }},
         {@"settings.database.data", @"settings.db.spots.clear", N(@"Clear Recorded Spots")},
         {@"settings.database.data", @"settings.db.backup.switch", N(@"Backup & Restore"), nil, &settings::dbAutoBackup.spec},
-        {@"settings.database.data", @"settings.db.backup.now", N(@"Back Up Now...")},
-        {@"settings.database.data", @"settings.db.backup.restore", N(@"Restore...")},
+        {@"settings.database.data", @"settings.db.backup.now", N(@"Back Up Now…")},
+        {@"settings.database.data", @"settings.db.backup.restore", N(@"Restore…")},
         {@"settings.database.data", @"settings.db.backup.show", N(@"Show in Finder")},
         {@"settings.database.data", @"settings.db.backup.check", N(@"Check and Compact")},
     };
@@ -186,7 +186,7 @@ static NSString *byteText(long long bytes) {
     [_dbBookCards removeAllObjects];
     [_dbBookNames removeAllObjects];
     if (books.empty()) {
-        NSTextField *none = wrapping(@"No logbooks yet: Add... makes one.", NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *none = wrapping(@"No logbooks yet: Add… makes one.", NSFont.smallSystemFontSize, theme::faint());
         none.identifier = @"settings.database.none";
         [_dbBooks addArrangedSubview:none];
         [none.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
@@ -203,9 +203,9 @@ static NSString *byteText(long long bytes) {
             return btn;
         };
         // Its buttons at the trailing edge (Settings' button rows), Delete... on a row of its own.
-        ADIFWrapRow *row = trailingButtons(@[ button(@"Rename", @selector(dbRename:), @".rename"), button(@"Export as ADIF...", @selector(dbExport:), @".export"),
+        ADIFWrapRow *row = trailingButtons(@[ button(@"Rename", @selector(dbRename:), @".rename"), button(@"Export as ADIF…", @selector(dbExport:), @".export"),
                                               button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]);
-        ADIFWrapRow *danger = trailingButtons(@[ button(@"Delete...", @selector(dbDelete:), @".delete") ]);
+        ADIFWrapRow *danger = trailingButtons(@[ button(@"Delete…", @selector(dbDelete:), @".delete") ]);
         std::string when = b.lastQso.size() == 8 ? b.lastQso.substr(0, 4) + "-" + b.lastQso.substr(4, 2) + "-" + b.lastQso.substr(6, 2) : "";
         // Its count is in its pill; the line under its name says when it was last added to, and whose it is.
         NSString *subtitle = [(when.empty() ? T(@"No QSOs yet") : TF(@"Last QSO {date}", @{@"date" : ADIFString(when)}))

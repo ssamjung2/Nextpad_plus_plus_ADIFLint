@@ -395,10 +395,10 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
 
     NSString *text;
     BOOL failed = NO, positive = NO;
-    if (checking) text = T(@"Checking...");
+    if (checking) text = T(@"Checking…");
     else if (!self.isNew && !saved) text = T(@"Not set");
     else if (!self.isNew && !on) text = T(@"Off");
-    else if (self.state == ADIFAccountTesting) text = T(@"Signing in...");
+    else if (self.state == ADIFAccountTesting) text = T(@"Signing in…");
     else if (self.state == ADIFAccountSignInFailed) {
         text = T(@"Sign-in failed");
         failed = YES;

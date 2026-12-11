@@ -20,7 +20,7 @@ void button() {
     // titled as the page, with the identifier the header's button had (map.display.open; before that map.style.open, which no view
     // has now). A menu item has no tooltip or symbol of its own: the button's are gone with it.
     NSMenuItem *item = moreItem(@"map.display.open");
-    CHECK([item.title isEqualToString:@"Map Display..."] && !mapControl(@"map.display.open") && !mapControl(@"map.style.open"),
+    CHECK([item.title isEqualToString:@"Map Display…"] && !mapControl(@"map.display.open") && !mapControl(@"map.style.open"),
           "the Map's More: Map Display... (%s), no button for it in the Map's window", item.title.UTF8String ?: "none");
     // More's item shows Settings at Map Display (settingsAtMapDisplay): first with Settings closed (made, at another page); then open at
     // Station, with a callsign typed there and not saved, which it keeps. Each time Settings put back as it was.

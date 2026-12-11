@@ -253,7 +253,7 @@ void cmdCompareLogs() {
         cmp.from = ADIFLabel(@"");
         cmp.from.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [cmp.from.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
             chooseOpen(cmp.w.window, @"Choose the ADIF log to compare with", false, nil, ^(const std::string &p) {
                 if (p.empty()) return;
@@ -307,7 +307,7 @@ void cmdImportWsjtxLog() {
     if (there) cmp.path = p;
     cmdCompareLogs();
     if (!there)
-        [cmp.w.pane setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose... the wsjtx_log.adi to compare with.",
+        [cmp.w.pane setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose… the wsjtx_log.adi to compare with.",
                                              {{"path", ADIFStd(ADIFString(p).stringByAbbreviatingWithTildeInPath)}}))
                      severity:1];
 }

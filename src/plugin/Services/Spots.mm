@@ -500,7 +500,7 @@ void clusterConnect(const LinkRef &L) {
     L->loginSent = false;
     L->connectedAt = 0;
     std::string node = n.host + ":" + std::to_string(n.port);
-    setLinkStatus(*L, trf("DX cluster: connecting to {node}...", {{"node", node}}), false);
+    setLinkStatus(*L, trf("DX cluster: connecting to {node}…", {{"node", node}}), false);
     nw_endpoint_t endpoint = nw_endpoint_create_host(n.host.c_str(), std::to_string(n.port).c_str());
     nw_parameters_t params = nw_parameters_create_secure_tcp(NW_PARAMETERS_DISABLE_PROTOCOL, ^(nw_protocol_options_t tcp) {
         nw_tcp_options_set_connection_timeout(tcp, 20);
@@ -514,7 +514,7 @@ void clusterConnect(const LinkRef &L) {
         if (gen != keep->generation) return;
         if (state == nw_connection_state_ready) {
             keep->connectedAt = CFAbsoluteTimeGetCurrent();
-            setLinkStatus(*keep, trf("DX cluster: connected to {node}, logging in...", {{"node", node}}), false);
+            setLinkStatus(*keep, trf("DX cluster: connected to {node}, logging in…", {{"node", node}}), false);
             clusterReceive(keep, conn, gen);
             // No prompt seen in 15 s (a node that words it its own way): send the callsign anyway.
             keep->loginTimer = ui::after(15, nil, ^(NSTimer *) {
@@ -777,7 +777,7 @@ void mqttStart() {
     f.mqttMe = c.pskQuery == 0 ? pskCall(c) : "";
     f.mqttIn = adif::MqttPackets(65536);
     int gen = f.mqttGeneration;
-    f.mqttStatus = tr("PSKReporter: connecting to the live feed...");
+    f.mqttStatus = tr("PSKReporter: connecting to the live feed…");
     nw_endpoint_t endpoint = nw_endpoint_create_host(kMqttHost, std::to_string(kMqttPort).c_str());
     nw_parameters_t params = nw_parameters_create_secure_tcp(NW_PARAMETERS_DEFAULT_CONFIGURATION, ^(nw_protocol_options_t tcp) {
         nw_tcp_options_set_connection_timeout(tcp, 20);

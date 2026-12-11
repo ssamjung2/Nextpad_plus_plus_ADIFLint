@@ -57,7 +57,7 @@ void cmdExportCsv() {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export CSV" size:NSMakeSize(860, 480) headline:NO];
         csvOut.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCsv) ]];
-        csvOut.save = [w.pane addButton:@"Save CSV..." trailing:YES action:^{ exportCsv(csvOut.recs, csvOut.columns, csvOut.w.pane); }];
+        csvOut.save = [w.pane addButton:@"Save CSV…" trailing:YES action:^{ exportCsv(csvOut.recs, csvOut.columns, csvOut.w.pane); }];
         [w.pane setDefaultButton:csvOut.save];
     }
     csvOutPlan();

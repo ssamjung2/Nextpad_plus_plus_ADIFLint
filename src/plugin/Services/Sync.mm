@@ -458,7 +458,7 @@ void send(const sy::Pipeline &p, const sy::Destination &dest, size_t count) {
     }
     rt.inflight = true;
     rt.now = false;
-    rt.last = trf("Sending {qsos}...", {{"qsos", plural(items.size(), "QSO")}});
+    rt.last = trf("Sending {qsos}…", {{"qsos", plural(items.size(), "QSO")}});
     changed();
     if (a->service == adif::UploadService::QRZ) sendQrz(p.id, items.front());
     else if (a->service == adif::UploadService::ClubLog) sendClubLog(p.id, items);

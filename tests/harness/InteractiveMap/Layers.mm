@@ -58,7 +58,7 @@ void overlays() {
     if (filtersView) snapshot(filtersView.window, "map-filters");
     setBox(eu, true);
     CHECK([mapSummary() hasPrefix:@"0 grid squares (0 confirmed), 1 DXCC (1 confirmed)"] &&
-              [moreFilters.title isEqualToString:@"More Filters (1)..."],
+              [moreFilters.title isEqualToString:@"More Filters (1)…"],
           "a continent filter keeps Europe's QSOs (1A0C, the only call the test country file places): %s, %s",
           mapSummary().UTF8String, moreFilters.title.UTF8String);
     setBox(eu, false);
@@ -76,7 +76,7 @@ void overlays() {
               "the tag clicked: the state filter gone");
     }
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
-    CHECK([mapSummary() hasPrefix:@"4 grid squares"] && [moreFilters.title isEqualToString:@"More Filters..."],
+    CHECK([mapSummary() hasPrefix:@"4 grid squares"] && [moreFilters.title isEqualToString:@"More Filters…"],
           "Clear shows every QSO again");
     CHECK(viewWithIdentifier(filtersView, @"map.parkplaces.open") && !viewWithIdentifier(mapw.contentView, @"map.group.filters"),
           "POTA parks in is a row of More Filters, and the sidebar has no Filters card");

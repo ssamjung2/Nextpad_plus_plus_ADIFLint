@@ -155,7 +155,7 @@ void finishActivation() {
     std::string next = a.program == adif::Program::POTA ? tr("upload each park's file on pota.app (My Log Uploads)")
                        : a.program == adif::Program::WWFF ? tr("send the file to your national WWFF log manager")
                                                           : tr("upload the file to the SOTA database");
-    [st.w.pane setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload... sends the QSOs "
+    [st.w.pane setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload… sends the QSOs "
                                         "to QRZ.com, LoTW, Club Log or eQSL.",
                                         {{"refs", ADIFJoined(a.refs, ", ")}, {"next", next}}))
             severity:3];
@@ -182,14 +182,14 @@ void cmdStartActivation() {
         st.refs.stringValue = ADIFString(ADIFJoined(activation().refs, ", "));
         [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), st.program, ADIFLabel(@"References:"), st.refs ]];
         st.profile = ADIFPopup(@[ @"Your Station (Settings)" ]);
-        NSButton *edit = [NSButton buttonWithTitle:T(@"Profiles...") target:nil action:nil];
+        NSButton *edit = [NSButton buttonWithTitle:T(@"Profiles…") target:nil action:nil];
         ADIFOnAction(edit, ^{ cmdStationProfiles(); });
         [w.pane addOptionRow:@[ ADIFLabel(@"Station:"), st.profile, edit ]];
         st.target = ADIFPopup(@[ @"A new log file", @"The log that's open" ]);
         st.folder = ADIFLabel(@"");
         st.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [st.folder.widthAnchor constraintLessThanOrEqualToConstant:300].active = YES;
-        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+        NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
             NSOpenPanel *panel = [NSOpenPanel openPanel];
             panel.canChooseDirectories = YES;
@@ -211,7 +211,7 @@ void cmdStartActivation() {
         for (NSControl *c in @[ st.program, st.profile, st.target ]) ADIFOnAction(c, ^{ starterShow(); });
         ui::observe(NSControlTextDidChangeNotification, st.refs, nil, ^(NSNotification *n) { starterShow(); });
         [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
-        st.finish = [w.pane addButton:@"Finish..." trailing:NO action:^{ finishActivation(); }];
+        st.finish = [w.pane addButton:@"Finish…" trailing:NO action:^{ finishActivation(); }];
         st.pota = [w.pane addButton:@"Open pota.app Uploads" trailing:NO action:^{
             // docs.pota.app "Submitting logs" (checked 2026-10-09) links this page. Refused in Offline Mode, said in the status line.
             ADIFOpenURL(@"https://pota.app/#/user/logs", ^(NSString *why) {

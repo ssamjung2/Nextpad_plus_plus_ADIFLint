@@ -468,7 +468,7 @@ void fillOperatingStyleBar() {
                             @{@"style" : styleName})
                        : T(@"Choose a style first");
     ADIFBlockMenuItem(save, ^{ saveOperatingStyle(); });
-    NSMenuItem *info = [menu addItemWithTitle:T(@"Info...") action:nil keyEquivalent:@""];
+    NSMenuItem *info = [menu addItemWithTitle:T(@"Info…") action:nil keyEquivalent:@""];
     info.toolTip = T(@"What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Layout)");
     ADIFBlockMenuItem(info, ^{ showStyleInfo(); });
     [menu addItem:NSMenuItem.separatorItem];

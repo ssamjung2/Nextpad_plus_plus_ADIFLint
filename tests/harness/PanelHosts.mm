@@ -750,7 +750,7 @@ void panelHosts() {
                          // Add Field...: its name box takes the keyboard, given back once the column is added; the column then removed
                          // (no record has it).
                          NSMenu *headings = gt.headerView.menu;
-                         NSInteger addItem = [headings indexOfItemWithTitle:@"Add Field..."];
+                         NSInteger addItem = [headings indexOfItemWithTitle:@"Add Field…"];
                          if (addItem >= 0) [headings performActionForItemAtIndex:addItem];
                          pump(0.1);
                          NSMutableArray *combos = [NSMutableArray array];
@@ -1831,7 +1831,7 @@ void panelHosts() {
         NSWindow *qw = qsoWindow();
         NSView *qv = panelView(qw);
         std::vector<std::string> rows = qsoRowNames(qw);
-        [findButton(qv, @"Fields...") performClick:nil];
+        [findButton(qv, @"Fields…") performClick:nil];
         NSWindow *fw = windowTitled(@"New QSO Fields");
         NSTableView *ft = fw ? findTable(fw.contentView) : nil;
         NSInteger r = ft ? tableRowNamed(ft, @"RST_RCVD") : -1;
@@ -1852,7 +1852,7 @@ void panelHosts() {
               rows.size(), fewer.size(), NSStringFromSize(own).UTF8String, NSStringFromRect(qv.frame).UTF8String, NSStringFromSize(fit).UTF8String,
               fills ? "yes" : "no", NSStringFromSize(alone).UTF8String);
         toggle(qsoItem);
-        [findButton(panelView(qw), @"Fields...") performClick:nil];
+        [findButton(panelView(qw), @"Fields…") performClick:nil];
         [findButton(fw.contentView, @"Use the Log's Fields") performClick:nil];
         pump(0.3);
         CHECK(qsoRowNames(qw) == rows, "Containment: QSO, Fields...: the log's fields again (%zu rows)", qsoRowNames(qw).size());

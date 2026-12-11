@@ -52,7 +52,7 @@ void programs() {
         [aw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(aw.contentView) == 0, "Tracker with the program row does not overlap (%d)", overlaps(aw.contentView));
         snapshot(aw, "activation-tracker-sota");
-        [findButton(aw.contentView, @"Export Logs...") performClick:nil];
+        [findButton(aw.contentView, @"Export Logs…") performClick:nil];
         NSWindow *pw = windowTitled(@"Export Activation Logs");
         NSTableView *pt = pw ? findTable(pw.contentView) : nil;
         CHECK(pt && tableRows(pt) == 1 && [cell(pt, 0, @"0") isEqualToString:@"KW9D_W7A-AE-001_20261007.adi"], "SOTA file: %s",
@@ -251,7 +251,7 @@ void profiles() {
         [findButton(card, @"Forget Passphrase") performClick:nil];
         pump(0.1);
         waitUntil([&] { return note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos; });
-        CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase...") isHidden],
+        CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase…") isHidden],
               "forgotten: %s", note().c_str());
         choose(@"KW9D");
         waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"]; });
@@ -300,7 +300,7 @@ void profiles() {
     [profile selectItemWithTitle:@"Portable"];
     [profile sendAction:profile.action to:profile.target];
     setenv("ADIFLINT_TEST_FOLDER", work.UTF8String, 1);
-    [findButton(aw.contentView, @"Choose...") performClick:nil];
+    [findButton(aw.contentView, @"Choose…") performClick:nil];
     unsetenv("ADIFLINT_TEST_FOLDER");
     std::string name = "KW9D@US-7929+US-1234-" + utcDate() + ".adi";
     CHECK(labelContaining(aw.contentView, @(name.c_str())) != nil, "the new log's name: %s", name.c_str());
@@ -390,7 +390,7 @@ void profiles() {
     CHECK(labelContaining(panelView(qw5), @"US-7929 today: 1 of 10") != nil, "New QSO shows the activation's progress");
 
     // Finish: Check Log and the export open; New QSO stops writing the activation.
-    [findButton(aw.contentView, @"Finish...") performClick:nil];
+    [findButton(aw.contentView, @"Finish…") performClick:nil];
     pump(0.3);
     CHECK(windowTitled(@"Check Log").visible && windowTitled(@"Export Activation Logs").visible, "Finish opens Check Log and Export");
     NSString *settingsText = @(::ini().c_str());

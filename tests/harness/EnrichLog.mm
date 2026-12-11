@@ -37,7 +37,7 @@ void qrz() {
     if (ew) {
         NSTableView *review = findTable(ew.contentView);
         findData = findButton(ew.contentView, @"Find Data");
-        CHECK(review && findData && findButton(ew.contentView, @"Settings..."), "window controls present");
+        CHECK(review && findData && findButton(ew.contentView, @"Settings…"), "window controls present");
         NSPopUpButton *sourcePopup = findPopupWith(ew.contentView, @"HamQTH");
         CHECK(sourcePopup && sourcePopup.numberOfItems == 3 && [sourcePopup.titleOfSelectedItem isEqualToString:@"QRZ.com"],
               "Enrich from: QRZ.com, HamQTH, Country Data");

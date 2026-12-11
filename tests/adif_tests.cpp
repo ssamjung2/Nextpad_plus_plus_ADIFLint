@@ -5475,7 +5475,7 @@ static void testWrl() {
     // Import statuses, as the API's Import schema gives them.
     WrlImport imp;
     imp.status = "processing", imp.progress = 45;
-    CHECK(!wrlImportFinished(imp.status) && wrlImportSummary(imp) == "World Radio League is importing (45% done)...", "processing: %s",
+    CHECK(!wrlImportFinished(imp.status) && wrlImportSummary(imp) == "World Radio League is importing (45% done)…", "processing: %s",
           wrlImportSummary(imp).c_str());
     imp.status = "complete", imp.total = 5, imp.imported = 3, imp.duplicates = 2, imp.failed = 0;
     CHECK(wrlImportFinished(imp.status) && wrlImportAllIn(imp, 5) && !wrlImportAllIn(imp, 6) &&

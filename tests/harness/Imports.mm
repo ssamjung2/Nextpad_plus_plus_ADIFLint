@@ -169,7 +169,7 @@ void csv() {
     run("Import CSV...");
     NSWindow *iw = windowTitled(@"Import CSV");
     if (iw) {
-        [findButton(iw.contentView, @"Choose...") performClick:nil];
+        [findButton(iw.contentView, @"Choose…") performClick:nil];
         NSTableView *it = findTable(iw.contentView);
         CHECK(tableRows(it) == 1 && [cell(it, 0, @"0") isEqualToString:@"W1AW"] && [cell(it, 0, @"3") isEqualToString:@"20m"],
               "CSV preview: %s", status(iw).c_str());

@@ -29,7 +29,7 @@ namespace {
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.applications", nil, N(@"Configured Applications")},
-        {@"settings.applications", @"settings.applications.add", N(@"Add...")},
+        {@"settings.applications", @"settings.applications.add", N(@"Add…")},
         {@"settings.applications", @"settings.applications.remote", N(@"Accept from other computers"), nil, &settings::monitorRemote.spec},
         {@"settings.applications", @"settings.applications.follow", N(@"New QSO follows the radio"), nil, &settings::radioFollow.spec},
     };
@@ -146,7 +146,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
     [_appFields removeAllObjects];
     const std::vector<adif::apps::Instance> &list = applications::instances();
     if (list.empty()) {
-        NSTextField *none = wrapping(@"No applications yet: Add... lists the programs ADIF Lint can hear.", NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *none = wrapping(@"No applications yet: Add… lists the programs ADIF Lint can hear.", NSFont.smallSystemFontSize, theme::faint());
         none.identifier = @"settings.applications.none";
         [_appsCards addArrangedSubview:none];
         [none.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;
@@ -199,7 +199,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             path.toolTip = shown.length ? shown : nil;
             [path setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
             path.identifier = [prefix stringByAppendingString:@".path"];
-            NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:self action:@selector(appChooseFile:)];
+            NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:self action:@selector(appChooseFile:)];
             choose.identifier = [prefix stringByAppendingString:@".choose"];
             NSStackView *row = [NSStackView stackViewWithViews:@[ path, choose ]];
             row.spacing = 8;

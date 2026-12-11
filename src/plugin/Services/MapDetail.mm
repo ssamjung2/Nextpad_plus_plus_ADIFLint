@@ -280,7 +280,7 @@ void fetchRange(size_t i) {
             job.ready.erase(job.written++);
         }
         if (job.progress)
-            job.progress(@(trf("Downloading {region}: {done} of {total}...", {{"region", job.where.name}, {"done", bytesText(job.done)}, {"total", bytesText(job.total)}}).c_str()));
+            job.progress(@(trf("Downloading {region}: {done} of {total}…", {{"region", job.where.name}, {"done", bytesText(job.done)}, {"total", bytesText(job.total)}}).c_str()));
         if (job.written == job.ranges.size()) return finish();
         pump();
     }));
@@ -513,7 +513,7 @@ void download(void (^progress)(NSString *message), void (^done)(BOOL ok, NSStrin
     job.progress = progress;
     job.finished = done;
     if (job.ranges.empty()) return finish();
-    progress(@(trf("Downloading {region}: {size}...", {{"region", job.where.name}, {"size", bytesText(job.total)}}).c_str()));
+    progress(@(trf("Downloading {region}: {size}…", {{"region", job.where.name}, {"size", bytesText(job.total)}}).c_str()));
     pump();
 }
 

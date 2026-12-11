@@ -243,7 +243,7 @@ void cmdCheckLog() {
         chk.show = ADIFPopup(items);
         ADIFOnAction(chk.show, ^{ plan(true); });
         NSSearchField *filter = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-        filter.placeholderString = T(@"Filter: field, words...");
+        filter.placeholderString = T(@"Filter: field, words…");
         filter.sendsSearchStringImmediately = YES;
         [filter.widthAnchor constraintEqualToConstant:240].active = YES;
         ADIFOnAction(filter, ^{ [chk.w.pane.table setFilter:filter.stringValue]; });

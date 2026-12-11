@@ -126,7 +126,7 @@ void showWatchList(NSView *anchor) {
             saveWatchList(adif::watchList(ADIFStd([parts componentsJoinedByString:@","])));
         });
         NSTextField *help = [NSTextField
-            wrappingLabelWithString:T(@"Calls, references (a POTA park, an IOTA group...) and DXCC entities to watch for. When one is spotted, it "
+            wrappingLabelWithString:T(@"Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it "
                                       @"shows in My watch list (Live's Quick Views), first among the spots with a star, and under the bell at "
                                       @"the top. Watch in the selected panel adds what you chose.")];
         help.font = theme::small();
@@ -216,14 +216,14 @@ void fillBellMenu(NSMenu *menu) {
     }
     if (show && mw.newestSpot > 0 && now - mw.newestSpot >= 900) {
         [menu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *quiet = [menu addItemWithTitle:ADIFString(trf("No new spots for {age}: the feeds' state...", {{"age", adif::spotAge(mw.newestSpot, now)}}))
+        NSMenuItem *quiet = [menu addItemWithTitle:ADIFString(trf("No new spots for {age}: the feeds' state…", {{"age", adif::spotAge(mw.newestSpot, now)}}))
                                             action:nil
                                      keyEquivalent:@""];
         quiet.image = [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle" accessibilityDescription:nil];
         ADIFBlockMenuItem(quiet, ^{ showSpotsPopover(); });
     }
     [menu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *edit = [menu addItemWithTitle:T(@"Edit Watch List...") action:nil keyEquivalent:@""];
+    NSMenuItem *edit = [menu addItemWithTitle:T(@"Edit Watch List…") action:nil keyEquivalent:@""];
     ADIFBlockMenuItem(edit, ^{ showWatchList(anchorFor(mw.bell)); });  // the bell, or where it shows from
     for (const ADIFWatchedSpot &w : mw.watchedSpots) mw.bellSeen.insert(w.call + "|" + w.band);  // seen now
     fillBell();

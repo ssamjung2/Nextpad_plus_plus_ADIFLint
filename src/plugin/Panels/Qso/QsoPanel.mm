@@ -115,12 +115,12 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _log.keyEquivalent = @"\r";
     _close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
     _close.keyEquivalent = @"\033";
-    _fields = [NSButton buttonWithTitle:T(@"Fields...") target:self action:@selector(fieldsPressed:)];
+    _fields = [NSButton buttonWithTitle:T(@"Fields…") target:self action:@selector(fieldsPressed:)];
     _fields.toolTip = T(@"Choose and order the fields this window asks for");
-    _spots = [NSButton buttonWithTitle:T(@"Spots...") target:self action:@selector(spotsPressed:)];
+    _spots = [NSButton buttonWithTitle:T(@"Spots…") target:self action:@selector(spotsPressed:)];
     _spots.toolTip = T(@"Activators spotted now (POTA, WWFF, and GMA, WWBOTA, IOTA and more from Spothole): pick one to fill CALL, "
                      @"FREQ, MODE and their reference");
-    _contest = [NSButton buttonWithTitle:T(@"Contest...") target:self action:@selector(contestPressed:)];
+    _contest = [NSButton buttonWithTitle:T(@"Contest…") target:self action:@selector(contestPressed:)];
     _contest.toolTip = T(@"ARRL Field Day, Winter Field Day or serial numbers: the exchange to ask for, the contest's fields and "
                        @"its duplicate rule");
 
@@ -604,7 +604,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     [_station addItemWithTitle:T(@"From the log")];
     for (NSString *n in names) [_station addItemWithTitle:n];
     [_station.menu addItem:[NSMenuItem separatorItem]];
-    [_station addItemWithTitle:T(@"Edit Profiles...")];
+    [_station addItemWithTitle:T(@"Edit Profiles…")];
     [_station selectItemAtIndex:index >= 0 && index <= (NSInteger)names.count ? index : 0];
 }
 

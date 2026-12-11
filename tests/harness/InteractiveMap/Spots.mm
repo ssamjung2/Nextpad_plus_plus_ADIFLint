@@ -713,7 +713,7 @@ void spots() {
     {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own
         NSPopUpButton *styleActions = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
         [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
-        NSInteger at = [styleActions.menu indexOfItemWithTitle:@"Info..."];
+        NSInteger at = [styleActions.menu indexOfItemWithTitle:@"Info…"];
         if (at > 0) [styleActions.menu performActionForItemAtIndex:at];
         pump(0.2);
         NSView *infoContent = popoverView(@"map.operatingstyle.info");
@@ -1025,7 +1025,7 @@ void spotsAgain() {
             [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
             std::string first = nameFact();
             waitUntil([&] { return nameFact().find("asking") == std::string::npos; });
-            CHECK(lookupPop && (first == "asking QRZ.com..." || first == "not in your log or QRZ.com") &&
+            CHECK(lookupPop && (first == "asking QRZ.com…" || first == "not in your log or QRZ.com") &&
                       nameFact() == "not in your log or QRZ.com",
                   "a spot's name from QRZ.com: '%s', then '%s'", first.c_str(), nameFact().c_str());
             [lookupPop selectItemWithTitle:@"Country data"];
@@ -1056,7 +1056,7 @@ void spotsAgain() {
         for (NSInteger k = 0; k < bellMenu.numberOfItems; ++k)
             if ([[bellMenu itemAtIndex:k].title hasPrefix:@"1A0KM  7.010"]) bellSpot = k;
         CHECK(bellMenu.numberOfItems > 2 && [[bellMenu itemAtIndex:0].title isEqualToString:@"1 watched station spotted"] && bellSpot == 1 &&
-                  [[bellMenu itemAtIndex:bellMenu.numberOfItems - 1].title isEqualToString:@"Edit Watch List..."],
+                  [[bellMenu itemAtIndex:bellMenu.numberOfItems - 1].title isEqualToString:@"Edit Watch List…"],
               "the bell's menu: %s, %s", [bellMenu itemAtIndex:0].title.UTF8String, bellMenu.numberOfItems > 1 ? [bellMenu itemAtIndex:1].title.UTF8String : "");
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];  // All spots: the watched one first, best opportunity
         pump(0.2);

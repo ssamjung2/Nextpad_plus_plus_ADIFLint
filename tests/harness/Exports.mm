@@ -29,7 +29,7 @@ void cabrillo() {
         [cw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(cw.contentView) == 0, "Cabrillo controls do not overlap (%d)", overlaps(cw.contentView));
         snapshot(cw, "export-cabrillo");
-        [findButton(cw.contentView, @"Save...") performClick:nil];
+        [findButton(cw.contentView, @"Save…") performClick:nil];
         NSString *saved = [NSString stringWithContentsOfFile:[outDir stringByAppendingPathComponent:@"features.log"]
                                                     encoding:NSUTF8StringEncoding
                                                        error:nil];
@@ -60,7 +60,7 @@ void labels() {
     CHECK(lt && [lt.dataSource numberOfRowsInTableView:lt] == 2 && [cell(lt, 1, @"2") isEqualToString:@"W2XX"] &&
               [cell(lt, 0, @"3") containsString:@"1330Z 40m CW 599"],
           "two labels, K1AB's two QSOs on one: %s", lt ? cell(lt, 0, @"3").UTF8String : "");
-    [findButton(lwin.contentView, @"Save PDF...") performClick:nil];
+    [findButton(lwin.contentView, @"Save PDF…") performClick:nil];
     NSString *pdfPath = [labelDir stringByAppendingPathComponent:@"cards QSL labels.pdf"];
     CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdfPath]);
     CHECK(pdf && CGPDFDocumentGetNumberOfPages(pdf) == 1, "the PDF has one page");
@@ -78,7 +78,7 @@ void labels() {
             [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
         }
     [[NSFileManager defaultManager] removeItemAtPath:pdfPath error:nil];
-    [findButton(lwin.contentView, @"Save PDF...") performClick:nil];
+    [findButton(lwin.contentView, @"Save PDF…") performClick:nil];
     pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:pdfPath]);
     CHECK(pdf && CGPDFDocumentGetNumberOfPages(pdf) == 2, "starting at label 30 takes two pages");
     if (pdf) CGPDFDocumentRelease(pdf);

@@ -184,7 +184,7 @@ static std::string trimmedStd(NSString *s) {
     _certificateNote.textColor = theme::faint();
     _certificateNote.identifier = @"profile.certificatenote";
     [_certificateNote setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    _passphrase = [NSButton buttonWithTitle:T(@"Enter Passphrase...") target:self action:@selector(passphraseTapped:)];
+    _passphrase = [NSButton buttonWithTitle:T(@"Enter Passphrase…") target:self action:@selector(passphraseTapped:)];
     _passphrase.identifier = @"profile.passphrase";
     NSStackView *noteRow = [NSStackView stackViewWithViews:@[ _certificateNote, _passphrase ]];
     noteRow.alignment = NSLayoutAttributeTop;
@@ -322,7 +322,7 @@ static std::string trimmedStd(NSString *s) {
     [_certificate removeAllItems];
     if (!tqsl) {  // not read yet: being checked
         _certificates.clear();
-        [_certificate addItemWithTitle:T(@"Checking...")];
+        [_certificate addItemWithTitle:T(@"Checking…")];
         _certificate.lastItem.tag = -5;
         _certificate.lastItem.enabled = NO;
         _certificate.autoenablesItems = NO;
@@ -352,7 +352,7 @@ static std::string trimmedStd(NSString *s) {
     [_certificate addItemWithTitle:T(@"Refresh List")];
     _certificate.lastItem.tag = -3;
     if (tqsl->installed) {
-        [_certificate addItemWithTitle:T(@"Open TQSL...")];
+        [_certificate addItemWithTitle:T(@"Open TQSL…")];
         _certificate.lastItem.tag = -4;
     }
     _certificate.autoenablesItems = NO;
@@ -367,7 +367,7 @@ static std::string trimmedStd(NSString *s) {
         note = ADIFString(tqslcert::details(*c) + ". " + tqslcert::describe(state, *c));
         BOOL saved = _passphraseSaved = tqsl->passphrases[at];
         _passphrase.hidden = state == tqslcert::State::NoPassphrase || state == tqslcert::State::NoKey;
-        _passphrase.title = saved ? T(@"Forget Passphrase") : T(@"Enter Passphrase...");
+        _passphrase.title = saved ? T(@"Forget Passphrase") : T(@"Enter Passphrase…");
     } else if (_saved.tqslCall.empty()) {
         note = _certificates.empty() ? T(@"TQSL has no callsign certificates on this Mac: request one in TQSL, or load a certificate file "
                                          @"(.p12 or .tq6) there, then choose Refresh List.")

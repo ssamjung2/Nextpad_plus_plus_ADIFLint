@@ -549,7 +549,7 @@ struct GestureStep {
         const ADIFInfoRow &r = _info[i];
         CGFloat h = sizes[i].height;
         if (y - h < NSMinY(box) + pad - 1) {
-            [@"..." drawAtPoint:NSMakePoint(x, NSMinY(box) + pad - 2) withAttributes:value];
+            [@"…" drawAtPoint:NSMakePoint(x, NSMinY(box) + pad - 2) withAttributes:value];
             break;
         }
         if (r.heading) {

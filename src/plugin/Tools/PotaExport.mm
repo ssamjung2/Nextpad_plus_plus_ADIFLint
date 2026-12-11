@@ -180,7 +180,7 @@ void openPotaExport(adif::Program program) {
             pota.folder = ADIFLabel(@"");
             pota.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
             [pota.folder.widthAnchor constraintLessThanOrEqualToConstant:460].active = YES;
-            NSButton *choose = [NSButton buttonWithTitle:T(@"Choose...") target:nil action:nil];
+            NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
             ADIFOnAction(choose, ^{
                 chooseOpen(pota.w.window, @"Choose the folder for the activation logs", true, nil, ^(const std::string &dir) {
                     if (dir.empty()) return;

@@ -105,7 +105,7 @@ const LiveView kLiveViews[] = {
     {N_("New mode"), @"plus.circle", N_("Stations in an entity you worked on this band, but not in this mode (CW, phone or data)")},
     {N_("New POTA parks"), @"leaf", N_("POTA activators at parks you haven't worked")},
     {N_("POTA activators"), @"leaf", N_("Every POTA activator spotted")},
-    {N_("My watch list"), @"star", N_("The calls, references and DXCC entities you watch, when spotted (Watch List... in Spots)")},
+    {N_("My watch list"), @"star", N_("The calls, references and DXCC entities you watch, when spotted (Watch List… in Spots)")},
     {N_("Worked before"), @"checkmark.circle", N_("Stations whose entity you worked on this band and mode already")},
 };
 const size_t kLiveViewCount = sizeof kLiveViews / sizeof kLiveViews[0];
@@ -278,7 +278,7 @@ void fillViewsMenu(NSMenu *menu) {
     NSInteger row = mw.quickTable.clickedRow >= 0 ? mw.quickTable.clickedRow : mw.quickTable.selectedRow;
     std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
     if (row < (NSInteger)builtinViews() || (size_t)(row - (NSInteger)builtinViews()) >= mine.size()) {
-        [menu addItemWithTitle:T(@"Save View... keeps yours here") action:nil keyEquivalent:@""].enabled = NO;
+        [menu addItemWithTitle:T(@"Save View… keeps yours here") action:nil keyEquivalent:@""].enabled = NO;
         return;
     }
     NSUInteger at = mine[(size_t)(row - (NSInteger)builtinViews())].first;

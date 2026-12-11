@@ -127,7 +127,7 @@ void spotsShow() {
     bool wwff = spots.shown == adif::Program::WWFF || spots.spothole;
     std::string status;
     if (spots.loading) {
-        status = trf("Fetching spots from {site}...", {{"site", source == kSpotsSpothole   ? "spothole.app"
+        status = trf("Fetching spots from {site}…", {{"site", source == kSpotsSpothole   ? "spothole.app"
                                                                 : source == kSpotsWwff     ? "spots.wwff.co"
                                                                 : source == kSpotsClubsota ? "clubsota.app"
                                                                                            : "pota.app"}});
@@ -396,7 +396,7 @@ void open() {
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
-                                @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses...) from spothole.app, or "
+                                @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses…) from spothole.app, or "
                                 @"ClubsOTA's board from clubsota.app (its own spots, the RBN's and POTA's)");
         if (settings::spotsProgram.get() == "WWFF") [spots.program selectItemAtIndex:kSpotsWwff];
         if (settings::spotsProgram.get() == "SPOTHOLE") [spots.program selectItemAtIndex:kSpotsSpothole];
@@ -421,7 +421,7 @@ void open() {
             else [spots.w setStatus:@"Spothole was asked less than 2 minutes ago; its spots come with the next refresh." severity:-1];
         });
         spots.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-        spots.search.placeholderString = T(@"Filter: call, park, state...");
+        spots.search.placeholderString = T(@"Filter: call, park, state…");
         spots.search.sendsSearchStringImmediately = YES;
         [spots.search.widthAnchor constraintEqualToConstant:220].active = YES;
         ADIFOnAction(spots.search, ^{ [spots.w.table setFilter:spots.search.stringValue]; });

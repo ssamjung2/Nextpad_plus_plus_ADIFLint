@@ -571,7 +571,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     // HIG, Settings, keeps settings buttons out of toolbars).
     if (const panels::Spec *s = specOf(_front); s && s->settings) {
         [menu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *settings = [menu addItemWithTitle:TF(@"{panel} Settings...", @{@"panel" : front}) action:@selector(settingsChosen:)
+        NSMenuItem *settings = [menu addItemWithTitle:TF(@"{panel} Settings…", @{@"panel" : front}) action:@selector(settingsChosen:)
                                         keyEquivalent:@""];
         settings.target = self;
         settings.identifier = @"frame.actions.settings";
@@ -1492,7 +1492,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         rule.identifier = @"org.nextpad.adiflint.layouts.mine.rule";
         [_optionsMenu insertItem:rule atIndex:at++];
     }
-    NSMenu *remove = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout...")];
+    NSMenu *remove = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout…")];
     for (const layout::Named &n : _mine) {
         NSMenuItem *mi = [[NSMenuItem alloc] initWithTitle:ADIFString(n.name) action:@selector(mineChosen:) keyEquivalent:@""];
         mi.target = self;
@@ -1697,12 +1697,12 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         mi.toolTip = T(@(layout::presets()[i].description));
     }
     [_optionsMenu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *saveAs = [_optionsMenu addItemWithTitle:T(@"Save Layout As...") action:@selector(saveLayoutAs:) keyEquivalent:@""];
+    NSMenuItem *saveAs = [_optionsMenu addItemWithTitle:T(@"Save Layout As…") action:@selector(saveLayoutAs:) keyEquivalent:@""];
     saveAs.target = self;
     saveAs.identifier = @"org.nextpad.adiflint.layouts.save";
-    NSMenuItem *remove = [_optionsMenu addItemWithTitle:T(@"Delete Saved Layout...") action:nil keyEquivalent:@""];
+    NSMenuItem *remove = [_optionsMenu addItemWithTitle:T(@"Delete Saved Layout…") action:nil keyEquivalent:@""];
     remove.identifier = @"org.nextpad.adiflint.layouts.delete";
-    remove.submenu = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout...")];
+    remove.submenu = [[NSMenu alloc] initWithTitle:T(@"Delete Saved Layout…")];
     remove.target = self;
     remove.action = @selector(deleteLayoutShown:);  // after its submenu, which sets AppKit's own
     [_optionsMenu addItem:NSMenuItem.separatorItem];
@@ -1751,9 +1751,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         else if (mi.action == @selector(resetLayout:))
             mi.title = T(@"Restore Default Layout");
         else if (mi.action == @selector(saveLayoutAs:))
-            mi.title = T(@"Save Layout As...");
+            mi.title = T(@"Save Layout As…");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"])
-            mi.title = T(@"Delete Saved Layout...");
+            mi.title = T(@"Delete Saved Layout…");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.standard"])
             mi.title = T(@"Standard Layouts");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.operating"])
@@ -1763,7 +1763,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     }
     for (NSMenuItem *mi in _optionsMenu.itemArray)
         if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"] && mi.submenu)
-            mi.submenu.title = T(@"Delete Saved Layout...");
+            mi.submenu.title = T(@"Delete Saved Layout…");
 }
 
 // ── The frames' tree ──

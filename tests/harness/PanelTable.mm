@@ -935,7 +935,7 @@ int frameTextsUnlike(NSDictionary *table, const std::map<std::string, std::strin
             {"frame.actions.addtab", tr(@"Add Tab")}, {"frame.actions.splitright", tr(@"Split Right")},
             {"frame.actions.splitdown", tr(@"Split Down")}, {"frame.actions.split", withPanel(@"Move {panel} to Its Own Frame", front)},
             {"frame.actions.sidebyside", tr(@"Side by Side")}, {"frame.actions.oneabove", tr(@"One Above the Other")},
-            {"frame.actions.move", tr(@"Move Frame")}, {"frame.actions.settings", withPanel(@"{panel} Settings...", front)},
+            {"frame.actions.move", tr(@"Move Frame")}, {"frame.actions.settings", withPanel(@"{panel} Settings…", front)},
             {"frame.actions.close", withPanel(@"Close {panel}", front)}};
         [h.actions.menu.delegate menuNeedsUpdate:h.actions.menu];
         for (NSMenu *menu : {h.actions.menu, headerMenu(headerGap(frame), false)})
@@ -1214,7 +1214,7 @@ bool style(NSString *idOrTitle) {
         return -1;
     };
     if ([idOrTitle isEqualToString:@"Restore Previous Layout"]) {
-        NSInteger info = item(@"Info...");
+        NSInteger info = item(@"Info…");
         if (info < 0) return false;
         [menu.menu performActionForItemAtIndex:info];
         NSButton *restore = nil;
@@ -1703,7 +1703,7 @@ void commands() {
 
     // New QSO's buttons: Spots... (Activations & Spots), and View Contact Details (QSO Details) while its lookup has facts.
     menuShow("newqso");
-    if (NSButton *spots = findButton(viewOf("newqso"), @"Spots...")) {
+    if (NSButton *spots = findButton(viewOf("newqso"), @"Spots…")) {
         menuHide("spots");
         [spots performClick:nil];
         agreeAfter("New QSO's Spots... button");
@@ -1779,7 +1779,7 @@ void commands() {
             return;
         }
         if (!item) return;
-        NSString *key = kSettingsPages.at(id), *title = [NSString stringWithFormat:@"%s Settings...", names[id].c_str()];
+        NSString *key = kSettingsPages.at(id), *title = [NSString stringWithFormat:@"%s Settings…", names[id].c_str()];
         NSWindow *settings = settingsWindow();
         const bool settingsWere = settings.visible;
         NSString *pageWas = settingsPageShown();

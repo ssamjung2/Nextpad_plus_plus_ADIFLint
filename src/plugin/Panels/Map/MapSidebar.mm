@@ -92,7 +92,7 @@ NSView *quickViewsCardBody() {
     quickScroll.hasVerticalScroller = NO;
     mw.quickHeight = [quickScroll.heightAnchor constraintEqualToConstant:240];
     mw.quickHeight.active = YES;
-    NSButton *saveView = smallButton(@"Save View...", @"Keep the layers, colours and filters as they are now as a Quick View of your own, in "
+    NSButton *saveView = smallButton(@"Save View…", @"Keep the layers, colours and filters as they are now as a Quick View of your own, in "
                                                       @"this workflow (right-click one of yours to remove it)",
                                      ^{});
     __weak NSButton *weakSave = saveView;
@@ -115,7 +115,7 @@ NSView *quickViewsCardBody() {
 
 NSView *spotsCardBody() {
     // Spots (Live's): the layer's boxes, their sources and filters, one station's spots.
-    mw.spotsButton = smallButton(@"Sources and Filters...", @"The spots the Spots layer shows: how new, from which sources, which program; and what the "
+    mw.spotsButton = smallButton(@"Sources and Filters…", @"The spots the Spots layer shows: how new, from which sources, which program; and what the "
                                               @"sources are doing", ^{ showSpotsPopover(); });
     mw.spotsButton.identifier = @"map.spots.open";
     // Refresh: the feeds asked again now, within their limits; what each did goes to the status line.
@@ -131,7 +131,7 @@ NSView *spotsCardBody() {
     mw.refreshSpotsButton.accessibilityLabel = T(@"Refresh Spots");
     mw.refreshSpotsButton.identifier = @"map.spots.refresh";
     mw.refreshSpotsButton.enabled = NO;
-    mw.watchEdit = smallButton(@"Watch List...", @"The calls, references and DXCC entities you watch for: when one is spotted, it shows in My "
+    mw.watchEdit = smallButton(@"Watch List…", @"The calls, references and DXCC entities you watch for: when one is spotted, it shows in My "
                                                  @"watch list, first among the spots, and under the bell",
                                ^{ showWatchList(mw.watchEdit); });
     mw.watchEdit.image = [NSImage imageWithSystemSymbolName:@"star" accessibilityDescription:nil];
@@ -169,7 +169,7 @@ NSMutableArray<NSView *> *layerGroupCards() {
     // menu of which. Its title is the short "Others": the row sits in the Programs card, in the
     // column of the layers' names, and the card is no wider than the others' for it.
     mw.programs = pullDown(@"Others", @"Other programs' references, a colour each: WWFF parks, SOTA summits, IOTA islands, GMA, "
-                                      @"bunkers, castles... (IOTA starts hidden: callbooks fill it in for every island station)");
+                                      @"bunkers, castles… (IOTA starts hidden: callbooks fill it in for every island station)");
     mw.programs.bordered = NO;
     ((NSPopUpButtonCell *)mw.programs.cell).arrowPosition = NSPopUpArrowAtBottom;
     mw.programs.identifier = @"map.programs";
@@ -180,7 +180,7 @@ NSMutableArray<NSView *> *layerGroupCards() {
     }
     mw.otherBox = ADIFCheckbox(@"", true);
     mw.otherBox.identifier = @"map.show.others";
-    mw.otherBox.toolTip = T(@"The references of other programs you worked (WWFF, SOTA, IOTA...), a colour each; the name chooses which");
+    mw.otherBox.toolTip = T(@"The references of other programs you worked (WWFF, SOTA, IOTA…), a colour each; the name chooses which");
     mw.otherBox.accessibilityLabel = T(@"Show other programs");
     ADIFOnAction(mw.otherBox, ^{ otherProgramsChanged(); });
     // The three columns, each said in full on its heading.

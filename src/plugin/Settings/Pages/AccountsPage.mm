@@ -27,7 +27,7 @@ namespace {
 const settingssearch::Entries &entries() {
     static const settingssearch::Entries table = {
         {@"settings.accounts", nil, N(@"Configured Accounts")},
-        {@"settings.accounts", @"settings.accounts.add", N(@"Add...")},
+        {@"settings.accounts", @"settings.accounts.add", N(@"Add…")},
     };
     return table;
 }
@@ -85,7 +85,7 @@ static const CapabilityLook kCapabilityLooks[] = {
     {ai::kCallbookLookup, N(@"Lookup"), @"magnifyingglass", N(@"Look up in New QSO and Enrich Log find callsigns with it.")},
     {ai::kLogbookUpload, N(@"Upload"), @"arrow.up.circle", N(@"Upload to {name} sends your QSOs to it.")},
     {ai::kLogbookImport, N(@"Download"), @"arrow.down.circle", N(@"Import from {name} downloads your QSOs from it.")},
-    {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"Uploads & Confirmations' Download... brings its confirmations into your log.")},
+    {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"Uploads & Confirmations' Download… brings its confirmations into your log.")},
     {ai::kAwardsStatus, N(@"Awards"), @"rosette", N(@"Your award progress, from it.")},
     {ai::kSpotsRead, N(@"Spots"), @"dot.radiowaves.left.and.right", N(@"Its spots, on the Map and in Spots.")},
     {ai::kSpotsPost, N(@"Spotting"), @"megaphone", N(@"Your spots, posted to it.")},

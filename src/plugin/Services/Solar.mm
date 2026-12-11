@@ -93,7 +93,7 @@ long long updated() { return s.updated; }
 
 std::string status() {
     if (ADIFOffline()) return ADIFStd(ADIFOfflineReason());
-    if (s.busy) return tr("NOAA SWPC: asking...");
+    if (s.busy) return tr("NOAA SWPC: asking…");
     if (!s.problem.empty()) return trf("NOAA SWPC: {why}", {{"why", s.problem}});
     if (s.updated == 0) return tr("NOAA SWPC: not asked yet");
     char at[16];
@@ -109,7 +109,7 @@ std::string refreshNow() {
     if (!s.indices && !s.aurora) return tr("Space weather is off");
     if (s.asked > 0 && CFAbsoluteTimeGetCurrent() - s.asked < kRefreshAfter) return tr("NOAA SWPC was asked less than a minute ago");
     fetch();
-    return tr("NOAA SWPC: asking...");
+    return tr("NOAA SWPC: asking…");
 }
 
 }  // namespace solar
