@@ -1492,8 +1492,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     halo.shadowOffset = NSZeroSize;
-    NSDictionary *font = @{NSFontAttributeName : theme::digits(9.5 * _look.textScale, NSFontWeightRegular), NSForegroundColorAttributeName : ink,
-                           NSShadowAttributeName : halo};
+    // Its distances in Footnote's size (10 at the default text scale: no text under 10 points).
+    NSDictionary *font = @{NSFontAttributeName : theme::digits(theme::footnote().pointSize * _look.textScale, NSFontWeightRegular),
+                           NSForegroundColorAttributeName : ink, NSShadowAttributeName : halo};
     NSBezierPath *bar = [NSBezierPath bezierPath];
     [bar moveToPoint:NSMakePoint(x0, y0)];
     [bar lineToPoint:NSMakePoint(x0 + 4 * seg, y0)];

@@ -5,6 +5,7 @@
 
 #import "Foundation/L10n.h"
 #import "Services/Solar.h"
+#import "UI/Theme.h"
 #include "adif_beacons.h"
 #include "adif_geo.h"
 
@@ -158,7 +159,10 @@ double heatAt(double lon, double lat) {
     halo.shadowColor = [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.9];
     halo.shadowBlurRadius = 2;
     NSColor *ink = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.85];
-    NSDictionary *callAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _look.textScale weight:NSFontWeightRegular],
+    // A beacon's call in Footnote's size (10 at the default text scale: no text under 10 points), fainter; the one sending now in
+    // semibold.
+    const CGFloat footnote = theme::footnote().pointSize * _look.textScale;
+    NSDictionary *callAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:footnote weight:NSFontWeightRegular],
                                 NSForegroundColorAttributeName : [ink colorWithAlphaComponent:0.7], NSShadowAttributeName : halo};
     NSDictionary *litAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                                NSForegroundColorAttributeName : ink, NSShadowAttributeName : halo};

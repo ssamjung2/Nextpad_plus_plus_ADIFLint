@@ -1797,7 +1797,9 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     const MapPalette &pal = paletteAt(_look.palette);
     NSColor *ink = pal.night ? [NSColor colorWithCalibratedWhite:1 alpha:0.9] : [NSColor colorWithCalibratedWhite:0.08 alpha:0.92];
     NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold], NSForegroundColorAttributeName : ink};
-    NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _look.textScale], NSForegroundColorAttributeName : ink};
+    // The name under its reference in Footnote's size (10 at the default text scale: no text under 10 points).
+    NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:theme::footnote().pointSize * _look.textScale],
+                                NSForegroundColorAttributeName : ink};
     KeptParkLabels &kept = [self caches].parkLabels;
     if (decltype(kept.textsFor) textsFor{(uintptr_t)list.parks().data(), list.size(), _look.textScale}; kept.textsFor != textsFor)
         kept.texts.clear(), kept.textsFor = textsFor;
@@ -2205,9 +2207,11 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     NSColor *textColor = [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9];
     NSDictionary *attrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
                             NSForegroundColorAttributeName : textColor, NSShadowAttributeName : halo};
-    NSDictionary *small = @{NSFontAttributeName : [NSFont systemFontOfSize:9 * _look.textScale], NSForegroundColorAttributeName : textColor,
+    // The detail under a call, and a spotter's call, in Footnote's size (10 at the default text scale: no text under 10 points).
+    const CGFloat footnote = theme::footnote().pointSize * _look.textScale;
+    NSDictionary *small = @{NSFontAttributeName : [NSFont systemFontOfSize:footnote], NSForegroundColorAttributeName : textColor,
                             NSShadowAttributeName : halo};
-    NSDictionary *spotterAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:9 * _look.textScale weight:NSFontWeightRegular],
+    NSDictionary *spotterAttrs = @{NSFontAttributeName : [NSFont monospacedSystemFontOfSize:footnote weight:NSFontWeightRegular],
                                    NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.7],
                                    NSShadowAttributeName : halo};
     std::vector<NSRect> taken = d.taken;
