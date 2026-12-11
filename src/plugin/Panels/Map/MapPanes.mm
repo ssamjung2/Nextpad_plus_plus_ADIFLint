@@ -1,4 +1,21 @@
-// The Map's panes: the sidebar, the list under the map and the selected panel; their dividers and Focus Map.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's panes: the sidebar, the map over the list, and the selected panel, each an item of an NSSplitViewController (AppKit's,
+// macOS 10.10; the items' least and most thickness 10.11): the body's (sidebar | middle | selected) and the middle's (the map over
+// the list). The items' thicknesses keep each pane's least and most and their holding priorities say which takes a window's
+// change (the map); each pane is laid out at its item's size, so what it holds can't hold a divider. A hidden pane is its item
+// collapsed, the map then reaching the window's edges. Each divider the person moves keeps its pane's size; a pane a smaller
+// window squeezed goes back to it once there is room.
+// Focus Map. The cards and columns of the sidebar and the selected panel. Its parts: ADIFMapSplitView, ADIFMapPanes,
+// ADIFMapPaneHolder, focusMap, showPane, restorePane, revealSection, makePanes, the cards (interface in MapInternal.h).
+//
+// Hosting:      the Map's root view (MapWindow.mm); the body's controller a child of the Map's content view controller
+//               (mw.host.content), so it goes with the content into a console frame and back.
+// Settings:     mapSidebarWidth, mapSelectedWidth, mapListHeight (each pane's size, kept when a divider moves); mapSectionsClosed,
+//               mapSectionsOpen, mapLayerGroupsClosed (the cards open or closed). The controllers' autosaveName stays nil.
+// Identifiers:  map.body.split, map.middle.split (the controllers' split views).
+// See:          docs/WINDOWING_ARCHITECTURE.md 10.2 (a pane); HIG Split views and Sidebars.
+
 #import "Panels/Map/MapInternal.h"
 #import "UI/Cards.h"
 #import "Foundation/PluginHost.h"
@@ -12,32 +29,138 @@
 
 using namespace adifhost;
 
-@implementation ADIFSplitKeeper
-// The body: sidebar | map and list | selected (dividers 0 and 1); the middle: map over list.
-- (CGFloat)splitView:(NSSplitView *)s constrainMinCoordinate:(CGFloat)proposed ofSubviewAt:(NSInteger)i {
-    if (!s.vertical) return std::max(proposed, (CGFloat)240);  // the map keeps this much height
-    if (i == 0) return std::max(proposed, std::max(self.leastSidebar, (CGFloat)280));  // the sidebar as wide as its layers' grid
-    NSView *left = s.arrangedSubviews.firstObject;
-    return std::max(proposed, (left.hidden ? 0 : NSMaxX(left.frame)) + 420);  // the map at least 420 wide
+namespace map {
+namespace {
+
+// The panes' least and most: the sidebar as wide as its layers' grid and menus need (at least 280) and at most 380 (wider when its
+// least is); the map 420 by 240 at least; the list 110 high and the selected panel 240 wide at least.
+constexpr CGFloat kSidebarLeast = 280, kSidebarMost = 380, kMapLeastWidth = 420, kMapLeastHeight = 240, kListLeast = 110,
+                  kSelectedLeast = 240;
+// How firmly each pane holds its size (its item's holding priority): the map the least, so a window's change is the map's; the list
+// next; the sidebar and the selected panel the most.
+const NSLayoutPriority kHoldMap = NSLayoutPriorityDefaultLow - 10, kHoldList = NSLayoutPriorityDefaultLow + 10,
+                       kHoldSides = NSLayoutPriorityDefaultLow + 20;
+
+NSSplitViewController *bodyPanes = nil, *middlePanes = nil;
+NSSplitViewItem *sidebarItem = nil, *middleItem = nil, *selectedItem = nil, *mapItem = nil, *listItem = nil;
+CGFloat leastSidebar = kSidebarLeast;
+int tracking = 0;            // a divider's drag under way: the panes are where the person puts them
+bool restoreQueued[2];       // a squeezed pane's restoring asked for, after the layout under way: the body's, the middle's
+
+NSSplitViewItem *paneItem(int pane) { return pane == 0 ? sidebarItem : pane == 1 ? listItem : selectedItem; }
+NSView *viewOf(int pane) { return pane == 0 ? mw.sidebar : pane == 1 ? mw.listPanel : mw.selectedPanel; }
+// A pane's size as its split view has it: its item's view's (the pane follows when that view is next laid out).
+CGFloat sizeOf(int pane) {
+    NSSize s = paneItem(pane).viewController.view.frame.size;
+    return pane == 1 ? s.height : s.width;
 }
-- (CGFloat)splitView:(NSSplitView *)s constrainMaxCoordinate:(CGFloat)proposed ofSubviewAt:(NSInteger)i {
-    CGFloat whole = s.vertical ? s.bounds.size.width : s.bounds.size.height;
-    if (!s.vertical) return std::min(proposed, whole - 110);  // the list keeps this much
-    if (i == 1) return std::min(proposed, whole - 240);       // the selected panel at least this wide
-    NSView *right = s.arrangedSubviews.lastObject;
-    return std::min({proposed, (CGFloat)380, (right.hidden ? whole : NSMinX(right.frame)) - 420});
+
+// The sizes each pane is kept at: the stored ones, or the first ones (the sidebar at its least when stored narrower).
+CGFloat keptSidebar() {
+    CGFloat side = settings::mapSidebarWidth.get();
+    return side >= leastSidebar ? side : std::max(leastSidebar, (CGFloat)284);
 }
-- (BOOL)splitView:(NSSplitView *)s canCollapseSubview:(NSView *)v {
-    return NO;
+CGFloat keptSelected() {
+    CGFloat chosen = settings::mapSelectedWidth.get();
+    return chosen >= kSelectedLeast ? chosen : 300;
 }
-// The window resized: the map (and its list) take the change, the sidebar and the selected panel
-// keep their widths and the list its height (scaled with the rest, they went under their least).
-- (BOOL)splitView:(NSSplitView *)s shouldAdjustSizeOfSubview:(NSView *)v {
-    if (!s.vertical) return v != s.arrangedSubviews.lastObject;
-    return v != s.arrangedSubviews.firstObject && v != s.arrangedSubviews.lastObject;
+CGFloat keptList() {
+    CGFloat h = settings::mapListHeight.get();
+    return h >= kListLeast ? h : 230;
 }
+
+// A divider the person moved (dragged, or set by VoiceOver: AppKit sets its place), once the panes are restored: each shown
+// pane of that split view keeps its size.
+void moved(NSSplitView *sv) {
+    if (!mw.splitsRestored) return;
+    [sv layoutSubtreeIfNeeded];
+    if (sv == mw.bodySplit && !sidebarItem.collapsed) settings::mapSidebarWidth.setRounded(sizeOf(0));
+    if (sv == mw.bodySplit && !selectedItem.collapsed) settings::mapSelectedWidth.setRounded(sizeOf(2));
+    if (sv == mw.middleSplit && !listItem.collapsed) settings::mapListHeight.setRounded(sizeOf(1));
+}
+
+// A resize told by a split view, other than the person's drag: the window's or the frame's size (a smaller one squeezes the panes
+// toward their least), a pane shown or hidden, AppKit's own layout. A pane below its kept size goes back to it after this layout,
+// as room allows (restorePane sets the dividers, which the items' least sizes hold): nothing is kept.
+void resized(NSSplitView *sv) {
+    int which = sv == mw.bodySplit ? 0 : 1;
+    if (!mw.splitsRestored || tracking || restoreQueued[which]) return;
+    bool squeezed = sv == mw.bodySplit ? (!sidebarItem.collapsed && sizeOf(0) < keptSidebar() - 0.5) ||
+                                           (!selectedItem.collapsed && sizeOf(2) < keptSelected() - 0.5)
+                                     : !listItem.collapsed && sizeOf(1) < keptList() - 0.5;
+    if (!squeezed) return;
+    restoreQueued[which] = true;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        restoreQueued[which] = false;
+        if (mw.splitsRestored && !tracking) restorePane(which);
+    });
+}
+
+}  // namespace
+}  // namespace map
+
+/// The Map's panes' split view: a divider the person moves keeps its panes' sizes (map::moved).
+@interface ADIFMapSplitView : NSSplitView
+@end
+
+@implementation ADIFMapSplitView
+// The places of the dividers, as laid out now.
+- (NSArray<NSValue *> *)places {
+    NSMutableArray<NSValue *> *at = [NSMutableArray array];
+    for (NSView *v in self.arrangedSubviews) [at addObject:[NSValue valueWithRect:v.frame]];
+    return at;
+}
+- (void)mouseDown:(NSEvent *)event {
+    NSArray<NSValue *> *was = self.places;
+    ++map::tracking;
+    [super mouseDown:event];  // a divider's drag is tracked within it
+    --map::tracking;
+    [self layoutSubtreeIfNeeded];
+    if (![self.places isEqualToArray:was]) map::moved(self);
+}
+- (void)setPosition:(CGFloat)position ofDividerAtIndex:(NSInteger)dividerIndex {
+    NSArray<NSValue *> *was = map::tracking ? nil : self.places;
+    [super setPosition:position ofDividerAtIndex:dividerIndex];
+    if (was && ![self.places isEqualToArray:was]) map::moved(self);  // VoiceOver's (the panes' own restoring isn't kept: restorePane)
+}
+@end
+
+/// The Map's panes' split view controller: a pane squeezed by a resize goes back to its kept size when there is room (map::resized).
+@interface ADIFMapPanes : NSSplitViewController
+@end
+
+@implementation ADIFMapPanes
 - (void)splitViewDidResizeSubviews:(NSNotification *)n {
-    if (self.onMoved) self.onMoved(n.object);
+    [super splitViewDidResizeSubviews:n];
+    map::resized(self.splitView);
+}
+@end
+
+/// An item's view holding one pane by its frame, so that what the pane holds can't hold the item's size (the item's least and most
+/// do, as a plain split view's subview was sized). While the item is thinner than the pane's least (as it collapses), the pane
+/// keeps its least at the edge beside the map, going with the divider; the rest is clipped.
+@interface ADIFMapPaneHolder : NSView
+/// The edge the pane keeps to: the one beside the map (the sidebar's trailing, the selected panel's leading, the list's top).
+@property NSRectEdge edge;
+/// The pane's least thickness across that edge.
+@property CGFloat least;
+/// Called once the pane is laid out at the holder's size.
+@property (copy) void (^laidOut)(void);
+@end
+
+@implementation ADIFMapPaneHolder
+- (void)layout {
+    [super layout];
+    NSRect r = self.bounds;
+    if (_edge == NSRectEdgeMinX || _edge == NSRectEdgeMaxX) {
+        r.size.width = std::max(NSWidth(self.bounds), _least);
+        if (_edge == NSRectEdgeMaxX) r.origin.x = NSWidth(self.bounds) - NSWidth(r);
+    } else {
+        r.size.height = std::max(NSHeight(self.bounds), _least);
+        if (_edge == NSRectEdgeMaxY) r.origin.y = NSHeight(self.bounds) - NSHeight(r);
+    }
+    for (NSView *v in self.subviews) v.frame = r;
+    if (_laidOut) _laidOut();
 }
 @end
 
@@ -52,6 +175,36 @@ using namespace adifhost;
 @end
 
 namespace map {
+
+namespace {
+
+// A pane shown or hidden: its item collapsed or not, its view hidden as the pane is. A pane shown again is at its kept size once
+// the panes are restored. Its button and its place in the console's arrangement follow.
+void setShown(int pane, bool on) {
+    console::setPane(adif::layout::kMap, kPaneNames[pane], on);
+    mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    if (pane == 2) mw.view.infoHidden = on;  // the selected panel has what the map's information box would
+    NSSplitViewItem *item = paneItem(pane);
+    NSView *v = viewOf(pane);
+    if (on) v.hidden = NO;
+    if (pane == 1 && on) queueViewList();
+    if (item.collapsed == !on) {  // as asked already
+        if (!on) v.hidden = YES;
+        return;
+    }
+    bool restored = mw.splitsRestored;
+    mw.splitsRestored = false;  // the dividers moving now aren't the person's: the sizes stay as they were left
+    item.collapsed = !on;
+    [mw.bodySplit layoutSubtreeIfNeeded];
+    mw.splitsRestored = restored;
+    if (!on) v.hidden = YES;
+    if (mw.splitsRestored) {  // the others at their kept sizes (one squeezed while this pane took room has room again)
+        restorePane(0);
+        restorePane(1);
+    }
+}
+
+}  // namespace
 
 // Focus Map: the map alone (the sidebar, the list and the selected panel hidden); again, the
 // panes it hid come back.
@@ -70,7 +223,7 @@ void focusMap() {
     }
 }
 
-// ── The panes: the sidebar, the list under the map, the selected panel ──
+#pragma mark - The panes: the sidebar, the list under the map, the selected panel
 
 // The panes by their names in the console's arrangement (adif_layout.h), where they are kept:
 // with your layouts, and for the Map on its own.
@@ -78,49 +231,29 @@ const char *const kPaneNames[3] = {"sidebar", "list", "selected"};
 bool paneWanted(int pane) { return console::paneShown(adif::layout::kMap, kPaneNames[pane]); }
 bool gListSuppressed = false;  // the list hidden while the Log Table shows the same records beside the Map
 
-// A pane at the size it was left, else its first size; the sidebar's and the selected panel's
-// together, so that neither squeezes the other. Not saved again as it moves.
+// A pane at the size it was left, else its first size; the sidebar's and the selected panel's together, so that neither squeezes
+// the other; a hidden one as it is. Not kept again as it moves (laid out here, before the panes are told restored again).
 void restorePane(int pane) {
     bool restored = mw.splitsRestored;
     mw.splitsRestored = false;
     if (pane == 1) {
-        CGFloat h = settings::mapListHeight.get();
-        [mw.middleSplit setPosition:mw.middleSplit.bounds.size.height - (h >= 110 ? h : 230) - mw.middleSplit.dividerThickness ofDividerAtIndex:0];
+        if (!listItem.collapsed)
+            [mw.middleSplit setPosition:mw.middleSplit.bounds.size.height - keptList() - mw.middleSplit.dividerThickness ofDividerAtIndex:0];
+        [mw.middleSplit layoutSubtreeIfNeeded];
     } else {
-        CGFloat side = settings::mapSidebarWidth.get();
-        CGFloat chosen = settings::mapSelectedWidth.get();
         CGFloat whole = mw.bodySplit.bounds.size.width, divider = mw.bodySplit.dividerThickness;
         for (int pass = 0; pass < 2; ++pass) {  // each divider set, then the right one again once the left one moved
-            if (!mw.selectedPanel.hidden) [mw.bodySplit setPosition:whole - (chosen >= 240 ? chosen : 300) - divider ofDividerAtIndex:1];
-            CGFloat least = std::max(mw.splitKeeper.leastSidebar, (CGFloat)280);
-            if (!mw.sidebar.hidden && pass == 0) [mw.bodySplit setPosition:side >= least ? side : std::max(least, (CGFloat)284) ofDividerAtIndex:0];
+            if (!selectedItem.collapsed) [mw.bodySplit setPosition:whole - keptSelected() - divider ofDividerAtIndex:1];
+            if (!sidebarItem.collapsed && pass == 0) [mw.bodySplit setPosition:keptSidebar() ofDividerAtIndex:0];
         }
+        [mw.bodySplit layoutSubtreeIfNeeded];
     }
     mw.splitsRestored = restored;
 }
 
-// A pane shown or hidden (its button at the right of the header): hidden, the map takes its room.
-void showPane(int pane, bool on) {
-    console::setPane(adif::layout::kMap, kPaneNames[pane], on);
-    mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
-    NSView *v = pane == 0 ? mw.sidebar : pane == 1 ? mw.listPanel : mw.selectedPanel;
-    bool restored = mw.splitsRestored;
-    mw.splitsRestored = false;  // the dividers moving now aren't the user's: their sizes stay as they were left
-    v.hidden = !on;
-    if (pane == 2) mw.view.infoHidden = on;  // the selected panel has what the map's information box would
-    [pane == 1 ? mw.middleSplit : mw.bodySplit adjustSubviews];
-    mw.splitsRestored = restored;
-    if (on && restored) restorePane(pane);
-    // Shown while its window or frame is changing (the Operating Console giving the Map back),
-    // the list can come back with no height: once the layout is done, its size again.
-    if (pane == 1 && on)
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (mw.listPanel.hidden || NSHeight(mw.listPanel.frame) >= 110) return;
-            [mw.middleSplit.window.contentView layoutSubtreeIfNeeded];
-            restorePane(1);
-        });
-    if (pane == 1 && on) queueViewList();
-}
+// A pane shown or hidden by the person (its button, its menu, Focus Map) or by what the Map follows (a layout, the Log Table beside
+// it): hidden, the map takes its room, to the window's edge.
+void showPane(int pane, bool on) { setShown(pane, on); }
 
 // The cards closed until opened: Style Options and Settings, in the selected panel.
 static bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [name isEqualToString:@"settings"]; }
@@ -161,7 +294,7 @@ void switchWorkflow(int to);
 void revealSection(NSString *name) {
     if ([name isEqualToString:@"spots"] && !live()) switchWorkflow(1);
     bool right = [@[ @"selected", @"situation", @"awards", @"style", @"settings" ] containsObject:name];
-    if (right ? mw.selectedPanel.hidden : mw.sidebar.hidden) showPane(right ? 2 : 0, true);
+    if (paneItem(right ? 2 : 0).collapsed) setShown(right ? 2 : 0, true);
     if (!mw.sectionCards[name].open) setSectionOpen(name, true);
     [mw.host.window layoutIfNeeded];
     [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
@@ -169,44 +302,61 @@ void revealSection(NSString *name) {
 
 #pragma mark - The panes, made with the window
 
-NSSplitView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar) {
-    mw.splitKeeper = [[ADIFSplitKeeper alloc] init];
-    mw.splitKeeper.leastSidebar = leastSidebar;
-    auto split = [](NSString *ident, BOOL vertical, NSArray<NSView *> *views) {
-        NSSplitView *sv = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, 0, 1200, 700)];
-        sv.identifier = ident;
-        sv.vertical = vertical;
-        sv.dividerStyle = NSSplitViewDividerStyleThin;
-        sv.arrangesAllSubviews = YES;
-        for (NSView *v in views) [sv addArrangedSubview:v];
-        sv.delegate = mw.splitKeeper;
-        return sv;
+NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat sidebarLeast) {
+    leastSidebar = std::max(sidebarLeast, kSidebarLeast);
+    // A pane's view controller: its view the pane's holder (ADIFMapPaneHolder), the pane in it by its frame.
+    auto holder = [](NSView *v, NSRectEdge edge, CGFloat least) {
+        ADIFMapPaneHolder *h = [[ADIFMapPaneHolder alloc] initWithFrame:v.frame];
+        h.edge = edge;
+        h.least = least;
+        h.clipsToBounds = YES;  // (NSView, macOS 10.9; NO by default from macOS 14)
+        v.translatesAutoresizingMaskIntoConstraints = YES;
+        v.autoresizingMask = NSViewNotSizable;
+        [h addSubview:v];
+        NSViewController *c = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+        c.view = h;
+        return c;
     };
-    mw.middleSplit = split(@"map.middle.split", NO, @[ mapArea, list ]);
-    [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:0];  // the map takes a window's growth
-    [mw.middleSplit setHoldingPriority:NSLayoutPriorityDefaultLow + 10 forSubviewAtIndex:1];
-    mw.bodySplit = split(@"map.body.split", YES, @[ sidebar, mw.middleSplit, selected ]);
-    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:0];
-    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow - 10 forSubviewAtIndex:1];
-    [mw.bodySplit setHoldingPriority:NSLayoutPriorityDefaultLow + 20 forSubviewAtIndex:2];
-    mw.splitKeeper.onMoved = ^(NSSplitView *sv) {
-        fitListBars();
-        if (!mw.splitsRestored) return;
-        if (sv == mw.bodySplit && !mw.sidebar.hidden) settings::mapSidebarWidth.setRounded(mw.sidebar.frame.size.width);
-        if (sv == mw.bodySplit && !mw.selectedPanel.hidden) settings::mapSelectedWidth.setRounded(mw.selectedPanel.frame.size.width);
-        if (sv == mw.middleSplit && !mw.listPanel.hidden) settings::mapListHeight.setRounded(mw.listPanel.frame.size.height);
+    // An item: how firmly it holds its size as the window changes (the map's the lowest: it takes the change), its least; hidden
+    // and shown by constraints alone, so the window keeps its size whatever a slide meets (AppKit's other ways grew it when a slide
+    // was turned back by a change made at once).
+    auto item = [](NSViewController *c, NSLayoutPriority holding, CGFloat least) {
+        NSSplitViewItem *i = [NSSplitViewItem splitViewItemWithViewController:c];
+        i.holdingPriority = holding;
+        i.minimumThickness = least;
+        i.collapseBehavior = NSSplitViewItemCollapseBehaviorUseConstraints;
+        return i;
     };
-    return mw.bodySplit;
-}
-
-NSArray<NSLayoutConstraint *> *paneLeastSizes() {
-    return @[
-    [mw.view.widthAnchor constraintGreaterThanOrEqualToConstant:420],
-    [mw.view.heightAnchor constraintGreaterThanOrEqualToConstant:240],
-    [mw.listPanel.heightAnchor constraintGreaterThanOrEqualToConstant:110],
-    [mw.sidebar.widthAnchor constraintGreaterThanOrEqualToConstant:mw.splitKeeper.leastSidebar],
-    [mw.selectedPanel.widthAnchor constraintGreaterThanOrEqualToConstant:240],
-    ];
+    middlePanes = [[ADIFMapPanes alloc] initWithNibName:nil bundle:nil];
+    middlePanes.splitView = [[ADIFMapSplitView alloc] initWithFrame:NSZeroRect];  // (before its view loads, as AppKit asks)
+    mw.middleSplit = middlePanes.splitView;
+    mw.middleSplit.identifier = @"map.middle.split";
+    mw.middleSplit.vertical = NO;
+    mw.middleSplit.dividerStyle = NSSplitViewDividerStyleThin;
+    mapItem = item(holder(mapArea, NSRectEdgeMinY, 0), kHoldMap, kMapLeastHeight);  // the map takes a window's growth
+    listItem = item(holder(list, NSRectEdgeMaxY, kListLeast), kHoldList, kListLeast);
+    ((ADIFMapPaneHolder *)listItem.viewController.view).laidOut = ^{ fitListBars(); };  // in the room the list has now
+    middlePanes.splitViewItems = @[ mapItem, listItem ];
+    // The list's bars clip at their trailing end once the list is narrower than they are (a stack view resists clipping at
+    // Required unless told: NSStackView's clipping resistance, 10.9), what is optional in them hidden first (fitListBars); the list
+    // clips what goes past it.
+    for (NSStackView *bar in @[ mw.listTop, mw.listFooter ])
+        [bar setClippingResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    list.clipsToBounds = YES;
+    bodyPanes = [[ADIFMapPanes alloc] initWithNibName:nil bundle:nil];
+    bodyPanes.splitView = [[ADIFMapSplitView alloc] initWithFrame:NSZeroRect];
+    mw.bodySplit = bodyPanes.splitView;
+    mw.bodySplit.identifier = @"map.body.split";
+    mw.bodySplit.vertical = YES;
+    mw.bodySplit.dividerStyle = NSSplitViewDividerStyleThin;
+    sidebarItem = item(holder(sidebar, NSRectEdgeMaxX, leastSidebar), kHoldSides, leastSidebar);
+    sidebarItem.maximumThickness = std::max(kSidebarMost, leastSidebar);
+    middleItem = item(middlePanes, kHoldMap, kMapLeastWidth);
+    selectedItem = item(holder(selected, NSRectEdgeMinX, kSelectedLeast), kHoldSides, kSelectedLeast);
+    bodyPanes.splitViewItems = @[ sidebarItem, middleItem, selectedItem ];
+    // A child of the Map's content (the panel host's view controller), which its own window or a console frame holds.
+    [mw.host.content addChildViewController:bodyPanes];
+    return bodyPanes.view;
 }
 
 #pragma mark - The panes' cards and columns

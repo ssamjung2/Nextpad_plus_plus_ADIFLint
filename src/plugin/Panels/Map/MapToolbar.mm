@@ -691,6 +691,9 @@ NSView *makeFrameBar(NSView *root) {
     // Never wider than the frame gives it: its clipping resistance below the frame's wish to be as wide as it shows (Console.mm's
     // body, DefaultLow), so the row never widens the Map in a frame; fitRow lets go what doesn't fit.
     [bar setClippingResistancePriority:NSLayoutPriorityDefaultLow - 10 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    // As high as its items, as the footer is (placeParts): at a stack view's own hugging (DefaultLow) it would grow in place of the
+    // list, whose pane holds its size more firmly, whenever the list's divider is set.
+    [bar setHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationVertical];
     toolbar.bar = bar;
     toolbar.barClosed = [bar.heightAnchor constraintEqualToConstant:0];
     toolbar.barCap = [bar.widthAnchor constraintLessThanOrEqualToConstant:10000];

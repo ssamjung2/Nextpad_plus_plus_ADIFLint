@@ -1,12 +1,109 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's panes: the sidebar, the list and the selected panel, each hidden and shown, sized and kept; the Map at its
-// smallest, the header and the panes fitting, nothing overlapping or off the window.
+// The Interactive Map's panes: the sidebar, the list and the selected panel, each hidden and shown (the map to the window's edges),
+// dragged (the map keeping its least, the sidebar giving way) and kept; the Map at its smallest,
+// the header and the panes fitting, nothing overlapping or off the window.
 
 #import "Harness.h"
 #import "Parts.h"
 
 namespace interactivemap {
+
+namespace {
+
+// The map's area in its window's coordinates, as laid out now (none forced: a slide is seen as it is).
+NSRect mapAt() { return [mapView convertRect:mapView.bounds toView:nil]; }
+
+// Whether the map reaches the edges of the Map's content, left and right, and the rule over the footer: no strip left by a hidden
+// pane.
+bool mapAtEdges() {
+    NSView *content = mapView.window.contentView;
+    NSRect m = mapAt(), body = inWindow(@"map.body.split");
+    return content && !NSIsEmptyRect(body) && NSMinX(m) <= NSMinX(content.frame) + 0.5 && NSMaxX(m) >= NSMaxX(content.frame) - 0.5 &&
+           NSMinY(m) <= NSMinY(body) + 0.5;
+}
+
+// A pane's width (the sidebar's, the selected panel's) or the list's height, as laid out now.
+CGFloat widthOf(NSString *ident) { return inWindow(ident).size.width; }
+CGFloat listHeight() { return inWindow(@"map.list").size.height; }
+
+// The split view a pane is in, and the index of its place there (AppKit wraps an item's view in a view of its own).
+NSSplitView *splitHolding(NSString *pane, NSInteger *index) {
+    NSView *v = mapControl(pane);
+    while (v.superview && ![v.superview isKindOfClass:NSSplitView.class]) v = v.superview;
+    NSSplitView *split = (NSSplitView *)v.superview;
+    if (index) *index = split ? (NSInteger)[split.arrangedSubviews indexOfObject:v] : -1;
+    return split;
+}
+
+// The divider at a pane's inner edge (the sidebar's trailing one; the selected panel's leading one; the one over the list) dragged as a
+// person drags it: pressed, moved to `to` (the split view's coordinate along its axis, flipped: from its left or its top) in steps,
+// released. A timer posts the moves and the release one by one while the split view's own tracking waits for them, so the panes are
+// laid out between the moves, as they are under a person's hand.
+void dragDivider(NSString *pane, CGFloat to) {
+    NSInteger index = -1;
+    NSSplitView *split = splitHolding(pane, &index);
+    NSInteger divider = [pane isEqualToString:@"map.sidebar"] ? index : index - 1;
+    if (!split || divider < 0 || divider + 1 >= (NSInteger)split.arrangedSubviews.count) return;
+    NSRect before = split.arrangedSubviews[(NSUInteger)divider].frame;
+    CGFloat at = (split.vertical ? NSMaxX(before) : NSMaxY(before)) + split.dividerThickness / 2;
+    NSWindow *w = split.window;
+    auto event = [&](NSEventType type, CGFloat along) {
+        NSPoint p = split.vertical ? NSMakePoint(along, NSMidY(split.bounds)) : NSMakePoint(NSMidX(split.bounds), along);
+        return [NSEvent mouseEventWithType:type location:[split convertPoint:p toView:nil] modifierFlags:0
+                                 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil eventNumber:0
+                                clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+    };
+    auto drain = [] {  // a mouse event another check left in the queue would end the drag at once, or begin the next
+        while ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged untilDate:nil
+                                     inMode:NSDefaultRunLoopMode dequeue:YES]) {
+        }
+    };
+    drain();
+    __block int sent = 0;
+    NSTimer *feed = [NSTimer timerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *t) {
+        ++sent;
+        if (sent <= 8) [NSApp postEvent:event(NSEventTypeLeftMouseDragged, at + (to - at) * sent / 8) atStart:NO];
+        else [NSApp postEvent:event(NSEventTypeLeftMouseUp, to) atStart:NO], [t invalidate];
+    }];
+    [NSRunLoop.currentRunLoop addTimer:feed forMode:NSRunLoopCommonModes];
+    [split mouseDown:event(NSEventTypeLeftMouseDown, at)];
+    [feed invalidate];  // (a press not on the divider returns at once)
+    drain();
+    pump(0.05);
+    [w.contentView layoutSubtreeIfNeeded];
+}
+
+// Where the divider at a pane's inner edge is dragged to for the pane to be `size` wide (or high): in its split view's coordinates.
+CGFloat toSize(NSString *pane, CGFloat size) {
+    NSSplitView *split = splitHolding(pane, nullptr);
+    if ([pane isEqualToString:@"map.sidebar"]) return size + split.dividerThickness / 2;
+    CGFloat whole = split.vertical ? NSWidth(split.bounds) : NSHeight(split.bounds);
+    return whole - size - split.dividerThickness / 2;
+}
+
+// The Map's window brought to a content size as a person drags its corner: in steps, each laid out (what wraps, wraps; what gives
+// way, gives way) with the run loop turned between; it stops where its content allows.
+void dragWindowTo(NSWindow *w, NSSize content) {
+    NSRect from = w.frame;
+    CGFloat chromeWide = NSWidth(from) - NSWidth(w.contentView.frame), chromeHigh = NSHeight(from) - NSHeight(w.contentView.frame);
+    for (int i = 1; i <= 10; ++i) {
+        CGFloat wide = NSWidth(from) + (content.width + chromeWide - NSWidth(from)) * i / 10;
+        CGFloat high = NSHeight(from) + (content.height + chromeHigh - NSHeight(from)) * i / 10;
+        [w setFrame:NSMakeRect(NSMinX(from), NSMinY(from), wide, high) display:YES];
+        [w.contentView layoutSubtreeIfNeeded];
+        pump(0.02);
+    }
+    [w.contentView layoutSubtreeIfNeeded];
+}
+
+// A stored pane size, as the ini has it now (-1 none).
+double kept(const char *key) {
+    std::string v = iniValue(key);
+    return v.empty() ? -1 : std::atof(v.c_str());
+}
+
+}  // namespace
 
 #pragma mark - The panes
 
@@ -24,6 +121,8 @@ void panes() {
         CHECK(toggles.count == 3 && !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") && mapView.frame.size.width > wide + 400 &&
                   mapView.frame.size.height > tall + 100 && overlaps(mapw.contentView) == 0,
               "the panes hidden: the map %.0f x %.0f, was %.0f x %.0f", mapView.frame.size.width, mapView.frame.size.height, wide, tall);
+        CHECK(mapAtEdges(), "the panes hidden: the map to the panes' edges, no strip left by a hidden pane (the map %.1f to %.1f, the panes %.1f "
+              "to %.1f)", NSMinX(mapAt()), NSMaxX(mapAt()), NSMinX(inWindow(@"map.body.split")), NSMaxX(inWindow(@"map.body.split")));
         snapshot(mapw, "map-panes-hidden");
         for (NSButton *t in toggles) [t performClick:nil];
         [mapw.contentView layoutSubtreeIfNeeded];
@@ -38,12 +137,16 @@ void panes() {
             [mapw.contentView layoutSubtreeIfNeeded];
             bool alone = !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") &&
                          moreItem(@"map.toolbar.focus").state == NSControlStateValueOn;
+            bool focusEdges = mapAtEdges();
+            NSRect focusMap = mapAt();
             chooseMore(@"map.toolbar.focus");
             [mapw.contentView layoutSubtreeIfNeeded];
             bool back = shown(@"map.sidebar") && !shown(@"map.list") && shown(@"map.selected") &&
                         moreItem(@"map.toolbar.focus").state == NSControlStateValueOff;
             [toggles[1] performClick:nil];
             CHECK(there && alone && back, "More's Focus Map: the map alone, ticked (%d), then the panes it hid back (%d)", alone, back);
+            CHECK(focusEdges, "Focus Map: the map to the panes' edges (%.1f to %.1f, %.1f high)", NSMinX(focusMap), NSMaxX(focusMap),
+                  NSHeight(focusMap));
             NSPasteboard *pb = gClipboard;
             [pb clearContents];
             chooseMore(@"map.toolbar.copy");
@@ -59,6 +162,72 @@ void panes() {
             CHECK(named, "More's Save View... asks for the view's name");
             for (NSWindow *w in [NSApp.windows copy])
                 if (viewWithIdentifier(w.contentView, @"map.views.name")) [w orderOut:nil];
+        }
+        {  // A divider dragged, in a window 1,100 wide: the selected panel's past the map's least, the sidebar gives way to its least and
+           // the map keeps 420; the sidebar's past its most stops at 380; the list's keeps the map 240 high and itself 110. Each size
+           // dragged to is kept (the ini) and comes back when its pane shows again. Then all as they were.
+            NSRect was = mapw.frame;
+            [mapw.contentView layoutSubtreeIfNeeded];
+            CGFloat side = widthOf(@"map.sidebar"), sel = widthOf(@"map.selected"), list = listHeight();
+            dragDivider(@"map.sidebar", toSize(@"map.sidebar", 372));  // room for it to give
+            CGFloat sideWide = widthOf(@"map.sidebar");
+            dragWindowTo(mapw, NSMakeSize(1100, NSHeight(mapw.contentView.frame)));
+            CGFloat whole = NSWidth(mapw.contentView.bounds);
+            auto middle = [] { return inWindow(@"map.middle.split").size.width; };
+            dragDivider(@"map.selected", toSize(@"map.selected", whole - 2 - 420 - 280));  // past what the map and the sidebar can give
+            CGFloat sideLeast = widthOf(@"map.sidebar"), mapLeast = middle(), selWide = widthOf(@"map.selected");
+            CHECK(std::fabs(sideWide - 372) < 0.5 && sideLeast >= 279.5 && sideLeast < sideWide - 0.5 && std::fabs(mapLeast - 420) < 0.5 &&
+                      selWide > sel + 10 && std::fabs(sideLeast + mapLeast + selWide + 2 - whole) < 1,
+                  "the selected panel's divider dragged past the map's least, in a window %.0f wide: the sidebar gives way to its least (%.0f, "
+                  "was %.0f), the map keeps 420 (%.0f), the selected panel %.0f wide (was %.0f)", whole, sideLeast, sideWide, mapLeast, selWide, sel);
+            bool written = kept("mapSidebarWidth") == std::lround(sideLeast) && kept("mapSelectedWidth") == std::lround(selWide);
+            NSButton *sideToggle = (NSButton *)mapControl(@"map.sidebar.toggle"), *selToggle = (NSButton *)mapControl(@"map.selected.toggle");
+            for (NSButton *t in @[ sideToggle, selToggle, sideToggle, selToggle ]) [t performClick:nil];
+            [mapw.contentView layoutSubtreeIfNeeded];
+            bool readBack = std::fabs(widthOf(@"map.sidebar") - sideLeast) < 0.5 && std::fabs(widthOf(@"map.selected") - selWide) < 0.5;
+            CHECK(written && readBack, "the widths dragged to kept: mapSidebarWidth %.0f, mapSelectedWidth %.0f; hidden and shown, %.0f and %.0f",
+                  kept("mapSidebarWidth"), kept("mapSelectedWidth"), widthOf(@"map.sidebar"), widthOf(@"map.selected"));
+            [mapw setFrame:was display:YES];
+            [mapw.contentView layoutSubtreeIfNeeded];
+            dragDivider(@"map.selected", toSize(@"map.selected", sel));
+            dragDivider(@"map.sidebar", toSize(@"map.sidebar", 600));  // the sidebar past its most
+            CGFloat sideMost = widthOf(@"map.sidebar");
+            CHECK(std::fabs(sideMost - 380) < 0.5 && kept("mapSidebarWidth") == 380 && middle() >= 419.5,
+                  "the sidebar's divider dragged past its most: 380 wide (%.0f), kept so (%.0f)", sideMost, kept("mapSidebarWidth"));
+            dragDivider(@"map.list", toSize(@"map.list", 170));  // the list 170 high
+            CGFloat list170 = listHeight();
+            NSButton *listToggle = (NSButton *)mapControl(@"map.list.toggle");
+            [listToggle performClick:nil], [listToggle performClick:nil];
+            [mapw.contentView layoutSubtreeIfNeeded];
+            bool listKept = std::fabs(list170 - 170) < 0.5 && kept("mapListHeight") == 170 && std::fabs(listHeight() - 170) < 0.5;
+            dragDivider(@"map.list", toSize(@"map.list", 20));  // the list past its least
+            CGFloat listLeast = listHeight();
+            dragDivider(@"map.list", 10);  // the map past its least
+            CGFloat mapLow = mapAt().size.height;
+            CHECK(listKept && std::fabs(listLeast - 110) < 0.5 && mapLow >= 239.5,
+                  "the list's divider: 170 high kept and shown again so (%d); past its least, 110 (%.0f); the map keeps 240 high (%.0f)", listKept,
+                  listLeast, mapLow);
+            dragDivider(@"map.list", toSize(@"map.list", list));
+            dragDivider(@"map.sidebar", toSize(@"map.sidebar", side));
+            [mapw.contentView layoutSubtreeIfNeeded];
+            CHECK(std::fabs(widthOf(@"map.sidebar") - side) < 0.5 && std::fabs(widthOf(@"map.selected") - sel) < 0.5 &&
+                      std::fabs(listHeight() - list) < 0.5,
+                  "the panes dragged back as they were: %.0f, %.0f, %.0f (were %.0f, %.0f, %.0f)", widthOf(@"map.sidebar"),
+                  widthOf(@"map.selected"), listHeight(), side, sel, list);
+        }
+        {  // VoiceOver: each split view a split group, its dividers splitters (AppKit's own: their values are the dividers' places).
+            NSView *bodySplit = mapControl(@"map.body.split"), *middleSplit = mapControl(@"map.middle.split");
+            auto splitters = [](NSView *v) {
+                int n = 0;
+                for (id child in v.accessibilityChildren)
+                    if ([[child accessibilityRole] isEqualToString:NSAccessibilitySplitterRole]) ++n;
+                return n;
+            };
+            CHECK([bodySplit.accessibilityRole isEqualToString:NSAccessibilitySplitGroupRole] &&
+                      [middleSplit.accessibilityRole isEqualToString:NSAccessibilitySplitGroupRole] && splitters(bodySplit) == 2 &&
+                      splitters(middleSplit) == 1,
+                  "VoiceOver: the panes' split groups (%s, %s), %d and %d splitters", bodySplit.accessibilityRole.UTF8String,
+                  middleSplit.accessibilityRole.UTF8String, splitters(bodySplit), splitters(middleSplit));
         }
         // History's Quick Views: the log, and what it reached on each layer; one chosen shows that layer's worked
         // areas among all of it; a layer changed by hand leaves none chosen.
@@ -347,10 +516,11 @@ void panes() {
     }
     {  // At its smallest the header and the panes fit, the map keeps its room; nothing overlaps or runs off the window.
         NSRect was = mapw.frame;
-        NSSize least = mapw.contentMinSize;
-        [mapw setFrame:NSMakeRect(was.origin.x, was.origin.y, least.width, least.height + NSHeight(mapw.frame) - NSHeight(mapw.contentView.frame))
-               display:YES];
         [mapw.contentView layoutSubtreeIfNeeded];
+        CGFloat side = widthOf(@"map.sidebar"), sel = widthOf(@"map.selected"), list = listHeight();
+        double keptSide = kept("mapSidebarWidth"), keptSel = kept("mapSelectedWidth"), keptList = kept("mapListHeight");
+        NSSize least = mapw.contentMinSize;
+        dragWindowTo(mapw, least);
         NSRect toggle = inWindow(@"map.selected.toggle");
         NSRect watchAt = inWindow(@"map.watch"), panelAt = inWindow(@"map.selected");
         CHECK(overlaps(mapw.contentView) == 0 && NSMaxX(toggle) <= NSWidth(mapw.contentView.bounds) + 0.5 && mapView.frame.size.width >= 419.5 &&
@@ -361,8 +531,21 @@ void panes() {
               overlaps(mapw.contentView), NSMaxX(toggle), NSWidth(mapw.contentView.bounds), mapView.frame.size.width,
               inWindow(@"map.sidebar").size.width, panelAt.size.width);
         snapshot(mapw, "map-narrow");
+        [mapw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), 700, 500) display:YES];  // narrower than it can be
+        [mapw.contentView layoutSubtreeIfNeeded];
+        CHECK(widthOf(@"map.sidebar") >= 279.5 && inWindow(@"map.middle.split").size.width >= 419.5 && widthOf(@"map.selected") >= 239.5 &&
+                  mapAt().size.height >= 239.5 && listHeight() >= 109.5,
+              "a window asked to be 700 x 500: no pane under its least (%.0f, %.0f x %.0f, %.0f; the list %.0f)", widthOf(@"map.sidebar"),
+              inWindow(@"map.middle.split").size.width, mapAt().size.height, widthOf(@"map.selected"), listHeight());
         [mapw setFrame:was display:YES];
         [mapw.contentView layoutSubtreeIfNeeded];
+        pump(0.1);  // a squeeze undone once there is room
+        [mapw.contentView layoutSubtreeIfNeeded];
+        CHECK(std::fabs(widthOf(@"map.sidebar") - side) < 0.5 && std::fabs(widthOf(@"map.selected") - sel) < 0.5 &&
+                  std::fabs(listHeight() - list) < 0.5 && kept("mapSidebarWidth") == keptSide && kept("mapSelectedWidth") == keptSel &&
+                  kept("mapListHeight") == keptList,
+              "the window as it was: the panes as they were (%.0f, %.0f, %.0f; were %.0f, %.0f, %.0f), the squeeze not kept", widthOf(@"map.sidebar"),
+              widthOf(@"map.selected"), listHeight(), side, sel, list);
     }
 }
 

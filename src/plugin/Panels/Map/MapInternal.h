@@ -67,13 +67,6 @@ struct ADIFQuickRow {
 @property(nonatomic) BOOL filling;  // the rows are being set: a selection then is not a choice
 @end
 
-// Keeps the Map's split views sensible (the map never squeezed out, the sidebars and the list
-// within reach of a drag) and remembers where their dividers were left.
-@interface ADIFSplitKeeper : NSObject <NSSplitViewDelegate>
-@property(nonatomic) CGFloat leastSidebar;  // as wide as its layers' grid and menus need, in the language shown
-@property(nonatomic, copy) void (^onMoved)(NSSplitView *split);
-@end
-
 // Completions for a token field: the candidates that start with what was typed, then those that
 // contain it.
 @interface ADIFTokenCompleter : NSObject <NSTokenFieldDelegate>
@@ -122,8 +115,7 @@ struct MapWindowState {
     NSStackView *wanted = nil;     // the spots most wanted, as links
     NSView *statHost = nil;        // the log at a glance (a table made afresh each time): a row a layer, worked and confirmed
     ADIFMapHit chosenHit;          // what was clicked last (the contact panel shows it when the pointer is on nothing)
-    NSSplitView *bodySplit = nil, *middleSplit = nil;  // sidebar | map and list | selected; the map over the list
-    ADIFSplitKeeper *splitKeeper = nil;
+    NSSplitView *bodySplit = nil, *middleSplit = nil;  // sidebar | map and list | selected; the map over the list (their controllers')
     bool splitsRestored = false;
     // The workflows (History: the log; Live: the spots), the sidebar with its Quick Views and
     // sections, the selected panel, the zoom buttons on the map, and the footer.
@@ -429,13 +421,11 @@ bool paneWanted(int pane);
 extern bool gListSuppressed;
 void restorePane(int pane);
 void setLayerGroupOpen(NSString *name, bool open);
-/// The panes, made once with the window from its parts: the sidebar, the map's area over the list, the selected panel, in their
-/// split views (`map.body.split`, `map.middle.split`) with the split keeper (`leastSidebar` its least width for the sidebar),
-/// each divider's move saved once they are restored. Returns `mw.bodySplit`, not yet in the window.
-NSSplitView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar);
-/// The least sizes the panes keep (the map 420 x 240, the list 110 high, the sidebar its least, the selected panel 240 wide),
-/// not yet active: for the window's frame to activate with its own constraints, after them.
-NSArray<NSLayoutConstraint *> *paneLeastSizes();
+/// The panes, made once with the window from its parts: the sidebar, the map's area over the list, the selected panel, as the
+/// items of two split view controllers (their split views `map.body.split`, `map.middle.split`), the body's a child of the Map's
+/// content view controller; `leastSidebar` the sidebar's least width. Each divider's move is kept once they are restored. Returns
+/// the body's view, not yet in the window.
+NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar);
 /// A card of the sidebar or the selected panel (`map.group.<name>`, its header `map.section.<name>`), open or closed as the
 /// user left it (setSectionOpen keeps it), and in `mw.sectionCards` by its name.
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body);

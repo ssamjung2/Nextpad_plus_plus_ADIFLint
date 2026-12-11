@@ -119,17 +119,21 @@ void makeMapView() {
 
 #pragma mark - The frame
 
-// The parts in the root view, top to bottom: the header's rows (a rule under each), the panes, a rule, the footer; then the
-// panes' least sizes.
+// The parts in the root view, top to bottom: the header's rows (a rule under each), the panes, a rule, the footer. The panes keep
+// their least sizes themselves (their items').
 void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *footer) {
     NSLayoutYAxisAnchor *underHeader = placeHeader(root, header);
     NSBox *overFooter = [[NSBox alloc] initWithFrame:NSZeroRect];
     overFooter.boxType = NSBoxSeparator;
+    // The footer keeps its height (a stack view's edges hug at DefaultLow unless told: NSStackView, macOS 10.9), above a divider's
+    // drag: a divider dragged past a pane's least stops there rather than taking from the footer.
+    if ([footer isKindOfClass:NSStackView.class])
+        [(NSStackView *)footer setHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationVertical];
     for (NSView *v in @[ body, overFooter, footer ]) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];
     }
-    [NSLayoutConstraint activateConstraints:[@[
+    [NSLayoutConstraint activateConstraints:@[
         [body.topAnchor constraintEqualToAnchor:underHeader],
         [body.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [body.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
@@ -140,7 +144,7 @@ void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *foo
         [footer.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [footer.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
         [footer.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
-    ] arrayByAddingObjectsFromArray:paneLeastSizes()]];  // the panes' least sizes last
+    ]];
 }
 
 #pragma mark - What the window follows
@@ -208,7 +212,7 @@ void cmdMap() {
         NSView *selected = makeSelectedPanel();
         NSView *mapHost = makeFloatingControls();  // the map, its floating controls on it
         NSView *footer = makeFooter();
-        NSSplitView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
+        NSView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
         placeParts(root, header, body, footer);
         placeToolbar();  // its own window's toolbar, or the frame's row
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));
