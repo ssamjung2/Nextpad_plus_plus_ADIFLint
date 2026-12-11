@@ -4,13 +4,14 @@
 // offered and whether it can run now (HIG Toolbars: "Make every toolbar item available as a command in the menu bar"; HIG Menus: an
 // item that can't run now is dimmed, not hidden). The menu bar's are a submenu of the plugin's Map & Spots section: what the Map's
 // keys do, its toolbar's items and More's actions, each enabled only while the Map shows and acting on it wherever it is, its own
-// window or a console frame. A frame's ⋯ menu has More's actions while the Map is its front panel (its Settings item is Map Display,
+// window or a console frame; and, as a View menu has them, its own window's Show Toolbar and Customize Toolbar… (the host's View
+// menu has neither). A frame's ⋯ menu has More's actions while the Map is its front panel (its Settings item is Map Display,
 // and the console's toolbar has the panels). Built once with the plugin's menu, each item titled as the language is when it opens.
 //
 // Hosting:      the plugin's menu (ADIFLint.mm) and the Map's frame's ⋯ menu (Console.mm), through the panel table's `commands`.
 // Identifiers:  each command map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow,
-//               previousrow, center, watch, newqso, workflow, operatingstyle, spaceweather, alerts, focus, sidebar, list, selected,
-//               saveview, copy, export, display.
+//               previousrow, center, watch, newqso, workflow, operatingstyle, spaceweather, alerts, toolbar, customizetoolbar, focus,
+//               sidebar, list, selected, saveview, copy, export, display.
 // See:          docs/WINDOWING_ARCHITECTURE.md G24; HIG Menus, Toolbars (developer.apple.com, read 2026-12-11).
 
 #import "Panels/Map/MapInternal.h"
@@ -49,6 +50,8 @@ bool paneOn(int pane) { return mw.paneToggle[pane].state == NSControlStateValueO
 bool alone() { return !paneOn(0) && !paneOn(1) && !paneOn(2); }
 bool listShows() { return mw.listTable.numberOfRows > 0 && !mw.listPanel.hidden; }
 bool chosen() { return mw.view.selectedHit.kind != ADIFMapHit::None; }
+// Its own window's toolbar, while the Map is there (in a frame the console's window has its own); nil else.
+NSToolbar *ownToolbar() { return mw.host.place == ADIFPanelPlaceWindow ? mw.host.window.toolbar : nil; }
 
 void fillWorkflows(NSMenu *menu);
 void fillStyles(NSMenu *menu);
@@ -71,6 +74,14 @@ const Command kCommands[] = {
     {@"map.command.operatingstyle", N(@"Operating Style"), nil, kMenuBar, nullptr, nullptr, nullptr, fillStyles},
     {@"map.command.spaceweather", N(@"Space Weather…"), nil, kMenuBar, nullptr, nullptr, [] { forward(); showSolarPopover(); }},
     {@"map.command.alerts", N(@"Watch List Alerts"), nil, kMenuBar, nullptr, nullptr, nullptr, fillBellMenu},
+    {},
+    {@"map.command.toolbar", N(@"Show Toolbar"), N(@"Hide Toolbar"), kMenuBar, [] { return ownToolbar() != nil; },
+     [] { return ownToolbar().visible; }, [] { [mw.host.window toggleToolbarShown:nil]; }},
+    {@"map.command.customizetoolbar", N(@"Customize Toolbar…"), nil, kMenuBar, [] { return ownToolbar().allowsUserCustomization; }, nullptr,
+     [] {
+         forward();
+         [mw.host.window runToolbarCustomizationPalette:nil];
+     }},
     {},
     {@"map.command.focus", N(@"Focus Map"), nil, kMenuBar | kFrame, nullptr, alone, focusMap},
     {@"map.command.sidebar", N(@"Show Sidebar"), N(@"Hide Sidebar"), kMenuBar, nullptr, [] { return paneOn(0); }, [] { showPane(0, !paneOn(0)); }},

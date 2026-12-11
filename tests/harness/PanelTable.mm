@@ -1454,7 +1454,7 @@ void commands() {
 
     // The Map's commands (MapCommands.mm): from the menu bar's Interactive Map, each enabled while the Map shows and acting on it
     // wherever it is; in a console frame, More's actions from its ⋯ menu too, the same commands. Each followed by the check, and by
-    // one that it did what it says: Focus Map, the panes' Show and Hide, a workflow, Find on Map, Copy Map, Save View…, Export PNG…,
+    // one that it did what it says: Focus Map, the panes' Show and Hide, the toolbar's, a workflow, Find on Map, Copy Map, Save View…, Export PNG…,
     // Map Display…, Space Weather…, the watch list's alerts, the opportunities, the list's rows and Center on Selection.
     std::string commandsSaid;
     auto mapCommands = [&](const std::string &where, NSView *frame) {
@@ -1531,6 +1531,32 @@ void commands() {
                 agreeAfter(std::string("the menu bar's ") + title.UTF8String + where);
                 note(mapState(toggles[i]) == !was, std::string("the ") + paneNames[i] + " command didn't show or hide it");
             }
+        // Its own window's toolbar, as a View menu has it: Show and Hide, each titled as it is now; Customize Toolbar…'s palette, closed
+        // by Done. Both dimmed in a frame, where the window is the console's.
+        if (frame)
+            note(!mapCommand(@"map.command.toolbar").enabled && !mapCommand(@"map.command.customizetoolbar").enabled,
+                 "Show Toolbar or Customize Toolbar… enabled in a frame");
+        else {
+            NSToolbar *t = w.toolbar;
+            for (int k = 0; k < 2; ++k) {
+                const bool was = t.visible;
+                NSString *title = mapCommand(@"map.command.toolbar").title;
+                note([title isEqualToString:was ? @"Hide Toolbar" : @"Show Toolbar"], std::string("the toolbar's command titled ") + title.UTF8String);
+                note(chooseMapCommand(@"map.command.toolbar"), "Show Toolbar not enabled");
+                agreeAfter(std::string("the menu bar's ") + title.UTF8String + where);
+                note(t.visible == !was, std::string(title.UTF8String) + " didn't");
+            }
+            note(chooseMapCommand(@"map.command.customizetoolbar"), "Customize Toolbar… not enabled");
+            pump(0.6);
+            const bool palette = t.customizationPaletteIsRunning;
+            NSWindow *sheet = w.attachedSheet;
+            if (NSButton *done = sheet ? findButton(sheet.contentView, @"Done") : nil) [done performClick:nil];
+            else if (sheet) [w endSheet:sheet];
+            pump(0.5);
+            agreeAfter("the menu bar's Customize Toolbar…" + where);
+            note(palette && !t.customizationPaletteIsRunning && !w.attachedSheet && t.visible,
+                 "Customize Toolbar…: no palette, or Done didn't close it");
+        }
         // A workflow and back, ticked as the toolbar's control is.
         NSSegmentedControl *flows = (NSSegmentedControl *)mapControl(@"map.workflow");
         const NSInteger flowWas = flows.selectedSegment, flowTo = flowWas == 0 ? 1 : 0;
