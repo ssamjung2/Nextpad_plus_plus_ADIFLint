@@ -299,6 +299,8 @@ void pota();
 void programs();
 /// The panes hidden, shown and sized; the Map at its smallest.
 void panes();
+/// The panes in each layout's console frame that holds the Map and out again: never under their least, their sizes kept.
+void panesInFrames();
 /// The map zoomed by `factor` about its middle.
 void zoomMap(double factor);
 /// Map Detail: a region cut out of the build in Settings, drawn by the Map, removed.

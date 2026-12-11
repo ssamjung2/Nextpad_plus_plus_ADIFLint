@@ -2,7 +2,8 @@
 
 // The Interactive Map's panes: the sidebar, the list and the selected panel, each hidden and shown (the map to the window's edges),
 // dragged (the map keeping its least, the sidebar giving way) and kept; the Map at its smallest,
-// the header and the panes fitting, nothing overlapping or off the window.
+// the header and the panes fitting, nothing overlapping or off the window; the panes in each layout's console frame and back, their
+// sizes kept.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -547,6 +548,98 @@ void panes() {
               "the window as it was: the panes as they were (%.0f, %.0f, %.0f; were %.0f, %.0f, %.0f), the squeeze not kept", widthOf(@"map.sidebar"),
               widthOf(@"map.selected"), listHeight(), side, sel, list);
     }
+}
+
+#pragma mark - The panes in a console frame
+
+void panesInFrames() {
+    // After Start Logging (the console open, the Map in its frame). The layouts that hold the Map, each as it comes (a layout keeps
+    // your changes: the tests' own reset): the panes in its frame never under their least (a frame narrower than they need scrolls),
+    // the sidebar and the selected panel at their widths, the list at its height where it shows and the map has room; out of the
+    // console again, in its own window, each pane at its size as before and the ini's sizes unchanged. Then Start Logging's layout
+    // again, as the checks after expect.
+    NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
+    std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
+        [m.delegate menuNeedsUpdate:m];
+        for (NSMenuItem *mi in m.itemArray) {
+            if (mi.action == NSSelectorFromString(@"presetChosen:")) [layouts addObject:mi];
+            if (mi.submenu) findLayouts(mi.submenu);
+        }
+    };
+    findLayouts(NSApp.mainMenu);
+    auto layoutNamed = [&](NSString *title) -> NSMenuItem * {
+        for (NSMenuItem *mi in layouts)
+            if ([mi.title isEqualToString:title]) return mi;
+        return nil;
+    };
+    auto choose = [&](NSMenuItem *mi) {
+        NSMenu *options = mi.menu;
+        [options performActionForItemAtIndex:[options indexOfItem:mi]];
+        [options.delegate menuNeedsUpdate:options];
+        for (NSMenuItem *r in options.itemArray)
+            if ([r.identifier isEqualToString:@"org.nextpad.adiflint.layouts.reset"] && r.enabled) {
+                [options performActionForItemAtIndex:[options indexOfItem:r]];
+                break;
+            }
+        pump(0.3);
+    };
+    NSMenuItem *noMap = layoutNamed(@"All-in-One"), *startLogging = layoutNamed(@"Map + Log");
+    auto ownWindow = [&] {  // the Map out of the console, then in its own window again
+        choose(noMap);
+        run("Map & Explorer...");
+        pump(0.3);
+        [mapw.contentView layoutSubtreeIfNeeded];
+        pump(0.1);
+        [mapw.contentView layoutSubtreeIfNeeded];
+    };
+    if (!noMap || !startLogging) {
+        CHECK(false, "the layouts to choose: All-in-One and Map + Log among %lu", (unsigned long)layouts.count);
+        return;
+    }
+    ownWindow();
+    CGFloat side = widthOf(@"map.sidebar"), sel = widthOf(@"map.selected"), list = listHeight();
+    double keptSide = kept("mapSidebarWidth"), keptSel = kept("mapSelectedWidth"), keptList = kept("mapListHeight");
+    std::string bad, sizes;
+    int held = 0;
+    for (NSString *title in @[ @"Map + Log", @"Social", @"DX Chasing", @"Contest", @"Portable" ]) {
+        NSMenuItem *mi = layoutNamed(title);
+        std::string name = title.UTF8String;
+        if (mi) choose(mi);
+        NSWindow *console = mi ? consoleOf(mapw) : nil;
+        if (!console) {
+            bad += " " + name + ": not in a frame;";
+            continue;
+        }
+        ++held;
+        [console.contentView layoutSubtreeIfNeeded];
+        pump(0.1);
+        [console.contentView layoutSubtreeIfNeeded];
+        CGFloat s = shown(@"map.sidebar") ? widthOf(@"map.sidebar") : -1, p = shown(@"map.selected") ? widthOf(@"map.selected") : -1;
+        CGFloat l = shown(@"map.list") ? listHeight() : -1;  // hidden beside a table of the same records
+        CGFloat mapWide = inWindow(@"map.middle.split").size.width, mapHigh = mapAt().size.height;
+        char said[200];
+        std::snprintf(said, sizeof said, " %s: the map %.0f x %.0f, the sidebar %.0f, the selected panel %.0f, the list %.0f;", name.c_str(),
+                      mapWide, mapHigh, s, p, l);
+        sizes += said;
+        bool least = (s < 0 || s >= 279.5) && (p < 0 || p >= 239.5) && (l < 0 || l >= 109.5) && mapWide >= 419.5 && mapHigh >= 239.5;
+        bool widths = (s < 0 || std::fabs(s - side) < 0.5) && (p < 0 || std::fabs(p - sel) < 0.5);
+        bool height = l < 0 || std::fabs(l - list) < 0.5 || (l < list && mapHigh < 240.5);
+        if (!least || !widths || !height) bad += said;
+        ownWindow();
+        bool back = mapw.visible && !consoleOf(mapw) && std::fabs(widthOf(@"map.sidebar") - side) < 0.5 &&
+                    std::fabs(widthOf(@"map.selected") - sel) < 0.5 && std::fabs(listHeight() - list) < 0.5 && kept("mapSidebarWidth") == keptSide &&
+                    kept("mapSelectedWidth") == keptSel && kept("mapListHeight") == keptList;
+        if (!back) {
+            std::snprintf(said, sizeof said, " %s, back: %.0f, %.0f, %.0f;", name.c_str(), widthOf(@"map.sidebar"), widthOf(@"map.selected"),
+                          listHeight());
+            bad += said;
+        }
+    }
+    CHECK(held == 5 && bad.empty(),
+          "the Map's panes in each layout's frame (%d of 5) never under their least, at their sizes, and kept back in its own window "
+          "(%.0f, %.0f, %.0f):%s%s",
+          held, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
+    choose(startLogging);  // as Start Logging left it
 }
 
 }  // namespace interactivemap
