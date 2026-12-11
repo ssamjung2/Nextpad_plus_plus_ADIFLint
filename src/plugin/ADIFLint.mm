@@ -516,7 +516,7 @@ static void cmdAbout() {
             @"only when you press Upload. Accounts stay in your macOS Keychain.\n\n"
             @"Free software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence)."),
             adif::specVersion(), adif::specDate()];
-    [alert addButtonWithTitle:@"OK"];
+    [alert addButtonWithTitle:T(@"OK")];
     [alert addButtonWithTitle:T(@"Project Page")];
     [alert addButtonWithTitle:T(@"ADIF Specification")];
     NSModalResponse r = [alert runModal];
