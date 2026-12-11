@@ -577,8 +577,6 @@ struct TipException {
 };
 const std::vector<TipException> kTips = {
     {nullptr, "logtable", "The log as a table: …", "it says what the panel is, not its name"},
-    {"ko", "spots", "액티베이션과 스팟: …", "the Korean table names it otherwise in its tip than in its title (액티베이션 및 스팟)"},
-    {"ko", "qsodetails", "QSO 상세: …", "the Korean table names it otherwise in its tip than in its title (QSO 세부 정보)"},
 };
 
 // A text as the places can be compared: AppKit keeps a menu item's no-break space (French « », and before its colons) as a plain
