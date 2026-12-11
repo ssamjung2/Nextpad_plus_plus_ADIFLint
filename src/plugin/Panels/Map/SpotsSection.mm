@@ -459,7 +459,7 @@ void useSelectedSpot() {
 
 void showSpotsPopover() {
     if (!mw.spotsPopover) {
-        NSTextField *help = [NSTextField wrappingLabelWithString:T(@"The spots the Spots layer shows. Where they come from is set in Settings (Spots); "
+        NSTextField *help = [NSTextField wrappingLabelWithString:T(@"The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); "
                                                                  @"the Map's band, mode and place filters apply to them too.")];
         help.font = theme::small();
         help.textColor = theme::faint();

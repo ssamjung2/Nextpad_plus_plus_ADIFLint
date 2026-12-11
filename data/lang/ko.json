@@ -1652,7 +1652,7 @@
   "Replace with:": "바꿀 내용:",
   "Replaced record {n}": "레코드 {n}을(를) 바꿈",
   "Reports": "보고",
-  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spots).": "보고는 디지털 모드로 송신할 때, 또는 프로그램이 들은 것을 올릴 때 생깁니다(WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). 또는 설정(스팟)에서 내 그리드 스퀘어 주변을 고르세요.",
+  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).": "보고는 디지털 모드로 송신할 때, 또는 프로그램이 들은 것을 올릴 때 생깁니다(WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). 또는 설정(스팟 소스)에서 내 그리드 스퀘어 주변을 고르세요.",
   "Required": "필수",
   "Required.": "필수입니다.",
   "Rescan": "다시 검사",
@@ -2025,7 +2025,7 @@
   "The server sent a different length than asked for.": "서버가 요청한 것과 다른 길이를 보냈습니다.",
   "The spots by what they mean for your DXCC (the Quick Views have them too)": "DXCC에 대한 의미로 본 스팟(빠른 보기에도 있음)",
   "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)": "표시된 스팟을 히트맵으로: 지금 스팟된 국이 많은 곳일수록 따뜻한 색(밴드, 모드, 빠른 보기가 적용됨)",
-  "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": "스팟 레이어에 보이는 스팟입니다. 출처는 설정(스팟)에서 정하며, 지도의 밴드, 모드, 장소 필터도 적용됩니다.",
+  "The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); the Map's band, mode and place filters apply to them too.": "스팟 레이어에 보이는 스팟입니다. 출처는 설정(스팟 소스)에서 정하며, 지도의 밴드, 모드, 장소 필터도 적용됩니다.",
   "The spots the Spots layer shows: how new, from which sources, which program; and what the sources are doing": "스팟 레이어에 보일 스팟: 얼마나 최근인지, 어느 출처인지, 어떤 프로그램인지, 그리고 출처들의 상태",
   "The station, on the DX cluster": "상대국, DX 클러스터에",
   "The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says (by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade": "지금 스팟된 국. 스팟...에서 고른 출처(Spothole, DX 클러스터, PSKReporter)에서 오며, 색 기준에 따라 색칠됩니다(확인 기준: 새 DXCC, 새 밴드나 모드, 교신함, 확인됨). 오래된 스팟은 흐려집니다",
@@ -3472,7 +3472,7 @@
    "other": "PSKReporter 라이브: 지금까지 보고 {n}개 수신."
   },
   "PSKReporter: connecting to the live feed...": "PSKReporter: 라이브 피드에 연결하는 중...",
-  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).": "PSKReporter: 주 또는 ARRL 섹션에 대해 조회합니다: 설정(스팟)에서 입력하거나 설정(내 국)에서 그리드를 추가하세요.",
+  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spot Sources), or add your grid in Settings (Your Station).": "PSKReporter: 주 또는 ARRL 섹션에 대해 조회합니다: 설정(스팟 소스)에서 입력하거나 설정(내 국)에서 그리드를 추가하세요.",
   "PSKReporter: live from mqtt.pskreporter.info.": "PSKReporter: mqtt.pskreporter.info에서 라이브로 수신.",
   "PSKReporter: {n} report in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest|PSKReporter: {n} reports in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest": {
    "other": "PSKReporter: 최근 30분 동안 {area}의 보고 {n}개(스퀘어 {grid}에서), {time} UTC 기준; 나머지는 라이브 피드에 있음"

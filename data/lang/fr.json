@@ -1664,7 +1664,7 @@
   "Replace with:": "Remplacer par :",
   "Replaced record {n}": "Enregistrement {n} remplacé",
   "Reports": "Rapports",
-  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spots).": "Des rapports arrivent quand vous émettez dans un mode numérique, ou quand votre programme envoie ce qu'il reçoit (WSJT-X : Settings, Reporting, Enable PSK Reporter Spotting). Ou choisissez Autour de mon carré locator dans les Réglages (Spots).",
+  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).": "Des rapports arrivent quand vous émettez dans un mode numérique, ou quand votre programme envoie ce qu'il reçoit (WSJT-X : Settings, Reporting, Enable PSK Reporter Spotting). Ou choisissez Autour de mon carré locator dans les Réglages (Sources de spots).",
   "Required": "Obligatoire",
   "Required.": "Obligatoire.",
   "Rescan": "Réanalyser",
@@ -2039,7 +2039,7 @@
   "The server sent a different length than asked for.": "Le serveur a envoyé une autre longueur que celle demandée.",
   "The spots by what they mean for your DXCC (the Quick Views have them too)": "Les spots selon ce qu'ils apportent à votre DXCC (les vues rapides les ont aussi)",
   "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)": "Les spots affichés en carte de chaleur : plus chaude là où plus de stations sont spottées en ce moment (la bande, le mode et la vue rapide s'appliquent)",
-  "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": "Les spots qu'affiche la couche Spots. Leur provenance se règle dans les Réglages (Spots) ; les filtres de bande, de mode et de lieu de la carte s'y appliquent aussi.",
+  "The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); the Map's band, mode and place filters apply to them too.": "Les spots qu'affiche la couche Spots. Leur provenance se règle dans les Réglages (Sources de spots) ; les filtres de bande, de mode et de lieu de la carte s'y appliquent aussi.",
   "The spots the Spots layer shows: how new, from which sources, which program; and what the sources are doing": "Les spots qu'affiche la couche Spots : leur fraîcheur, leurs sources, leur programme ; et ce que font les sources",
   "The station, on the DX cluster": "La station, sur le DX cluster",
   "The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says (by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade": "Les stations signalées maintenant, des sources choisies dans Spots... (Spothole, un DX cluster, PSKReporter), colorées comme le dit Couleur selon (par confirmation : un nouveau DXCC, une nouvelle bande ou un nouveau mode, contacté, confirmé) ; les spots anciens s'estompent",
@@ -3571,7 +3571,7 @@
    "other": "PSKReporter en direct : {n} rapports reçus jusqu'ici."
   },
   "PSKReporter: connecting to the live feed...": "PSKReporter : connexion au flux en direct...",
-  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).": "PSKReporter : la requête porte sur un État ou une section ARRL : saisissez-en un dans Réglages (Spots), ou ajoutez votre carré dans Réglages (Votre station).",
+  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spot Sources), or add your grid in Settings (Your Station).": "PSKReporter : la requête porte sur un État ou une section ARRL : saisissez-en un dans Réglages (Sources de spots), ou ajoutez votre carré dans Réglages (Votre station).",
   "PSKReporter: live from mqtt.pskreporter.info.": "PSKReporter : en direct de mqtt.pskreporter.info.",
   "PSKReporter: {n} report in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest|PSKReporter: {n} reports in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest": {
    "one": "PSKReporter : {n} rapport dans {area} (depuis le carré {grid}) dans la dernière demi-heure, à {time} UTC ; le flux en direct a le reste",

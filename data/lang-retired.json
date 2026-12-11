@@ -17,22 +17,6 @@
     "ko": "%d seconds"
    }
   },
-  "ADIF Lint's Settings: your station, the spot sources, park and map data": {
-   "translations": {
-    "de": "Die Einstellungen von ADIF Lint: Ihre Station, die Spot-Quellen, Park- und Kartendaten",
-    "es": "Ajustes de ADIF Lint: tu estación, las fuentes de spots, los datos de parques y del mapa",
-    "fr": "Réglages d'ADIF Lint : votre station, les sources de spots, les données des parcs et de la carte",
-    "ja": "ADIF Lintの設定: 自局、スポットのソース、公園と地図のデータ",
-    "ko": "ADIF Lint 설정: 내 국, 스팟 소스, 공원과 지도 데이터"
-   },
-   "after": {
-    "de": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
-    "es": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
-    "fr": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
-    "ja": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
-    "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again."
-   }
-  },
   "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.": {
    "translations": {
     "de": "ADIF Lint hat %@ nicht geöffnet. Schalten Sie im Menü ADIF Lint den Offline-Modus aus, um wieder Webseiten zu öffnen.",
@@ -47,6 +31,22 @@
     "fr": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
     "ja": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.",
     "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again."
+   }
+  },
+  "ADIF Lint's Settings: your station, the spot sources, park and map data": {
+   "translations": {
+    "de": "Die Einstellungen von ADIF Lint: Ihre Station, die Spot-Quellen, Park- und Kartendaten",
+    "es": "Ajustes de ADIF Lint: tu estación, las fuentes de spots, los datos de parques y del mapa",
+    "fr": "Réglages d'ADIF Lint : votre station, les sources de spots, les données des parcs et de la carte",
+    "ja": "ADIF Lintの設定: 自局、スポットのソース、公園と地図のデータ",
+    "ko": "ADIF Lint 설정: 내 국, 스팟 소스, 공원과 지도 데이터"
+   },
+   "after": {
+    "de": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "es": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "fr": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "ja": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.",
+    "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again."
    }
   },
   "About:": {
@@ -1073,6 +1073,22 @@
     "ko": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings"
    }
   },
+  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).": {
+   "translations": {
+    "de": "PSKReporter: Die Abfrage gilt einem Bundesstaat oder einer ARRL-Sektion: Geben Sie eine in den Einstellungen (Spots) ein oder tragen Sie Ihr Locator-Feld in den Einstellungen (Ihre Station) ein.",
+    "es": "PSKReporter: pregunta por un estado o una sección ARRL: escribe uno en Ajustes (Spots), o añade tu cuadrícula en Ajustes (Tu estación).",
+    "fr": "PSKReporter : la requête porte sur un État ou une section ARRL : saisissez-en un dans Réglages (Spots), ou ajoutez votre carré dans Réglages (Votre station).",
+    "ja": "PSKReporter: 州または ARRL セクションについて問い合わせます: 設定 (スポット) で入力するか、設定 (自局) でグリッドを追加してください。",
+    "ko": "PSKReporter: 주 또는 ARRL 섹션에 대해 조회합니다: 설정(스팟)에서 입력하거나 설정(내 국)에서 그리드를 추가하세요."
+   },
+   "after": {
+    "de": "PSKReporter: connecting to the live feed...",
+    "es": "PSKReporter: connecting to the live feed...",
+    "fr": "PSKReporter: connecting to the live feed...",
+    "ja": "PSKReporter: connecting to the live feed...",
+    "ko": "PSKReporter: connecting to the live feed..."
+   }
+  },
   "Palette:": {
    "translations": {
     "de": "Palette:",
@@ -1247,6 +1263,22 @@
     "fr": "Report and state",
     "ja": "Report and state",
     "ko": "Report and state"
+   }
+  },
+  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spots).": {
+   "translations": {
+    "de": "Berichte entstehen, wenn Sie in einer digitalen Betriebsart senden oder wenn Ihr Programm das Gehörte hochlädt (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Oder wählen Sie Rund um mein Locatorfeld in den Einstellungen (Spots).",
+    "es": "Los informes llegan cuando transmites en un modo digital, o cuando tu programa sube lo que recibe (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). O elige Alrededor de mi cuadrícula en Ajustes (Spots).",
+    "fr": "Des rapports arrivent quand vous émettez dans un mode numérique, ou quand votre programme envoie ce qu'il reçoit (WSJT-X : Settings, Reporting, Enable PSK Reporter Spotting). Ou choisissez Autour de mon carré locator dans les Réglages (Spots).",
+    "ja": "レポートは、デジタルモードで送信したとき、またはプログラムが受信内容を送ったときに届きます (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting)。または設定 (スポット) で「自分のグリッドスクエア周辺」を選んでください。",
+    "ko": "보고는 디지털 모드로 송신할 때, 또는 프로그램이 들은 것을 올릴 때 생깁니다(WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). 또는 설정(스팟)에서 내 그리드 스퀘어 주변을 고르세요."
+   },
+   "after": {
+    "de": "Reports",
+    "es": "Reports",
+    "fr": "Reports",
+    "ja": "Reports",
+    "ko": "Reports"
    }
   },
   "STANDARD LAYOUTS": {
@@ -1567,6 +1599,22 @@
     "fr": "The lookup was cancelled.",
     "ja": "The lookup was cancelled.",
     "ko": "The lookup was cancelled."
+   }
+  },
+  "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": {
+   "translations": {
+    "de": "Die Spots, die die Spots-Ebene zeigt. Woher sie kommen, legen Sie in den Einstellungen fest (Spots); die Band-, Betriebsart- und Ortsfilter der Karte gelten auch für sie.",
+    "es": "Los spots que muestra la capa Spots. De dónde vienen se elige en Ajustes (Spots); los filtros de banda, modo y lugar del mapa también se les aplican.",
+    "fr": "Les spots qu'affiche la couche Spots. Leur provenance se règle dans les Réglages (Spots) ; les filtres de bande, de mode et de lieu de la carte s'y appliquent aussi.",
+    "ja": "スポットレイヤーに表示するスポットです。送信元は設定 (スポット) で決め、マップのバンド、モード、場所のフィルタも適用されます。",
+    "ko": "스팟 레이어에 보이는 스팟입니다. 출처는 설정(스팟)에서 정하며, 지도의 밴드, 모드, 장소 필터도 적용됩니다."
+   },
+   "after": {
+    "de": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
+    "es": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
+    "fr": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
+    "ja": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)",
+    "ko": "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)"
    }
   },
   "The user guide's Map section, in your browser": {

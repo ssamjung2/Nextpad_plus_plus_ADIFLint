@@ -1664,7 +1664,7 @@
   "Replace with:": "Reemplazar por:",
   "Replaced record {n}": "Registro {n} reemplazado",
   "Reports": "Informes",
-  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spots).": "Los informes llegan cuando transmites en un modo digital, o cuando tu programa sube lo que recibe (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). O elige Alrededor de mi cuadrícula en Ajustes (Spots).",
+  "Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).": "Los informes llegan cuando transmites en un modo digital, o cuando tu programa sube lo que recibe (WSJT-X: Settings, Reporting, Enable PSK Reporter Spotting). O elige Alrededor de mi cuadrícula en Ajustes (Fuentes de spots).",
   "Required": "Obligatorio",
   "Required.": "Obligatorio.",
   "Rescan": "Volver a examinar",
@@ -2039,7 +2039,7 @@
   "The server sent a different length than asked for.": "El servidor envió una longitud distinta de la pedida.",
   "The spots by what they mean for your DXCC (the Quick Views have them too)": "Los spots según lo que suponen para tu DXCC (también en las vistas rápidas)",
   "The spots shown as a heat map: warmer where more stations are spotted now (the band, mode and Quick View apply)": "Los spots mostrados como mapa de calor: más cálido donde hay más estaciones spoteadas ahora (se aplican la banda, el modo y la vista rápida)",
-  "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": "Los spots que muestra la capa Spots. De dónde vienen se elige en Ajustes (Spots); los filtros de banda, modo y lugar del mapa también se les aplican.",
+  "The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); the Map's band, mode and place filters apply to them too.": "Los spots que muestra la capa Spots. De dónde vienen se elige en Ajustes (Fuentes de spots); los filtros de banda, modo y lugar del mapa también se les aplican.",
   "The spots the Spots layer shows: how new, from which sources, which program; and what the sources are doing": "Los spots que muestra la capa Spots: lo recientes que son, de qué fuentes, qué programa; y qué hacen las fuentes",
   "The station, on the DX cluster": "La estación, en el DX cluster",
   "The stations spotted now, from the sources chosen in Spots... (Spothole, a DX cluster, PSKReporter), coloured as Colour by says (by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade": "Las estaciones con spot ahora, de las fuentes elegidas en Spots... (Spothole, un DX cluster, PSKReporter), coloreadas según Colorear por (por confirmación: un DXCC nuevo, una banda o modo nuevo, trabajado, confirmado); los spots antiguos se atenúan",
@@ -3571,7 +3571,7 @@
    "other": "PSKReporter en vivo: {n} informes recibidos hasta ahora."
   },
   "PSKReporter: connecting to the live feed...": "PSKReporter: conectando con el canal en vivo...",
-  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).": "PSKReporter: pregunta por un estado o una sección ARRL: escribe uno en Ajustes (Spots), o añade tu cuadrícula en Ajustes (Tu estación).",
+  "PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spot Sources), or add your grid in Settings (Your Station).": "PSKReporter: pregunta por un estado o una sección ARRL: escribe uno en Ajustes (Fuentes de spots), o añade tu cuadrícula en Ajustes (Tu estación).",
   "PSKReporter: live from mqtt.pskreporter.info.": "PSKReporter: en vivo desde mqtt.pskreporter.info.",
   "PSKReporter: {n} report in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest|PSKReporter: {n} reports in {area} (from the square {grid}) in the last half hour, at {time} UTC; the live feed has the rest": {
    "one": "PSKReporter: {n} informe en {area} (desde la cuadrícula {grid}) en la última media hora, a las {time} UTC; el canal en vivo tiene el resto",

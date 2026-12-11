@@ -609,7 +609,7 @@ void pskFetch() {
     if (byArea) {
         f.pskArea = pskAreaOf(c);
         if (f.pskArea.empty()) {
-            f.pskStatus = tr("PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spots), or add your grid in Settings (Your Station).");
+            f.pskStatus = tr("PSKReporter: it asks about a state or an ARRL section: type one in Settings (Spot Sources), or add your grid in Settings (Your Station).");
             f.pskTrouble = true;
             return changed();
         }
@@ -670,7 +670,7 @@ void pskFetch() {
         // that uploads what it hears (WSJT-X User Guide 3.2.0, 6.5 Reporting).
         if (n == 0 && c.pskQuery == 0)
             f.pskStatus += " " + tr("Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: "
-                                    "Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spots).");
+                                    "Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).");
         changed();
     });
 }
