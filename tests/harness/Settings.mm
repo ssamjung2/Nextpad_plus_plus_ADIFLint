@@ -23,8 +23,8 @@ static void welcomeMade() { waitUntil([] { return windowIdentified(@"settings.wi
 #pragma mark - Search, switches and pages
 
 // Settings' rule for a row that can't be used now (ADIFSettingRow's setAvailable:reason:): each row of the page whose control is off is
-// dimmed, its name and its note, and says why in its note, or once under its group when every row of the group is dimmed for the same
-// reason, its tooltip saying it too; a row whose controls are on is not. The dimmed rows by their
+// dimmed, its name and its note, and says why in its note, or once under its group when other rows of the group are dimmed for the
+// same reason, its tooltip saying it too; a row whose controls are on is not. The dimmed rows by their
 // controls' identifiers in `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
 static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
     std::string off;
@@ -50,12 +50,14 @@ static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
         *dimmed += what;
         if (![name.textColor isEqual:NSColor.disabledControlTextColor] || ![note.textColor isEqual:NSColor.disabledControlTextColor])
             off += what + " (its name or note bright)";
-        // Its reason in its note, or once under its group (every row of the group dimmed for it), its own note then; its tooltip too.
+        // Its reason in its note, or once under its group (other rows of the group dimmed for it: a line of the group's), its own note
+        // then; its tooltip too.
         bool byGroup = [[row valueForKey:@"reasonSaidByGroup"] boolValue];
         NSTextField *groupNote = nil;
         for (NSView *v = row.superview; v && !groupNote; v = v.superview)
             if ([v isKindOfClass:NSClassFromString(@"ADIFSettingsGroup")]) groupNote = [v valueForKey:@"reasonNote"];
-        bool said = byGroup ? !groupNote.hidden && [groupNote.stringValue isEqualToString:why] && ![note.stringValue isEqualToString:why]
+        bool said = byGroup ? !groupNote.hidden && [[groupNote.stringValue componentsSeparatedByString:@"\n"] containsObject:why] &&
+                                  ![note.stringValue isEqualToString:why]
                             : !note.hidden && [note.stringValue isEqualToString:why];
         if (!why.length || !said || ![row.toolTip isEqualToString:why]) off += what + " (no reason shown)";
     }
@@ -280,8 +282,10 @@ void search() {
         CHECK(off.empty() && once == " night offline slownet language", "A card holding one row named as the card says its name once:%s (not:%s)",
               once.c_str(), off.empty() ? " none" : off.c_str());
     }
-    {  // A group whose rows are all dimmed for one reason (Map Display's Spots, the Map's spots off) says it once, under the group, each
-       // row's tooltip carrying it and its note not repeating it; any other group says nothing there (each dimmed row says its own).
+    {  // A reason two or more of a group's dimmed rows share is said once, under the group (a line each, in the rows' order), each of
+       // those rows' tooltip carrying it and its note not repeating it; a reason one row has, in its note; no note said twice among a
+       // group's dimmed rows. Map Display, the Map's spots and lines off: Spots' nine rows, and Lines to contacts' Line, Width and
+       // Strength (Arcs saying its own).
         std::string once, off;
         for (NSString *category in categories) {
             NSMutableArray *groups = [NSMutableArray array];
@@ -289,30 +293,36 @@ void search() {
             for (NSView *g in groups) {
                 NSMutableArray *rows = [NSMutableArray array];
                 collect(g, NSClassFromString(@"ADIFSettingRow"), rows);
-                NSString *shared = nil;
-                bool all = rows.count >= 2;
-                for (NSView *r in rows) {
+                NSCountedSet *reasons = [NSCountedSet set], *notes = [NSCountedSet set];
+                for (NSView *r in rows)
+                    if (![[r valueForKey:@"available"] boolValue] && [[r valueForKey:@"reason"] length]) [reasons addObject:[r valueForKey:@"reason"]];
+                NSMutableArray<NSString *> *shared = [NSMutableArray array];
+                for (NSStackView *r in rows) {
                     NSString *why = [r valueForKey:@"reason"];
-                    if ([[r valueForKey:@"available"] boolValue] || !why.length || (shared && ![shared isEqualToString:why])) {
-                        all = false;
-                        break;
-                    }
-                    shared = why;
+                    if ([[r valueForKey:@"available"] boolValue] || !why.length) continue;
+                    NSTextField *note = settingRowNote(r);
+                    if (!note.hidden && note.stringValue.length) [notes addObject:note.stringValue];
+                    bool many = [reasons countForObject:why] > 1;
+                    if (many && ![shared containsObject:why]) [shared addObject:why];
+                    if (![r.toolTip isEqualToString:why] || (many ? [note.stringValue isEqualToString:why] : ![note.stringValue isEqualToString:why]))
+                        off += std::string(" ") + settingRowName(r).stringValue.UTF8String + " (its note or tooltip)";
                 }
+                for (NSString *n in notes)
+                    if ([notes countForObject:n] > 1) off += std::string(" '") + n.UTF8String + "' (said " + std::to_string([notes countForObject:n]) + " times)";
                 NSTextField *line = [g valueForKey:@"reasonNote"];
+                NSString *want = [shared componentsJoinedByString:@"\n"];
                 std::string what = std::string(" ") + category.UTF8String + " " + ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
-                if (all) {
-                    bool ok = !line.hidden && [line.stringValue isEqualToString:shared];
-                    for (NSStackView *r in rows) ok &= [r.toolTip isEqualToString:shared] && ![settingRowNote(r).stringValue isEqualToString:shared];
-                    once += what + " '" + shared.UTF8String + "' (" + std::to_string(rows.count) + " rows)";
-                    if (!ok) off += what;
+                if (shared.count) {
+                    for (NSString *why in shared) once += what + " '" + why.UTF8String + "' (" + std::to_string([reasons countForObject:why]) + " rows)";
+                    if (line.hidden || ![line.stringValue isEqualToString:want]) off += what + " (its line)";
                 } else if (!line.hidden) {
                     off += what + " (says a reason)";
                 }
             }
         }
-        CHECK(off.empty() && !once.empty(), "A group whose rows are all dimmed for one reason says it once, under the group, each row's tooltip "
-              "carrying it:%s (not:%s)", once.c_str(), off.empty() ? " none" : off.c_str());
+        CHECK(off.empty() && [@(once.c_str()) containsString:@"mapdisplay.spots"] && [@(once.c_str()) containsString:@"mapdisplay.lines"],
+              "A reason a group's dimmed rows share is said once, under the group, each row's tooltip carrying it:%s (not:%s)", once.c_str(),
+              off.empty() ? " none" : off.c_str());
     }
     {  // Search finds each switch of every page by its row's name, which is also its name for VoiceOver (its entry names it: the switches
        // that were in a card's heading too, a card's by the card's name, which its row has), the result the switch (a card's, as
@@ -2440,12 +2450,16 @@ void downloads() {
         level.selectedSegment = 2;
         [level sendAction:level.action to:level.target];
         std::string before = dataRow(w, @"settings.mapregions").said();
-        // The region's and the detail's rows dimmed while a check or a download runs, their notes saying which (Settings' rule).
+        // The region's and the detail's rows dimmed while a check or a download runs, saying which once, under the card (Settings' rule:
+        // a reason two rows share), neither row's note repeating it.
         NSView *parts = viewWithIdentifier(w.contentView, @"settings.mapdetail.parts");
+        NSTextField *under = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.mapdetail.reason");
         auto dimming = [&]() {
             std::string dimmed, off = dimmedUnlike(parts, &dimmed);
-            NSTextField *note = settingRowNote(settingRowOf(region));
-            return (dimmed.empty() ? std::string(" none") : dimmed + " '" + (note.stringValue.UTF8String ?: "") + "'") + (off.empty() ? "" : " (not:" + off + ")");
+            NSString *note = settingRowNote(settingRowOf(region)).stringValue;
+            if (note.length && [note isEqualToString:settingRowNote(settingRowOf(level)).stringValue]) off += " (both notes say it)";
+            return (dimmed.empty() ? std::string(" none") : dimmed + ", under the card '" + (under.hidden ? "" : under.stringValue.UTF8String ?: "") + "'") +
+                   (off.empty() ? "" : " (not:" + off + ")");
         };
         press(check);
         std::string checking = dataRow(w, @"settings.mapregions").said(), dimChecking = dimming();
@@ -2455,7 +2469,8 @@ void downloads() {
         std::string during = dataRow(w, @"settings.mapregions").said(), dimDuring = dimming();
         bool downloaded = says(@"Downloaded Wisconsin");
         std::string dimAfter = dimming();
-        CHECK(dimChecking == " mapdetail.region mapdetail.level 'Checking...'" && dimDuring == " mapdetail.region mapdetail.level 'Downloading'" &&
+        CHECK(dimChecking == " mapdetail.region mapdetail.level, under the card 'Checking...'" &&
+                  dimDuring == " mapdetail.region mapdetail.level, under the card 'Downloading'" &&
                   dimReady == " none" && dimAfter == " none",
               "Map Detail's Region and Detail dimmed while its work runs, saying which: checking:%s; checked:%s; downloading:%s; downloaded:%s",
               dimChecking.c_str(), dimReady.c_str(), dimDuring.c_str(), dimAfter.c_str());

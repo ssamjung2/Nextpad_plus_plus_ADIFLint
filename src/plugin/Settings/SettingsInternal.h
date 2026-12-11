@@ -35,24 +35,24 @@ using integrations::Scope;
 @property(nonatomic, readonly) NSArray<NSView *> *controls;
 @property(nonatomic, readonly) BOOL available;     ///< NO while its controls can't be used (setAvailable:reason:)
 @property(nonatomic, readonly, copy) NSString *reason;  ///< why not, while it isn't available; nil otherwise
-/// Its group says its reason once, under the group, for every row of it (ADIFSettingsGroup): its note says what it says otherwise
-/// (dimmed), the reason on its tooltip. Its group sets it.
+/// Its group says its reason once, under the group, for the rows of it that share the reason (ADIFSettingsGroup): its note says what
+/// it says otherwise (dimmed), the reason on its tooltip. Its group sets it.
 @property(nonatomic) BOOL reasonSaidByGroup;
 /// What its note says (nil or empty: none), shown while the row is available.
 - (void)setNoteText:(NSString *)text;
 /// Settings' rule for a row that can't be used now: its controls disabled, its name and note dimmed, and its note saying why
-/// (`reason`, in the language shown) in place of what it says otherwise, the row's tooltip too; where every row of its group can't be
+/// (`reason`, in the language shown) in place of what it says otherwise, the row's tooltip too; where other rows of its group can't be
 /// used for the same reason, the group says it once instead, under the group (its tooltip still says it). Available again, it is as
 /// it was.
 - (void)setAvailable:(BOOL)available reason:(NSString *)reason;
 @end
 
 /// A group of settings, as sectionGroup makes it: its heading, then its views (in a card or flat), then a line under them that says
-/// once why its rows are dimmed when every one of them (two or more) is for the same reason (the line's identifier: the group's, then
-/// ".reason"); hidden otherwise.
+/// once each reason two or more of its dimmed rows share, a line each (the line's identifier: the group's, then ".reason"); hidden
+/// while none do.
 @interface ADIFSettingsGroup : NSStackView
 @property(nonatomic, readonly) NSTextField *reasonNote;
-/// Its rows' reasons looked at again (each row calls it when it is dimmed or not): said once under it, or by each row.
+/// Its rows' reasons looked at again (each row calls it when it is dimmed or not): a shared one said once under it, another by its row.
 - (void)sayReasons;
 @end
 

@@ -101,7 +101,7 @@ ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSVie
     group.translatesAutoresizingMaskIntoConstraints = NO;
     [group addArrangedSubview:header];
     [group addArrangedSubview:content];
-    // Why its rows are dimmed, said once under them when every one is for the same reason (sayReasons), set in as a card's text is.
+    // Why its rows are dimmed, said once under them for the rows that share a reason (sayReasons), set in as a card's text is.
     NSStackView *under = [NSStackView stackViewWithViews:@[ group.reasonNote ]];
     under.edgeInsets = NSEdgeInsetsMake(0, card ? 14 : 0, 0, card ? 14 : 0);
     under.detachesHiddenViews = YES;
@@ -316,23 +316,25 @@ static void collectRows(NSView *v, NSMutableArray<ADIFSettingRow *> *rows) {
     }
 }
 
+// A reason two or more of its dimmed rows share is said once, under the group (each such reason a line, in the rows' order), those
+// rows' notes saying what they say otherwise; a reason only one row has stays in that row's note.
 - (void)sayReasons {
     NSMutableArray<ADIFSettingRow *> *rows = [NSMutableArray array];
     collectRows(self, rows);
-    NSString *shared = nil;
-    BOOL once = rows.count >= 2;
-    for (ADIFSettingRow *row in rows) {
-        if (row.available || !row.reason.length || (shared && ![shared isEqualToString:row.reason])) {
-            once = NO;
-            break;
-        }
-        shared = row.reason;
-    }
+    NSCountedSet<NSString *> *reasons = [NSCountedSet set];
     for (ADIFSettingRow *row in rows)
-        if (row.reasonSaidByGroup != once) row.reasonSaidByGroup = once;
-    _reasonNote.stringValue = once ? shared : @"";
-    _reasonNote.hidden = !once;
-    _reasonNote.superview.hidden = !once;  // the line's place too: no gap under a group that says nothing
+        if (!row.available && row.reason.length) [reasons addObject:row.reason];
+    NSMutableArray<NSString *> *shared = [NSMutableArray array];
+    for (ADIFSettingRow *row in rows)
+        if (!row.available && [reasons countForObject:row.reason ?: @""] > 1 && ![shared containsObject:row.reason]) [shared addObject:row.reason];
+    for (ADIFSettingRow *row in rows) {
+        BOOL said = !row.available && [shared containsObject:row.reason ?: @""];
+        if (row.reasonSaidByGroup != said) row.reasonSaidByGroup = said;
+    }
+    NSString *line = [shared componentsJoinedByString:@"\n"];
+    _reasonNote.stringValue = line;
+    _reasonNote.hidden = !line.length;
+    _reasonNote.superview.hidden = !line.length;  // the line's place too: no gap under a group that says nothing
 }
 
 @end
