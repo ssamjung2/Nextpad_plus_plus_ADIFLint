@@ -2,6 +2,7 @@
 #import "Foundation/MainThread.h"
 #import "Panels/Map/MapInternal.h"
 #import "UI/Night.h"
+#import "UI/Pills.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
 
@@ -115,13 +116,37 @@ ADIFMapLook savedLook() {
 
 void setStatus(const std::string &text) { mw.hover.stringValue = ADIFString(tr(text)); }  // in the footer; a fixed text is translated
 
-// A status with a coloured dot before it (green fresh, orange stale, grey off), as plain text otherwise.
-NSAttributedString *dotted(const std::string &text, NSColor *dot, NSFont *font) {
+// The feeds' state before the status line's text: a symbol for each, in its colour (a tick in green up to date, a triangle in orange
+// late or not answering, a minus in grey off: the pills' symbols for the same states, UI/Pills.mm), so that the state isn't told by
+// colour alone; the symbol named for VoiceOver.
+NSAttributedString *withFeedState(const std::string &text, FeedState state, NSFont *font) {
     NSMutableAttributedString *out = [[NSMutableAttributedString alloc] init];
-    if (dot) [out appendAttributedString:[[NSAttributedString alloc] initWithString:@"\u25CF  " attributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : dot}]];
+    if (state != FeedState::None) {
+        NSString *symbol = state == FeedState::Fine   ? ui::stateSymbol(ADIFCapabilityActive)
+                           : state == FeedState::Late ? ui::stateSymbol(ADIFCapabilityNeeds)
+                                                      : ui::stateSymbol(ADIFCapabilityOff);
+        NSColor *tint = state == FeedState::Fine ? theme::fine() : state == FeedState::Late ? theme::warning() : theme::fainter();
+        NSImage *glyph = ui::settingsGlyph(symbol, tint, font.pointSize);
+        glyph.accessibilityDescription = feedStateSaid(state);
+        NSTextAttachment *mark = [[NSTextAttachment alloc] init];
+        mark.image = glyph;
+        mark.bounds = NSMakeRect(0, round((font.capHeight - glyph.size.height) / 2), glyph.size.width, glyph.size.height);  // centred on the capitals
+        [out appendAttributedString:[NSAttributedString attributedStringWithAttachment:mark]];
+        [out appendAttributedString:[[NSAttributedString alloc] initWithString:@"  " attributes:@{NSFontAttributeName : font}]];
+    }
     [out appendAttributedString:[[NSAttributedString alloc] initWithString:ADIFString(text)
                                                                 attributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : NSColor.labelColor}]];
     return out;
+}
+
+NSString *feedStateSaid(FeedState state) {
+    switch (state) {
+        case FeedState::Fine: return T(@"Spot sources: up to date");
+        case FeedState::Late: return T(@"Spot sources: late or not answering");
+        case FeedState::Off:   // the line says "Spots off"
+        case FeedState::None: break;
+    }
+    return nil;
 }
 
 // A moment (Unix seconds) in UTC, as strftime writes it.
@@ -586,6 +611,7 @@ void refresh() {
                                     : trp("{n} QSO on the map", "{n} QSOs on the map", (long long)mw.data.qsos.size());
             if (!first.empty()) scope += "  \u00B7  " + (first == last ? day(first) : day(first) + " \u2013 " + day(last));
             mw.scopeLabel.stringValue = ADIFString(scope);
+            mw.scopeLabel.accessibilityLabel = nil;  // no feeds' state in History
             mw.scopeLabel.toolTip = mw.data.qsos.size() < logQsos ? T(@"The filters keep these QSOs; Clear shows them all") : nil;
         }
         fillQuickViews();

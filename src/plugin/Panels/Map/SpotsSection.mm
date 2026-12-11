@@ -293,17 +293,18 @@ void refreshSpots() {
             strftime(hhmm, sizeof hhmm, "%H:%M", gmtime(&t));
             live += "  \u00B7  " + (spotfeeds::lastUpdate() > 0 ? trf("updated {time} UTC", {{"time", hhmm}}) : trf("newest {time} UTC", {{"time", hhmm}}));
         }
-        // The feeds' health as a dot: green with a spot in the last 15 minutes and every source turned
-        // on answering; orange when the spots are older or a source is failing (named after it); grey off.
+        // The feeds' state before it (withFeedState): up to date with a spot in the last 15 minutes and every source
+        // turned on answering; late when the spots are older or a source is failing (named after it); off.
         std::vector<std::string> trouble = show ? spotfeeds::troubled() : std::vector<std::string>{};
-        NSColor *dot = !show ? theme::fainter() : newest > 0 && now - newest < 900 && trouble.empty() ? theme::fine() : theme::warning();
+        const FeedState state = !show ? FeedState::Off : newest > 0 && now - newest < 900 && trouble.empty() ? FeedState::Fine : FeedState::Late;
         if (ADIFOffline() && !trouble.empty()) live += "  \u00B7  " + tr("Offline Mode: nothing is fetched");
         else if (!trouble.empty()) {
             std::string names;
             for (const std::string &t : trouble) names += (names.empty() ? "" : ", ") + t;
             live += "  \u00B7  " + trf("{sources} not answering", {{"sources", names}});
         }
-        mw.scopeLabel.attributedStringValue = dotted(live, dot, mw.scopeLabel.font);
+        mw.scopeLabel.attributedStringValue = withFeedState(live, state, mw.scopeLabel.font);
+        mw.scopeLabel.accessibilityLabel = feedStateSaid(state);  // VoiceOver: the state, then the line
         mw.scopeLabel.toolTip = show ? ADIFString(tr("Live data: when a spot source last brought spots, and each source's state (the header's "
                                                      "QSL synced is when your log's confirmations were last downloaded):") +
                                                   "\n" + spotfeeds::status() + "\n" + tr("Click for Sources and Filters."))

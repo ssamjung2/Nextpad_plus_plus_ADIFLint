@@ -320,7 +320,12 @@ using mapdisplay::spottersFallback;
 using mapdisplay::kPaletteTitles;
 ADIFMapLook savedLook();
 void setStatus(const std::string &text);
-NSAttributedString *dotted(const std::string &text, NSColor *dot, NSFont *font);
+/// The spot feeds' state, as the status line shows it before its text: none (History), up to date, late or not answering, off.
+enum class FeedState { None, Fine, Late, Off };
+/// A status line with the feeds' state before it, a symbol for each in its colour; the text alone with none.
+NSAttributedString *withFeedState(const std::string &text, FeedState state, NSFont *font);
+/// The feeds' state in words, as VoiceOver says it before the line (nil none, or off: the line says so).
+NSString *feedStateSaid(FeedState state);
 std::string utcAt(long long epoch, const char *format);
 std::string idleStatus();
 int entityOf(int dxcc, const std::string &call);

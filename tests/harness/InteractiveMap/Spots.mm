@@ -795,7 +795,7 @@ void spots() {
         std::string untagged = scope();
         calls(spotted, @[]);
         std::string all = scope();
-        auto count = [](const std::string &t) {  // "●  1 of 5 stations on the map": 1
+        auto count = [](const std::string &t) {  // "(the feeds' symbol)  1 of 5 stations on the map": 1
             size_t of = t.find(" of ");
             size_t from = of == std::string::npos ? 0 : t.rfind(' ', of - 1);
             return of == std::string::npos ? -1 : std::atoi(t.substr(from + 1, of - from - 1).c_str());
@@ -978,6 +978,14 @@ void spotsAgain() {
             CHECK(shownInLive && [scopeNow containsString:@"updated"] && onlySpothole <= all && source.indexOfSelectedItem == 0 &&
                       [age.titleOfSelectedItem isEqualToString:@"Last 30 minutes"],
                   "Live's toolbar: %s; age and source menus (%ld of %ld rows from Spothole)", scopeNow.UTF8String, (long)onlySpothole, (long)all);
+            // The feeds' state before the line: a symbol for it (an attachment), named for VoiceOver, not a dot told by its colour alone.
+            NSTextField *scopeField = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope");
+            NSAttributedString *line = scopeField.attributedStringValue;
+            NSTextAttachment *mark = line.length ? [line attribute:NSAttachmentAttributeName atIndex:0 effectiveRange:nil] : nil;
+            NSString *said = mark.image.accessibilityDescription ?: @"";
+            CHECK(mark.image && [scopeField.accessibilityLabel isEqualToString:said] && ![line.string containsString:@"\u25CF"] &&
+                      ([said isEqualToString:@"Spot sources: up to date"] || [said isEqualToString:@"Spot sources: late or not answering"]),
+                  "Live's line: the feeds' state a symbol before it, named for VoiceOver (%s)", said.UTF8String);
         }
         CHECK(wf.selectedSegment == 1 && [views.dataSource numberOfRowsInTableView:views] == 9 && [viewCount(3) isEqualToString:@"1"] &&
                   viewCount(1).integerValue == viewCount(2).integerValue + 1 && [viewCount(7) isEqualToString:@"0"],
