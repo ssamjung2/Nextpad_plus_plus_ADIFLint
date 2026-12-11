@@ -525,7 +525,7 @@ void panelHosts() {
                          CHECK(!apps && !sync, "Containment: Sync Activity with its frame closed: not refreshed (%s, %s)",
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");
                      },
-                     "Sync Activity", NSZeroSize});
+                     "Synchronisierungsaktivität", NSZeroSize});
     // “Elmer” Operating Aids (wave 1): its content its scroll view, in a plain view controller.
     hostedPanelChecks({"“Elmer” Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
