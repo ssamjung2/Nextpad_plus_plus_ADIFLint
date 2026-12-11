@@ -1271,7 +1271,7 @@ NSView *makeSelectedPanel() {
     ADIFWrapRow *actions = [[ADIFWrapRow alloc] initWithFrame:NSZeroRect];  // a second line when the panel is narrow
     actions.spacing = actions.lineSpacing = 8;
     actions.identifier = @"map.actions";
-    mw.nextButton = smallButton(@"Next Opportunity", @"The next spot in Chasing's order: what each brings your log, weighed (\u2318G; \u21E7\u2318G the one before)",
+    mw.nextButton = smallButton(@"Next Opportunity", @"The next spot in Chasing's order: what each brings your log, weighed (\u2325\u2318G; \u2325\u21E7\u2318G the one before)",
                                 ^{ stepOpportunity(1); });
     mw.nextButton.image = [NSImage imageWithSystemSymbolName:@"arrow.forward.circle" accessibilityDescription:nil];
     mw.nextButton.imagePosition = NSImageLeading;

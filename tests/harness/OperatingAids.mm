@@ -550,12 +550,13 @@ void aids() {
         pump(0.3);
         std::string second = chosenCall();
         NSEvent *back = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-                                    modifierFlags:NSEventModifierFlagCommand | NSEventModifierFlagShift timestamp:0 windowNumber:mapw.windowNumber
+                                    modifierFlags:NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift timestamp:0
+                                     windowNumber:mapw.windowNumber
                                           context:nil characters:@"G" charactersIgnoringModifiers:@"g" isARepeat:NO keyCode:5];
         bool took = [mapw performKeyEquivalent:back];
         pump(0.3);
         CHECK(!second.empty() && second != first && took && chosenCall() == first,
-              "Next Opportunity: the one after it (%s); Shift-Command-G the one before again (%s)", second.c_str(), chosenCall().c_str());
+              "Next Opportunity: the one after it (%s); Option-Shift-Command-G the one before again (%s)", second.c_str(), chosenCall().c_str());
         // Use it in New QSO and log it: on to the next opportunity.
         if (NSButton *use = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.use")) [use performClick:nil];
         pump(0.3);

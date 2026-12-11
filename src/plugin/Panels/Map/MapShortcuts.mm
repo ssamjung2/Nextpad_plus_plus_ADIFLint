@@ -1,4 +1,8 @@
-// The Map's keyboard shortcuts, and a layer's own menu (right-click its name).
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The list's next and previous row, chosen on the map (Next in List and Previous in List, MapCommands.mm, whose table has the Map's
+// keys; the focused map's plain ] and [, MapView.mm), and a layer's own menu (right-click its name).
+
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -12,8 +16,7 @@ using namespace adifhost;
 
 namespace map {
 
-// ── Shortcuts: ⌘] and ⌘[ the list's next and previous row (chosen on the map); ⌘↩ New QSO with
-// the spot chosen; ⌘L the map centred on what is chosen; ⌘D watch it, or stop; ⌘F the search ──
+#pragma mark - The list's rows
 
 // The list's next or previous row (the first when none is), chosen on the map as a click on it would.
 bool stepList(int by) {
@@ -26,36 +29,7 @@ bool stepList(int by) {
     return true;
 }
 
-bool mapShortcut(NSEvent *e) {
-    NSEventModifierFlags mods = e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~(NSEventModifierFlagNumericPad | NSEventModifierFlagFunction);
-    NSString *k = e.charactersIgnoringModifiers.lowercaseString;
-    if ([k isEqualToString:@"g"] && (mods == NSEventModifierFlagCommand || mods == (NSEventModifierFlagCommand | NSEventModifierFlagShift)))
-        return stepOpportunity(mods & NSEventModifierFlagShift ? -1 : 1);  // as Find Next and Find Previous
-    if (mods != NSEventModifierFlagCommand) return false;
-    ADIFMapHit h = mw.view.selectedHit;
-    if ([k isEqualToString:@"]"] || [k isEqualToString:@"["]) return stepList([k isEqualToString:@"]"] ? 1 : -1);
-    if ([k isEqualToString:@"\r"]) {
-        if (h.kind != ADIFMapHit::Spot) return false;
-        useSelectedSpot();
-        return true;
-    }
-    if ([k isEqualToString:@"l"]) {
-        if (h.kind == ADIFMapHit::None) return false;
-        centerChosen();
-        return true;
-    }
-    if ([k isEqualToString:@"d"]) {
-        std::string token = watchTokenFor(h);
-        if (token.empty()) return false;
-        toggleWatch(token);
-        return true;
-    }
-    if ([k isEqualToString:@"f"]) {
-        beginFind();
-        return true;
-    }
-    return false;
-}
+#pragma mark - A layer's menu
 
 // A layer's own menu (right-click its name): its boxes; this layer only; how strongly worked
 // areas are shaded.

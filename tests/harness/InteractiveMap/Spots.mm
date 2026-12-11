@@ -1185,7 +1185,7 @@ void spotsAgain() {
             }
             CHECK(actions.count >= 4 && hideNewDxcc && showIota, "the legend's entries are VoiceOver actions too (%lu)", (unsigned long)actions.count);
         }
-        {  // The keyboard: ⌘] the next row (chosen on the map), ] with the map focused the same; ⌘D watch it and again stop;
+        {  // The keyboard: ⌥⌘] the next row (chosen on the map), ] with the map focused the same; ⌘D watch it and again stop;
            // ⌘F the search.
             [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
             pump(0.2);
@@ -1194,7 +1194,7 @@ void spotsAgain() {
                 return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods timestamp:0
                                     windowNumber:mapw.windowNumber context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:0];
             };
-            bool took = [mapw performKeyEquivalent:key(@"]", NSEventModifierFlagCommand)];
+            bool took = [mapw performKeyEquivalent:key(@"]", NSEventModifierFlagOption | NSEventModifierFlagCommand)];
             pump(0.2);
             NSInteger first = rowsTable.selectedRow;
             NSString *firstCall = first >= 0 ? cell(rowsTable, first, @"call") : @"";
@@ -1215,7 +1215,7 @@ void spotsAgain() {
             bool findFocused = [focus isKindOfClass:NSTextView.class] && [((NSTextView *)focus).delegate isKindOfClass:NSSearchField.class];
             CHECK(took && first == 0 && [chosenTitle hasPrefix:firstCall] && second == 1 && [watching isEqualToString:@"Watching"] &&
                       [watchNow.title isEqualToString:@"Watch"] && findFocused,
-                  "the keyboard: ⌘] chose %s (%s), ] the next (%ld); ⌘D %s and back; ⌘F the search (%d)", firstCall.UTF8String, chosenTitle.UTF8String,
+                  "the keyboard: ⌥⌘] chose %s (%s), ] the next (%ld); ⌘D %s and back; ⌘F the search (%d)", firstCall.UTF8String, chosenTitle.UTF8String,
                   (long)second, watching.UTF8String, findFocused);
             [mapw makeFirstResponder:mapView];
         }

@@ -1113,6 +1113,22 @@ void closePopover(NSWindow *o) {
     [o orderOut:nil];
 }
 
+// A menu item's key as its menu shows it, its modifiers in Apple's order (Control, Option, Shift, Command): "⌥⇧⌘G", "⌘↩"; "" none.
+std::string keyShown(NSMenuItem *mi) {
+    if (!mi.keyEquivalent.length) return "";
+    const NSEventModifierFlags m = mi.keyEquivalentModifierMask;
+    std::string out = std::string(m & NSEventModifierFlagControl ? "⌃" : "") + (m & NSEventModifierFlagOption ? "⌥" : "") +
+                      (m & NSEventModifierFlagShift ? "⇧" : "") + (m & NSEventModifierFlagCommand ? "⌘" : "");
+    return out + ([mi.keyEquivalent isEqualToString:@"\r"] ? std::string("↩") : std::string(mi.keyEquivalent.uppercaseString.UTF8String));
+}
+
+// A key pressed in a window, as the keyboard sends it to the window's key equivalents first; whether something took it.
+bool pressKey(NSWindow *w, NSString *k, NSEventModifierFlags mods) {
+    return [w performKeyEquivalent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods timestamp:0
+                                                windowNumber:w.windowNumber context:nil characters:k charactersIgnoringModifiers:k
+                                                   isARepeat:NO keyCode:0]];
+}
+
 // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map, org.nextpad.adiflint.menu.map), as the plugin built it there.
 NSMenu *mapCommandsMenu() {
     NSMenuItem *found = nil;
@@ -1601,6 +1617,86 @@ void commands() {
             note(rows.selectedRow >= 0 && mapCommand(@"map.command.center").enabled, "Next in List chose no row, or Center on Selection dimmed");
             chooseMapCommand(@"map.command.center");
             agreeAfter("the menu bar's Center on Selection" + where);
+        }
+        // The keys (MapCommands.mm's table): each shown by its command in the menu bar's Interactive Map, none in the ⋯ menu (the frame's
+        // context menu too); no key twice in the plugin's menu. While the Map has the keyboard (its own window key, or the console's
+        // routing with the keyboard in the map) the Map takes each, before the menu bar: Focus Map's and the toolbar's do what they say,
+        // Find on Map's (and ⌘F) put the keyboard in the search field; the others taken, as they can run or with a beep.
+        {
+            static const std::pair<const char *, const char *> kKeysShown[] = {
+                {"find", "⌥⌘F"}, {"nextopportunity", "⌥⌘G"}, {"previousopportunity", "⌥⇧⌘G"}, {"nextrow", "⌥⌘]"}, {"previousrow", "⌥⌘["},
+                {"center", "⌘L"}, {"watch", "⌘D"}, {"newqso", "⌘↩"}, {"toolbar", "⌥⌘T"}, {"focus", "⌥⌘K"},
+            };
+            std::string shown;
+            int keyed = 0;
+            for (NSMenuItem *mi in mapCommandsMenu().itemArray)
+                if (mi.keyEquivalent.length) ++keyed;
+            for (const auto &[name, key] : kKeysShown) {
+                NSMenuItem *mi = mapCommand([@"map.command." stringByAppendingString:@(name)]);
+                if (keyShown(mi) != key) shown += std::string(" ") + name + "=" + keyShown(mi);
+            }
+            note(shown.empty() && keyed == (int)std::size(kKeysShown), "the menu bar's keys:" + shown + " (" + std::to_string(keyed) + " keyed)");
+            if (frame) {
+                std::string keyedThere;
+                for (NSMenuItem *mi in headerOf(frame).actions.menu.itemArray)
+                    if (mi.keyEquivalent.length) keyedThere += " " + keyShown(mi);
+                note(keyedThere.empty(), "the ⋯ menu shows keys:" + keyedThere);
+            }
+            NSMenu *plugin = mapCommandsMenu();
+            while (plugin.supermenu && plugin.supermenu != NSApp.mainMenu) plugin = plugin.supermenu;
+            std::map<std::string, std::string> taken;
+            std::string twice;
+            std::function<void(NSMenu *)> walk = [&](NSMenu *m) {
+                for (NSMenuItem *mi in m.itemArray) {
+                    if (std::string k = keyShown(mi); !k.empty()) {
+                        if (taken.count(k)) twice += " " + k + " (" + taken[k] + ", " + mi.title.UTF8String + ")";
+                        taken[k] = mi.title.UTF8String;
+                    }
+                    if (mi.submenu) walk(mi.submenu);
+                }
+            };
+            walk(plugin);
+            note(twice.empty(), "a key twice in the plugin's menu:" + twice);
+            // The keyboard in the Map: anywhere in its own window; in a frame, the map itself.
+            NSMutableArray *maps = [NSMutableArray array];
+            collect(w.contentView, NSClassFromString(@"ADIFMapView"), maps);
+            [w makeFirstResponder:frame ? maps.firstObject : nil];
+            const NSEventModifierFlags cmd = NSEventModifierFlagCommand, opt = NSEventModifierFlagOption;
+            for (int k = 0; k < 2; ++k) {
+                const bool alone = !mapState(toggles[0]) && !mapState(toggles[1]) && !mapState(toggles[2]);
+                note(pressKey(w, @"k", opt | cmd), "⌥⌘K not taken");
+                agreeAfter("⌥⌘K (Focus Map)" + where);
+                note(alone != (!mapState(toggles[0]) && !mapState(toggles[1]) && !mapState(toggles[2])), "⌥⌘K didn't Focus Map");
+            }
+            if (!frame)
+                for (int k = 0; k < 2; ++k) {
+                    const bool was = w.toolbar.visible;
+                    note(pressKey(w, @"t", opt | cmd) && w.toolbar.visible == !was, "⌥⌘T didn't show or hide the toolbar");
+                    agreeAfter("⌥⌘T (Show/Hide Toolbar)" + where);
+                }
+            for (NSEventModifierFlags mods : {opt | cmd, cmd}) {
+                if (frame) [w makeFirstResponder:maps.firstObject];
+                else [w makeFirstResponder:nil];
+                const bool took = pressKey(w, @"f", mods);
+                agreeAfter(std::string(mods & opt ? "⌥⌘F" : "⌘F") + " (Find on Map)" + where);
+                NSView *field = mapControl(@"map.find");
+                note(took && waitUntil([&] {
+                         NSResponder *r = w.firstResponder;
+                         return field && (r == field || ([r isKindOfClass:NSText.class] && ((NSText *)r).delegate == (id)field));
+                     }, 2),
+                     std::string(mods & opt ? "⌥⌘F" : "⌘F") + " didn't put the keyboard in the search field");
+            }
+            [w makeFirstResponder:frame ? maps.firstObject : nil];
+            std::string untaken;
+            const std::tuple<NSString *, NSEventModifierFlags, const char *> others[] = {
+                {@"g", opt | cmd, "⌥⌘G"}, {@"g", opt | NSEventModifierFlagShift | cmd, "⌥⇧⌘G"}, {@"]", opt | cmd, "⌥⌘]"},
+                {@"[", opt | cmd, "⌥⌘["}, {@"l", cmd, "⌘L"}, {@"d", cmd, "⌘D"}, {@"d", cmd, "⌘D again"}, {@"\r", cmd, "⌘↩"},
+            };
+            for (const auto &[k, mods, said] : others)
+                if (!pressKey(w, k, mods)) untaken += std::string(" ") + said;
+            agreeAfter("the Map's other keys" + where);
+            note(untaken.empty(), "the Map didn't take" + untaken);
+            [w makeFirstResponder:nil];
         }
         CHECK(bad.empty(), "the Map's commands%s: from the menu bar's Interactive Map%s, each did what it says (%s%s)", where.c_str(),
               frame ? " and the frame's ⋯ menu" : "", listed ? "the list's rows too" : "no rows listed", bad.c_str());

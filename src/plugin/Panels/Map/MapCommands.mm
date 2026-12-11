@@ -8,11 +8,19 @@
 // menu has neither). A frame's ⋯ menu has More's actions while the Map is its front panel (its Settings item is Map Display,
 // and the console's toolbar has the panels). Built once with the plugin's menu, each item titled as the language is when it opens.
 //
+// Keys: the table's, shown in the menu bar's items (not the ⋯ menu's, which is the frame's context menu too: HIG Context menus): ⌥⌘F
+// Find on Map (HIG Keyboards: "Jump to the search field control"); ⌥⌘G and ⌥⇧⌘G the opportunities; ⌥⌘] and ⌥⌘[ the list's rows
+// (the focused map's plain ] and [ too, MapView.mm); ⌘L, ⌘D, ⌘↩; ⌥⌘T the toolbar (HIG Keyboards: "Show or hide a toolbar"); ⌥⌘K
+// Focus Map. While the Map has the keyboard (its own window key, or the console's routing while the keyboard is in it) it takes them
+// before the menu bar does, and ⌘F as Find on Map, so that Nextpad++'s own of the same key (Duplicate Line's ⌘D, Go to…'s ⌥⌘G,
+// Find…'s ⌘F) isn't sent to the document behind it; one that can't run now beeps. Elsewhere a key is the menu bar's, where
+// Nextpad++'s menus come first.
+//
 // Hosting:      the plugin's menu (ADIFLint.mm) and the Map's frame's ⋯ menu (Console.mm), through the panel table's `commands`.
 // Identifiers:  each command map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow,
 //               previousrow, center, watch, newqso, workflow, operatingstyle, spaceweather, alerts, toolbar, customizetoolbar, focus,
 //               sidebar, list, selected, saveview, copy, export, display.
-// See:          docs/WINDOWING_ARCHITECTURE.md G24; HIG Menus, Toolbars (developer.apple.com, read 2026-12-11).
+// See:          docs/WINDOWING_ARCHITECTURE.md G24; HIG Menus, Toolbars, Keyboards (developer.apple.com, read 2026-12-11).
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -104,6 +112,36 @@ const Command *commandOf(NSString *ident) {
 
 // Whether a command can run now: the Map shown, and what the command needs of it.
 bool runnable(const Command &c) { return mapShown() && (!c.can || c.can()); }
+
+#pragma mark - The keys
+
+constexpr NSEventModifierFlags kCmd = NSEventModifierFlagCommand, kOpt = NSEventModifierFlagOption, kShift = NSEventModifierFlagShift;
+
+// A command's key: the character (unshifted) and the modifiers, as the menu bar's item shows them.
+struct Key {
+    NSString *ident;
+    NSString *key;
+    NSEventModifierFlags mods;
+};
+
+const Key kKeys[] = {
+    {@"map.command.find", @"f", kOpt | kCmd},
+    {@"map.command.nextopportunity", @"g", kOpt | kCmd},
+    {@"map.command.previousopportunity", @"g", kOpt | kShift | kCmd},
+    {@"map.command.nextrow", @"]", kOpt | kCmd},
+    {@"map.command.previousrow", @"[", kOpt | kCmd},
+    {@"map.command.center", @"l", kCmd},
+    {@"map.command.watch", @"d", kCmd},
+    {@"map.command.newqso", @"\r", kCmd},
+    {@"map.command.toolbar", @"t", kOpt | kCmd},
+    {@"map.command.focus", @"k", kOpt | kCmd},
+};
+
+const Key *keyOf(NSString *ident) {
+    for (const Key &k : kKeys)
+        if ([k.ident isEqualToString:ident]) return &k;
+    return nullptr;
+}
 
 }  // namespace
 }  // namespace map
@@ -219,6 +257,7 @@ void addCommands(NSMenu *menu, bool inFrame) {
         gap = false;
         NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:T(c.title) action:@selector(commandChosen:) keyEquivalent:@""];
         item.identifier = c.ident;
+        if (const Key *k = inFrame ? nullptr : keyOf(c.ident)) item.keyEquivalent = k->key, item.keyEquivalentModifierMask = k->mods;
         if (c.fill) {
             item.submenu = [[NSMenu alloc] initWithTitle:item.title];
             item.submenu.identifier = c.ident;
@@ -228,6 +267,22 @@ void addCommands(NSMenu *menu, bool inFrame) {
         item.target = target();
         [menu addItem:item];
     }
+}
+
+// A key while the Map has the keyboard: a command's from the table, or ⌘F as Find on Map; taken even where the command can't run now
+// (a beep), so that Nextpad++'s command of the same key isn't sent to the document behind the Map.
+bool mapShortcut(NSEvent *e) {
+    ADIF_ASSERT_MAIN("a key in the Map");
+    const NSEventModifierFlags mods = e.modifierFlags & (kCmd | kOpt | kShift | NSEventModifierFlagControl);
+    NSString *k = e.charactersIgnoringModifiers.lowercaseString;
+    NSString *ident = mods == kCmd && [k isEqualToString:@"f"] ? @"map.command.find" : nil;
+    for (const Key &key : kKeys)
+        if (!ident && key.mods == mods && [key.key isEqualToString:k]) ident = key.ident;
+    const Command *c = ident ? commandOf(ident) : nullptr;
+    if (!c) return false;
+    if (runnable(*c)) c->run();
+    else NSBeep();
+    return true;
 }
 
 }  // namespace map

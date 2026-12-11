@@ -1615,9 +1615,9 @@ void panelHosts() {
 
     // The Map docked (Start Logging): as it opens there the map has the keyboard, in the console's window; with its list showing
     // (the Social layout: no Log Table or spots beside it, which hide it) and its DXCC entities listed, its shortcuts (MapShortcuts.mm, through the console's key
-    // routing and its host) from the map, the list and the Find field: ⌘] and ⌘[ the list's
+    // routing and its host) from the map, the list and the Find field: ⌥⌘] and ⌥⌘[ the list's
     // next and previous row, chosen on the map; ⌘L centred on it; ⌘D watched and again not; ⌘F the Find field in charge. The list's
-    // grid field takes the keyboard when the distances are to be from a grid not yet typed. (⌘G and ⌘↩ need spots, which this
+    // grid field takes the keyboard when the distances are to be from a grid not yet typed. (⌥⌘G and ⌘↩ need spots, which this
     // mode's feeds don't bring: they answer the same, and are on the by-hand list.)
     {
         run("Start Logging");
@@ -1641,9 +1641,9 @@ void panelHosts() {
         kind.selectedSegment = 6;  // the DXCC entities worked (each one watchable: ⌘D)
         [kind sendAction:kind.action to:kind.target];
         pump(0.4);  // the list's rows follow a moment after (queueViewList)
-        auto cmd = [&](NSString *k) {
+        auto cmd = [&](NSString *k, NSEventModifierFlags also = 0) {
             return (bool)[console performKeyEquivalent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-                                                                   modifierFlags:NSEventModifierFlagCommand timestamp:0
+                                                                   modifierFlags:NSEventModifierFlagCommand | also timestamp:0
                                                                     windowNumber:console.windowNumber context:nil characters:k
                                                         charactersIgnoringModifiers:k isARepeat:NO keyCode:0]];
         };
@@ -1659,15 +1659,15 @@ void panelHosts() {
             [console makeFirstResponder:from];
             auto step = [&](NSString *k, NSInteger by) {  // the list's next (or previous) row: the first when none is (MapShortcuts.mm)
                 NSInteger was = list.selectedRow, want = was < 0 ? 0 : std::clamp<NSInteger>(was + by, 0, list.numberOfRows - 1);
-                return cmd(k) && list.selectedRow == want;
+                return cmd(k, NSEventModifierFlagOption) && list.selectedRow == want;
             };
             bool next = step(@"]", 1), after = step(@"]", 1), before = step(@"[", -1);
             bool centred = cmd(@"l");
             bool watched = cmd(@"d") && [watch.title isEqualToString:@"Watching"];
             bool unwatched = cmd(@"d") && [watch.title isEqualToString:@"Watch"];
             bool found = cmd(@"f") && inFind() && find.window == console;
-            said += std::string(said.empty() ? "" : "; ") + NSStringFromClass(from.class).UTF8String + ": " + (next ? "⌘]" : "-") + " " +
-                    (after ? "⌘]" : "-") + " " + (before ? "⌘[" : "-") + " " + (centred ? "⌘L" : "-") + " " + (watched ? "⌘D" : "-") + " " +
+            said += std::string(said.empty() ? "" : "; ") + NSStringFromClass(from.class).UTF8String + ": " + (next ? "⌥⌘]" : "-") + " " +
+                    (after ? "⌥⌘]" : "-") + " " + (before ? "⌥⌘[" : "-") + " " + (centred ? "⌘L" : "-") + " " + (watched ? "⌘D" : "-") + " " +
                     (unwatched ? "⌘D" : "-") + " " + (found ? "⌘F" : "-");
             all = all && next && after && before && centred && watched && unwatched && found;
             [console makeFirstResponder:nil];

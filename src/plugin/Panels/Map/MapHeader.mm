@@ -295,7 +295,7 @@ MapHeader makeHeader() {
     mw.findField.toolTip = T(@"Find on the map: a call (your QSOs with it, or its spot), a grid square, a DXCC entity you worked, a POTA park "
                              @"(by reference or name). Return chooses it; more than one, a menu of them");
     mw.findField.identifier = @"map.find";
-    mw.findField.toolTip = [mw.findField.toolTip stringByAppendingString:@"  (\u2318F)"];
+    mw.findField.toolTip = [mw.findField.toolTip stringByAppendingString:@"  (\u2318F, \u2325\u2318F)"];  // in the Map; from anywhere
     mw.findField.sendsWholeSearchString = YES;
     mw.findField.controlSize = NSControlSizeSmall;
     mw.findMenu = [[NSMenu alloc] init];
