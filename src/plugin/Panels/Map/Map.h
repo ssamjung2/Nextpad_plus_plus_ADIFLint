@@ -20,6 +20,11 @@ void cmdMap();
 void cmdLiveMap();
 bool mapShown();  // open: its window, or its frame in the Operating Console
 void closeMap();
+#ifdef __OBJC__
+/// Its commands added to a menu (MapCommands.mm; the panel table's `commands`): the plugin's menu's (`inFrame` false: what its keys
+/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows.
+void addCommands(NSMenu *menu, bool inFrame);
+#endif
 // Chasing (OPERATING_STYLES_PLAN.md, Stage 4): the spots ranked as opportunities (adif_chase.h).
 // Next Opportunity: the one after the spot chosen (the best when none is; step -1 the one before),
 // chosen on the map; false when there is none. A QSO logged in New QSO with a station spotted: in

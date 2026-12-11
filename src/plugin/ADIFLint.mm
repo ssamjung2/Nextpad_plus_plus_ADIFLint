@@ -85,6 +85,7 @@
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
+#include "adif_layout.h"
 #include "adif_spec.h"
 
 #include <array>
@@ -243,6 +244,10 @@ static void retitleMenus() {
                     item.title = @(menuNameText(tr("Reformat Log")).c_str());
                     item.submenu.title = item.title;
                 }
+                if ([item.identifier isEqualToString:@"org.nextpad.adiflint.menu.map"]) {  // its items as each opens
+                    item.title = @(menuNameText(tr("Interactive Map")).c_str());
+                    item.submenu.title = item.title;
+                }
             }
             if (item.submenu) walk(item.submenu, ours || [item.title isEqualToString:@(kPluginName)]);
         }
@@ -329,6 +334,15 @@ static void installPluginMenuStructure() {
     add(kCmdMap);
     add(kCmdLiveMap);
     add(kCmdSpots);
+    // The Map's own commands (the panel table's): what its keys do, its toolbar's items and More's actions, each enabled only while
+    // it shows (HIG Toolbars: every toolbar item a command in the menu bar).
+    if (const panels::Spec *m = panels::find(adif::layout::kMap); m && m->commands) {
+        NSMenuItem *mapItem = [[NSMenuItem alloc] initWithTitle:@(menuNameText(tr("Interactive Map")).c_str()) action:nil keyEquivalent:@""];
+        mapItem.identifier = @"org.nextpad.adiflint.menu.map";
+        mapItem.submenu = [[NSMenu alloc] initWithTitle:mapItem.title];
+        m->commands(mapItem.submenu, false);
+        [pluginMenu addItem:mapItem];
+    }
 
     addSection(@"org.nextpad.adiflint.section.validate");
     add(kCmdCheckLog);

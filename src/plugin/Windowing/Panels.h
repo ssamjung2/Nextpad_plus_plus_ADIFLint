@@ -37,6 +37,9 @@ struct Spec {
     const char *settings;  // where Settings shows its settings (a page's key, for settingswindow::showSetting); nullptr for none
     bool ownTitle;         // its module titles its window (the Map's names its log after its name); else its panel host titles it with
                            // `title`, in the language now chosen, and again when the language changes (Windowing/PanelHost.h)
+    /// Its own commands added to `menu`, each with its own target and validation: the plugin's menu's (`inFrame` false) or its
+    /// frame's ⋯ menu's (true, Console.mm). nullptr for none.
+    void (*commands)(NSMenu *menu, bool inFrame) = nullptr;
 };
 const std::vector<Spec> &all();  // in the Panels menu's order; the shell defines it (PanelTable.mm), naming each panel's module
 const Spec *find(const std::string &id);

@@ -562,6 +562,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     move.identifier = @"frame.actions.move";
     move.target = self;
     move.action = @selector(moveFrameShown:);  // after its submenu, which sets AppKit's own
+    // Its panel's own commands, where the panel table has them (the Map's: More's actions), validated by their own target.
+    if (const panels::Spec *s = specOf(_front); s && s->commands) {
+        [menu addItem:NSMenuItem.separatorItem];
+        s->commands(menu, true);
+    }
     // Its panel's own settings, where the panel table names a Settings page for them: "{Panel} Settings..." (no gear in the header:
     // HIG, Settings, keeps settings buttons out of toolbars).
     if (const panels::Spec *s = specOf(_front); s && s->settings) {

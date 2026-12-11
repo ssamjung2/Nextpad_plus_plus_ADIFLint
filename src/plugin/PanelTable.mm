@@ -53,7 +53,8 @@ const std::vector<Spec> &all() {
         // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows. Its window titled by its module, with its log's name.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
-         {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil, "map-display", true},
+         {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil, "map-display", true,
+         map::addCommands},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
          N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
          {400, 220}, NSZeroSize, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false},

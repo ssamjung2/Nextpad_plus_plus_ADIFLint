@@ -214,6 +214,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
         src/plugin/Panels/Map/Map.mm
+        src/plugin/Panels/Map/MapCommands.mm
         src/plugin/Panels/Map/MapControls.mm
         src/plugin/Panels/Map/MapExport.mm
         src/plugin/Panels/Map/MapFloatingControls.mm

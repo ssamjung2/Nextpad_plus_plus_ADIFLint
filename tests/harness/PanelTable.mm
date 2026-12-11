@@ -1097,6 +1097,67 @@ NSMenuItem *morePanelNamed(NSString *name) {
     return nil;
 }
 
+// A popover's window closed as its popover closes (found up the responder chain from its content), and waited for until it has, so
+// that it shows again when asked; ordered out when none is found.
+void closePopover(NSWindow *o) {
+    NSMutableArray *views = [NSMutableArray array];
+    collect(o.contentView, NSView.class, views);
+    for (NSView *v in views)
+        for (NSResponder *r = v.nextResponder; r; r = r.nextResponder)
+            if ([r isKindOfClass:NSPopover.class]) {
+                NSPopover *p = (NSPopover *)r;
+                [p close];
+                waitUntil([&] { return !p.shown && !o.visible; }, 2);
+                return;
+            }
+    [o orderOut:nil];
+}
+
+// The Map's commands in the menu bar (Map & Spots ▸ Interactive Map, org.nextpad.adiflint.menu.map), as the plugin built it there.
+NSMenu *mapCommandsMenu() {
+    NSMenuItem *found = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.menu.map"]) found = mi;
+            if (mi.submenu && !found) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    return found.submenu;
+}
+
+// One of the Map's commands (map.command.<name>), in the menu bar's menu or, given a frame, its ⋯ menu, as it is when its menu opens
+// (filled and validated); nil none.
+NSMenuItem *mapCommand(NSString *ident, NSView *frame = nil) {
+    NSMenu *menu = frame ? headerOf(frame).actions.menu : mapCommandsMenu();
+    [menu.delegate menuNeedsUpdate:menu];
+    [menu update];
+    for (NSMenuItem *mi in menu.itemArray)
+        if ([mi.identifier isEqualToString:ident]) {
+            if (mi.submenu) [mi.submenu.delegate menuNeedsUpdate:mi.submenu], [mi.submenu update];
+            return mi;
+        }
+    return nil;
+}
+
+// That command chosen, as a click does, when it is enabled; whether it was.
+bool chooseMapCommand(NSString *ident, NSView *frame = nil) {
+    NSMenuItem *mi = mapCommand(ident, frame);
+    if (!mi.enabled) return false;
+    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    return true;
+}
+
+// An item of one of its submenus (the workflows', the styles') chosen by its tag, when enabled; whether it was.
+bool chooseMapSubcommand(NSString *ident, NSInteger tag) {
+    NSMenuItem *mi = mapCommand(ident);
+    if (!mi.enabled) return false;
+    NSInteger at = [mi.submenu indexOfItemWithTag:tag];
+    if (at < 0 || ![mi.submenu itemAtIndex:at].enabled) return false;
+    [mi.submenu performActionForItemAtIndex:at];
+    return true;
+}
+
 // One of the Map's controls (by its identifier: the toolbar's or the frame's row's, the selected panel's Hide), More's Focus Map
 // (map.toolbar.focus), or More ▸ Panels' item for a panel (by its name), clicked or chosen; whether it was there.
 bool mapClick(NSString *identOrName) {
@@ -1340,6 +1401,23 @@ void commands() {
         menuHide(id);
     }
 
+    // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map): each dimmed while the Map doesn't show (HIG Menus).
+    {
+        NSMenu *menu = mapCommandsMenu();
+        [menu.delegate menuNeedsUpdate:menu];
+        [menu update];
+        std::string on;
+        int commands = 0;
+        for (NSMenuItem *mi in menu.itemArray)
+            if (mi.identifier) {
+                ++commands;
+                if (mi.enabled) on += std::string(" ") + mi.identifier.UTF8String;
+            }
+        CHECK(menu && commands >= 20 && on.empty() && !shows("map"),
+              "the menu bar's Interactive Map: each of its %d commands dimmed while the Map doesn't show (%s)", commands,
+              on.empty() ? "none enabled" : on.c_str());
+    }
+
     // The Map's More ▸ Panels: each panel's item, Show and Hide (the console closed, each opens in its window; open, in its frame or
     // its window); none while the Map is in a frame, where the console's toolbar has them.
     menuShow("map");
@@ -1373,6 +1451,135 @@ void commands() {
             agreeAfter(std::string("Focus Map") + (k ? " again" : "") + where);
         }
     };
+
+    // The Map's commands (MapCommands.mm): from the menu bar's Interactive Map, each enabled while the Map shows and acting on it
+    // wherever it is; in a console frame, More's actions from its ⋯ menu too, the same commands. Each followed by the check, and by
+    // one that it did what it says: Focus Map, the panes' Show and Hide, a workflow, Find on Map, Copy Map, Save View…, Export PNG…,
+    // Map Display…, Space Weather…, the watch list's alerts, the opportunities, the list's rows and Center on Selection.
+    std::string commandsSaid;
+    auto mapCommands = [&](const std::string &where, NSView *frame) {
+        std::string bad;
+        NSWindow *w = frame ? consoleWindow() : ownWindow("map");
+        auto note = [&](bool ok, const std::string &what) {
+            if (!ok) bad += "; " + what;
+        };
+        // In a frame, its ⋯ menu: More's actions after the frame's own, the same commands as the menu bar's, enabled.
+        std::vector<NSView *> menus = {nil};
+        if (frame) {
+            menus.push_back(frame);
+            std::string ids;
+            for (NSMenuItem *mi in headerOf(frame).actions.menu.itemArray)
+                if ([mi.identifier hasPrefix:@"map.command."]) ids += std::string(ids.empty() ? "" : " ") + mi.identifier.UTF8String + (mi.enabled ? "" : " (off)");
+            note(ids == "map.command.find map.command.focus map.command.saveview map.command.copy map.command.export",
+                 "the ⋯ menu's Map commands: " + ids);
+        }
+        for (NSView *in : menus) {
+            const std::string from = in ? "the ⋯ menu's " : "the menu bar's ";
+            for (int k = 0; k < 2; ++k) {
+                const int before[3] = {mapState(toggles[0]), mapState(toggles[1]), mapState(toggles[2])};
+                const bool alone = !before[0] && !before[1] && !before[2];
+                note(chooseMapCommand(@"map.command.focus", in), from + "Focus Map not enabled");
+                agreeAfter(from + "Focus Map" + (k ? " again" : "") + where);
+                const bool nowAlone = !mapState(toggles[0]) && !mapState(toggles[1]) && !mapState(toggles[2]);
+                note(nowAlone != alone && (mapCommand(@"map.command.focus", in).state == NSControlStateValueOn) == nowAlone,
+                     from + "Focus Map " + (alone ? "didn't bring the panes back" : "didn't leave the map alone, ticked"));
+            }
+            [w makeFirstResponder:nil];
+            note(chooseMapCommand(@"map.command.find", in), from + "Find on Map not enabled");
+            agreeAfter(from + "Find on Map" + where);
+            NSView *field = mapControl(@"map.find");
+            auto inField = [&] {  // the field, or its field editor (the toolbar's search item begins its search a turn later)
+                NSResponder *r = w.firstResponder;
+                return field && (r == field || ([r isKindOfClass:NSText.class] && ((NSText *)r).delegate == (id)field));
+            };
+            note(waitUntil(inField, 2), from + "Find on Map: the keyboard not in the search field");
+            [w makeFirstResponder:nil];
+            [gClipboard clearContents];
+            note(chooseMapCommand(@"map.command.copy", in), from + "Copy Map not enabled");
+            agreeAfter(from + "Copy Map" + where);
+            note([gClipboard dataForType:NSPasteboardTypePNG].length > 1000, from + "Copy Map: no PNG on the clipboard");
+            note(chooseMapCommand(@"map.command.saveview", in), from + "Save View… not enabled");
+            agreeAfter(from + "Save View…" + where);
+            NSWindow *asking = nil;  // the popover's window (shown a turn later when the menu bar's left it closing)
+            waitUntil([&] {
+                for (NSWindow *o in NSApp.windows)
+                    if (o.visible && viewWithIdentifier(o.contentView, @"map.views.name")) asking = o;
+                return asking != nil;
+            }, 2);
+            if (asking) closePopover(asking);
+            note(asking != nil, from + "Save View… didn't ask for the view's name");
+            NSString *dir = [tmp stringByAppendingPathComponent:[NSString stringWithFormat:@"map-commands-%zu", commandsSaid.size()]];
+            [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+            setenv("ADIFLINT_TEST_SAVE_DIR", dir.UTF8String, 1);
+            note(chooseMapCommand(@"map.command.export", in), from + "Export PNG… not enabled");
+            unsetenv("ADIFLINT_TEST_SAVE_DIR");
+            agreeAfter(from + "Export PNG…" + where);
+            NSArray *saved = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil];
+            note(saved.count == 1 && [saved.firstObject hasSuffix:@".png"], from + "Export PNG… saved no PNG");
+            commandsSaid += from + "five" + where + "; ";
+        }
+        // The menu bar's alone: the panes' Show and Hide, each twice, titled as each is now.
+        const char *paneIds[3] = {"sidebar", "list", "selected"}, *paneNames[3] = {"Sidebar", "List", "Selected Panel"};
+        for (int i = 0; i < 3; ++i)
+            for (int k = 0; k < 2; ++k) {
+                NSString *ident = [@"map.command." stringByAppendingString:@(paneIds[i])];
+                const int was = mapState(toggles[i]);
+                NSString *title = mapCommand(ident).title;
+                note([title isEqualToString:[NSString stringWithFormat:@"%@ %s", was ? @"Hide" : @"Show", paneNames[i]]],
+                     std::string("the ") + paneNames[i] + " command titled " + title.UTF8String);
+                note(chooseMapCommand(ident), std::string("the ") + paneNames[i] + " command not enabled");
+                agreeAfter(std::string("the menu bar's ") + title.UTF8String + where);
+                note(mapState(toggles[i]) == !was, std::string("the ") + paneNames[i] + " command didn't show or hide it");
+            }
+        // A workflow and back, ticked as the toolbar's control is.
+        NSSegmentedControl *flows = (NSSegmentedControl *)mapControl(@"map.workflow");
+        const NSInteger flowWas = flows.selectedSegment, flowTo = flowWas == 0 ? 1 : 0;
+        for (NSInteger to : {flowTo, flowWas}) {
+            note(chooseMapSubcommand(@"map.command.workflow", to), "the workflow " + std::to_string(to) + " not chosen");
+            agreeAfter("the menu bar's Workflow ▸ " + std::to_string(to) + where);
+            NSMenuItem *ticked = nil;
+            for (NSMenuItem *mi in mapCommand(@"map.command.workflow").submenu.itemArray)
+                if (mi.state == NSControlStateValueOn) ticked = mi;
+            note(flows.selectedSegment == to && ticked.tag == to, "the workflow " + std::to_string(to) + " not in force or not ticked");
+        }
+        // Map Display…: Settings at its page.
+        const bool settingsWere = settingsWindow().visible;
+        NSString *pageWas = settingsPageShown();
+        note(chooseMapCommand(@"map.command.display"), "Map Display… not enabled");
+        settle();
+        note(settingsWindow().visible && [settingsPageShown() isEqualToString:@"map-display"], "Map Display… didn't show Settings at its page");
+        if (pageWas) showSettingsPage(pageWas);
+        if (!settingsWere) closeSettings();
+        // Space Weather…: its popover; the watch list's alerts: the bell's menu, as a submenu.
+        note(chooseMapCommand(@"map.command.spaceweather"), "Space Weather… not enabled");
+        pump(0.2);
+        bool weather = false;
+        for (NSWindow *o in [NSApp.windows copy])
+            if (o.visible && viewWithIdentifier(o.contentView, @"map.solar.on")) weather = true, closePopover(o);
+        note(weather, "Space Weather… showed no popover");
+        NSMenuItem *alerts = mapCommand(@"map.command.alerts");
+        note(alerts.enabled && alerts.submenu.numberOfItems >= 2, "the watch list's alerts: no submenu");
+        // The opportunities, each way (with no spot to go to, nothing chosen); the list's rows and Center on Selection, as the map's list
+        // and selection let them.
+        for (NSString *ident in @[ @"map.command.nextopportunity", @"map.command.previousopportunity" ]) {
+            note(chooseMapCommand(ident), std::string(ident.UTF8String) + " not enabled");
+            agreeAfter(std::string("the menu bar's ") + mapCommand(ident).title.UTF8String + where);
+        }
+        NSTableView *rows = (NSTableView *)viewWithIdentifier(w.contentView, @"map.list.table");
+        const bool listed = rows && rows.numberOfRows > 0 && mapState(toggles[1]) == 1;
+        note(mapCommand(@"map.command.nextrow").enabled == listed && mapCommand(@"map.command.previousrow").enabled == listed,
+             std::string("the list's rows ") + (listed ? "dimmed with rows listed" : "enabled with none listed"));
+        if (listed) {
+            chooseMapCommand(@"map.command.nextrow");
+            agreeAfter("the menu bar's Next in List" + where);
+            note(rows.selectedRow >= 0 && mapCommand(@"map.command.center").enabled, "Next in List chose no row, or Center on Selection dimmed");
+            chooseMapCommand(@"map.command.center");
+            agreeAfter("the menu bar's Center on Selection" + where);
+        }
+        CHECK(bad.empty(), "the Map's commands%s: from the menu bar's Interactive Map%s, each did what it says (%s%s)", where.c_str(),
+              frame ? " and the frame's ⋯ menu" : "", listed ? "the list's rows too" : "no rows listed", bad.c_str());
+    };
+    mapCommands(", in its own window", nil);
 
     // New QSO's buttons: Spots... (Activations & Spots), and View Contact Details (QSO Details) while its lookup has facts.
     menuShow("newqso");
@@ -1713,6 +1920,9 @@ void commands() {
               "Panels menu item does (%d clicks;%s)", consoleIds.c_str(), clicks, unlike.c_str());
     }
     paneButtons(", the console open");
+    NSView *mapFrame = frameWith(names["map"]);
+    CHECK(mapFrame, "the Map in a console frame, for its commands there");
+    if (mapFrame) mapCommands(", in a console frame", mapFrame);
 
     // The operating styles, Arrange Panels on: each style, Reset, Restore Previous Layout; one with the console closed; No Style.
     if (!arrangeOn()) style(@"Arrange Panels");

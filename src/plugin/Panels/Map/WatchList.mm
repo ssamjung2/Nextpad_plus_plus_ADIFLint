@@ -224,7 +224,7 @@ void fillBellMenu(NSMenu *menu) {
     }
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *edit = [menu addItemWithTitle:T(@"Edit Watch List...") action:nil keyEquivalent:@""];
-    ADIFBlockMenuItem(edit, ^{ showWatchList(mw.bell); });
+    ADIFBlockMenuItem(edit, ^{ showWatchList(anchorFor(mw.bell)); });  // the bell, or where it shows from
     for (const ADIFWatchedSpot &w : mw.watchedSpots) mw.bellSeen.insert(w.call + "|" + w.band);  // seen now
     fillBell();
 }
