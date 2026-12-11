@@ -1123,6 +1123,7 @@
   "Scripts · {mode}": "Guiones · {mode}",
   "Scripts, before a contact · {mode}": "Guiones, antes de un contacto · {mode}",
   "Search": "Buscar",
+  "Selected: {what}": "Seleccionado: {what}",
   "Send only the exchange the contest asks for": "Envíe solo el intercambio que pide el concurso",
   "Send your full call, then listen a while: don't call continuously": "Envíe su indicativo completo y luego escuche un rato: no llame sin parar",
   "Serif": "Con serifa",
@@ -2866,6 +2867,7 @@
   "{km} km at {bearing}° from {home}": "{km} km a {bearing}° desde {home}",
   "{km} km at {bearing}° from {home}.": "{km} km a {bearing}° desde {home}.",
   "{labels} for {qsos}, {pages}.": "{labels} para {qsos}, {pages}.",
+  "{layer}: {what}": "{layer}: {what}",
   "{lines} show - for a missing report or exchange": "{lines} muestran - para un reporte o intercambio que falta",
   "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).": {
    "one": "{locations}, {size}: {have} de {n} parque tiene contorno ({share} %).",

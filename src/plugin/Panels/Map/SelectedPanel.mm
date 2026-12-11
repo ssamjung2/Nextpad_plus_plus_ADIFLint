@@ -1202,6 +1202,8 @@ void showSituation() {
 #pragma mark - The selected panel, made with the window
 
 NSView *makeSelectedPanel() {
+    // What VoiceOver says of a hit on the map (the selection, a point it asks about, a spot in its rotor): as the footer says it.
+    mw.view.describeHit = ^NSString *(const ADIFMapHit &h) { return ADIFString(describe(h)); };
     // The panel of what was chosen: its name, what it is, its entity's bands and modes, New QSO
     // and Center; then the situation.
     mw.status = [NSTextField wrappingLabelWithString:@""];

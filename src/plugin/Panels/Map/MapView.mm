@@ -1573,6 +1573,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     _legendKeys.clear();
     _legendNames.clear();
     _legendLayers.clear();
+    [self forgetSpokenLegend];
     using Entry = ADIFLegendRow;
     std::vector<Entry> rows;
     if ([self globe]) {
@@ -1757,10 +1758,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         const Entry &e = rows[i];
         CGFloat y = NSMaxY(box) - slots[i].top - lineH;
         NSPoint at = NSMakePoint(NSMinX(box) + slots[i].x, y);
+        const NSRect rowRect = wide ? NSMakeRect(at.x - 3, y, slots[i].w + 6, lineH) : NSMakeRect(NSMinX(box) + 2, y, NSWidth(box) - 4, lineH);
         if (!e.toggle.empty()) {
-            _legendKeys.push_back({wide ? NSMakeRect(at.x - 3, y, slots[i].w + 6, lineH) : NSMakeRect(NSMinX(box) + 2, y, NSWidth(box) - 4, lineH), e.toggle});
+            _legendKeys.push_back({rowRect, e.toggle});
             _legendNames.push_back({e.text, e.off});
         }
+        if (!e.note) [self speakLegendRow:e at:rowRect];  // the hint under the rest says what VoiceOver's checkboxes say
         [NSGraphicsContext saveGraphicsState];
         if (e.off) CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.35);
         if (e.kind == 10 || e.kind == 11 || e.kind == 12) {

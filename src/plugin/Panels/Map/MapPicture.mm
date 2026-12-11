@@ -547,7 +547,7 @@ CIContext *nightContext() {
                 if (_look.spotRate && _look[kLayerSpots].show) [self drawSpotRate];
                 else _rateFrame = NSZeroRect;
                 if (_look.legend) [self drawLegend];
-                else _legendKeys.clear(), _legendNames.clear(), _legendDragging = NO, [self legendAt:NSZeroRect];
+                else _legendKeys.clear(), _legendNames.clear(), [self forgetSpokenLegend], _legendDragging = NO, [self legendAt:NSZeroRect];
                 if (!_info.empty() && !self.infoHidden) [self drawInfoBox];
                 [self drawScaleBar];
                 [self drawOsmCredit];

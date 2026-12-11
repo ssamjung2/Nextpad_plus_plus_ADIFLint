@@ -65,6 +65,16 @@ struct ADIFLegendRow {
     int layer = -1;     // the MapLayerId whose section or colour key it is in; -1 the view's own
 };
 
+/// A row of the legend as VoiceOver reads it (MapAccessibility.mm): its text, where it was drawn last (the view's coordinates), its
+/// layer, what a press turns off or on ("" nothing) and whether that is off; a heading starts a section of its own.
+struct ADIFLegendSpoken {
+    std::string text;
+    NSRect rect = NSZeroRect;
+    int layer = -1;
+    std::string toggle;
+    bool off = false, heading = false;
+};
+
 // The Map's layers of areas. Each has Show (the areas worked in the log, shaded), Overlay
 // (every area outlined) and Labels (their names or numbers); Cities has no Show. Spots: Show
 // marks the stations spotted now, Overlay draws a line from each spotter, Labels their calls.
@@ -415,6 +425,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::vector<std::pair<NSRect, std::string>> _legendKeys;  // its entries that a click turns off or on
     std::vector<std::pair<std::string, bool>> _legendNames;   // theirs as they read, and whether off (accessibility actions)
     std::vector<int> _legendLayers;                            // the layers whose rows it drew last, in their order (MapLayerId)
+    std::vector<ADIFLegendSpoken> _legendSpoken;               // its rows as VoiceOver reads them, as drawn last
+    id _spoken;                                                // the VoiceOver elements given out (MapAccessibility.mm)
     std::shared_ptr<struct ReliefShown> _reliefShown;          // the globe's terrain as last drawn (MapRelief.mm)
     std::shared_ptr<struct ReliefKept> _reliefKept;            // the terrain's shadows and light kept as grey images (MapRelief.mm)
     size_t _reliefMade, _reliefFreed, _reliefDrawn[2];          // those made, let go; drawings from them, from the indexed images
@@ -481,6 +493,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 @property(nonatomic, readonly) NSRect legendFrame;      // the legend's box; empty when it is off
 @property(nonatomic, copy) void (^onLegendMoved)(void);  // the legend's box changed (after it was drawn)
 @property(nonatomic, copy) void (^onLegendToggle)(const std::string &key);  // an entry clicked: its key
+/// What a hit is, in words, for VoiceOver (the Map's own description: the selected panel's); nil, its grid square alone.
+@property(nonatomic, copy) NSString * (^describeHit)(const ADIFMapHit &hit);
 @property(nonatomic, copy) void (^onLegendPlaced)(int position);  // the legend dropped near a corner (ADIFMapLook::legend's 1 to 4)
 // The spots made in the last minute, and the last five minutes' average a minute, for the rate (the style's spotRate).
 - (void)setSpotsLastMinute:(int)lastMinute average5:(double)average5;
@@ -893,4 +907,15 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (double)spotterRadius:(bool)lit;
 - (size_t)spotAt:(NSPoint)p;     // the spot whose marker is under the point, or npos
 - (size_t)spotterAt:(NSPoint)p;  // the spotter whose marker is under the point, or npos
+@end
+
+/// VoiceOver on the map (MapAccessibility.mm): the view a group named the map, its value the information box; its children the
+/// legend (a group of sections, a section a layer's or a heading's, its rows text or, those a click turns off or on, checkboxes a
+/// press turns), the selection and its own subviews; what is under a point named by its layer's entry; a rotor over the spots.
+@interface ADIFMapView (Accessibility) <NSAccessibilityCustomRotorItemSearchDelegate>
+/// The legend's rows as VoiceOver reads them, kept as the legend is drawn (drawLegend): none, then each in its turn.
+- (void)forgetSpokenLegend;
+- (void)speakLegendRow:(const ADIFLegendRow &)row at:(NSRect)rect;
+/// A hit in words, named by the layer whose part found it (its entry's title; the view's own parts, theirs): "Spots: K1ABC, 20m FT8".
+- (NSString *)spokenHit:(const ADIFMapHit &)hit;
 @end

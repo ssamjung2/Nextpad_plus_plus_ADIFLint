@@ -1114,6 +1114,7 @@
   "Scripts · {mode}": "스크립트 · {mode}",
   "Scripts, before a contact · {mode}": "스크립트(교신 전) · {mode}",
   "Search": "검색",
+  "Selected: {what}": "선택: {what}",
   "Send only the exchange the contest asks for": "콘테스트가 요구하는 교환 정보만 보내기",
   "Send your full call, then listen a while: don't call continuously": "호출부호 전체를 보낸 뒤 잠시 듣기: 쉬지 않고 호출하지 않기",
   "Serif": "명조",
@@ -2837,6 +2838,7 @@
   "{km} km at {bearing}° from {home}": "{home}에서 {km} km, {bearing}°",
   "{km} km at {bearing}° from {home}.": "{home}에서 {bearing}° 방향으로 {km} km.",
   "{labels} for {qsos}, {pages}.": "{qsos}에 대한 {labels}, {pages}.",
+  "{layer}: {what}": "{layer}: {what}",
   "{lines} show - for a missing report or exchange": "{lines}에서 빠진 리포트나 교환 정보는 -로 표시",
   "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).": {
    "other": "{locations}, {size}: 공원 {n}곳 중 {have}곳에 윤곽이 있습니다({share}%)."

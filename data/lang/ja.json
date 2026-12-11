@@ -1114,6 +1114,7 @@
   "Scripts · {mode}": "スクリプト · {mode}",
   "Scripts, before a contact · {mode}": "スクリプト (交信の前) · {mode}",
   "Search": "検索",
+  "Selected: {what}": "選択: {what}",
   "Send only the exchange the contest asks for": "コンテストが求めるナンバーだけを送る",
   "Send your full call, then listen a while: don't call continuously": "コールサインを省略せずに送り、しばらく聞く: 呼び続けない",
   "Serif": "明朝",
@@ -2837,6 +2838,7 @@
   "{km} km at {bearing}° from {home}": "{home} から {km} km、方位 {bearing}°",
   "{km} km at {bearing}° from {home}.": "{home} から {bearing}° の方向に {km} km。",
   "{labels} for {qsos}, {pages}.": "{qsos} の {labels}、{pages}。",
+  "{layer}: {what}": "{layer}: {what}",
   "{lines} show - for a missing report or exchange": "{lines} では、ないリポートやナンバーを - で表示",
   "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).": {
    "other": "{locations}、{size}: {n} 公園中 {have} に輪郭があります ({share}%)。"

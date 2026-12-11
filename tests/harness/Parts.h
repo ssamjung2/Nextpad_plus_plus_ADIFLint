@@ -307,6 +307,8 @@ void mapDetail();
 void spots();
 /// Off and on again within the feeds' limits; Live's Quick Views; offline; Only DX.
 void spotsAgain();
+/// VoiceOver on the map (spots() at 1A0KM's spot): its legend, selection, points and spots' rotor read and pressed; its controls named.
+void voiceOver();
 /// The toolbar's operating styles (map.operatingStyle), as stylesFirst() found it; nil if the Map has none.
 extern NSSegmentedControl *styleBar;
 /// The workflows (History, Live) in the Map's toolbar.

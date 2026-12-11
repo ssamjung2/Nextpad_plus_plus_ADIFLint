@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's spots: Spothole and PSKReporter from fixtures written at the run's time (their times matter) and a DX cluster
-// on a loopback port; Settings' Spot Sources and a node added; Live, its find, the spots' popover and filters, a spot described and
-// used in New QSO, the list of spots, spotters, the feeds' limits, Night Mode, Who hears, Spot when logging and HRDLog.net On Air; then
-// off and on again, Live's Quick Views, offline, Only DX.
+// on a loopback port; Settings' Spot Sources and a node added; Live, its find, the spots' popover and filters, a spot described, read by
+// VoiceOver (VoiceOver.mm) and used in New QSO, the list of spots, spotters, the feeds' limits, Night Mode, Who hears, Spot when logging
+// and HRDLog.net On Air; then off and on again, Live's Quick Views, offline, Only DX.
 //
 // Needs:    Activations' station profiles (New QSO's first row says the station's), and the console as Field Day's checks leave it.
 
@@ -507,6 +507,7 @@ void spots() {
         std::string smInfo = ((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String;
         CHECK(smInfo.find("For this log: new band for Sov Mil Order of Malta (40m)") != std::string::npos,
               "the spot says what it means for the log: %s", smInfo.c_str());
+        voiceOver();  // the legend with the spots' section, 1A0KM's spot chosen
         {  // JA1XYZ's spot gives no grid and no good place: at its country's centre, its distance rough; 1A0KM's place is good
             NSInteger ja = -1;
             for (NSInteger r = 0; r < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++r)

@@ -1123,6 +1123,7 @@
   "Scripts · {mode}": "Scripts · {mode}",
   "Scripts, before a contact · {mode}": "Scripts, avant un contact · {mode}",
   "Search": "Rechercher",
+  "Selected: {what}": "Sélection : {what}",
   "Send only the exchange the contest asks for": "N’envoyez que l’échange que demande le concours",
   "Send your full call, then listen a while: don't call continuously": "Envoyez votre indicatif complet, puis écoutez un moment : n’appelez pas sans arrêt",
   "Serif": "Avec empattement",
@@ -2866,6 +2867,7 @@
   "{km} km at {bearing}° from {home}": "{km} km au {bearing}° depuis {home}",
   "{km} km at {bearing}° from {home}.": "{km} km au {bearing}° depuis {home}.",
   "{labels} for {qsos}, {pages}.": "{labels} pour {qsos}, {pages}.",
+  "{layer}: {what}": "{layer} : {what}",
   "{lines} show - for a missing report or exchange": "{lines} affichent - pour un report ou un échange manquant",
   "{locations}, {size}: {have} of {n} park has an outline ({share}%).|{locations}, {size}: {have} of {n} parks have an outline ({share}%).": {
    "one": "{locations}, {size} : {have} parc sur {n} a un contour ({share} %).",
