@@ -48,7 +48,6 @@ NSView *makeWindow() {
                                 NSWindowStyleMaskMiniaturizable,
                             T(@"Interactive Map"), @"map.window" /* its subtitle names the log */, NO);
     window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
-    window.contentMinSize = NSMakeSize(kLeastWidth, 700);
     window.toolbarStyle = NSWindowToolbarStyleUnified;  // the toolbar beside the title (11.0); its items MapToolbar.mm's
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
     NSView *root = makeRootView(window.contentView.frame);
@@ -147,6 +146,27 @@ void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *foo
     ]];
 }
 
+// Its own window's least size: as narrow as the panes need with each shown (panesLeastSize), so a window made smaller never squeezes
+// a pane below its least, and as short as the header's rows, the panes and the footer need at that width (the filter bar wraps
+// when narrow: asked of the layout, before the window first shows). The toolbar's items that have no room go into its overflow
+// menu (AppKit's). Whatever needs more width than the panes (the filter bar's widest group, which doesn't wrap within) holds the
+// window wider through its constraints. In a console frame the Map's root keeps its own least width (MapToolbar.mm), the frame
+// scrolling.
+void fitLeastSize(NSView *root) {
+    NSWindow *window = mw.host.window;
+    NSRect was = window.frame;
+    NSSize panes = panesLeastSize();
+    window.contentMinSize = NSMakeSize(1, 1);
+    [window setContentSize:NSMakeSize(panes.width, 4000)];
+    [root layoutSubtreeIfNeeded];
+    [window setContentSize:NSMakeSize(NSWidth(root.bounds), 1)];
+    [root layoutSubtreeIfNeeded];
+    CGFloat high = NSHeight(root.bounds);
+    [window setFrame:was display:NO];
+    [root layoutSubtreeIfNeeded];
+    window.contentMinSize = NSMakeSize(ceil(panes.width), ceil(high));
+}
+
 #pragma mark - What the window follows
 
 // The observers made with the window, for the plugin's life (no owner, Observe.h): park outlines, Night Mode, Map Display's
@@ -215,6 +235,7 @@ void cmdMap() {
         NSView *body = makePanes(sidebar, mapHost, list, selected, leastSidebar);
         placeParts(root, header, body, footer);
         placeToolbar();  // its own window's toolbar, or the frame's row
+        fitLeastSize(root);  // every pane shown, as made
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));  // at once: the panes aren't restored yet
         mw.spotLens = live() ? lensOfView(quickView()) : 0;
         NSWindow *window = mw.host.window;  // as an NSWindow: center is a method of other classes too

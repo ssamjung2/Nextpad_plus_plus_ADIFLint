@@ -590,6 +590,19 @@ void panes() {
               "and the selected panel %.0f at their least, Watch within it",
               overlaps(mapw.contentView), NSMaxX(toggle), NSWidth(mapw.contentView.bounds), mapView.frame.size.width,
               inWindow(@"map.sidebar").size.width, panelAt.size.width);
+        // What the panes need and no more (the toolbar's items that have no room in its overflow menu): the map 420 wide, the selected
+        // panel 240 and the sidebar its least (280 at least); as short as the header, the panes (the map 240 high, the list 110) and
+        // the footer need. Its corner dragged there, the window gets there: the filter bar wraps, the list's bars give way.
+        NSView *filters = mapControl(@"map.toolbar");
+        CGFloat sideLeast = least.width - 420 - 240 - 2, content = NSWidth(mapw.contentView.bounds);
+        CGFloat groupWide = filters.subviews.count ? filters.subviews.firstObject.fittingSize.width : 0;
+        CHECK(least.width < 1100 && least.height < 700 && sideLeast >= 279.5 && sideLeast <= 380.5 && widthOf(@"map.sidebar") >= sideLeast - 0.5 &&
+                  inWindow(@"map.middle.split").size.width >= 419.5 && panelAt.size.width >= 239.5 && mapAt().size.height >= 239.5 &&
+                  listHeight() >= 109.5 && std::fabs(content - least.width) < 1 && std::fabs(NSHeight(mapw.contentView.bounds) - least.height) < 1,
+              "the Map's least size what its panes need: %.0f x %.0f (the sidebar's least %.0f); its corner dragged there, %.0f x %.0f (the "
+              "filter bar's widest group %.0f): the sidebar %.0f, the map %.0f x %.0f, the selected panel %.0f, the list %.0f",
+              least.width, least.height, sideLeast, content, NSHeight(mapw.contentView.bounds), groupWide, widthOf(@"map.sidebar"),
+              inWindow(@"map.middle.split").size.width, mapAt().size.height, panelAt.size.width, listHeight());
         snapshot(mapw, "map-narrow");
         [mapw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), 700, 500) display:YES];  // narrower than it can be
         [mapw.contentView layoutSubtreeIfNeeded];

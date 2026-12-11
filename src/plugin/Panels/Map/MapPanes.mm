@@ -381,6 +381,11 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
     return bodyPanes.view;
 }
 
+NSSize panesLeastSize() {
+    return NSMakeSize(leastSidebar + kMapLeastWidth + kSelectedLeast + 2 * mw.bodySplit.dividerThickness,
+                      kMapLeastHeight + kListLeast + mw.middleSplit.dividerThickness);
+}
+
 #pragma mark - The panes' cards and columns
 
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body) {
