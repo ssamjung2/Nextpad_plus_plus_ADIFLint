@@ -169,7 +169,7 @@ void openPotaExport(adif::Program program) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!pota.w) {
-            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Activation Logs" size:NSMakeSize(900, 500) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Activation Logs" identifier:@"export.activations.window" size:NSMakeSize(900, 500) headline:NO];
             pota.w = w;
             [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportActivations) ]];
             pota.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);

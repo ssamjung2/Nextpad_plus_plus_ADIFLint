@@ -72,7 +72,6 @@ static void openSectionPanel(SectionPanel &p) {
         w.contentMinSize = NSMakeSize(320, 200);
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
         ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame; titled by its entry
-        [w center];
         NSString *section = spec.section;
         void (^closed)(NSNotification *) = ^(NSNotification *) {  // closed (its window, or its frame): the controls back in Settings
             [[settings() pageWithGroup:section] returnSection:section];

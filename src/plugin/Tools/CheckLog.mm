@@ -236,7 +236,7 @@ namespace checklog {
 
 void cmdCheckLog() {
     if (!chk.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Check Log" size:NSMakeSize(960, 580) headline:YES];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Check Log" identifier:@"checklog.window" size:NSMakeSize(960, 580) headline:YES];
         chk.w = w;
         NSMutableArray *items = [NSMutableArray array];
         for (const char *s : kShow) [items addObject:@(s)];

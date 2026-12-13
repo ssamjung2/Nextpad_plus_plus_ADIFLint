@@ -58,7 +58,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     _window = windowing::makeHost(nullptr, windowing::HostKind::Window, NSMakeRect(0, 0, 940, 600),
                                   NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                       NSWindowStyleMaskMiniaturizable,
-                                  T(@"New QSO Fields"), nil);
+                                  T(@"New QSO Fields"), @"qsofields.window");
     _window.tabbingMode = NSWindowTabbingModeDisallowed;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(820, 480);
@@ -150,7 +150,6 @@ static NSScrollView *scrolling(NSTableView *t) {
         [bottom.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-m],
         [leftScroll.heightAnchor constraintGreaterThanOrEqualToConstant:260],
     ]];
-    [_window center];
     return self;
 }
 

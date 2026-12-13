@@ -68,7 +68,7 @@ void cmdExportCabrillo() {
         const adif::LintResult &r = lint(h);
         std::vector<adif::Record> recs = adif::records(adifhost::text(h), r.model);
         if (!cab.w) {
-            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Cabrillo" size:NSMakeSize(900, 600) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Cabrillo" identifier:@"export.cabrillo.window" size:NSMakeSize(900, 600) headline:NO];
             cab.w = w;
             [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCabrillo) ]];
             cab.contest = ADIFComboBox(@[], 220);

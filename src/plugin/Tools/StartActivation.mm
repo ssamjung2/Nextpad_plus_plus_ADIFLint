@@ -168,7 +168,7 @@ void finishActivation() {
 void cmdStartActivation() {
     console::openActivation();
     if (!st.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" size:NSMakeSize(760, 460) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" identifier:@"startactivation.window" size:NSMakeSize(760, 460) headline:NO];
         st.w = w;
         st.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string last = settings::activationProgram.get();

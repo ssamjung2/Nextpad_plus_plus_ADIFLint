@@ -52,7 +52,7 @@ namespace logtools {
 
 void cmdSummary() {
     if (!summary.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Log Summary" size:NSMakeSize(680, 720) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Log Summary" identifier:@"summary.window" size:NSMakeSize(680, 720) headline:NO];
         summary.w = w;
         // Text (the numbers, a table) or Charts (the same, drawn).
         summary.view = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Text"), T(@"Charts") ]

@@ -7,6 +7,7 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Controls.h"
 #import "Tools/Uploads.h"
+#import "Windowing/WindowFrames.h"
 
 #include <string>
 
@@ -70,7 +71,7 @@ NSWindow *windowTitled(NSString *title) {
     return nil;
 }
 
-// Open member `index`; with `from`, in its place (same top-left corner), hiding it.
+// Open member `index`; with `from`, hiding it: where it was left, or in its place (same top-left corner) when it never was.
 void open(Family f, NSInteger index, NSWindow *from) {
     size_t n = 0;
     const Member *m = members(f, &n);
@@ -79,10 +80,7 @@ void open(Family f, NSInteger index, NSWindow *from) {
     m[index].open();
     NSWindow *to = windowTitled(T(m[index].title));  // as the window shows it
     if (!from || !to || to == from) return;
-    NSRect r = to.frame;
-    r.origin.x = NSMinX(from.frame);
-    r.origin.y = NSMaxY(from.frame) - r.size.height;
-    [to setFrame:r display:YES];
+    windowing::takePlace(to, from);
     [to makeKeyAndOrderFront:nil];
     [from orderOut:nil];
 }

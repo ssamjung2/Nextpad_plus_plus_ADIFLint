@@ -562,7 +562,7 @@ namespace awards {
 
 void cmdAwards() {
     if (!win.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Awards" size:NSMakeSize(860, 620) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Awards" identifier:@"awards.window" size:NSMakeSize(860, 620) headline:NO];
         win.w = w;
         NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"All sites"];
         for (size_t k = 0; k < kSites; ++k) [names addObject:@(sites[k].name)];

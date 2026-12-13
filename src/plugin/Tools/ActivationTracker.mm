@@ -107,7 +107,7 @@ namespace logtools {
 
 void cmdActivationTracker() {
     if (!tracker.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker" size:NSMakeSize(940, 480) headline:YES];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker" identifier:@"tracker.window" size:NSMakeSize(940, 480) headline:YES];
         tracker.w = w;
         tracker.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string saved = settings::trackerProgram.get();

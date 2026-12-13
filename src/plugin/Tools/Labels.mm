@@ -222,7 +222,7 @@ void markSent() {
 
 void cmdQslLabels() {
     if (!lw.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Print QSL Labels" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Print QSL Labels" identifier:@"export.labels.window" size:NSMakeSize(860, 480) headline:NO];
         lw.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportLabels) ]];
         lw.which = ADIFPopup(@[ @"Cards to send (QSL_SENT R or Q)", @"Records in the editor selection" ]);

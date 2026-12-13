@@ -54,11 +54,10 @@ static const std::vector<FieldOption> &fieldOptions() {
     _window = windowing::makeHost(nullptr, windowing::HostKind::Window, NSMakeRect(0, 0, 680, 640),
                                   NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                       NSWindowStyleMaskMiniaturizable,
-                                  T(@"Enrich Log"), nil);
+                                  T(@"Enrich Log"), @"enrich.window");
     _window.tabbingMode = NSWindowTabbingModeDisallowed;
     _window.delegate = self;
     _window.contentMinSize = NSMakeSize(560, 520);
-    [_window center];
     NSView *root = _window.contentView;
 
     _target = [NSTextField labelWithString:@""];

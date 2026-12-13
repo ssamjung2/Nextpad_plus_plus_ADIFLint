@@ -21,9 +21,10 @@ enum class HostKind { Window, Panel, FloatingPanel };
 /// Makes a panel's window, or a task window's (no panel id: it is no panel's): the window of its kind, its panel's id, its title
 /// and identifier when given, not released when closed, floating when its kind says so, and shown beside a full-screen window
 /// (FullScreenAuxiliary), in that order. A title is a task window's or the Map's: every other panel's window is titled by its panel
-/// host, from its entry (PanelHost.h). What only some hosts are (hidden with the app or not, of a least size, centred, a window that
-/// goes full screen itself: FullScreenPrimary, which takes the auxiliary behaviour's place) their makers set after, through the
-/// window it returns.
+/// host, from its entry (PanelHost.h). What only some hosts are (hidden with the app or not, of a least size, a window that goes full
+/// screen itself: FullScreenPrimary, which takes the auxiliary behaviour's place) their makers set after, through the window it returns.
+/// It opens where it was left, or centred the first time (WindowFrames.h): its maker places it nowhere. A task window is kept by its
+/// identifier, so each has its own; one with none opens centred each time Nextpad++ runs.
 __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, NSRect contentRect, NSWindowStyleMask styleMask, NSString *title,
                                             NSString *identifier, BOOL defer = YES);
 

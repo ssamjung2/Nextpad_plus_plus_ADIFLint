@@ -130,7 +130,7 @@ namespace logtools {
 
 void cmdImportCsv() {
     if (!csvIn.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Import CSV" size:NSMakeSize(860, 520) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Import CSV" identifier:@"import.csv.window" size:NSMakeSize(860, 520) headline:NO];
         csvIn.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, families::kImportCsv) ]];
         csvIn.from = ADIFLabel(@"");

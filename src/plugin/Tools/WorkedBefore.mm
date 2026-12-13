@@ -66,7 +66,7 @@ namespace logtools {
 
 void cmdWorkedBefore() {
     if (!worked.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Worked Before" size:NSMakeSize(880, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Worked Before" identifier:@"workedbefore.window" size:NSMakeSize(880, 480) headline:NO];
         worked.w = w;
         worked.folder = ADIFLabel(@"");
         worked.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;

@@ -371,7 +371,7 @@ void openBulkEdit(bool shift, bool fromTable) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!bulk.w) {
-            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Bulk Edit" size:NSMakeSize(760, 620) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Bulk Edit" identifier:@"bulkedit.window" size:NSMakeSize(760, 620) headline:NO];
             bulk.w = w;
             bulk.action = ADIFPopup(@[ @"Set a field", @"Replace text in a field", @"Change case", @"Remove a field",
                                        @"Rename a field", @"Shift date and time", @"Fill DISTANCE from grid squares" ]);

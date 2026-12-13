@@ -288,7 +288,6 @@ void cmdMonitor() {
                                                                  nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
         window.contentMinSize = NSMakeSize(520, 320);
-        [window center];
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
         m.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes

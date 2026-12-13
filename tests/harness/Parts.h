@@ -439,6 +439,19 @@ namespace languagereport {
 void report();
 }  // namespace languagereport
 
+#pragma mark - WindowFrames
+
+namespace windowframes {
+void seedIni();
+/// Windows opened for the first time, moved, closed, opened again and left about, in two layouts; then the next run (seedAgain, again).
+void left();
+void seedAgain();
+/// Each window where the run before left it, or fitted to the screens there are.
+void again();
+/// The tool windows' identifiers, which their frames are kept under.
+void identifiers();
+}  // namespace windowframes
+
 #pragma mark - Chores
 
 namespace chores {

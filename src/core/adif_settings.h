@@ -955,6 +955,13 @@ inline constexpr Retired windowContainment{"windowContainment", State::stored, O
 /// shown, by its row, the keyboard, a search result or a deep link.
 inline constexpr Text settingsPage{"settingsPage", kText, "station", "", kView, Owner::settings, page::none, panel::settings};
 
+// MARK: - Where the windows were left
+
+/// Each tool's window and Settings', where it was left, by its identifier ("checklog.window"): adif_layout's writeFrames. Once for every
+/// layout: a layout switch moves only the panels, whose own windows' frames are in the layouts (consoleLayout's "frames"). A key of its
+/// own, not a member of a layout: an earlier build writes it back as any key it doesn't know, and Restore Default Layout leaves it.
+inline constexpr Text windowFrames{"windowFrames", kJson, "", "", kView, Owner::logTools, page::none, panel::none};
+
 // MARK: - The log tools' windows
 
 /// Check Log: one row for a problem repeated in many records.

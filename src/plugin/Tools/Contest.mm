@@ -157,7 +157,7 @@ void documentChanged() {
 
 void cmdContest() {
     if (!cw.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Contest" size:NSMakeSize(660, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Contest" identifier:@"contest.window" size:NSMakeSize(660, 480) headline:NO];
         cw.w = w;
         // The Field Days and serial numbers, then the contests known by their rules.
         cw.preset = ADIFPopup(@[ @"ARRL Field Day", @"Winter Field Day", @"Serial numbers" ]);

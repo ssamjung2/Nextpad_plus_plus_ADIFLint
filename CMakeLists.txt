@@ -348,6 +348,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Windowing/ConsoleToolbar.mm
         src/plugin/Windowing/PanelHost.mm
         src/plugin/Windowing/Panels.mm
+        src/plugin/Windowing/WindowFrames.mm
         src/plugin/Windowing/WindowHost.mm
     )
     target_include_directories(ADIFLint PRIVATE
@@ -448,6 +449,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Shell.mm
         tests/harness/SyncActivity.mm
         tests/harness/Uploads.mm
+        tests/harness/WindowFrames.mm
     )
     target_include_directories(host_harness PRIVATE third_party/nextpad third_party/scintilla/include tests/harness)
     target_link_libraries(host_harness PRIVATE adif_core "-framework Cocoa" "-framework Security" "-framework CoreImage")  # adif_core: the layouts' panel ids
@@ -464,6 +466,9 @@ if(NOT ADIF_SANITIZE)
     # The same harness, only its checks of layouts a newer build saved (another version): kept as they are, yours restored beside them.
     add_test(NAME host_harness_layout_versions COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_layout_versions PROPERTIES ENVIRONMENT ADIFLINT_TEST_LAYOUT_VERSIONS=1)
+    # Every window where it was left: in one run, then in the next, which the first starts on its own settings.
+    add_test(NAME host_harness_window_frames COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    set_tests_properties(host_harness_window_frames PROPERTIES ENVIRONMENT ADIFLINT_TEST_WINDOW_FRAMES=1)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
     add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(lang_layout PROPERTIES LABELS slow)

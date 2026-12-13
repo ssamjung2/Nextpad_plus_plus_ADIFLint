@@ -323,6 +323,7 @@ The columns:
 | `firstRunDone` | internal | flag | off |  | Preferences |  |  |  |  | stored |
 | `windowContainment` | internal | text |  | panels' content in their hosts, now always | Operating Console |  |  |  |  | stored |
 | `settingsPage` | view state | text | station |  | Settings |  | Settings |  |  |  |
+| `windowFrames` | view state | JSON |  |  | Log tools |  |  |  |  |  |
 | `checkLogGroup` | view state | flag | on unless 0 |  | Check Log |  | Check Log |  |  |  |
 | `awardsSite` | view state | text |  |  | Awards |  | Awards |  |  |  |
 | `awardsShow` | view state | number | 0 | 0...2 | Awards |  | Awards |  |  |  |

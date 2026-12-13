@@ -157,7 +157,7 @@ namespace logtools {
 
 void cmdRemoveDuplicates() {
     if (!dupes.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Remove Duplicates" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Remove Duplicates" identifier:@"duplicates.window" size:NSMakeSize(860, 480) headline:NO];
         dupes.w = w;
         dupes.window = ADIFTextField(@"2", 44);
         dupes.window.stringValue = @"2";

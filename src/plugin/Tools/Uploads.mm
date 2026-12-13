@@ -1249,7 +1249,11 @@ void openUpload(adif::UploadService s) {
     if (!u.w) {
         NSString *title = [NSString stringWithFormat:T(@"Upload to %s"), adif::uploadServiceName(s)];
         if (s == adif::UploadService::LoTW) title = @"Upload to LoTW (TQSL)";
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title size:NSMakeSize(860, 560) headline:NO];
+        // Each service's window by an id of its own, which its frame is kept under (TaskWindow.h): in UploadService's order.
+        static const char *const kIds[] = {"qrz", "lotw", "clublog", "eqsl", "wrl", "hrdlog", "hamqth", "eqslinfo", "clubsota", "wavelog", "dxqso", "qrzcq"};
+        static_assert(std::size(kIds) == adif::kUploadServices);
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title identifier:[NSString stringWithFormat:@"upload.%s.window", kIds[(size_t)s]]
+                                                             size:NSMakeSize(860, 560) headline:NO];
         u.w = w;
         Upload *pu = &u;
         [w.pane addOptionRow:@[ ADIFLabel(@"Upload to:"), families::popup(families::kUpload, (NSInteger)s) ]];
@@ -1533,7 +1537,7 @@ void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
 void cmdQslSync() {
     if (!qsl.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" size:NSMakeSize(900, 330) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" identifier:@"uploads.window" size:NSMakeSize(900, 330) headline:NO];
         qsl.w = w;
         [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
                                                              {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},

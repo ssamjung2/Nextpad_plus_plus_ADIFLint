@@ -7308,6 +7308,7 @@ static void testSettingsPinned() {
         {"firstRunDone", "", "off", ""},
         {"windowContainment", "", "", "panels' content in their hosts, now always"},
         {"settingsPage", "", "station", ""},
+        {"windowFrames", "", "", ""},
         {"checkLogGroup", "", "on unless 0", ""},
         {"awardsSite", "", "", ""},
         {"awardsShow", "", "0", "0...2"},

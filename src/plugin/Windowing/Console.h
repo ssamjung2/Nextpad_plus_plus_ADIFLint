@@ -30,6 +30,10 @@ NSMenuItem *optionsMenuItem();
 // them, saved with your layouts: shown unless hidden.
 bool paneShown(const char *panel, const char *pane);
 void setPane(const char *panel, const char *pane, bool shown);
+// Where a panel's own window was left, in the layout in force (adif_layout.h, frameOf; all 0: nowhere), kept with it as its panes
+// are: the window's keeper asks and tells (WindowFrames.h).
+NSRect panelFrame(const char *panel);
+void keepPanelFrame(const char *panel, NSRect frame);
 // Operating styles arrange the panels (docs/WINDOWING_ARCHITECTURE.md, "Operating styles as
 // profiles"; the Map's style menu, Arrange Panels, on at first): a style chosen, or reset, puts
 // the console in its layout (its own from Save, else its built-in one), opening the console when

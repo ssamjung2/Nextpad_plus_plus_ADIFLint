@@ -15,9 +15,11 @@
 @property(nonatomic, readonly) ADIFToolPane *pane;  // the window's content
 @property(nonatomic, copy) void (^onClose)(void);
 
-/// `headline`: reserve a line of large text above the status. The window is made centred, at `size` (its least size that size or
-/// 520 × 320, whichever is smaller), and kept by its tool, so it opens again where it was left while Nextpad++ runs.
-- (instancetype)initWithTitle:(NSString *)title size:(NSSize)size headline:(BOOL)headline;
+/// `identifier`: the window's own ("checklog.window"), which its frame is kept under, so never changed once released; one for each
+/// window, a family's members (the uploads, the imports) too. `headline`: reserve a line of large text above the status. The window is
+/// made at `size` (its least size that size or 520 × 320, whichever is smaller) and opens centred the first time, after that where it
+/// was left (Windowing/WindowFrames.h), whatever the console's layout; its tool keeps it while Nextpad++ runs.
+- (instancetype)initWithTitle:(NSString *)title identifier:(NSString *)identifier size:(NSSize)size headline:(BOOL)headline;
 
 - (void)show;
 

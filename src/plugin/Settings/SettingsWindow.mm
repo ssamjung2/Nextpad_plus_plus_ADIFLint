@@ -44,6 +44,7 @@
 #import "Foundation/Observe.h"
 #import "Services/Spots.h"
 #import "Services/Applications.h"
+#import "Windowing/WindowFrames.h"
 
 #include <array>
 #include <cmath>
@@ -1055,7 +1056,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     w.collectionBehavior = NSWindowCollectionBehaviorFullScreenNone;
     [w standardWindowButton:NSWindowZoomButton].enabled = NO;
     w.delegate = self;  // windowShouldZoom:toFrame:, for a double click on the title bar
-    [w center];
+    windowing::keepFrame(w, nullptr);
+    windowing::restoreFrame(w);  // where it was left, or centred
     [self titleWindow];
     // Shown (AppKit lists it in the Window menu by its title then), the Window menu's name again.
     __weak ADIFSettingsWindow *weakSelf = self;

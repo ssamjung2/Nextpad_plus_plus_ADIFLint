@@ -339,7 +339,11 @@ void openImport(adif::ImportSite s) {
     u.site = s;
     if (!u.w) {
         NSString *title = [NSString stringWithFormat:T(@"Import from %s"), adif::importSiteName(s)];
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title size:NSMakeSize(900, 560) headline:NO];
+        // Each site's window by an id of its own, which its frame is kept under (TaskWindow.h): in ImportSite's order.
+        static const char *const kIds[] = {"lotw", "qrz", "eqsl", "eqslinfo", "dxqso"};
+        static_assert(std::size(kIds) == adif::kImportSites);
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title identifier:[NSString stringWithFormat:@"import.%s.window", kIds[(size_t)s]]
+                                                             size:NSMakeSize(900, 560) headline:NO];
         u.w = w;
         Import *pu = &u;
         [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites

@@ -248,7 +248,7 @@ namespace logtools {
 
 void cmdCompareLogs() {
     if (!cmp.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Compare and Merge Logs" size:NSMakeSize(940, 560) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Compare and Merge Logs" identifier:@"compare.window" size:NSMakeSize(940, 560) headline:NO];
         cmp.w = w;
         cmp.from = ADIFLabel(@"");
         cmp.from.lineBreakMode = NSLineBreakByTruncatingMiddle;

@@ -523,6 +523,7 @@ const std::vector<const Spec *> &all() {
         &uiLanguage.spec, &nightMode.spec, &offline.spec, &slowNetwork.spec, &shortcut.of.spec, &firstRunDone.spec, &windowContainment.spec,
         // The Settings window
         &settingsPage.spec,
+        &windowFrames.spec,
         // The log tools' windows
         &checkLogGroup.spec, &awardsSite.spec, &awardsShow.spec, &labelSheet.spec, &labelClosing.spec, &organizeDo.spec, &organizeSort.spec,
         &organizeFields.spec, &summaryView.spec, &enrichLast.spec, &importLast.spec, &exportLast.spec, &uploadLast.spec, &timeShiftZone.spec,

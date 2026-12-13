@@ -6,6 +6,7 @@
 #import "Windowing/ConsoleToolbar.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
+#import "Windowing/WindowFrames.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
@@ -874,29 +875,35 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // The console as the layout it came from has it now: kept for that layout, or forgotten when it
 // is as the layout comes (a built-in layout's panes aside: they stay as they are). An empty
-// console (its last frame closed) changes nothing.
+// console (its last frame closed) changes nothing but where the panels' own windows were left.
 - (void)noteAdjusted {
     if (_presetId.empty() || !_loaded) return;
     const layout::Arrangement *base = [self arrangementFor:_presetId];
-    if (!base || layout::shown(_layout).empty()) return;
-    layout::Arrangement plain = *base;
-    if (layout::preset(_presetId)) plain.panes = _layout.panes;
+    if (!base) return;
+    layout::Arrangement now = _layout, plain = *base;
+    if (layout::shown(_layout).empty()) {
+        now = *[self adjustedFor:_presetId];
+        now.frames = _layout.frames;
+    }
+    if (layout::preset(_presetId)) plain.panes = now.panes;
     auto it = _adjusted.find(_presetId);
-    bool changed = _layout == plain ? it != _adjusted.end() : it == _adjusted.end() || it->second != _layout;
+    bool changed = now == plain ? it != _adjusted.end() : it == _adjusted.end() || it->second != now;
     if (!changed) return;
-    if (_layout == plain) _adjusted.erase(it);
-    else _adjusted[_presetId] = _layout;
+    if (now == plain) _adjusted.erase(it);
+    else _adjusted[_presetId] = now;
     keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
 }
 
 // Restore Default Layout: the chosen layout's original or saved arrangement, with changes forgotten.
 - (void)resetLayout:(id)sender {
     [self loadSettings];
+    windowing::settleFrames();  // a window just moved is in what is forgotten
     if (!_adjusted.erase(_presetId)) return;
     keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
     if (_active) return [self applyPreset:_presetId];
     [self takePreset:_presetId];
     [self saveSettings];
+    windowing::placePanelWindows();
 }
 
 - (void)forgetAdjusted:(const std::string &)id {
@@ -1023,6 +1030,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // A layout's arrangement: a built-in one keeps the panes as they are; yours brings its own.
 - (void)takePreset:(const std::string &)id {
+    windowing::settleFrames();  // a panel's window just moved was left there in the layout before
     const layout::Arrangement *a = [self adjustedFor:id];
     if (!a) return;
     bool mine = !layout::preset(id);
@@ -1057,6 +1065,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         }
     }
     _batching = NO;
+    windowing::placePanelWindows();  // once what the console holds has left its own window: the rest, where the layout has them
     if (!ok) {
         [self abandon];
         return NO;
@@ -1349,6 +1358,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // A built-in layout: the panels it doesn't hold closed, those it does opened into their places.
 - (void)applyPreset:(const std::string &)id {
     [self loadSettings];
+    windowing::settleFrames();  // before the layout is read: it may be the one in force, chosen again
     const layout::Arrangement *a = [self adjustedFor:id];
     if (!a) return;
     layout::Arrangement next = *a;
@@ -1359,6 +1369,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // An arrangement, as the console's now: what it no longer holds closed, what it holds opened into its place.
 - (void)applyArrangement:(const layout::Arrangement &)next id:(const std::string &)id {
     [self loadSettings];
+    windowing::settleFrames();  // a panel's window just moved was left there in the layout before
     std::set<std::string> was;  // the panels the console showed
     for (const std::string &id : inOrder())
         if ([self shows:ADIFString(id)]) was.insert(id);
@@ -1367,7 +1378,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _presetId = id;
     [self saveSettings];
     if (panes && gApplyPanes) gApplyPanes();
-    if (!_active) return;
+    if (!_active) return windowing::placePanelWindows();
     _batching = YES;
     for (const std::string &id : inOrder()) {
         NSString *panel = ADIFString(id);
@@ -1380,6 +1391,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         }
     }
     _batching = NO;
+    windowing::placePanelWindows();  // the panels in windows of their own, where this layout has them; the tools' stay
     _builtShape.clear();
     [self rebuild];
     ADIFPanelShownChanged();
@@ -1421,6 +1433,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         auto fronts = _layout;
         _layout = *p;
         _layout.panes = panes;
+        _layout.frames = fronts.frames;  // sizes of the console's frames: the panels' own windows stay where they are
         for (const std::string &id : layout::shown(fronts))  // which tab is in front, as it was
             if (layout::inConsole(fronts, id)) {
                 std::vector<const layout::Node *> stacks;
@@ -1590,6 +1603,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // The console as it is, sizes included, kept as your layout of that name (and ticked).
 - (void)keepLayoutAs:(const std::string &)name {
+    windowing::settleFrames();
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
     _mine = layout::saveNamed(_mine, name, _layout);
     keepLayoutText(settings::consoleLayouts, layout::writeNamed(_mine));
@@ -1616,6 +1630,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self loadSettings];
     std::string id = [self styleLayoutId:style];
     if (![self arrangementFor:id]) return;
+    windowing::settleFrames();
     _beforeStyle = _layout, _beforeStyleId = _presetId, _beforeStyleActive = _active, _hasBeforeStyle = YES;
     NSView *typing = [self typingField];
     if (_active) [self applyPreset:id];
@@ -1626,6 +1641,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)keepStyleLayout:(const std::string &)style {
     [self loadSettings];
     if (!_active) return;
+    windowing::settleFrames();
     if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
     keepStyleLayoutText(style, layout::write(_layout));
     _styleLayouts[style] = _layout;
@@ -1634,6 +1650,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 - (void)forgetStyleLayout:(const std::string &)style {
+    windowing::settleFrames();  // before, so that nothing kept later brings it back
     keepStyleLayoutText(style, std::string());  // cleared, unless a newer build's
     _styleLayouts.erase(style);
     [self loadSettings];
@@ -1658,6 +1675,19 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if (!_hasBeforeStyle) return;
     _hasBeforeStyle = NO;
     if (_beforeStyleActive && _active) [self applyArrangement:_beforeStyle id:_beforeStyleId];
+}
+
+// Where a panel's own window was left while the layout in force was: kept with it, as its panes are.
+- (NSRect)frameOfPanel:(const char *)panel {
+    [self loadSettings];
+    std::optional<layout::Frame> f = layout::frameOf(_layout, panel);
+    return f ? NSMakeRect(f->x, f->y, f->w, f->h) : NSZeroRect;
+}
+
+- (void)keepFrame:(NSRect)frame ofPanel:(const char *)panel {
+    [self loadSettings];
+    _layout = layout::keepFrame(_layout, panel, {NSMinX(frame), NSMinY(frame), NSWidth(frame), NSHeight(frame)});
+    [self saveSettings];
 }
 
 // The panes of a panel (the Map's sidebar, list and selected panel), as the arrangement has them.
@@ -2070,6 +2100,10 @@ void setListSuppressedHandler(void (^handler)(bool on)) { gSetListSuppressed = h
 void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onChange); }
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
+
+NSRect panelFrame(const char *panel) { return [ADIFConsole.shared frameOfPanel:panel]; }
+
+void keepPanelFrame(const char *panel, NSRect frame) { [ADIFConsole.shared keepFrame:frame ofPanel:panel]; }
 
 bool stylesArrange() { return settings::stylesArrangePanels.get(); }
 

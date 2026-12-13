@@ -200,7 +200,7 @@ namespace logtools {
 // arguments (the Log Table's), else from the last time.
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
     if (!org.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Sort and Organize" size:NSMakeSize(760, 600) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Sort and Organize" identifier:@"organize.window" size:NSMakeSize(760, 600) headline:NO];
         org.w = w;
         org.doSort = ADIFCheckbox(@"Sort the records by:", YES);
         for (size_t i = 0; i < kSortKeys; ++i) {

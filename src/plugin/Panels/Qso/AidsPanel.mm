@@ -100,7 +100,6 @@ static void makeAidsPanel() {
         [gAidsPanel.empty.widthAnchor constraintEqualToAnchor:gAidsPanel.view.widthAnchor],
     ]];
     gAidsPanel.host = windowing::hostContent(w, scroll);  // in this window or a console frame
-    [w center];
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
 }

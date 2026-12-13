@@ -83,6 +83,7 @@
 #import "Tools/TqslPassphrase.h"
 #import "Tools/Uploads.h"
 #import "Windowing/Console.h"
+#import "Windowing/WindowFrames.h"
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
 #include "adif_layout.h"
@@ -841,6 +842,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 adifhost::app(NPPM_ADDTOOLBARICON_FORDARKMODE, (uintptr_t)funcItem[kCmdSpots]._cmdID, (intptr_t) "toolbar-spots.png");
                 break;
             case NPPN_SHUTDOWN:
+                windowing::keepShownFrames();  // while a setting may still be kept
                 adifhost::setReady(false);
                 capture::shutdown();
                 syncengine::shutdown();
