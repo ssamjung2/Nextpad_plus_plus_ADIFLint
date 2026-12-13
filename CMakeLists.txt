@@ -88,6 +88,7 @@ add_library(adif_core STATIC
     src/core/adif_flags.cpp
     src/core/adif_needs.cpp
     src/core/adif_worked.cpp
+    src/core/adif_reference.cpp
     src/core/adif_regions.cpp
     src/core/adif_solar.cpp
     src/core/adif_sun.cpp

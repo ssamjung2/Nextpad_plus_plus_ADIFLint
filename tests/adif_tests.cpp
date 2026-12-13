@@ -32,6 +32,7 @@
 #include "adif_needs.h"
 #include "adif_worked.h"
 #include "adif_regions.h"
+#include "adif_reference.h"
 #include "adif_sun.h"
 #include "adif_pmtiles.h"
 #include "adif_mvt.h"
@@ -1744,6 +1745,19 @@ static void testCountry() {
     CHECK(t.lookup("JA1XYZ", &ja) && ja.hasUtcOffset && ja.utcOffset == 9 && t.lookup("VU2ABC", &vu) && vu.utcOffset == 5.5 &&
               t.lookup("K1AB", &us) && us.utcOffset == -5,
           "UTC offsets: Japan %+.1f, India %+.1f, the US %+.1f", ja.utcOffset, vu.utcOffset, us.utcOffset);
+    // The ITU Region, from where the file puts each: the three Regions' lines run between these.
+    const std::pair<const char *, int> kRegions[] = {
+        {"K1AB", 2},   {"VE3ABC", 2}, {"KH6ABC", 2}, {"KL7AB", 2},  {"OX3XX", 2},  {"PY2AA", 2},  {"CE0YAA", 2}, {"KH3AB", 2},  // Johnston: east of 170 W
+        {"TF3AB", 1},  {"CU2AB", 1},  {"EA8ABC", 1}, {"ZS6AB", 1},  {"4X1AB", 1},  {"UA9AB", 1},  {"JT1AB", 1},  {"FR4AB", 1},
+        {"EP2AB", 3},  {"JA1XYZ", 3}, {"VU2ABC", 3}, {"VK2AB", 3},  {"ZL1AB", 3},  {"KH2ZZ", 3},  {"KH8ZZ", 3},  {"FO5AB", 3},
+    };
+    std::string regions;
+    for (const auto &[call, region] : kRegions) {
+        CountryInfo e;
+        const int got = t.lookup(call, &e) ? reference::ituRegion(e) : -1;
+        if (got != region) regions += std::string(call) + " " + std::to_string(got) + " ";
+    }
+    CHECK(regions.empty(), "ITU Regions: %s", regions.c_str());
     const long long noon = 1792929600;  // 2026-10-25 12:00:00 UTC
     CHECK(localTimeText(noon, 9) == "21:00 (UTC+9)" && localTimeText(noon, 5.5) == "17:30 (UTC+5:30)" &&
               localTimeText(noon, -5) == "07:00 (UTC-5)" && localTimeText(noon, 0) == "12:00 (UTC)" && localTimeText(noon - 13 * 3600, -5) == "18:00 (UTC-5)" &&
@@ -6764,6 +6778,70 @@ static void testOperatingAids() {
     CHECK(cues.size() == 2 && cues[1].text == "Synced: every QSO is uploaded to QRZ.com, LoTW", "aids: synced");
 }
 
+// The reference tables' shape, and what each row must have. The rows themselves are the sources', not this test's: it says what
+// would be wrong in any of them (a band left out, a segment out of order or outside its band, a centre outside the plan).
+static void testReference() {
+    using namespace adif::reference;
+    std::string before;
+    bool ordered = !qCodes().empty(), worded = ordered;
+    for (const QCode &q : qCodes()) {
+        ordered = ordered && before < q.code;
+        worded = worded && std::strlen(q.code) == 3 && q.code[0] == 'Q' && *q.text;
+        before = q.code;
+    }
+    CHECK(ordered && worded && qCodes().size() == 20, "twenty Q-codes, in the alphabet's order, each with its words");
+    CHECK(*qCodesSource().url && *qCodesSource().dated && *qCodesMeaningSource().url && *qCodesMeaningSource().read, "the Q-codes' sources are dated");
+    const char *const bands[] = {"160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"};
+    std::string wrong;
+    for (int region = 1; region <= 3; ++region) {
+        CHECK(*bandPlanSource(region).title && *bandPlanSource(region).dated && *bandPlanSource(region).read, "Region %d's plan has its source", region);
+        for (const char *band : bands) {
+            const BandPlan *p = bandPlan(region, band);
+            const std::string at = std::to_string(region) + " " + band + "; ";
+            if (!p || p->segments.empty()) {
+                wrong += "none: " + at;
+                continue;
+            }
+            auto inBand = [&](double khz) { return bandForFrequency(std::to_string(khz / 1000)) == band; };
+            double lo = 0;
+            for (const Segment &s : p->segments) {
+                if (s.lo >= s.hi || s.lo < lo) wrong += "order: " + at;
+                if (!inBand(s.lo + 0.1) || !inBand(s.hi - 0.1)) wrong += "outside the band: " + at;
+                if (!*useText(s.use)) wrong += "no words: " + at;
+                lo = s.lo;
+            }
+            for (const Centre &c : p->centres)
+                if (c.khz < p->segments.front().lo || c.khz > p->segments.back().hi || !*activityText(c.activity)) wrong += "centre: " + at;
+            for (bool brief : {false, true}) {  // as lines: in order, none over another, the first and the last frequency kept
+                std::vector<Segment> lines = planLines(*p, brief);
+                for (size_t i = 1; i < lines.size(); ++i)
+                    if (lines[i].lo < lines[i - 1].hi) wrong += "lines: " + at;
+                if (lines.empty() || lines.front().lo != p->segments.front().lo || lines.back().hi != p->segments.back().hi) wrong += "ends: " + at;
+            }
+        }
+    }
+    CHECK(wrong.empty() && bandPlans().size() == 30, "ten bands in each Region's plan, %zu in all: %s", bandPlans().size(), wrong.c_str());
+    CHECK(!bandPlan(2, "6m") && !bandPlan(0, "20m") && !bandPlan(2, "") && bandPlan(2, "20M"), "no plan for a band the tables don't have");
+    // Neighbours for one use on one line: 14.000-14.070 CW in Region 1 when brief, 14.060 its own segment in print.
+    std::vector<Segment> twenty = planLines(*bandPlan(1, "20m"), true);
+    CHECK(twenty.size() == 5 && twenty[0].hi == 14070 && twenty[1].hi == 14099 && twenty[2].use == Use::Beacons && twenty[4].lo == 14112,
+          "20 m in brief, Region 1: %zu lines", twenty.size());
+    // The second of two that overlap in print starts where the first ends.
+    std::vector<Segment> eighty = planLines(*bandPlan(1, "80m"), false);
+    bool from3620 = false;
+    for (const Segment &s : eighty) from3620 |= s.lo == 3620 && s.use == Use::All;
+    CHECK(from3620, "3600-3620 and 3600-3650: the second from 3620");
+    // The Regions, where an entity lies plainly on one side; those told by name in the Regulations; none.
+    auto region = [](int dxcc, double lat, double lon) {
+        CountryInfo c;
+        c.dxcc = dxcc, c.lat = lat, c.lon = lon;
+        return ituRegion(c);
+    };
+    CHECK(region(291, 37.6, -91.9) == 2 && region(230, 51, 10) == 1 && region(339, 36.4, 138.4) == 3, "the US 2, Germany 1, Japan 3");
+    CHECK(region(330, 32, 53) == 3 && region(15, 55.9, 84) == 1 && region(13, -90, 0) == 0 && region(0, 10, 10) == 0,
+          "Iran 3 and Asiatic Russia 1 by name, Antarctica and no entity none");
+}
+
 // The suggestions' turns from one call to the next (aids::Suggester): moved on when the timing says so, Skip, what is covered or
 // dismissed left out.
 static void testSuggesterTurns() {
@@ -7820,6 +7898,7 @@ int main(int argc, char **argv) {
     testOperatingStyles();
     testOperatingAids();
     testSuggesterTurns();
+    testReference();
     testScripts();
     testLayouts();
     testSettings();
