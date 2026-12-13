@@ -277,6 +277,18 @@ void left() {
           "Window frames: in full screen, the frame from before it stays the one kept (%s)",
           said(toolFrame("checklog.window")).UTF8String);
 
+    // A move that comes as the displays change is AppKit's, which brings the windows of one unplugged to another: the place it was left
+    // in stays the one kept.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+    moveTo(check, at(300, 200, 700, 420));
+    untouched = same(toolFrame("checklog.window"), checkLogAt());
+    pump(2);
+    moveTo(check, at(310, 200, 700, 420));
+    bool kept = same(toolFrame("checklog.window"), at(310, 200, 700, 420));
+    moveTo(check, checkLogAt());
+    CHECK(untouched && kept, "Window frames: a window moved as the displays change keeps the place it was left in; the next move is kept (%d, %d)",
+          untouched, kept);
+
     // Nextpad++ quits with windows on screen: a move just made is kept, and a window the layout in force had nowhere.
     CHECK(activity.visible && same(activity.frame, activityAt()) && NSIsEmptyRect(inLayout("qso-spots-details", "activity")),
           "Window frames: Sync Activity, left in Logging, is still where it was in QSO + Spots, which has it nowhere yet");

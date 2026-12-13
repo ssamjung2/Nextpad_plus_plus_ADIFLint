@@ -20,7 +20,9 @@ namespace {
 
 namespace layout = adif::layout;
 
-const NSTimeInterval kSettle = 0.5;  // as a console divider's (Console.mm, queueSave)
+const NSTimeInterval kSettle = 0.5;         // as a console divider's (Console.mm, queueSave)
+const NSTimeInterval kScreensSettle = 2.0;  // how long after the displays changed a window's move is taken for AppKit's
+NSTimeInterval gScreensChanged = -kScreensSettle;  // when they last did (systemUptime)
 
 NSRect rectOf(const layout::Frame &f) { return NSMakeRect(f.x, f.y, f.w, f.h); }
 layout::Frame frameOf(NSRect r) { return {NSMinX(r), NSMinY(r), NSWidth(r), NSHeight(r)}; }
@@ -182,10 +184,11 @@ bool onAScreen(NSRect r) {
     NSWindow *w = _window;
     if (!w || _fullScreen) return;
     NSRect now = w.frame, was = _given;
-    // Not the user's: a window never left anywhere fitted to its content, its top left corner where it was; or one AppKit brought
-    // back from a screen that is gone (it is left there no more than on the screen it came from, which may come back).
+    // Not the user's: a window never left anywhere fitted to its content, its top left corner where it was; or one AppKit moved as a
+    // display was unplugged, plugged in or set otherwise. The place it was left in stays kept, for when its screen is back.
     BOOL grew = !_left && NSMinX(now) == NSMinX(was) && NSMaxY(now) == NSMaxY(was);
-    if (grew || !onAScreen(was)) {
+    BOOL rescued = !onAScreen(was) || NSProcessInfo.processInfo.systemUptime - gScreensChanged < kScreensSettle + kSettle;
+    if (grew || rescued) {
         _given = now;
         return;
     }
@@ -246,7 +249,12 @@ const void *const kKeeper = &kKeeper;
 ADIFFrameKeeper *keeperOf(NSWindow *window) { return window ? objc_getAssociatedObject(window, kKeeper) : nil; }
 
 NSHashTable<ADIFFrameKeeper *> *keepers() {
-    static NSHashTable<ADIFFrameKeeper *> *all = [NSHashTable weakObjectsHashTable];
+    static NSHashTable<ADIFFrameKeeper *> *all;
+    if (!all) {
+        all = [NSHashTable weakObjectsHashTable];
+        ui::observe(NSApplicationDidChangeScreenParametersNotification, nil, nil,
+                    ^(NSNotification *) { gScreensChanged = NSProcessInfo.processInfo.systemUptime; });
+    }
     return all;
 }
 
