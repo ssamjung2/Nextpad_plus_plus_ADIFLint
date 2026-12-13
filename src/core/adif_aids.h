@@ -119,6 +119,10 @@ private:
     styles::OperatingStyle style_ = styles::OperatingStyle::Social;
 };
 
+/// Whether two settled calls are one contact: the same, or one typed further than the other (W1A, where a pause in the typing caught
+/// it, then W1AW). No call is a contact of its own.
+bool sameContact(std::string_view a, std::string_view b);
+
 // Whether `notes` already mention the category (its words, in English, or the prompt's Note words).
 bool mentioned(Category c, std::string_view notes, std::string_view noteWords = {});
 
@@ -140,5 +144,61 @@ struct Cue {
     int severity = 0;  // 0 fine, 1 note, 2 warning
 };
 std::vector<Cue> portableCues(const PortableState &s);
+
+// MARK: - The panel's blocks
+
+/// The panel is five blocks in a fixed order: the style's facts as a verdict or a count; the scripts, as steps; your QSOs with the
+/// call; the suggestions; the band plan and the Q-codes.
+enum class Block { Now, SendNext, Before, YouMight, Reference };
+constexpr int kBlockCount = 5;
+std::string_view blockId(Block b);  // "now", "send", "before", "might", "reference" (in the view's identifiers)
+const char *blockTitle(Block b);    // English, for tr()
+
+/// How high the panel's visible area is, which decides how much each block shows. The same thresholds at every text size.
+enum class Height { Short, Middle, Tall };
+constexpr double kMiddleFrom = 120, kMiddleTo = 320;  ///< points: Short is under the first, Tall over the second
+Height heightOf(double points);
+
+/// What there is to show.
+struct Known {
+    styles::OperatingStyle style = styles::OperatingStyle::Social;
+    Height height = Height::Middle;
+    bool contact = false;    ///< a call in New QSO
+    size_t facts = 0;        ///< the style's facts
+    size_t steps = 0;        ///< the scripts for the style, the mode and the moment
+    bool noScripts = false;  ///< why there are none, to be said (no mode yet, or a mode whose program makes its own messages)
+    size_t history = 0;      ///< the most QSOs Before lists, as the menu says; 0: no Before
+    size_t earlier = 0;      ///< your QSOs with the call
+    size_t suggestions = 0;
+    bool allDismissed = false;
+    bool reference = false;  ///< asked for, with a contact in hand too
+};
+
+/// How much of a block shows: one line; what its height allows; all of it.
+enum class Size { OneLine, Brief, Full };
+struct Placed {
+    Block block;
+    Size size;
+    size_t items = 0;  ///< how many: facts, steps, earlier QSOs under Before's first line, suggestions
+};
+struct Plan {
+    std::vector<Placed> blocks;  ///< in the order they show
+    size_t waiting = 0;          ///< suggestions the panel is too short for, which its header counts
+    bool has(Block b) const;
+    const Placed *find(Block b) const;
+};
+/// Which blocks show, in what order and at what size: a pure function of the style, the height and what is known.
+///   Now        one line; from 120 points every fact, the first as a banner or a count. Nothing in Social, where Before leads.
+///   Send next  the next step, one line; from 120 the next open and one more; over 320 every step.
+///   Before     from 120 (in Social always) one line; over 320 the newest QSOs under it too, three, or the last one or ten when the
+///              menu says so.
+///   You might  over 320 alone; under it `waiting` has their count.
+///   Reference  from 120 with no contact in hand; over 320 when asked for too.
+Plan plan(const Known &k);
+
+/// The order Now's facts are said in, by their severities: what is wrong first, so it leads; the rest as they came, the most useful
+/// first (the end of a short panel's one line may be cut). In Chasing what to note comes next: the form isn't where the spot says.
+/// Elsewhere a note can stand for hours (QSOs waiting to upload), and would hide the count.
+std::vector<size_t> factOrder(styles::OperatingStyle style, const std::vector<int> &severities);
 
 }  // namespace adif::aids

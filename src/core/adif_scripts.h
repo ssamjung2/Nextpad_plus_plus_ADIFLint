@@ -11,6 +11,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +61,29 @@ std::string newId(const std::vector<Script> &scripts);
 // The scripts Operating Aids shows for a style (an aids style bit), a mode group, and before a
 // contact (no call yet) or during one, in their order.
 std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned styleBit, ModeGroup group, bool before);
+
+/// The scripts of one exchange as steps, in their order, one of them open: the next to send. Copying a step opens the one after it;
+/// any can be opened again. They start from the first at another exchange.
+class Steps {
+public:
+    /// The scripts now, by id, and the exchange they are for (`exchange`: the caller's words for the style, the mode, before or during
+    /// a contact, and whose). In the same exchange the open step stays (or the one now in its place, when it is hidden).
+    void set(const std::vector<std::string> &ids, const std::string &exchange);
+    size_t count() const { return ids_.size(); }
+    size_t open() const;  ///< the open step, from 0
+    bool copied(size_t step) const { return step < ids_.size() && copied_.count(ids_[step]) > 0; }
+    void choose(size_t step);  ///< open this one
+    void copy(size_t step);    ///< this one was copied: the one after it opens; the last stays open
+    /// The steps a block of `most` shows, in their order: the open one and those after it, then those before it (the last of them
+    /// first) when it is near the end.
+    std::vector<size_t> shown(size_t most) const;
+
+private:
+    std::vector<std::string> ids_;
+    std::string exchange_, open_;
+    size_t at_ = 0;  // where the open one was
+    std::set<std::string> copied_;
+};
 
 // The variables a script can use: {NAME}, and what it is (English, for tr()).
 struct Variable {

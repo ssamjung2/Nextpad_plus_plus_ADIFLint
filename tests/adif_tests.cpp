@@ -6778,6 +6778,101 @@ static void testOperatingAids() {
     CHECK(cues.size() == 2 && cues[1].text == "Synced: every QSO is uploaded to QRZ.com, LoTW", "aids: synced");
 }
 
+// The Operating Aids panel's blocks: which show, in what order, at what size, for each style, height and moment.
+static void testAidsBlocks() {
+    using namespace adif::aids;
+    using adif::styles::OperatingStyle;
+    CHECK(heightOf(119.9) == Height::Short && heightOf(120) == Height::Middle && heightOf(320) == Height::Middle && heightOf(320.1) == Height::Tall,
+          "under 120 points, 120 to 320, over 320");
+    auto said = [](const Plan &p) {  // "send:brief:2 reference:brief:0 (waiting 2)"
+        static const char *const kSizes[] = {"line", "brief", "full"};
+        std::string out;
+        for (const Placed &b : p.blocks) out += std::string(blockId(b.block)) + ":" + kSizes[(int)b.size] + ":" + std::to_string(b.items) + " ";
+        return out + "waiting " + std::to_string(p.waiting);
+    };
+    Known k;
+    k.facts = 3, k.steps = 5, k.history = 3, k.earlier = 7, k.suggestions = 2;
+    auto at = [&](OperatingStyle style, Height h, bool contact) {
+        k.style = style, k.height = h, k.contact = contact;
+        return said(plan(k));
+    };
+    for (OperatingStyle s : {OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {  // Now leads
+        const char *name = styles::title(s);
+        CHECK(at(s, Height::Short, true) == "now:line:1 send:line:1 waiting 2", "%s under 120: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Middle, true) == "now:brief:3 send:brief:2 before:line:0 waiting 2", "%s, 120 to 320: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Tall, true) == "now:full:3 send:full:5 before:full:3 might:full:2 waiting 0", "%s over 320: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Short, false) == "now:line:1 send:line:1 waiting 2", "%s under 120, no contact: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Middle, false) == "now:brief:3 send:brief:2 reference:brief:0 waiting 2", "%s, 120 to 320, no contact: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Tall, false) == "now:full:3 send:full:5 might:full:2 reference:full:0 waiting 0", "%s over 320, no contact: %s", name,
+              said(plan(k)).c_str());
+    }
+    k.facts = 0;  // Social has none: Before leads, under 120 too
+    CHECK(at(OperatingStyle::Social, Height::Short, true) == "before:line:0 send:line:1 waiting 2", "Social under 120: %s", said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Middle, true) == "before:line:0 send:brief:2 waiting 2", "Social, 120 to 320: %s", said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "before:full:3 send:full:5 might:full:2 waiting 0", "Social over 320: %s", said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Middle, false) == "send:brief:2 reference:brief:0 waiting 2", "Social, no contact: %s", said(plan(k)).c_str());
+    k.reference = true;  // asked for: with a contact in hand, over 320 alone
+    CHECK(plan(k).has(Block::Reference) && (k.height = Height::Tall, k.contact = true, plan(k).has(Block::Reference)) &&
+              (k.height = Height::Middle, !plan(k).has(Block::Reference)) && (k.height = Height::Short, k.contact = false, !plan(k).has(Block::Reference)),
+          "Reference asked for: over 320 with a contact; never under 120");
+    k.reference = false;
+    // Previous QSOs as the menu says: none, the last one, ten; fewer than it allows.
+    k.history = 0;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "send:full:5 might:full:2 waiting 0", "Previous QSOs, none: %s", said(plan(k)).c_str());
+    k.history = 1;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:1 ") == 0, "Previous QSOs, the last: %s", said(plan(k)).c_str());
+    k.history = 10;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:7 ") == 0, "Previous QSOs, ten, and there are seven: %s", said(plan(k)).c_str());
+    k.history = 3, k.earlier = 0;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:0 ") == 0, "a first QSO: Before says so, with none under it");
+    // Nothing to send: no block, unless there is a reason to say; nothing to suggest: no block, unless all are dismissed.
+    k.steps = 0, k.suggestions = 0;
+    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "before:full:0 waiting 0", "no facts, scripts or suggestions: %s", said(plan(k)).c_str());
+    k.noScripts = k.allDismissed = true;
+    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "send:full:0 before:full:0 might:full:0 waiting 0", "why there are none: %s", said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Contest, Height::Short, true) == "send:line:0 waiting 0", "and under 120: %s", said(plan(k)).c_str());
+    // Now's order: what is wrong leads; in Chasing what to note comes next (the form isn't where the spot says).
+    const std::vector<int> severities = {0, 1, 2, 0};
+    CHECK((factOrder(OperatingStyle::Portable, severities) == std::vector<size_t>{2, 0, 1, 3}) &&
+              (factOrder(OperatingStyle::Chasing, severities) == std::vector<size_t>{2, 1, 0, 3}),
+          "the facts' order");
+}
+
+// The scripts as steps: the next open, a copy moving on, any opened again.
+static void testScriptSteps() {
+    adif::scripts::Steps s;
+    CHECK(s.count() == 0 && s.open() == 0 && s.shown(2).empty(), "no scripts, no steps");
+    const std::vector<std::string> five = {"answer", "report", "station", "over", "close"};
+    using Seen = std::vector<size_t>;
+    s.set(five, "social cw K1ABC");
+    CHECK(s.count() == 5 && s.open() == 0 && !s.copied(0) && s.shown(1) == Seen{0} && (s.shown(2) == Seen{0, 1}) && (s.shown(9) == Seen{0, 1, 2, 3, 4}),
+          "the first open, the others after it");
+    s.copy(0);
+    CHECK(s.open() == 1 && s.copied(0) && !s.copied(1) && (s.shown(2) == Seen{1, 2}), "a copy moves on to the next step");
+    s.choose(3);
+    CHECK(s.open() == 3 && !s.copied(2), "a click on a step opens it, the one passed over not copied");
+    s.copy(3), s.copy(4);
+    CHECK(s.open() == 4 && s.copied(4) && (s.shown(2) == Seen{3, 4}) && s.shown(1) == Seen{4}, "the last stays open, with the one before it");
+    s.choose(0);
+    s.copy(0);
+    CHECK(s.open() == 1 && s.copied(0), "a step opened again and copied again moves on again");
+    s.choose(2);
+    s.set({"answer", "report", "over", "close"}, "social cw K1ABC");  // the open one hidden: the one in its place opens
+    CHECK(s.open() == 2 && s.copied(0) && s.count() == 4, "the open script hidden: the next one opens in its place");
+    s.set(five, "social cw K1ABC");
+    CHECK(s.open() == 3, "shown again: \"over\" stays the open one");
+    s.set(five, "social cw W9XY");
+    CHECK(s.open() == 0 && !s.copied(0), "another contact: from the first step");
+    s.copy(0);
+    s.set({"qrl", "cq"}, "social cw ");
+    CHECK(s.open() == 0 && s.shown(2).size() == 2 && !s.copied(0), "no contact: the steps before one");
+    s.set({}, "social cw ");
+    s.copy(0), s.choose(7);
+    CHECK(s.count() == 0 && s.open() == 0 && s.shown(3).empty(), "none left: nothing to open or copy");
+    using adif::aids::sameContact;
+    CHECK(sameContact("W1A", "W1AW") && sameContact("", "") && !sameContact("W1AW", "W1AX") && !sameContact("", "W1AW"), "one call typed further is one contact");
+}
+
 // The reference tables' shape, and what each row must have. The rows themselves are the sources', not this test's: it says what
 // would be wrong in any of them (a band left out, a segment out of order or outside its band, a centre outside the plan).
 static void testReference() {
@@ -7898,6 +7993,8 @@ int main(int argc, char **argv) {
     testOperatingStyles();
     testOperatingAids();
     testSuggesterTurns();
+    testAidsBlocks();
+    testScriptSteps();
     testReference();
     testScripts();
     testLayouts();

@@ -228,10 +228,14 @@ void Suggester::skip(const Prompt &p) {
     stale_ = true;
 }
 
+bool sameContact(std::string_view a, std::string_view b) {
+    const size_t common = std::min(a.size(), b.size());  // one call typed further is the other's start
+    return a.empty() == b.empty() && a.substr(0, common) == b.substr(0, common);
+}
+
 const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing, Moment moment, bool seen) {
     const bool pause = moment != Moment::None, logged = moment == Moment::Logged;
-    const size_t common = std::min(contact_.size(), c.call.size());  // one call typed further is the other's start
-    const bool another = contact_.empty() != c.call.empty() || contact_.compare(0, common, c.call, 0, common) != 0;
+    const bool another = !sameContact(contact_, c.call);
     const bool moveOn = timing == Timing::Pauses ? logged || another : timing == Timing::AfterQso && logged;
     if (moveOn) {
         for (size_t prompt : seen_) toTheBack(prompt);
@@ -284,6 +288,68 @@ std::vector<Cue> portableCues(const PortableState &s) {
     if (s.offline) out.push_back({Cue::Offline, tr("Offline Mode: nothing is fetched or sent; you can keep operating"), 0});
     if (s.spots) out.push_back({Cue::Spots, tr("Spots every 5 minutes; the DX cluster and live feeds stay off to save power and data"), 0});
     return out;
+}
+
+// MARK: - The panel's blocks
+
+std::string_view blockId(Block b) {
+    switch (b) {
+        case Block::Now: return "now";
+        case Block::SendNext: return "send";
+        case Block::Before: return "before";
+        case Block::YouMight: return "might";
+        case Block::Reference: break;
+    }
+    return "reference";
+}
+
+const char *blockTitle(Block b) {
+    switch (b) {
+        case Block::Now: return N_("Now");
+        case Block::SendNext: return N_("Send next");
+        case Block::Before: return N_("Before");
+        case Block::YouMight: return N_("You might");
+        case Block::Reference: break;
+    }
+    return N_("Reference");
+}
+
+Height heightOf(double points) { return points < kMiddleFrom ? Height::Short : points > kMiddleTo ? Height::Tall : Height::Middle; }
+
+const Placed *Plan::find(Block b) const {
+    for (const Placed &p : blocks)
+        if (p.block == b) return &p;
+    return nullptr;
+}
+bool Plan::has(Block b) const { return find(b) != nullptr; }
+
+Plan plan(const Known &k) {
+    const bool social = k.style == styles::OperatingStyle::Social, tall = k.height == Height::Tall, small = k.height == Height::Short;
+    const Size size = small ? Size::OneLine : tall ? Size::Full : Size::Brief;
+    Plan out;
+    auto before = [&] {
+        if (!k.contact || !k.history || (small && !social)) return;
+        // Three at most, unless you asked for more ("The Last Ten").
+        const size_t listed = tall ? std::min(k.history, k.earlier) : 0;
+        out.blocks.push_back({Block::Before, tall ? Size::Full : Size::OneLine, listed});
+    };
+    if (social) before();
+    else if (k.facts) out.blocks.push_back({Block::Now, size, small ? 1 : k.facts});
+    const size_t steps = small ? 1 : tall ? k.steps : 2;
+    if (k.steps || k.noScripts) out.blocks.push_back({Block::SendNext, size, std::min(steps, k.steps)});
+    if (!social) before();
+    if (tall && (k.suggestions || k.allDismissed)) out.blocks.push_back({Block::YouMight, size, k.suggestions});
+    if (!tall) out.waiting = k.suggestions;
+    if (!small && (!k.contact || (tall && k.reference))) out.blocks.push_back({Block::Reference, size, 0});
+    return out;
+}
+
+std::vector<size_t> factOrder(styles::OperatingStyle style, const std::vector<int> &severities) {
+    std::vector<size_t> order(severities.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    auto weight = [&](size_t i) { return severities[i] == 2 ? 2 : severities[i] == 1 && style == styles::OperatingStyle::Chasing ? 1 : 0; };
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return weight(a) > weight(b); });
+    return order;
 }
 
 }  // namespace adif::aids

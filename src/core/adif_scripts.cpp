@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <numeric>
 
 namespace adif::scripts {
 namespace {
@@ -385,6 +386,39 @@ std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsig
     std::vector<const Script *> out;
     for (const Script &s : scripts)
         if (s.shown && (s.styles & styleBit) && (s.modes & modeBit(group)) && s.before == before) out.push_back(&s);
+    return out;
+}
+
+void Steps::set(const std::vector<std::string> &ids, const std::string &exchange) {
+    ids_ = ids;
+    if (exchange != exchange_) {
+        exchange_ = exchange;
+        copied_.clear();
+        at_ = 0;
+    } else {
+        for (size_t i = 0; i < ids_.size(); ++i)
+            if (ids_[i] == open_) at_ = i;
+        at_ = ids_.empty() ? 0 : std::min(at_, ids_.size() - 1);
+    }
+    open_ = ids_.empty() ? std::string() : ids_[at_];
+}
+
+size_t Steps::open() const { return at_; }
+
+void Steps::choose(size_t step) {
+    if (step < ids_.size()) at_ = step, open_ = ids_[step];
+}
+
+void Steps::copy(size_t step) {
+    if (step >= ids_.size()) return;
+    copied_.insert(ids_[step]);
+    choose(std::min(step + 1, ids_.size() - 1));
+}
+
+std::vector<size_t> Steps::shown(size_t most) const {
+    const size_t n = std::min(most, ids_.size()), first = std::min(at_, ids_.size() - n);
+    std::vector<size_t> out(n);
+    std::iota(out.begin(), out.end(), first);
     return out;
 }
 
