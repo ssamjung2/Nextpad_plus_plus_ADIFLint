@@ -3617,6 +3617,9 @@
   "Each line with its symbol, the groups under their headings": "각 줄에 기호를 붙이고, 묶음은 머리글 아래에",
   "Each line on a card of its own, tinted in the colour, the groups under their headings": "각 줄을 저마다의 카드에, 선택한 색으로 옅게 물들이고, 묶음은 머리글 아래에",
   "A dark block lit in the colour, as the Clocks are, the same in light and dark": "시계처럼 어두운 블록에 선택한 색으로 켜짐. 라이트와 다크 모드에서 똑같이",
-  "{panel} Settings…": "{panel} 설정…"
+  "{panel} Settings…": "{panel} 설정…",
+  "No suggestions left: you have dismissed them all": "남은 제안이 없습니다: 모두 숨겼습니다",
+  "Bring Back": "되돌리기",
+  "Bring back every dismissed suggestion, in every operating style": "모든 운용 스타일에서 숨긴 제안을 모두 되돌리기"
  }
 }

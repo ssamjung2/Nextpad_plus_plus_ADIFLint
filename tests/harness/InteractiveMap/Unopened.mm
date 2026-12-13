@@ -79,11 +79,12 @@ void unopened() {
             if (pw && viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"aids.next.%d", k])) ++links;
         return links;
     };
-    auto typeCall = [&](NSString *call) {
+    auto typeCall = [&](NSString *call) {  // and the aids are for it: they follow a call once it has settled
         NSTextField *f = qsoControl(qw, @"CALL");
         f.stringValue = call;
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
-        pump(0.5);
+        waitUntil([&] { return rowsSaid().find(std::string("with ") + call.UTF8String) != std::string::npos; });
+        pump(0.2);
     };
     const std::string none = "No opportunities: Live shows the spots, with the Spots layer on";
     std::string empty = rowsSaid();

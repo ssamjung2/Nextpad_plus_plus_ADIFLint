@@ -389,7 +389,7 @@ void aids();
 #pragma mark - OperatingAidsPanel
 
 namespace operatingaidspanel {
-/// Suggestions in each style: as many as the menu says.
+/// Suggestions: as many as the menu says in each style, new ones for each new call, all dismissed said; nothing changed while typing.
 void suggestions();
 }  // namespace operatingaidspanel
 

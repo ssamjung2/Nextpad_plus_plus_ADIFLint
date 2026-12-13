@@ -66,11 +66,12 @@ void aids() {
                 all += std::string(all.empty() ? "" : " | ") + ((NSTextField *)v).stringValue.UTF8String;
         return all;
     };
-    auto typeCall = [&](NSString *call) {
+    auto typeCall = [&](NSString *call) {  // and the aids are for it: they follow a call once it has settled
         NSTextField *f = qsoControl(aw, @"CALL");
         f.stringValue = call;
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
-        pump(0.5);
+        waitUntil([&] { return rowsSaid().find(std::string("with ") + call.UTF8String) != std::string::npos; });
+        pump(0.2);
     };
     // The aids' menu (Control-click them): an item by the start of its title, in any submenu.
     auto optionsItem = [&](NSString *prefix) -> std::pair<NSMenu *, NSInteger> {

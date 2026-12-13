@@ -35,10 +35,10 @@ struct AidsEarlierQso {
 
 struct AidsState {
     bool hidden = false;  // Hide: until ADIF Lint starts again
-    size_t skip = 0;      // Skip pressed since the suggestions were chosen afresh
-    std::string call;     // the call they are for
-    bool chosen = false;  // chosen at least once
-    std::vector<aids::Suggestion> shown;
+    std::string call;     // the call they are for: CALL as it last settled (updateAids)
+    std::string entered;  // CALL as it was when its field was left, or the panel opened or pressed: settled, whatever the lookup says
+    aids::Suggester suggester;            // the suggestions and their turns, kept from one call to the next
+    std::vector<aids::Suggestion> shown;  // those the panel shows
     size_t facts = 0;                      // the rows before the suggestions
     std::vector<std::string> scriptIds;    // by row: a script's id ("" for the other rows), for its Dismiss
     std::vector<std::string> scriptTexts;  // by row: a script's text as the row shows it (written out), for its Copy

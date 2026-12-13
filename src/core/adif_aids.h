@@ -34,8 +34,8 @@ Level parseLevel(std::string_view s);  // "off", "minimal", "standard", "more"; 
 std::string_view levelId(Level l);
 size_t shown(Level l);
 
-// When the suggestions change: at natural pauses (a new call, a QSO logged), only after each QSO,
-// or only when asked (Next).
+// When the suggestions move on to the next ones: at natural pauses (a new call, a QSO logged), only after each QSO,
+// or only when asked (Skip).
 enum class Timing { Pauses, AfterQso, Manual };
 Timing parseTiming(std::string_view s);  // "pauses", "after", "manual"; else Pauses
 std::string_view timingId(Timing t);
@@ -65,7 +65,6 @@ struct Context {
     std::set<std::string> dismissed;                 // prompt ids
     std::set<std::string> off;                       // category ids turned off
     std::vector<std::string> noteWords;              // each prompt's Note words as shown (translated), by library index
-    size_t skip = 0;                                 // Skip pressed so many times since the call changed
     Level level = Level::Standard;
     unsigned modes = 0;                              // the QSO's mode group (scripts::modeBit); 0 not known: any
 };
@@ -74,11 +73,51 @@ struct Suggestion {
     const Prompt *prompt = nullptr;
     std::string why;  // when the reason isn't plain (translated); "" none
 };
-// The suggestions for now, in the order of a QSO, from the skip'th one eligible, wrapping round:
-// without a call, only those for before a contact (listening first); with one, name and QTH while
-// either is empty, the report while one is, no topic the notes (this QSO's or earlier ones')
-// already mention; only those for the style, and for the mode when it is known.
-std::vector<Suggestion> suggest(const Context &c);
+// The suggestions for now, the first ones eligible in `order` (the library's prompts as they come up next, by library index;
+// empty: the library's order, a QSO's): without a call, only those for before a contact (listening first); with one, name and
+// QTH while either is empty, the report while one is, no topic the notes (this QSO's or earlier ones') already mention; only
+// those for the style, and for the mode when it is known.
+std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order = {});
+
+/// Whether there is nothing to suggest because of what you dismissed: bringing it back would bring a suggestion. (The others may be
+/// covered by the notes.) False when there would be none anyway, and at Level::Off.
+bool allDismissed(const Context &c);
+
+/// What has happened in New QSO since the suggestions were last looked at.
+enum class Moment {
+    None,     ///< nothing to move on for: a field other than the call changed, a spot came
+    Settled,  ///< the call isn't being typed any more (the lookup's answer, or its field left)
+    Logged,   ///< a QSO was logged
+};
+
+/// The suggestions for the contact in hand, and their turns, kept from one call to the next. When the suggestions move on, those the
+/// operator has seen since they last did go to the back, and a skipped one at once, so every other suggestion for the contact comes up
+/// before any is seen again. One nobody saw, or that isn't eligible for this contact (its topic covered, another mode's), keeps its place.
+class Suggester {
+public:
+    Suggester();
+    /// The suggestions for `c` (its call settled, or none) at `moment`. `seen`: the operator sees them now (not in a closed panel,
+    /// say). They move on when `timing` says so, seen now or not: at Pauses, when the contact changes and when a QSO is logged; at
+    /// AfterQso, when one is logged; at Manual, never. Seen, they are chosen again without moving on when the contact or the style
+    /// changes, or, at Pauses, the call settles again (its topics may be covered now); else they stay as they were, to be read.
+    /// Unseen, they are chosen again each time, so they are always this contact's.
+    /// A call typed further is the same contact (W1A, where a pause in the typing caught it, then W1AW).
+    const std::vector<Suggestion> &update(const Context &c, Timing timing, Moment moment, bool seen);
+    /// Skip: this one to the back, the others as they are; chosen again at the next update.
+    void skip(const Prompt &p);
+    /// An option, Dismiss or Note changed what is eligible: chosen again at the next update, without moving on.
+    void chooseAgain() { stale_ = true; }
+
+private:
+    void toTheBack(size_t prompt);
+
+    std::vector<size_t> order_;      // library indexes, the next to come up first
+    std::vector<Suggestion> shown_;
+    std::vector<size_t> seen_;       // library indexes: seen since they last moved on, the first seen first
+    std::string contact_;            // the settled call of the contact in hand, "" none
+    bool stale_ = true;
+    styles::OperatingStyle style_ = styles::OperatingStyle::Social;
+};
 
 // Whether `notes` already mention the category (its words, in English, or the prompt's Note words).
 bool mentioned(Category c, std::string_view notes, std::string_view noteWords = {});

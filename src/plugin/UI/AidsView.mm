@@ -185,6 +185,10 @@ static const CGFloat kAidCorner = 6;  // a card's corners, and the status displa
             [links addObject:link(T(@"Dismiss"), named(@"dismiss"), T(@"Don't suggest this again (the menu brings dismissed suggestions back)"), row, plain)];
         } else if (r.next) {
             [links addObject:link(T(@"Next"), named(@"next"), T(@"Choose it on the map: the next opportunity (⌥⌘G in the Map)"), row, plain)];
+        } else if (r.restore) {
+            NSButton *back = link(T(@"Bring Back"), named(@"restore"), T(@"Bring back every dismissed suggestion, in every operating style"), row, plain);
+            back.accessibilityLabel = T(@"Bring Back Dismissed Suggestions");
+            [links addObject:back];
         } else if (script) {
             NSButton *copy = link(T(@"Copy"), named(@"copy"), T(@"Copy the script, as written out, to paste into your keyer or digital-mode program"), row, plain);
             copy.accessibilityLabel = [NSString stringWithFormat:@"%@: %@", T(@"Copy"), ADIFString(r.title)];  // which one, as its row is said

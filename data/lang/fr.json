@@ -3719,6 +3719,9 @@
   "Each line with its symbol, the groups under their headings": "Chaque ligne avec son symbole, les groupes sous leurs titres",
   "Each line on a card of its own, tinted in the colour, the groups under their headings": "Chaque ligne sur sa propre carte, teintée de la couleur, les groupes sous leurs titres",
   "A dark block lit in the colour, as the Clocks are, the same in light and dark": "Un bloc sombre éclairé de la couleur, comme les horloges, identique en apparence claire ou sombre",
-  "{panel} Settings…": "Réglages de {panel}…"
+  "{panel} Settings…": "Réglages de {panel}…",
+  "No suggestions left: you have dismissed them all": "Plus aucune suggestion : vous les avez toutes écartées",
+  "Bring Back": "Rétablir",
+  "Bring back every dismissed suggestion, in every operating style": "Rétablir toutes les suggestions écartées, dans tous les styles d'opération"
  }
 }

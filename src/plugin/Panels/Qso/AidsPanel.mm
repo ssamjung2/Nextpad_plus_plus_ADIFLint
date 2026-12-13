@@ -53,6 +53,19 @@ namespace aidspanel {
 static void aidPressed(NSString *action, NSInteger row);
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
 
+// New QSO's CALL as it is now, in capitals.
+static std::string callNow() {
+    std::string call = qsoValue("CALL");
+    for (char &c : call) c = (char)std::toupper((unsigned char)c);
+    return call;
+}
+// CALL is entered, not being typed: the aids are for it from now on. Whether they weren't already.
+static bool callEntered() {
+    if (!gNewQso.qso) return false;
+    gAids.entered = callNow();
+    return gAids.entered != gAids.call;
+}
+
 static struct {
     ADIFAidsView *view;
     ADIFAidsDocument *document;
@@ -102,6 +115,10 @@ static void makeAidsPanel() {
     gAidsPanel.host = windowing::hostContent(w, scroll);  // in this window or a console frame
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
+    // CALL left before the lookup answers: the call has settled, and the form's check (0.15 s after the last key) brings the aids.
+    ui::observe(NSControlTextDidEndEditingNotification, nil, nil, ^(NSNotification *) {
+        if (callEntered()) newqso::scheduleQsoCheck();
+    });
 }
 
 // The aids in their panel (made when it first opens; kept up to date while it is closed), in the
@@ -126,7 +143,8 @@ bool aidsPanelShown() { return gAidsPanel.host.shown; }
 void openAidsPanel() {
     makeAidsPanel();
     [gAidsPanel.host show];
-    if (gNewQso.qso) updateAids(false, false);
+    callEntered();
+    if (gNewQso.qso) updateAids(true, false);
     else showAids(nil, {}, nil, NO);  // no New QSO yet: why there are none
 }
 void closeAidsPanel() {
@@ -229,11 +247,16 @@ void scriptsChanged() {
 }
 
 // The aids as things are: the style's facts (Chasing's opportunities, Portable's state, the contest),
-// your QSOs with the call before, the scripts for the mode, and the suggestions (afresh at a natural
-// pause: a new call or the lookup's answer, a QSO logged; or only after each QSO; or only on Skip,
-// as its timing says). `pause`: a natural pause now; `logged`: a QSO was just logged.
+// your QSOs with the call before, the scripts for the mode, and the suggestions (moved on at a natural
+// pause: a new call, a QSO logged; or only after each QSO; or only on Skip, as their timing says).
+// `pause`: a natural pause now; `logged`: a QSO was just logged. While a call is being typed nothing
+// changes: it counts once it settles, looked up (0.6 s after the last key), or its field left.
 void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
+    const std::string call = callNow();
+    const bool another = call != gAids.call;
+    if (another && !call.empty() && call != gNewQso.lookup.call && call != gAids.entered) return;  // being typed
+    gAids.call = call;
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if (!style) return showAids(nil, {}, nil, NO);
     if (gAids.hidden) return showAids(T(@"Operating Aids: hidden"), {}, aidsMenu(*style), YES, style);
@@ -243,8 +266,6 @@ void updateAids(bool pause, bool logged) {
     std::vector<std::string> scriptIds, scriptTexts;
     try {
         NppHandle h = adifhost::scintilla();
-        std::string call = qsoValue("CALL");
-        for (char &c : call) c = (char)std::toupper((unsigned char)c);
         aidsEarlier(h, call);
         if (level != aids::Level::Off) {
             if (*style == adif::styles::OperatingStyle::Chasing) {  // the opportunities (adif_chase.h, ranked on the Map)
@@ -382,38 +403,36 @@ void updateAids(bool pause, bool logged) {
                 }
             }
         }
-        // The suggestions: afresh at the moments the timing allows, else as they were.
-        bool callChanged = call != gAids.call;
-        if (callChanged) gAids.call = call, gAids.skip = 0;
-        bool afresh = !gAids.chosen || (timing == aids::Timing::Pauses && (callChanged || pause)) || (timing != aids::Timing::Manual && logged);
-        if (afresh) {
-            aids::Context c;
-            c.style = *style;
-            c.call = call;
-            c.name = !qsoValue("NAME").empty();
-            c.qth = !qsoValue("QTH").empty();
-            c.report = !qsoValue("RST_SENT").empty() && !qsoValue("RST_RCVD").empty();
-            c.notes = qsoValue("NOTES") + " " + qsoValue("COMMENT");
-            c.earlierNotes = gAids.earlierNotes;
-            c.earlier = gAids.earlier;
-            c.dismissed = aidsDismissed();
-            c.off = aidsTopicsOff(*style);
-            for (const aids::Prompt &p : aids::library()) c.noteWords.push_back(*p.note ? tr(p.note) : std::string());
-            c.skip = gAids.skip;
-            c.level = level;
-            std::optional<sc::ModeGroup> group = aidsModeGroup();
-            c.modes = group ? sc::modeBit(*group) : 0;
-            gAids.shown = aids::suggest(c);
-            gAids.chosen = true;
-        }
+        // The suggestions for this contact, moved on when their timing says so; not while the panel is closed, where nobody sees them.
+        aids::Context c;
+        c.style = *style;
+        c.call = call;
+        c.name = !qsoValue("NAME").empty();
+        c.qth = !qsoValue("QTH").empty();
+        c.report = !qsoValue("RST_SENT").empty() && !qsoValue("RST_RCVD").empty();
+        c.notes = qsoValue("NOTES") + " " + qsoValue("COMMENT");
+        c.earlierNotes = gAids.earlierNotes;
+        c.earlier = gAids.earlier;
+        c.dismissed = aidsDismissed();
+        c.off = aidsTopicsOff(*style);
+        for (const aids::Prompt &p : aids::library()) c.noteWords.push_back(*p.note ? tr(p.note) : std::string());
+        c.level = level;
+        std::optional<sc::ModeGroup> group = aidsModeGroup();
+        c.modes = group ? sc::modeBit(*group) : 0;
+        const aids::Moment moment = logged ? aids::Moment::Logged : pause || another ? aids::Moment::Settled : aids::Moment::None;
+        gAids.shown = gAids.suggester.update(c, timing, moment, aidsPanelShown());
         std::string noteField = aidsNoteField();
         gAids.facts = rows.size();
         for (const aids::Suggestion &x : gAids.shown) {
-            if (level == aids::Level::Off) break;
             ADIFAidRow r;
             r.text = tr(x.prompt->text), r.why = x.why, r.suggestion = true;
             if (x.prompt->category == aids::Category::Practice) r.symbol = @"checkmark.seal";
             r.note = *x.prompt->note && !noteField.empty();
+            rows.push_back(r);
+        }
+        if (aids::allDismissed(c)) {
+            ADIFAidRow r;
+            r.text = tr("No suggestions left: you have dismissed them all"), r.symbol = @"bubble.left", r.restore = true;
             rows.push_back(r);
         }
     } catch (...) {
@@ -426,10 +445,16 @@ void updateAids(bool pause, bool logged) {
     showAids(title, rows, aidsMenu(*style), NO, style);
 }
 
-// Choose the suggestions again now (Skip, Dismiss, Note, an option changed).
+// Choose the suggestions again now (Skip, Dismiss, Note, an option changed), for the call as it stands.
 static void aidsAfresh() {
-    gAids.chosen = false;
+    gAids.suggester.chooseAgain();
+    callEntered();
     updateAids(false, false);
+}
+// The dismissed suggestions back, every style's.
+static void bringBackDismissed() {
+    settings::aidsDismissed.clear();
+    aidsAfresh();
 }
 
 void aidPressed(NSString *action, NSInteger row) {
@@ -442,6 +467,7 @@ void aidPressed(NSString *action, NSInteger row) {
         opportunities::nextOpportunity(1);
         return updateAids(false, false);
     }
+    if ([action isEqualToString:@"restore"]) return bringBackDismissed();
     const bool script = row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty();
     if ([action isEqualToString:@"copy"]) {  // a script as the row shows it ({VARIABLE}s with no value as they stand), as plain text
         if (!script) return;
@@ -455,7 +481,7 @@ void aidPressed(NSString *action, NSInteger row) {
     if (!style || row < (NSInteger)gAids.facts || (size_t)row - gAids.facts >= gAids.shown.size()) return;
     const aids::Prompt &p = *gAids.shown[(size_t)row - gAids.facts].prompt;
     if ([action isEqualToString:@"skip"]) {
-        ++gAids.skip;
+        gAids.suggester.skip(p);
     } else if ([action isEqualToString:@"dismiss"]) {
         std::set<std::string> d = aidsDismissed();
         d.insert(p.id);
@@ -630,10 +656,7 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
                                        action:nil
                                 keyEquivalent:@""];
     back.enabled = dismissed > 0;
-    ADIFBlockMenuItem(back, ^{
-        settings::aidsDismissed.clear();
-        aidsAfresh();
-    });
+    ADIFBlockMenuItem(back, ^{ bringBackDismissed(); });
     return menu;
 }
 

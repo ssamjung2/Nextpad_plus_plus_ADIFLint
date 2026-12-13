@@ -6663,11 +6663,6 @@ static void testOperatingAids() {
     for (size_t i = 0; i < library().size(); ++i) c.noteWords[i] = library()[i].note;
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: Note's words count as noted");
     c.notes.clear();
-    c.skip = 1;
-    CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: Skip moves on one");
-    c.skip = 1000;
-    CHECK(suggest(c).size() == 2, "aids: Skip wraps round");
-    c.skip = 0;
     c.dismissed.insert("station");
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: a dismissed prompt doesn't come back");
     c.dismissed.clear();
@@ -6675,11 +6670,12 @@ static void testOperatingAids() {
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: nor does a topic turned off");
     c.off.clear();
     bool sensitive = false;
+    Suggester turns;
     for (int k = 0; k < 40; ++k) {
-        c.skip = (size_t)k;
-        for (const Suggestion &x : suggest(c)) sensitive |= x.prompt->category == Category::Age || x.prompt->category == Category::Career;
+        for (const Suggestion &x : turns.update(c, Timing::Manual, Moment::None, true))
+            sensitive |= x.prompt->category == Category::Age || x.prompt->category == Category::Career;
+        turns.skip(*turns.update(c, Timing::Manual, Moment::None, true)[0].prompt);
     }
-    c.skip = 0;
     CHECK(!onAtFirst(Category::Age) && !onAtFirst(Category::Career) && onAtFirst(Category::Weather), "aids: age and career off until turned on");
     CHECK(sensitive, "aids: age and career offered once the setting turns them on (the plugin passes them in `off` at first)");
     for (const Prompt &p : library()) {
@@ -6719,8 +6715,11 @@ static void testOperatingAids() {
     CHECK(suggest(c).empty(), "aids: Contest's off too");
     c.level = Level::More;
     std::vector<std::string> contestIds;
-    for (c.skip = 0; c.skip < 5; ++c.skip) contestIds.push_back(suggest(c)[0].prompt->id);
-    c.skip = 0;
+    Suggester contest;
+    for (int k = 0; k < 5; ++k) {
+        contestIds.push_back(contest.update(c, Timing::Manual, Moment::None, true)[0].prompt->id);
+        contest.skip(*contest.update(c, Timing::Manual, Moment::None, true)[0].prompt);
+    }
     CHECK(std::find(contestIds.begin(), contestIds.end(), "contest-exchange") != contestIds.end() &&
               std::find(contestIds.begin(), contestIds.end(), "rtty-serial") != contestIds.end() &&
               std::find(contestIds.begin(), contestIds.end(), "friendly") == contestIds.end(),
@@ -6756,6 +6755,146 @@ static void testOperatingAids() {
     p.waiting = 0, p.offline = false, p.spots = false, p.callEntered = false, p.activation.clear();
     cues = portableCues(p);
     CHECK(cues.size() == 2 && cues[1].text == "Synced: every QSO is uploaded to QRZ.com, LoTW", "aids: synced");
+}
+
+// The suggestions' turns from one call to the next (aids::Suggester): moved on when the timing says so, Skip, what is covered or
+// dismissed left out.
+static void testSuggesterTurns() {
+    using namespace adif::aids;
+    using adif::styles::OperatingStyle;
+    auto said = [](const std::vector<Suggestion> &shown) {
+        std::string ids;
+        for (const Suggestion &s : shown) ids += (ids.empty() ? "" : " ") + std::string(s.prompt->id);
+        return ids;
+    };
+    Context c;
+    c.style = OperatingStyle::Chasing;
+    c.level = Level::Standard;
+    auto at = [&](Suggester &s, const char *call, Moment m, Timing t = Timing::Pauses, bool seen = true) {
+        c.call = call;
+        return said(s.update(c, t, m, seen));
+    };
+    {  // a natural pause moves on to the next ones, round the whole list before any comes again
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled), again = at(s, "W1AW", Moment::Settled), other = at(s, "W1AW", Moment::None);
+        std::string second = at(s, "K1JT", Moment::Settled), third = at(s, "N0AX", Moment::Settled), fourth = at(s, "JA1XYZ", Moment::Settled);
+        CHECK(first == "phonetics dx-listen" && again == first && other == first && second == "dx-wait dx-full-call" &&
+                  third == "dx-not-you dx-once" && fourth == "no-overcall phonetics",
+              "aids: each new call brings the next suggestions, the same call the same ones, round the list (%s; %s; %s; %s)", first.c_str(),
+              second.c_str(), third.c_str(), fourth.c_str());
+    }
+    {  // a QSO logged is a pause too, and one pause with the call after it: nothing is passed over
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled), none = at(s, "", Moment::Logged), next = at(s, "K1JT", Moment::Settled);
+        CHECK(first == "phonetics dx-listen" && none.empty() && next == "dx-wait dx-full-call",
+              "aids: after a QSO logged, the next call's are the next ones (%s; %s)", first.c_str(), next.c_str());
+    }
+    {  // a pause in the typing caught half a call: typed further, it is the same contact
+        Suggester s;
+        std::string half = at(s, "W1A", Moment::Settled), whole = at(s, "W1AW", Moment::Settled);
+        std::string cleared = at(s, "", Moment::Settled), next = at(s, "K1JT", Moment::Settled);
+        CHECK(half == "phonetics dx-listen" && whole == half && cleared.empty() && next == "dx-wait dx-full-call",
+              "aids: W1A then W1AW is one contact (%s; %s); cleared, the next call moves on (%s)", half.c_str(), whole.c_str(), next.c_str());
+    }
+    {  // Skip: that one to the back, the other as it is; the place kept for the next call
+        Suggester s;
+        at(s, "W1AW", Moment::Settled);
+        s.skip(*s.update(c, Timing::Pauses, Moment::None, true)[1].prompt);
+        std::string skipped = at(s, "W1AW", Moment::None), next = at(s, "K1JT", Moment::Settled);
+        CHECK(skipped == "phonetics dx-wait" && next == "dx-full-call dx-not-you",
+              "aids: Skip puts the next in that one's place, and the next call goes on from there (%s; %s)", skipped.c_str(), next.c_str());
+        for (int k = 0; k < 7; ++k) s.skip(*s.update(c, Timing::Pauses, Moment::None, true)[0].prompt);
+        CHECK(at(s, "K1JT", Moment::None) == next, "aids: Skip goes round the list");
+    }
+    {  // only after each QSO; only on Skip
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled, Timing::AfterQso), other = at(s, "K1JT", Moment::Settled, Timing::AfterQso);
+        at(s, "", Moment::Logged, Timing::AfterQso);
+        std::string after = at(s, "N0AX", Moment::Settled, Timing::AfterQso);
+        Suggester m;
+        std::string one = at(m, "W1AW", Moment::Settled, Timing::Manual);
+        at(m, "", Moment::Logged, Timing::Manual);
+        std::string two = at(m, "K1JT", Moment::Settled, Timing::Manual);
+        CHECK(other == first && first == "phonetics dx-listen" && after == "dx-wait dx-full-call" && one == first && two == first,
+              "aids: After each QSO moves on only when one is logged (%s; %s); Only when I press Skip never does (%s)", other.c_str(), after.c_str(),
+              two.c_str());
+    }
+    {  // a topic this contact covers is passed over, and keeps its turn for the next
+        Suggester s;
+        c.style = OperatingStyle::Social;
+        c.name = c.qth = c.report = true;
+        std::string named = at(s, "W1AW", Moment::Settled);
+        c.name = c.qth = false;
+        std::string unnamed = at(s, "K1JT", Moment::Settled);
+        CHECK(named == "station conditions" && unnamed == "name-qth weather", "aids: a covered topic keeps its turn (%s; %s)", named.c_str(),
+              unnamed.c_str());
+    }
+    {  // where nobody sees them: the contact in hand's all the same, whatever the moment and the timing, and none used up
+        c.name = c.qth = c.report = false;
+        std::string wrong;
+        for (Timing t : {Timing::Pauses, Timing::AfterQso, Timing::Manual}) {
+            Suggester s;
+            auto expect = [&](const char *call, Moment m, bool seen, const char *ids) {
+                const std::string got = at(s, call, m, t, seen);
+                if (got != ids) wrong += std::string("; ") + std::string(timingId(t)) + ", \"" + call + "\": " + got + ", not " + ids;
+            };
+            for (int k = 0; k < 2; ++k) {
+                expect("", Moment::None, false, "listen-first");
+                expect("K1ABC", k ? Moment::None : Moment::Settled, false, "name-qth report");
+                c.name = c.qth = true;  // filled meanwhile, by hand or by the lookup
+                expect("K1ABC", k ? Moment::None : Moment::Settled, false, "report station");
+                c.name = c.qth = false;
+                expect("", Moment::Logged, false, "listen-first");
+            }
+            expect("K1ABC", Moment::Settled, false, "name-qth report");
+            expect("K1ABC", Moment::None, true, "name-qth report");  // seen now: the same ones
+        }
+        CHECK(wrong.empty(), "aids: unseen, always for the contact in hand, and none used up%s", wrong.c_str());
+    }
+    {  // those seen move on at the next call, whether anyone sees it or not; those nobody saw keep their turn
+        Suggester s;
+        const std::string seen = at(s, "W1AW", Moment::Settled), unseen = at(s, "K1JT", Moment::Settled, Timing::Pauses, false);
+        at(s, "", Moment::Logged, Timing::Pauses, false);
+        const std::string before = at(s, "", Moment::None), next = at(s, "N0AX", Moment::Settled);
+        Suggester never;
+        at(never, "W1AW", Moment::Settled, Timing::Pauses, false);
+        const std::string first = at(never, "K1JT", Moment::Settled);
+        CHECK(seen == "name-qth report" && unseen == "station conditions" && before == "listen-first" && next == unseen && first == seen,
+              "aids: the next call moves on from those seen, seen itself or not (%s; then %s); unseen, they keep their turn (%s, after %s); "
+              "those nobody saw come first (%s)",
+              seen.c_str(), unseen.c_str(), next.c_str(), before.c_str(), first.c_str());
+    }
+    {  // every one dismissed: said so; not before that, nor where there is none to dismiss, nor when they are off
+        c.style = OperatingStyle::Chasing;
+        c.call = "W1AW";
+        std::string notYet;
+        for (const Prompt &p : library())
+            if (p.styles & kChasing) {
+                notYet += allDismissed(c) ? "x" : ".";
+                c.dismissed.insert(p.id);
+            }
+        bool all = allDismissed(c) && suggest(c).empty();
+        c.level = Level::Off;
+        bool off = allDismissed(c);
+        c.level = Level::Standard, c.call.clear();
+        bool before = allDismissed(c);  // Chasing suggests nothing before a contact
+        c.call = "W1AW", c.style = OperatingStyle::Contest;
+        CHECK(notYet == "......." && all && !off && !before && !allDismissed(c) && !suggest(c).empty(),
+              "aids: all of Chasing's dismissed, and said so only then (%s)", notYet.c_str());
+    }
+    {  // your notes cover one topic and the rest are dismissed: nothing left either, and said so; not when the topics are off
+        Context n;
+        n.call = "W1AW", n.name = n.qth = n.report = true;
+        for (const Prompt &p : library())
+            if (p.category != Category::Station) n.dismissed.insert(p.id);
+        const bool left = !allDismissed(n) && suggest(n).size() == 1;
+        n.notes = "Her antenna is a yagi";
+        const bool none = allDismissed(n) && suggest(n).empty();
+        n.dismissed.clear();
+        for (int i = 0; i < kCategoryCount; ++i) n.off.insert(std::string(categoryId((Category)i)));
+        CHECK(left && none && !allDismissed(n) && suggest(n).empty(),
+              "aids: the topics left dismissed, the others covered: said so (%d%d)", left, none);
+    }
 }
 
 static void testOperatingStyles() {
@@ -7673,6 +7812,7 @@ int main(int argc, char **argv) {
     testPalettes();
     testOperatingStyles();
     testOperatingAids();
+    testSuggesterTurns();
     testScripts();
     testLayouts();
     testSettings();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Aids panel's checks, on a log of its own, in each operating style: how many suggestions show.
+// The Operating Aids panel's checks, on a log of its own, in each operating style: how many suggestions show, when the next ones come,
+// what it says when all are dismissed; nothing changed while a call is typed.
 //
 // Needs:    the Map's operating styles (styleMenu, which the aids follow); alone, the Map opened and its styles' first checks.
 // See also: OperatingAids.mm (the scripts, the menu's options, Prompt Style).
@@ -73,13 +74,32 @@ public:
         pump(0.1);
         return true;
     }
+    /// Whether the aids are for `call` (Before names it, in every style).
+    bool isFor(NSString *call) const { return rows().find(std::string("with ") + call.UTF8String) != std::string::npos; }
     /// A call put in New QSO's CALL at once (as pasted), and waited for until the aids are for it.
     bool enterCall(NSString *call) const {
         NSTextField *field = qsoControl(qso, @"CALL");
         field.stringValue = call;
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:field];
-        const std::string with = std::string("with ") + call.UTF8String;
-        return waitUntil([&] { return rows().find(with) != std::string::npos; });
+        return waitUntil([&] { return isFor(call); });
+    }
+    /// A key typed in CALL, which takes the keyboard first (its call selected, so the first key replaces it).
+    void typeInCall(NSString *key) const {
+        NSTextField *field = qsoControl(qso, @"CALL");
+        if (!field.currentEditor) [field.window makeFirstResponder:field];
+        [(NSTextView *)field.currentEditor insertText:key replacementRange:NSMakeRange(NSNotFound, 0)];
+    }
+    /// The button for `action` ("skip", "dismiss", "restore") in the first row that has `with` (a suggestion's: "skip"; nil: the same),
+    /// or the `nth` such row after it; nil none.
+    NSButton *button(NSString *action, NSString *with = nil, int nth = 0) const {
+        for (int k = 0; k < kRows; ++k)
+            if (view([NSString stringWithFormat:@"aids.%@.%d", with ?: action, k]) && nth-- == 0)
+                return (NSButton *)view([NSString stringWithFormat:@"aids.%@.%d", action, k]);
+        return nil;
+    }
+    static void press(NSButton *button) {
+        [button performClick:nil];
+        pump(0.05);
     }
 
     NSWindow *qso = nil, *panel = nil;
@@ -116,6 +136,62 @@ void suggestions() {
         CHECK(counts == "132 132 132 132 " && items == "Off, 1, 2, 3",
               "Suggestions at once (%s): 1, 3 and 2 show one, three and two in Social, Chasing, Contest and Portable (%s)", items.c_str(),
               counts.c_str());
+    }
+    auto joined = [](const std::vector<std::string> &lines) {
+        std::string all;
+        for (const std::string &line : lines) all += (all.empty() ? "" : " | ") + line;
+        return all;
+    };
+    styleMenu(@"chasing");
+    {  // Each new call brings the next suggestions; Skip on the second changes that one alone
+        b.enterCall(@"W1AW");
+        std::vector<std::string> first = b.suggestions();
+        b.enterCall(@"K1JT");
+        std::vector<std::string> second = b.suggestions();
+        b.press(b.button(@"skip", nil, 1));
+        std::vector<std::string> skipped = b.suggestions();
+        bool two = first.size() == 2 && second.size() == 2 && skipped.size() == 2;
+        CHECK(two && std::find(second.begin(), second.end(), first[0]) == second.end() && std::find(second.begin(), second.end(), first[1]) == second.end(),
+              "New suggestions: the next call's are new (W1AW: %s; K1JT: %s)", joined(first).c_str(), joined(second).c_str());
+        CHECK(two && skipped[0] == second[0] && skipped[1] != second[1] && skipped[1] != first[0] && skipped[1] != first[1],
+              "Skip on the second suggestion: another in its place, the first as it was (%s)", joined(skipped).c_str());
+    }
+    {  // A call typed key by key: nothing in the panel changes until it settles: here when CALL is left, before the lookup (0.6 s)
+        bool still = true, left = false;
+        std::string changed;
+        const std::string before = b.rows();
+        for (NSString *key in @[ @"N", @"0", @"A", @"X" ]) {
+            b.typeInCall(key);
+            pump(0.25);  // past the form's check, 0.15 s after a key
+            if (b.rows() != before) still = false, changed = changed.empty() ? b.rows() : changed;
+        }
+        NSDate *from = [NSDate date];
+        b.typeInCall(@"Y");
+        [b.qso makeFirstResponder:qsoControl(b.qso, @"NAME")];
+        left = waitUntil([&] { return b.isFor(@"N0AXY"); }, 5);
+        const double took = -from.timeIntervalSinceNow;
+        CHECK(still && left && took < 0.6, "A call typed key by key: the panel as it was (%s%s), then for N0AXY %.2f s after CALL was left",
+              still ? "unchanged" : "changed: ", changed.c_str(), took);
+        // and when CALL isn't left: once the lookup has it
+        b.typeInCall(@"A");
+        b.typeInCall(@"A");
+        pump(0.25);
+        bool waiting = b.isFor(@"N0AXY");
+        CHECK(waiting && waitUntil([&] { return b.isFor(@"AA"); }, 5), "A call typed and not left: the panel follows once it is looked up (%s)",
+              b.rows().c_str());
+    }
+    {  // All dismissed: the panel says so for every call, and brings them back
+        for (int k = 0; k < 20 && !b.suggestions().empty(); ++k) b.press(b.button(@"dismiss", @"skip"));
+        const std::string line = "No suggestions left: you have dismissed them all";
+        bool said = b.suggestions().empty() && b.rows().find(line) != std::string::npos;
+        b.enterCall(@"W9XY");
+        bool stillSaid = b.rows().find(line) != std::string::npos;
+        NSString *spoken = b.button(@"restore").accessibilityLabel ?: @"";
+        b.press(b.button(@"restore"));
+        CHECK(said && stillSaid && [spoken isEqualToString:@"Bring Back Dismissed Suggestions"] && iniValue("aidsDismissed").empty() &&
+                  b.suggestions().size() == 2 && b.rows().find(line) == std::string::npos,
+              "Every suggestion dismissed: a line says so, for the next call too, with Bring Back (VoiceOver: %s), which brings them back (%s)",
+              spoken.UTF8String, joined(b.suggestions()).c_str());
     }
 }
 

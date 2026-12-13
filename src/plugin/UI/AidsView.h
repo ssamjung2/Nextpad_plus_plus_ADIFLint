@@ -16,6 +16,7 @@ struct ADIFAidRow {
     bool suggestion = false;  // a suggestion (Note, Skip, Dismiss beside it), not a fact
     bool note = false;        // it has words Note puts in NOTES for you to finish
     bool next = false;        // Chasing's next opportunity: Next beside it chooses it on the map
+    bool restore = false;     // every suggestion dismissed: Bring Back beside it
     bool heading = false;     // a group's heading ("Scripts · CW", "Before")
     std::string title;        // a script: its name over its text (written out), Copy and Dismiss beside it;
                               // a {VARIABLE} left in the text has no value yet, and is marked so
@@ -24,12 +25,12 @@ struct ADIFAidRow {
 // Operating Aids: a title (Hide or Show) over the facts, the suggestions (Note, Skip, Dismiss) and
 // the scripts (Copy, Dismiss); Control-click anywhere on it for its menu. The Operating Aids panel shows
 // it; Operating Aids fill it (Panels/Qso/AidsPanel.mm). Its controls are named after `prefix`: <prefix>.title, .hide, .show,
-// .row.N, .name.N (a script's), .copy.N, .note.N, .skip.N, .dismiss.N, .next.N.
+// .row.N, .name.N (a script's), .copy.N, .note.N, .skip.N, .dismiss.N, .next.N, .restore.N.
 @interface ADIFAidsView : NSStackView
 - (instancetype)initWithPrefix:(NSString *)prefix;
 // A nil title: nothing; hidden: the title alone, with Show. `menu` is the view's Control-click menu.
 - (void)setTitle:(NSString *)title rows:(const std::vector<ADIFAidRow> &)rows menu:(NSMenu *)menu hidden:(BOOL)hidden;
-// A row's button ("copy", "note", "skip", "dismiss", "next", with its row), or "hide" / "show" (row -1).
+// A row's button ("copy", "note", "skip", "dismiss", "next", "restore", with its row), or "hide" / "show" (row -1).
 @property(nonatomic, copy) void (^onAid)(NSString *action, NSInteger row);
 // How it looks, from its menu (set before setTitle): text size 0 small, 1 medium, 2 large (HIG's Subheadline, Body, Title 2);
 // layoutStyle 0 a list (each line with its symbol, the groups under their headings), 1 cards (each

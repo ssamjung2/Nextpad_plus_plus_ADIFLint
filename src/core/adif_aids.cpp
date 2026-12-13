@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <numeric>
 
 namespace adif::aids {
 namespace {
@@ -166,15 +167,24 @@ bool mentioned(Category c, std::string_view notes, std::string_view noteWords) {
     return !mine.empty() && text.find(mine) != std::string::npos;
 }
 
-std::vector<Suggestion> suggest(const Context &c) {
+namespace {
+
+std::vector<size_t> libraryOrder() {
+    std::vector<size_t> order(library().size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    return order;
+}
+
+}  // namespace
+
+std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order) {
     std::vector<Suggestion> out;
-    size_t n = shown(c.level);
-    if (!n) return out;
-    unsigned style = styleBit(c.style);
-    bool before = c.call.empty();  // no contact yet
-    std::vector<Suggestion> eligible;
+    const size_t n = shown(c.level);
+    const unsigned style = styleBit(c.style);
+    const bool before = c.call.empty();  // no contact yet
     const std::vector<Prompt> &all = library();
-    for (size_t i = 0; i < all.size(); ++i) {
+    for (size_t i : order.empty() ? libraryOrder() : order) {
+        if (out.size() >= n) break;
         const Prompt &p = all[i];
         if (!(p.styles & style) || p.before != before || c.dismissed.count(p.id) || c.off.count(std::string(categoryId(p.category)))) continue;
         if (p.modes && c.modes && !(p.modes & c.modes)) continue;
@@ -194,10 +204,50 @@ std::vector<Suggestion> suggest(const Context &c) {
                 why = trp("Not in your notes from {n} earlier QSO with {call}", "Not in your notes from {n} earlier QSOs with {call}",
                           (long long)c.earlier, {{"call", c.call}});
         }
-        eligible.push_back({&p, why});
+        out.push_back({&p, why});
     }
-    for (size_t k = 0; k < std::min(n, eligible.size()); ++k) out.push_back(eligible[(c.skip + k) % eligible.size()]);
     return out;
+}
+
+bool allDismissed(const Context &c) {
+    if (c.dismissed.empty() || !suggest(c).empty()) return false;
+    Context back = c;
+    back.dismissed.clear();
+    return !suggest(back).empty();
+}
+
+Suggester::Suggester() : order_(libraryOrder()) {}
+
+void Suggester::toTheBack(size_t prompt) {
+    auto at = std::find(order_.begin(), order_.end(), prompt);
+    if (at != order_.end()) std::rotate(at, at + 1, order_.end());
+}
+
+void Suggester::skip(const Prompt &p) {
+    toTheBack((size_t)(&p - library().data()));
+    stale_ = true;
+}
+
+const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing, Moment moment, bool seen) {
+    const bool pause = moment != Moment::None, logged = moment == Moment::Logged;
+    const size_t common = std::min(contact_.size(), c.call.size());  // one call typed further is the other's start
+    const bool another = contact_.empty() != c.call.empty() || contact_.compare(0, common, c.call, 0, common) != 0;
+    const bool moveOn = timing == Timing::Pauses ? logged || another : timing == Timing::AfterQso && logged;
+    if (moveOn) {
+        for (size_t prompt : seen_) toTheBack(prompt);
+        seen_.clear();
+    }
+    if (!seen || stale_ || moveOn || another || c.style != style_ || (pause && timing == Timing::Pauses)) {
+        shown_ = suggest(c, order_);
+        stale_ = false, style_ = c.style;
+    }
+    contact_ = c.call;
+    if (seen)
+        for (const Suggestion &s : shown_) {
+            const size_t prompt = (size_t)(s.prompt - library().data());
+            if (std::find(seen_.begin(), seen_.end(), prompt) == seen_.end()) seen_.push_back(prompt);
+        }
+    return shown_;
 }
 
 std::vector<Cue> portableCues(const PortableState &s) {
