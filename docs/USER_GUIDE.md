@@ -127,8 +127,8 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
 2. DX Chase shows **only DX**: stations in your own country are left out (the tag **Only DX**
    under the toolbar says so; click it to see them all again). Your country is the one your grid
    is in.
-3. Press **⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
-   chosen on the map with why it's worth working; **⇧⌘G** steps back.
+3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
+   chosen on the map with why it's worth working; **⌥⇧⌘G** steps back.
 4. Choose a spot to see its information in the order you work it: what to tune, why, its park,
    how fresh, where to point. **New QSO** (⌘↩) copies it into the QSO panel.
 5. The **Static Map** shows the station and you, and its spot's card. Log it: in the Chasing
@@ -832,7 +832,7 @@ and only evens out their sizes.
 
 **Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, and whether
 the Map's sidebar, list and selected panel show) as a layout of your own, under a name. Choose
-**Delete Saved Layout...** to remove a saved layout; it is available when a saved layout is
+**Delete Saved Layout…** to remove a saved layout; it is available when a saved layout is
 selected. Saving under a name you have used replaces that layout. **Visible Panels** lists every
 panel, checked while it is in the console, to put it in or take it out. An item that can't be used now is dimmed,
 and a shortcut you gave it (System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts) does nothing until it
@@ -856,7 +856,8 @@ Everything a drag does can be done from the **⋯** menu too, from the keyboard 
 | **Side by Side**, **One Above the Other** | The frames of this split arranged that way (the ticked one is how they are). |
 | **Move Frame ▸** | The frame along an edge of the console (left, right, top or bottom), the whole height or width. |
 | **Close** *panel* | The panel in front closed; it comes back to this place when you open it again. |
-| *Panel* **Settings...** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
+| *Panel* **Settings…** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
+| **Find on Map**, **Focus Map**, **Save View…**, **Copy Map**, **Export PNG…** | With the Interactive Map in front: what its **More** menu does. |
 
 With VoiceOver, each frame is a group named by the panel in front: VO-Shift-M on it opens the same
 menu, and VoiceOver is told whenever the frames change (a layout chosen, a frame added, moved,
@@ -957,7 +958,8 @@ locator and the power a number of watts; callsigns are upper-cased and the grid 
 writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and grid,
 **Duplicate** copies one, **Activate** makes it the one in use now (the QSO panel and Sync's
 Station fields step write its fields), **Default** makes it the one in use each time Nextpad++
-starts, and **Remove** deletes it once you answer its question: a sheet on Settings' window names the profile and says
+starts, and **Remove** deletes it (a profile you later add with the same name isn't in use until you choose it) once you
+answer its question: a sheet on Settings' window names the profile and says
 what goes with it (its station fields, Station Facts, LoTW upload settings and logbook account choices; QSOs already
 logged keep their station fields), and for the profile in use or the default, what follows: New QSO then writes the
 log's own station fields, or Nextpad++ then starts with the profile last in use. **Cancel** (or Escape) keeps it.
@@ -1430,7 +1432,7 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   spot. A station you worked today on that band and mode (a duplicate), and your own signal,
   are never opportunities. The spots list's **Why it matters** sorts in this order, and
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
-  (**⌘G** in the Map; **⇧⌘G** the one before) chooses the next one on the map, and in the
+  (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
 - **Arrange Panels** (on at first): choosing a style, or its Reset, also puts the panels in
   the style's layout in the Operating Console, opening it if it is closed. Social: the Map, with
@@ -1462,16 +1464,21 @@ goes full screen with the green button):
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
   [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
   chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, or its spot;
-  **⌘F**), the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
+  **⌥⌘F**, or **⌘F** in the Map), the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
   Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
   document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
   again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (QSO, Log
   Table, Activations & Spots, Static Map and QSO Details, each ticked while it shows; the Operating Console's
   toolbar has their buttons) and **Help** (this guide, in your browser). In a narrow window the styles go into
   the toolbar's **»** menu first, and space weather and the bell last.
-  - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**,
-    then drag items in, out or along, or drag the default set back. It is kept; **Reset to Defaults** in Map
-    Display puts it back as it came.
+  - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
+    (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
+    back. It is kept; **Reset to Defaults** in Map Display puts it back as it came. **Hide Toolbar** (⌥⌘T), in the
+    same menu, hides it, and everything it does is still in that menu.
+  - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce
+    motion** is on in System Settings, Accessibility), and the map then reaches the window's edges. Drag the line
+    between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The
+    window can be made as small as what it shows needs.
   - **In the Operating Console**, the Map's frame has one row at its top in place of the toolbar: the same
     controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
     are on: the filters in a popover) after the styles, and its own **More** (a chevron in a circle, beside the
@@ -1985,14 +1992,30 @@ On the globe:
 
 #### Keyboard
 
-- **⌘]** and **⌘[** choose the list's next and previous row, on the map as a click would; with
-  the map focused (click it), **]** and **[** do the same, and **Return** fills the QSO panel from
-  the spot chosen (or goes to the one QSO chosen), and **Escape** chooses nothing.
-- **⌘↩** New QSO with the spot chosen; **⌘L** the map centred on what is chosen; **⌘D** watch
-  it (again to stop); **⌘F** the search.
+Everything the Map's toolbar and its keys do is in the ADIF Lint menu too, under **Interactive Map**, with each key
+beside its command. The commands act on the Map wherever it is, in its own window or the Operating Console, and are
+dimmed while it is closed or has nothing for them to act on.
+
+| Key | What it does |
+|---|---|
+| **⌥⌘G**, **⌥⇧⌘G** | Next and previous opportunity. |
+| **⌥⌘]**, **⌥⌘[** | The list's next and previous row, chosen on the map as a click would. With the map focused (click it), **]** and **[** do the same. |
+| **⌥⌘F** | Find on the map (**⌘F** too, in the Map). |
+| **⌘L** | Centre the map on what is chosen. |
+| **⌘D** | Watch what is chosen, or stop. |
+| **⌘↩** | New QSO with the spot chosen. |
+| **⌥⌘K** | Focus Map, and back. |
+| **⌥⌘T** | Show or hide the toolbar (the Map's own window). |
+
+- With the map focused, **Return** fills the QSO panel from the spot chosen (or goes to the one QSO chosen), and
+  **Escape** chooses nothing.
+- Nextpad++'s own menus come first when you are in a document: there **⌥⌘G** is its Go to…, **⌘D** its Duplicate
+  Line and **⌘F** its Find. In the Map they are the Map's.
 - With macOS's keyboard navigation on (System Settings, Keyboard), Tab moves between the
-  sidebar's, the list's and the panel's controls. VoiceOver offers the legend's entries that a
-  click turns off or on as actions of the map.
+  sidebar's, the list's and the panel's controls.
+- **VoiceOver** reads the map as a group: its legend, a section for each layer, with a checkbox for each entry that a
+  click turns off or on; what is selected; and what is under the VoiceOver cursor, named by its layer. The rotor has
+  **Spots**: each spot in view, the best opportunities first, found by typing its call and chosen with a press.
 
 ### POTA parks in: fewer parks
 
@@ -2829,10 +2852,10 @@ settings alone. The window is 720 points wide: it can be made wider or taller, n
 it has no minimise button. Each setting is a row: its name, a line under it where the name isn't enough, and its
 control at the right. A switch is a row of its own; a card's switch is the first row inside it, named as the card,
 and the card's pill says **Off** while it is off. A row that can't be used now is dimmed, and the line under its
-name says why; when every row of a group is dimmed for the same reason, the group says it once, under it (each
-row's tooltip says it too). A card with a single row shows the row alone, without a heading over it (General's
+name says why; a reason that several rows of a group share is said once, under the group (each row's tooltip says it
+too). A card with a single row shows the row alone, without a heading over it (General's
 Night Mode, Offline Mode, Slow Network Connection and Language). A group's buttons sit at its right, and a
-question about something that can't be taken back (Database's **Delete...** and **Restore...**, and every **Remove**
+question about something that can't be taken back (Database's **Delete…** and **Restore…**, and every **Remove**
 of something you made: an account, a DX cluster node, ClubsOTA, an application, a pipeline, its log file or step, a
 station profile)
 comes as a sheet on the window its button is in (Spot Configuration's, for its Removes there), naming what it is
@@ -2846,8 +2869,8 @@ status pill and one button. The pill says **Installed** for data that is there a
 **Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
 download didn't come, with the reason under the row; park outlines and map regions say how many you
 have ("2 locations"). The button is **Download** or **Update**, **Stop** while map regions download, or
-**Manage...** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**, **Signed in** after a successful Test
-Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking...** for a moment the first time
+**Manage…** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**, **Signed in** after a successful Test
+Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking…** for a moment the first time
 Settings opens, while the Keychain is asked in the background). The search field, at the top of the sidebar, lists the
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
 Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into

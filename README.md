@@ -49,7 +49,7 @@ Log and eQSL.
   progress toward DXCC, WAS, WAZ and VUCC. **Live**, **DX Chase** and **POTA** show the
   stations spotted now and which your log needs (DX Chase only DX, outside your own country;
   POTA parks light blue until you've hunted them), each spot in the order you work it, with
-  Next Opportunity (⌘G), a watch list, filters for the stations spotted and who heard them
+  Next Opportunity (⌥⌘G), a watch list, filters for the stations spotted and who heard them
   (PSKReporter's "who hears me" too), Band conditions, space
   weather from NOAA, the aurora and the NCDXF beacons. A globe or a flat map, offline, with
   terrain, country flags and OpenStreetMap streets for the regions you download; filter by
@@ -180,7 +180,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   worked or confirmed, with ring shapes that say it without colour; POTA activators by their
   park (light blue until you've hunted it, then green); the rings of the spot under the
   pointer turning. Each spot's information in the order you work it (what to tune, why, its
-  park, how fresh, where to point), **Next Opportunity** (⌘G) through Chasing's ranked
+  park, how fresh, where to point), **Next Opportunity** (⌥⌘G) through Chasing's ranked
   opportunities, and a **watch list** of calls, references and entities that puts them first
   and counts them under a bell.
 - **Spots**: the stations spotted now, from Spothole, DX cluster nodes (telnet, logged in with
