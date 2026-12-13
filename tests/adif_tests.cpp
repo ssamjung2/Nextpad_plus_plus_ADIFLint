@@ -6137,6 +6137,87 @@ static void testLayouts() {
     CHECK(partly.size() == 1 && partly[0].name == "Good" && partly[0].arrangement == preset("qso-log")->arrangement && readNamed("[1]").empty() &&
               readNamed("{\"v\":2,\"layouts\":[]}").empty(),
           "your layouts read: an entry not sound left out, a name twice kept once; another version is none");
+    // The windows' frames. A panel's own window, kept with the layout wherever the panel is: in the console, closed from it (its place
+    // kept), or never there; none of it read as a panel shown.
+    {
+        Arrangement logging = closePanel(preset("logging")->arrangement, kLogTable);  // the Map and New QSO; the Log Table's place kept
+        Arrangement k = keepFrame(keepFrame(keepFrame(logging, kMap, {5, 6, 1200, 800}), kLogTable, {-900, 40.5, 980, 560}), kClocks, {1, 2, 460, 150});
+        Arrangement without = k;
+        without.frames.clear();
+        CHECK(without == logging && k != logging && shown(k) == shown(logging) && !shows(k, kClocks) && k.closed.count(kLogTable) &&
+                  inConsole(k, kMap) && problems(k).empty() && tidy(k) == k,
+              "a panel's own window's frame kept: only the frame changes (no panel shown or moved, the Log Table's place in the console kept)");
+        CHECK(frameOf(k, kMap) == (Frame{5, 6, 1200, 800}) && frameOf(k, kLogTable) == (Frame{-900, 40.5, 980, 560}) && !frameOf(k, kSpots) &&
+                  !frameOf(logging, kMap),
+              "each panel's own frame, nothing for one that has none");
+        // A layout that shows a panel in a window of its own has its frame there, and it is the one read and kept.
+        Arrangement own = keepFrame(showInWindow(logging, kClocks), kClocks, {7, 8, 300, 200});
+        CHECK(own.frames.empty() && own.windows[kClocks] == (Frame{7, 8, 300, 200}) && frameOf(own, kClocks) == (Frame{7, 8, 300, 200}) &&
+                  !frameOf(showInWindow(logging, kClocks), kClocks),
+              "a panel the layout shows in a window of its own: its frame is the window's there; all 0, none");
+        CHECK(keepFrame(k, kMap, {1, 2, 0, 5}) == k && keepFrame(k, kMap, {NAN, 2, 3, 5}) == k && keepFrame(k, kMap, {1e9, 2, 3, 5}) == k,
+              "what isn't a window's frame isn't kept");
+        // Through the panels' changes and back from its text.
+        Arrangement moved = moveToTab(closePanel(reopenPanel(k, kLogTable), kMap), kLogTable, kNewQso);
+        CHECK(moved.frames == k.frames, "a panel closed, opened again and moved to a tab: every window's frame as it was");
+        const std::string text = write(k), plain = write(logging);
+        const std::string member = R"(,"frames":{"clocks":{"x":1,"y":2,"w":460,"h":150},"logtable":{"x":-900,"y":40.5,"w":980,"h":560},)"
+                                   R"("map":{"x":5,"y":6,"w":1200,"h":800}}})";
+        CHECK(text == plain.substr(0, plain.size() - 1) + member && plain.find("frames") == std::string::npos && read(text) == k && read(plain) == logging,
+              "written as a member of version 1 after what earlier builds wrote, byte for byte; none kept, none written; an old file reads (%s)",
+              text.c_str());
+        // As an earlier build reads it: the member is one it doesn't know, which version 1's reader ignores (as this build one it doesn't).
+        std::string later = text;
+        later.replace(later.find("\"frames\""), 8, "\"later1\"");
+        CHECK(read(later) == logging && savedAs(later) == Saved::readable, "a member a build doesn't know is ignored, the layout read whole");
+        // A frame that can't be read left out, not the layout.
+        std::optional<Arrangement> bent = read(plain.substr(0, plain.size() - 1) +
+                                               R"(,"frames":{"map":{"x":"a","y":6,"w":0,"h":800},"gone":{"x":1,"y":2,"w":3,"h":4},"spots":7,"clocks":{"x":1,"y":2,"w":3,"h":4}}})");
+        std::optional<Arrangement> list = read(plain.substr(0, plain.size() - 1) + R"(,"frames":[1,2]})");
+        CHECK(bent && bent->frames.size() == 1 && bent->frames.count(kClocks) && list == logging,
+              "a frame with no size, of no panel, or not an object left out; a member of another shape read as none");
+        // In the layouts' lists.
+        std::map<std::string, Arrangement> two = {{"logging", k}, {"contest", keepFrame(preset("contest")->arrangement, kClocks, {9, 9, 9, 9})}};
+        CHECK(readAdjusted(writeAdjusted(two)) == two && readNamed(writeNamed({{"Evening", k}}))[0].arrangement == k,
+              "each layout's own frames, in the adjusted layouts and in yours");
+    }
+    // The tool windows' frames: by each window's identifier, once for every layout.
+    {
+        std::map<std::string, Frame> tools = {{"checklog.window", {100, 200, 960, 580}}, {"upload.clublog.window", {-1200, 40, 860, 560}},
+                                              {"upload.qrz.window", {30, 20.5, 700, 420}}};
+        const std::string text = writeFrames(tools);
+        CHECK(text == R"({"v":1,"frames":{"checklog.window":{"x":100,"y":200,"w":960,"h":580},"upload.clublog.window":{"x":-1200,"y":40,"w":860,"h":560},)"
+                      R"("upload.qrz.window":{"x":30,"y":20.5,"w":700,"h":420}}})" &&
+                  readFrames(text) == tools,
+              "the tool windows' frames written and read: two of a family's apart (%s)", text.c_str());
+        CHECK(readFrames("").empty() && readFrames("nonsense").empty() && readFrames(R"({"v":2,"frames":{"a":{"x":1,"y":1,"w":1,"h":1}}})").empty() &&
+                  readFrames(R"({"v":1})").empty() &&
+                  readFrames(R"({"v":1,"frames":{"a":{"x":1,"y":1,"w":0,"h":1},"later.window":{"x":1,"y":1,"w":2,"h":1}}})").size() == 1,
+              "nothing from another version or what isn't JSON; a window this build doesn't know keeps its frame, one with no size is left out");
+    }
+    // A kept frame on the screens there are: 1512 × 982 with its menu bar (33) and Dock (70), a second to its right, 1920 × 1080, with a menu bar.
+    {
+        const Frame laptop{0, 70, 1512, 879}, second{1512, 0, 1920, 1050};
+        const std::vector<Frame> both = {laptop, second}, alone = {laptop};
+        const Frame onSecond{1700, 300, 960, 580}, across{1300, 200, 600, 400};
+        CHECK(fitted(onSecond, 520, 320, both) == onSecond && fitted(across, 520, 320, both) == across && fitted({100, 100, 700, 400}, 520, 320, alone) == (Frame{100, 100, 700, 400}),
+              "a window all in sight comes back as it was, on either screen or across the two");
+        Frame back = fitted(onSecond, 520, 320, alone);
+        CHECK(back == (Frame{552, 300, 960, 580}), "its screen gone: wholly on the main one, its size kept (%g %g %g %g)", back.x, back.y, back.w, back.h);
+        Frame off = fitted({9000, -4000, 300, 200}, 520, 320, both);
+        CHECK(off == (Frame{992, 70, 520, 320}), "off every screen, smaller than its least: on the main one, at least its least size (%g %g %g %g)", off.x, off.y, off.w, off.h);
+        Frame under = fitted({200, 10, 700, 400}, 520, 320, alone), over = fitted({200, 700, 700, 270}, 520, 250, alone);
+        CHECK(under == (Frame{200, 70, 700, 400}) && over == (Frame{200, 679, 700, 270}), "never under the Dock, nor under the menu bar (%g, %g)", under.y, over.y + over.h);
+        CHECK(fitted({1600, 100, 1900, 1040}, 520, 320, alone) == (Frame{0, 70, 1512, 879}), "larger than the screen left: all of its visible part");
+        Frame least = fitted({100, 500, 300, 200}, 520, 320, alone);
+        CHECK(least == (Frame{100, 380, 520, 320}), "made its least size, its top where it was (%g %g)", least.y, least.h);
+        Frame huge = fitted({50, 60, 1600, 1000}, 1600, 1000, alone);
+        CHECK(huge == (Frame{0, -51, 1600, 1000}), "a least size larger than the screen: kept, the title bar and the left edge in sight (%g %g)", huge.x, huge.y);
+        CHECK(fitted({1400, 100, 900, 400}, 520, 320, both) == (Frame{1400, 100, 900, 400}) &&
+                  fitted({1400, 20, 900, 400}, 520, 320, both) == (Frame{1512, 20, 900, 400}),
+              "partly under the first screen's Dock: wholly on the screen it is on most");
+        CHECK(fitted({1, 2, 3, 4}, 10, 10, {}) == (Frame{1, -4, 10, 10}), "no screen: only its least size");
+    }
     CHECK(removeNamed(mine, "EVENING").size() == 1 && removeNamed(mine, "nope").size() == 2, "your layouts: one removed by name");
 
     // The versions (decision 11): reading looks at "v" first, brings an earlier version up to the current one by its migrations,
@@ -6211,6 +6292,11 @@ static void testLayouts() {
         CHECK(kept["consoleLayout"] == fresh && kept["consoleLayouts"] == newer && kept["consoleStyleLayoutChasing"] == R"({"v":7})" &&
                   readAdjusted(kept["consoleLayoutsAdjusted"]).size() == 1 && readAdjusted(kept["consoleLayoutsAdjusted"]).count("logging"),
               "saving: another version's text written back untouched (and never cleared), version 1's written as this build has it");
+
+        // A version 2 of layouts leaves the tool windows' frames alone: their version is their own.
+        CHECK(savedAs(writeFrames({{"checklog.window", {1, 2, 3, 4}}}), framesVersions()) == Saved::readable && framesVersions().current == 1 &&
+                  keep(R"({"v":2,"frames":{}})", writeFrames({}), framesVersions()) == R"({"v":2,"frames":{}})",
+              "the tool windows' frames have a version of their own; another version's text kept as it is");
 
         // A malformed text, as today: nothing read, and written over.
         for (const char *bad : {"", "not json", "[1]", R"({"console":{"stack":[]}})", R"({"v":"1"})", R"({"v":0})", R"({"v":1.5})", R"({"v":-2})"})

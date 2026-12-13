@@ -193,6 +193,34 @@ void writeNode(const Node &n, std::string &out) {
     out += "}";
 }
 
+// Frames by id, as `windows`, `frames` and the tool windows' frames have them.
+void writeFrameMap(const std::map<std::string, Frame> &frames, std::string &out) {
+    out += "{";
+    bool first = true;
+    for (const auto &[id, f] : frames) {
+        out += (first ? "" : ",") + quote(id) + ":{\"x\":" + number(f.x) + ",\"y\":" + number(f.y) + ",\"w\":" + number(f.w) + ",\"h\":" + number(f.h) + "}";
+        first = false;
+    }
+    out += "}";
+}
+
+Frame readFrame(const json::Value &v) {
+    Frame f;
+    for (auto [key, field] : {std::pair<const char *, double *>{"x", &f.x}, {"y", &f.y}, {"w", &f.w}, {"h", &f.h}})
+        if (const json::Value *n = v.get(key); n && n->isNumber()) *field = n->number;
+    return f;
+}
+
+// The frames of `v` (an object by id, or none), those that aren't one left out.
+std::map<std::string, Frame> readFrameMap(const json::Value *v) {
+    std::map<std::string, Frame> out;
+    if (!v || !v->isObject()) return out;
+    for (const auto &[id, value] : v->members)
+        if (value.isObject() && !id.empty())
+            if (Frame f = readFrame(value); isFrame(f)) out[id] = f;
+    return out;
+}
+
 bool readNode(const json::Value &v, Node *out, int depth, std::string *why) {
     if (!v.isObject() || depth > 32) return *why = "a console node isn't an object (or nests too deep)", false;
     const json::Value *stackV = v.get("stack"), *rowV = v.get("row"), *colV = v.get("column");
@@ -313,7 +341,7 @@ bool operator==(const Place &a, const Place &b) {
     return a.tab == b.tab && a.beside == b.beside && a.tabAt == b.tabAt && a.next == b.next && a.split == b.split && a.before == b.before && same(a.share, b.share);
 }
 bool operator==(const Arrangement &a, const Arrangement &b) {
-    return a.console == b.console && a.windows == b.windows && a.panes == b.panes && a.closed == b.closed;
+    return a.console == b.console && a.windows == b.windows && a.panes == b.panes && a.closed == b.closed && a.frames == b.frames;
 }
 
 std::vector<std::string> shown(const Arrangement &a) {
@@ -557,7 +585,50 @@ Arrangement tidy(Arrangement a, const std::vector<std::string> &known) {
         it = std::find(known.begin(), known.end(), it->first) != known.end() && !it->second.empty() ? std::next(it) : a.panes.erase(it);
     for (auto it = a.closed.begin(); it != a.closed.end();)
         it = std::find(known.begin(), known.end(), it->first) != known.end() && !seen.count(it->first) ? std::next(it) : a.closed.erase(it);
+    for (auto it = a.frames.begin(); it != a.frames.end();)
+        it = std::find(known.begin(), known.end(), it->first) != known.end() && isFrame(it->second) ? std::next(it) : a.frames.erase(it);
     return a;
+}
+
+bool isFrame(const Frame &f) {
+    for (double v : {f.x, f.y, f.w, f.h})
+        if (!std::isfinite(v) || std::fabs(v) > 1e6) return false;
+    return f.w > 0 && f.h > 0;
+}
+
+std::optional<Frame> frameOf(const Arrangement &a, std::string_view panel) {
+    for (const std::map<std::string, Frame> *from : {&a.windows, &a.frames})
+        if (auto it = from->find(std::string(panel)); it != from->end() && isFrame(it->second)) return it->second;
+    return std::nullopt;
+}
+
+Arrangement keepFrame(Arrangement a, std::string_view panel, const Frame &frame) {
+    if (!isFrame(frame)) return a;
+    std::string id(panel);
+    (a.windows.count(id) ? a.windows : a.frames)[id] = frame;
+    return a;
+}
+
+Frame fitted(Frame f, double leastW, double leastH, const std::vector<Frame> &screens) {
+    auto tall = [](Frame g, double h) { return g.y += g.h - h, g.h = h, g; };  // another height, its top where it was
+    f.w = std::max(f.w, leastW);
+    f = tall(f, std::max(f.h, leastH));
+    if (screens.empty()) return f;
+    const Frame *most = nullptr;
+    double best = 0, insight = 0;
+    for (const Frame &s : screens) {
+        double across = std::min(f.x + f.w, s.x + s.w) - std::max(f.x, s.x), up = std::min(f.y + f.h, s.y + s.h) - std::max(f.y, s.y);
+        double area = across > 0 && up > 0 ? across * up : 0;
+        insight += area;
+        if (area > best) best = area, most = &s;
+    }
+    if (insight >= f.w * f.h - 1) return f;
+    const Frame &s = most ? *most : screens.front();
+    f.w = std::min(f.w, std::max(s.w, leastW));
+    f = tall(f, std::min(f.h, std::max(s.h, leastH)));
+    f.x = f.w <= s.w ? std::clamp(f.x, s.x, s.x + s.w - f.w) : s.x;
+    f.y = f.h <= s.h ? std::clamp(f.y, s.y, s.y + s.h - f.h) : s.y + s.h - f.h;
+    return f;
 }
 
 std::vector<std::string> problems(const Arrangement &a, const std::vector<std::string> &known) {
@@ -595,15 +666,10 @@ std::vector<std::string> problems(const Arrangement &a, const std::vector<std::s
 std::string write(const Arrangement &a) {
     std::string out = "{\"v\":" + std::to_string(kVersion) + ",\"console\":";
     writeNode(a.console, out);
-    out += ",\"windows\":{";
+    out += ",\"windows\":";
+    writeFrameMap(a.windows, out);
+    out += ",\"panes\":{";
     bool first = true;
-    for (const auto &kv : a.windows) {
-        out += (first ? "" : ",") + quote(kv.first) + ":{\"x\":" + number(kv.second.x) + ",\"y\":" + number(kv.second.y) + ",\"w\":" + number(kv.second.w) +
-               ",\"h\":" + number(kv.second.h) + "}";
-        first = false;
-    }
-    out += "},\"panes\":{";
-    first = true;
     for (const auto &kv : a.panes) {
         out += (first ? "" : ",") + quote(kv.first) + ":{";
         bool firstPane = true;
@@ -632,6 +698,10 @@ std::string write(const Arrangement &a) {
             first = false;
         }
         out += "}";
+    }
+    if (!a.frames.empty()) {  // none kept: the text as it was before there were any
+        out += ",\"frames\":";
+        writeFrameMap(a.frames, out);
     }
     return out + "}";
 }
@@ -677,10 +747,7 @@ std::optional<Arrangement> readCurrent(const json::Value &v, std::string &w) {
         if (!ws->isObject()) return w = "windows isn't an object", std::nullopt;
         for (const auto &[id, f] : ws->members) {
             if (!f.isObject()) return w = "a window's frame isn't an object", std::nullopt;
-            Frame frame;
-            for (auto [key, field] : {std::pair<const char *, double *>{"x", &frame.x}, {"y", &frame.y}, {"w", &frame.w}, {"h", &frame.h}})
-                if (const json::Value *n = f.get(key); n && n->isNumber()) *field = n->number;
-            a.windows[id] = frame;
+            a.windows[id] = readFrame(f);
         }
     }
     if (const json::Value *ps = v.get("panes")) {
@@ -710,6 +777,7 @@ std::optional<Arrangement> readCurrent(const json::Value &v, std::string &w) {
             }
             a.closed[id] = p;
         }
+    a.frames = readFrameMap(v.get("frames"));
     return tidy(a);
 }
 
@@ -784,6 +852,24 @@ std::map<std::string, Arrangement> readAdjusted(std::string_view text, const Ver
     for (const auto &[id, layout] : all->members)  // each layout by its own version
         if (std::optional<Arrangement> a = readValue(layout, why, vs); a && !id.empty()) out[id] = *a;
     return out;
+}
+
+const Versions &framesVersions() {
+    static const Versions mine{kFramesVersion, {}};
+    return mine;
+}
+
+std::string writeFrames(const std::map<std::string, Frame> &frames) {
+    std::string out = "{\"v\":" + std::to_string(kFramesVersion) + ",\"frames\":";
+    writeFrameMap(frames, out);
+    return out + "}";
+}
+
+std::map<std::string, Frame> readFrames(std::string_view text, const Versions &vs) {
+    json::Value v;
+    std::string why;
+    if (!json::parse(text, &v, &why, 100'000) || !reads(versionOf(v), vs)) return {};
+    return readFrameMap(v.get("frames"));
 }
 
 std::string writeNamed(const std::vector<Named> &list) {

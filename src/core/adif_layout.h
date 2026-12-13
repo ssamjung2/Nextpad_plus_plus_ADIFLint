@@ -81,6 +81,11 @@ struct Arrangement {
     std::map<std::string, Frame> windows;                      // panels in windows of their own
     std::map<std::string, std::map<std::string, bool>> panes;  // panel → pane → shown ("map" → "sidebar")
     std::map<std::string, Place> closed;                       // panels closed from the console: where they were
+    /// Where each panel's own window was left while this arrangement was in force, whether the panel shows there now, in the console
+    /// or nowhere: only a place and a size, never a panel shown (shown() doesn't read it; `windows` is the panels that show so).
+    /// Beside `windows` because earlier builds of version 1 take every panel there as shown, and drop its place in `closed`; a member
+    /// they don't know they ignore.
+    std::map<std::string, Frame> frames;
 };
 
 bool operator==(const Node &a, const Node &b);
@@ -139,6 +144,24 @@ Arrangement setPane(Arrangement a, std::string_view panel, std::string_view pane
 // split inside one of its own kind merged into it; shares summing to 1 where every sibling has
 // one, else all 0; each stack's front within it.
 Arrangement tidy(Arrangement a, const std::vector<std::string> &known = knownPanels());
+// The windows' frames. Each window of the plugin's comes back where it was left: a panel's own window in the layout in force
+// (Arrangement::frames), a tool's window and Settings' once for every layout (writeFrames, the windowFrames setting).
+
+/// Whether it is a window's frame: a size, and numbers a screen could have. (All 0, or not read: its window opens by itself.)
+bool isFrame(const Frame &f);
+/// Where `panel`'s own window goes in this arrangement: its frame in `windows` when the arrangement shows it in a window of its own
+/// with one, else in `frames`; nothing when it has none.
+std::optional<Frame> frameOf(const Arrangement &a, std::string_view panel);
+/// That frame kept, and nothing else changed: where the panel shows, its tab and its place in `closed` stay as they are. One that is
+/// no frame (isFrame) changes nothing.
+Arrangement keepFrame(Arrangement a, std::string_view panel, const Frame &frame);
+/// A kept frame fitted to the screens there are now, each given by its visible part (clear of the menu bar and the Dock), the main one
+/// first: at least its window's least size; as it was when it is all in sight (across two screens too); else wholly on the screen it
+/// is on most, or the main one when its own is gone, moved no further than that needs and no larger than the screen's visible part
+/// (but never under its least size: then its title bar is in sight). Coordinates are AppKit's, y upwards; a window made taller or
+/// shorter keeps its top.
+Frame fitted(Frame frame, double leastW, double leastH, const std::vector<Frame> &screens);
+
 // What is wrong with an arrangement, in words (empty: nothing): for tests and the log.
 std::vector<std::string> problems(const Arrangement &a, const std::vector<std::string> &known = knownPanels());
 
@@ -191,6 +214,14 @@ const Preset *preset(std::string_view id);
 // nothing when it isn't JSON of a version read.
 std::string writeAdjusted(const std::map<std::string, Arrangement> &layouts);
 std::map<std::string, Arrangement> readAdjusted(std::string_view json, const Versions &v = versions());
+
+/// The version of the tool windows' frames, their own: a layout's next version leaves them readable by every build.
+constexpr int kFramesVersion = 1;
+const Versions &framesVersions();
+/// The frames of the windows that belong to no layout (the tools', Settings'), by each window's identifier; kept as one JSON value
+/// (keep(), with framesVersions()). A window this build doesn't know keeps its frame; one that can't be read is left out, not the rest.
+std::string writeFrames(const std::map<std::string, Frame> &frames);
+std::map<std::string, Frame> readFrames(std::string_view json, const Versions &v = framesVersions());
 
 // Your own layouts (Save Layout As...), each named, in the order saved; kept as one JSON value.
 struct Named {
