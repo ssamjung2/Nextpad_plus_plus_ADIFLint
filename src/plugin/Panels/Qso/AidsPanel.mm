@@ -502,9 +502,10 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     };
     aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
     NSMenu *at = submenu(menu, T(@"Suggestions at once"));
-    static NSString *const kLevels[] = {N(@"Off##aids"), N(@"Minimal (one)"), N(@"Standard (two)"), N(@"More (three)")};
-    for (int i = 0; i < 4; ++i)
-        choice(at, T(kLevels[i]), level == (aids::Level)i, keep(settings::aidsLevel.key(aidsStyleKey(style)), std::string(aids::levelId((aids::Level)i))));
+    for (aids::Level l : {aids::Level::Off, aids::Level::Minimal, aids::Level::Standard, aids::Level::More}) {  // "Off", "1", "2", "3"
+        choice(at, l == aids::Level::Off ? T(@"Off##aids") : @(aids::shown(l)).stringValue, level == l,
+               keep(settings::aidsLevel.key(aidsStyleKey(style)), std::string(aids::levelId(l))));
+    }
     aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style)));
     NSMenu *when = submenu(menu, T(@"New suggestions"));
     static NSString *const kTimings[] = {N(@"At natural pauses (a new call, a QSO logged)"), N(@"After each QSO"), N(@"Only when I press Skip")};

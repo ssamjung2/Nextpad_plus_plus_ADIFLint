@@ -446,6 +446,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/NewQso.mm
         tests/harness/OfflineMode.mm
         tests/harness/OperatingAids.mm
+        tests/harness/OperatingAidsPanel.mm
         tests/harness/OperatingConsole.mm
         tests/harness/PanelHosts.mm
         tests/harness/PanelTable.mm

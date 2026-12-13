@@ -386,6 +386,13 @@ namespace operatingaids {
 void aids();
 }  // namespace operatingaids
 
+#pragma mark - OperatingAidsPanel
+
+namespace operatingaidspanel {
+/// Suggestions in each style: as many as the menu says.
+void suggestions();
+}  // namespace operatingaidspanel
+
 #pragma mark - OfflineMode
 
 namespace offlinemode {

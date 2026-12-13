@@ -27,12 +27,12 @@ std::string_view categoryId(Category c);  // "station", "weather"... (kept in AD
 const char *categoryTitle(Category c);    // English, for tr()
 bool onAtFirst(Category c);               // every topic but age and career
 
-// How many suggestions show at once: Off none (the card only says it is off), Minimal 1,
-// Standard 2, More 3. Portable's, Chasing's and Contest's are brief: at most one less, never fewer than one.
+// How many suggestions show at once, the same in every style and as the menu says it: Off none (the aids only say they are
+// off), Minimal 1, Standard 2, More 3.
 enum class Level { Off, Minimal, Standard, More };
 Level parseLevel(std::string_view s);  // "off", "minimal", "standard", "more"; else Standard
 std::string_view levelId(Level l);
-size_t shown(Level l, styles::OperatingStyle s);
+size_t shown(Level l);
 
 // When the suggestions change: at natural pauses (a new call, a QSO logged), only after each QSO,
 // or only when asked (Next).

@@ -1457,6 +1457,38 @@
     "ko": "Markers and calls"
    }
   },
+  "Minimal (one)": {
+   "translations": {
+    "de": "Minimal (einer)",
+    "es": "Mínimo (una)",
+    "fr": "Minimal (une)",
+    "ja": "最小 (1 件)",
+    "ko": "최소 (1개)"
+   },
+   "after": {
+    "de": "Local area",
+    "es": "Local area",
+    "fr": "Local area",
+    "ja": "Local area",
+    "ko": "Local area"
+   }
+  },
+  "More (three)": {
+   "translations": {
+    "de": "Mehr (drei)",
+    "es": "Más (tres)",
+    "fr": "Plus (trois)",
+    "ja": "多め (3 件)",
+    "ko": "많이 (3개)"
+   },
+   "after": {
+    "de": "Minimal (one)",
+    "es": "Minimal (one)",
+    "fr": "Minimal (one)",
+    "ja": "Minimal (one)",
+    "ko": "Minimal (one)"
+   }
+  },
   "More Filters (%zu)...": {
    "translations": {
     "de": "Weitere Filter (%zu)...",
@@ -2543,6 +2575,22 @@
     "fr": "Spotter",
     "ja": "Spotter",
     "ko": "Spotter"
+   }
+  },
+  "Standard (two)": {
+   "translations": {
+    "de": "Standard (zwei)",
+    "es": "Estándar (dos)",
+    "fr": "Standard (deux)",
+    "ja": "標準 (2 件)",
+    "ko": "표준 (2개)"
+   },
+   "after": {
+    "de": "Stage of life",
+    "es": "Stage of life",
+    "fr": "Stage of life",
+    "ja": "Stage of life",
+    "ko": "Stage of life"
    }
   },
   "Starting an import of {qsos} at World Radio League...": {

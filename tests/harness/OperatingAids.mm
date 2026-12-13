@@ -140,12 +140,12 @@ void aids() {
     press(named(@"dismiss", s0));
     CHECK(!iniValue("aidsDismissed").empty() && rowsSaid().find(dismissedText) == std::string::npos,
           "Dismiss: %s gone, and kept gone (%s)", dismissedText.c_str(), iniValue("aidsDismissed").c_str());
-    option(@"Minimal");
+    option(@"1");
     s0 = firstSuggestion();
     bool minimal = s0 >= 0 && !viewWithIdentifier(pw.contentView, named(@"skip", s0 + 1));
     option(@"Off");
     bool offTitle = text(@"aids.title") == "Operating Aids: off" && rowsSaid().empty();
-    option(@"Standard");
+    option(@"2");
     option(@"Station and antenna");  // a topic off
     bool topicOff = iniValue("aidsTopicsOffSocial").find("station") != std::string::npos;
     option(@"Station and antenna");

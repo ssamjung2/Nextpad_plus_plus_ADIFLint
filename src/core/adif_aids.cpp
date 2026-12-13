@@ -70,10 +70,7 @@ std::string_view levelId(Level l) {
     }
     return "more";
 }
-size_t shown(Level l, styles::OperatingStyle s) {
-    size_t n = l == Level::Off ? 0 : l == Level::Minimal ? 1 : l == Level::Standard ? 2 : 3;
-    return s != styles::OperatingStyle::Social && n > 1 ? n - 1 : n;
-}
+size_t shown(Level l) { return l == Level::Off ? 0 : l == Level::Minimal ? 1 : l == Level::Standard ? 2 : 3; }
 
 unsigned styleBit(styles::OperatingStyle s) {
     switch (s) {
@@ -171,7 +168,7 @@ bool mentioned(Category c, std::string_view notes, std::string_view noteWords) {
 
 std::vector<Suggestion> suggest(const Context &c) {
     std::vector<Suggestion> out;
-    size_t n = shown(c.level, c.style);
+    size_t n = shown(c.level);
     if (!n) return out;
     unsigned style = styleBit(c.style);
     bool before = c.call.empty();  // no contact yet

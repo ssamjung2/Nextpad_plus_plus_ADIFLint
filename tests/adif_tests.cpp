@@ -6693,14 +6693,26 @@ static void testOperatingAids() {
     c.style = OperatingStyle::Portable;
     c.name = c.qth = c.report = false;
     s = suggest(c);
-    CHECK(s.size() == 2 && std::string(s[0].prompt->id) == "portable-quick", "aids: Portable's are brief and fewer: its quick exchange first (%zu)", s.size());
+    CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "portable-quick", "aids: Portable's are brief: its quick exchange first (%zu)", s.size());
     c.style = OperatingStyle::Chasing;
     s = suggest(c);
-    CHECK(s.size() == 2 && std::string(s[0].prompt->id) == "phonetics" && std::string(s[1].prompt->id) == "dx-listen" &&
+    CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "phonetics" && std::string(s[1].prompt->id) == "dx-listen" &&
               s[1].why == "The DX Code of Conduct, points 1 to 3",
           "aids: Chasing's are good practice: phonetics (no mode known), then the DX Code of Conduct, with its source (%zu)", s.size());
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Cw);
     CHECK(std::string(suggest(c)[0].prompt->id) == "dx-listen", "aids: phonetics only on phone");
+    {  // the number the menu says, in every style
+        std::string counts;
+        for (OperatingStyle style : {OperatingStyle::Social, OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {
+            c.style = style;
+            for (Level l : {Level::Off, Level::Minimal, Level::Standard, Level::More}) {
+                c.level = l;
+                counts += std::to_string(suggest(c).size());
+            }
+        }
+        CHECK(counts == "0123012301230123" && shown(Level::Standard) == 2, "aids: Off, 1, 2 and 3 show none, one, two and three in each style (%s)",
+              counts.c_str());
+    }
     c.style = OperatingStyle::Contest;
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Rtty);
     c.level = Level::Off;
