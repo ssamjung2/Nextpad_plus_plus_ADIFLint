@@ -39,7 +39,7 @@ enum class State { live, moved, dropped, stored };
 /// each, mapWf), an operating style (Social, Chasing, Contest, Portable: its own value each, mapStyle) or a Quick View you saved (its
 /// values, mapUserViews); and the Reset that puts it back as at first (kept as ""): Map Display's Reset to Defaults, the Map's Clear
 /// (the place filters), More Filters' Clear These Filters (those and the spots' stations and spotters named), the Map list's Reset
-/// Columns (a list kind's entry).
+/// Columns (a list kind's entry), Console Layout Options' Reset Tool Windows (where they were left).
 enum Groups : unsigned {
     kKeptByNone = 0,
     kKeptByWorkflow = 1u << 0,
@@ -49,6 +49,7 @@ enum Groups : unsigned {
     kResetByMapClear = 1u << 9,
     kResetByMoreFilters = 1u << 10,
     kResetByListColumns = 1u << 11,
+    kResetByToolWindows = 1u << 12,
 };
 /// The Resets among a declaration's groups.
 inline constexpr unsigned kResets = 0xff00u;
@@ -960,7 +961,7 @@ inline constexpr Text settingsPage{"settingsPage", kText, "station", "", kView, 
 /// Each tool's window and Settings', where it was left, by its identifier ("checklog.window"): adif_layout's writeFrames. Once for every
 /// layout: a layout switch moves only the panels, whose own windows' frames are in the layouts (consoleLayout's "frames"). A key of its
 /// own, not a member of a layout: an earlier build writes it back as any key it doesn't know, and Restore Default Layout leaves it.
-inline constexpr Text windowFrames{"windowFrames", kJson, "", "", kView, Owner::logTools, page::none, panel::none};
+inline constexpr Text windowFrames{"windowFrames", kJson, "", "", kView, Owner::logTools, page::none, panel::none, kResetByToolWindows};
 
 // MARK: - The log tools' windows
 

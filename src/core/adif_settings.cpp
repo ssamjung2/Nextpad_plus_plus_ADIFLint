@@ -69,6 +69,7 @@ const char *resetName(unsigned reset) {
         case kResetByMapClear: return "the Map's Clear";
         case kResetByMoreFilters: return "More Filters' Clear";
         case kResetByListColumns: return "Reset Columns";
+        case kResetByToolWindows: return "Reset Tool Windows";
         default: return "";
     }
 }

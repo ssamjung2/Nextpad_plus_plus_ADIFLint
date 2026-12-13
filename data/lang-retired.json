@@ -2737,6 +2737,22 @@
     "ko": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell"
    }
   },
+  "The layout chosen as it comes: your changes to it (its panels, tabs, splits and frame sizes) forgotten": {
+   "translations": {
+    "de": "Die gewählte Anordnung wie vorgegeben: Ihre Änderungen daran (Bereiche, Tabs, Teilungen und Rahmengrößen) werden verworfen",
+    "es": "La disposición elegida tal como viene: se olvidan sus cambios (paneles, pestañas, divisiones y tamaños de los marcos)",
+    "fr": "La disposition choisie telle qu’elle est livrée : vos modifications (panneaux, onglets, divisions et tailles des cadres) sont oubliées",
+    "ja": "選んだレイアウトを初期状態に戻します。パネル、タブ、分割、フレームサイズの変更は破棄されます",
+    "ko": "선택한 레이아웃을 처음 상태로: 패널, 탭, 분할, 프레임 크기에 대한 변경 사항이 사라집니다"
+   },
+   "after": {
+    "de": "Restore Default Layout",
+    "es": "Restore Default Layout",
+    "fr": "Restore Default Layout",
+    "ja": "Restore Default Layout",
+    "ko": "Restore Default Layout"
+   }
+  },
   "The map alone: hide the sidebar, the list and the selected panel (again to bring them back)": {
    "translations": {
     "de": "Nur die Karte: Seitenleiste, Liste und Auswahlbereich ausblenden (erneut, um sie zurückzuholen)",

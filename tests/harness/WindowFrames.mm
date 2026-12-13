@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Every window where it was left: each tool's window and Settings' once for every layout, by its identifier; a panel's own window in the
-// layout in force; a first opening centred; full screen, a quit with no window closed, and the screens there are as the next run starts.
+// layout in force; a first opening centred; full screen, a quit with no window closed, the screens there are as the next run starts; and
+// the two Resets that forget them.
 //
 // Runs:   ADIFLINT_TEST_WINDOW_FRAMES: `left`, which leaves windows about, quits the plugin and runs the harness again on its ini, as
 //         Nextpad++ starts again (ADIFLINT_TEST_WINDOW_FRAMES_AGAIN, the ini's path): `again`, which looks where they come back.
@@ -395,6 +396,41 @@ void again() {
     std::map<std::string, layout::Frame> kept = toolFrames();
     CHECK(kept.count("summary.window") && kept["summary.window"].x > NSMaxX(v),
           "Window frames: a window only fitted to this screen keeps the place it was left in, for when its own is back");
+
+    // Restore Default Layout: the layout in force (Logging) as it comes, its panels' own windows centred at their first size. Another
+    // layout's, and the tools' windows, stay as they are.
+    auto first = [](NSWindow *w, CGFloat wide, CGFloat high) {  // centred, its content the size it was made
+        NSSize size = [w contentRectForFrameRect:w.frame].size;
+        return w.visible && same(w.frame, centred(w.frame)) && std::fabs(size.width - wide) < 1 && std::fabs(size.height - high) < 1;
+    };
+    std::string tools = iniValue("windowFrames");
+    choose(@"Restore Default Layout");
+    pump(kSettled);
+    CHECK(first(clocks, 460, 150) && first(activity, 900, 560) && NSIsEmptyRect(inLayout("qso-log", "clocks")) &&
+              NSIsEmptyRect(inLayout("qso-log", "activity")) && !layoutItem(@"Restore Default Layout").enabled,
+          "Window frames: Restore Default Layout forgets where the layout's own windows were left: Clocks and Sync Activity centred as at first (%s, %s)",
+          said(clocks.frame).UTF8String, said(activity.frame).UTF8String);
+    CHECK(same(check.frame, checkLogAt()) && !tools.empty() && iniValue("windowFrames") == tools &&
+              same(inLayout("qso-spots-details", "clocks"), clocksQuit()),
+          "Window frames: it leaves the tool windows, and another layout's panels, where they were");
+    choose(@"QSO + Spots");
+    CHECK(same(clocks.frame, clocksQuit()), "Window frames: and that layout chosen puts Clocks where it was left in it (%s)",
+          said(clocks.frame).UTF8String);
+
+    // Reset Tool Windows: each tool's window and Settings as at first, now or as it next opens; the panels' stay.
+    [clubLog performClose:nil];
+    pump(0.1);
+    NSMenuItem *reset = layoutItem(@"Reset Tool Windows");
+    bool offered = reset.enabled && reset.toolTip.length;
+    choose(@"Reset Tool Windows");
+    pump(kSettled);
+    tool("Upload to Club Log...", @"Upload to Club Log");
+    CHECK(offered && first(check, 960, 580) && first(clubLog, 860, 560) && first(settings, NSWidth(settings.frame), 700) && toolFrames().empty() &&
+              !layoutItem(@"Reset Tool Windows").enabled,
+          "Window frames: Reset Tool Windows centres them at their first size, one closed as it next opens, and forgets them (Check Log %s, Upload to Club "
+          "Log %s, Settings %s)", said(check.frame).UTF8String, said(clubLog.frame).UTF8String, said(settings.frame).UTF8String);
+    CHECK(same(clocks.frame, clocksQuit()) && same(inLayout("qso-spots-details", "clocks"), clocksQuit()),
+          "Window frames: it leaves the panels' own windows where they were");
 }
 
 #pragma mark - In the full run

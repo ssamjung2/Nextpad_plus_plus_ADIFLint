@@ -6972,7 +6972,8 @@ static std::string settingsTable() {
         std::string keeps = names({{st::kKeptByWorkflow, "workflow"}, {st::kKeptByStyle, "style"}, {st::kKeptByView, "Quick View"}});
         std::string resets = names({{st::kResetByMapDisplay, st::resetName(st::kResetByMapDisplay)}, {st::kResetByMapClear, st::resetName(st::kResetByMapClear)},
                                     {st::kResetByMoreFilters, st::resetName(st::kResetByMoreFilters)},
-                                    {st::kResetByListColumns, st::resetName(st::kResetByListColumns)}});
+                                    {st::kResetByListColumns, st::resetName(st::kResetByListColumns)},
+                                    {st::kResetByToolWindows, st::resetName(st::kResetByToolWindows)}});
         for (const std::string &c : {cell(key), std::string(kind(s->kind)), std::string(type(s->type)), cell(def), cell(range),
                                       std::string(st::ownerName(s->owner)), std::string(s->page), std::string(s->panel), keeps, cell(resets),
                                       std::string(state(s->state))})

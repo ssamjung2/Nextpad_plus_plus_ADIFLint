@@ -103,6 +103,14 @@ void openPanel(NSString *panel) {
     if (panel) panels::setShown(panel.UTF8String, true);
 }
 
+// What each of Console Layout Options' Resets puts back, said as its item's tooltip.
+NSString *layoutResetTip() {
+    return T(@"The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten");
+}
+NSString *toolsResetTip() {
+    return T(@"Every tool window and Settings centered at its first size: where you left them forgotten. They belong to no layout.");
+}
+
 bool gMapListShows = false;  // the Map in the console shows its own list (no table of the same records beside it)
 
 // The Map's calls (setApplyPanesHandler, setListSuppressedHandler): the shell's, which may name the Map.
@@ -894,16 +902,26 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
 }
 
-// Restore Default Layout: the chosen layout's original or saved arrangement, with changes forgotten.
+// Restore Default Layout: the chosen layout's original or saved arrangement, with changes forgotten, its panels' own windows' places
+// among them. The tool windows belong to no layout: Reset Tool Windows is theirs.
 - (void)resetLayout:(id)sender {
     [self loadSettings];
     windowing::settleFrames();  // a window just moved is in what is forgotten
     if (!_adjusted.erase(_presetId)) return;
     keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
-    if (_active) return [self applyPreset:_presetId];
-    [self takePreset:_presetId];
-    [self saveSettings];
-    windowing::placePanelWindows();
+    if (_active) {
+        [self applyPreset:_presetId];
+    } else {
+        [self takePreset:_presetId];
+        [self saveSettings];
+        windowing::placePanelWindows();
+    }
+    windowing::resetPanelWindows();
+}
+
+// Reset Tool Windows: each tool's window and Settings' centred at its first size, whatever the layout.
+- (void)resetToolWindows:(id)sender {
+    windowing::resetToolWindows();
 }
 
 - (void)forgetAdjusted:(const std::string &)id {
@@ -1475,13 +1493,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // Console Layout Options' items enabled as the console is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's
 // validation of each item's target, as the menu shows and before a key equivalent (one set in App Shortcuts) runs an item: Save Layout
 // As... while the console is open, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout in
-// force was changed.
+// force was changed, Reset Tool Windows once one was left somewhere.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     [self loadSettings];
     SEL action = item.action;
     if (action == @selector(saveLayoutAs:)) return _active;  // the console as it is
     if (action == @selector(deleteLayoutShown:)) return _presetId.rfind("mine:", 0) == 0 && layout::findNamed(_mine, _presetId.substr(5));
     if (action == @selector(resetLayout:)) return _adjusted.count(_presetId) > 0;  // the layout chosen, changed since
+    if (action == @selector(resetToolWindows:)) return windowing::toolWindowsKept();  // one was left somewhere
     return YES;
 }
 
@@ -1753,9 +1772,13 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSMenuItem *resetLayout = [_optionsMenu addItemWithTitle:T(@"Restore Default Layout") action:@selector(resetLayout:) keyEquivalent:@""];
     resetLayout.target = self;
     resetLayout.identifier = @"org.nextpad.adiflint.layouts.reset";
-    resetLayout.toolTip = T(@"The layout chosen as it comes: your changes to it (its panels, tabs, splits and frame sizes) forgotten");
+    resetLayout.toolTip = layoutResetTip();
     NSMenuItem *reset = [_optionsMenu addItemWithTitle:T(@"Reset Panel Sizes") action:@selector(resetSizes:) keyEquivalent:@""];
     reset.target = self;
+    NSMenuItem *resetTools = [_optionsMenu addItemWithTitle:T(@"Reset Tool Windows") action:@selector(resetToolWindows:) keyEquivalent:@""];
+    resetTools.target = self;
+    resetTools.identifier = @"org.nextpad.adiflint.layouts.resettools";
+    resetTools.toolTip = toolsResetTip();
     _optionsMenuItem = [[NSMenuItem alloc] initWithTitle:T(@"Console Layout Options") action:nil keyEquivalent:@""];
     _optionsMenuItem.submenu = _optionsMenu;
     return _optionsMenuItem;
@@ -1779,7 +1802,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         else if (mi.action == @selector(resetSizes:))
             mi.title = T(@"Reset Panel Sizes");
         else if (mi.action == @selector(resetLayout:))
-            mi.title = T(@"Restore Default Layout");
+            mi.title = T(@"Restore Default Layout"), mi.toolTip = layoutResetTip();
+        else if (mi.action == @selector(resetToolWindows:))
+            mi.title = T(@"Reset Tool Windows"), mi.toolTip = toolsResetTip();
         else if (mi.action == @selector(saveLayoutAs:))
             mi.title = T(@"Save Layout As…");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"])

@@ -36,9 +36,11 @@ bool onAScreen(NSRect r) {
 @interface ADIFFrameKeeper : NSObject
 - (instancetype)initWithWindow:(NSWindow *)window panel:(NSString *)panel;
 @property(nonatomic, readonly) NSString *panel;  // its panel's id; nil: a tool's window, or Settings'
+@property(nonatomic, readonly) BOOL astray;      // left somewhere, but nowhere kept now
 - (void)place;                      // where it was left, the first time; fitted to the screens, every time
 - (void)placeInLayout;              // the layout in force is another
 - (void)takePlaceOf:(NSRect)other;  // its top left corner at that frame's, unless it was left somewhere
+- (void)reset;                      // as if never left anywhere: centred at its first size
 - (void)taken;         // the frame it has now is the one it was given (AppKit may have moved it as it showed), not a move of the user's
 - (void)settleMove;    // a move still settling, kept now
 - (void)leave;         // it closes
@@ -50,6 +52,7 @@ bool onAScreen(NSRect r) {
     NSString *_identifier;
     NSRect _given;     // the frame the keeper last gave it, or last kept
     NSRect _before;    // its frame before full screen
+    NSSize _first;     // its size as it first opened, before it was put back
     BOOL _placed;      // restored or centred once
     BOOL _left;        // left somewhere by the user, now or in an earlier run: no longer simply centred
     BOOL _moving;      // a move is settling
@@ -110,6 +113,7 @@ bool onAScreen(NSRect r) {
     if (!w || _fullScreen) return;
     if (_placed) return [self give:[self fitted:w.frame]];
     _placed = YES;
+    if (NSEqualSizes(_first, NSZeroSize)) _first = w.frame.size;
     NSRect kept = [self kept];
     _left = !NSIsEmptyRect(kept);
     if (_left) return [self give:[self fitted:kept]];
@@ -143,6 +147,18 @@ bool onAScreen(NSRect r) {
         return;
     }
     [self give:[self fitted:kept]];
+}
+
+- (BOOL)astray { return _left && NSIsEmptyRect([self kept]); }
+
+- (void)reset {
+    NSWindow *w = _window;
+    if (!w || !_placed) return;
+    [self stopSettling];
+    _left = _unkept = _placeAfter = _placed = NO;  // placed again as the first time: now, out of full screen, or as it next opens
+    if (_fullScreen) return;
+    [w setFrame:NSMakeRect(NSMinX(w.frame), NSMaxY(w.frame) - _first.height, _first.width, _first.height) display:NO];
+    if (w.visible || w.miniaturized) [self place];
 }
 
 #pragma mark - Kept
@@ -216,7 +232,8 @@ bool onAScreen(NSRect r) {
 
 - (void)didExitFullScreen {
     _fullScreen = NO;
-    if (_placeAfter) [self give:_before];
+    if (!_placed) [self place];
+    else if (_placeAfter) [self give:_before];
     _placeAfter = NO;
 }
 
@@ -267,6 +284,19 @@ void placePanelWindows() {
     for (ADIFFrameKeeper *k in keepers().allObjects)
         if (k.panel) [k placeInLayout];
 }
+
+void resetPanelWindows() {
+    for (ADIFFrameKeeper *k in keepers().allObjects)
+        if (k.panel && k.astray) [k reset];
+}
+
+void resetToolWindows() {
+    settings::reset(settings::kResetByToolWindows);
+    for (ADIFFrameKeeper *k in keepers().allObjects)
+        if (!k.panel) [k reset];
+}
+
+bool toolWindowsKept() { return !layout::readFrames(settings::windowFrames.get()).empty(); }
 
 void keepShownFrames() {
     for (ADIFFrameKeeper *k in keepers().allObjects) [k leaveIfShown];

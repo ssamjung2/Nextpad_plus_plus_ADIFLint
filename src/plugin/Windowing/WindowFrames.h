@@ -35,6 +35,13 @@ void frameWillHide(NSWindow *window);
 void settleFrames();
 /// The panels' own windows where the layout now in force has them, shown or not; one it has nowhere stays as it is.
 void placePanelWindows();
+/// Its Restore Default Layout, once the layout in force is as it comes: a panel's window it has nowhere is as if never left anywhere,
+/// centred at its first size (now, or as it next opens).
+void resetPanelWindows();
+/// Its Reset Tool Windows: every tool's window and Settings' the same, and their frames forgotten, whatever the layout; and whether
+/// there is one to forget.
+void resetToolWindows();
+bool toolWindowsKept();
 
 /// The frames of the windows on screen, as Nextpad++ quits (the shell's): it closes no window first.
 void keepShownFrames();
