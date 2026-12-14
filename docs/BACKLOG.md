@@ -340,7 +340,7 @@ Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and t
   - **Decide:** whether the off-grid layout is chosen by itself when Offline Mode is on (the plan proposes yes).
   - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Choosing and making layouts.
 - [ ] A layout can keep a panel in a window of its own, with the window's place.
-  - **Today:** `Arrangement::windows` is modelled and tested but never filled (gap G22); panels outside the console reopen centred.
+  - **Today:** a panel's own window opens where it was left in the layout in force (since 2026-12-13, in the windowing spike), but a layout doesn't yet open it: `Arrangement::windows`, the panels shown in windows of their own, is modelled and tested but never filled.
   - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Outside the console.
 
 

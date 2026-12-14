@@ -19,7 +19,9 @@ makes to your log is one undo step, and nothing is saved to disk until you save 
 
 The windows the commands open (Check Log, Bulk Edit, Import, Export, Enrich Log and the rest) are normal windows: they
 go behind Nextpad++'s window when you click there and come in front when you click them, minimize to the Dock, and
-show in Mission Control and when you cycle windows with ⌘`. With Nextpad++, the Operating Console or the Map full
+show in Mission Control and when you cycle windows with ⌘`. Each opens where you left it, at the size you left it, also
+after you start Nextpad++ again (the first time, in the middle of the screen). If its display is gone, it opens on the
+one you have. With Nextpad++, the Operating Console or the Map full
 screen, these windows, Clocks and the panels' own windows open on its space. A file to open or save is chosen in a
 panel that slides down from the window you asked in, so only that window waits; **Open Log…** and **Save Log As…**,
 which have no window of their own, show theirs on its own.
@@ -114,7 +116,8 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 4. Turn a pair of frames: **⋯ → Side by Side** or **One Above the Other**.
 5. Drag the dividers to size the frames. Close what you don't need: it comes back in the same
    place when you open it again.
-6. The layout keeps all of it. Choose another layout and come back: it's as you left it.
+6. The layout keeps all of it, and where you put the panels you open in windows of their own. Choose another layout
+   and come back: it's as you left it.
    **Restore Default Layout** brings back the original; **Save Layout As…** keeps yours under a name.
 
 See [Frames, tabs and regions](#frames-tabs-and-regions).
@@ -407,7 +410,8 @@ is selected.
 ## Logging with the QSO panel
 
 **New QSO…** opens the QSO window for logging contacts one after another. It is an ordinary window:
-it stays where you left it when you switch to another app, and it minimizes to the Dock.
+it stays where you left it when you switch to another app or start Nextpad++ again, and it minimizes to the Dock. Its
+height follows its rows.
 
 ![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and Show in QSO Details for the rest of what it found](images/new-qso-lookup.png)
 
@@ -825,13 +829,17 @@ The short names are shown in the menu; each preset's description is available as
 | Social, DX Chasing, Contest, Portable | Operating-style arrangements |
 
 **Each layout keeps your changes.** The panels you add or close (and where a closed one goes
-back), the tabs, splits and frame sizes are kept for the layout you changed, so choosing another
-and coming back finds it as you left it. **Restore Default Layout** (on while the selected layout
-has changes) restores its original or saved arrangement; **Reset Panel Sizes** keeps its panels
-and only evens out their sizes.
+back), the tabs, splits and frame sizes, and where the panels' own windows are, are kept for the layout
+you changed, so choosing another and coming back finds it as you left it. **Restore Default Layout** (on
+while the selected layout has changes) restores its original or saved arrangement and forgets where its
+panels' own windows were; **Reset Panel Sizes** keeps its panels and only evens out their sizes.
 
-**Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, and whether
-the Map's sidebar, list and selected panel show) as a layout of your own, under a name. Choose
+**The other windows belong to no layout.** Check Log, Bulk Edit, the imports and uploads, Settings and the rest stay
+where they are when you choose another layout. **Reset Tool Windows** (on once you have moved one) puts them all back in
+the middle of the screen at their first size.
+
+**Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, whether the Map's
+sidebar, list and selected panel show, and where the panels' own windows are) as a layout of your own, under a name. Choose
 **Delete Saved Layout…** to remove a saved layout; it is available when a saved layout is
 selected. Saving under a name you have used replaces that layout. **Visible Panels** lists every
 panel, checked while it is in the console, to put it in or take it out. An item that can't be used now is dimmed,

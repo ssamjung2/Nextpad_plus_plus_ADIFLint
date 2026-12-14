@@ -41,8 +41,8 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    versioned value (Qt's `saveState(version)`; JetBrains "Save Current Layout as New"; Eclipse
    perspectives). Presets are stored arrangements. *Holds for the console.*
    `adif::layout::Arrangement` is versioned (`kVersion` = 1) and round-trips in `testLayouts`. Its
-   `windows` half (panels in windows of their own, with their frames) is modelled and tested but
-   never filled by the plugin (G22). Presets are compiled tables with positional references (G13,
+   `windows` half (panels shown in windows of their own) is modelled and tested but not yet filled by
+   the plugin: the stencils' step. Where the panels' own windows were left is in its `frames` (S1, 2026-12-13). Presets are compiled tables with positional references (G13,
    G14).
 3. **Showing and hiding are commands.** A command has one implementation; menus, toolbar buttons,
    shortcuts and frame headers all invoke it (VS Code "View: Toggle …"; Qt `toggleViewAction()`).
@@ -102,7 +102,7 @@ Pieces of this model exist, but each grew separately:
 |---|---|---|
 | Panel identity | 12 operating panels. One panel is named in seven places: its id in `adif_layout.h` and `knownPanels()`; an `ADIFDockItem` value (`Workspace.h:16`) with `panelOf`/`itemOf` (`Workspace.mm:35-57`); a least size (`itemMinimum`, `Workspace.mm:113`); a `Spec` in `panels::all()` and an entry in `callsFor()` (`Panels.mm:39-105`); `gSectionPanels` for Spot Configuration and Your Station (`ADIFLint.mm:3623`); and toolbar identifiers | Seven lists to keep in step; nothing checks that they agree (G1) |
 | Hosting | `ADIF_DOCKABLE_WINDOW` (in `ADIFDockPanel`, `ADIFDockWindow`, `ADIFMapWindow`) overrides eleven `NSWindow` methods. Docked, the window's content view moves into a frame and an empty view takes its place (`dock:`, `Workspace.mm:1485`); the console keeps unretained pointers to the windows (`Workspace.mm:1501`) | The window answers AppKit's questions with the console's answers (G2); every dock leaves two size constraints on the content (G18); a window freed while docked would leave a dangling pointer (G19) |
-| Layout | 13 presets: nine legacy and four operating-style layouts, as C++ tables (`adif_layout.cpp`); arrangement JSON, version 1; split shares; frames fitted to their least sizes on each rebuild (`fitFrames`), the frame scrolling when the window can't grow | Presets refer to panels by position; an unknown version reads as nothing (G13, G14); panels outside the console reopen centred (G22); no layout change can be undone (G23) |
+| Layout | 13 presets: nine legacy and four operating-style layouts, as C++ tables (`adif_layout.cpp`); arrangement JSON, version 1; split shares; frames fitted to their least sizes on each rebuild (`fitFrames`), the frame scrolling when the window can't grow | Presets refer to panels by position; an unknown version reads as nothing (G13, G14); no layout change can be undone (G23) |
 | Show/hide | Panels menu (`menuNeedsUpdate:`), the Map's panel and pane buttons, the frame's ⋯ menu, header popup and tabs, Focus Map | Several routes; the harness checks only the Panels menu's titles (G16) |
 | State sync | 19 `ADIF…Notification` names; `ADIFPanelShownNotification` coalesced onto the main queue (`ToolWindow.mm:106-113`); 64 block observers (ADIFLint.mm 14, SettingsPanel.mm 12, Map.mm 8, LogTools.mm 8, 14 other files 1 to 3 each), 49 of them run on the posting thread (`queue:nil`) and 15 on the main queue; one removal | Safe only while every post is on the main thread, which nothing enforces; observers are added as features arrive (G3, G17) |
 | Styles | Map settings (`adif_styles`); Start Logging, Start Activation and Start Contest are profiles (`openProfile`); styles arrange the panels (`styleChosen`, Arrange Panels) | Done (Phase D) |
@@ -196,11 +196,15 @@ One versioned value describes what shows where:
 Arrangement (version 1)
   console     a split tree: rows and columns with shares; each leaf a stack: one or more panel
               ids shown as tabs, and which is in front
-  windows     panels in their own windows, with their frames (modelled; not yet used, G22)
+  windows     panels shown in their own windows, with their frames (modelled; not yet used)
+  frames      where each panel's own window was left, whether it shows there now or not
   panes       each panel's panes shown or hidden (the Map's sidebar, list, selected panel)
   closed      where each panel closed from the console was, to reopen it there
 ```
 
+- **`frames` beside `windows`** (S1, 2026-12-13): `windows` says a panel *shows* in a window of its own. Earlier builds of
+  version 1 read it so: given the frames there, they take the panels out of the console and stop keeping a dragged
+  divider. They ignore `frames`, and drop it only when they write a layout themselves.
 - **Stacks (tabs)**: a frame can hold several panels as tabs: New QSO with Clocks,
   say. A panel moves between stacks by dragging its tab (or its frame header). A stack of one shows no
   tab bar.
@@ -208,7 +212,8 @@ Arrangement (version 1)
   migrate, so it is unit-tested without AppKit, like `adif_styles`.
 - The plugin restores it itself, from one setting. `NSWindowRestoration` may not suit a plugin the
   host loads after launch, and frame autosaves write into the host's own defaults (the researcher's
-  inference, to test in Nextpad++). Like Qt's `restoreState`, a version it doesn't know restores
+  inference, to test in Nextpad++). Only the console's own window has an autosave name; every other window's frame is in
+  `ADIFLint.ini` (S1). Like Qt's `restoreState`, a version it doesn't know restores
   nothing and the defaults show instead.
 - **Presets are named arrangements**: 13 built-in layouts (nine legacy, four for the styles) are C++
   tables in `adif_layout.cpp`, shaped as data (serializable and tested). People can **Save Layout
@@ -477,6 +482,14 @@ so none is a panel. Clocks' window is a `Window` (D14). Every host `makeHost` ma
 window (`FullScreenAuxiliary`, J6); a maker that asks for `FullScreenPrimary` or `FullScreenNone` replaces it, since
 the host classes keep one full-screen behaviour (NSWindow.h allows at most one), so the Map's own window goes full
 screen itself. The console keeps `FullScreenPrimary` and Settings `FullScreenNone`.
+
+Where each window is (S1, 2026-12-13): `makeHost` gives each window a keeper (`Windowing/WindowFrames.mm`), so no maker
+centres one. As the window opens it is put where it was left, at least its least size and in sight on a screen there is
+now (`adif::layout::fitted`), or centred the first time. A frame is kept as a resize ends, half a second after a move
+(a move has no end of its own, NSWindow.h), as the window closes and as Nextpad++ quits; in full screen it is the frame
+from before. A move AppKit makes because the displays changed isn't kept, so a window returns to its display when that is
+back. A panel's own window is kept in the layout in force (`Arrangement::frames`); a task window's and Settings' once for
+every layout, by its identifier (`windowFrames`). Restore Default Layout forgets the layout's; Reset Tool Windows the others.
 
 #### 10.3 Layers
 
@@ -911,7 +924,7 @@ each gap.
 | G19 | Window references | The console keeps the docked windows as unretained pointers (`valueWithNonretainedObject:`, `Workspace.mm:1501`) and posts `NSWindowWillCloseNotification` for windows that are not closing (`Workspace.mm:1468`, `:1532`) | A window freed while docked leaves a dangling pointer; observers of the system notification act on a window that stays | Weak references (`NSMapTable` with weak values); a notification of the plugin's own for "left the console" (I). Begun 2026-11-19 (containment wave 4): the console holds contained panels' hosts weakly, and tells one it closed it with `ADIFPanelClosedInConsoleNotification` (`PanelHost.h`) at the four places it posted a docked window's closing; those posts went 2026-11-20 (the clean-up), and the console holds no window |
 | G20 | Settings' first open | All 12 pages are built when the window is first made; `selectCategory:` hides all but one (`SettingsPanel.mm:2206`) | A slow first open, growing with each page | Build a page when first shown (H3 with the page table; H12, 2026-11-19). Since 2026-11-18 the page table names each page's class, and the window makes all 12 at first open in the order they were always built (`pagesInBuildOrder()`, `SettingsWindow.mm`), which keeps the observers' order; Phase I makes each at first show and drops that list. Since 2026-11-22 search needs no page built (h11b: each page class's `+searchEntries` table), and each page is made when first needed, none at the open, its statuses read off the main thread (h12a: the first open 1,436 to 128 ms). Since 2026-11-28 (J1, base50) the window's content is an `NSSplitViewController`, its sidebar a source list of the page table's groups and pages, with one width of 720 points that no page widens, and the page shown last (`settingsPage`) the one made at the open. Since J2a (2026-11-28) a page a section panel made first is shown when it is chosen (it had stayed hidden, and Settings opened on an empty page) |
 | G21 | Rebuild cost | `rebuild` forces layout up to three times over the console (`layoutSubtreeIfNeeded`, `Workspace.mm:2214`, `:2237`, `:2239`) and once more for each split that `defaultSizes` or `fitFrames` resizes, on each change | Lag on each drag or close with the Map in a frame (to measure) | Measure with `os_signpost`; lay out once (I) |
-| G22 | Window frames | `Arrangement::windows` is modelled and tested but never filled; only the console keeps its frame (`setFrameAutosaveName`, `Workspace.mm:1272`). Every other window is centred when first made | Panels outside the console reopen centred after each launch (HIG Designing for macOS: "Let people resize, hide, show, and move your windows") | Record each panel window's frame in the arrangement (I). (J4b, 2026-12-02: Clocks, now a normal window, still opens centred after a launch: no autosave was added.) The owner's answer of 2026-12-08 (S1): every window's frame saved with the layouts in `ADIFLint.ini`, Reset, backups and layout switching covering it. What task windows need for it (`j6b-report.md` section 6): a stable id each, a map of their own beside `windows` (whose keys `shown()` reads as panels), restore and record in `makeHost` in place of `center`, and the families' choice |
+| G22 | Window frames | **Done (S1, 2026-12-13, base72)**: every window opens where it was left (10.2). Before: `Arrangement::windows` modelled and tested but never filled; only the console kept its frame (`setFrameAutosaveName`, `Workspace.mm:1272`); every other window centred when first made | Panels outside the console reopen centred after each launch (HIG Designing for macOS: "Let people resize, hide, show, and move your windows") | Record each panel window's frame in the arrangement (I). (J4b, 2026-12-02: Clocks, now a normal window, still opens centred after a launch: no autosave was added.) The owner's answer of 2026-12-08 (S1): every window's frame saved with the layouts in `ADIFLint.ini`, Reset, backups and layout switching covering it. What task windows need for it (`j6b-report.md` section 6): a stable id each, a map of their own beside `windows` (whose keys `shown()` reads as panels), restore and record in `makeHost` in place of `center`, and the families' choice |
 | G23 | Undo | No layout change can be undone: drags, swaps, closes, splits, card moves (no `NSUndoManager` in `Workspace.mm`, `Map.mm` or `SettingsPanel.mm`) | HIG Drag and drop: "Prefer letting people undo a drag-and-drop operation" | The arrangement before each change kept for Undo (I; decision 17) |
 | G24 | Menu routes | Focus Map, Save View and Copy Map are header buttons (`Map.mm:7944-7956`, `:8017`) with no menu item | Keyboard and VoiceOver users have no menu route (principle 5) | Menu items in the plugin's menu and the frame's ⋯ menu (J). Since K2 (2026-12-10) they are in the Map's More; **done (J7, 2026-12-13)** in the menu bar's Interactive Map submenu and the frame's ⋯ menu |
 | G25 | Vocabulary | One concept, several names (10.1): the Operating Console is `workspace`, `loggingLayout` and "layout"; Sync Activity is `monitor`; QSO Details is `QsoInfo`; the Static Map is `ContactMap`; `mapkit` is a module of the plugin | A reader can't get from the interface to the code by its name | The renames of 10.1, stored ids unchanged (H6; decision 14). Done 2026-11-16 (H6) and 2026-11-23 (H6b, by a script that can be run again): the Map's look `ADIFMapLook`, `kStaticMap`, `kMapAppearance`, `ADIFEnrichLogWindow`, `ADIFAidsDocument`, "Style Options" and "contact map" out of the comments, 50 view identifiers in lower case (none stored); kept so by `layer_check`'s vocabulary check (10.7) |
@@ -945,7 +958,7 @@ extraction step, so spot-check apostrophes and dashes before reusing them.
 | "Make sure custom windows use the system-defined appearances" (Windows) | Holds, Night Mode aside | Decision 9 |
 | Panels like Colors or Fonts "become the key window only when people click the window's title bar or a component that requires keyboard input" (Windows) | Done (J4b, 2026-12-02): every operating panel that is an `NSPanel` (Static Map, QSO Details, “Elmer” Operating Aids); Clocks is a normal window (D14) | Task windows are normal windows since J6 (2026-12-09); the Record panel is still a floating panel (G26) |
 | Avoid critical actions in a bottom bar (Windows) | The Map's footer and the console's status bar show status only | Holds |
-| "Let people resize, hide, show, and move your windows" (Designing for macOS) | The console keeps its frame; other windows reopen centred | G22 |
+| "Let people resize, hide, show, and move your windows" (Designing for macOS) | Done (S1, 2026-12-13): every window reopens where it was left | G22 |
 | "Prefer simple adjustment controls in a panel" (Panels) | Clocks is a normal window since J4b (D14) (Map Appearance fitted, until decision 8 made it a Settings page); 23 tool windows are floating panels | Audit which should be task windows (G26). Done (J6, 2026-12-09): all 37 task windows are normal windows, their options an aligned form |
 | Name a panel in menus without the word "panel" (Panels) | "Show Interactive Map" and so on | Holds |
 | A HUD must not obscure the content it adjusts (Panels) | The map's zoom bar, legend and cards float over the map | Audit with the legend and card work (decision 12) |

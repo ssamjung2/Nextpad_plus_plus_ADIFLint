@@ -23,7 +23,7 @@ The columns:
   name.
 - **Kept by**: kept separately by each workflow of the Interactive Map, by each operating style, or by each Quick View.
 - **Reset by**: what puts it back to its default: Map Display's **Reset to Defaults**, the Interactive Map's **Clear**,
-  More Filters' **Clear These Filters**, or the Map list's **Reset Columns**.
+  More Filters' **Clear These Filters**, the Map list's **Reset Columns**, or Console Layout Options' **Reset Tool Windows**.
 - **State**: blank when live; *moved*, read once to move it elsewhere; *dropped*, removed as the file is read; *stored*,
   written back as it is and read by nothing.
 
