@@ -156,10 +156,11 @@ std::string stationLabel() {
     return out;
 }
 
-std::string activationProgress(std::string_view text, const adif::DocModel &m) {
+std::vector<ActivationProgress> activationCounts(std::string_view text, const adif::DocModel &m) {
     Activation a = activation();
-    if (!a.active) return "";
-    std::string today = utcNow("%Y%m%d"), out;
+    std::vector<ActivationProgress> out;
+    if (!a.active) return out;
+    std::string today = utcNow("%Y%m%d");
     for (const adif::Activation &act : adif::programActivations(text, m, a.program, settings::stationCall.get())) {
         if (std::find(a.refs.begin(), a.refs.end(), act.park) == a.refs.end()) continue;
         if (a.program != adif::Program::WWFF && act.date != today) continue;
@@ -168,9 +169,15 @@ std::string activationProgress(std::string_view text, const adif::DocModel &m) {
         std::string line = act.activated() ? trf(pota ? "{park} today: {n}, activated" : sota ? "{park}: {n} stations, activated" : "{park}: {n}, activated", args)
                                            : trf(pota ? "{park} today: {n} of {needed}" : sota ? "{park}: {n} of {needed} stations" : "{park}: {n} of {needed}",
                                                  args);
-        out += (out.empty() ? "" : "  ·  ") + line;
+        out.push_back({line, act.qsos, act.needed});
     }
-    if (out.empty()) out = trf("{refs}: no QSOs yet", {{"refs", ADIFJoined(a.refs, ", ")}});
+    if (out.empty()) out.push_back({trf("{refs}: no QSOs yet", {{"refs", ADIFJoined(a.refs, ", ")}}), 0, 0});
+    return out;
+}
+
+std::string activationProgress(std::string_view text, const adif::DocModel &m) {
+    std::string out;
+    for (const ActivationProgress &p : activationCounts(text, m)) out += (out.empty() ? "" : "  ·  ") + p.text;
     return out;
 }
 

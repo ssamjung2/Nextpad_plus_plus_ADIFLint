@@ -2,7 +2,8 @@
 
 // Operating Aids' checks: New QSO's aids in their own panel, on a log of its own, in Social and Portable: your QSOs before and their
 // notes, suggestions (Skip, Note, Dismiss), the scripts filled from New QSO with Copy and Dismiss, the menu's options, Prompt Style's
-// layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver.
+// layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver. The panel high enough for every block: how much it
+// shows at each height is OperatingAidsPanel.mm's.
 //
 // Needs:    the Map section's checks before it, every surface's (the Map's spots, for Portable's and Chasing's aids, and its
 //           operating styles, which the aids follow; New QSO as the console's checks leave it), and with them Activations' station
@@ -46,7 +47,10 @@ void aids() {
         seekPanel(NSApp.mainMenu);
         if (show) [show.menu performActionForItemAtIndex:[show.menu indexOfItem:show]];
         pump(0.3);
-        return windowIdentified(@"aids.window");
+        NSWindow *w = windowIdentified(@"aids.window");
+        [w setContentSize:NSMakeSize(360, 640)];
+        pump(0.1);
+        return w;
     };
     NSWindow *pw = showAidsPanel();
     auto text = [&](NSString *ident) {
@@ -92,9 +96,16 @@ void aids() {
             if (viewWithIdentifier(pw.contentView, [NSString stringWithFormat:@"aids.skip.%d", k])) return k;
         return -1;
     };
-    auto scriptRow = [&](NSString *name) -> NSInteger {  // the row of the script of that name
-        for (int k = 0; k < 40; ++k)
-            if (text([NSString stringWithFormat:@"aids.name.%d", k]) == name.UTF8String) return k;
+    auto scriptRow = [&](NSString *name) -> NSInteger {  // the row of the script of that name, its step opened when it is a closed one
+        for (int tries = 0; tries < 2; ++tries)
+            for (int k = 0; k < 40; ++k) {
+                if (text([NSString stringWithFormat:@"aids.name.%d", k]) == name.UTF8String) return k;
+                NSString *step = [NSString stringWithFormat:@"aids.step.%d", k];
+                if ([((NSButton *)viewWithIdentifier(pw.contentView, step)).title isEqualToString:name]) {
+                    press(step);
+                    break;
+                }
+            }
         return -1;
     };
     auto option = [&](NSString *prefix) {
@@ -190,7 +201,7 @@ void aids() {
         option(@"CW");
         NSInteger report = scriptRow(@"Report, name and QTH");
         std::string said = report >= 0 ? text(row(report)) : "";
-        CHECK(iniValue("aidsScriptsMode") == "cw" && rowsSaid().find("Scripts · CW") != std::string::npos &&
+        CHECK(iniValue("aidsScriptsMode") == "cw" && text(@"aids.heading.send") == "Send next · CW" &&
                   said.find("K1ABC DE KW9D R TNX FER CALL RST ") == 0 && said.find("NAME {MYNAME} {MYNAME}") != std::string::npos &&
                   [viewWithIdentifier(pw.contentView, row(report)).toolTip containsString:@"{MYNAME}"],
               "Scripts: CW's, K1ABC and KW9D written out; {MYNAME} not known yet, and said so (%s)", said.c_str());
@@ -225,20 +236,16 @@ void aids() {
         report = scriptRow(@"Report, name and QTH");
         said = report >= 0 ? text(row(report)) : "";
         NSInteger weather = scriptRow(@"Your weather");
+        const std::string weatherSaid = weather >= 0 ? text(row(weather)) : "";
+        report = scriptRow(@"Report, name and QTH");
         CHECK(forPortable && refused && [profilesFile containsString:@"<APP_ADIFLINT_FACT_NAME:4>Andy"] &&
                   [profilesFile containsString:@"<APP_ADIFLINT_FACT_WEATHER:5>sunny"] && ![profilesFile containsString:@"<MY_NAME"] &&
                   said.find("NAME Andy Andy QTH Indianapolis Indianapolis HW CPY? K1ABC DE KW9D KN") != std::string::npos &&
-                  weather >= 0 && text(row(weather)) == "WEATHER sunny",
+                  weatherSaid == "WEATHER sunny",
               "Station Facts: in Settings at the profile's facts; a power that isn't a number refused; kept with the profile, never as "
               "a QSO's field; the scripts say them (%s)",
               said.c_str());
         closeSettings();
-        // Copy: the script as written out, on the clipboard (the run's own, empty before the press).
-        [gClipboard clearContents];
-        bool copyLink = press(named(@"copy", report));
-        NSString *copied = [gClipboard stringForType:NSPasteboardTypeString];
-        CHECK(copyLink && copied && said == copied.UTF8String, "Copy: the script as written out (%s; its Copy link %s)", copied.UTF8String,
-              copyLink ? "pressed" : "not found");
         {  // Copy as VoiceOver says it: named for the script it copies, as its row is said ("Report, name and QTH: K1ABC DE ...")
             NSButton *copyButton = (NSButton *)viewWithIdentifier(pw.contentView, named(@"copy", report));
             NSString *spoken = copyButton.accessibilityLabel ?: @"";
@@ -246,6 +253,12 @@ void aids() {
                       [copyButton.toolTip isEqualToString:@"Copy the script, as written out, to paste into your keyer or digital-mode program"],
                   "Copy: VoiceOver says which script it copies (%s), its tooltip what it is for", spoken.UTF8String);
         }
+        // Copy: the script as written out, on the clipboard (the run's own, empty before the press).
+        [gClipboard clearContents];
+        bool copyLink = press(named(@"copy", report));
+        NSString *copied = [gClipboard stringForType:NSPasteboardTypeString];
+        CHECK(copyLink && copied && said == copied.UTF8String, "Copy: the script as written out (%s; its Copy link %s)", copied.UTF8String,
+              copyLink ? "pressed" : "not found");
         // A script hidden from the menu, and shown again: kept in the scripts file.
         option(@"Report, name and QTH");
         NSString *scriptsFile = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-scripts.adi"]
@@ -333,51 +346,68 @@ void aids() {
             for (NSView *k in v.subviews) n += [NSStringFromClass(k.class) isEqualToString:cls] + count(k, cls);
             return n;
         };
-        {  // Cards: a card for each line, the group's heading between them (as the guide's picture has it); no message bubbles
+        {  // Cards: a card for each block, every line of it inside, its heading too; no message bubbles
             option(@"Cards");
             [pw.contentView layoutSubtreeIfNeeded];
             int lines = 0, carded = 0;
-            std::string uncarded;
             std::set<NSView *> cardsHolding;
             for (int k = 0; k < 40; ++k)
-                if (NSView *v = viewWithIdentifier(pw.contentView, row(k))) {
+                if (NSView *v = viewWithIdentifier(pw.contentView, row(k)) ?: viewWithIdentifier(pw.contentView, named(@"step", k))) {
                     ++lines;
                     if (NSView *card = inside(v, @"ADIFAidCard")) ++carded, cardsHolding.insert(card);
-                    else uncarded += (uncarded.empty() ? "" : ", ") + text(row(k));
                 }
+            std::string blocks;
+            bool own = true;  // each block's view is its card, its heading (but Before's, whose first line says it) inside
+            for (NSString *block in @[ @"before", @"send", @"might" ]) {
+                NSView *card = viewWithIdentifier(pw.contentView, [@"aids.block." stringByAppendingString:block]);
+                NSView *heading = viewWithIdentifier(pw.contentView, [@"aids.heading." stringByAppendingString:block]);
+                own = own && cardsHolding.count(card) && (heading ? inside(heading, @"ADIFAidCard") == card : [block isEqualToString:@"before"]);
+                blocks += std::string(blocks.empty() ? "" : ", ") +
+                          (heading ? ((NSTextField *)heading).stringValue : card.accessibilityLabel).UTF8String;
+            }
             int cards = count(av, @"ADIFAidCard"), bubbles = count(av, @"ADIFAidBubble");
-            CHECK(lines > 4 && carded == lines - 1 && cards == carded && (int)cardsHolding.size() == carded && uncarded == "Scripts · CW" &&
-                      bubbles == 0,
-                  "Cards: each line on a card of its own (%d lines, %d on cards, %d cards), the heading between them (%s); no message bubbles (%d)",
-                  lines, carded, cards, uncarded.c_str(), bubbles);
+            CHECK(lines > 4 && carded == lines && cards == 3 && (int)cardsHolding.size() == 3 && own && bubbles == 0,
+                  "Cards: each block on a card of its own, its lines and its heading inside (%s: %d lines, %d on cards, %d cards); no message "
+                  "bubbles (%d)",
+                  blocks.c_str(), lines, carded, cards, bubbles);
         }
-        {  // In each layout and text size: every script's Copy and Dismiss inside its row (its card in Cards), at its trailing
-           // end after its name, Copy first, on its name's line; nothing overlapping
+        {  // In each layout and text size, each step opened: its script's Copy and Dismiss inside its box, at its trailing end after its
+           // name, Copy first, on its name's line; the box and the closed steps inside their block; nothing overlapping
             std::string misplaced;
             int laid = 0, scripts = 0, overlapping = 0;
+            auto steps = [&]() {  // the names of the steps, open and closed, in order
+                NSMutableArray<NSString *> *names = [NSMutableArray array];
+                for (int k = 0; k < 40; ++k) {
+                    NSTextField *name = (NSTextField *)viewWithIdentifier(pw.contentView, named(@"name", k));
+                    NSButton *closed = (NSButton *)viewWithIdentifier(pw.contentView, named(@"step", k));
+                    if (name || closed) [names addObject:name ? name.stringValue : closed.title];
+                }
+                return names;
+            };
             for (NSString *layout in @[ @"List", @"Cards", @"Status Display" ])
                 for (NSString *size in @[ @"Small", @"Medium", @"Large" ]) {
                     option(layout);
                     option(size);
-                    [pw.contentView layoutSubtreeIfNeeded];
                     ++laid;
-                    overlapping += overlaps(pw.contentView);
-                    NSRect aids = [av convertRect:av.bounds toView:nil];
-                    for (int k = 0; k < 40; ++k) {
-                        NSView *name = viewWithIdentifier(pw.contentView, named(@"name", k));
-                        if (!name) continue;  // not a script
+                    for (NSString *step in steps()) {
+                        NSInteger k = scriptRow(step);
+                        [pw.contentView layoutSubtreeIfNeeded];
+                        overlapping += overlaps(pw.contentView);
                         ++scripts;
-                        NSView *copy = viewWithIdentifier(pw.contentView, named(@"copy", k)), *dismiss = viewWithIdentifier(pw.contentView, named(@"dismiss", k));
-                        NSView *rowView = copy;  // its row: the aids' line (or card) it is in
-                        while (rowView.superview && rowView.superview != av) rowView = rowView.superview;
-                        NSRect r = [rowView convertRect:rowView.bounds toView:nil], c = [copy convertRect:copy.bounds toView:nil],
-                               d = [dismiss convertRect:dismiss.bounds toView:nil], n = [name convertRect:name.bounds toView:nil];
-                        bool in = copy && dismiss && NSContainsRect(r, c) && NSContainsRect(r, d) && NSMinX(r) >= NSMinX(aids) - 0.5 &&
-                                  NSMaxX(r) <= NSMaxX(aids) + 0.5;
+                        auto control = [&](NSString *what) { return viewWithIdentifier(pw.contentView, named(what, k)); };
+                        NSView *name = control(@"name"), *copy = control(@"copy"), *dismiss = control(@"dismiss");
+                        NSView *box = copy ? inside(copy, @"ADIFAidScriptBox") : nil;
+                        auto inWindow = [](NSView *v) { return [v convertRect:v.bounds toView:nil]; };
+                        const NSRect r = inWindow(box), c = inWindow(copy), d = inWindow(dismiss), n = inWindow(name);
+                        const NSRect block = NSInsetRect(inWindow(viewWithIdentifier(pw.contentView, @"aids.block.send")), -0.5, -0.5);
+                        bool in = box && dismiss && NSContainsRect(r, c) && NSContainsRect(r, d) && NSContainsRect(block, r);
+                        for (int other = 0; other < 40; ++other)
+                            if (NSView *closed = viewWithIdentifier(pw.contentView, named(@"step", other)))
+                                in = in && NSContainsRect(block, inWindow(closed));
                         bool trailing = NSMaxX(r) - NSMaxX(d) <= 10 && NSMaxX(c) <= NSMinX(d) && NSMinX(c) >= NSMaxX(n) - 0.5;
                         bool onName = std::fabs(NSMidY(c) - NSMidY(n)) <= NSHeight(c) / 2 && std::fabs(NSMidY(d) - NSMidY(n)) <= NSHeight(d) / 2;
                         if (!(in && trailing && onName))
-                            misplaced += std::string("; ") + layout.UTF8String + " " + size.UTF8String + " " + text(named(@"name", k)) + ": row " +
+                            misplaced += std::string("; ") + layout.UTF8String + " " + size.UTF8String + " " + step.UTF8String + ": box " +
                                          NSStringFromRect(r).UTF8String + ", Copy " + NSStringFromRect(c).UTF8String + ", Dismiss " +
                                          NSStringFromRect(d).UTF8String;
                     }
@@ -385,8 +415,8 @@ void aids() {
             option(@"Small");
             option(@"List");
             CHECK(laid == 9 && scripts >= 9 * 4 && misplaced.empty() && overlapping == 0,
-                  "Each layout at each text size: every script's Copy and Dismiss inside its row, at its trailing end, on its name's line; "
-                  "nothing overlaps (%d layouts and sizes, %d scripts, %d overlaps%s)",
+                  "Each layout at each text size, each step opened: its script's Copy and Dismiss inside its box, at its trailing end, on its "
+                  "name's line, the box and the closed steps in their block; nothing overlaps (%d layouts and sizes, %d scripts, %d overlaps%s)",
                   laid, scripts, overlapping, misplaced.c_str());
         }
         {  // The Status Display in the Clocks' palette: in green, its block a green clock's (UTC's), the same in light and dark;
@@ -458,7 +488,7 @@ void aids() {
         std::string contestSaid = rowsSaid();
         NSInteger c0 = firstSuggestion();
         CHECK(text(@"aids.title") == "Operating Aids" &&
-                  (contestSaid.find("No contest is running") != std::string::npos || contestSaid.find("Copy their exchange") != std::string::npos) &&
+                  (contestSaid.find("No contest is running") != std::string::npos || contestSaid.find("Still to copy") != std::string::npos) &&
                   c0 >= 0 && !text(row(c0)).empty(),
               "Contest: the contest, or that none is running, then practice (%s)", contestSaid.c_str());
     }
@@ -562,6 +592,27 @@ void aids() {
         if (NSButton *use = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.use")) [use performClick:nil];
         pump(0.3);
         std::string usedCall = qsoControl(aw, @"CALL").stringValue.UTF8String;
+        {  // The form 5 kHz from the spot: the warning leads, larger than the rest; back on it, no warning
+            NSTextField *freq = qsoControl(aw, @"FREQ");
+            NSString *onIt = [freq.stringValue copy];
+            auto tune = [&](NSString *to, bool warned) {
+                freq.stringValue = to;
+                [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:freq];
+                waitUntil([&] { return (rowsSaid().find("The spot says ") != std::string::npos) == warned; }, 3);
+                return text(@"aids.row.0");
+            };
+            auto size = [&]() {  // the first line's
+                NSAttributedString *words = ((NSTextField *)viewWithIdentifier(pw.contentView, @"aids.row.0")).attributedStringValue;
+                return words.length ? ((NSFont *)[words attribute:NSFontAttributeName atIndex:0 effectiveRange:nil]).pointSize : 0;
+            };
+            const std::string warning = tune([NSString stringWithFormat:@"%.4f", onIt.doubleValue + 0.005], true);
+            const CGFloat large = size();
+            const std::string after = tune(onIt, false);
+            CHECK(onIt.doubleValue > 0 && warning.find("The spot says ") == 0 && large > NSFont.smallSystemFontSize &&
+                      after.find("The spot says ") != 0,
+                  "Chasing: the form 5 kHz from the spot, the warning first and larger (%s, %g points); back on it: %s", warning.c_str(), large,
+                  after.c_str());
+        }
         H.modified = true;
         [findButton(aw.contentView, @"Log QSO") performClick:nil];
         pump(1.0);

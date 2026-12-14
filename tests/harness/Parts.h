@@ -391,6 +391,16 @@ void aids();
 namespace operatingaidspanel {
 /// Suggestions: as many as the menu says in each style, new ones for each new call, all dismissed said; nothing changed while typing.
 void suggestions();
+/// Which blocks show at 100, 200 and 400 points, in each style, look and text size; the count of suggestions that wait.
+void blocks();
+/// The scripts as steps: opened, copied and moved on, with the pointer and the keyboard; none for a mode, said.
+void steps();
+/// The band plan and the Q-codes, with no contact in hand and when asked for.
+void reference();
+/// Now's count and bar in an activation, its verdict and exchange in a contest.
+void activationAndContest();
+/// The blocks for the height a console frame gives the panel.
+void inConsole();
 }  // namespace operatingaidspanel
 
 #pragma mark - OfflineMode

@@ -526,10 +526,10 @@ void panelHosts() {
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");
                      },
                      "Synchronisierungsaktivität", NSZeroSize});
-    // “Elmer” Operating Aids (wave 1): its content its scroll view, in a plain view controller.
+    // “Elmer” Operating Aids (wave 1): its content its scroll view, in a view controller of its own.
     hostedPanelChecks({"“Elmer” Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
-                     [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; }, NSViewController.class,
-                     {300, 160}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", NSZeroSize});
+                     [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; },
+                     NSClassFromString(@"ADIFAidsPanel"), {300, 90}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", NSZeroSize});
     // The Static Map (wave 2): its view kept by its module, in a plain view controller. Docked, it is drawn again when New QSO's
     // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so
     // only drawing puts one back.

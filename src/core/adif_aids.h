@@ -128,7 +128,11 @@ bool mentioned(Category c, std::string_view notes, std::string_view noteWords = 
 
 // Portable: the station's state, as cues (facts), in the order they matter in the field.
 struct PortableState {
-    std::string activation;  // the activation's progress ("US-1234 today: 7 of 10"); "" none
+    struct Count {
+        std::string text;             // "US-1234 today: 7 of 10"
+        size_t qsos = 0, needed = 0;  // needed 0: not known (no QSO with it yet)
+    };
+    std::vector<Count> activation;  // the activation's progress, a reference at a time; empty: none
     bool callEntered = false;
     bool duplicate = false;
     std::vector<std::string> missing;  // required fields still empty
@@ -142,6 +146,7 @@ struct Cue {
     enum Kind { Activation, Ready, Duplicate, Saved, Sync, Offline, Spots } kind;
     std::string text;  // translated
     int severity = 0;  // 0 fine, 1 note, 2 warning
+    size_t count = 0, needed = 0;  // an activation's
 };
 std::vector<Cue> portableCues(const PortableState &s);
 

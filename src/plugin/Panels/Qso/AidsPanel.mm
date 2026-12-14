@@ -1,4 +1,5 @@
-// Operating Aids as a panel of its own: its page, the aids as things are, and its menu.
+// Operating Aids as a panel of its own: its view controller, when it is brought up to date, its presses and its menu. What its blocks
+// say is AidsBlocks.mm's.
 #import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -12,7 +13,6 @@
 #import "Services/Opportunities.h"
 #import "Foundation/PluginHost.h"
 #import "Services/RunningContest.h"
-#import "Services/Spots.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
@@ -21,7 +21,6 @@
 #import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
 #import "Foundation/Observe.h"
-#include "Scintilla.h"
 #include "adif_aids.h"
 #include "adif_contest.h"
 #include "adif_edit.h"
@@ -29,7 +28,6 @@
 #include "adif_profiles.h"
 #include "adif_scripts.h"
 #include "adif_styles.h"
-#include "adif_tools.h"
 
 #include <algorithm>
 #include <cctype>
@@ -41,7 +39,16 @@
 #include <string_view>
 #include <vector>
 
-// ── Operating Aids as a panel of its own ──
+#pragma mark - The panel's view controller
+
+// The panel's content: the aids from the top of a page that scrolls when they are longer than it, or, with none, why. It knows how high
+// its visible area is, which decides how much each block shows, and has the aids brought up to date when that changes.
+@interface ADIFAidsPanel : NSViewController
+@property(nonatomic, readonly) adif::aids::Height height;
+// The aids (a nil title: why there are none) and the menu for a Control-click anywhere in the panel.
+- (void)show:(const ADIFAidsContents &)contents menu:(NSMenu *)menu;
+@property(nonatomic, readonly) ADIFAidsView *aids;
+@end
 
 @interface ADIFAidsDocument : NSView  // the panel's page: the aids from the top
 @end
@@ -68,52 +75,90 @@ static bool callEntered() {
 }
 
 static struct {
-    ADIFAidsView *view;
-    ADIFAidsDocument *document;
-    NSTextField *empty;  // why there are none: no style chosen, or New QSO not open
-    ADIFPanelHost *host;  // the panel's content (its scroll view) a view controller, shown through its host
+    ADIFAidsPanel *panel;  // its content, nil until it is first opened
+    ADIFPanelHost *host;   // where it shows: its own window, or a console frame
 } gAidsPanel;
+
+}  // namespace aidspanel
+
+@implementation ADIFAidsPanel {
+    NSScrollView *_scroll;
+    NSStackView *_page;
+    NSTextField *_empty;             // why there are none: no style chosen, or New QSO not open
+    adif::aids::Height _shownFor;    // the height its contents were made for
+}
+
+- (void)loadView {
+    _aids = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
+    _aids.onAid = ^(NSString *action, NSInteger row) { aidspanel::aidPressed(action, row); };
+    _empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the "
+                                                    @"Map's toolbar), for the contact in New QSO.")];
+    _empty.font = theme::small();
+    _empty.textColor = theme::faint();
+    _empty.identifier = @"aids.empty";
+    _page = [NSStackView stackViewWithViews:@[ _empty, _aids ]];
+    _page.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _page.alignment = NSLayoutAttributeLeading;
+    _page.spacing = 6;
+    _page.edgeInsets = NSEdgeInsetsMake(kADIFMargin, kADIFMargin, kADIFMargin, kADIFMargin);
+    _page.translatesAutoresizingMaskIntoConstraints = NO;
+    _scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 360, 440)];
+    _scroll.hasVerticalScroller = YES;
+    _scroll.autohidesScrollers = YES;
+    _scroll.drawsBackground = NO;
+    ADIFAidsDocument *doc = [[ADIFAidsDocument alloc] initWithFrame:NSZeroRect];
+    doc.translatesAutoresizingMaskIntoConstraints = NO;
+    [doc addSubview:_page];
+    _scroll.documentView = doc;
+    NSClipView *clip = _scroll.contentView;
+    [NSLayoutConstraint activateConstraints:@[
+        [doc.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor], [doc.topAnchor constraintEqualToAnchor:clip.topAnchor],
+        [doc.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
+        [_page.topAnchor constraintEqualToAnchor:doc.topAnchor], [_page.leadingAnchor constraintEqualToAnchor:doc.leadingAnchor],
+        [_page.trailingAnchor constraintEqualToAnchor:doc.trailingAnchor], [_page.bottomAnchor constraintEqualToAnchor:doc.bottomAnchor],
+        [_aids.widthAnchor constraintEqualToAnchor:_page.widthAnchor constant:-2 * kADIFMargin],
+        [_empty.widthAnchor constraintEqualToAnchor:_aids.widthAnchor],
+    ]];
+    self.view = _scroll;
+}
+
+- (adif::aids::Height)height { return adif::aids::heightOf(NSHeight(_scroll.contentView.bounds)); }
+
+// Its visible area past one of the two heights: the aids again, for the new one, once this layout is done (they are views of their own).
+- (void)viewDidLayout {
+    [super viewDidLayout];
+    if (self.height == _shownFor) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.height != self->_shownFor && aidspanel::aidsPanelShown()) aidspanel::updateAids(false, false);
+    });
+}
+
+- (void)show:(const ADIFAidsContents &)contents menu:(NSMenu *)menu {
+    _shownFor = self.height;
+    const CGFloat edge = contents.compact ? 8 : kADIFMargin;  // a short panel gives its lines the room
+    _page.edgeInsets = NSEdgeInsetsMake(edge, kADIFMargin, edge, kADIFMargin);
+    [_aids show:contents menu:menu];
+    _scroll.documentView.menu = _scroll.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
+    _empty.hidden = contents.title != nil;
+}
+
+@end
+
+#pragma mark - The panel
+
+namespace aidspanel {
 
 static void makeAidsPanel() {
     if (gAidsPanel.host) return;
     // Links to press, nothing to type: a floating panel (HIG). Titled by its host from its entry in the panel table, as the Panels menu
-    // and the console name it.
-    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 360, 280),
+    // and the console name it. High enough at first for every block.
+    NSWindow<ADIFWindowHost> *w = windowing::makeHost(adif::layout::kAids, windowing::HostKind::FloatingPanel, NSMakeRect(0, 0, 360, 440),
                                                       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil,
                                                       @"aids.window");
     w.hidesOnDeactivate = YES;
-    w.contentMinSize = NSMakeSize(300, 140);  // the panel table's least width for its frame, and room for its title in every language
-    gAidsPanel.view = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
-    gAidsPanel.view.onAid = ^(NSString *action, NSInteger row) { aidPressed(action, row); };
-    gAidsPanel.empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the "
-                                                              @"Map's toolbar), for the contact in New QSO.")];
-    gAidsPanel.empty.font = theme::small();
-    gAidsPanel.empty.textColor = theme::faint();
-    gAidsPanel.empty.identifier = @"aids.empty";
-    NSStackView *page = [NSStackView stackViewWithViews:@[ gAidsPanel.empty, gAidsPanel.view ]];
-    page.orientation = NSUserInterfaceLayoutOrientationVertical;
-    page.alignment = NSLayoutAttributeLeading;
-    page.spacing = 6;
-    page.edgeInsets = NSEdgeInsetsMake(kADIFMargin, kADIFMargin, kADIFMargin, kADIFMargin);
-    page.translatesAutoresizingMaskIntoConstraints = NO;
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-    scroll.hasVerticalScroller = YES;
-    scroll.autohidesScrollers = YES;
-    scroll.drawsBackground = NO;
-    ADIFAidsDocument *doc = gAidsPanel.document = [[ADIFAidsDocument alloc] initWithFrame:NSZeroRect];
-    doc.translatesAutoresizingMaskIntoConstraints = NO;
-    [doc addSubview:page];
-    scroll.documentView = doc;
-    NSClipView *clip = scroll.contentView;
-    [NSLayoutConstraint activateConstraints:@[
-        [doc.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor], [doc.topAnchor constraintEqualToAnchor:clip.topAnchor],
-        [doc.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
-        [page.topAnchor constraintEqualToAnchor:doc.topAnchor], [page.leadingAnchor constraintEqualToAnchor:doc.leadingAnchor],
-        [page.trailingAnchor constraintEqualToAnchor:doc.trailingAnchor], [page.bottomAnchor constraintEqualToAnchor:doc.bottomAnchor],
-        [gAidsPanel.view.widthAnchor constraintEqualToAnchor:page.widthAnchor constant:-2 * kADIFMargin],
-        [gAidsPanel.empty.widthAnchor constraintEqualToAnchor:gAidsPanel.view.widthAnchor],
-    ]];
-    gAidsPanel.host = windowing::hostContent(w, scroll);  // in this window or a console frame
+    w.contentMinSize = NSMakeSize(300, 90);  // the panel table's least width for its frame, and the height of its title and two lines
+    gAidsPanel.panel = [[ADIFAidsPanel alloc] init];
+    gAidsPanel.host = windowing::hostContent(w, gAidsPanel.panel);  // in this window or a console frame
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
                 ^(NSNotification *) { ADIFPanelShownChanged(); });
     // CALL left before the lookup answers: the call has settled, and the form's check (0.15 s after the last key) brings the aids.
@@ -124,19 +169,16 @@ static void makeAidsPanel() {
 
 // The aids in their panel (made when it first opens; kept up to date while it is closed), in the
 // look the menu chose.
-static void showAids(NSString *title, const std::vector<ADIFAidRow> &rows, NSMenu *menu, BOOL hidden,
-                     std::optional<adif::styles::OperatingStyle> style = std::nullopt) {
-    if (!gAidsPanel.view) return;
-    ADIFAidsView *v = gAidsPanel.view;
+static void showAids(const ADIFAidsContents &contents, std::optional<adif::styles::OperatingStyle> style = std::nullopt) {
+    if (!gAidsPanel.panel) return;
+    (void)gAidsPanel.panel.view;  // its views, made
+    ADIFAidsView *v = gAidsPanel.panel.aids;
     v.textSize = aidsChoice(settings::aidsTextSize.text(), kAidsSizes, 0);
     v.layoutStyle = aidsChoice(settings::aidsLayout.text(), kAidsLayouts, 0);
     v.fontFamily = aidsChoice(settings::aidsFont.text(), kAidsFonts, 0);
     v.tint = style ? aidsTint(*style) : nil;
     if (style) v.displayColours = aidsDisplayColours(*style);
-    [v setTitle:title rows:rows menu:menu hidden:hidden];
-    gAidsPanel.document.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
-    gAidsPanel.document.enclosingScrollView.menu = menu;
-    gAidsPanel.empty.hidden = title != nil;
+    [gAidsPanel.panel show:contents menu:style ? aidsMenu(*style) : nil];
 }
 
 // Through its host (none until it is first made): its own window, or its frame in the console.
@@ -146,7 +188,7 @@ void openAidsPanel() {
     [gAidsPanel.host show];
     callEntered();
     if (gNewQso.qso) updateAids(true, false);
-    else showAids(nil, {}, nil, NO);  // no New QSO yet: why there are none
+    else showAids({});  // no New QSO yet: why there are none
 }
 void closeAidsPanel() {
     if (aidsPanelShown()) [gAidsPanel.host hide];  // in the console, its frame closes
@@ -247,11 +289,9 @@ void scriptsChanged() {
     if (gNewQso.qso) updateAids(false, false);
 }
 
-// The aids as things are: the style's facts (Chasing's opportunities, Portable's state, the contest),
-// your QSOs with the call before, the scripts for the mode, and the suggestions (moved on at a natural
-// pause: a new call, a QSO logged; or only after each QSO; or only on Skip, as their timing says).
-// `pause`: a natural pause now; `logged`: a QSO was just logged. While a call is being typed nothing
-// changes: it counts once it settles, looked up (0.6 s after the last key), or its field left.
+// The aids brought up to date: their blocks, in the room the panel has (AidsBlocks.mm). `pause`: a natural pause now; `logged`: a QSO
+// was just logged. While a call is being typed nothing changes: it counts once it settles, looked up (0.6 s after the last key), or its
+// field left.
 void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
     const std::string call = callNow();
@@ -259,190 +299,16 @@ void updateAids(bool pause, bool logged) {
     if (another && !call.empty() && call != gNewQso.lookup.call && call != gAids.entered) return;  // being typed
     gAids.call = call;
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
-    if (!style) return showAids(nil, {}, nil, NO);
-    if (gAids.hidden) return showAids(T(@"Operating Aids: hidden"), {}, aidsMenu(*style), YES, style);
-    aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(*style)));
-    aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(*style)));
-    std::vector<ADIFAidRow> rows;
-    std::vector<std::string> scriptIds, scriptTexts;
+    if (!style) return showAids({});
+    const aids::Moment moment = logged ? aids::Moment::Logged : pause || another ? aids::Moment::Settled : aids::Moment::None;
+    ADIFAidsContents contents;
     try {
-        NppHandle h = adifhost::scintilla();
-        aidsEarlier(h, call);
-        if (level != aids::Level::Off) {
-            if (*style == adif::styles::OperatingStyle::Chasing) {  // the opportunities (adif_chase.h, ranked on the Map)
-                if (settings::aidsOpportunities.get())
-                    for (const opportunities::ChaseLine &l : opportunities::chaseLines(call, qsoValue("FREQ"), qsoValue("MODE"))) {
-                        ADIFAidRow r;
-                        r.text = l.text, r.severity = l.severity, r.symbol = ADIFString(l.symbol), r.next = l.next;
-                        rows.push_back(r);
-                    }
-                if (gQsoState.duplicate && !call.empty()) {
-                    ADIFAidRow d;
-                    d.text = trf("A duplicate: {call} is in the log today on this band and mode", {{"call", call}});
-                    d.severity = 2, d.symbol = @"exclamationmark.triangle";
-                    rows.insert(rows.begin(), d);
-                }
-            } else if (*style == adif::styles::OperatingStyle::Portable) {
-                aidsSync(h);
-                aids::PortableState ps;
-                ps.activation = station::activationProgress(adifhost::text(h), adifhost::lint(h).model);
-                ps.callEntered = !call.empty();
-                ps.duplicate = gQsoState.duplicate;
-                ps.missing = gQsoState.missing;
-                ps.saved = !adifhost::sci(h, SCI_GETMODIFY);
-                ps.offline = ADIFOffline();
-                ps.services = gAids.services;
-                ps.waiting = gAids.waiting;
-                ps.spots = spotfeeds::wanted();
-                static NSString *const kSymbols[] = {@"flag.checkered", @"checkmark.circle", @"doc.on.doc", @"internaldrive",
-                                                     @"arrow.triangle.2.circlepath", @"wifi.slash", @"antenna.radiowaves.left.and.right"};
-                for (const aids::Cue &c : aids::portableCues(ps)) {
-                    ADIFAidRow r;
-                    r.text = c.text, r.severity = c.severity, r.symbol = kSymbols[c.kind];
-                    rows.push_back(r);
-                }
-            } else if (*style == adif::styles::OperatingStyle::Contest) {  // the contest, its exchange, a duplicate
-                adif::ContestSetup cs = runningcontest::setup();
-                ADIFAidRow r;
-                r.symbol = @"flag.checkered";
-                if (cs.preset == adif::ContestPreset::None) {
-                    r.text = tr("No contest is running: Contest… in New QSO chooses one, and its exchange");
-                    r.severity = 1;
-                    rows.push_back(r);
-                } else {
-                    r.text = runningcontest::label();
-                    rows.push_back(r);
-                    std::string theirs;
-                    for (const std::string &f : adif::contestRows(cs)) theirs += (theirs.empty() ? "" : ", ") + f;
-                    if (!theirs.empty()) {
-                        ADIFAidRow t;
-                        t.symbol = @"arrow.down.circle";
-                        t.text = trf("Copy their exchange: {fields}", {{"fields", theirs}});
-                        rows.push_back(t);
-                    }
-                    if (!call.empty()) {
-                        ADIFAidRow d;
-                        d.symbol = gQsoState.duplicate ? @"exclamationmark.triangle" : @"checkmark.circle";
-                        d.text = gQsoState.duplicate ? trf("A duplicate: {call} is in the log ({rule})", {{"call", call}, {"rule", adif::dupeRuleText(cs)}})
-                                                     : trf("Not a duplicate ({rule})", {{"rule", adif::dupeRuleText(cs)}});
-                        d.severity = gQsoState.duplicate ? 2 : 0;
-                        rows.push_back(d);
-                    }
-                }
-            }
-            // Before: your QSOs with them in this log, the newest few, and what you noted.
-            size_t history = aidsHistoryCount(*style);
-            if (!call.empty() && history > 0) {
-                ADIFAidRow r;
-                r.symbol = gAids.earlier ? @"clock.arrow.circlepath" : @"sparkles";
-                r.text = gAids.earlier ? trp("Before: {n} QSO with {call}, the last {last}", "Before: {n} QSOs with {call}, the last {last}",
-                                             (long long)gAids.earlier, {{"call", call}, {"last", gAids.lastQso}})
-                                       : trf("First QSO with {call} in this log", {{"call", call}});
-                rows.push_back(r);
-                for (size_t k = 0; k < gAids.history.size() && k < history; ++k) {
-                    const AidsEarlierQso &q = gAids.history[k];
-                    std::string line = q.when;
-                    auto part = [&](const std::string &p) {
-                        if (!p.empty()) line += "  ·  " + p;
-                    };
-                    part(q.band + (q.band.empty() || q.mode.empty() ? "" : " ") + q.mode);
-                    part(q.name + (q.name.empty() || q.qth.empty() ? "" : ", ") + q.qth);
-                    part(q.sent.empty() && q.rcvd.empty() ? "" : q.sent + "/" + q.rcvd);
-                    ADIFAidRow e;
-                    e.symbol = @"clock";
-                    e.text = line;
-                    e.why = q.notes;
-                    rows.push_back(e);
-                }
-                if (!gAids.earlierNotes.empty()) {
-                    ADIFAidRow n;
-                    n.symbol = @"note.text";
-                    n.text = trf("Your notes then: {notes}", {{"notes", adif::shortened(gAids.earlierNotes, 160)}});
-                    n.why = gAids.earlierNotes;
-                    rows.push_back(n);
-                }
-            }
-            // The scripts for the style and mode, before a contact or during one, written out.
-            std::optional<sc::ModeGroup> group = aidsModeGroup();
-            if (!group) {
-                ADIFAidRow r;
-                r.symbol = @"text.quote";
-                std::string mode = qsoValue("MODE");
-                r.text = mode.empty() ? tr("Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)")
-                                      : trf("No scripts for {mode}: its program makes its own messages (the menu's Scripts can choose a mode)",
-                                            {{"mode", mode}});
-                rows.push_back(r);
-            } else {
-                std::vector<sc::Script> all = aidscripts::all();
-                std::vector<const sc::Script *> list = sc::applicable(all, aids::styleBit(*style), *group, call.empty());
-                if (!list.empty()) {
-                    ADIFAidRow head;
-                    head.heading = true;
-                    head.symbol = @"text.quote";
-                    head.text = trf(call.empty() ? "Scripts, before a contact · {mode}" : "Scripts · {mode}", {{"mode", tr(sc::modeGroupTitle(*group))}});
-                    head.why = tr("Written out with New QSO's fields and your station's: a {VARIABLE} still showing has no value yet. "
-                                  "Control-click for which scripts show, or Edit Scripts.");
-                    rows.push_back(head);
-                    sc::Values values = scriptValues();
-                    for (const sc::Script *s : list) {
-                        std::vector<std::string> missing;
-                        ADIFAidRow r;
-                        r.title = aidscripts::titleOf(*s);
-                        r.text = sc::fill(aidscripts::textOf(*s), values, &missing);
-                        if (!missing.empty()) {
-                            std::string names;
-                            for (const std::string &m : missing) names += (names.empty() ? "{" : ", {") + m + "}";
-                            r.why = trf("Not known yet: {variables} (New QSO, or the profile's Station Facts)", {{"variables", names}});
-                        }
-                        scriptIds.resize(rows.size() + 1);
-                        scriptIds[rows.size()] = s->id;
-                        scriptTexts.resize(rows.size() + 1);
-                        scriptTexts[rows.size()] = r.text;
-                        rows.push_back(r);
-                    }
-                }
-            }
-        }
-        // The suggestions for this contact, moved on when their timing says so; not while the panel is closed, where nobody sees them.
-        aids::Context c;
-        c.style = *style;
-        c.call = call;
-        c.name = !qsoValue("NAME").empty();
-        c.qth = !qsoValue("QTH").empty();
-        c.report = !qsoValue("RST_SENT").empty() && !qsoValue("RST_RCVD").empty();
-        c.notes = qsoValue("NOTES") + " " + qsoValue("COMMENT");
-        c.earlierNotes = gAids.earlierNotes;
-        c.earlier = gAids.earlier;
-        c.dismissed = aidsDismissed();
-        c.off = aidsTopicsOff(*style);
-        for (const aids::Prompt &p : aids::library()) c.noteWords.push_back(*p.note ? tr(p.note) : std::string());
-        c.level = level;
-        std::optional<sc::ModeGroup> group = aidsModeGroup();
-        c.modes = group ? sc::modeBit(*group) : 0;
-        const aids::Moment moment = logged ? aids::Moment::Logged : pause || another ? aids::Moment::Settled : aids::Moment::None;
-        gAids.shown = gAids.suggester.update(c, timing, moment, aidsPanelShown());
-        std::string noteField = aidsNoteField();
-        gAids.facts = rows.size();
-        for (const aids::Suggestion &x : gAids.shown) {
-            ADIFAidRow r;
-            r.text = tr(x.prompt->text), r.why = x.why, r.suggestion = true;
-            if (x.prompt->category == aids::Category::Practice) r.symbol = @"checkmark.seal";
-            r.note = *x.prompt->note && !noteField.empty();
-            rows.push_back(r);
-        }
-        if (aids::allDismissed(c)) {
-            ADIFAidRow r;
-            r.text = tr("No suggestions left: you have dismissed them all"), r.symbol = @"bubble.left", r.restore = true;
-            rows.push_back(r);
-        }
-    } catch (...) {
+        contents = aidsContents(*style, gAidsPanel.panel ? gAidsPanel.panel.height : aids::Height::Middle, moment);
+    } catch (...) {  // the log is too large to read, or gone: the title alone
+        contents.title = T(@"Operating Aids");
+        gAids.lines.clear();
     }
-    scriptIds.resize(rows.size());
-    scriptTexts.resize(rows.size());
-    gAids.scriptIds = scriptIds;
-    gAids.scriptTexts = scriptTexts;
-    NSString *title = level == aids::Level::Off ? T(@"Operating Aids: off") : T(@"Operating Aids");
-    showAids(title, rows, aidsMenu(*style), NO, style);
+    showAids(contents, style);
 }
 
 // Choose the suggestions again now (Skip, Dismiss, Note, an option changed), for the call as it stands.
@@ -457,8 +323,26 @@ static void bringBackDismissed() {
     aidsAfresh();
 }
 
+// A step's script copied: as its line shows it ({VARIABLE}s with no value as they stand), as plain text. The step after it opens, and
+// VoiceOver is told: nothing else on screen says so but the steps.
+static void copyStep(size_t i) {
+    const AidsStep step = gAids.scripts[i];
+    NSPasteboard *pb = clipboard::pasteboard();
+    [pb clearContents];
+    [pb setString:ADIFString(step.text) forType:NSPasteboardTypeString];
+    gAids.steps.copy(i);
+    updateAids(false, false);
+    const size_t open = gAids.steps.open();
+    NSString *name = ADIFString(step.title);
+    NSString *said = open == i || open >= gAids.scripts.size()
+                         ? TF(@"Copied: {name}", @{@"name" : name})  // the last one: it stays open
+                         : TF(@"Copied: {name}. Next: {next}", @{@"name" : name, @"next" : ADIFString(gAids.scripts[open].title)});
+    NSAccessibilityPostNotificationWithUserInfo(
+        NSApp, NSAccessibilityAnnouncementRequestedNotification,
+        @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+}
+
 void aidPressed(NSString *action, NSInteger row) {
-    std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if ([action isEqualToString:@"hide"] || [action isEqualToString:@"show"]) {
         gAids.hidden = [action isEqualToString:@"hide"];
         return aidsAfresh();
@@ -468,18 +352,26 @@ void aidPressed(NSString *action, NSInteger row) {
         return updateAids(false, false);
     }
     if ([action isEqualToString:@"restore"]) return bringBackDismissed();
-    const bool script = row >= 0 && (size_t)row < gAids.scriptIds.size() && !gAids.scriptIds[(size_t)row].empty();
-    if ([action isEqualToString:@"copy"]) {  // a script as the row shows it ({VARIABLE}s with no value as they stand), as plain text
-        if (!script) return;
-        NSPasteboard *pb = clipboard::pasteboard();
-        [pb clearContents];
-        [pb setString:ADIFString(gAids.scriptTexts[(size_t)row]) forType:NSPasteboardTypeString];
-        return;  // the aids have no status line to say so: the clipboard is all that changes
+    const AidsLine line = row >= 0 && (size_t)row < gAids.lines.size() ? gAids.lines[(size_t)row] : AidsLine();
+    switch (line.kind) {
+        case AidsLine::Nothing: return;
+        case AidsLine::BandPlan:
+        case AidsLine::QCodes: {
+            bool &open = line.kind == AidsLine::BandPlan ? gAids.bandPlanOpen : gAids.qCodesOpen;
+            open = !open;
+            return updateAids(false, false);
+        }
+        case AidsLine::Step:
+            if (line.index >= gAids.scripts.size()) return;
+            if ([action isEqualToString:@"copy"]) return copyStep(line.index);
+            if ([action isEqualToString:@"dismiss"])  // (the menu's Scripts ticks it again)
+                return aidscripts::setShown(gAids.scripts[line.index].id, false);
+            gAids.steps.choose(line.index);
+            return updateAids(false, false);
+        case AidsLine::Suggestion: break;
     }
-    if ([action isEqualToString:@"dismiss"] && script)
-        return aidscripts::setShown(gAids.scriptIds[(size_t)row], false);  // a script: not shown (the menu's Scripts ticks it again)
-    if (!style || row < (NSInteger)gAids.facts || (size_t)row - gAids.facts >= gAids.shown.size()) return;
-    const aids::Prompt &p = *gAids.shown[(size_t)row - gAids.facts].prompt;
+    if (line.index >= gAids.shown.size()) return;
+    const aids::Prompt &p = *gAids.shown[line.index].prompt;
     if ([action isEqualToString:@"skip"]) {
         gAids.suggester.skip(p);
     } else if ([action isEqualToString:@"dismiss"]) {
@@ -606,6 +498,16 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     for (size_t i = 0; i < kAidsHistory.size(); ++i)
         choice(before, T(kHistory[i]), history == (size_t)std::atoi(kAidsHistory[i]),
                keep(settings::aidsHistory.key(aidsStyleKey(style)), kAidsHistory[i]));
+
+    // Reference: there with no contact in hand; asked for, in a panel high enough, with one too.
+    const bool high = gAidsPanel.panel.height == aids::Height::Tall;
+    NSMenuItem *reference = choice(menu, T(@"Show the Reference During a Contact"), gAids.reference, ^{
+        gAids.reference = !gAids.reference;
+        aidsAfresh();
+    });
+    reference.enabled = high;
+    reference.toolTip = high ? T(@"The band plan for New QSO's band, and the Q-codes: there anyway while no contact is in hand")
+                             : T(@"Make the panel taller first: there is room for it with no contact in hand alone");
     [menu addItem:NSMenuItem.separatorItem];
 
     // How the aids look.
@@ -617,8 +519,8 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     heading(look, T(@"Layout"));
     static NSString *const kLayouts[] = {N(@"List"), N(@"Cards"), N(@"Status Display")};
     int layoutNow = aidsChoice(settings::aidsLayout.text(), kAidsLayouts, 0);
-    static NSString *const kLayoutTips[] = {N(@"Each line with its symbol, the groups under their headings"),
-                                            N(@"Each line on a card of its own, tinted in the colour, the groups under their headings"),
+    static NSString *const kLayoutTips[] = {N(@"Each line with its symbol, the blocks one under another"),
+                                            N(@"Each block on a card of its own, tinted in the colour"),
                                             N(@"A dark block lit in the colour, as the Clocks are, the same in light and dark")};
     for (int i = 0; i < 3; ++i) {
         NSMenuItem *l = choice(look, T(kLayouts[i]), layoutNow == i, keep(settings::aidsLayout.key(), kAidsLayouts[(size_t)i]));

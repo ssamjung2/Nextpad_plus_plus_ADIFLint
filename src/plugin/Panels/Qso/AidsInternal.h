@@ -1,11 +1,12 @@
-// What Operating Aids' two files share: Aids.mm's facts and choices, for AidsPanel.mm; what they read of New QSO (QsoInternal.h);
-// and the calls New QSO makes of them.
+// What Operating Aids' files share: Aids.mm's facts and choices; AidsBlocks.mm's blocks, made of them; AidsPanel.mm's panel, which shows
+// the blocks; what they read of New QSO (QsoInternal.h); and the calls New QSO makes of them.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
 #import "Panels/Qso/AidsPanel.h"
 #import "Panels/Qso/QsoInternal.h"
+#import "UI/AidsView.h"
 #import "UI/Theme.h"
 #include "NppPluginInterfaceMac.h"
 #include "adif_aids.h"
@@ -33,15 +34,29 @@ struct AidsEarlierQso {
     std::string when, band, mode, name, qth, sent, rcvd, notes;
 };
 
+// A script as a step of the exchange: its id, its name, its text written out, and the {VARIABLE}s with no value yet, as it is said.
+struct AidsStep {
+    std::string id, title, text, missing;
+};
+// What a line of the panel stands for, when it is pressed: a step (by its place in AidsState::scripts), a suggestion (in
+// AidsState::shown) or a part of Reference.
+struct AidsLine {
+    enum Kind { Nothing, Step, Suggestion, BandPlan, QCodes } kind = Nothing;
+    size_t index = 0;
+};
+
 struct AidsState {
     bool hidden = false;  // Hide: until ADIF Lint starts again
     std::string call;     // the call they are for: CALL as it last settled (updateAids)
     std::string entered;  // CALL as it was when its field was left, or the panel opened or pressed: settled, whatever the lookup says
     aids::Suggester suggester;            // the suggestions and their turns, kept from one call to the next
-    std::vector<aids::Suggestion> shown;  // those the panel shows
-    size_t facts = 0;                      // the rows before the suggestions
-    std::vector<std::string> scriptIds;    // by row: a script's id ("" for the other rows), for its Dismiss
-    std::vector<std::string> scriptTexts;  // by row: a script's text as the row shows it (written out), for its Copy
+    std::vector<aids::Suggestion> shown;  // those for now, whether or not the panel is high enough for them
+    std::vector<AidsStep> scripts;        // the scripts for now, the steps of the exchange
+    sc::Steps steps;                      // which of them is open, and which were copied
+    std::string stepsCall;                // the contact the steps are for: its call as it first settled
+    std::vector<AidsLine> lines;          // by the panel's line
+    bool reference = false;               // Reference asked for with a contact in hand too: until ADIF Lint starts again
+    bool bandPlanOpen = true, qCodesOpen = false;  // Reference's parts, likewise
     // The earlier QSOs with the call in this log: how many, the last, their notes, the newest few.
     std::string earlierFor;
     uint64_t earlierEdit = 0;
@@ -71,6 +86,10 @@ void aidsEarlier(NppHandle h, const std::string &call);
 void aidsSync(NppHandle h);
 std::string aidsNoteField();
 std::optional<sc::ModeGroup> aidsModeGroup();
+
+// The blocks as things are (AidsBlocks.mm): the panel's contents at this height. `moment`: what has happened in New QSO since the last
+// time; the suggestions move on at it only when they show.
+ADIFAidsContents aidsContents(adif::styles::OperatingStyle style, aids::Height height, aids::Moment moment);
 
 // What New QSO calls: the operating style the aids are for (Aids.mm), and the aids brought up to date (AidsPanel.mm).
 std::optional<adif::styles::OperatingStyle> aidsStyle();

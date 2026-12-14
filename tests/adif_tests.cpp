@@ -6759,14 +6759,14 @@ static void testOperatingAids() {
           "aids: words matched at their start (net, not internet)");
 
     PortableState p;
-    p.activation = "US-1234 today: 7 of 10";
+    p.activation = {{"US-1234 today: 7 of 10", 7, 10}};
     p.callEntered = true;
     p.missing = {"MODE"};
     p.saved = false;
     p.services = {"QRZ.com", "LoTW"};
     p.waiting = 3;
     std::vector<Cue> cues = portableCues(p);
-    CHECK(cues.size() == 5 && cues[0].kind == Cue::Activation && cues[1].text == "Before logging: MODE" && cues[2].kind == Cue::Duplicate &&
+    CHECK(cues.size() == 5 && cues[0].kind == Cue::Activation && cues[0].count == 7 && cues[0].needed == 10 && cues[1].text == "Before logging: MODE" && cues[2].kind == Cue::Duplicate &&
               cues[2].severity == 0 && cues[3].kind == Cue::Saved && cues[3].severity == 1 &&
               cues[4].text == "Waiting to sync: 3 QSOs not yet uploaded to QRZ.com, LoTW",
           "aids: Portable's cues: progress, what is missing, the duplicate check, not saved, waiting to sync (%zu)", cues.size());

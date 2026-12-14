@@ -721,6 +721,38 @@
     "ko": "Each US state worked, shaded: from STATE, else where the QSO was"
    }
   },
+  "Each line on a card of its own, tinted in the colour, the groups under their headings": {
+   "translations": {
+    "de": "Jede Zeile auf einer eigenen Karte, in der Farbe getönt, die Gruppen unter ihren Überschriften",
+    "es": "Cada línea en su propia tarjeta, teñida del color, los grupos bajo sus encabezados",
+    "fr": "Chaque ligne sur sa propre carte, teintée de la couleur, les groupes sous leurs titres",
+    "ja": "各行をそれぞれのカードに、選んだ色でうっすら色付けし、グループを見出しの下にまとめて表示",
+    "ko": "각 줄을 저마다의 카드에, 선택한 색으로 옅게 물들이고, 묶음은 머리글 아래에"
+   },
+   "after": {
+    "de": "Each line with its symbol, the groups under their headings",
+    "es": "Each line with its symbol, the groups under their headings",
+    "fr": "Each line with its symbol, the groups under their headings",
+    "ja": "Each line with its symbol, the groups under their headings",
+    "ko": "Each line with its symbol, the groups under their headings"
+   }
+  },
+  "Each line with its symbol, the groups under their headings": {
+   "translations": {
+    "de": "Jede Zeile mit ihrem Symbol, die Gruppen unter ihren Überschriften",
+    "es": "Cada línea con su símbolo, los grupos bajo sus encabezados",
+    "fr": "Chaque ligne avec son symbole, les groupes sous leurs titres",
+    "ja": "各行に記号を付け、グループを見出しの下にまとめて表示",
+    "ko": "각 줄에 기호를 붙이고, 묶음은 머리글 아래에"
+   },
+   "after": {
+    "de": "Copy the script, as written out, to paste into your keyer or digital-mode program",
+    "es": "Copy the script, as written out, to paste into your keyer or digital-mode program",
+    "fr": "Copy the script, as written out, to paste into your keyer or digital-mode program",
+    "ja": "Copy the script, as written out, to paste into your keyer or digital-mode program",
+    "ko": "Copy the script, as written out, to paste into your keyer or digital-mode program"
+   }
+  },
   "Edit Profiles...": {
    "translations": {
     "de": "Profile bearbeiten...",
@@ -2335,6 +2367,38 @@
     "fr": "Saved in your Keychain (type to replace)",
     "ja": "Saved in your Keychain (type to replace)",
     "ko": "Saved in your Keychain (type to replace)"
+   }
+  },
+  "Scripts · {mode}": {
+   "translations": {
+    "de": "Skripte · {mode}",
+    "es": "Guiones · {mode}",
+    "fr": "Scripts · {mode}",
+    "ja": "スクリプト · {mode}",
+    "ko": "스크립트 · {mode}"
+   },
+   "after": {
+    "de": "Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)",
+    "es": "Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)",
+    "fr": "Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)",
+    "ja": "Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)",
+    "ko": "Scripts follow New QSO's MODE, and none is set yet (the menu's Scripts can choose the mode)"
+   }
+  },
+  "Scripts, before a contact · {mode}": {
+   "translations": {
+    "de": "Skripte, vor einer Verbindung · {mode}",
+    "es": "Guiones, antes de un contacto · {mode}",
+    "fr": "Scripts, avant un contact · {mode}",
+    "ja": "スクリプト (交信の前) · {mode}",
+    "ko": "스크립트(교신 전) · {mode}"
+   },
+   "after": {
+    "de": "Scripts · {mode}",
+    "es": "Scripts · {mode}",
+    "fr": "Scripts · {mode}",
+    "ja": "Scripts · {mode}",
+    "ko": "Scripts · {mode}"
    }
   },
   "Search Settings": {

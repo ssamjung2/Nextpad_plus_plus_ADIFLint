@@ -256,7 +256,7 @@ const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing
 
 std::vector<Cue> portableCues(const PortableState &s) {
     std::vector<Cue> out;
-    if (!s.activation.empty()) out.push_back({Cue::Activation, s.activation, 0});
+    for (const PortableState::Count &c : s.activation) out.push_back({Cue::Activation, c.text, 0, c.qsos, c.needed});
     if (s.callEntered) {
         if (s.missing.empty()) out.push_back({Cue::Ready, tr("Ready to log"), 0});
         else {

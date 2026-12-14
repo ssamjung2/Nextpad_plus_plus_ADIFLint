@@ -251,6 +251,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm
         src/plugin/Panels/Qso/Aids.mm
+        src/plugin/Panels/Qso/AidsBlocks.mm
         src/plugin/Panels/Qso/AidsPanel.mm
         src/plugin/Panels/Qso/NewQso.mm
         src/plugin/Panels/Qso/QsoFieldsWindow.mm

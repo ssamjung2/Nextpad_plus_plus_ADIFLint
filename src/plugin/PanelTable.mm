@@ -69,7 +69,7 @@ const std::vector<Spec> &all() {
          N(@"“Elmer” Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again "
            @"to close it)"),
          @"map.aids", true,
-         {300, 160}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
+         {300, 90}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false,
          {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
          syncactivity::shown, syncactivity::cmdMonitor, syncactivity::closePanel, nil, "sync", false},

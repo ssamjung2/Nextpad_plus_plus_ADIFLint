@@ -49,7 +49,13 @@ void applyDefaultProfile();  // NPPN_READY
 adif::FieldList stationFields();
 std::string stationLabel();  // "profile Portable, activating US-7929" or ""
 
-// The running activation's progress in this log: "US-7929 today: 8 of 10", or "".
-std::string activationProgress(std::string_view text, const adif::DocModel &m);
+/// The running activation's progress in this log, a reference at a time: "US-7929 today: 8 of 10", with its count and what it needs
+/// (0: no QSO with it yet, and the line says so for them all). Empty when there is none running.
+struct ActivationProgress {
+    std::string text;
+    size_t qsos = 0, needed = 0;
+};
+std::vector<ActivationProgress> activationCounts(std::string_view text, const adif::DocModel &m);
+std::string activationProgress(std::string_view text, const adif::DocModel &m);  // their lines in one, or ""
 
 }  // namespace station
