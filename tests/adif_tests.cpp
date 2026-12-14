@@ -27,6 +27,7 @@
 #include "adif_palette.h"
 #include "adif_detail.h"
 #include "adif_parks.h"
+#include "adif_place.h"
 #include "adif_needs.h"
 #include "adif_worked.h"
 #include "adif_regions.h"
@@ -69,6 +70,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace adif;
@@ -1758,6 +1760,140 @@ static void testCountry() {
           "lookup facts:\n%s", all.c_str());
     s.myGrid.clear(), s.name.clear(), s.qth.clear(), s.entity = nullptr, s.country.clear(), s.grid.clear();
     CHECK(lookupFacts(s).empty(), "no facts without their data");
+}
+
+// Where the contact in New QSO is (adif_place.h): each step alone, against the next, and what makes one be passed over.
+static void testContactPlace() {
+    std::ifstream in(gCtyPath, std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    CountryTable countries;
+    countries.load(ss.str());
+    PotaParks parks;
+    parks.load("\"reference\",\"name\",\"active\",\"entityId\",\"locationDesc\",\"latitude\",\"longitude\",\"grid\"\n"
+               "\"US-1234\",\"Test Park\",\"1\",\"291\",\"US-NJ\",\"40.7\",\"-74.4\",\"FN20tq\"\n"
+               "\"US-2001\",\"Other Park\",\"1\",\"291\",\"US-NJ\",\"41.05\",\"-74.6\",\"FN21ab\"\n"
+               "\"US-2005\",\"Unplaced Park\",\"1\",\"291\",\"US-NJ\",\"0\",\"0\",\"\"\n");
+    CHECK(parks.size() == 3, "the park list for the places: %zu", parks.size());
+    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-6; };
+    auto said = [](const ContactPlace &p) {
+        return std::to_string((int)p.from) + " " + std::to_string(p.lat) + "," + std::to_string(p.lon) + " " + p.name + (p.approximate ? " about" : "");
+    };
+
+    // What each step knows, the best first: taken away one by one, the next answers.
+    ContactKnown k;
+    k.parks = &parks, k.countries = &countries;
+    k.fields = {{"CALL", "AA7BQ"},    {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}, {"GRIDSQUARE", "JO62"},
+                {"SIG", "POTA"},      {"SIG_INFO", "US-2001"}, {"POTA_REF", "US-1234"}, {"WWFF_REF", ""},
+                {"SOTA_REF", ""}};
+    k.lookup.call = "AA7BQ", k.lookup.grid = "DM32af";
+    k.spot.placed = true, k.spot.lat = 38.5, k.spot.lon = -109.5, k.spot.grid = "DM58gm";
+    auto set = [&](const char *name, const char *value) {
+        for (auto &f : k.fields)
+            if (f.first == name) f.second = value;
+    };
+    ContactPlace p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::LatLon && near(p.lat, 34 + 14.074 / 60) && near(p.lon, -(112 + 20.614 / 60)) && !p.approximate && p.name.empty(),
+          "LAT and LON first: %s", said(p).c_str());
+    set("LAT", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Grid && p.lat == 52.5 && p.lon == 13 && !p.approximate && p.name == "JO62", "then GRIDSQUARE (LON alone says nothing): %s",
+          said(p).c_str());
+    set("GRIDSQUARE", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Reference && p.lat == 40.7 && p.lon == -74.4 && !p.approximate && p.name == "US-1234", "then the park: %s", said(p).c_str());
+    set("POTA_REF", ""), set("SIG_INFO", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Lookup && near(p.lat, 32 + 5.5 / 24) && near(p.lon, -114 + 1.0 / 24) && !p.approximate && p.name == "DM32af",
+          "then the callbook's grid: %s", said(p).c_str());
+    k.lookup.grid.clear();
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Spot && p.lat == 38.5 && p.lon == -109.5 && !p.approximate && p.name == "DM58gm", "then its spot: %s", said(p).c_str());
+    k.spot.placed = false;
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Country && p.approximate && p.name == "United States" && p.lat != 0 && p.lon != 0, "then its country, roughly: %s",
+          said(p).c_str());
+    k.countries = nullptr;
+    CHECK(!contactPlace(k) && contactPlace(k).from == PlaceFrom::None, "then nowhere");
+    k.countries = &countries;
+    set("CALL", "QQ0QQ");
+    CHECK(!contactPlace(k), "a call of no country is nowhere: %s", said(contactPlace(k)).c_str());
+
+    // Without a call the form's own grid still places the contact; a lookup's, a spot's or a country's place is nobody's.
+    k.spot.placed = true, k.lookup.grid = "DM32af", k.lookup.call.clear(), set("CALL", "  ");
+    CHECK(!contactPlace(k), "no call: nowhere: %s", said(contactPlace(k)).c_str());
+    set("GRIDSQUARE", "JO62");
+    CHECK(contactPlace(k).from == PlaceFrom::Grid, "no call, a grid: the grid");
+
+    // A callbook's GRIDSQUARE, LAT and LON, in their fields, are the callbook's: a park typed outranks them; so does a grid typed over them.
+    ContactKnown home;
+    home.parks = &parks, home.countries = &countries;
+    home.fields = {{"CALL", "aa7bq"}, {"GRIDSQUARE", "DM32af"}, {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}, {"SIG_INFO", ""}};
+    home.lookup.call = "AA7BQ", home.lookup.filled = {{"GRIDSQUARE", "DM32af"}, {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}};
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Lookup && near(p.lat, 34 + 14.074 / 60) && p.name.empty(), "a callbook's LAT and LON are the lookup's: %s", said(p).c_str());
+    home.fields[4].second = "US-1234";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Reference && p.name == "US-1234", "an activator is at the park, not at home: %s", said(p).c_str());
+    home.fields[1].second = "FN31pr";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Grid && p.name == "FN31pr", "a grid typed over the callbook's is the operator's: %s", said(p).c_str());
+    home.fields[1].second = "DM32af", home.fields[2].second = "N034 15.000";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::LatLon && near(p.lat, 34.25), "so is a LAT typed over it: %s", said(p).c_str());
+    home.fields[2].second = "N034 14.074", home.fields[4].second = "", home.fields[0].second = "DL2XYZ", home.lookup.grid = "DM32af";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Country && p.name == "Fed. Rep. of Germany", "another call typed over it isn't at the last one's home: %s", said(p).c_str());
+
+    // References: a list's first that has a place, how logs write them, and those with none.
+    ContactKnown r;
+    r.parks = &parks, r.countries = &countries;
+    r.fields = {{"CALL", "K3MTO"}, {"POTA_REF", "US-9999,US-2005, us-2001@US-NJ ,US-1234"}, {"SIG", ""}, {"SIG_INFO", ""}, {"WWFF_REF", "KFF-1234"},
+                {"SOTA_REF", "W4G/NG-001"}};
+    auto field = [&](size_t i, const char *value) { r.fields[i].second = value; };
+    CHECK(contactPlace(r).name == "US-2001", "the first of several with a place: %s", said(contactPlace(r)).c_str());
+    field(1, "K-1234");
+    CHECK(contactPlace(r).name == "US-1234", "a number from before POTA's renaming: %s", said(contactPlace(r)).c_str());
+    field(1, "US-2005");
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "a park the list doesn't place, a WWFF and a SOTA reference: the country: %s",
+          said(contactPlace(r)).c_str());
+    field(1, ""), field(3, "US-1234"), field(2, "WWFF");
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "SIG_INFO is another program's when SIG says so");
+    field(2, "pota");
+    CHECK(contactPlace(r).from == PlaceFrom::Reference, "SIG_INFO with POTA's SIG");
+    field(2, "");
+    CHECK(contactPlace(r).from == PlaceFrom::Reference, "SIG_INFO without a SIG");
+    PotaParks none;
+    r.parks = &none;
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "no list downloaded: the country");
+    r.parks = nullptr;
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "no list at all: the country");
+
+    // What LAT, LON and GRIDSQUARE hold that isn't a place: while they are typed, out of range, a placeholder.
+    ContactKnown g;
+    g.countries = &countries;
+    g.fields = {{"CALL", "DL2XYZ"}, {"LAT", ""}, {"LON", "E013 00.000"}, {"GRIDSQUARE", "JO62"}};
+    for (const char *lat : {"", "52.5", "N052 3", "N091 00.000", "N052 60.000", "E052 30.000"}) {
+        g.fields[1].second = lat;
+        CHECK(contactPlace(g).from == PlaceFrom::Grid, "LAT \"%s\" isn't one: the grid: %s", lat, said(contactPlace(g)).c_str());
+    }
+    g.fields[1].second = "N000 00.000", g.fields[2].second = "E000 00.000";
+    CHECK(contactPlace(g).from == PlaceFrom::Grid, "0, 0 is a program's placeholder");
+    g.fields[1].second = g.fields[2].second = "";
+    for (const auto &[grid, name] : std::vector<std::pair<const char *, const char *>>{
+             {"JO62q", "JO62"}, {"jo62QM", "JO62qm"}, {" JO62qm1 ", "JO62qm"}, {"JO62qm15", "JO62qm15"}, {"J", ""}, {"JO", ""}, {"JO6", ""}, {"ZZ62", ""}, {"JJ00aa", ""}}) {
+        g.fields[3].second = grid;
+        p = contactPlace(g);
+        CHECK(*name ? p.from == PlaceFrom::Grid && p.name == name : p.from == PlaceFrom::Country, "GRIDSQUARE \"%s\": %s", grid, said(p).c_str());
+    }
+
+    // The date line and the poles are places as any other.
+    for (const auto &[lat, lon, la, lo] : std::vector<std::tuple<const char *, const char *, double, double>>{
+             {"S018 00.000", "W180 00.000", -18, -180}, {"S018 00.000", "E180 00.000", -18, 180}, {"N090 00.000", "E000 00.000", 90, 0}, {"S090 00.000", "W045 00.000", -90, -45}}) {
+        g.fields[1].second = lat, g.fields[2].second = lon;
+        p = contactPlace(g);
+        CHECK(p.from == PlaceFrom::LatLon && p.lat == la && p.lon == lo, "LAT %s, LON %s: %s", lat, lon, said(p).c_str());
+    }
 }
 
 static void testPrograms() {
@@ -7369,6 +7505,7 @@ int main(int argc, char **argv) {
     if (argc > 2) {
         gCtyPath = argv[2];
         testCountry();
+        testContactPlace();
     } else {
         std::printf("note: cty.csv not given; skipping\n");
     }

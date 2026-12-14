@@ -803,7 +803,7 @@ bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string
     ADIF_ASSERT_MAIN("the Map's spots read (opportunities::spotPlaceFor)");
     if (call.empty() || !mw.view) return false;  // no view: the Map not opened yet, so no spots
     for (const ADIFMapSpot &m : mw.view.spots)  // newest first
-        if (!m.spot.heardMe && adif::sameStation(m.spot.activator, call)) {
+        if (!m.spot.heardMe && !m.rough && adif::sameStation(m.spot.activator, call)) {  // rough: at its country, which the caller knows
             *lat = m.lat, *lon = m.lon, *grid = m.spot.grid;
             return true;
         }

@@ -11,7 +11,6 @@
 #import "Foundation/Observe.h"
 #include "adif_geo.h"
 #include "adif_parks.h"
-#include "adif_spots.h"
 #include "adif_world.h"
 
 #include <algorithm>
@@ -96,26 +95,10 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     [[NSColor.controlBackgroundColor colorWithAlphaComponent:0.98] setFill];
     NSRectFill(bounds);
 
-    double lat = 0, lon = 0;
-    std::string call = fieldValue("CALL"), grid = fieldValue("GRIDSQUARE");
-    bool located = adif::gridToLatLon(grid, &lat, &lon);
-    bool approximate = false;
-    if (!located)
-        located = adif::locationToDegrees(fieldValue("LAT"), true, &lat) &&
-                  adif::locationToDegrees(fieldValue("LON"), false, &lon);
-    std::string lookupGrid = adif::sameStation(currentqso::lookupGridCall(), call) ? currentqso::lookupGrid() : "";
-    if (!located && adif::gridToLatLon(lookupGrid, &lat, &lon)) located = true, grid = lookupGrid;  // the callbook's
-    if (!located) {  // a spotted station: where its spot places it
-        std::string spotGrid;
-        if (opportunities::spotPlaceFor(call, &lat, &lon, &spotGrid)) located = true, grid = spotGrid;
-    }
-    adif::CountryInfo entity;
-    bool hasEntity = !ADIFCountries().empty() && ADIFCountries().lookup(call, &entity);
-    if (!located && hasEntity) {
-        lat = entity.lat;
-        lon = entity.lon;
-        located = approximate = true;
-    }
+    const std::string call = fieldValue("CALL");
+    const adif::ContactPlace place = currentqso::place();  // where every map of the contact shows it
+    const bool located = (bool)place, approximate = place.approximate;
+    const double lat = place.lat, lon = place.lon;
     // Your station: where it is now (MY_LAT and MY_LON), else its grid (MY_GRIDSQUARE), else Your
     // Station's, else the log's (the Map's home: its most used MY_GRIDSQUARE).
     double hlat = 0, hlon = 0;
@@ -234,9 +217,9 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     if (located) marked.push_back(mapPoint(lon, lat));
     if (home) marked.push_back(mapPoint(hlon, hlat));
     [self drawSpotCardIn:map clearOf:marked];
-    NSString *caption = approximate ? [NSString stringWithFormat:T(@"Approximate home location: %@"), ADIFString(entity.name)]
+    NSString *caption = approximate ? [NSString stringWithFormat:T(@"Approximate home location: %@"), ADIFString(place.name)]
                         : located   ? [NSString stringWithFormat:@"%@  ·  %@", ADIFString(call),
-                                                                 grid.empty() ? [NSString stringWithFormat:@"%.2f°, %.2f°", lat, lon] : ADIFString(grid)]
+                                                                 place.name.empty() ? [NSString stringWithFormat:@"%.2f°, %.2f°", lat, lon] : ADIFString(place.name)]
                                     : T(@"A grid square (or LAT and LON) places the contact");
     if (located && home) {
         double km = adif::greatCircleKm(hlat, hlon, lat, lon);

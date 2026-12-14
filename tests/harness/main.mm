@@ -10,8 +10,8 @@
 // Modes:    the full run; ADIFLINT_TEST_CONTAINMENT, the panels in their hosts; ADIFLINT_TEST_UNOPENED_MAP, the Map never opened;
 //           ADIFLINT_TEST_LANG_REPORT, the language report (tools/lang-report.sh); ADIFLINT_TEST_MAP_BENCHMARK, the Map's benchmark
 //           (tools/map-benchmark.sh); ADIFLINT_TEST_LAYOUT_VERSIONS, layouts saved by a newer build; ADIFLINT_TEST_WINDOW_FRAMES, windows
-//           where they were left, which runs the harness again as the next start. A mode is its ini, seeded before the plugin loads, and
-//           its parts in order.
+//           where they were left, which runs the harness again as the next start; ADIFLINT_TEST_CONTACT_ON_MAP, New QSO's contact on
+//           the maps. A mode is its ini, seeded before the plugin loads, and its parts in order.
 // Alone:    named surfaces run their parts in the mode's order. A part that needs what earlier parts of another surface left (its
 //           `after`: a part, or all of a surface's parts before it) has them run first, in their places, quietly: their checks
 //           neither counted nor printed. In the whole run they have run already, so nothing is added.
@@ -59,6 +59,9 @@ const std::vector<Mode> &modes() {
         }, false},
         {"frames again", "ADIFLINT_TEST_WINDOW_FRAMES_AGAIN", windowframes::seedAgain, {
         {"WindowFrames", "again", windowframes::again, {}},
+        }, false},
+        {"contact", "ADIFLINT_TEST_CONTACT_ON_MAP", contactonmap::seedIni, {
+        {"ContactOnMap", "staticMap", contactonmap::staticMap, {}},
         }, false},
         {"full", nullptr, nullptr, {
         {"Shell", "sections", shell::sections, {}},

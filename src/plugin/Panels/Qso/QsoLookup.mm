@@ -113,7 +113,9 @@ void showLookupInfo() {
     for (const adif::LookupFact &f : facts) [rows addObject:@[ ADIFString(f.label), ADIFString(f.value), ADIFString(f.tip) ]];
     [gNewQso.qso setLookupFacts:rows message:ADIFString(gNewQso.lookup.message) severity:-1];
     gDetailsLookup = {call, s.name, s.qth, s.state, s.country.empty() && s.entity ? s.entity->name : s.country, facts};
-    currentqso::setLookupGrid(call, s.gridFromCallbook ? s.grid : "");
+    handOnFields();  // what the lookup filled or took back, before its grid
+    auto home = gNewQso.lookup.callbook.find("GRIDSQUARE");  // for the call it was looked up for, which may no longer be the one typed
+    currentqso::setLookupGrid(gNewQso.lookup.call, home != gNewQso.lookup.callbook.end() ? home->second : "");
     updateQsoDetails();
     aidspanel::updateAids(true, false);  // the lookup filled what it could: a natural pause
 }

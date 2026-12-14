@@ -65,6 +65,7 @@ add_library(adif_core STATIC
     src/core/adif_upload.cpp
     src/core/adif_import.cpp
     src/core/adif_geo.cpp
+    src/core/adif_place.cpp
     src/core/adif_facts.cpp
     src/core/adif_stats.cpp
     src/core/adif_country.cpp
@@ -402,6 +403,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/CheckLog.mm
         tests/harness/Chores.mm
         tests/harness/Clocks.mm
+        tests/harness/ContactOnMap.mm
         tests/harness/Contest.mm
         tests/harness/Editor.mm
         tests/harness/EnrichLog.mm
@@ -469,6 +471,9 @@ if(NOT ADIF_SANITIZE)
     # Every window where it was left: in one run, then in the next, which the first starts on its own settings.
     add_test(NAME host_harness_window_frames COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_window_frames PROPERTIES ENVIRONMENT ADIFLINT_TEST_WINDOW_FRAMES=1)
+    # The same harness, only its checks of the contact in New QSO on the maps: where it is, as its details come in.
+    add_test(NAME host_harness_contact_on_map COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    set_tests_properties(host_harness_contact_on_map PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTACT_ON_MAP=1)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
     add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(lang_layout PROPERTIES LABELS slow)

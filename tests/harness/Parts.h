@@ -414,6 +414,15 @@ void seedIni();
 void panelHosts();
 }  // namespace panelhosts
 
+#pragma mark - ContactOnMap
+
+namespace contactonmap {
+/// The mode's ini (your station, New QSO's lookup by QRZ.com) and POTA's test park list, written before the plugin reads them.
+void seedIni();
+/// The Static Map: the contact in its country, at the callbook's grid, at a park, at a grid or a LAT and LON typed, as each comes in.
+void staticMap();
+}  // namespace contactonmap
+
 #pragma mark - MapBenchmark
 
 namespace mapbenchmark {

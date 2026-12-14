@@ -64,6 +64,9 @@ struct DetailsLookup {
 extern DetailsLookup gDetailsLookup;
 
 // NewQso.mm:
+/// The QSO as the window holds it, handed to the panels that show it (Services/CurrentQso.h): its fields, and which of them the lookup
+/// filled. After every change to them but a run of changes, which ends with it.
+void handOnFields();
 // keepStation false: the station changed, so station fields come from it, not the window.
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation = true);
 

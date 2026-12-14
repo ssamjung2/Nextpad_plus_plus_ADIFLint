@@ -1,8 +1,12 @@
-// The QSO being logged, as New QSO hands it to the panels that show it (the Static Map, QSO Details): its fields, the lookup's grid for its call, and its details; and each QSO it logs.
+// The QSO being logged, as New QSO hands it to the panels that show it (the Interactive Map, the Static Map, QSO Details): its
+// fields, the lookup's grid for its call, where the contact is, and its details; and each QSO it logs.
 #pragma once
 
 #import <Foundation/Foundation.h>
 
+#include "adif_place.h"
+
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,12 +27,15 @@ enum class Part { Fields, LookupGrid, Details };
 Part partOf(NSNotification *note);  // the part an ADIFCurrentQsoChangedNotification was posted for
 
 const std::vector<std::pair<std::string, std::string>> &fields();
-void setFields(const std::vector<std::pair<std::string, std::string>> &fields);
-// The grid square the lookup found for a call (a callbook's; "" none): the Static Map places the
-// contact there while New QSO has no GRIDSQUARE of its own.
+/// `lookupFilled`: of these, the fields the lookup filled itself, with what it put there (place() tells them from yours).
+void setFields(const std::vector<std::pair<std::string, std::string>> &fields, const std::map<std::string, std::string> &lookupFilled);
+// The grid square the lookup found for a call (a callbook's; "" none), whether or not New QSO shows GRIDSQUARE.
 const std::string &lookupGrid();
 const std::string &lookupGridCall();
 void setLookupGrid(const std::string &call, const std::string &grid);
+/// Where the contact is by what is known now (adif::contactPlace: the fields, the lookup's grid, POTA's list, a spot, the country):
+/// every map of the contact shows it there. Worked out when asked, and kept nowhere. Main thread.
+adif::ContactPlace place();
 // What QSO Details shows of the contact being logged (New QSO works it out from its values, its
 // lookup and the log: Panels/Qso/QsoLookup.mm): who it is and where, why it is worth having (adif::contactInterest), the
 // lookup's facts, this QSO, and your QSOs with the call.

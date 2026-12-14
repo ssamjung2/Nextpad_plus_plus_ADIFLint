@@ -240,8 +240,12 @@ static void showQsoCheck(const QsoCheck &c) {
     aidspanel::updateAids(false, false);
 }
 
+void handOnFields() {
+    if (gNewQso.qso) currentqso::setFields([gNewQso.qso values], gNewQso.lookup.filled);
+}
+
 void scheduleQsoCheck() {
-    if (gNewQso.qso) currentqso::setFields([gNewQso.qso values]);
+    handOnFields();
     updateQsoDetails();
     int64_t mine = ++gNewQso.qsoToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -445,8 +449,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     if (!gNewQso.qso) {
         gNewQso.qso = [[ADIFQsoPanel alloc] init];
         gNewQso.qso.onChange = ^{
-            currentqso::setFields([gNewQso.qso values]);
-            scheduleQsoCheck();
+            scheduleQsoCheck();  // hands the fields on first
             scheduleLookup();
         };
         gNewQso.qso.onLookupChanged = ^(NSInteger source) {
@@ -692,7 +695,7 @@ void cmdNewQso() {
         }
         adifhost::treatAsAdif();
         loadQsoRows(h, r, false);
-        currentqso::setFields([gNewQso.qso values]);
+        handOnFields();
         refreshQsoTarget();
         [gNewQso.qso setSummary:"" severity:-1];
         [gNewQso.qso show];
