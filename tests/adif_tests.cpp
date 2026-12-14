@@ -2186,6 +2186,13 @@ static void testOrganize() {
               compareFieldValues("CALL", "K2AB", "K10AB") < 0 && compareFieldValues("CALL", "k1ab", "K1AB") == 0,
           "numbers and calls");
     CHECK(naturalCompare("-10", "2") < 0 && naturalCompare("A9", "A10") < 0 && naturalCompare("abc", "ABD") < 0, "natural order");
+    CHECK(shortened("talked about his yagi", 21) == "talked about his yagi" && shortened("talked about his yagi", 20) == "talked about his …" &&
+              shortened("", 0).empty(),
+          "a text whole when it fits, else its start and an ellipsis, in as many bytes");
+    CHECK(shortened("Zoë, München", 7) == "Zoë…" && shortened("Zoë, München", 6) == "Zo…" &&
+              shortened("三エレ八木", 14) == "三エレ…" &&
+              shortened("QSL 📮 📮", 10) == "QSL …" && shortened("\xB0\xB0\xB0\xB0\xB0\xB0\xB0\xB0", 7) == "\xB0\xB0\xB0\xB0…",
+          "cut between letters: accented, Japanese, an emoji; Latin-1 where the bytes end");
 
     // Records by BAND, then CALL descending; a record without BAND goes last; a comment moves with its record.
     std::string t = std::string(kHeader) +

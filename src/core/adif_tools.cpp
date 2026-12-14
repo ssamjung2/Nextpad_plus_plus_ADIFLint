@@ -1185,6 +1185,16 @@ int naturalCompare(std::string_view a, std::string_view b) {
     return a.size() - i < b.size() - j ? -1 : (a.size() - i > b.size() - j ? 1 : 0);
 }
 
+std::string shortened(std::string_view text, size_t most) {
+    static constexpr std::string_view kMore = "…";
+    if (text.size() <= most) return std::string(text);
+    const size_t room = most > kMore.size() ? most - kMore.size() : 0;
+    size_t cut = room;
+    while (cut > 0 && room - cut < 3 && ((unsigned char)text[cut] & 0xC0) == 0x80) --cut;  // a character's last bytes: three at most
+    if (((unsigned char)text[cut] & 0xC0) == 0x80) cut = room;                             // not UTF-8
+    return std::string(text.substr(0, cut)) + std::string(kMore);
+}
+
 int compareFieldValues(std::string_view field, std::string_view a, std::string_view b) {
     std::string x = trim(a), y = trim(b);
     const FieldDef *d = findField(field);

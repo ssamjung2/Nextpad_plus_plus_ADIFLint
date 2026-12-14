@@ -179,6 +179,9 @@ std::string sortedByTime(std::string_view text, const DocModel &m, std::string_v
 // Text order with digit runs compared by value ("K2AB" before "K10AB") and
 // case ignored; two plain numbers ("-10", "14.074") compare as numbers.
 int naturalCompare(std::string_view a, std::string_view b);
+// `text` whole when it is at most `most` bytes; else its start and "…", in no
+// more than that, cut between letters (in text that isn't UTF-8, between bytes).
+std::string shortened(std::string_view text, size_t most);
 // Two values of a field, in the order a log sorts them: bands by frequency
 // (160m before 20m), dates and times in time order (with or without - and :),
 // numbers by value, anything else as naturalCompare. -1, 0 or 1.

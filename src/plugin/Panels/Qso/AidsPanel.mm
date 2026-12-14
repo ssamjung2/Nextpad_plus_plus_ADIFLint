@@ -29,6 +29,7 @@
 #include "adif_profiles.h"
 #include "adif_scripts.h"
 #include "adif_styles.h"
+#include "adif_tools.h"
 
 #include <algorithm>
 #include <cctype>
@@ -356,8 +357,7 @@ void updateAids(bool pause, bool logged) {
                 if (!gAids.earlierNotes.empty()) {
                     ADIFAidRow n;
                     n.symbol = @"note.text";
-                    std::string notes = gAids.earlierNotes.size() > 160 ? gAids.earlierNotes.substr(0, 157) + "…" : gAids.earlierNotes;
-                    n.text = trf("Your notes then: {notes}", {{"notes", notes}});
+                    n.text = trf("Your notes then: {notes}", {{"notes", adif::shortened(gAids.earlierNotes, 160)}});
                     n.why = gAids.earlierNotes;
                     rows.push_back(n);
                 }

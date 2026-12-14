@@ -22,10 +22,12 @@ static NSString *const kStyles[] = {@"social", @"chasing", @"contest", @"portabl
 /// host had is put back after.
 class Bench {
 public:
-    Bench() : doc_(H.doc), path_(H.path) {
+    /// `more`: records after K1ABC's.
+    explicit Bench(const std::string &more = "") : doc_(H.doc), path_(H.path) {
         H.doc = "aids panel\n<ADIF_VER:5>3.1.7\n<EOH>\n"
                 "<CALL:5>K1ABC <QSO_DATE:8>20261001 <TIME_ON:4>1200 <BAND:3>40m <MODE:3>SSB <NAME:3>Bob <QTH:6>Boston <RST_SENT:2>59 "
-                "<RST_RCVD:2>57 <NOTES:31>talked about his 3-element yagi <EOR>\n";
+                "<RST_RCVD:2>57 <NOTES:31>talked about his 3-element yagi <EOR>\n" +
+                more;
         H.path = std::string(tmp.UTF8String) + "/aidspanel.adi";
         documentChanged();
         run("New QSO...");
@@ -118,7 +120,10 @@ private:
 
 void suggestions() {
     if (!styleBar) return;
-    Bench b;
+    std::string noted;  // 180 bytes of Japanese: a letter is three
+    for (int k = 0; k < 6; ++k) noted += "アンテナは三エレ八木";
+    Bench b("<CALL:6>JA1ABC <QSO_DATE:8>20261002 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <NOTES:" +
+            std::to_string(noted.size()) + ">" + noted + " <EOR>\n");
     CHECK(b.qso && b.panel && b.panel.visible, "the aids' panel and New QSO open");
     {  // As many as the menu says, in every style
         std::string counts, items;
@@ -192,6 +197,12 @@ void suggestions() {
                   b.suggestions().size() == 2 && b.rows().find(line) == std::string::npos,
               "Every suggestion dismissed: a line says so, for the next call too, with Bring Back (VoiceOver: %s), which brings them back (%s)",
               spoken.UTF8String, joined(b.suggestions()).c_str());
+    }
+    {  // Your notes from earlier QSOs, cut to a line's length between letters
+        b.enterCall(@"JA1ABC");
+        const std::string lines = b.rows();
+        CHECK(lines.find("Your notes then: " + noted.substr(0, 52 * 3) + "…") != std::string::npos,
+              "Long notes in Japanese: cut after a whole letter (%s)", lines.c_str());
     }
 }
 
