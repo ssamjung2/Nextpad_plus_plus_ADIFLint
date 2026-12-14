@@ -51,7 +51,9 @@
 //           memory after each scenario by store: the footprint tool's categories (fp:IOSurface, the layers' backing stores; fp:IOKit and
 //           the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture layer's backing store,
 //           the turn's textures and the terrain's images), MB. ADIFLINT_BENCH_SHOWN=1 with ADIFLINT_BENCH_PICTURES keeps each settled
-//           picture as the window server shows it too (NAME.shown.rgba).
+//           picture as the window server shows it too (NAME.shown.rgba). ADIFLINT_BENCH_CONTACT=1 does every scenario with New QSO
+//           open and a contact in it (its call and its grid square: marked on the map, by a build that marks it). The set "typing"
+//           types calls into New QSO a key a step, the Map open beside it: what a key costs, the fields handed on and the Map's frame.
 // See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
@@ -819,6 +821,26 @@ Result making(const Scenario &s, Result r) {
     return r;
 }
 
+// A field of New QSO's as after a key typed in it.
+void typed(NSString *field, NSString *value) {
+    NSTextField *f = qsoControl(qsoWindow(), field);
+    f.stringValue = value;
+    if (f) [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:f];
+}
+
+// New QSO open on the log, with a made-up contact in it; its call's lookup (country data) in, and its check run.
+void contactInHand() {
+    run("New QSO...");
+    typed(@"CALL", @"W0TEST"), typed(@"GRIDSQUARE", @"DM79ms");
+    pump(1);
+}
+
+// The call in New QSO after `i` keys: made-up calls, a letter more each key, one after the other.
+NSString *callAfter(int i) {
+    static NSArray<NSString *> *const calls = @[ @"W0TEST", @"DL2XYZ", @"JA1XYZ", @"VK3XYZ" ];
+    return [calls[(NSUInteger)(i / 6) % calls.count] substringToIndex:(NSUInteger)(i % 6) + 1];
+}
+
 Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     Result r;
     r.scenario = s, r.name = s.name(qsos), r.load = loadAverage();
@@ -942,6 +964,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
                 [mapView keyUp:keyEvent(k, false, NSEventTypeKeyUp)];
             };
         if (s.gesture == "tick") return [] { [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil]; };
+        if (s.gesture == "type") return [=] { typed(@"CALL", callAfter(i)); };
         if (s.gesture == "setting") return [=] { interactivemap::setBox(box(@"map.labels.pota"), i % 2 == 1); };
         // hover (the hover set's too: its picture is taken on its target, before the steps)
         double t = i < half ? (double)i / half : (double)(2 * half - i) / half;
@@ -1210,6 +1233,9 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 if (l == "spots" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "tick", z, true});
                 if (l == "heavy") out.push_back({"frames", l, p, "hover", z, true});
             }
+    if (sets.count("typing"))  // a key typed in New QSO, the Map beside it
+        for (const char *l : {"default", "heavy"})
+            for (const char *p : {"equirect", "globe"}) out.push_back({"typing", l, p, "type", p == std::string("globe") ? 1.0 : 4.0, false});
     if (sets.count("pinch"))  // a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
@@ -1499,6 +1525,11 @@ void benchmark() {
             setup.push_back("POTA park list (generated): " + std::to_string(kParks) + " parks; the harness's own fixture has 7");
             setup.push_back("Load average at the start: " + loadAverage());
             setup.push_back("The key repeat's interval (NSEvent keyRepeatInterval): " + num(NSEvent.keyRepeatInterval * 1000, 1) + " ms");
+        }
+        if (getenv("ADIFLINT_BENCH_CONTACT") || sets.count("typing")) {
+            contactInHand();
+            setup.push_back(std::string("New QSO open, with ") + qsoControl(qsoWindow(), @"CALL").stringValue.UTF8String + " at " +
+                            qsoControl(qsoWindow(), @"GRIDSQUARE").stringValue.UTF8String + " in it");
         }
         setup.push_back(std::to_string(qsos) + " QSOs on the map: " + std::string(interactivemap::mapSummary().UTF8String ?: ""));
         for (const Scenario &s : scenarios(sets, qsos)) {

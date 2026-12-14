@@ -15,7 +15,8 @@ from collections import defaultdict
 # (Panels/Map/MapCaches.h) are inside the layer that fills them.
 # The picture's layers (Panels/Map/MapLayerTable.h): each layer's drawing ("layer.NAME") holds its parts' intervals, and a frame's
 # drawRect is its layers' drawings (by Night the map layer's holds drawMap, the bitmap's).
-LAYERS = ["layer." + n for n in ("ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "hover", "chrome")]
+LAYERS = ["layer." + n for n in ("ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "inhand",
+                               "hover", "chrome")]
 CHILDREN = {
     "drawRect": ["drawMap", "nightRecolour", "nightShow"] + LAYERS,
     "drawBase": ["drawRelief", "projectedLayer", "detailPath"],
