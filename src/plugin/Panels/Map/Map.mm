@@ -75,8 +75,8 @@ ADIFMapLook savedLook() {
         LayerState &st = s.layer[l.id];
         bool showOn = l.showDefault ? l.showDefault->get() : l.showSetting && l.showSetting->byDefault();
         st.show = l.showSetting && l.showSetting->get(showOn);
-        st.overlay = l.overlaySetting->get();
-        st.labels = l.labelsSetting->get();
+        st.overlay = l.overlaySetting && l.overlaySetting->get();
+        st.labels = l.labelsSetting && l.labelsSetting->get();
     }
     s.legend = settings::mapLegend.get();
     s.legendWide = settings::mapLegendLayout.get() == 1;
@@ -245,6 +245,7 @@ void applyLook() {
     mw.view.hiddenPrograms = hiddenPrograms();
     queueViewList();
     updatePropagation();
+    showInHand();             // its layer turned on or off
     fillOperatingStyleBar();  // its title says when the style's settings were changed
 }
 
@@ -767,6 +768,7 @@ void iotaGroupsChanged() {
 void parkListChanged() {
     if (mw.view) [mw.view markChanges:mapview::kChangeParks];
     applyParkPlaces();  // its locations, and home's
+    showInHand();       // at its park, once the list has it
 }
 
 bool shownArea(std::array<double, 4> *box) {

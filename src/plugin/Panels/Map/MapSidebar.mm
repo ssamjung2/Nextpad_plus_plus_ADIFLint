@@ -205,9 +205,10 @@ NSMutableArray<NSView *> *layerGroupCards() {
                                            {@"places", N(@"Places"), @"mappin.and.ellipse", [NSMutableArray array]}};
     for (const MapLayerSpec &l : mapLayers()) {
         bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // spots are never "worked": All shows them, Labels their calls
-        mw.show[l.id] = l.showSetting ? box(saved[l.id].show, @"show", l, l.showTip, spots ? N(@"Show %@") : N(@"Show worked %@")) : nil;
-        mw.overlay[l.id] = box(saved[l.id].overlay, @"overlay", l, l.overlayTip, N(@"Overlay %@"));
-        mw.labels[l.id] = box(saved[l.id].labels, @"labels", l, l.labelsTip, N(@"Labels for %@"));
+        bool worked = l.boxes == LayerBoxes::WorkedAllLabels;
+        mw.show[l.id] = l.showSetting ? box(saved[l.id].show, @"show", l, l.showTip, worked ? N(@"Show worked %@") : N(@"Show %@")) : nil;
+        mw.overlay[l.id] = l.overlaySetting ? box(saved[l.id].overlay, @"overlay", l, l.overlayTip, N(@"Overlay %@")) : nil;
+        mw.labels[l.id] = l.labelsSetting ? box(saved[l.id].labels, @"labels", l, l.labelsTip, N(@"Labels for %@")) : nil;
         NSMutableArray *rows = layerGroups[(size_t)l.card].rows;
         NSTextField *name = ADIFLabel(l.title);
         name.menu = [[NSMenu alloc] initWithTitle:[@"layer:" stringByAppendingString:l.ident]];  // filled by the list's menu delegate
@@ -218,6 +219,10 @@ NSMutableArray<NSView *> *layerGroupCards() {
             [rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], mw.labels[l.id] ]];
             mw.overlay[l.id].title = T(@"Lines from the spotters");
             mw.overlay[l.id].accessibilityLabel = nil;  // its title says it now
+            continue;
+        }
+        if (!worked) {  // the contact in hand: All alone
+            [rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], [NSGridCell emptyContentView] ]];
             continue;
         }
         [rows addObject:@[ name, mw.show[l.id] ?: [NSGridCell emptyContentView], mw.overlay[l.id], mw.labels[l.id] ]];
@@ -253,8 +258,8 @@ NSMutableArray<NSView *> *layerGroupCards() {
     for (const MapLayerSpec &l : mapLayers()) {
         MapLayerId id = l.id;
         if (mw.show[id]) ADIFOnAction(mw.show[id], ^{ layerChanged(id, 0); });
-        ADIFOnAction(mw.overlay[id], ^{ layerChanged(id, 1); });
-        ADIFOnAction(mw.labels[id], ^{ layerChanged(id, 2); });
+        if (mw.overlay[id]) ADIFOnAction(mw.overlay[id], ^{ layerChanged(id, 1); });
+        if (mw.labels[id]) ADIFOnAction(mw.labels[id], ^{ layerChanged(id, 2); });
     }
     return layerCards;
 }

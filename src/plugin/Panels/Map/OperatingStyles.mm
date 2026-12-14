@@ -242,6 +242,7 @@ static std::pair<std::string, std::string> describeStyleSetting(const std::strin
         if (key == box->key()) return {tr(name), onOff(box->byDefault())};
     for (const MapLayerSpec &l : mapLayers()) {
         std::string layer = ADIFStd(T(l.title));
+        if (l.boxes == LayerBoxes::All) continue;            // no style keeps it: the contact in hand is yours
         bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // All is Show; the overlay is the lines from the spotters
         if (l.showSetting && key == l.showSetting->key())
             return {spots ? layer : trf("{layer}: worked", {{"layer", layer}}), onOff(l.showSetting->byDefault())};

@@ -13,6 +13,7 @@
 #include "adif_detail.h"
 #include "adif_needs.h"
 #include "adif_palette.h"
+#include "adif_place.h"
 #include "adif_projection.h"
 #include "adif_spots.h"
 #include "adif_world.h"
@@ -43,11 +44,11 @@ struct ADIFMapEntity {
 
 // What the pointer is over, or what was clicked.
 struct ADIFMapHit {
-    enum Kind { None, Square, Dxcc, Park, Contact, Iota, Pota, Area, Spot, Spotter, Empty, Beacon } kind = None;
+    enum Kind { None, Square, Dxcc, Park, Contact, Iota, Pota, Area, Spot, Spotter, Empty, Beacon, InHand } kind = None;
     std::string square;  // the 4-character square under the point (always set on the map)
     // Into squares, entities, parks, contacts, IOTA groups (ADIFIotaGroups), POTA's parks
     // (ADIFPotaParks), (Area) the layer's areas (adif::areaIndex), spots, spotters, or (Beacon)
-    // adif::kBeacons.
+    // adif::kBeacons. (InHand: the contact in New QSO, the only one: 0.)
     size_t index = 0;
     int layer = 0;  // Area: the MapLayerId
 };
@@ -55,7 +56,8 @@ struct ADIFMapHit {
 /// A row of the legend: what it shows (its kind and colour, its text), what a click turns off or on, and the layer it belongs to.
 struct ADIFLegendRow {
     // 0 swatch, 1 dot, 2 triangle, 3 diamond, 4 star, 5 line, 6 contact marker, 7 heading, 8 plain text, 9 dashed box,
-    // 10 park badge (hunted), 11 park badge (activated), 12 park badge (not worked), 13 spotter, 14 spot, 15 POTA spot, 16 beacon
+    // 10 park badge (hunted), 11 park badge (activated), 12 park badge (not worked), 13 spotter, 14 spot, 15 POTA spot, 16 beacon,
+    // 17 the contact in New QSO, 18 the same, its country only known
     int kind;
     NSColor *color;
     std::string text;
@@ -78,7 +80,8 @@ struct ADIFLegendSpoken {
 // The Map's layers of areas. Each has Show (the areas worked in the log, shaded), Overlay
 // (every area outlined) and Labels (their names or numbers); Cities has no Show. Spots: Show
 // marks the stations spotted now, Overlay draws a line from each spotter, Labels their calls.
-enum MapLayerId { kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerPota, kLayerIota, kLayerCities, kLayerSpots, kLayerCount };
+// The contact in hand (New QSO's): Show marks it.
+enum MapLayerId { kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerPota, kLayerIota, kLayerCities, kLayerSpots, kLayerInHand, kLayerCount };
 struct LayerState {
     bool show = false, overlay = false, labels = true;
 };
@@ -178,6 +181,15 @@ struct ADIFMapSpotter {
 struct ADIFMapContact {
     double lat = 0, lon = 0;
     std::vector<size_t> qsos;  // into MapData::qsos
+};
+
+/// The contact in hand (the one New QSO holds, not logged yet), for its marker: its call, and where it is and how that is known.
+struct ADIFMapInHand {
+    std::string call;
+    adif::ContactPlace place;
+    explicit operator bool() const { return !call.empty() && place; }
+    bool operator==(const ADIFMapInHand &o) const { return call == o.call && place == o.place; }
+    bool operator!=(const ADIFMapInHand &o) const { return !(*this == o); }
 };
 
 // What colours a square or a DXCC dot, over its QSOs.
@@ -280,7 +292,7 @@ bool keepTurnBase(MapCaches &caches, const adif::Projector &pr, adif::MapLayer l
 /// The picture's layers (MapLayerTable.h, where they are listed and defined): one, and a set of them, a bit each.
 enum class PictureLayer : uint8_t;
 using PictureLayers = uint32_t;
-constexpr size_t kPictureLayerCount = 10;
+constexpr size_t kPictureLayerCount = 11;
 
 /// Where the ground (MapPicture.mm) was drawn from: the plane point at its corner, on a lattice of the map's own, and what it was drawn
 /// for. A pan that keeps that point moves the ground by whole pixels rather than drawing it again.
@@ -403,6 +415,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::set<std::string> _hiddenPrograms;
     std::map<std::string, size_t> _qsosPerBand;
     ADIFMapLook _look;
+    BOOL _newQsoOpen;
     std::shared_ptr<OsmCache> _osm;
     BOOL _osmDrawn;  // OpenStreetMap detail is showing: credit it
     int _osmZoom;    // the zoom of the tiles it drew last (for the tests)
@@ -410,6 +423,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     std::vector<ADIFMapSpot> _spots;  // newest first
     std::vector<ADIFMapSpotter> _spotters;  // the stations that heard them, from _spots
     std::vector<ADIFInfoRow> _info;         // the information box, bottom right; empty: none
+    ADIFMapInHand _inHand;                  // the contact in hand; none: no marker (ContactInHand.mm)
     adif::WorkedIndex _worked;              // what the log has worked, for the spots
     long long _spotsNow;             // when the spots were given, for their age
     long long _spotMaxAge;           // the Spots filter's age (fading); 0 any
@@ -492,6 +506,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 // The edges of the view the window's own controls float over (its bar, cards and zoom buttons):
 // Fit Log, a region and a place are fitted inside the rest.
 @property(nonatomic) NSEdgeInsets clearInsets;
+/// New QSO is open: the legend explains its contact's marker from then on, so that typing a call draws the legend no more.
+@property(nonatomic) BOOL newQsoOpen;
 @property(nonatomic, readonly) NSRect legendFrame;      // the legend's box; empty when it is off
 @property(nonatomic, copy) void (^onLegendMoved)(void);  // the legend's box changed (after it was drawn)
 @property(nonatomic, copy) void (^onLegendToggle)(const std::string &key);  // an entry clicked: its key
@@ -572,6 +588,27 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// What the hit test finds at a point of the window, and which part found it: "<kind> <the layer's identifier, or the view's own
 /// part's method>"; "empty" for nothing. For the harness.
 - (NSString *)hitForTests:(NSPoint)inWindow;
+@end
+
+// The contact in hand: its marker, the legend's section and the hit test's parts (ContactInHand.mm).
+@interface ADIFMapView (InHand)
+/// The contact in hand, for its marker (none: no marker). Only its own layer is drawn again, and only when it changed; chosen, the
+/// selected panel follows it, and lets it go with the marker.
+- (void)setInHand:(const ADIFMapInHand &)contact;
+- (const ADIFMapInHand &)inHand;
+/// Where its marker is in the view, and its ring's radius: NO when there is none (the layer off, no contact, no place) or the globe
+/// hides it.
+- (BOOL)inHandAt:(NSPoint *)p radius:(double *)r;
+/// Its marker drawn: the ring about its place and its call on a card beside it, over the edge of the world where they reach past
+/// it. `lit`: under the pointer.
+- (void)drawInHand:(MapDrawCtx &)d lit:(BOOL)lit;
+/// The ring alone, as the legend shows it too: a middle dot for a place that is known, dashed and empty when only the country is.
+- (void)drawInHandRingAt:(NSPoint)p radius:(double)r approximate:(BOOL)approximate lit:(BOOL)lit;
+/// Its section of the legend, while New QSO is open.
+- (void)inHandLegend:(std::vector<ADIFLegendRow> &)rows;
+/// Its ring and its card, before anything else; and, after the marks that can stand inside the ring, all of the ring.
+- (BOOL)hitInHand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
+- (BOOL)hitInsideInHand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
 @end
 
 // The layers' own parts that their entries in the layer table name (MapLayerTable.h; MapView.mm).
@@ -681,6 +718,8 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)setFrameSize:(NSSize)size;
 /// What is under the pointer at a point of the window worked out, and told (mouseMoved's, and a gesture's end).
 - (void)hoverAtWindowPoint:(NSPoint)at;
+/// Nothing under the pointer any more, and told.
+- (void)hoverCleared;
 /// The pointer over the map: what a gesture would show made ahead once it rests, if it is behind.
 - (void)pointerOverMap;
 @end

@@ -421,6 +421,9 @@ namespace contactonmap {
 void seedIni();
 /// The Static Map: the contact in its country, at the callbook's grid, at a park, at a grid or a LAT and LON typed, as each comes in.
 void staticMap();
+/// The contact's marker on the Interactive Map: at its place as each detail comes in, its layer alone drawn; the pointer, a click,
+/// VoiceOver, the legend, its layer off; a QSO logged, New QSO closed; every palette, Night, the globe.
+void marker();
 }  // namespace contactonmap
 
 #pragma mark - MapBenchmark

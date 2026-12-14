@@ -1283,6 +1283,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (h.index >= _data.parks.size() || !adif::gridToLatLon(_data.parks[h.index].grid, &lat, &lon)) return false;
             *r = 6 * _look.marker;
             break;
+        case ADIFMapHit::InHand: return [self inHandAt:p radius:r] && NSPointInRect(*p, NSInsetRect(self.bounds, -20, -20));
         default: return false;
     }
     *p = [self viewPointForLon:lon lat:lat];

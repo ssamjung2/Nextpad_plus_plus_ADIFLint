@@ -7271,6 +7271,7 @@ static void testSettingsPinned() {
         {"mapShowSpots", "", "off", ""},
         {"mapSpotLines", "", "off", ""},
         {"mapSpotLabels", "", "on", ""},
+        {"mapShowNewQso", "", "on", ""},
         {"mapContacts", "", "off", ""},
         {"mapPaths", "", "off", ""},
         {"mapMine", "", "on", ""},

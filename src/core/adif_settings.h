@@ -627,6 +627,8 @@ inline constexpr Flag mapCityLabels{"mapCityLabels", kOn, kView, Owner::map, pag
 inline constexpr Flag mapShowSpots{"mapShowSpots", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 inline constexpr Flag mapSpotLines{"mapSpotLines", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 inline constexpr Flag mapSpotLabels{"mapSpotLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// The contact in New QSO, marked until it is logged. Kept by no workflow, view or style: choosing one leaves it as it is.
+inline constexpr Flag mapShowNewQso{"mapShowNewQso", kOn, kView, Owner::map, page::none, panel::map};
 /// The sun: the grey line, day and night (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
                                   kKeptByWorkflow | kKeptByStyle | kResetByMapDisplay};

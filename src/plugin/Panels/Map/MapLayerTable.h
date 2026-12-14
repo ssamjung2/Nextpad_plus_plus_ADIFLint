@@ -40,8 +40,9 @@ enum class LayerCard : uint8_t { Areas, Programs, Places };
 
 /// A layer's boxes. Most have Worked (Show: what the log worked on it), All (the overlay: the whole layer) and Labels in their row;
 /// ticking Worked ticks All and Labels too. Spots are never worked: All (Show) and Labels in their row, the overlay (the lines from
-/// the spotters) a box of the Spots card's; ticking All ticks Labels.
-enum class LayerBoxes : uint8_t { WorkedAllLabels, AllLabelsLines };
+/// the spotters) a box of the Spots card's; ticking All ticks Labels. The contact in hand is one thing: All (Show) alone, no overlay
+/// and no labels of its own (their settings and boxes none).
+enum class LayerBoxes : uint8_t { WorkedAllLabels, AllLabelsLines, All };
 
 /// The legend's colour key a layer's Show is drawn in: none, the map's colours (confirmed, worked), or DXCC's.
 enum class ColourKey : uint8_t { None, Worked, Dxcc };
@@ -60,7 +61,7 @@ struct MapLayerSpec {
     NSString *title;  // its name: in its row, its boxes' spoken names, What Changed
     LayerCard card;
     LayerBoxes boxes;
-    const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no Show box: nullptr
+    const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no such box: nullptr
     const adif::settings::Flag *showDefault;  // Show's default while Show was never set: another setting's (a box before it), else nullptr
     NSString *showTip, *overlayTip, *labelsTip;
     bool shadingMenu;  // its menu has Worked Areas' Shading (the layers that shade what was worked: the Areas card's)
@@ -128,6 +129,12 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"The stations spotted now, from the sources chosen in Spots… (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
          @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
          K::None, {3, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},
+        // Its ring and card first, as they are drawn over the rest; inside the ring the marks there (a spot, a park, a contact) first.
+        {kLayerInHand, @"newqso", N(@"New QSO"), C::Places, B::All, &settings::mapShowNewQso, nullptr, nullptr, nullptr,
+         N(@"The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's "
+         @"place, its spot, or roughly its country), with its call"),
+         nil, nil, false, nil, K::None, {4, @selector(inHandLegend:)},
+         {{{5, @selector(hitInHand:layer:at:lon:lat:)}, {65, @selector(hitInsideInHand:layer:at:lon:lat:)}}}},
     }};
     return table;
 }
@@ -176,9 +183,9 @@ inline NSString *layerAbout(const MapLayerSpec &l) { return l.about ?: l.showTip
 #pragma mark - The picture's layers
 
 /// The picture's layers, bottom first. Ground holds the base map past the view's edges (a layer of its own, MapPicture.mm: a pan by
-/// less than its margin places it by whole pixels instead of drawing it again); Ground to Sky are the surface, Lines to Selection the
+/// less than its margin places it by whole pixels instead of drawing it again); Ground to Sky are the surface, Lines to InHand the
 /// marks; Hover and Chrome stay where they are. (Declared in MapView.h, with PictureLayers, a set of them, and kPictureLayerCount.)
-enum class PictureLayer : uint8_t { Ground, Map, Sky, Lines, SpotLines, Markers, Live, Selection, Hover, Chrome };
+enum class PictureLayer : uint8_t { Ground, Map, Sky, Lines, SpotLines, Markers, Live, Selection, InHand, Hover, Chrome };
 static_assert((size_t)PictureLayer::Chrome + 1 == kPictureLayerCount, "kPictureLayerCount (MapView.h) counts the layers");
 constexpr PictureLayers layerBit(PictureLayer l) { return 1u << (unsigned)l; }
 constexpr PictureLayers kAllPictureLayers = (1u << kPictureLayerCount) - 1;
@@ -189,12 +196,12 @@ enum class Follows : uint8_t { None, Drawn, Moved };
 /// The surface's layers and the marks', and both: the picture frame's.
 constexpr PictureLayers kSurfaceLayers = layerBit(PictureLayer::Ground) | layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
 constexpr PictureLayers kMarksLayers = layerBit(PictureLayer::Lines) | layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
-                                       layerBit(PictureLayer::Live) | layerBit(PictureLayer::Selection);
+                                       layerBit(PictureLayer::Live) | layerBit(PictureLayer::Selection) | layerBit(PictureLayer::InHand);
 constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
 
 /// The layers the globe's turn draws into its pictures (MapTurn.mm): what lies on the surface and turns with it (the ground's base map
-/// is the map layer's there). The marks (the lines, the markers, the spots, the selection) are hidden while the globe turns, and drawn
-/// at the gesture's end.
+/// is the map layer's there). The marks (the lines, the markers, the spots, the selection, the contact in hand) are hidden while the
+/// globe turns, and drawn at the gesture's end.
 constexpr PictureLayers kTurnedLayers = layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
 
 /// What changes the picture. Each layer shows some of these; a change marks those layers.
@@ -212,6 +219,7 @@ enum PictureChange : uint32_t {
                                  // and drag, the floating controls' insets
     kChangeChosenSpot = 1u << 10,  // the spot chosen, or no longer: its label is the live layer's, always shown, the others placed round it
     kChangeSunAt = 1u << 11,       // the QSO whose time the sun is drawn for (Sun at: the selected QSO's), with the sun shown
+    kChangeInHand = 1u << 12,      // the contact in hand: its call, its place
 };
 
 /// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, and
@@ -258,6 +266,8 @@ inline const std::array<PictureLayerSpec, kPictureLayerCount> &pictureLayers() {
         // What is chosen, picked out, its path from home, its square, the spotlight, its halo; a search's find.
         {PictureLayer::Selection, "selection", Follows::Moved,
          kChangeView | kChangeLog | kChangeSpots | kChangeSelection | kChangeParks | kChangeDetail | kChangeChrome, drawing({})},
+        // The contact in hand: its ring and its call, over every other mark.
+        {PictureLayer::InHand, "inhand", Follows::Moved, kChangeView | kChangeInHand, drawing({kLayerInHand})},
         // What is under the pointer, picked out (hidden during a gesture).
         {PictureLayer::Hover, "hover", Follows::None, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
          drawing({})},
@@ -311,6 +321,7 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
                                l.spotLabel.khz, l.spotLabel.age, l.spotLabel.snr, l.spotLabel.time,
                                layers(l, {kLayerSpots, kLayerCities}));  // the cities' names: the spots' labels keep clear of them
     };
+    auto inHand = [&](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker, layers(l, {kLayerInHand})); };
     PictureLayers out = layerBit(PictureLayer::Selection) | layerBit(PictureLayer::Hover) | layerBit(PictureLayer::Chrome);
     if (ground(a) != ground(b)) out |= layerBit(PictureLayer::Ground);
     if (map(a) != map(b)) out |= layerBit(PictureLayer::Map);
@@ -319,6 +330,7 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
     if (spotLines(a) != spotLines(b)) out |= layerBit(PictureLayer::SpotLines);
     if (markers(a) != markers(b)) out |= layerBit(PictureLayer::Markers);
     if (live(a) != live(b)) out |= layerBit(PictureLayer::Live);
+    if (inHand(a) != inHand(b)) out |= layerBit(PictureLayer::InHand);
     return out;
 }
 

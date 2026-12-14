@@ -19,6 +19,7 @@ NSString *const kPartKey = @"part";
 std::vector<std::pair<std::string, std::string>> gQsoFields;
 std::map<std::string, std::string> gLookupFilled;  // of them, those the lookup filled (setFields)
 std::string gLookupGrid, gLookupGridCall;          // the lookup's grid square for a call (setLookupGrid)
+bool gQsoLogged = false;                           // gQsoFields are a QSO's that was logged since (setLogged)
 currentqso::Details gQsoDetails;  // what QSO Details shows, kept for when it opens
 
 void changed(currentqso::Part part) {
@@ -34,9 +35,13 @@ Part partOf(NSNotification *note) { return (Part)[note.userInfo[kPartKey] intVal
 const std::vector<std::pair<std::string, std::string>> &fields() { return gQsoFields; }
 
 void setFields(const std::vector<std::pair<std::string, std::string>> &fields, const std::map<std::string, std::string> &lookupFilled) {
-    gQsoFields = fields, gLookupFilled = lookupFilled;
+    gQsoFields = fields, gLookupFilled = lookupFilled, gQsoLogged = false;
     changed(Part::Fields);
 }
+
+bool logged() { return gQsoLogged; }
+
+void setLogged() { gQsoLogged = true; }
 
 const std::string &lookupGrid() { return gLookupGrid; }
 

@@ -152,6 +152,7 @@ The columns:
 | `mapShowSpots` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
 | `mapSpotLines` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapSpotLabels` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapShowNewQso` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow, style | Map Display |  |
 | `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow, style | Map Display |  |
 | `mapSolar` | view state | flag | off |  | Interactive Map |  | map | style |  |  |

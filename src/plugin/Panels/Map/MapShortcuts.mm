@@ -56,6 +56,8 @@ void fillLayerMenu(NSMenu *menu) {
         toggle(N(@"All"), mw.show[id]);
         toggle(N(@"Labels"), mw.labels[id]);
         toggle(N(@"Lines from the spotters"), mw.overlay[id]);
+    } else if (layer->boxes == LayerBoxes::All) {  // one box, and no layer to show alone: it marks one contact
+        return toggle(N(@"All"), mw.show[id]);
     } else {
         toggle(N(@"Worked"), mw.show[id]);
         toggle(N(@"All"), mw.overlay[id]);
@@ -63,9 +65,9 @@ void fillLayerMenu(NSMenu *menu) {
     }
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *only = [menu addItemWithTitle:T(@"Only This Layer") action:nil keyEquivalent:@""];
-    ADIFBlockMenuItem(only, ^{  // this one shown, with its labels; the other layers (not the spots) off
+    ADIFBlockMenuItem(only, ^{  // this one shown, with its labels; the other layers (not the spots, nor the contact in hand) off
         for (const MapLayerSpec &l : mapLayers()) {
-            if (l.boxes == LayerBoxes::AllLabelsLines) continue;
+            if (l.boxes != LayerBoxes::WorkedAllLabels) continue;
             bool me = l.id == id;
             if (mw.show[l.id]) mw.show[l.id].state = me ? NSControlStateValueOn : NSControlStateValueOff;
             mw.overlay[l.id].state = me ? NSControlStateValueOn : NSControlStateValueOff;

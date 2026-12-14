@@ -219,6 +219,7 @@ CIContext *nightContext() {
     hide(PictureLayer::Markers, false);
     hide(PictureLayer::Live, !(l.beacons || l[kLayerSpots].show || (l.mine && !_data.mine.empty())));
     hide(PictureLayer::Selection, _selected.kind == ADIFMapHit::None && !self.hasFound);
+    hide(PictureLayer::InHand, !_inHand || !l[kLayerInHand].show);
     hide(PictureLayer::Hover, _hover.kind == ADIFMapHit::None);
 }
 
@@ -526,6 +527,16 @@ CIContext *nightContext() {
             }
                          litHover:none
                       litSelected:_selected];
+        case PictureLayer::InHand:
+            return [self inFrame:^{
+                MAP_INTERVAL("layer.inhand");
+                MapDrawCtx h;
+                if (![self beginParts:h]) return;
+                [self drawInHand:h lit:NO];
+                [self endParts:h];
+            }
+                         litHover:none
+                      litSelected:none];
         case PictureLayer::Hover:
             return [self inFrame:^{
                 MAP_INTERVAL("layer.hover");
@@ -533,6 +544,7 @@ CIContext *nightContext() {
                 if (![self beginParts:h]) return;
                 [self drawLit:h];
                 [self drawSelection:h];
+                if (_litHover.kind == ADIFMapHit::InHand) [self drawInHand:h lit:YES];
                 [self endParts:h];
             }
                          litHover:_hover
@@ -604,7 +616,7 @@ CIContext *nightContext() {
         [self drawNight:^{
             if (layer != PictureLayer::Map) return [self drawParts:layer];
             for (PictureLayer l : {PictureLayer::Map, PictureLayer::Sky, PictureLayer::Lines, PictureLayer::SpotLines, PictureLayer::Markers,
-                                   PictureLayer::Live, PictureLayer::Selection})
+                                   PictureLayer::Live, PictureLayer::Selection, PictureLayer::InHand})
                 if (l == PictureLayer::Map || ![self pictureLayerView:l].hidden) [self drawParts:l];
         }
                    over:layer != PictureLayer::Map];

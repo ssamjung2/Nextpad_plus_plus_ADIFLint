@@ -27,7 +27,8 @@ int quickView() {
 std::vector<std::string> workflowKeys() {
     auto box = [](const settings::Spec *s) {
         for (const MapLayerSpec &l : mapLayers())
-            if ((l.showSetting && &l.showSetting->spec == s) || &l.overlaySetting->spec == s || &l.labelsSetting->spec == s) return true;
+            for (const settings::Flag *f : {l.showSetting, l.overlaySetting, l.labelsSetting})
+                if (f && &f->spec == s) return true;
         return false;
     };
     std::vector<std::string> keys, boxes;
@@ -91,7 +92,7 @@ void syncControls() {
     auto state = [](bool on) { return on ? NSControlStateValueOn : NSControlStateValueOff; };
     for (const MapLayerSpec &l : mapLayers()) {
         if (mw.show[l.id]) mw.show[l.id].state = state(saved[l.id].show);
-        mw.overlay[l.id].state = state(saved[l.id].overlay);
+        mw.overlay[l.id].state = state(saved[l.id].overlay);  // none (the contact in hand's): nothing set
         mw.labels[l.id].state = state(saved[l.id].labels);
     }
     labelsFollow();

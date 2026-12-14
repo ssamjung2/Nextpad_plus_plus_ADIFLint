@@ -349,6 +349,7 @@ static void logQso() {
         NSMutableArray<NSString *> *calls = [NSMutableArray array];
         for (const auto &f : c.fields)
             if (f.first == "CALL") [calls addObject:ADIFString(f.second)];
+        currentqso::setLogged();
         [NSNotificationCenter.defaultCenter postNotificationName:ADIFQsoLoggedNotification object:nil
                                                         userInfo:@{ADIFQsoLoggedCallsKey : calls, ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
                                                                    ADIFQsoLoggedStartKey : @(start)}];

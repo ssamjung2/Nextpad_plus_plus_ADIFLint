@@ -62,6 +62,7 @@ const std::vector<Mode> &modes() {
         }, false},
         {"contact", "ADIFLINT_TEST_CONTACT_ON_MAP", contactonmap::seedIni, {
         {"ContactOnMap", "staticMap", contactonmap::staticMap, {}},
+        {"ContactOnMap", "marker", contactonmap::marker, {}},
         }, false},
         {"full", nullptr, nullptr, {
         {"Shell", "sections", shell::sections, {}},

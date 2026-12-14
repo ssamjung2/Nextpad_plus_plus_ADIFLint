@@ -3,9 +3,10 @@
 // VoiceOver on the map: what the view draws, as elements VoiceOver can read and press (HIG VoiceOver: "Add labels to any custom
 // elements your app defines"; "Support the VoiceOver rotor when possible"). The view is a group named the map, its value the
 // information box. Its children: the legend, a group of sections (each a layer's, from its entry's title, or a heading's), whose
-// rows are text or, those a click turns off or on, checkboxes a press turns as the click does; the selection, named by the layer
-// whose part it is; then the view's own subviews. A point VoiceOver asks about is named the same way, by the layer whose hit test
-// part finds something there; a rotor goes through the spots, the best opportunities first, and a press chooses one as a click does.
+// rows are text or, those a click turns off or on, checkboxes a press turns as the click does; the contact in hand while its marker
+// shows; the selection, named by the layer whose part it is; then the view's own subviews. A point VoiceOver asks about is named the
+// same way, by the layer whose hit test part finds something there; a rotor goes through the spots, the best opportunities first, and a
+// press chooses one as a click does.
 // The elements are made only when VoiceOver asks, from what the drawing kept (each legend row's text and place), so neither a gesture
 // nor the spots' tick makes any. The view keeps those it gave out (ADIFMapSpoken): whoever vends an element owns it, and a rotor's
 // result holds its own weakly. A spot's element knows its spot by its station and band, as the selection does, so a refresh of the
@@ -74,11 +75,11 @@
 
 #pragma mark - The view's
 
-// The elements the view keeps: the legend's, with what it read when they were made; the selection's; the spots' that the rotor or a
-// point gave, by the spot's name; the other points' parts, the last asked for at the end.
+// The elements the view keeps: the legend's, with what it read when they were made; the contact in hand's and the selection's; the
+// spots' that the rotor or a point gave, by the spot's name; the other points' parts, the last asked for at the end.
 @interface ADIFMapSpoken : NSObject
 @property(nonatomic) NSString *said;
-@property(nonatomic) ADIFMapElement *legend, *selection;
+@property(nonatomic) ADIFMapElement *legend, *inHand, *selection;
 @property(nonatomic, readonly) NSMutableDictionary<NSString *, ADIFMapElement *> *spots;
 @property(nonatomic, readonly) NSMutableArray<ADIFMapElement *> *points;
 @end
@@ -106,6 +107,7 @@ int layerOf(const ADIFMapHit &h) {
         case ADIFMapHit::Iota: return kLayerIota;
         case ADIFMapHit::Spot:
         case ADIFMapHit::Spotter: return kLayerSpots;
+        case ADIFMapHit::InHand: return kLayerInHand;
         default: return -1;
     }
 }
@@ -297,6 +299,32 @@ int layerOf(const ADIFMapHit &h) {
     return e;
 }
 
+// The contact in hand's marker while it shows in the view: what the pointer's description says of it, and a press chooses it, as a
+// click does. One element for as long as it shows, so that VoiceOver stays on it while the place gets better.
+- (ADIFMapElement *)spokenInHand {
+    ADIFMapSpoken *kept = [self keptElements];
+    NSPoint at;
+    double r = 0;
+    if (![self inHandAt:&at radius:&r] || !NSPointInRect(at, self.bounds)) return kept.inHand = nil;
+    ADIFMapHit h;
+    h.kind = ADIFMapHit::InHand, h.square = adif::squareAt(_inHand.place.lon, _inHand.place.lat);
+    if (!kept.inHand) {
+        kept.inHand = [self elementOfRole:NSAccessibilityButtonRole];
+        __weak ADIFMapView *weakSelf = self;
+        kept.inHand.press = ^BOOL {
+            ADIFMapView *map = weakSelf;
+            NSPoint p;
+            double radius = 0;
+            if (![map inHandAt:&p radius:&radius]) return NO;
+            [map selectHit:h];
+            return YES;
+        };
+    }
+    kept.inHand.area = NSMakeRect(at.x - r, at.y - r, 2 * r, 2 * r);
+    kept.inHand.accessibilityLabel = [self spokenHit:h];
+    return kept.inHand;
+}
+
 // Where the selection is: its marker, else the place it names, else nowhere (NO).
 - (BOOL)selectionPoint:(NSPoint *)p {
     double r = 0;
@@ -326,6 +354,7 @@ int layerOf(const ADIFMapHit &h) {
 - (NSArray *)accessibilityChildren {
     NSMutableArray *out = [NSMutableArray array];
     if (ADIFMapElement *legend = [self spokenLegend]) [out addObject:legend];
+    if (ADIFMapElement *inHand = [self spokenInHand]) [out addObject:inHand];
     ADIFMapHit chosen = self.selectedHit;
     ADIFMapSpoken *kept = [self keptElements];
     NSPoint at;
@@ -355,6 +384,8 @@ int layerOf(const ADIFMapHit &h) {
                 if (NSPointInRect(p, [self spokenRowRect:row.row])) return row;
     ADIFMapHit h = [self hitAt:p];
     if (h.kind == ADIFMapHit::None || h.kind == ADIFMapHit::Empty) return self;
+    if (h.kind == ADIFMapHit::InHand)
+        if (ADIFMapElement *inHand = [self spokenInHand]) return inHand;
     return [self elementFor:h at:p];
 }
 

@@ -27,6 +27,10 @@ enum class Part { Fields, LookupGrid, Details };
 Part partOf(NSNotification *note);  // the part an ADIFCurrentQsoChangedNotification was posted for
 
 const std::vector<std::pair<std::string, std::string>> &fields();
+/// New QSO logged the QSO of fields() and hands nothing on until its next: the log has that one now.
+bool logged();
+/// As it logs it, before ADIFQsoLoggedNotification says so; the next setFields takes it back.
+void setLogged();
 /// `lookupFilled`: of these, the fields the lookup filled itself, with what it put there (place() tells them from yours).
 void setFields(const std::vector<std::pair<std::string, std::string>> &fields, const std::map<std::string, std::string> &lookupFilled);
 // The grid square the lookup found for a call (a callbook's; "" none), whether or not New QSO shows GRIDSQUARE.

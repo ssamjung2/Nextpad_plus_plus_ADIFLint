@@ -545,6 +545,7 @@ void showSpotsPopover() {
 void labelsFollow() {
     for (const MapLayerSpec &l : mapLayers()) {
         NSButton *b = mw.labels[l.id];
+        if (!b) continue;
         b.enabled = mw.overlay[l.id].state == NSControlStateValueOn || (mw.show[l.id] && mw.show[l.id].state == NSControlStateValueOn);
         b.alphaValue = b.enabled ? 1 : moreContrast() ? 0.55 : 0.35;
         b.toolTip = b.enabled ? T(l.labelsTip) : [T(l.labelsTip) stringByAppendingFormat:@"\n%@", T(@"Labels work while the layer shows: tick Worked or All")];
@@ -556,12 +557,12 @@ void labelsFollow() {
 void layerChanged(MapLayerId id, int which) {
     if (which == 0 && mw.show[id].state == NSControlStateValueOn) {
         if (mapLayer(id).boxes == LayerBoxes::WorkedAllLabels) mw.overlay[id].state = NSControlStateValueOn;
-        mw.labels[id].state = NSControlStateValueOn;
+        mw.labels[id].state = NSControlStateValueOn;  // none (the contact in hand's): nothing set
     }
     for (const MapLayerSpec &l : mapLayers()) {
         if (l.showSetting) l.showSetting->set(mw.show[l.id].state == NSControlStateValueOn);
-        l.overlaySetting->set(mw.overlay[l.id].state == NSControlStateValueOn);
-        l.labelsSetting->set(mw.labels[l.id].state == NSControlStateValueOn);
+        if (l.overlaySetting) l.overlaySetting->set(mw.overlay[l.id].state == NSControlStateValueOn);
+        if (l.labelsSetting) l.labelsSetting->set(mw.labels[l.id].state == NSControlStateValueOn);
     }
     labelsFollow();
     applyLook();
@@ -572,7 +573,8 @@ void layerChanged(MapLayerId id, int which) {
     if (on && id == kLayerPota && !ADIFPotaParks().size())
         setStatus("POTA: download POTA's park list first, in Settings (Reference Data, POTA parks). Until then, the parks you hunted show at the "
                   "QSO's grid.");
-    if (!mw.applyingView && !live() && quickView() != -1) {  // History's layers as you set them: no Quick View
+    const bool viewed = mapLayer(id).boxes != LayerBoxes::All;  // a Quick View sets it
+    if (viewed && !mw.applyingView && !live() && quickView() != -1) {  // History's layers as you set them: no Quick View
         settings::mapQuickView.set(-1);
         fillQuickViews();
     }

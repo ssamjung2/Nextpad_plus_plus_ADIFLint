@@ -214,6 +214,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Clocks/Clocks.mm
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
+        src/plugin/Panels/Map/ContactInHand.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm
         src/plugin/Panels/Map/MapCommands.mm
@@ -471,8 +472,10 @@ if(NOT ADIF_SANITIZE)
     # Every window where it was left: in one run, then in the next, which the first starts on its own settings.
     add_test(NAME host_harness_window_frames COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_window_frames PROPERTIES ENVIRONMENT ADIFLINT_TEST_WINDOW_FRAMES=1)
-    # The same harness, only its checks of the contact in New QSO on the maps: where it is, as its details come in.
-    add_test(NAME host_harness_contact_on_map COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
+    # The same harness, only its checks of the contact in New QSO on the maps: where it is, as its details come in. The display is kept
+    # awake: with it asleep the window server has no new picture of the marker, the only place Night's red shows.
+    add_test(NAME host_harness_contact_on_map
+             COMMAND caffeinate -u -d -i $<TARGET_FILE:host_harness> $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_contact_on_map PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTACT_ON_MAP=1)
     # Every window in every language: no text cut short, no controls overlapping (a few minutes).
     add_test(NAME lang_layout COMMAND sh ${CMAKE_SOURCE_DIR}/tools/lang-layout-check.sh ${CMAKE_BINARY_DIR})

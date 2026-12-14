@@ -199,6 +199,7 @@ void observeWindow() {
         if (popup && !reset) fillPrograms();  // program swatches follow the palette
     });
     ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
+    observeInHand();
     void (^closed)(NSNotification *) = ^(NSNotification *) {
         [mw.view putAwayGesture];
         spotfeeds::setWanted(false);
@@ -259,6 +260,7 @@ void cmdMap() {
     }
     makeFirstResponder(mw.view);
     refreshSpots();  // the feeds start once the window shows
+    showInHand();    // the contact New QSO has already
     updatePropagation();
 }
 

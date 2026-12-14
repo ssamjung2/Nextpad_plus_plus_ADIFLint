@@ -748,6 +748,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         la = (g.south + g.north) / 2, lo = (g.west + g.east) / 2;
         if (lo > 180) lo -= 360;
         *name = g.ref + " " + g.name;
+    } else if (h.kind == ADIFMapHit::InHand && _inHand) {
+        la = _inHand.place.lat, lo = _inHand.place.lon, *name = _inHand.call;
     } else if (!h.square.empty() && adif::gridToLatLon(h.square, &la, &lo)) {
         *name = h.square;
     } else {
@@ -796,6 +798,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (bands == _legendSpotBands) return;
     _legendSpotBands = bands;
     [self markChanges:mapview::kChangeChrome];
+}
+
+- (void)setNewQsoOpen:(BOOL)open {
+    if (open == _newQsoOpen) return;
+    _newQsoOpen = open;
+    if (_look[kLayerInHand].show) [self markChanges:mapview::kChangeChrome];  // the legend's section
 }
 
 - (void)setInfoHidden:(BOOL)hidden {
@@ -958,13 +966,14 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
             if (part.method && ![ADIFMapView instancesRespondToSelector:part.method]) return 0;
         return 1;
     };
-    static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines"},
+    static const char *const kCards[] = {"areas", "programs", "places"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines", "all"},
                              *const kKeys[] = {"-", "worked", "dxcc"};
+    auto keyOf = [](const adif::settings::Flag *s) { return s ? s->key() : "-"; };
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (const mapview::MapLayerSpec &l : mapview::mapLayers())
         [lines addObject:[NSString stringWithFormat:@"%d\t%@\t%@\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d\t%s\t%d", (int)l.id, l.ident, l.title,
-                                                    kCards[(int)l.card], kBoxes[(int)l.boxes], l.showSetting ? l.showSetting->key() : "-",
-                                                    l.overlaySetting->key(), l.labelsSetting->key(), l.title.length && mapview::layerAbout(l).length,
+                                                    kCards[(int)l.card], kBoxes[(int)l.boxes], keyOf(l.showSetting),
+                                                    keyOf(l.overlaySetting), keyOf(l.labelsSetting), l.title.length && mapview::layerAbout(l).length,
                                                     kKeys[(int)l.key], l.legend.place,
                                                     l.legend.method && [ADIFMapView instancesRespondToSelector:l.legend.method],
                                                     hitPlaces(l).c_str(), hitsMade(l)]];
@@ -1799,6 +1808,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                 }
             }
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
+        } else if (e.kind == 17 || e.kind == 18) {
+            [self drawInHandRingAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:5.5 approximate:e.kind == 18 lit:NO];
+            [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
         } else if (e.kind == 7 || e.kind == 8) {
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x, y + textY) withAttributes:e.kind == 7 ? head : e.note ? soft : text];
         } else {
@@ -1972,7 +1984,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 - (NSString *)hitForTests:(NSPoint)inWindow {
     const mapview::HitStep *by = nullptr;
     ADIFMapHit h = [self hitAt:[self convertPoint:inWindow fromView:nil] by:&by];
-    static const char *const kKinds[] = {"none", "square", "dxcc", "park", "contact", "iota", "pota", "area", "spot", "spotter", "empty", "beacon"};
+    static const char *const kKinds[] = {"none", "square", "dxcc", "park", "contact", "iota", "pota", "area", "spot", "spotter", "empty", "beacon",
+                                          "inhand"};
     if (!by) return @(kKinds[h.kind]);
     return [NSString stringWithFormat:@"%s %@", kKinds[h.kind],
                                       by->layer < kLayerCount ? mapview::mapLayer(by->layer).ident : NSStringFromSelector(by->method)];

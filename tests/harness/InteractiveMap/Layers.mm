@@ -166,6 +166,7 @@ static const char *const kLayersKept[][6] = {
     {"iota", "IOTA", "programs", "mapShowIota", "mapIota", "mapIotaLabels"},
     {"cities", "Cities", "places", "-", "mapCities", "mapCityLabels"},
     {"spots", "Spots", "places", "mapShowSpots", "mapSpotLines", "mapSpotLabels"},
+    {"newqso", "New QSO", "places", "mapShowNewQso", "-", "-"},
 };
 
 // The layer table's lines (+[ADIFMapView layerTableForTests]), each split at its tabs.
@@ -300,7 +301,9 @@ static void layerTableLegend() {
               "the legend's own sections in order: POTA, IOTA, Spots (places %s, %s, %s)", place["pota"].c_str(), place["iota"].c_str(),
               place["spots"].c_str());
     }
-    // Every layer off but one, then all; the contacts off (they share the colour key); the spots left (their feeds), none in view here.
+    // Every layer off but one, then all; the contacts off (they share the colour key); the spots left (their feeds), none in view here;
+    // New QSO's off (its section shows while New QSO is open: ContactOnMap.mm).
+    auto ownRun = [](const std::string &ident) { return ident == "spots" || ident == "newqso"; };
     NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
     std::map<std::string, std::vector<NSControlStateValue>> was;
     for (const auto &k : kLayersKept)
@@ -317,7 +320,7 @@ static void layerTableLegend() {
     std::string alone, sections, keyed;
     std::vector<std::pair<int, std::string>> placed;
     for (const std::vector<std::string> &t : table) {
-        if (t.size() < 12 || t[5] == "-" || t[1] == "spots") continue;
+        if (t.size() < 12 || t[5] == "-" || ownRun(t[1])) continue;
         allOff();
         setBox(mapBox(@"show", @(t[1].c_str())), true);
         std::string drawn = legendLayers();
@@ -329,7 +332,7 @@ static void layerTableLegend() {
     std::string expected = keyed;
     for (const auto &[place, ident] : placed) expected += " " + ident;
     for (const std::vector<std::string> &t : table)
-        if (t.size() >= 12 && t[5] != "-" && t[1] != "spots") setBox(mapBox(@"show", @(t[1].c_str())), true);
+        if (t.size() >= 12 && t[5] != "-" && !ownRun(t[1])) setBox(mapBox(@"show", @(t[1].c_str())), true);
     std::string together = legendLayers();
     CHECK(alone.empty() && together == expected, "each layer shown alone draws its legend row and no other's; all shown, the legend has them in "
           "the table's order (%s; %s)", alone.empty() ? "each its own" : alone.c_str(), together.c_str());

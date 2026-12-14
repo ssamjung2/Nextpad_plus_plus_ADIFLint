@@ -1132,7 +1132,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             now = after;
         };
         if (viewWithIdentifier(mapView, @"map.layer.map"))
-            for (const char *l : {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "hover", "chrome"})
+            for (const char *l : {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "inhand", "hover", "chrome"})
                 again(viewWithIdentifier(mapView, [@"map.layer." stringByAppendingString:@(l)]), l);
         else
             again(mapView, "map");

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The contact in New QSO on the maps: where it is, as its details come in (its country, the callbook's grid, a park, a grid or a
-// LAT and LON typed), the same on every map that shows it.
+// LAT and LON typed), the same on every map that shows it; its marker on the Interactive Map (Panels/Map/ContactInHand.mm): drawn
+// alone as a key is typed, read by the pointer, a click and VoiceOver, in every palette, gone when the QSO is logged.
 //
 // Mode:     ADIFLINT_TEST_CONTACT_ON_MAP, the test host_harness_contact_on_map: a run of its own, with its own ini.
 // Fixtures: W0TEST (made up) at home in Denver in the stand-in QRZ.com; POTA's test parks, as if downloaded.
@@ -9,10 +10,14 @@
 #import "Harness.h"
 #import "Parts.h"
 
+#include <array>
+#include <cmath>
+
 namespace contactonmap {
 
 void seedIni() {  // a station in Illinois, New QSO looking calls up with QRZ.com; POTA's park list, as if downloaded
-    [@"stationGrid=EN52wa\nstationCall=W9BEN\nqsoLookup=qrz\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
+    // (A style doesn't arrange the panels: these parts look at the Map's own window.)
+    [@"stationGrid=EN52wa\nstationCall=W9BEN\nqsoLookup=qrz\nstylesArrangePanels=0\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
                                                                   encoding:NSUTF8StringEncoding
                                                                      error:nil];
     [NSFileManager.defaultManager copyItemAtPath:[@(argv[2]) stringByAppendingPathComponent:@"pota/all_parks_ext.csv"]
@@ -98,7 +103,369 @@ void staticMap() {
     pump(0.8);
     CHECK(staticMapSays(map) == "A grid square (or LAT and LON) places the contact", "no call: nowhere: %s", staticMapSays(map).c_str());
     [map performClose:nil];
-    [qw orderOut:nil];
+    [qw performClose:nil];
+}
+
+#pragma mark - The Interactive Map
+
+using interactivemap::mapView;
+using interactivemap::mapw;
+using interactivemap::pointFor;
+
+namespace {
+
+std::map<std::string, int> gDraws;  // the Map's intervals ended since the last reset, by name
+void counting(const char *name, uint64_t, uint64_t) { ++gDraws[name]; }
+using HookFn = void (*)(const char *, uint64_t, uint64_t);
+void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f); }
+
+// The map's picture layers drawn since the last reset, by name.
+std::string layersDrawn() {
+    std::string out;
+    for (const auto &[name, n] : gDraws)
+        if (n && name.rfind("layer.", 0) == 0) out += (out.empty() ? "" : " ") + name.substr(6);
+    return out.empty() ? "none" : out;
+}
+
+// The map drawn as the run loop draws it: what is marked, then committed.
+void settle() {
+    pump(0.05);
+    [mapView displayIfNeeded];
+    [NSClassFromString(@"CATransaction") flush];
+}
+
+// The Map as a person opens it, in its own window; what the Map's parts' helpers read (Parts.h).
+bool openMap() {
+    run("Map & Explorer...");
+    pump(0.3);
+    mapw = windowIdentified(@"map.window");
+    NSMutableArray *views = [NSMutableArray array];
+    if (mapw) collect(mapw.contentView, NSClassFromString(@"ADIFMapView"), views);
+    mapView = views.firstObject;
+    if (!mapView) return false;
+    interactivemap::proj = findPopupWith(mapw.contentView, @"Equal Earth");
+    interactivemap::contactsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.contacts");
+    interactivemap::styleBar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
+    interactivemap::wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
+    return true;
+}
+
+// The marker as VoiceOver finds it among the map's elements: what it says after its layer's name; "none" when it isn't there.
+id markerElement() {
+    for (id e in NSAccessibilityUnignoredChildren([mapView accessibilityChildren] ?: @[]))
+        if ([[e accessibilityRole] isEqualToString:NSAccessibilityButtonRole] && [[e accessibilityLabel] hasPrefix:@"New QSO: "]) return e;
+    return nil;
+}
+std::string markerSays() {
+    NSString *said = [markerElement() accessibilityLabel];
+    return said ? [said substringFromIndex:9].UTF8String : "none";
+}
+
+// What is at a place of the map, as the pointer finds it ("inhand newqso").
+std::string hitAt(double lon, double lat, CGFloat dx = 0, CGFloat dy = 0) {
+    NSPoint p = pointFor(lon, lat);
+    p.x += dx, p.y += dy;
+    return ((NSString * (*)(id, SEL, NSPoint)) objc_msgSend)(mapView, NSSelectorFromString(@"hitForTests:"), p).UTF8String;
+}
+
+// The map's middle and zoom.
+std::string mapPlace() {
+    double lon = 0, lat = 0, zoom = 0, *l = &lon, *a = &lat, *z = &zoom;
+    SEL sel = NSSelectorFromString(@"viewLon:lat:zoom:");
+    NSInvocation *inv = [NSInvocation invocationWithMethodSignature:[mapView methodSignatureForSelector:sel]];
+    inv.target = mapView;
+    inv.selector = sel;
+    [inv setArgument:&l atIndex:2];
+    [inv setArgument:&a atIndex:3];
+    [inv setArgument:&z atIndex:4];
+    [inv invoke];
+    char b[64];
+    std::snprintf(b, sizeof b, "%.4f, %.4f at %.3fx", lon, lat, zoom);
+    return b;
+}
+
+// The layers the legend has rows of.
+std::string legendLayers() {
+    [mapView display];
+    return ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"legendLayersForTests")).UTF8String;
+}
+
+std::string mapText(NSString *ident) { return ((NSTextField *)viewWithIdentifier(mapw.contentView, ident)).stringValue.UTF8String ?: ""; }
+
+// Nothing chosen on the map, as Escape leaves it.
+void escape() {
+    NSString *esc = [NSString stringWithFormat:@"%C", (unichar)27];
+    [mapView keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
+                                       context:nil characters:esc charactersIgnoringModifiers:esc isARepeat:NO keyCode:53]];
+}
+
+// The map as the window server shows it (this process's window alone), as a PNG: with ADIFLINT_SNAPSHOT_DIR only.
+void picture(const char *name) {
+    const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR");
+    if (!dir) return;
+    settle();
+    NSData *shown = interactivemap::mapShown();
+    const CGFloat s = mapw.backingScaleFactor;
+    const NSInteger w = std::lround(NSWidth(mapView.bounds) * s), h = std::lround(NSHeight(mapView.bounds) * s);
+    if (!w || shown.length != (NSUInteger)(w * h * 4)) return;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h bitsPerSample:8 samplesPerPixel:4
+                                                                      hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+                                                                   bytesPerRow:w * 4 bitsPerPixel:32];
+    std::memcpy(rep.bitmapData, shown.bytes, shown.length);
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithFormat:@"%s/%s.png", dir, name]
+                                                                            atomically:YES];
+}
+
+}  // namespace
+
+void marker() {
+    openNewQso();
+    enter(@"CALL", @"DL2XYZ");
+    if (!openMap() || ![mapView respondsToSelector:NSSelectorFromString(@"hitForTests:")]) {
+        CHECK(false, "the Interactive Map open");
+        return;
+    }
+    settle();
+    CHECK(markerSays().rfind("DL2XYZ, not logged yet: about here, only its country is known, Fed. Rep. of Germany.", 0) == 0,
+          "the Map opened with a call in New QSO already: marked at its country: %s", markerSays().c_str());
+    enter(@"CALL", @"");
+    pump(0.8);
+    CHECK(markerSays() == "none", "no call: no marker (%s)", markerSays().c_str());
+    picture("marker-none");
+
+    // Typed key by key: the marker is at the country from the first letters on, its own layer drawn and no other, the map where it was.
+    const std::string place = mapPlace();
+    setHook(counting);
+    std::string seen;
+    bool alone = true;
+    for (NSString *typed in @[ @"W", @"W0", @"W0T", @"W0TE", @"W0TES", @"W0TEST" ]) {
+        settle();
+        gDraws.clear();
+        enter(@"CALL", typed);
+        settle();
+        const std::string drawn = layersDrawn(), says = markerSays();
+        seen += (seen.empty() ? "" : "; ") + std::string(typed.UTF8String) + ": " + drawn;
+        alone = alone && drawn == "inhand" && says.rfind(std::string(typed.UTF8String) + ", not logged yet: about here", 0) == 0;
+    }
+    CHECK(alone && mapPlace() == place, "a call typed key by key: only the marker's layer is drawn (%s), and the map stays (%s, was %s)", seen.c_str(),
+          mapPlace().c_str(), place.c_str());
+    gDraws.clear();  // from here on: the callbook may answer at any moment
+    picture("marker-country");
+
+    // As its place gets better: what the marker says of it, where it is, and the Static Map saying the same; the map stays where it was,
+    // and only the marker's layer is drawn.
+    NSWindow *staticMapw = showPanel(@"contactmap", @"Static Map");
+    struct Step {
+        const char *what, *name, *says, *staticSays, *middle;  // …; what is in its ring: a park's own badge stays in reach there
+        double lon, lat;
+        std::function<void()> make;
+    };
+    const std::vector<Step> steps = {
+        {"looked up", "callbook", "where the callbook puts it, 39.7500 N, 104.9583 W.", "W0TEST · 39.75°, -104.96°", "inhand newqso", -104.9583, 39.75,
+         [] { waitUntil([] { return markerSays().find("callbook") != std::string::npos; }, 5); }},
+        {"its park typed", "park", "at its park, US-1234 Test Park Hunted.", "W0TEST · US-1234", "pota pota", -74.40, 40.70,
+         [] { enter(@"SIG_INFO", @"US-1234"); }},
+        {"its grid typed", "grid", "at its grid square, EM28.", "W0TEST · EM28", "inhand newqso", -95, 38.5, [] { enter(@"GRIDSQUARE", @"EM28"); }},
+        {"its LAT and LON typed", "latlon", "at its LAT and LON, 34.2346 N, 112.3436 W.", "W0TEST · 34.23°, -112.34°", "inhand newqso", -112.3436,
+         34.2346, [] { enter(@"LAT", @"N034 14.074"), enter(@"LON", @"W112 20.614"); }},
+    };
+    for (const Step &s : steps) {
+        s.make();
+        settle();
+        const std::string drawn = layersDrawn(), says = markerSays(), ring = hitAt(s.lon, s.lat, 14), middle = hitAt(s.lon, s.lat),
+                          other = staticMapw ? staticMapSays(staticMapw) : "";
+        CHECK(says.rfind(std::string("W0TEST, not logged yet: ") + s.says, 0) == 0 && ring == "inhand newqso" && middle == s.middle &&
+                  other == s.staticSays && drawn == "inhand" && mapPlace() == place,
+              "%s: the marker says where and how it is known (%s), is there (%s, in its ring %s), the Static Map the same (%s), its layer alone drawn "
+              "(%s), the map where it was (%s)",
+              s.what, says.c_str(), ring.c_str(), middle.c_str(), other.c_str(), drawn.c_str(), mapPlace().c_str());
+        picture((std::string("marker-") + s.name).c_str());
+        settle();
+        gDraws.clear();
+    }
+    [staticMapw performClose:nil];
+
+    {  // The pointer, a click and VoiceOver: its ring and its card are it; its description; chosen, the selected panel names it.
+        const NSPoint at = pointFor(-112.3436, 34.2346);
+        [mapView mouseMoved:interactivemap::mouse(NSEventTypeMouseMoved, at, 0)];
+        const std::string hover = interactivemap::hoverText().UTF8String;
+        settle();
+        picture("marker-hover");
+        [mapView mouseDown:interactivemap::mouse(NSEventTypeLeftMouseDown, at, 1)];
+        [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, at, 1)];
+        pump(0.1);
+        const std::string title = mapText(@"map.contact.title"), badge = mapText(@"map.chosen.kind");
+        const std::string ring = hitAt(-112.3436, 34.2346, 14), card = hitAt(-112.3436, 34.2346, 40), past = hitAt(-112.3436, 34.2346, 0, 40);
+        CHECK(hover.rfind("W0TEST, not logged yet: at its LAT and LON", 0) == 0 && title.find("W0TEST") != std::string::npos &&
+                  badge.find("NEW QSO") != std::string::npos && ring == "inhand newqso" && card == "inhand newqso" && past != "inhand newqso",
+              "the pointer on the marker says what it is (%s); a click chooses it (%s,%s); its ring (%s) and its card (%s) are it, not what is past "
+              "them (%s)",
+              hover.c_str(), title.c_str(), badge.c_str(), ring.c_str(), card.c_str(), past.c_str());
+        enter(@"LAT", @""), enter(@"LON", @"");
+        pump(0.1);
+        escape();
+        const id element = markerElement();
+        const NSRect f = element ? [element accessibilityFrame] : NSZeroRect;
+        const NSPoint middle = NSMakePoint(NSMidX(f), NSMidY(f)), shown = [mapw convertPointToScreen:pointFor(-95, 38.5)];
+        const bool there = std::hypot(middle.x - shown.x, middle.y - shown.y) < 2, pressed = [element accessibilityPerformPress];
+        const bool asked = [[mapView accessibilityHitTest:shown] isEqual:element];
+        pump(0.1);
+        CHECK(element && there && asked && pressed && mapText(@"map.contact.title").find("W0TEST") != std::string::npos,
+              "VoiceOver: the marker among the map's elements, where it is drawn (%d), found there (%d), its press choosing it (%d, %s)", there, asked,
+              pressed, mapText(@"map.contact.title").c_str());
+        escape();
+    }
+
+    {  // Logged: the marker goes, and the log has the contact; New QSO closed: gone too, with its legend, until a call is typed again.
+        for (NSString *f in @[ @"SIG_INFO", @"LAT", @"LON" ]) enter(f, @"");
+        enter(@"GRIDSQUARE", @"DM79lr"), enter(@"BAND", @"20m"), enter(@"MODE", @"CW");
+        settle();
+        const std::string before = markerSays(), unworked = hitAt(-105.5, 39.3);
+        [findButton(qw.contentView, @"Log QSO") performClick:nil];
+        pump(0.1);
+        settle();
+        const std::string after = markerSays();
+        pump(0.6);
+        settle();
+        CHECK(before.find("at its grid square, DM79lr.") != std::string::npos && H.doc.find("<CALL:6>W0TEST") != std::string::npos && after == "none" &&
+                  markerSays() == "none" && hitAt(-105.5, 39.3) != unworked && hitAt(-105.5, 39.3).rfind("square", 0) == 0,
+              "the QSO logged: its marker (%s) goes (%s, %s), and the log's own is there (%s, was %s)", before.c_str(), after.c_str(),
+              markerSays().c_str(), hitAt(-105.5, 39.3).c_str(), unworked.c_str());
+        enter(@"CALL", @"DL2XYZ");
+        settle();
+        const std::string next = markerSays();
+        [qw performClose:nil];
+        pump(0.3);
+        const std::string closed = markerSays(), legend = legendLayers();
+        run("New QSO...");
+        pump(0.3);
+        const std::string open = legendLayers(), empty = markerSays();
+        enter(@"CALL", @"DL2XYZ");
+        settle();
+        CHECK(next.rfind("DL2XYZ, ", 0) == 0 && closed == "none" && legend.find("newqso") == std::string::npos &&
+                  open.find("newqso") != std::string::npos && empty == "none" && markerSays().rfind("DL2XYZ, ", 0) == 0,
+              "the next call is marked (%s); New QSO closed, no marker (%s) nor its legend (%s); open again, its legend (%s) and no marker (%s) "
+              "until a call is typed (%s)",
+              next.c_str(), closed.c_str(), legend.c_str(), open.c_str(), empty.c_str(), markerSays().c_str());
+        enter(@"CALL", @"W0TEST");
+        waitUntil([] { return markerSays().find("callbook") != std::string::npos; }, 5);
+        enter(@"GRIDSQUARE", @"EM28");
+        settle();
+    }
+
+    {  // The layer: its row in the Layers section; off, no marker, no legend, nothing for VoiceOver, and a key typed draws nothing.
+        NSButton *box = interactivemap::mapBox(@"show", @"newqso");
+        const std::string legend = legendLayers();
+        const bool on = box && box.state == NSControlStateValueOn;
+        interactivemap::setBox(box, false);
+        settle();
+        const std::string off = markerSays(), legendOff = legendLayers(), hit = hitAt(-95, 38.5);
+        settle();
+        gDraws.clear();
+        enter(@"GRIDSQUARE", @"EM38");
+        settle();
+        const std::string drawn = layersDrawn();
+        interactivemap::setBox(box, true);
+        settle();
+        CHECK(on && legend.find("newqso") != std::string::npos && off == "none" && legendOff.find("newqso") == std::string::npos && hit != "inhand newqso" &&
+                  drawn == "none" && markerSays().find("at its grid square, EM38.") != std::string::npos && iniValue("mapShowNewQso") == "1",
+              "its layer on at first (%d), in the legend (%s); off, no marker (%s), not in the legend (%s) nor under the pointer (%s), a key typed draws "
+              "%s; on again: %s",
+              on, legend.c_str(), off.c_str(), legendOff.c_str(), hit.c_str(), drawn.c_str(), markerSays().c_str());
+        // A workflow, a Quick View and a style know nothing of it: each leaves it as it is, off or on, and the map where it was.
+        std::string changed;
+        for (bool want : {false, true}) {
+            interactivemap::setBox(box, want);
+            const std::string before = mapPlace();
+            auto check = [&](const char *what) {
+                settle();
+                if ((box.state == NSControlStateValueOn) != want || (markerSays() != "none") != want || iniValue("mapShowNewQso") != (want ? "1" : "0"))
+                    changed += std::string(" ") + what + " changed it;";
+                if (mapPlace() != before) changed += std::string(" ") + what + " moved the map (" + mapPlace() + ", was " + before + ");";
+            };
+            for (NSInteger w : {1, 2, 0}) {
+                interactivemap::wfBar.selectedSegment = w;
+                [interactivemap::wfBar sendAction:interactivemap::wfBar.action to:interactivemap::wfBar.target];
+                pump(0.2);
+                check("a workflow");
+            }
+            NSTableView *quick = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
+            for (NSInteger r = 0; r < std::min<NSInteger>(quick.numberOfRows, 4); ++r) {
+                [quick selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
+                [quick sendAction:quick.action to:quick.target];
+                pump(0.2);
+                check("a Quick View");
+            }
+            for (NSString *style in @[ @"chasing", @"contest", @"portable", @"social" ]) {
+                interactivemap::styleMenu(style);
+                check("a style");
+            }
+            interactivemap::menuAction((NSPopUpButton *)mapControl(@"map.operatingstyle.menu"), @"No Style");
+            pump(0.3);
+        }
+        CHECK(changed.empty(), "a workflow, a Quick View and a style each leave its layer as it is and the map where it was (%s)",
+              changed.empty() ? "each" : changed.c_str());
+    }
+
+    {  // In every palette and by Night, on a flat map and the globe: the ring and the card stand out from the map under them; by Night in
+       // red alone; and the place known only by its country differs by its shape (its middle empty, its card hollow).
+        enter(@"CALL", @"W0TEST"), enter(@"GRIDSQUARE", @"DM79ms");
+        NSSegmentedControl *palettes = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.palette");
+        NSButton *box = interactivemap::mapBox(@"show", @"newqso");
+        auto pixels = [&](NSData *d, NSPoint at, int dx, int dy) {  // a pixel of the map as the window server shows it, by the view's points
+            std::array<int, 3> out{-1, -1, -1};
+            const CGFloat s = mapw.backingScaleFactor;
+            const NSInteger w = std::lround(NSWidth(mapView.bounds) * s), h = std::lround(NSHeight(mapView.bounds) * s);
+            const NSInteger x = (NSInteger)((at.x + dx) * s), y = h - 1 - (NSInteger)((at.y + dy) * s);
+            if (d.length != (NSUInteger)(w * h * 4) || x < 0 || y < 0 || x >= w || y >= h) return out;
+            const uint8_t *p = (const uint8_t *)d.bytes + (y * w + x) * 4;
+            return std::array<int, 3>{p[0], p[1], p[2]};
+        };
+        std::string weak, tried;
+        for (NSInteger globe : {0, 1}) {  // the Globe's item names the station's square
+            interactivemap::pick(interactivemap::proj, globe ? [interactivemap::proj itemAtIndex:3].title : @"Equirectangular");
+            interactivemap::showBox(-125, 25, -70, 50);
+            for (NSInteger palette = 0; palette < palettes.segmentCount; ++palette) {
+                palettes.selectedSegment = palette;
+                [palettes sendAction:palettes.action to:palettes.target];
+                interactivemap::setBox(box, false);
+                settle();
+                NSData *without = interactivemap::mapShown();
+                interactivemap::setBox(box, true);
+                settle();
+                NSData *with = interactivemap::mapShown();
+                const NSPoint at = [mapView convertPoint:pointFor(-104.9583, 39.75) fromView:nil];
+                const std::string name = std::string(globe ? "globe " : "flat ") + std::to_string(palette);
+                int least = 999;
+                for (const auto &[dx, dy] : std::vector<std::pair<int, int>>{{0, 0}, {14, 0}, {-14, 0}, {0, 14}, {0, -14}, {23, 0}}) {
+                    const std::array<int, 3> a = pixels(with, at, dx, dy), b = pixels(without, at, dx, dy);
+                    least = std::min(least, std::max({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}));
+                }
+                tried += (tried.empty() ? "" : ", ") + name + ": " + std::to_string(least);
+                if (least < 60) weak += " " + name + " (" + std::to_string(least) + ");";
+                if (palette == 4) {  // red alone, all over the marker
+                    int other = 0;
+                    for (int dx = -18; dx <= 90; ++dx)
+                        for (int dy = -18; dy <= 18; ++dy) {
+                            const std::array<int, 3> a = pixels(with, at, dx, dy);
+                            if (std::max(a[1], a[2]) > 8 && std::max(a[1], a[2]) > 0.6 * a[0]) ++other;
+                        }
+                    if (other) weak += " by Night " + std::to_string(other) + " pixels not red;";
+                }
+                picture(("marker-palette-" + std::to_string(palette) + (globe ? "-globe" : "")).c_str());
+            }
+        }
+        CHECK(weak.empty(), "the marker stands out in every palette, flat and on the globe, by Night in red alone (its least change of the map under it, "
+              "of 255: %s;%s)",
+              tried.c_str(), weak.c_str());
+        palettes.selectedSegment = 0;
+        [palettes sendAction:palettes.action to:palettes.target];
+        interactivemap::pick(interactivemap::proj, @"Equirectangular");
+    }
+    setHook(nullptr);
+    enter(@"CALL", @""), enter(@"GRIDSQUARE", @"");
+    [mapw performClose:nil];
+    [qw performClose:nil];
 }
 
 }  // namespace contactonmap

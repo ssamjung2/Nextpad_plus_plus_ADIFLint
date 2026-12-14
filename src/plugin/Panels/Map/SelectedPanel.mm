@@ -112,8 +112,39 @@ static std::string contactTitle(const ADIFMapHit &h) {
         }
         case ADIFMapHit::Iota: return h.index < ADIFIotaGroups().size() ? ADIFIotaGroups()[h.index].ref + "  " + ADIFIotaGroups()[h.index].name : "";
         case ADIFMapHit::Park: return h.index < mw.data.parks.size() ? mw.data.parks[h.index].program + " " + mw.data.parks[h.index].reference : "";
+        case ADIFMapHit::InHand: return mw.view.inHand.call;
         default: return "";
     }
+}
+
+// "39.7500 N, 104.9583 W".
+static std::string degreesText(double lat, double lon) {
+    char at[64];
+    snprintf(at, sizeof at, "%.4f %c, %.4f %c", std::fabs(lat), lat < 0 ? 'S' : 'N', std::fabs(lon), lon < 0 ? 'W' : 'E');
+    return at;
+}
+
+// A place the contact in hand is at, by its name: its square, its park with the list's name for it, its country; its degrees when
+// nothing names it.
+static std::string inHandPlace(const adif::ContactPlace &p) {
+    if (p.name.empty()) return degreesText(p.lat, p.lon);
+    const adif::PotaPark *park = p.from == adif::PlaceFrom::Reference ? ADIFPotaParks().find(p.name) : nullptr;
+    return park && !park->name.empty() ? p.name + " " + park->name : p.name;
+}
+
+// The contact in hand, where it is and how that is known.
+static std::string describeInHand(const ADIFMapInHand &c) {
+    const adif::i18n::Args said = {{"call", c.call}, {"place", inHandPlace(c.place)}};
+    switch (c.place.from) {
+        case adif::PlaceFrom::LatLon: return trf("{call}, not logged yet: at its LAT and LON, {place}.", said);
+        case adif::PlaceFrom::Grid: return trf("{call}, not logged yet: at its grid square, {place}.", said);
+        case adif::PlaceFrom::Reference: return trf("{call}, not logged yet: at its park, {place}.", said);
+        case adif::PlaceFrom::Lookup: return trf("{call}, not logged yet: where the callbook puts it, {place}.", said);
+        case adif::PlaceFrom::Spot: return trf("{call}, not logged yet: where its spot puts it, {place}.", said);
+        case adif::PlaceFrom::Country: return trf("{call}, not logged yet: about here, only its country is known, {place}.", said);
+        case adif::PlaceFrom::None: break;
+    }
+    return "";
 }
 
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
@@ -415,6 +446,15 @@ void showChosenFacts(const ADIFMapHit &h) {
         }
         case ADIFMapHit::Park: kind = {N_("Reference"), NSColor.systemBrownColor}; break;
         case ADIFMapHit::Iota: kind = {N_("IOTA group"), NSColor.systemTealColor}; break;
+        case ADIFMapHit::InHand: {
+            const ADIFMapInHand &c = mw.view.inHand;
+            if (!c) break;
+            kind = {N_("New QSO"), NSColor.systemBlueColor};
+            if (std::string d = homeDistance(c.place.lat, c.place.lon); !d.empty()) subtitle = (c.place.approximate ? "\u2248 " : "") + d;
+            facts.push_back({@"mappin", tr("Position"), inHandPlace(c.place)});
+            facts.push_back({@"globe", tr("DXCC"), entityName(0, c.call)});
+            break;
+        }
         default: break;
     }
     mw.chosenBadge.stringValue = [NSString stringWithFormat:@" %@ ", ADIFString(tr(kind.name)).localizedUppercaseString];
@@ -522,6 +562,8 @@ void showContact(const ADIFMapHit &h, const std::string &text) {
         place(q.call, q.dxcc);
     } else if (h.kind == ADIFMapHit::Dxcc && h.index < mw.dxcc.size()) {
         dxcc = mw.dxcc[h.index].dxcc, entity = mw.dxcc[h.index].name;
+    } else if (h.kind == ADIFMapHit::InHand && mw.view.inHand) {
+        place(mw.view.inHand.call, 0);
     }
     if (mw.contactTitle) {  // the station's or the entity's flag before it
         std::string title = flagged(dxcc, contactTitle(h));
@@ -602,10 +644,8 @@ std::string describe(const ADIFMapHit &h) {
         case ADIFMapHit::Contact: {
             const ADIFMapContact &c = mw.view.contacts[h.index];
             const adif::MapQso &q = mw.data.qsos[c.qsos[0]];
-            char at[64];
-            snprintf(at, sizeof at, "%.4f %c, %.4f %c", std::fabs(c.lat), c.lat < 0 ? 'S' : 'N', std::fabs(c.lon), c.lon < 0 ? 'W' : 'E');
             return trf("{calls}: {qsos} at {place} (from {source}).",
-                       {{"calls", callsOf(c.qsos)}, {"qsos", plural(c.qsos.size(), "QSO")}, {"place", at}, {"source", q.locatedBy}}) +
+                       {{"calls", callsOf(c.qsos)}, {"qsos", plural(c.qsos.size(), "QSO")}, {"place", degreesText(c.lat, c.lon)}, {"source", q.locatedBy}}) +
                    fromHome(c.lat, c.lon);
         }
         case ADIFMapHit::Pota: {
@@ -720,6 +760,10 @@ std::string describe(const ADIFMapHit &h) {
             return text + fromHome(st.lat, st.lon);
         }
         case ADIFMapHit::Empty: return trf("{square}: no QSOs.", {{"square", h.square}}) + where;
+        case ADIFMapHit::InHand: {
+            const ADIFMapInHand &c = mw.view.inHand;
+            return c ? describeInHand(c) + fromHome(c.place.lat, c.place.lon) : "";
+        }
         case ADIFMapHit::None: break;
     }
     return "";
