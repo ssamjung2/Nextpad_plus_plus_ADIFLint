@@ -386,6 +386,8 @@ std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsig
     std::vector<const Script *> out;
     for (const Script &s : scripts)
         if (s.shown && (s.styles & styleBit) && (s.modes & modeBit(group)) && s.before == before) out.push_back(&s);
+    if (styleBit == aids::kPortable && !before)  // a quick exchange, then what it leaves out: your station, your weather
+        std::stable_partition(out.begin(), out.end(), [](const Script *s) { return s->styles == aids::kPortable; });
     return out;
 }
 

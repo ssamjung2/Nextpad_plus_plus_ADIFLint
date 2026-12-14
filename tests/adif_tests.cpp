@@ -6612,6 +6612,9 @@ static void testScripts() {
           "scripts: Social on CW in a contact: answer, report... (not CQ, which comes before; not age, hidden at first)");
     std::vector<std::string> potaPhone = ids_of(applicable(all, aids::kPortable, ModeGroup::Phone, true));
     CHECK(potaPhone == std::vector<std::string>({"social.phone.qrl", "portable.phone.cq"}), "scripts: Portable on phone, before: ask, then CQ POTA");
+    CHECK(ids_of(applicable(all, aids::kPortable, ModeGroup::Cw, false)) ==
+              std::vector<std::string>({"portable.cw.exchange", "portable.cw.p2p", "portable.cw.thanks", "social.cw.station", "social.cw.weather"}),
+          "scripts: Portable in a contact: the report first, your station and weather after the thanks");
     CHECK(ids_of(applicable(all, aids::kContest, ModeGroup::Rtty, false)) ==
               std::vector<std::string>({"contest.rtty.exchange", "contest.rtty.tu"}),
           "scripts: an RTTY contest: the exchange, then TU");

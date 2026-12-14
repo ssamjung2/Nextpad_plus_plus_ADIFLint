@@ -58,8 +58,9 @@ std::string fileText(const std::vector<Script> &scripts, std::string_view progra
 // An id for a new script of your own ("mine.1", "mine.2"...): one no script has.
 std::string newId(const std::vector<Script> &scripts);
 
-// The scripts Operating Aids shows for a style (an aids style bit), a mode group, and before a
-// contact (no call yet) or during one, in their order.
+// The scripts Operating Aids shows for a style (an aids style bit), a mode group, and before a contact (no call yet) or during one, in
+// the order they are sent: the library's; in Portable, during a contact, its own (the report, your park, the thanks) before those it
+// shares with Social (your station, your weather), which a quick exchange leaves out.
 std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned styleBit, ModeGroup group, bool before);
 
 /// The scripts of one exchange as steps, in their order, one of them open: the next to send. Copying a step opens the one after it;
