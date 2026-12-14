@@ -261,6 +261,7 @@ void cmdMap() {
     makeFirstResponder(mw.view);
     refreshSpots();  // the feeds start once the window shows
     showInHand();    // the contact New QSO has already
+    bringInHandIn();
     updatePropagation();
 }
 

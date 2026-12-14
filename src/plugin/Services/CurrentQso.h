@@ -23,7 +23,7 @@ extern NSString *const ADIFQsoLoggedStartKey;   // where its record starts in th
 
 namespace currentqso {
 
-enum class Part { Fields, LookupGrid, Details };
+enum class Part { Fields, LookupGrid, Details, Settled };
 Part partOf(NSNotification *note);  // the part an ADIFCurrentQsoChangedNotification was posted for
 
 const std::vector<std::pair<std::string, std::string>> &fields();
@@ -37,6 +37,13 @@ void setFields(const std::vector<std::pair<std::string, std::string>> &fields, c
 const std::string &lookupGrid();
 const std::string &lookupGridCall();
 void setLookupGrid(const std::string &call, const std::string &grid);
+/// The contact is meant as it stands, not being typed: its lookup has answered, or a field of New QSO's was left. Never at a key. Posts
+/// Part::Settled each time; what follows acts then on what it shows as each key is typed (the Interactive Map moves to the contact).
+/// `answerDue`: a callbook is still to answer for its call, and settles it again.
+void settle(bool answerDue);
+/// Whether CALL is the one that settled last, and not logged since; and whether its callbook is still to answer.
+bool settled();
+bool answerDue();
 /// Where the contact is by what is known now (adif::contactPlace: the fields, the lookup's grid, POTA's list, a spot, the country):
 /// every map of the contact shows it there. Worked out when asked, and kept nowhere. Main thread.
 adif::ContactPlace place();

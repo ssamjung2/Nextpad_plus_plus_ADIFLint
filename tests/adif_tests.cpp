@@ -24,6 +24,7 @@
 #include "adif_labels.h"
 #include "adif_world.h"
 #include "adif_projection.h"
+#include "adif_viewport.h"
 #include "adif_palette.h"
 #include "adif_detail.h"
 #include "adif_parks.h"
@@ -1894,6 +1895,114 @@ static void testContactPlace() {
         p = contactPlace(g);
         CHECK(p.from == PlaceFrom::LatLon && p.lat == la && p.lon == lo, "LAT %s, LON %s: %s", lat, lon, said(p).c_str());
     }
+}
+
+// The least move that brings a place into the map's view (adif_viewport.h), at the same scale: nothing while it is in view; else no
+// nearer place would do, by trying them all; the world's edge, the poles and the date line; the globe turned toward it.
+static void testViewport() {
+    const double radius = 14, margin = 48;
+    auto flat = [](Projection p, double lat, double lon, double scale) {
+        Viewport v;
+        v.pr = Projector(p), v.scale = scale, v.width = 800, v.height = 500;
+        v.pr.forward(lon, lat, &v.cx, &v.cy);
+        return v;
+    };
+    auto at = [](const Viewport &v, double lat, double lon) {
+        double x = -1, y = -1;
+        return placeInView(v, lat, lon, &x, &y) ? std::pair{x, y} : std::pair{-1.0, -1.0};
+    };
+    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-6; };
+    Viewport v = flat(Projection::Equirectangular, 40, -90, 20);  // 40 by 25 degrees of the middle US
+    Viewport w = broughtIn(v, 39.75, -104.96, radius, margin);
+    CHECK(w.cx == v.cx && w.cy == v.cy && w.scale == v.scale, "viewport: a place in view moves nothing");
+    w = broughtIn(v, 45, -70.8, radius, margin);  // 16 points past the edge's inside: not wholly in
+    CHECK(near(at(v, 45, -70.8).first, 784) && w.cx == v.cx && w.cy == v.cy, "viewport: a ring 16 points from the edge is in view still");
+    w = broughtIn(v, 45, -70, radius, margin);
+    CHECK(near(at(w, 45, -70).first, 800 - margin) && w.cy == v.cy && w.scale == v.scale,
+          "viewport: past the east edge: the map slides west by as much as brings it the margin in (to %.3f), and not up or down", at(w, 45, -70).first);
+    w = broughtIn(v, 20, -120, radius, margin);
+    CHECK(near(at(w, 20, -120).first, margin) && near(at(w, 20, -120).second, margin) && w.scale == v.scale,
+          "viewport: past a corner: the margin in from both edges");
+
+    // Under the legend (top left), or the zoom bar beside it: out from under them by the least that clears them both.
+    v.covered = {{8, 300, 208, 492}, {8, 180, 48, 290}};
+    double lon = -90 + (100 - 400) / 20.0, lat = 40 + (400 - 250) / 20.0;
+    CHECK(!inView(v, lat, lon, radius), "viewport: under the legend isn't in view");
+    auto leastBy = [&](const Viewport &from, double la, double lo, const Viewport &to) {  // no nearer place in reach would do
+        const double room = margin / 2 + radius;
+        const auto start = at(from, la, lo), end = at(to, la, lo);
+        const double moved = std::hypot(end.first - start.first, end.second - start.second);
+        double least = HUGE_VAL;
+        for (double x = margin; x <= from.width - margin; x += 1)
+            for (double y = margin; y <= from.height - margin; y += 1) {
+                bool clear = true;
+                for (const ViewRect &c : from.covered) clear = clear && !(x > c.left - room && x < c.right + room && y > c.bottom - room && y < c.top + room);
+                if (clear) least = std::min(least, std::hypot(x - start.first, y - start.second));
+            }
+        return inView(to, la, lo, radius) && moved <= least + 1e-6 && moved >= least - 1.5;
+    };
+    size_t tried = 0, least = 0;
+    for (double x : {-900.0, -60.0, 20.0, 100.0, 190.0, 420.0, 790.0, 1500.0})
+        for (double y : {-700.0, 10.0, 200.0, 280.0, 400.0, 495.0, 900.0}) {
+            const double lo = -90 + (x - 400) / 20, la = 40 + (y - 250) / 20;
+            if (std::fabs(la) > 70 || inView(v, la, lo, radius)) continue;
+            ++tried, least += leastBy(v, la, lo, broughtIn(v, la, lo, radius, margin));
+        }
+    CHECK(tried > 30 && least == tried, "viewport: the least move that clears the edges and what covers them, of every one tried (%zu of %zu)", least, tried);
+
+    // The world's edge: no further than a drag goes, so a place by the date line or a pole comes as near as it can, in view.
+    v.covered.clear();
+    for (const auto &[la, lo] : std::vector<std::pair<double, double>>{{52, 179.9}, {52, -179.9}, {89.9, 10}, {-89.9, -60}, {-77.85, 166.67}})
+        for (Projection p : {Projection::Equirectangular, Projection::Mercator, Projection::EqualEarth}) {
+            v = flat(p, 40, -90, 20);
+            w = broughtIn(v, la, lo, radius, margin);
+            double minX, minY, maxX, maxY, x = 0, y = 0;
+            w.pr.bounds(&minX, &minY, &maxX, &maxY);
+            const bool placed = placeInView(w, la, lo, &x, &y);
+            CHECK(placed && x >= 0 && x <= 800.001 && y >= -0.001 && y <= 500.001 && w.cx - 20 >= minX - 1e-9 && w.cx + 20 <= maxX + 1e-9 && w.cy - 12.5 >= minY - 1e-9 &&
+                      w.cy + 12.5 <= maxY + 1e-9 && w.scale == v.scale,
+                  "viewport: %.1f, %.1f on projection %d: in view (%.1f, %.1f), the world's edge no further in than the view's", la, lo, (int)p, x, y);
+        }
+    Viewport world;  // the whole world, with room over: it stays where it is
+    world.scale = 2, world.width = 800, world.height = 500;
+    w = broughtIn(world, 10, -179.9, radius, margin);
+    CHECK(w.cx == world.cx && w.cy == world.cy, "viewport: a map smaller than the view doesn't slide");
+    world.width = 0;
+    w = broughtIn(world, 80, 300, radius, margin);
+    CHECK(w.cx == world.cx && w.cy == world.cy, "viewport: no room yet (a window just made): nothing to move");
+
+    // The globe turns the short way toward it, no further than shows it clear of the rim, the edges and the covers; the scale stays.
+    auto globe = [](double lat0, double lon0, double scale) {
+        Viewport g;
+        g.pr = Projector(Projection::Globe, lat0, lon0), g.scale = scale, g.width = 800, g.height = 500;
+        return g;
+    };
+    auto apart = [](double la1, double lo1, double la2, double lo2) {
+        const double k = 3.14159265358979323846 / 180;
+        return std::acos(std::clamp(std::sin(la1 * k) * std::sin(la2 * k) + std::cos(la1 * k) * std::cos(la2 * k) * std::cos((lo1 - lo2) * k), -1.0, 1.0)) / k;
+    };
+    Viewport g = globe(42, -88, 4);
+    w = broughtIn(g, 51, 10, radius, margin);
+    CHECK(inView(g, 51, 10, radius) && w.pr.centerLat() == 42 && w.pr.centerLon() == -88, "viewport: a place on the globe's near side turns nothing");
+    for (const auto &[la, lo] : std::vector<std::pair<double, double>>{{-33.9, 151.2}, {35.7, 139.7}, {-42, 92}, {-90, 0}, {-17.8, 179.9}, {-17.8, -179.9}}) {
+        w = broughtIn(g, la, lo, radius, margin);
+        const double before = apart(42, -88, la, lo), after = apart(w.pr.centerLat(), w.pr.centerLon(), la, lo),
+                     turn = apart(42, -88, w.pr.centerLat(), w.pr.centerLon());
+        const auto p = at(w, la, lo);
+        const bool byRim = std::fabs(after - 78) < 0.01, byEdge = after < 78 && std::fabs(p.second - margin) < 0.01;  // the south pole: low in the view
+        CHECK(inView(w, la, lo, radius) && (byRim || byEdge) && std::fabs(turn + after - before) < 0.01 && w.scale == g.scale,
+              "viewport: the globe turns toward %.1f, %.1f the short way (%.2f of %.2f degrees), until it is clear of the rim (%.2f from the middle) or "
+              "the view's edge (%.1f)",
+              la, lo, turn, before, after, p.second);
+    }
+    g = globe(42, -88, 40);  // close in: the view is 20 by 12 degrees of it
+    g.covered = {{8, 300, 208, 492}};
+    w = broughtIn(g, 60, -130, radius, margin);
+    const auto p = at(w, 60, -130);
+    CHECK(inView(w, 60, -130, radius) && p.first >= margin - 1e-3 && p.second <= 500 - margin + 1e-3 &&
+              (std::fabs(p.first - margin) < 0.1 || std::fabs(p.second - (500 - margin)) < 0.1 || std::fabs(p.first - 208 - 38) < 0.1 ||
+               std::fabs(p.second - 300 + 38) < 0.1),
+          "viewport: the globe close in: turned until it is just clear of an edge or the legend (%.1f, %.1f)", p.first, p.second);
 }
 
 static void testPrograms() {
@@ -7548,6 +7657,7 @@ int main(int argc, char **argv) {
     testHrdlogHamqth();
     testSolar();
     testProjections();
+    testViewport();
     testPalettes();
     testOperatingStyles();
     testOperatingAids();

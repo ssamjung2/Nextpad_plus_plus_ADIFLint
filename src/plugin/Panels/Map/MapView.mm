@@ -538,6 +538,7 @@ struct GestureStep {
         above = NSMaxY(_legendFrame) + 8 - NSMinY(bounds);
     boxH = std::min(boxH, NSHeight(bounds) - above - 8);
     NSRect box = NSMakeRect(NSMaxX(bounds) - 8 - (width + 2 * pad), NSMinY(bounds) + above, width + 2 * pad, boxH);
+    _infoFrame = box;
     NSBezierPath *bg = [NSBezierPath bezierPathWithRoundedRect:box xRadius:6 yRadius:6];
     [[NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:0.78] setFill];
     [bg fill];
@@ -2136,6 +2137,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 }
 
 - (void)mouseMoved:(NSEvent *)event {
+    _held = NO;
     _pointer = [self convertPoint:event.locationInWindow fromView:nil];
     if (self.gesturing) {  // hover waits for the gesture's end (no hit testing meanwhile)
         if (_gesture.kind == GestureKind::Drag) [self endGesture];  // the button is up: the drag's mouseUp went elsewhere
@@ -2182,6 +2184,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 }
 
 - (void)mouseDown:(NSEvent *)event {
+    _held = YES;
     [self endGesture];  // a click ends what was under way (a momentum still running)
     [self.window makeFirstResponder:self];
     _down = [self convertPoint:event.locationInWindow fromView:nil];
@@ -2216,6 +2219,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    _held = NO;
     _pointer = [self convertPoint:event.locationInWindow fromView:nil];
     [self gestureEndedBy:GestureKind::Drag];  // drawn sharp, and hover for where the pointer let go
     [[NSCursor arrowCursor] set];

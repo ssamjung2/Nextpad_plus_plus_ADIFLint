@@ -202,10 +202,30 @@ void updateQsoDetails() {
     currentqso::setDetails(d);
 }
 
-void runLookup() {
-    if (!qsoVisible()) return;
+// CALL as it is looked up.
+static std::string callTyped() {
     std::string call = qsoValue("CALL");
     for (char &c : call) c = (char)std::toupper((unsigned char)c);
+    return call;
+}
+
+void settleQso() {
+    if (!gNewQso.qso) return;
+    const std::string call = callTyped();
+    if (call.empty()) return;
+    // Asked, or about to be (scheduleLookup: the call was typed a moment ago).
+    currentqso::settle(gNewQso.qso.lookupSource >= 2 && (call != gNewQso.lookup.call || gNewQso.lookup.asking));
+}
+
+// The lookup has all it will have for its call, which has settled, unless another is typed already.
+static void lookupAnswered() {
+    gNewQso.lookup.asking = false;
+    if (callTyped() == gNewQso.lookup.call) currentqso::settle(false);
+}
+
+void runLookup() {
+    if (!qsoVisible()) return;
+    const std::string call = callTyped();
     if (call == gNewQso.lookup.call) {
         showLookupInfo();
         return;
@@ -218,6 +238,7 @@ void runLookup() {
     gNewQso.lookup.service.clear();
     gNewQso.lookup.message.clear();
     gNewQso.lookup.away = false;
+    gNewQso.lookup.asking = false;
     gNewQso.lookup.call = call;
     NSInteger source = gNewQso.qso.lookupSource;
     if (call.empty() || source == 0) {
@@ -229,11 +250,12 @@ void runLookup() {
         if (country.count(f)) lookupFill(f, country[f]);
     showLookupInfo();
     scheduleQsoCheck();
-    if (source < 2) return;
+    if (source < 2) return lookupAnswered();
     ADIFSource src = source == 2 ? ADIFSourceQRZ : ADIFSourceHamQTH;
     if (!ADIFSavedAccount(src) || !ADIFHasSecret(src)) {
         gNewQso.lookup.message = trf("No {service} account: add one in Settings", {{"service", ADIFSourceName(src).UTF8String}});
         showLookupInfo();
+        lookupAnswered();
         return;
     }
     if (!gNewQso.lookup.client || gNewQso.lookup.clientSource != source) {
@@ -241,15 +263,19 @@ void runLookup() {
         gNewQso.lookup.clientSource = source;
     }
     std::string base = adif::lookupCall(call);
+    gNewQso.lookup.asking = true;
     [gNewQso.lookup.client lookup:@(base.c_str())
                        completion:^(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal) {
-                           if (!qsoVisible() || gNewQso.lookup.call != call) return;
+                           if (gNewQso.lookup.call != call) return;
+                           gNewQso.lookup.asking = false;
+                           if (!qsoVisible()) return;
                            std::string name = ADIFSourceName(src).UTF8String;
                            if (!found) {
                                gNewQso.lookup.message = name + ": " + (error ? std::string(error.UTF8String)
                                                                              : trf("{call} not found", {{"call", base}}));
                                if (fatal) gNewQso.lookup.client = nil;  // sign in again next time
                                showLookupInfo();
+                               lookupAnswered();
                                return;
                            }
                            adif::FieldMap f = src == ADIFSourceQRZ ? adif::mapQrz(raw) : adif::mapHamQth(raw);
@@ -266,6 +292,7 @@ void runLookup() {
                            gNewQso.lookup.away = away;
                            showLookupInfo();
                            scheduleQsoCheck();
+                           lookupAnswered();
                        }];
 }
 

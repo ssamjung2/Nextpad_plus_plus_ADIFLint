@@ -453,6 +453,11 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             scheduleQsoCheck();  // hands the fields on first
             scheduleLookup();
         };
+        // A field left: what was typed is meant. (Each of New QSO's has its panel as its delegate, in its window or the console's.)
+        ui::observe(NSControlTextDidEndEditingNotification, nil, nil, ^(NSNotification *note) {
+            NSTextField *field = [note.object isKindOfClass:NSTextField.class] ? (NSTextField *)note.object : nil;
+            if (field && (id)field.delegate == (id)gNewQso.qso) settleQso();
+        });
         gNewQso.qso.onLookupChanged = ^(NSInteger source) {
             static const char *const kNames[] = {"off", "country", "qrz", "hamqth"};
             settings::qsoLookup.set(kNames[std::clamp<NSInteger>(source, 0, 3)]);
@@ -657,6 +662,7 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
         if (mode && !submode) [gNewQso.qso setValue:"" forField:"SUBMODE"];  // a CW spot must not keep an earlier USB
         scheduleQsoCheck();
         scheduleLookup();  // the spot's call and park: country, distance and the park's history
+        settleQso();
         [gNewQso.qso show];
         [gNewQso.qso focusField:"RST_RCVD"];
     } catch (...) {

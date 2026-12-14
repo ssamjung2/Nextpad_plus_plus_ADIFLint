@@ -5,6 +5,10 @@
 // ink edged with its paper, so that it reads on every palette and by Night; a place known only by its country is told by its shape
 // (the ring dashed and empty, the card hollow) and by "about" before the call, not by a colour.
 //
+// The move: when the contact settles (its lookup answers, or a field of New QSO's is left: currentqso::settle) with its marker out of
+//           view, the map goes there: no further than it must (adif_viewport.h), at the zoom it has, with no animation; on the globe by
+//           turning. Once for each place: the operator can move the map away. Nothing else here moves the map: not a key typed, the
+//           layer turned on, a Quick View, a workflow or a style.
 // Drawing:  a picture layer of its own (MapLayerTable.h's InHand), over the other marks: a key typed in New QSO draws it again, and
 //           nothing else. The legend's section shows while New QSO is open, so that it doesn't come and go with the call.
 // Threading: the main thread.
@@ -24,6 +28,7 @@
 #import "Windowing/Panels.h"
 
 #include "adif_layout.h"
+#include "adif_viewport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +39,7 @@ using namespace mapview;
 namespace {
 
 constexpr CGFloat kCardGap = 5, kCardPad = 6, kEdge = 6;  // between the ring and its card; inside the card; the card and the view's edge
+constexpr double kMargin = 48;                            // the map moved to it: its place at least this far inside the view's edges
 
 NSColor *ink(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:alpha]; }
 NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:alpha]; }
@@ -132,6 +138,34 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
     [d.world addClip];
 }
 
+#pragma mark - The move
+
+// Whether the pointer went down on the map and hasn't come up. A drag's first step may be no gesture yet (gestureStepBegins:); and
+// leaving a field by a click on the map settles the contact before the map has the click, which is for the map as it is.
+- (BOOL)pressedHere {
+    if (_held) return YES;
+    NSEvent *e = NSApp.currentEvent;
+    return e.type == NSEventTypeLeftMouseDown && e.window == self.window &&
+           NSPointInRect([self convertPoint:e.locationInWindow fromView:nil], self.bounds);
+}
+
+- (void)bringInHandInClearOf:(const std::vector<NSRect> &)covers {
+    if (!_inHand || !_look[kLayerInHand].show || self.gesturing || [self pressedHere]) return;
+    const NSRect b = self.bounds;
+    adif::Viewport now;
+    now.pr = _pr, now.cx = _cx, now.cy = _cy, now.scale = [self ppu], now.width = NSWidth(b), now.height = NSHeight(b);
+    auto cover = [&](NSRect r) {
+        if (!NSIsEmptyRect(r)) now.covered.push_back({NSMinX(r) - NSMinX(b), NSMinY(r) - NSMinY(b), NSMaxX(r) - NSMinX(b), NSMaxY(r) - NSMinY(b)});
+    };
+    cover(_legendFrame), cover(_rateFrame), cover(_infoFrame);
+    for (NSRect r : covers) cover(r);
+    const double radius = 7 + 7 * _look.marker + 2;  // its ring (inHandAt:radius:) and the ring's edge
+    if (adif::inView(now, _inHand.place.lat, _inHand.place.lon, radius)) return;
+    const adif::Viewport to = adif::broughtIn(now, _inHand.place.lat, _inHand.place.lon, radius, kMargin);
+    _pr = to.pr, _cx = to.cx, _cy = to.cy;
+    [self viewChanged];
+}
+
 #pragma mark - The legend and the hit test
 
 - (void)inHandLegend:(std::vector<ADIFLegendRow> &)rows {
@@ -175,6 +209,9 @@ std::string callInHand() {
     return "";
 }
 
+// The place the map was last moved for, or left as it was for: each once, until the contact is logged or cleared.
+ADIFMapInHand movedFor;
+
 }  // namespace
 
 void showInHand() {
@@ -188,15 +225,31 @@ void showInHand() {
     [mw.view setInHand:contact];
 }
 
+void bringInHandIn() {
+    ADIF_ASSERT_MAIN("the Map moved to the contact in hand");
+    if (!mapShown() || !currentqso::settled()) return;
+    const ADIFMapInHand &c = mw.view.inHand;
+    if (!c || (c.call == movedFor.call && c.place.lat == movedFor.place.lat && c.place.lon == movedFor.place.lon)) return;
+    if (currentqso::answerDue() && c.place.from > adif::PlaceFrom::Lookup) return;  // its callbook may place it better in a moment
+    movedFor = c;
+    std::vector<NSRect> covers;
+    if (mw.nav && !mw.nav.hidden) covers.push_back([mw.view convertRect:mw.nav.bounds fromView:mw.nav]);
+    [mw.view bringInHandInClearOf:covers];
+}
+
 void observeInHand() {
     ui::observe(ADIFCurrentQsoChangedNotification, nil, nil, ^(NSNotification *note) {
-        if (currentqso::partOf(note) != currentqso::Part::Details) showInHand();
+        const currentqso::Part part = currentqso::partOf(note);
+        if (part == currentqso::Part::Settled) return bringInHandIn();
+        if (part == currentqso::Part::Fields && callInHand().empty()) movedFor = ADIFMapInHand();  // the next contact is another
+        if (part != currentqso::Part::Details) showInHand();
     });
     // Logged: the log marks it now; New QSO opened or closed; the spots, one of which may place it; a window put in the Dock or brought
     // back (the Map's, New QSO's).
     for (NSNotificationName name in @[ ADIFQsoLoggedNotification, ADIFPanelShownNotification, ADIFOpportunitiesChangedNotification,
                                        NSWindowDidMiniaturizeNotification, NSWindowDidDeminiaturizeNotification ])
         ui::observe(name, nil, nil, ^(NSNotification *) { showInHand(); });
+    ui::observe(ADIFQsoLoggedNotification, nil, nil, ^(NSNotification *) { movedFor = ADIFMapInHand(); });
 }
 
 }  // namespace map

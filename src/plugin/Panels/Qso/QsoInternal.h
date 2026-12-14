@@ -41,6 +41,7 @@ struct NewQsoState {
         std::string service;                        // the callbook that answered ("QRZ.com"), "" none
         bool away = false;                          // a portable or park station: the callbook's place is its home
         std::string message;                        // the callbook's notice or error, for under the facts
+        bool asking = false;                        // the callbook is asked for `call`, and hasn't answered
         std::string worked;                         // your QSOs with the call: this log's and the logs folder's (the check's)
         ADIFCallbookClient *client = nil;
         NSInteger clientSource = -1;
@@ -76,5 +77,7 @@ std::string qsoValue(const char *name);
 void showLookupInfo();
 void scheduleLookup();
 void runLookup();
+/// A field of New QSO's left, or a spot put in it: the contact has settled (currentqso::settle), but for a callbook still to answer.
+void settleQso();
 
 }  // namespace newqso

@@ -424,6 +424,9 @@ void staticMap();
 /// The contact's marker on the Interactive Map: at its place as each detail comes in, its layer alone drawn; the pointer, a click,
 /// VoiceOver, the legend, its layer off; a QSO logged, New QSO closed; every palette, Night, the globe.
 void marker();
+/// The Map moved to the contact when its place has settled out of view: not at a key, once, as little as it must, at its zoom, flat and
+/// on the globe; never against the operator's own drag, nor back to a place they moved away from, nor for a style.
+void moves();
 }  // namespace contactonmap
 
 #pragma mark - MapBenchmark

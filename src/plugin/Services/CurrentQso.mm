@@ -20,10 +20,19 @@ std::vector<std::pair<std::string, std::string>> gQsoFields;
 std::map<std::string, std::string> gLookupFilled;  // of them, those the lookup filled (setFields)
 std::string gLookupGrid, gLookupGridCall;          // the lookup's grid square for a call (setLookupGrid)
 bool gQsoLogged = false;                           // gQsoFields are a QSO's that was logged since (setLogged)
+std::string gSettledCall;                          // CALL as it last settled (settle), "" none since the last QSO logged
+bool gAnswerDue = false;                           // its callbook is still to answer
 currentqso::Details gQsoDetails;  // what QSO Details shows, kept for when it opens
 
 void changed(currentqso::Part part) {
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFCurrentQsoChangedNotification object:nil userInfo:@{kPartKey : @((int)part)}];
+}
+
+// CALL as New QSO handed it on last.
+std::string callNow() {
+    for (const auto &f : gQsoFields)
+        if (f.first == "CALL") return f.second;
+    return "";
 }
 
 }  // namespace
@@ -41,7 +50,17 @@ void setFields(const std::vector<std::pair<std::string, std::string>> &fields, c
 
 bool logged() { return gQsoLogged; }
 
-void setLogged() { gQsoLogged = true; }
+void setLogged() { gQsoLogged = true, gSettledCall.clear(); }
+
+void settle(bool answerDue) {
+    ADIF_ASSERT_MAIN("the contact in New QSO settled");
+    gSettledCall = callNow(), gAnswerDue = answerDue;
+    changed(Part::Settled);
+}
+
+bool settled() { return !gSettledCall.empty() && !gQsoLogged && callNow() == gSettledCall; }
+
+bool answerDue() { return settled() && gAnswerDue; }
 
 const std::string &lookupGrid() { return gLookupGrid; }
 
@@ -57,8 +76,7 @@ adif::ContactPlace place() {
     adif::ContactKnown known;
     known.fields = gQsoFields;
     known.lookup.call = gLookupGridCall, known.lookup.filled = gLookupFilled, known.lookup.grid = gLookupGrid;
-    for (const auto &f : gQsoFields)
-        if (f.first == "CALL") known.spot.placed = opportunities::spotPlaceFor(f.second, &known.spot.lat, &known.spot.lon, &known.spot.grid);
+    known.spot.placed = opportunities::spotPlaceFor(callNow(), &known.spot.lat, &known.spot.lon, &known.spot.grid);
     known.parks = &ADIFPotaParks(), known.countries = &ADIFCountries();
     return adif::contactPlace(known);
 }

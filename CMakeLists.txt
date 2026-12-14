@@ -66,6 +66,7 @@ add_library(adif_core STATIC
     src/core/adif_import.cpp
     src/core/adif_geo.cpp
     src/core/adif_place.cpp
+    src/core/adif_viewport.cpp
     src/core/adif_facts.cpp
     src/core/adif_stats.cpp
     src/core/adif_country.cpp

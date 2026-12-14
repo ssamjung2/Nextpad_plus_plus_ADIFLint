@@ -2,7 +2,8 @@
 
 // The contact in New QSO on the maps: where it is, as its details come in (its country, the callbook's grid, a park, a grid or a
 // LAT and LON typed), the same on every map that shows it; its marker on the Interactive Map (Panels/Map/ContactInHand.mm): drawn
-// alone as a key is typed, read by the pointer, a click and VoiceOver, in every palette, gone when the QSO is logged.
+// alone as a key is typed, read by the pointer, a click and VoiceOver, in every palette, gone when the QSO is logged; and the Map moved
+// to it, at its zoom, once its place has settled out of view.
 //
 // Mode:     ADIFLINT_TEST_CONTACT_ON_MAP, the test host_harness_contact_on_map: a run of its own, with its own ini.
 // Fixtures: W0TEST (made up) at home in Denver in the stand-in QRZ.com; POTA's test parks, as if downloaded.
@@ -464,6 +465,210 @@ void marker() {
     }
     setHook(nullptr);
     enter(@"CALL", @""), enter(@"GRIDSQUARE", @"");
+    [mapw performClose:nil];
+    [qw performClose:nil];
+}
+
+// A field of New QSO's left, as by Tab.
+static void leave(NSString *field) {
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidEndEditingNotification object:qsoControl(qw, field)];
+}
+
+// Where the marker is in the map view, points from its bottom left; whether it is wholly in it, clear of the legend and the zoom bar;
+// and how far its middle is from the nearest edge.
+static bool markerShows(double lon, double lat, double *fromEdge) {
+    const NSPoint at = [mapView convertPoint:pointFor(lon, lat) fromView:nil];
+    const NSRect b = mapView.bounds;
+    *fromEdge = std::min({at.x - NSMinX(b), NSMaxX(b) - at.x, at.y - NSMinY(b), NSMaxY(b) - at.y});
+    NSView *nav = viewWithIdentifier(mapw.contentView, @"map.nav");
+    const NSRect bar = [mapView convertRect:nav.bounds fromView:nav], legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
+    const NSRect ring = NSMakeRect(at.x - 16, at.y - 16, 32, 32);
+    return *fromEdge >= 16 && !NSIntersectsRect(ring, bar) && !NSIntersectsRect(ring, legend);
+}
+
+// The map's zoom alone, as mapPlace() ends ("at 8.000x").
+static std::string zoomOf(const std::string &place) { return place.substr(place.find(" at ")); }
+
+void moves() {
+    openNewQso();
+    if (!openMap()) {
+        CHECK(false, "the Interactive Map open");
+        return;
+    }
+    setHook(counting);
+    interactivemap::pick(interactivemap::proj, @"Equirectangular");
+    const double home[] = {-104.9583, 39.75}, park[] = {-74.40, 40.70};  // W0TEST's home (the callbook's); US-1234
+    double edge = 0;
+    auto europe = [] { interactivemap::showBox(0, 40, 25, 56), settle(); };  // close in, all of it far from the US
+    auto answered = [] { return waitUntil([] { return markerSays().find("callbook") != std::string::npos; }, 5); };  // and in view
+    auto filled = [] { return waitUntil([] { return [qsoControl(qw, @"GRIDSQUARE").stringValue isEqualToString:@"DM79ms"]; }, 5); };  // or not
+    auto empty = [] {
+        for (NSString *f in @[ @"SIG_INFO", @"GRIDSQUARE", @"LAT", @"LON", @"CALL" ]) enter(f, @"");
+        pump(0.8);  // the lookup of no call: what it filled taken back
+    };
+
+    {  // Out of view: each key moves nothing; the lookup's answer moves the map once, at once, by no more than it must, at its zoom.
+        europe();
+        const std::string before = mapPlace();
+        gDraws.clear();
+        std::string moved;
+        for (NSString *typed in @[ @"W", @"W0", @"W0T", @"W0TE", @"W0TES", @"W0TEST" ]) {
+            enter(@"CALL", typed);
+            settle();
+            if (mapPlace() != before) moved += std::string(" ") + typed.UTF8String + ": " + mapPlace() + ";";
+        }
+        leave(@"CALL");  // at once, with the callbook still to answer: its answer is waited for, not a first move to the country
+        const std::string left = mapPlace();
+        const int changes = gDraws["viewChanged"];
+        const bool came = answered();
+        const std::string after = mapPlace();  // in the turn the answer came: no animation
+        const int once = gDraws["viewChanged"] - changes;
+        settle();
+        const bool shows = markerShows(home[0], home[1], &edge);
+        CHECK(moved.empty() && left == before && came && after != before && after == mapPlace() && once == 1 && zoomOf(after) == zoomOf(before) && shows &&
+                  edge >= 47.5 && edge < 110,
+              "a call typed with its contact out of view: no key moves the map (%s), nor its field left while the callbook is asked; its answer does, "
+              "once (%d) and at once, at its zoom (%s; was %s), until the marker is in by the margin and clear of the legend and the zoom bar (%d, "
+              "%.0f points from the edge)",
+              moved.empty() ? "none" : moved.c_str(), once, after.c_str(), before.c_str(), shows, edge);
+        picture("move-after");
+    }
+    {  // In view: it stays. Moved away by the operator: it isn't pulled back for the same place, whichever field is left.
+        const std::string there = mapPlace();
+        enter(@"GRIDSQUARE", @"DM79lr");
+        leave(@"GRIDSQUARE");
+        const std::string near = mapPlace(), says = markerSays();
+        europe();
+        const std::string away = mapPlace();
+        leave(@"GRIDSQUARE"), leave(@"CALL"), leave(@"MODE");
+        pump(0.8);
+        const std::string still = mapPlace();
+        CHECK(near == there && still == away && away != there && says.find("at its grid square, DM79lr.") != std::string::npos,
+              "a place in view moves nothing (%s); the map moved away by hand isn't pulled back for the same place (%s)", near.c_str(), still.c_str());
+    }
+    {  // Another place: a park typed key by key, then its field left.
+        const std::string before = mapPlace();
+        enter(@"GRIDSQUARE", @"");
+        std::string moved;
+        for (NSString *typed in @[ @"US-1", @"US-12", @"US-123", @"US-1234" ]) {
+            enter(@"SIG_INFO", typed);
+            settle();
+            if (mapPlace() != before) moved += std::string(" ") + typed.UTF8String + ";";
+        }
+        leave(@"SIG_INFO");
+        const std::string after = mapPlace();
+        settle();
+        const bool shows = markerShows(park[0], park[1], &edge);
+        CHECK(moved.empty() && after != before && zoomOf(after) == zoomOf(before) && shows && edge >= 47.5,
+              "a park typed key by key moves nothing (%s); its field left, the map goes there at its zoom (%s; %.0f points from the edge)",
+              moved.empty() ? "none" : moved.c_str(), after.c_str(), edge);
+    }
+    {  // A drag under way when the answer comes: left alone, and not moved after it either. The same with the pointer pressed on the map.
+        empty();
+        europe();
+        enter(@"CALL", @"W0TEST");
+        const NSPoint mid = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)) toView:nil];
+        [mapView mouseDown:interactivemap::mouse(NSEventTypeLeftMouseDown, mid, 1)];
+        CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
+        CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, 30);
+        [mapView mouseDragged:[NSEvent eventWithCGEvent:e]];
+        CFRelease(e);
+        const std::string dragged = mapPlace();
+        const bool came = filled();
+        pump(0.1);
+        const std::string during = mapPlace();
+        [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)];
+        pump(0.3);
+        const std::string after = mapPlace();
+        // A field left by a click on the map: the press is the map's.
+        enter(@"GRIDSQUARE", @"EM28");
+        static NSEvent *press;
+        press = interactivemap::mouse(NSEventTypeLeftMouseDown, mid, 1);
+        Method m = class_getInstanceMethod(NSApplication.class, @selector(currentEvent));
+        IMP was = method_setImplementation(m, imp_implementationWithBlock(^NSEvent *(id) { return press; }));
+        leave(@"GRIDSQUARE");
+        method_setImplementation(m, was);
+        press = nil;
+        const std::string pressed = mapPlace();
+        CHECK(came && during == dragged && after == dragged && pressed == after,
+              "a drag under way as the answer comes isn't interrupted (%s), nor is the map moved after it (%s), nor when a field is left by a press on the "
+              "map (%s)",
+              during.c_str(), after.c_str(), pressed.c_str());
+    }
+    {  // A style, a workflow and the layer turned on choose nothing of where the map is.
+        europe();
+        const std::string before = mapPlace();
+        std::string moved;
+        for (NSString *style in @[ @"chasing", @"contest", @"portable", @"social" ]) {
+            interactivemap::styleMenu(style);
+            if (mapPlace() != before) moved += std::string(" ") + style.UTF8String + " (" + mapPlace() + ");";
+        }
+        interactivemap::menuAction((NSPopUpButton *)mapControl(@"map.operatingstyle.menu"), @"No Style");
+        pump(0.3);
+        NSButton *box = interactivemap::mapBox(@"show", @"newqso");
+        interactivemap::setBox(box, false);
+        enter(@"GRIDSQUARE", @"EM38");
+        leave(@"GRIDSQUARE");
+        const std::string off = mapPlace();
+        interactivemap::setBox(box, true);
+        settle();
+        const std::string on = mapPlace();
+        interactivemap::showBox(-125, 24, -62, 52), settle();
+        CHECK(moved.empty() && off == before && on == before && markerSays().find("EM38") != std::string::npos,
+              "a style chosen with a contact in hand moves nothing (%s); nor does anything while the layer is off (%s), nor turning it on (%s), though "
+              "its marker shows again where the map has it in view (%s)",
+              moved.empty() ? "each" : moved.c_str(), off.c_str(), on.c_str(), markerSays().c_str());
+    }
+    {  // The globe: turned to it, at its zoom. The call logged and typed again is another contact: the map goes to it again.
+        empty();
+        interactivemap::pick(interactivemap::proj, [interactivemap::proj itemAtIndex:3].title);
+        auto turnAway = [] {  // over the Indian Ocean: the US behind it
+            SEL sel = NSSelectorFromString(@"centerOnLon:lat:");
+            ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, sel, 80, -20);
+            settle();
+        };
+        turnAway();
+        const std::string before = mapPlace();
+        enter(@"CALL", @"W0TEST");
+        settle();
+        const bool hidden = markerSays() == "none" && mapPlace() == before;  // behind the globe: not among the map's elements
+        answered();
+        const std::string after = mapPlace();
+        settle();
+        const bool shows = markerShows(home[0], home[1], &edge) && markerSays().find("callbook") != std::string::npos;
+        picture("move-globe");
+        turnAway();
+        enter(@"BAND", @"20m"), enter(@"MODE", @"CW");
+        [findButton(qw.contentView, @"Log QSO") performClick:nil];
+        pump(0.8);
+        const bool logged = H.doc.find("<CALL:6>W0TEST") != std::string::npos && mapPlace() == before;
+        enter(@"CALL", @"W0TEST");
+        const bool back = answered() && markerShows(home[0], home[1], &edge) && zoomOf(mapPlace()) == zoomOf(before);
+        CHECK(hidden && after != before && zoomOf(after) == zoomOf(before) && shows && logged && back,
+              "the globe: the marker behind it (%d) comes round as the callbook answers, at its zoom (%s; was %s; shows %d); logged, the map stays (%d); the "
+              "same call again goes there again (%s)",
+              hidden, after.c_str(), before.c_str(), shows, logged, mapPlace().c_str());
+        interactivemap::pick(interactivemap::proj, @"Equirectangular");
+    }
+    {  // The Map opened with a contact in hand that has settled: there at once.
+        empty();
+        europe();
+        [mapw performClose:nil];
+        pump(0.3);
+        const std::string closed = mapPlace();
+        enter(@"CALL", @"W0TEST");
+        waitUntil([] { return [qsoControl(qw, @"GRIDSQUARE").stringValue isEqualToString:@"DM79ms"]; }, 5);
+        pump(0.1);
+        const std::string meanwhile = mapPlace();
+        gDraws.clear();
+        openMap();
+        settle();
+        const bool shows = markerShows(home[0], home[1], &edge);
+        CHECK(meanwhile == closed && shows && zoomOf(mapPlace()) == zoomOf(closed) && markerSays().find("callbook") != std::string::npos,
+              "the Map closed, nothing is done for the contact; opened, it shows it (%d, %s): %s", shows, mapPlace().c_str(), markerSays().c_str());
+    }
+    setHook(nullptr);
+    empty();
     [mapw performClose:nil];
     [qw performClose:nil];
 }

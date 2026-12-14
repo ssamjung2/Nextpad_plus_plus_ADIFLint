@@ -340,6 +340,9 @@ void goToIssue(size_t i);
 /// The contact in New QSO marked on the map where it is by what is known now, or not (logged, none, New QSO closed, the layer off).
 /// Nothing while the Map is closed. On opening the Map, and when what says where it is, or the layer, changed.
 void showInHand();
+/// The map moved, at its zoom, so that the contact in hand shows, once it has settled and its marker is out of view; each place once, so
+/// that a map the operator moved away isn't pulled back. On opening the Map, and as the contact settles (currentqso::settle).
+void bringInHandIn();
 /// What the marker follows, observed for the plugin's life: once, with the window.
 void observeInHand();
 

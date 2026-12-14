@@ -408,6 +408,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     double _cx, _cy, _zoom;  // the view's centre on the plane, and its zoom
     ADIFMapHit _hover, _selected;
     NSPoint _down;
+    BOOL _held;  // the button went down on the map, and hasn't come up
     BOOL _dragged;
     NSTrackingArea *_tracking;
     // The properties' own, here so the layers (MapLayers.mm) can read them too.
@@ -434,6 +435,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     BOOL _foundPlace;                     // a station is marked at _foundLat, _foundLon
     double _foundLat, _foundLon;
     NSRect _rateFrame;               // the spot rate's box, top right; empty: none
+    NSRect _infoFrame;               // the information box, bottom right; empty: none
     BOOL _legendPressed, _legendDragging;  // the pointer went down on the legend; it is being moved
     NSPoint _legendGrab, _legendDragOrigin;  // where in the box it was taken; where the box is while it moves
     int _spotsLastMinute;            // spots made in the last minute and, a minute at a time, in the last five
@@ -599,6 +601,10 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// Where its marker is in the view, and its ring's radius: NO when there is none (the layer off, no contact, no place) or the globe
 /// hides it.
 - (BOOL)inHandAt:(NSPoint *)p radius:(double *)r;
+/// The map moved no further than brings its marker in, clear of the view's edges, the legend, the boxes drawn on the map and `covers`
+/// (the window's floating controls, in the view's coordinates), at the zoom it has: a flat map slides, the globe turns; at once, with
+/// no animation. Nothing when the marker is in view or there is none; nor while the operator moves the map, or presses on it.
+- (void)bringInHandInClearOf:(const std::vector<NSRect> &)covers;
 /// Its marker drawn: the ring about its place and its call on a card beside it, over the edge of the world where they reach past
 /// it. `lit`: under the pointer.
 - (void)drawInHand:(MapDrawCtx &)d lit:(BOOL)lit;
