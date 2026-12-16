@@ -26,6 +26,7 @@ void with(const std::function<void(adif::db::Database &)> &f);
 std::string path();           // its file
 std::string problem();        // why it couldn't be opened, "" none
 void changed();               // tell the windows
+unsigned long changes();      // how many times changed() has told them: what was read at another count may be stale
 
 // Recorded spots.
 bool recordSpots();

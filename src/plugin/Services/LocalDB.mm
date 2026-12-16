@@ -116,7 +116,16 @@ std::string problem() {
     return gProblem;
 }
 
-void changed() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFDatabaseChangedNotification object:nil]; }
+namespace {
+unsigned long gChanges = 0;  // the main thread's
+}  // namespace
+
+void changed() {
+    ++gChanges;
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFDatabaseChangedNotification object:nil];
+}
+
+unsigned long changes() { return gChanges; }
 
 bool recordSpots() { return settings::dbRecordSpots.get(); }
 void setRecordSpots(bool on) {

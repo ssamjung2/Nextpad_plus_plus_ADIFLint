@@ -15,17 +15,29 @@
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
 
+#include <algorithm>
+#include <optional>
+
 using namespace settingsinternal;
 
 namespace {
 
 // Keep them's choices, in days (0: for ever), and each one's title.
 const int kKeepDays[] = {1, 7, 30, 90, 365, 0};
-// The local logbooks as the page last read them (when it was made, and when the database changed): what search names, so that
-// searching never opens the database (only the page does).
+// The local logbooks as last read, by the page when it fills or by search when it needs them: what search names.
 std::vector<adif::db::Logbook> &keptLogbooks() {
     static std::vector<adif::db::Logbook> books;
     return books;
+}
+// localdb::changes() when they were read; none yet.
+std::optional<unsigned long> &keptAt() {
+    static std::optional<unsigned long> at;
+    return at;
+}
+
+// What a logbook's card shows but its count: a card is made again only when this changes, so a name being typed in it stays.
+bool sameCard(const adif::db::Logbook &a, const adif::db::Logbook &b) {
+    return a.id == b.id && a.name == b.name && a.callsign == b.callsign && a.created == b.created && a.lastQso == b.lastQso;
 }
 
 NSString *keepTitle(int d) { return d == 0 ? T(@"For ever") : d == 1 ? T(@"1 day") : d == 365 ? T(@"1 year") : TF(@"{n} days", @{@"n" : @(d)}); }
@@ -70,6 +82,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     ADIFSettingRow *_dbKeepRow;    // its note: how many spots are kept, since when
     NSTextField *_dbBackupStatus;  // under the backups' buttons: the last backup, or what a button did
     id _dbObserver;
+    std::vector<adif::db::Logbook> _dbCardsFrom;  // what the cards were made from (sameCard)
+    bool _dbCardsMade;
 }
 
 - (NSArray<NSView *> *)sections {
@@ -170,7 +184,7 @@ static NSString *byteText(long long bytes) {
         open = d.isOpen();
         if (!open) return;
         books = d.logbooks();
-        keptLogbooks() = books;
+        keptLogbooks() = books, keptAt() = localdb::changes();
         spots = d.spotCount();
         oldest = d.oldestSpot();
         bytes = d.fileBytes();
@@ -179,6 +193,38 @@ static NSString *byteText(long long bytes) {
     _dbProblem.stringValue = problem.empty() ? @"" : TF(@"The database couldn't be opened: {why}", @{@"why" : ADIFString(problem)});
     _dbProblem.hidden = problem.empty();
     _dbAdd.enabled = open;
+    [self fillBooks:books];
+    // Recorded Spots.
+    BOOL record = localdb::recordSpots();
+    _dbSpotsSwitch.state = record ? NSControlStateValueOn : NSControlStateValueOff;
+    NSInteger keepAt = [_dbKeep indexOfItemWithRepresentedObject:@(localdb::keepDays())];
+    [_dbKeep selectItemAtIndex:keepAt < 0 ? 2 : keepAt];
+    NSString *spotsLine = !spots ? T(@"None recorded yet.")
+                                 : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
+                                                            @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
+                                                                                                     dateStyle:NSDateFormatterMediumStyle
+                                                                                                     timeStyle:NSDateFormatterNoStyle]});
+    [_dbKeepRow setNoteText:spotsLine];
+    // Backup & Restore.
+    BOOL autoOn = localdb::autoBackup();
+    _dbAutoBackup.state = autoOn ? NSControlStateValueOn : NSControlStateValueOff;
+    std::string last = localdb::lastBackup();
+    _dbBackupStatus.stringValue = last.empty() ? T(@"Not backed up yet.") : TF(@"Last backed up {when}.", @{@"when" : ADIFString(last)});
+    _dbBackupStatus.hidden = NO;
+    _dbFile.stringValue = open ? TF(@"{file}, {size}", @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
+                               : @"";
+    [self summarize];
+}
+
+// The logbooks' cards (an open one stays open): made again only when what a card shows but its count changed (a logbook added, renamed or
+// removed, or a newer last QSO), so a name being typed stays through each batch of recorded spots; else each card's count follows.
+- (void)fillBooks:(const std::vector<adif::db::Logbook> &)books {
+    if (_dbCardsMade && books.size() == _dbCardsFrom.size() && std::equal(books.begin(), books.end(), _dbCardsFrom.begin(), sameCard)) {
+        for (const adif::db::Logbook &b : books)
+            _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", b.id]].statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
+        return;
+    }
+    _dbCardsFrom = books, _dbCardsMade = true;
     NSMutableSet<NSString *> *wasOpen = [NSMutableSet set];
     for (NSString *k in _dbBookCards)
         if (_dbBookCards[k].expanded) [wasOpen addObject:k];
@@ -219,26 +265,6 @@ static NSString *byteText(long long bytes) {
         [card.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;
         if ([wasOpen containsObject:key]) [card setExpanded:YES];
     }
-    // Recorded Spots.
-    BOOL record = localdb::recordSpots();
-    _dbSpotsSwitch.state = record ? NSControlStateValueOn : NSControlStateValueOff;
-    NSInteger keepAt = [_dbKeep indexOfItemWithRepresentedObject:@(localdb::keepDays())];
-    [_dbKeep selectItemAtIndex:keepAt < 0 ? 2 : keepAt];
-    NSString *spotsLine = !spots ? T(@"None recorded yet.")
-                                 : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
-                                                            @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
-                                                                                                     dateStyle:NSDateFormatterMediumStyle
-                                                                                                     timeStyle:NSDateFormatterNoStyle]});
-    [_dbKeepRow setNoteText:spotsLine];
-    // Backup & Restore.
-    BOOL autoOn = localdb::autoBackup();
-    _dbAutoBackup.state = autoOn ? NSControlStateValueOn : NSControlStateValueOff;
-    std::string last = localdb::lastBackup();
-    _dbBackupStatus.stringValue = last.empty() ? T(@"Not backed up yet.") : TF(@"Last backed up {when}.", @{@"when" : ADIFString(last)});
-    _dbBackupStatus.hidden = NO;
-    _dbFile.stringValue = open ? TF(@"{file}, {size}", @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
-                               : @"";
-    [self summarize];
 }
 
 // The logbook a card's control belongs to ("settings.db.book.3.export" -> 3).
@@ -422,7 +448,15 @@ static long long dbBookOf(NSView *v) {
 }
 
 + (settingssearch::Entries)searchEntries {
-    // The table, with each local logbook's card (its name, as the page last read it) after Local Logbooks' Add.
+    // The table, with each local logbook's card (its name) after Local Logbooks' Add. The logbooks are read here when they may have
+    // changed since they were read (or never were: the page not shown in this session), from a database that exists: searching never
+    // makes one.
+    if (keptAt() != localdb::changes() && [NSFileManager.defaultManager fileExistsAtPath:ADIFString(localdb::path())]) {
+        localdb::with([](adif::db::Database &d) {
+            if (d.isOpen()) keptLogbooks() = d.logbooks();
+        });
+        keptAt() = localdb::changes();
+    }
     settingssearch::Entries out = entries();
     size_t at = 2;
     for (const adif::db::Logbook &b : keptLogbooks())
