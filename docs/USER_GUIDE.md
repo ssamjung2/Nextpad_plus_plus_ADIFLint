@@ -200,12 +200,15 @@ See [Station profiles and activations](#station-profiles-and-activations).
 ### Use “Elmer” Operating Aids in a ragchew
 
 1. Choose the **Social** style on the Map. Its layout puts **“Elmer” Operating Aids** under the QSO panel.
-2. Type the call: the aids show your QSOs with it before and what you noted, the scripts for
-   the mode (the report, name and QTH, your station, the weather, the close), written out
-   with your station's facts, then a couple of suggestions for the conversation.
-3. **Copy** puts a script on the clipboard for your keyer or digital-mode program; a script's
-   **Dismiss** hides it until the menu's **Scripts** ticks it again. On a suggestion, **Note**
-   starts a note on its topic, **Skip** brings the next one, and **Dismiss** stops it.
+2. Type the call. Once you have finished typing it, the aids show your QSOs with it before and
+   what you noted, then the scripts for the mode as the steps of the exchange (the report, name
+   and QTH, your station, the weather, the close), written out with your station's facts. In a
+   panel taller than 320 points a couple of suggestions for the conversation follow; in a
+   shorter one, the title line says how many wait.
+3. Click the open step to copy its script for your keyer or digital-mode program: it gets a
+   tick, and the next step opens. Click any step to open it again. A script's **Dismiss** hides
+   it until the menu's **Scripts** ticks it again. On a suggestion, **Note** starts a note on
+   its topic, **Skip** brings another, and **Dismiss** stops it.
 4. Control-click the aids for their menu: which scripts show, **Station Facts…** (your name,
    QTH, weather and the rest), how many suggestions, the text size and the look.
 
@@ -497,30 +500,74 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
 “Elmer” Operating Aids, or its button in the console's or the Map's toolbar; the styles' layouts have it under the QSO panel)
-shows, for the contact in the QSO panel: the style's facts, your QSOs with the call before, the
-**scripts** for the mode, then one to three **suggestions**. Control-click anywhere on the aids
-for their menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or
-copy.
+shows five blocks for the contact in the QSO panel, always in this order:
 
-The style's facts:
+- **Now**: the style's facts, what matters most first.
+- **Send next**: the **scripts** for the mode, as the steps of the exchange.
+- **Before**: your QSOs with the call.
+- **You might**: one to three **suggestions**.
+- **Reference**: the band plan for the band in the QSO panel, and the Q-codes.
 
-- **Chasing**: the opportunities, where the call in the QSO panel stands ("Opportunity 2 of 7: New
-  DXCC entity (Japan). Spotted 3 min ago."), a duplicate warning, a reminder when the QSO panel's
-  frequency or mode differs from the spot's, and the next opportunity with **Next**, which
-  chooses it on the map. **Show the Opportunities** in the menu turns them off and on.
-- **Contest**: the running contest and what you send, the exchange to copy (its fields), and
-  whether the call is a duplicate under the contest's own rule; or that no contest is running
-  (**Contest…** in the QSO panel starts one).
-- **Portable**: the station's state: the activation's progress, **Ready to log** (or what is
-  missing), the duplicate check, **Saved locally** or **Not saved yet**, and, for the upload
-  services this log uses, **Synced** or **Waiting to sync** (or, offline, how many wait). While
-  Portable is chosen the Map's spots come from Spothole every 5 minutes instead of 2, and the DX
-  cluster and PSKReporter's live feed, which stay connected all the time, are off.
+In Social there is no Now, and Before comes first. Control-click anywhere on the aids for their
+menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or copy. While
+you type a call the aids stay as they are: they follow it once you have finished, when the lookup
+answers or you leave CALL.
 
-**Before**: how many QSOs you have had with the call in this log and the last one, then the
-newest of them (date, band and mode, their name and QTH, the reports; the notes in the
-tooltip), and what you noted then. **Previous QSOs** in the menu lists none, the last one, the
-last three or the last ten (three at first in Social and Chasing, one in Portable and Contest).
+How much of each block shows depends on how tall the panel is, the same at every text size:
+
+| Block | Under 120 points | 120 to 320 points | Over 320 points |
+|---|---|---|---|
+| Now | One line, cut at its end | What matters most, large; the rest on two lines at most | What matters most, large; the rest a line each |
+| Send next | The next step, on one line | The next step, open, and the one after it | Every step, the next one open |
+| Before | One line, in Social only | One line | Its first line, then your newest QSOs and your notes |
+| You might | Counted in the title line | Counted in the title line | As many as the menu says |
+| Reference | Not shown | With no call in the QSO panel | With no call in the QSO panel, or when you ask for it |
+
+Rest the pointer on a line that is cut short to read it all. Each block has a heading over it when
+the panel is taller than 320 points. In a window of its own the panel opens 360 by 440 points, so
+that every block shows, and can be as low as 90 points. In the Operating Console the styles'
+layouts give it 20 to 30 percent of the height, so there it mostly shows its middle form. With no
+operating style chosen, it says that the aids come with one.
+
+**Now**, by style:
+
+- **Chasing**: where the call in the QSO panel stands among the opportunities ("Opportunity 2
+  of 7: New DXCC entity (Japan). Spotted 3 min ago."), and the next opportunity with **Next**,
+  which chooses it on the map. What to heed comes first, and larger: a duplicate, then a
+  reminder when the QSO panel's frequency or mode isn't the spot's. **Show the Opportunities** in the menu
+  turns them off and on.
+- **Contest**: whether the call is a duplicate under the contest's own rule; what the exchange
+  still needs; what the lookup filled, which you still have to hear ("From the lookup, so listen
+  for it: CQZ 5"); and the running contest. Before a call, the exchange to copy. With no contest
+  running it says so (**Contest…** in the QSO panel starts one). It doesn't say whether a station
+  is a new multiplier: ADIF Lint doesn't know a contest's multipliers.
+- **Portable**: the station's state: the activation's count, as a number and a bar from its
+  first QSO on, **Ready to log** (or what is missing), the duplicate check, **Saved locally** or
+  **Not saved yet**, and, for the upload services this log uses, **Synced** or **Waiting to
+  sync** (or, offline, how many wait). While Portable is chosen the Map's spots come from
+  Spothole every 5 minutes instead of 2, and the DX cluster and PSKReporter's live feed, which
+  stay connected all the time, are off.
+
+**Before** says how many QSOs you have had with the call in this log and when the last was, or
+that this is the first. In a panel taller than 320 points the newest of them follow (date, band
+and mode, their name and QTH, the reports; the notes in the tooltip), and what you noted then.
+**Previous QSOs** in the menu lists none, the last one, the last three or the last ten (three at
+first in Social and Chasing, one in Portable and Contest).
+
+**Reference**, while no call is in the QSO panel (or, in a tall panel, with **Show the Reference
+During a Contact** ticked in the menu):
+
+- **Band plan**: the IARU's plan for the band in the QSO panel, in the IARU Region your callsign
+  is in: each part of the band with what it is for ("Beacons: don't transmit", "DX first"), and,
+  in a tall panel, the centres of activity. The plans are each Region's own (Region 1, October
+  2020; Region 2, September 2020; Region 3, November 2024), for 160 to 10 metres. They are
+  recommendations and can be wider than your licence, so the panel says under each that your
+  licence's limits come first. Point at that line for the plan's source.
+- **Q-codes**: the twenty the IARU lists for use on the air, with what each means (the ITU's
+  meanings, shortened). With a question mark each asks the same thing.
+
+Click **Band plan** or **Q-codes** to open or close it. Until ADIF Lint starts again, the panel keeps
+which are open, and Show the Reference During a Contact.
 
 #### Scripts
 
@@ -540,7 +587,7 @@ ADIF Lint is in; CW, keyboard and WSJT-X ones are as they are sent on the air.
 | Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them, Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them; on WSJT-X, its standard sequence (CQ and grid, report, R and report, RR73, 73) |
 | Chasing | Call the DX: your full call, once; When they come back to you (the report and thanks) |
 | Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call; on WSJT-X, ARRL Field Day's sequence |
-| Portable | Is the frequency in use?, Call CQ POTA (with your park), Report and state, Park to park: your park, Thanks and the next |
+| Portable | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks and the next, then Your station and Your weather |
 
 They follow conventions their sources set out: the IARU's *Ethics and Operating Procedures
 for the Radio Amateur* (4th edition, 2026) for CW and phone (listening, then "QRL? DE" and your
@@ -550,9 +597,15 @@ report once, the serial number and the rest twice); the WSJT-X User Guide (3.2) 
 FT4; the DX Code of Conduct for calling DX; and docs.pota.app for POTA, which requires no
 exchange (a real report and your state are usual; park to park, your park after the report).
 
+The scripts are the steps of the exchange, in their order. The next step is open: its name, with
+**Copy** and **Dismiss** beside it, over its script in an outlined box (monospaced, except on
+phone). The other steps are a line each, with their script in the tooltip. Click anywhere on the
+open script, or **Copy**, to put it on the clipboard as written out, to paste into a keyer or a
+digital-mode program: it gets a tick, and the next step opens. Click any step to open it again, to
+send it twice, say. Another call, style or mode starts again from the first step. VoiceOver says
+each step's number, whether it is open and whether it was copied, and after a copy names the next.
+
 A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
-**Copy** puts the script, as written out, on the clipboard, to paste into a keyer or a
-digital-mode program.
 
 ![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH, each with Copy and Dismiss](images/operating-aids-scripts.png)
  The menu's **Scripts** ticks which show for the style and mode, chooses
@@ -610,29 +663,40 @@ comes from in its tooltip:
   (docs.pota.app).
 
 In Social, suggestions skip anything the notes already cover, this QSO's or earlier ones', and
-say so when that is why ("Not in your notes from 2 earlier QSOs with K1ABC"). Beside each:
+say so when that is why ("Not in your notes from 2 earlier QSOs with K1ABC").
+
+They show in a panel taller than 320 points. In a shorter one the title line says how many wait
+("2 suggestions wait"), and its tooltip lists them. When new suggestions come (the menu's **New
+suggestions** says when), the ones you have seen go to the back, so every other suggestion for the
+contact comes up before you see one again. Where nobody sees them, in a short panel or a closed
+one, they are chosen again at each change, so the ones counted are always the contact's in hand.
+Beside each:
 
 - **Note** starts a note on that topic in NOTES (or COMMENT), such as "Station: ", with the
   caret after it for you to finish or delete. That topic isn't suggested again for the call.
-- **Skip** brings the next suggestion.
-- **Dismiss** stops suggesting it; **Bring Back Dismissed Suggestions** in the menu undoes that.
+- **Skip** puts it at the back and brings another.
+- **Dismiss** stops suggesting it, for good; **Bring Back Dismissed Suggestions** in the menu
+  undoes that. When nothing is left to suggest because of what you dismissed, the panel says so,
+  with **Bring Back** beside it.
 
 #### The menu
 
-**Hide** hides the aids until ADIF Lint starts again. Control-click the aids (VoiceOver: Show
-Menu) for, in each style:
+**Hide**, in the title line, hides the aids until ADIF Lint starts again, and **Show** brings them
+back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
 
-- **Suggestions at once**: Off, Minimal (one), Standard (two) or More (three). Off hides the
-  aids' facts and scripts too.
-- **New suggestions**: at natural pauses (a new call, the lookup's answer, a QSO logged),
-  after each QSO, or only when you press Skip. They never change while you type.
+- **Suggestions at once**: Off, 1, 2 or 3, the same in every style. Off stops the suggestions
+  alone: the other blocks stay as they are.
+- **New suggestions**: at natural pauses (a new call, a QSO logged), after each QSO, or only
+  when you press Skip. A call counts once you have finished typing it, so they never change
+  while you type.
 - **Topics**: each topic on or off, **Good practice** among them. Work and projects, and stage
   of life, are off until you turn them on, and are worded for when the other operator brings
   them up.
-- **Scripts** and **Previous QSOs**, as above.
+- **Scripts**, **Previous QSOs** and **Show the Reference During a Contact** (in a panel taller
+  than 320 points), as above.
 - **Text Size**: small, medium or large.
-- **Prompt Style**: the **layout** (a **List**; **Cards**, a card for each line, tinted in the
-  colour, with the groups' headings between them; or a **Status Display**, a dark block lit in the
+- **Prompt Style**: the **layout** (a **List**, each line with its symbol, the blocks one under
+  another; **Cards**, each block on a card of its own, tinted in the colour; or a **Status Display**, a dark block lit in the
   colour, as the Clocks are, the same in light and dark), the **font** (System, Rounded, Monospaced
   or Serif) and the **colour** (Plain; **The Operating Style's**: Social purple, Chasing orange,
   Contest red, Portable green; the Accent Colour; or the status displays' green, amber or blue). In
@@ -644,8 +708,9 @@ Menu) for, in each style:
 
 The panel can be beside the Map or a frame or tab in the Operating Console; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
-suggestion as "Suggestion: …", so it isn't mistaken for a fact, and names the script each
-**Copy** copies ("Copy: Answer a CQ").
+block as a group by its name, each suggestion as "Suggestion: …", so it isn't mistaken for a
+fact, and the activation's bar as its count, and names the script each **Copy** copies ("Copy:
+Answer a CQ").
 
 ### Contests and Field Day
 
@@ -799,7 +864,7 @@ something you type in.
 | **Activations & Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
-| **“Elmer” Operating Aids** | The operating style's facts, your QSOs with the call before, the scripts and suggestions for the contact ([“Elmer” Operating Aids](#elmer-operating-aids)). |
+| **“Elmer” Operating Aids** | The operating style's facts, the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
 

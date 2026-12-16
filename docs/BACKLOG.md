@@ -224,7 +224,7 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
 
 ### Operating Aids → Elmer Panel
 
-The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and topics are in `src/core/adif_aids.cpp`, its scripts in `src/core/adif_scripts.cpp`, and its menu in `src/plugin/ADIFLint.mm`.
+The panel is registry id `aids` in `src/plugin/PanelTable.mm`. Its suggestions, topics and which blocks show at a height are in `src/core/adif_aids.cpp`, its scripts and their steps in `src/core/adif_scripts.cpp`, its Q-codes and band plans in `src/core/adif_reference.cpp`, its view controller and menu in `src/plugin/Panels/Qso/AidsPanel.mm`, and what its blocks say in `AidsBlocks.mm` beside it.
 
 - [x] Rename the Operating Aids panel to "Elmer".
   - **Today:** the title is `N(@"Operating Aids")` in `src/plugin/Panels.mm`. The Panels menu, the Map's toolbar button and USER_GUIDE all use it. Translations live in `data/lang/*.json` (de, es, fr, ja, ko).
@@ -240,50 +240,93 @@ The panel is registry id `aids` in `src/plugin/Panels.mm`. Its suggestions and t
     「Elmer」運用サポート, “Elmer” 운용 도움 (each language's own quotation marks; Spanish and French put the name after the noun).
     The owner accepted these names "for now" (2026-11-23). The aids' heading inside the panel names no style ("Operating Aids",
     ": off", ": hidden"), at the owner's request. The panel's title is `N(@"“Elmer” Operating Aids")` in `src/plugin/PanelTable.mm`;
-    the id `aids` and the command identifier are unchanged. The owner's check by hand is pending.
-- [ ] Separate scripted prompt bubbles from suggested prompt bubbles.
+    the id `aids` and the command identifier are unchanged. The owner's check by hand is pending. Since 2026-12-15 Off stops only
+    the suggestions, so the heading is "Operating Aids" or ": hidden"; ": off" is retired.
+- [x] Separate scripted prompt bubbles from suggested prompt bubbles.
   - Scripted: exactly what to say.
   - Suggested: general operating best practices, including Q-codes, etc.
   - **Today:** scripts and suggestions appear in the same panel, and Prompt Style (List, Cards, Minimal) sets the layout. Suggestions are labelled "Suggestion:" for VoiceOver, so they are not mistaken for facts. No Q-code reference exists in the code; `QRL?` appears only inside scripts.
   - **Build:** the Q-codes for Suggested need a data table, since none exists.
   - **Decide:** the visual difference that works in all three layouts (for example separate groups, a colour, or a "Script" label), and which Q-codes to include.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Send next and You might. Proposes separate blocks, scripts boxed in the typeface they are sent in and suggestions as plain sentences (position and shape, so it works in all three looks), with Q-codes in a Reference block.
-- [ ] Improve suggestions: the number of selections displayed is inconsistent and the menu options are vague.
+  - **Decided 2026-12-15 (the owner, on the elmer2 sheet, question 5 as built):** the Q-codes are the twenty the IARU's
+    *Ethics and Operating Procedures for the Radio Amateur* lists for use on the air, with their meanings from Recommendation
+    ITU-R M.1172, shortened.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): the scripts are **Send next**, the open step's script in
+    an outlined box, monospaced except on phone; the suggestions are **You might**, plain sentences in a block of their own;
+    the Q-codes are in **Reference** (`src/core/adif_reference.cpp`, each with its source). The blocks keep their place and
+    shape in all three looks; Cards give each block a card.
+- [x] Improve suggestions: the number of selections displayed is inconsistent and the menu options are vague.
   - **Correction:** the count is inconsistent by design. `shown()` in `src/core/adif_aids.cpp` shows one fewer than the level's label for Chasing, Contest and Portable: Standard (two) shows one, and More (three) shows two. Topics already covered in the notes are also skipped, which reduces the count further.
   - **Build:** either make the displayed count match the label, or relabel the menu. Make each option's wording specific: "Suggestions at once" (Off, 1, 2 or 3), "New suggestions" (when they change), "Topics" and "Prompt Style" (the aids menu in `src/plugin/ADIFLint.mm`).
   - **Decide:** which fix to make, and the new wording for each option.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, You might. Proposes making the count match the label ("Suggestions at once: Off, 1, 2, 3"), and the header saying how many wait when the frame is too short to show them.
-- [ ] Make new suggestions new: a natural pause brings back the same ones, and dismissing them all leaves the panel silently empty.
+  - **Decided 2026-12-15 (the owner, on the elmer2 sheet):** the count matches the label, Off, 1, 2 or 3, the same in every
+    style. Question 6 changed what was built: **Off** hides only the suggestions (the You might block and the title line's
+    count), and the panel's other blocks stay.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): "Suggestions at once" reads Off, 1, 2, 3 and shows that
+    many, less any your notes already cover; "New suggestions", "Topics" and "Prompt Style" keep their names. At 320 points or
+    less the title line says how many wait, with them in its tooltip.
+- [x] Make new suggestions new: a natural pause brings back the same ones, and dismissing them all leaves the panel silently empty.
   - **Found:** by the owner, 2026-11-18, testing Operating Aids with VoiceOver: after dismissing the suggestions shown, typing a new call brought none, and the natural-pause timing seemed to do nothing. Not caused by the windowing spike's containment: the aids are worked out the same whether the panel shows, docked or not.
   - **Today:** `aids::suggest` (`src/core/adif_aids.cpp`) picks from one list in a fixed order (style, mode, before or during a contact, what the notes cover, minus the dismissed), starting at `skip`, which `updateAids` (`src/plugin/Panels/Qso/AidsPanel.mm`) resets to 0 for each new call. So each natural pause (a new call, the lookup's answer, a QSO logged) chooses afresh but gets the same suggestions; only Skip moves along. Dismiss is for good (the `aidsDismissed` setting): Chasing has seven prompts during a contact, so seven Dismiss presses leave no suggestion for any call until Bring Back Dismissed Suggestions, and the panel doesn't say why it is empty. Each keystroke in CALL counts as a new call, though USER_GUIDE says suggestions "never change while you type" (the same suggestions come back, so it mostly doesn't show). Checked by calling `aids::suggest` directly: Chasing at Standard gives `phonetics` for W1AW, K1JT and N0AX alike (`dx-listen` after one Skip), and nothing after seven dismissals; Social gives `name-qth` and `report` for each call, and nothing after nine.
   - **Build:** a natural pause moves on to the next suggestions (an offset kept across calls, which Skip also advances); when every suggestion for the style is dismissed, a line says so, with Bring Back Dismissed Suggestions; a call counts as new once it settles (the lookup's answer, or leaving the field), not at each keystroke, as USER_GUIDE says. Tests in `tests/adif_tests.cpp` for each.
   - **Decide:** whether a dismissed suggestion stays dismissed for good (today) or only for this call or session; and whether the next suggestions follow the list's order or the QSO's progress.
   - **Design:** goes with "Improve suggestions" above and docs/PANEL_PRESENTATIONS.md (Operating Aids, You might).
+  - **Decided 2026-12-15 (the owner, on the elmer2 sheet, questions 3 and 4 as built):** Dismiss lasts for good, as before;
+    the next suggestions follow the list's order, moving on at each pause.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): `aids::Suggester` (`src/core/adif_aids.cpp`) sends the
+    suggestions seen to the back when new ones come, so every other one for the contact comes up first, and Skip puts one at
+    the back; unseen ones are chosen afresh. When nothing is left to suggest because of what was dismissed, the panel says
+    so, with Bring Back (`aids::allDismissed`). A call counts once it settles (the lookup's answer, or leaving CALL), not
+    at each key. Tested in `tests/adif_tests.cpp` (`testSuggesterTurns`) and the harness's OperatingAidsPanel.
 - [ ] Add practical guidance for split operation and Fox and Hound, including how to tell when the other station may be doing so.
   - **Today:** no split or Fox and Hound topic. The topics are weather, getting started, interests, clubs, local area, QSL, work, stage of life, closing and good practice (`src/core/adif_aids.cpp`).
   - **Terms, checked 2026-11-09:** split operation means transmitting on one frequency and listening on another, so callers can hear the DX station (OnAllBands, "What is Split Operation in Ham Radio?"). Split also keeps distant stations out of a pile-up's noise (Wikipedia, "DXpedition"). On CW and RTTY, the DX station sends "UP" or "UP 2" after a contact, and the usual shift is 2–5 or 10 kHz; on phone, a DXpedition gives a listening range instead (transmit on 14.195 MHz, listen from 14.200 to 14.210 MHz) (OnAllBands). That is one source. A second OnAllBands article (K8MSH, 12 October 2026) describes a DX station announcing "listening up five" during a pile-up. Both are from one publisher, so confirm the convention against an independent source before writing text. The same article gives a practical cue for the guidance: a station you can hear may not hear you because it is listening on another frequency, or because of antenna or noise differences at its end.
   - **Terms, FT8 Fox and Hound:** in WSJT-X, one DXpedition station (the Fox) sends in the 300–900 Hz audio passband, 60 Hz apart, and answers up to five Hounds in one transmission. Hounds call above 1000 Hz, and Hound mode forces the transmit frequency above 1000 Hz (HamPost, "Fox and Hound Mode: FT8 DXpedition Operating Explained"). So in FT8 the callers' offset is audio, not an "UP n" split.
   - **Decide:** the signs that another station may be using split or Fox and Hound (for example a Fox sending low in the passband and answering several callers at once, or on CW and RTTY a DX station sending "UP" after a contact), matched by keyword in the same way as the existing topics.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Now (Chasing). Proposes a warning in the Now block when the spot shows it, and the topic's text among the suggestions.
-- [ ] Add band plan details: frequencies used for different digital modes, DX calling frequencies, etc.
+- [x] Add band plan details: frequencies used for different digital modes, DX calling frequencies, etc.
   - **Today:** no band plan data exists in the code. A logging-software manual (N1MM Logger+, `n1mmwp.hamdocs.com/manual-operating/digital-modes/`) lists PSK31 calling frequencies by band, for example 3580 kHz on 80 m, 7035 kHz on 40 m and 14070 kHz on 20 m, and says they start from the IARU band plan. It lists no FT8 frequencies, so treat it as a cross-check, not a source.
   - **Build:** store the table as data in `src/core`, beside the existing reference tables.
   - **Decide:** the source and its date (the IARU and ARRL band plans), and the IARU region. Plans differ between Regions 1, 2 and 3, so the region must come from the station's DXCC entity or from a setting.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Reference. Proposes showing the plan for the band in the form while no contact is in hand.
+  - **Decided 2026-12-15 (the owner, approving the elmer2 sheet as built):** the IARU's own plans, one for each Region
+    (Region 1, 16 October 2020; Region 2, September 2020; Region 3, 6 November 2024), 160 to 10 metres; the Region from the
+    entity of your callsign. The ARRL's own plan is not included.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): Reference shows the plan for the band in the QSO panel
+    with no call in hand (or, in a tall panel, with Show the Reference During a Contact): each segment with its use, the
+    centres of activity in a tall panel, and a line saying that the licence's limits come first, its tooltip naming the
+    source. FT8 and WSPR frequencies show for Region 3 alone, the only plan that prints them. Left out, not filled from
+    memory: bands outside 160 to 10 metres, "contest preferred" notes and the other omissions listed in
+    `src/core/adif_reference.cpp`. Before anything more specific is said about US limits, check 47 CFR 97.301 and 97.305.
 - [ ] Add a chat-bot-style virtual Elmer that can be configured to personal taste (e.g., Q-code reference only, or coached mode).
   - **Today:** no chat, language-model or network code for this exists. The aids are rule-based.
   - **Constraint:** the app sends nothing to third parties without the user's explicit choice. Offline Mode and Slow Network Connection must stop any request, as `src/plugin/Network.mm` does. QSO data is personal (callsigns, names, locations).
   - **Decide:** the first version. Option A is an offline, rule-based guide over the existing topics and a Q-code table, with no network. Option B is a language-model provider, opt-in, with a stated data policy. Option A is the safer start. Define "Q-code reference only" and "coached mode" as concrete behaviours.
   - **Design:** not designed in docs/PANEL_PRESENTATIONS.md; the panel's tall form (over 320 points) is where it would live.
-- [ ] Arrange the aids as blocks in a fixed order (Now, Send next, Before, You might, Reference), each sized by the panel's height. *(Added 2026-11-18.)*
+- [x] Arrange the aids as blocks in a fixed order (Now, Send next, Before, You might, Reference), each sized by the panel's height. *(Added 2026-11-18.)*
   - **Today:** one list: the style's facts, your QSOs before, the scripts, then the suggestions, as a List, Cards or a Status Display. A short frame shows the top of the list and cuts off the rest.
   - **Build:** each block states what it shows under 120 points, from 120 to 320, and over 320. An activation's progress is a count and a bar in Now. In Social, Before leads.
   - **Decide:** whether the contest's Now block also shows QSOs per band (the Contest window lists them today).
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Design.
+  - **Decided 2026-12-15 (the owner, on the elmer2 sheet, questions 2 and 8 as built):** the contest's Now block lists no QSOs
+    per band (the Contest window does); the panel may go as low as 90 points (it was 160 in the console and 140 in its own
+    window), so the form for under 120 points can be reached.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): `aids::plan` (`src/core/adif_aids.cpp`) says which
+    blocks show and how much of each, under 120 points, from 120 to 320 and over 320, the same at every text size;
+    `ADIFAidsPanel` (`src/plugin/Panels/Qso/AidsPanel.mm`) gives it the panel's visible height. Built otherwise: see
+    docs/PANEL_PRESENTATIONS.md, Operating Aids, Built.
 - [ ] Show the exchange as steps, the next one open and the others a line each. *(Added 2026-11-18.)*
   - **Today:** scripts come in two phases, before a contact and during one (USER_GUIDE, Scripts). Within a phase every script shows in full.
   - **Decide:** whether copying a script moves to the next step by itself.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Send next.
+  - **Decided 2026-12-15 (the owner, on the elmer2 sheet, questions 1 and 7 as built):** copying moves on to the next step,
+    and a click on any step opens it again; Portable's scripts during a contact are in the order they are sent (the report
+    and state, park to park, the thanks and the next, then Your station and Your weather).
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): `scripts::Steps` (`src/core/adif_scripts.cpp`) keeps the
+    open step and those copied; another call, style or mode starts again from the first. Tested in `tests/adif_tests.cpp`
+    (`testScriptSteps`) and the harness's OperatingAidsPanel.
 ### Sync Activity Panel
 
 Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Panels/SyncActivity/SyncActivity.mm`.

@@ -3,8 +3,8 @@
 Status: **proposal** (2026-11-18), with the owner's decisions of that day marked **Decided**. Part 1
 is the cluster around the form: QSO, QSO Details, Static Map and Operating Aids. Part 2 is the tables
 (Log Table, Activations & Spots, Sync Activity), Clocks and the Interactive Map. When it was written
-nothing here was built. Since then the contact in hand on the Interactive Map has been built (2026-12-15); its
-section says what was built otherwise.
+nothing here was built. Since then the contact in hand on the Interactive Map and Operating Aids as blocks have been
+built (2026-12-15); their sections say what was built otherwise.
 
 ## What this document is
 
@@ -380,6 +380,28 @@ block.
 
 To decide, beyond the backlog: whether the contest block shows QSOs per band (the Contest window
 lists them today).
+
+**Built** (2026-12-15, the windowing spike's Proof, base73; `elmer2-report.md`), with the owner's answers to the
+preview's sheet: copying a step opens the next; no QSOs per band in a contest's Now; Dismiss for good; new suggestions
+in the list's order; the twenty Q-codes the IARU lists; Portable's scripts in the order they are sent; and a least
+height of 90 points. One answer changed what was built: **Off** in Suggestions at once hides only You might and the
+header's count, and the other blocks stay. Built otherwise than above:
+
+- Now in a contest says nothing about what is new: the code knows no contest's multipliers. It says what it knows: a
+  duplicate or not and under which rule, what is still to copy, and what the lookup filled, so has still to be heard.
+- Social under 120 points: Before takes Now's place, then the next script.
+- Before has no heading of its own; its first line starts with "Before". Headings show over 320 points alone.
+- From 120 to 320 points, the facts after the first share two lines at most; their tooltip has each in full.
+- No bar before an activation's first QSO.
+- Previous QSOs' "The Last Ten" still lists ten in a tall panel: the menu's choice wins over the design's three.
+- Portable's scripts changed order (the report first, then park to park and the thanks, then Your station and Your
+  weather), which the design didn't ask for.
+- The panel opens 360 by 440 points in a window of its own, so that every block shows at first; a size already kept
+  is left alone. Its least height is 90 points in a window and in a console frame.
+- Where nobody sees the suggestions (a short panel, or a closed one) they are chosen again at every change. Those seen
+  go to the back when new ones come, whether the panel shows the new ones or not.
+- The panel updates once a call settles: when the lookup answers, or CALL is left.
+- In the console the styles' layouts give the panel 20 to 30 percent of the height, so it mostly shows its middle form.
 
 ## What part 1 changes in the frames' sizes
 

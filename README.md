@@ -120,11 +120,13 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   two, arrange frames side by side or one above the other, move one to an edge, tab panels, or
   drag a frame beside another; thirteen built-in layouts keep your changes until **Reset
   Layout**, and **Save Layout As** keeps your own.
-- **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style: your QSOs with the
-  call before; **scripts** for the mode (phone, CW, RTTY and PSK, FT8 and FT4), written out
-  with your station's facts, to read or copy, and yours to edit; and suggestions, from the
-  familiar exchange to good operating practice (listening first, the DX Code of Conduct,
-  contest and POTA practice), each saying where it comes from.
+- **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style, as much
+  as the panel's height has room for: the style's facts, what matters most first; **scripts**
+  for the mode (phone, CW, RTTY and PSK, FT8 and FT4) as the steps of the exchange, written out
+  with your station's facts, a click copying one and opening the next, and yours to edit; your
+  QSOs with the call before; suggestions, from the familiar exchange to good operating practice
+  (listening first, the DX Code of Conduct, contest and POTA practice), each saying where it
+  comes from; and the IARU band plan for your Region, with the Q-codes in use on the air.
 - **Contests and Field Day**: ARRL Field Day, Winter Field Day or serial numbers, with the
   exchange asked for, duplicates warned by the contest's rule, and Cabrillo.
 - **Start Activation** and the **Activation Tracker** for POTA, WWFF and SOTA, each with
@@ -512,6 +514,11 @@ gives the details. Nextpad++, its host, is under the GPL v3 too.
 - `third_party/` holds the Nextpad++ plugin header (GPL v3) and the Scintilla headers
   (Scintilla licence); see [`third_party/README.md`](third_party/README.md).
 - HamQTH data is credited in the Enrich window, as HamQTH asks.
+- Operating Aids' band plans are the IARU Regions' own (Region 1, October 2020; Region 2,
+  September 2020; Region 3, November 2024), and its Q-codes those that the IARU's *Ethics and
+  Operating Procedures for the Radio Amateur* lists for use on the air, with their meanings
+  from Recommendation ITU-R M.1172, in words of our own. Each table names its source
+  (`src/core/adif_reference.cpp`).
 
 Nextpad++ and Notepad++ are the names of their respective projects. QRZ.com, LoTW, Club
 Log, eQSL, POTA, WWFF and SOTA are the names of their services and programs; ADIF Lint is

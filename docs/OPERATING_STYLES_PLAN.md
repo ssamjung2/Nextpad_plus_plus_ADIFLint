@@ -190,7 +190,8 @@ assistance, not authoritative safety advice.
 
 Provide global and per-style controls for:
 
-- Operating Aids: **Off**, **Minimal**, **Standard**, or **More**;
+- Operating Aids' suggestions at once: **Off**, **1**, **2**, or **3** (Off stops the suggestions
+  alone; the rest of the aids stay);
 - prompt timing: **At natural pauses**, **After each QSO**, or **Manual**;
 - topic categories and portable connectivity/power cues;
 - local use of contact history;
@@ -539,7 +540,8 @@ toolbar (Stage 2); they are still open to review.
 - **Stage 3 is complete (2026-10-31).**
   - The library is `src/core/adif_aids.{h,cpp}`: 16 curated prompts in the order of a QSO,
     13 topics (age and career off at first, with no Note words for age), levels Off, Minimal,
-    Standard and More, and timings (natural pauses, after each QSO, only on Skip). Suggestions
+    Standard and More (since 2026-12-15 Off, 1, 2 and 3, the count the same in every style, Off
+    stopping the suggestions alone), and timings (natural pauses, after each QSO, only on Skip). Suggestions
     skip topics the notes already cover (word starts, so "net" doesn't match "internet"),
     dismissed prompts and topics turned off, and give a reason when it isn't plain.
     `testOperatingAids` covers it.

@@ -417,7 +417,7 @@ autosave name) never change; the panel table maps each id to its name.
 | Settings' pages (J2a, 2026-11-28) | Station and Profiles (`ADIFProfilesPage`, key `profiles`); Preferences (`ADIFPreferencesPage`, key `application`); Online Accounts | Station & Profiles (`ADIFStationPage`, key `station`); Linting, new (`ADIFLintingPage`, key `linting`); General (`ADIFGeneralPage`, key `general`); Accounts. `ADIFProfilesPage` and `ADIFPreferencesPage` retired; the old keys aliases in the page table (`settingspage::aliases`) |
 | Settings' pages (J2b, 2026-11-29) | QSO Data (`ADIFQsoDataPage`, key `data`), POTA (`ADIFPotaPage`, key `pota`) and Map (`ADIFMapPage`, key `map`), each dataset a card | Reference Data (`ADIFReferenceDataPage`, key `data`): Lookups, Parks and Map detail, each dataset a row (`downloadRow`). The three classes retired (`tools/check_layers.py`); `pota` and `map` aliases in the page table |
 | Settings' rows (J3a, 2026-11-29) | `field` (a label with a colon) and `toggleRow`, and each page's own rows; switches in cards' headings; Map Display's own dimming loop | `settingRow` making an `ADIFSettingRow` on six pages (no colons in Settings); `setAvailable:reason:`, Settings' one dimming rule; the header switches rows; Database's questions as sheets |
-| “Elmer” Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel`; its view `UI/AidsView` |
+| “Elmer” Operating Aids | `ADIFAidsView` (`NewQsoPanel.h`), `ADIFAidsPage` (`ADIFLint.mm`) | In `Panels/Qso/` with New QSO, whose live values it reads (decided 2026-11-17, WINDOWING_SPIKE.md); `ADIFAidsPanel` (`AidsPanel.mm`, done in the Proof, base73), what its blocks say in `AidsBlocks.mm`; its view `UI/AidsView` |
 | Settings | `ADIFSettingsPanel` (an `NSObject`, `SettingsPanel.mm`); its window made in `ADIFLint.mm`; `ADIFSettingsPage` (`ADIFLint.mm`) | `Settings/`: `ADIFSettingsWindow` and an `ADIF…Page` per page, each extending `ADIFSettingsPage` (`SettingsPage`), with the page table `settingspage::all()` (`PageTable`), done 2026-11-18 |
 | Spot Configuration, Your Station (as panels) | `gSectionPanels` (`ADIFLint.mm`), `takeSection:`/`returnSection:` (`SettingsPanel.mm`) | `Settings/SectionPanels`: each panel's content an `ADIFSectionPanel` view controller (its scroll view and flipped document), done 2026-11-18 |
 | Log Table, Activations & Spots | `logtools::` in `LogTools.mm` beside 13 task windows; `ADIFToolWindow` | `Panels/LogTable/`, `Panels/Spots/`; the table as `ADIFRecordsTable` |
@@ -437,8 +437,8 @@ Where it stands (2026-11-23): H6 (2026-11-16) and H6b (2026-11-23) renamed the c
 Map's look is `ADIFMapLook` (`applyLook`, `fillLook`, `savedLook`), apart from the operating styles, which keep
 "style"; `kStaticMap` and `kMapAppearance` name the ids `contactmap` and `mapstyle`; Enrich Log's window is
 `ADIFEnrichLogWindow` and Operating Aids' document `ADIFAidsDocument`; every view identifier is lower case (none is
-stored); H6c (2026-11-23) named every panel by its id (`ADIFDockItem` retired). Left: Operating Aids' view controller,
-`ADIFAidsPanel`. Since h8m3a (2026-12-06) the Map's floating controls' view is
+stored); H6c (2026-11-23) named every panel by its id (`ADIFDockItem` retired). Operating Aids' view controller is
+`ADIFAidsPanel` since the Proof (elmer2, base73, 2026-12-15; it was a plain `NSViewController`). Since h8m3a (2026-12-06) the Map's floating controls' view is
 `ADIFFloatingControlsView` (it was `ADIFMapPanel`; that name is left free for the Map's own view controller, so it is
 not a retired name), and the parts of the Map's window are named by what they make: `makeHeader`, `makeSidebar`,
 `makeList`, `makeSelectedPanel`, `makeFloatingControls`, `makeFooter`, `makePanes` (`MapInternal.h`). The vocabulary
@@ -580,7 +580,20 @@ rewriting it.
   and a line in the harness's containment list; the last two could follow from the entry. Its first check, the
   “Elmer” Operating Aids rename (2026-11-24): a panel's new name took its entry (title and tip), the five tables, its window and the
   sentences that name it; every place that shows the name, its window's title included (by its panel host since J4b,
-  2026-12-02, following the language), follows from the entry.
+  2026-12-02, following the language), follows from the entry. The Proof's panel (elmer2, base73, 2026-12-15): Operating Aids as
+  blocks sized by the panel's height took its entry (one number, its least height, 160 to 90 points), its view controller
+  (`ADIFAidsPanel`, which knows its visible height) and its module (`AidsBlocks.mm`); the console, the Panels menu, the frames
+  and the layouts followed with nothing else touched. Beyond them, each recorded for the Review with what would have saved it
+  (`elmer2-report.md`, "Places touched"): the window's least size set a second time in `makeAidsPanel` (`contentMinSize`;
+  the two had differed, 140 and 160) (the host taking it from the entry); three lines in `CMakeLists.txt` (sources found by
+  folder, or this section naming the line); `activationCounts` in `Services/Station`, because the activation's progress came
+  as one finished sentence and a bar needs its numbers (services handing over values, the panel making the sentence); an
+  observer of AppKit's end of editing for the whole plugin, because New QSO tells nobody that a field was left (New QSO's
+  model saying once that the contact's call is entered; `Services/CurrentQso`'s `settled()` says it for the Map since the
+  same base); a new surface's parts declared, registered and listed in three harness files (a surface registering itself
+  from its own file); the view controller's class and least size repeated in `PanelHosts.mm` (read from the panel table);
+  and `Unopened.mm`'s wait for a call to count (one shared "type a call and wait until it counts" helper; there are three).
+  Its view, `UI/AidsView`, is the panel's alone and could move to `Panels/Qso/`.
 - **A Settings page**: an entry in the page table and its `…Page` in `Settings/Pages/`; the sidebar,
   search and section panels follow. A page renamed or merged keeps its old key as an alias in the
   page table, with its old title for search (J2a, 2026-11-28); nothing compares page keys by hand.
