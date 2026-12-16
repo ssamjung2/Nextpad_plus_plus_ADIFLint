@@ -4,6 +4,7 @@
 #import "Services/Capture.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Files.h"
 
 #import "Foundation/PluginHost.h"
 #import "Services/Sync.h"
@@ -35,15 +36,6 @@ namespace {
 using adif::apps::Protocol;
 using capture::Row;
 
-std::string baseName(const std::string &p) {
-    size_t slash = p.find_last_of('/');
-    return slash == std::string::npos ? p : p.substr(slash + 1);
-}
-std::string join(const std::vector<std::string> &v, const char *sep) {
-    std::string out;
-    for (const std::string &s : v) out += (out.empty() ? "" : sep) + s;
-    return out;
-}
 
 struct State {
     ADIFToolPane *w = nil;   // the panel's window's content
@@ -80,13 +72,13 @@ void setTarget(const std::string &p) {
     if (p.empty()) return;
     std::vector<std::string> files = capture::watchedFiles();
     if (std::find(files.begin(), files.end(), p) != files.end()) {
-        capture::setNote(trf("{file} is a watched file: QSOs added to it would come straight back. Choose another log.", {{"file", baseName(p)}}),
+        capture::setNote(trf("{file} is a watched file: QSOs added to it would come straight back. Choose another log.", {{"file", files::fileName(p)}}),
                          2);
         capture::refresh();
         return;
     }
     settings::monitorTarget.set(p);
-    capture::setNote(trf("Captured QSOs go into {file}.", {{"file", baseName(p)}}), -1);
+    capture::setNote(trf("Captured QSOs go into {file}.", {{"file", files::fileName(p)}}), -1);
     capture::flush();
     capture::refresh();
 }
@@ -112,7 +104,7 @@ void goToRow(NSInteger row) {
     const Row &r = capture::rows()[m.shown[(size_t)row]];
     if (!r.record || r.log.empty()) return;
     if (path() != r.log) {
-        capture::setNote(trf("Open {file} to see record {n}.", {{"file", baseName(r.log)}, {"n", std::to_string(r.record)}}), -1);
+        capture::setNote(trf("Open {file} to see record {n}.", {{"file", files::fileName(r.log)}, {"n", std::to_string(r.record)}}), -1);
         capture::refresh();
         return;
     }
@@ -174,7 +166,7 @@ void fillSources() {
         const adif::apps::Instance &i = *apps[k];
         const adif::apps::App *a = adif::apps::find(i.app);
         NSButton *b = (NSButton *)buttons[k + 1];
-        std::string name = a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name;
+        std::string name = a->protocol == Protocol::FileWatch && !i.path.empty() ? files::fileName(i.path) : a->name;
         b.title = [NSString stringWithFormat:@"%@ %zu", ADIFString(name), rowsOf(i.id)];  // UTF-8: %s would read the bytes as Mac Roman
         applications::Status st = applications::status(i.id);
         ADIFCapabilityState like = !i.on                                  ? ADIFCapabilityOff
@@ -209,15 +201,15 @@ void refresh() {
         if (const adif::apps::App *a = adif::apps::find(i.app)) {
             if (a->protocol == Protocol::Rigctld) continue;
             if (!i.on) ++off;
-            else names.push_back(a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name);
+            else names.push_back(a->protocol == Protocol::FileWatch && !i.path.empty() ? files::fileName(i.path) : a->name);
         }
-    std::string apps = names.empty() ? tr("nothing yet: add the programs in Settings, Applications") : join(names, ", ");
+    std::string apps = names.empty() ? tr("nothing yet: add the programs in Settings, Applications") : ADIFJoined(names, ", ");
     if (off) apps += " · " + trf("{n} switched off", {{"n", std::to_string(off)}});
     m.appsLabel.stringValue = ADIFString(apps);
     std::string t = capture::target();
     m.targetLabel.stringValue = t.empty() ? T(@"(none chosen)") : ADIFString(t).stringByAbbreviatingWithTildeInPath;
     [m.w setTarget:t.empty() ? T(@"Log: none chosen")
-                             : TF(path() == t ? @"Log: {name} (open)" : @"Log: {name}", @{@"name" : ADIFString(baseName(t))})];
+                             : TF(path() == t ? @"Log: {name} (open)" : @"Log: {name}", @{@"name" : ADIFString(files::fileName(t))})];
     m.startStop.title = capture::running() ? T(@"Stop") : T(@"Start");
     {  // Sync: each online logbook's state, in a line; Send Now when one has QSOs waiting.
         std::vector<std::string> parts;
@@ -236,7 +228,7 @@ void refresh() {
                                                                                                : trf("{n} sent", {{"n", std::to_string(st.sent)}})));
         }
         m.syncLine.stringValue = parts.empty() ? (pipes.empty() ? T(@"no pipelines: QSOs go into the log above") : T(@"no online logbook chosen"))
-                                               : ADIFString(join(parts, " · "));
+                                               : ADIFString(ADIFJoined(parts, " · "));
         m.syncLine.textColor = stopped ? theme::warning() : NSColor.labelColor;
         m.syncSend.enabled = waiting > 0 || stopped;
     }
@@ -249,9 +241,9 @@ void refresh() {
         if (!l.status.empty()) (l.severity == 2 ? problems : on).push_back(l.status);
     for (const std::string &w : capture::watchStatus()) on.push_back(trf("file {status}", {{"status", w}}));
     if (capture::running() && on.empty() && problems.empty()) problems.push_back(tr("nothing to listen to: add the programs in Settings, Applications"));
-    if (capture::running()) [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", join(on, " · ")}})) severity:on.empty() ? 2 : 3];
+    if (capture::running()) [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", ADIFJoined(on, " · ")}})) severity:on.empty() ? 2 : 3];
     else [m.w setHeadline:@"Stopped" severity:-1];
-    std::string status = join(problems, "; ");
+    std::string status = ADIFJoined(problems, "; ");
     int severity = problems.empty() ? capture::noteSeverity() : 2;
     if (!capture::note().empty()) status += (status.empty() ? "" : ". ") + capture::note();
     else if (problems.empty()) severity = -1;

@@ -6,6 +6,7 @@
 #import "Services/Country.h"
 #import "Services/Integrations.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Files.h"
 #import "Services/LocalDB.h"
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
@@ -90,11 +91,6 @@ int localMinutes() {
     struct tm tm {};
     localtime_r(&t, &tm);
     return tm.tm_hour * 60 + tm.tm_min;
-}
-
-std::string baseName(const std::string &p) {
-    size_t slash = p.find_last_of('/');
-    return slash == std::string::npos ? p : p.substr(slash + 1);
 }
 
 std::string get(const adif::FieldList &f, const char *name) {
@@ -520,7 +516,7 @@ void scanFileSources() {
                 std::vector<adif::CapturedQso> qsos;
                 for (adif::FieldList &f : taken) {
                     adif::CapturedQso q;
-                    q.source = baseName(file);
+                    q.source = files::fileName(file);
                     q.fields = std::move(f);
                     q.pipeline = p.id;
                     q.log = logDest->target;
@@ -603,10 +599,10 @@ std::string pipelineName(const sy::Pipeline &p) { return p.name.empty() ? tr("Lo
 std::string summary(const sy::Pipeline &p) {
     return sy::summary(p, [](const std::string &kind, const std::string &id) -> std::string {
         if (kind == "source") {
-            if (sy::isFileSource(id)) return baseName(sy::fileOf(id));
+            if (sy::isFileSource(id)) return files::fileName(sy::fileOf(id));
             if (const adif::apps::Instance *i = applications::instance(id))
                 if (const adif::apps::App *a = adif::apps::find(i->app))
-                    return a->protocol == adif::apps::Protocol::FileWatch && !i->path.empty() ? baseName(i->path) : std::string(a->name);
+                    return a->protocol == adif::apps::Protocol::FileWatch && !i->path.empty() ? files::fileName(i->path) : std::string(a->name);
             return tr("an application removed");
         }
         if (kind == "step") {
@@ -620,7 +616,7 @@ std::string summary(const sy::Pipeline &p) {
             if (st.kind == "remove" && !st.field.empty()) return trf("{field} removed", {{"field", st.field}});
             return tr("a step still to set up");
         }
-        if (kind == "log") return baseName(id);
+        if (kind == "log") return files::fileName(id);
         if (kind == "logbook") {
             std::string name = tr("a local logbook");
             localdb::with([&](dbn::Database &d) {

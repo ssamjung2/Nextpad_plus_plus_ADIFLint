@@ -2,6 +2,7 @@
 #import "Services/Capture.h"
 #import "Services/Applications.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Files.h"
 
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
@@ -45,10 +46,6 @@ constexpr off_t kMaxFileRead = 8 << 20;
 using adif::apps::Protocol;
 
 bool remoteAllowed() { return settings::monitorRemote.get(); }
-std::string baseName(const std::string &p) {
-    size_t slash = p.find_last_of('/');
-    return slash == std::string::npos ? p : p.substr(slash + 1);
-}
 std::vector<std::string> split(const std::string &s, char sep) {
     std::vector<std::string> out;
     size_t b = 0;
@@ -58,11 +55,6 @@ std::vector<std::string> split(const std::string &s, char sep) {
         if (e > b) out.push_back(s.substr(b, e - b));
         b = e + 1;
     }
-    return out;
-}
-std::string join(const std::vector<std::string> &v, const char *sep) {
-    std::string out;
-    for (const std::string &s : v) out += (out.empty() ? "" : sep) + s;
     return out;
 }
 // The files the applications watch (switched on, with a file), and which application watches each.
@@ -224,11 +216,11 @@ Where whereTo(const std::string &t, std::string *why) {
     bool known = false;
     std::vector<std::string> open = openFiles(&known);
     if (!known) {
-        *why = trf("{file} may be open in Nextpad++; switch to it", {{"file", baseName(t)}});
+        *why = trf("{file} may be open in Nextpad++; switch to it", {{"file", files::fileName(t)}});
         return Where::Queue;
     }
     if (std::find(open.begin(), open.end(), t) != open.end()) {
-        *why = trf("{file} is open in another tab; switch to it", {{"file", baseName(t)}});
+        *why = trf("{file} is open in another tab; switch to it", {{"file", files::fileName(t)}});
         return Where::Queue;
     }
     return Where::Disk;
@@ -264,7 +256,7 @@ bool writeDisk(const std::string &log, const std::vector<adif::CapturedQso> &qso
     if ([[NSFileManager defaultManager] fileExistsAtPath:file]) {
         NSData *d = [NSData dataWithContentsOfFile:file];
         if (!d) {
-            *why = trf("can't read {file}", {{"file", baseName(log)}});
+            *why = trf("can't read {file}", {{"file", files::fileName(log)}});
             return false;
         }
         before.assign((const char *)d.bytes, d.length);
@@ -275,7 +267,7 @@ bool writeDisk(const std::string &log, const std::vector<adif::CapturedQso> &qso
     if (after == before) return true;
     NSError *error = nil;
     if (![[NSData dataWithBytes:after.data() length:after.size()] writeToFile:file options:NSDataWritingAtomic error:&error]) {
-        *why = trf("can't write {file}: {why}", {{"file", baseName(log)}, {"why", ADIFStd(error.localizedDescription ?: @"?")}});
+        *why = trf("can't write {file}: {why}", {{"file", files::fileName(log)}, {"why", ADIFStd(error.localizedDescription ?: @"?")}});
         return false;
     }
     return true;
@@ -317,7 +309,7 @@ std::string outcomeText(const adif::CaptureOutcome &o, bool disk, int *severity)
 
 // A row's result names the log when it isn't Sync Activity's own (a Sync pipeline's).
 std::string inLog(const std::string &text, const std::string &log) {
-    return log == target() ? text : text + " " + trf("in {file}", {{"file", baseName(log)}});
+    return log == target() ? text : text + " " + trf("in {file}", {{"file", files::fileName(log)}});
 }
 
 // Queued rows for `log` got written: say where. A row is matched by its QSO's log now, as the queue's QSOs are: one queued with no log
@@ -414,7 +406,7 @@ void deliver(const std::vector<adif::CapturedQso> &qsos, bool quietDuplicates) {
         if (!ok) {
             stay.insert(stay.end(), fromQueue.begin(), fromQueue.end());
             if (!fresh.empty()) enqueue(stay, log, fresh, why, 2, quietDuplicates);
-            failWhy = trf("Can't add to {file}: {why}", {{"file", baseName(log)}, {"why", why}});
+            failWhy = trf("Can't add to {file}: {why}", {{"file", files::fileName(log)}, {"why", why}});
             continue;
         }
         bool disk = where == Where::Disk;
@@ -446,7 +438,7 @@ void deliver(const std::vector<adif::CapturedQso> &qsos, bool quietDuplicates) {
         m.note = plural(waiting, "QSO") + " waiting: " + waitWhy + ".";
         m.noteSeverity = 1;
     } else if (added) {
-        m.note = trf(logs.size() > 1 ? "Added {qsos}." : "Added {qsos} to {file}.", {{"qsos", plural(added, "QSO")}, {"file", baseName(lastLog)}});
+        m.note = trf(logs.size() > 1 ? "Added {qsos}." : "Added {qsos} to {file}.", {{"qsos", plural(added, "QSO")}, {"file", files::fileName(lastLog)}});
         m.noteSeverity = 3;
     }
 }
@@ -806,7 +798,7 @@ void startTcp(const ListenerRef &lp) {
 void saveOffsets() {
     std::vector<std::string> parts;
     for (const auto &w : m.watches) parts.push_back(std::to_string((unsigned long long)w->inode) + ":" + std::to_string((long long)w->offset));
-    settings::monitorFileOffsets.set(join(parts, "|"));
+    settings::monitorFileOffsets.set(ADIFJoined(parts, "|"));
 }
 
 void readWatch(const std::shared_ptr<Watch> &w);
@@ -837,7 +829,7 @@ void openVnode(const std::shared_ptr<Watch> &w) {
 void readWatch(const std::shared_ptr<Watch> &w) {
     struct stat st{};
     if (stat(w->path.c_str(), &st) != 0) {
-        w->status = trf("{file}: waiting for the file", {{"file", baseName(w->path)}});
+        w->status = trf("{file}: waiting for the file", {{"file", files::fileName(w->path)}});
         w->seen = false;
         return;
     }
@@ -852,7 +844,7 @@ void readWatch(const std::shared_ptr<Watch> &w) {
     }
     w->seen = true;
     if (!w->vnode) openVnode(w);
-    w->status = baseName(w->path);
+    w->status = files::fileName(w->path);
     if (st.st_size == w->offset) return;
     off_t want = std::min<off_t>(st.st_size - w->offset, kMaxFileRead);
     int fd = open(w->path.c_str(), O_RDONLY | O_CLOEXEC);
@@ -868,7 +860,7 @@ void readWatch(const std::shared_ptr<Watch> &w) {
     if (eor == std::string::npos) {
         if (chunk.size() > (1u << 20)) {  // a megabyte without a record: not an ADIF log
             w->offset = st.st_size;
-            w->status = trf("{file}: no ADIF records", {{"file", baseName(w->path)}});
+            w->status = trf("{file}: no ADIF records", {{"file", files::fileName(w->path)}});
             saveOffsets();
         }
         return;
@@ -876,7 +868,7 @@ void readWatch(const std::shared_ptr<Watch> &w) {
     size_t end = eor + 5;
     w->offset += (off_t)end;
     saveOffsets();
-    std::vector<adif::CapturedQso> qsos = adif::parseAdifPayload(chunk.substr(0, end), baseName(w->path));
+    std::vector<adif::CapturedQso> qsos = adif::parseAdifPayload(chunk.substr(0, end), files::fileName(w->path));
     for (adif::CapturedQso &q : qsos) q.app = w->app;
     if (!qsos.empty()) {
         applications::heard(w->app);
@@ -961,7 +953,7 @@ void startAll() {
             if (const adif::apps::Instance *i = applications::instance(id))
                 if (const adif::apps::App *a = adif::apps::find(i->app))
                     if (std::find(names.begin(), names.end(), a->name) == names.end()) names.push_back(a->name);
-        l->name = join(names, ", ");
+        l->name = ADIFJoined(names, ", ");
         m.listeners.push_back(l);
         if (spec.protocol == Protocol::LoggerTcp) startTcp(l);
         else startUdp(l);
@@ -1008,7 +1000,7 @@ void publishStatus() {
             auto w = std::find_if(m.watches.begin(), m.watches.end(), [&](const std::shared_ptr<Watch> &x) { return x->app == i.id; });
             bool waiting = w == m.watches.end() || !(*w)->seen;
             applications::setStatus(i.id, waiting ? applications::kProblem : applications::kListening,
-                                    waiting ? trf("Waiting for {file}.", {{"file", baseName(i.path)}}) : trf("Watching {file}.", {{"file", baseName(i.path)}}));
+                                    waiting ? trf("Waiting for {file}.", {{"file", files::fileName(i.path)}}) : trf("Watching {file}.", {{"file", files::fileName(i.path)}}));
             continue;
         }
         auto l = std::find_if(m.listeners.begin(), m.listeners.end(), [&](const ListenerRef &x) {
