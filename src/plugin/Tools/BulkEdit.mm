@@ -46,7 +46,7 @@ static struct {
     adif::ChangePlan plan;  // the changes previewed, on the records previewed: what Apply writes, the selection then being gone
 } bulk;
 
-void bulkClear(NSString *why) {
+static void bulkClear(NSString *why) {
     if (!bulk.w) return;
     bool had = bulk.previewCount > 0;
     bulk.previewCount = 0;
@@ -56,6 +56,13 @@ void bulkClear(NSString *why) {
     bulk.apply.title = T(@"Apply Changes");
     [bulk.w.pane setDefaultButton:bulk.preview];
     if (why && had) [bulk.w.pane setStatus:why severity:-1];
+}
+
+// The log was checked again, which a check with no edit does too (Check Log opening, a tab switch): the preview stays while Apply
+// can still write it as shown, on its log unchanged, or with another log active (Apply then asks for it back).
+void bulkDocumentChanged() {
+    if (!bulk.w || !bulk.previewCount || buffer() != bulk.buffer || current(scintilla(), bulk.planned)) return;
+    bulkClear(N(@"The log changed. Preview again."));
 }
 
 // A zone by IANA name ("America/Chicago"), else by abbreviation ("CST"); nil if unknown.

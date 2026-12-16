@@ -34,7 +34,7 @@ static adif::DupeOptions dupeOptions(NSTextField *f) {
     return o;
 }
 
-void dupesClear(NSString *why) {
+static void dupesClear(NSString *why) {
     if (!dupes.w) return;
     bool had = dupes.found > 0;
     dupes.found = 0;
@@ -43,6 +43,13 @@ void dupesClear(NSString *why) {
     dupes.remove.title = T(@"Remove Duplicates");
     [dupes.w.pane setDefaultButton:dupes.find];
     if (why && had) [dupes.w.pane setStatus:why severity:-1];
+}
+
+// The log was checked again, which a check with no edit does too: the list stays while Remove can still write it as shown, on its
+// log unchanged, or with another log active (Remove then asks for it back).
+void dupesDocumentChanged() {
+    if (!dupes.w || !dupes.found || buffer() != dupes.buffer || current(scintilla(), dupes.planned)) return;
+    dupesClear(N(@"The log changed. Find Duplicates again."));
 }
 
 static void dupesFind() {

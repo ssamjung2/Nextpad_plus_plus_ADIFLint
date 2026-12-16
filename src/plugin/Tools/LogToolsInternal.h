@@ -66,10 +66,10 @@ adif::Program trackerProgram();
 using logsfolder::kMaxLogBytes;
 
 // Tools/BulkEdit.mm
-void bulkClear(NSString *why);
+void bulkDocumentChanged();
 
 // Tools/RemoveDuplicates.mm
-void dupesClear(NSString *why);
+void dupesDocumentChanged();
 
 // Tools/CompareMerge.mm
 struct Cmp {

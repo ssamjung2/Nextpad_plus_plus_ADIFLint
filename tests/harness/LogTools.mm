@@ -644,6 +644,16 @@ void stale() {
               recordOf("K1AA").c_str(), recordOf("K1AC").c_str());
         pickScope(@"All records");
         H.pos = 0;
+        // The log checked again with no edit (Check Log opened, which checks it): the preview stays, the log being the one previewed.
+        shown(base);
+        [findButton(bw.contentView, @"Preview") performClick:nil];
+        bool previewed = findButton(bw.contentView, @"Apply 4 Changes") != nil;
+        int checked = gDocChecks;
+        run("Check Log...");
+        documentFollowed(checked);
+        [windowTitled(@"Check Log") orderOut:nil];
+        CHECK(previewed && findButton(bw.contentView, @"Apply 4 Changes") != nil,
+              "Bulk Edit, the log checked again with no edit: the preview stays (%s)", status(bw).c_str());
         [bw orderOut:nil];
     }
 
@@ -658,6 +668,13 @@ void stale() {
         CHECK(remove && H.doc == then && status(dw) == refused && tableRows(findTable(dw.contentView)) == 1,
               "Remove Duplicates, the log edited after the list was made: Remove writes nothing (%s), says so (%s), and finds them again",
               H.doc == then ? "so" : "written", status(dw).c_str());
+        // The log checked again with no edit: the list found stays.
+        int checked = gDocChecks;
+        run("Check Log...");
+        documentFollowed(checked);
+        [windowTitled(@"Check Log") orderOut:nil];
+        CHECK(findButton(dw.contentView, @"Remove 1 Record") != nil && tableRows(findTable(dw.contentView)) == 1,
+              "Remove Duplicates, the log checked again with no edit: the list stays (%s)", status(dw).c_str());
         [dw orderOut:nil];
     }
 

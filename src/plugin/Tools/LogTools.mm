@@ -9,8 +9,8 @@ namespace logtools {
 void documentChanged() {
     if (summary.w && summary.w.window.visible) summaryRefresh();
     if (tracker.w && tracker.w.window.visible) trackerRefresh();
-    bulkClear(N(@"The log changed. Preview again."));
-    dupesClear(N(@"The log changed. Find Duplicates again."));
+    bulkDocumentChanged();
+    dupesDocumentChanged();
     if (cmp.w && cmp.w.window.visible && cmp.ready) cmpPlan(true);
     if (pota.w && pota.w.window.visible) potaPlan();
 }
