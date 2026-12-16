@@ -5,6 +5,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Timers.h"
 
 #include "adif_worked.h"
 #include "adif_world.h"
@@ -179,8 +180,13 @@ struct Job {
     NSMutableArray<NSURLSessionTask *> *tasks = [NSMutableArray array];
     void (^progress)(NSString *) = nil;
     void (^finished)(BOOL, NSString *) = nil;
+    void (^checkDone)(BOOL, NSString *) = nil;  // a check's caller, until it is told
 };
 Job job;
+
+// The longest a whole check may take: past it, what is still on its way is cancelled and the check ends saying so (a request that
+// neither answers nor fails would otherwise hold Check Size for Network.mm's 15-minute limit).
+constexpr NSTimeInterval kCheckLimit = 120;
 
 void track(NSURLSessionTask *t) {
     if (t) [job.tasks addObject:t];
@@ -410,7 +416,10 @@ void stop() {
     job.checked = false;
     void (^finished)(BOOL, NSString *) = job.finished;
     job.finished = nil;
+    void (^checkDone)(BOOL, NSString *) = job.checkDone;  // a check's caller is told as a download's is
+    job.checkDone = nil;
     if (was && finished) finished(NO, T(@"Stopped. Nothing was kept."));
+    if (checkDone) checkDone(NO, T(@"Stopped. Nothing was kept."));
 }
 
 void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *message)) {
@@ -429,17 +438,28 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
     unsigned gen = ++job.generation;
     job.choice = choice, job.zoom = zoom, job.where = where;
     job.checking = true, job.checked = false;
+    job.checkDone = done;
     void (^end)(BOOL, NSString *) = ^(BOOL ok, NSString *message) {
         if (gen != job.generation) return;
         job.checking = false;
         job.checked = ok;
+        job.checkDone = nil;
         done(ok, message);
     };
+    ui::after(kCheckLimit, nil, ^(NSTimer *) {
+        if (gen != job.generation || !job.checking) return;
+        end(NO, T(@"Protomaps didn't answer in time. Try Check Size again later."));
+        ++job.generation;  // what is still on its way is ignored
+        for (NSURLSessionTask *t in job.tasks) [t cancel];
+        [job.tasks removeAllObjects];
+    });
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        std::vector<uint64_t> tiles = pm::coveringTiles(where.rings, 0, zoom);
+        // The tiles and the extract made from them, both here: the extract's index of the tiles is built off the main thread too.
+        auto *extract = new pm::Extract(pm::coveringTiles(where.rings, 0, zoom), where.bounds);
         dispatch_async(dispatch_get_main_queue(), ^{
+            std::unique_ptr<pm::Extract> made(extract);
             if (gen != job.generation) return;
-            job.extract = std::make_unique<pm::Extract>(tiles, where.bounds);
+            job.extract = std::move(made);
             track(ADIFFetchFile([NSURL URLWithString:@(kBuilds)], ^(NSData *body, NSString *error) {
                 if (gen != job.generation) return;
                 // The newest build: keys "YYYYMMDD.pmtiles", nothing else accepted.
