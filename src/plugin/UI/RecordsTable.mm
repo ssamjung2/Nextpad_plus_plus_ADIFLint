@@ -99,6 +99,10 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     BOOL _pendingKeep;
     std::vector<NSInteger> _shown;  // display order -> model row
     std::string _filter;            // upper case
+    // What the rows showed as new columns came (setColumns), for the next setRows with keys: the rows chosen, the scroll.
+    bool _carrying;
+    std::set<std::string> _carriedKeys;
+    NSPoint _carriedOrigin;
 }
 
 - (instancetype)init {
@@ -134,6 +138,27 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 
 - (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable {
     [self abandonEdit];  // before its column goes, which would end it as though it were done
+    // What the user made of the columns, by ident: the widths, the active one, and the order when a heading was dragged.
+    std::map<std::string, CGFloat> widths;
+    std::vector<std::string> dragged;
+    bool moved = false;
+    std::vector<size_t> order = [self columnOrder];
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (order[i] >= _columns.size()) continue;
+        moved = moved || order[i] != i;
+        dragged.push_back(_columns[order[i]].ident);
+    }
+    if (!moved) dragged.clear();
+    for (NSTableColumn *c in _table.tableColumns)
+        if (![c.identifier isEqualToString:@"__use"] && (size_t)c.identifier.integerValue < _columns.size())
+            widths[_columns[(size_t)c.identifier.integerValue].ident] = c.width;
+    const std::string active = _activeColumn >= 0 && (size_t)_activeColumn < _columns.size() ? _columns[(size_t)_activeColumn].ident : "";
+    _carrying = !_rows.empty() && _keys.size() == _rows.size();
+    _carriedKeys.clear();
+    if (_carrying) {
+        for (NSInteger r : [self selectedShownRows]) _carriedKeys.insert(_keys[(size_t)r]);
+        _carriedOrigin = _scroll.contentView.bounds.origin;
+    }
     // Quiet: new columns are not the user choosing "no sort" (the Log Table remembers its sort).
     _quiet = true;
     _scroll.documentView = _table;
@@ -150,15 +175,33 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     for (size_t i = 0; i < columns.size(); ++i) {
         NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier:[NSString stringWithFormat:@"%zu", i]];
         col.title = T(ADIFString(columns[i].title));
-        col.width = columns[i].width;
+        auto given = widths.find(columns[i].ident);
+        col.width = given != widths.end() ? given->second : columns[i].width;
         col.minWidth = 30;
         col.headerToolTip = ADIFString(columns[i].ident);
         if (sortable) col.sortDescriptorPrototype = [NSSortDescriptor sortDescriptorWithKey:col.identifier ascending:YES];
         [_table addTableColumn:col];
     }
+    // The columns that were there before, in the order they were dragged to; new ones where they are given.
+    std::vector<size_t> kept;
+    for (const std::string &ident : dragged)
+        for (size_t i = 0; i < columns.size(); ++i)
+            if (columns[i].ident == ident) kept.push_back(i);
+    std::vector<size_t> places;  // where the kept ones are given
+    for (size_t i = 0; i < columns.size(); ++i)
+        if (std::find(kept.begin(), kept.end(), i) != kept.end()) places.push_back(i);
+    const NSInteger first = checkboxes ? 1 : 0;
+    for (size_t k = 0; k < kept.size() && k < places.size(); ++k) {
+        NSInteger from = [_table columnWithIdentifier:[NSString stringWithFormat:@"%zu", kept[k]]], to = first + (NSInteger)places[k];
+        if (from >= 0 && from != to) [_table moveColumn:from toColumn:to];
+    }
+    _activeColumn = -1;
+    for (size_t i = 0; i < columns.size() && !active.empty(); ++i)
+        if (columns[i].ident == active) _activeColumn = (NSInteger)i;
     _table.sortDescriptors = @[];
     _quiet = false;
     _rows.clear();
+    _keys.clear();
     [self rebuild];
 }
 
@@ -203,11 +246,20 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
             if (it != oldTicks.end()) _ticked[i] = it->second;
         }
     }
+    const bool carried = _carrying && keyed;
+    if (carried) selectedKeys.insert(_carriedKeys.begin(), _carriedKeys.end());
+    _carrying = false;
+    _carriedKeys.clear();
     std::vector<NSInteger> select;
     if (keyed)
         for (size_t i = 0; i < rows.size(); ++i)
             if (selectedKeys.count(keys[i])) select.push_back((NSInteger)i);
     [self rebuildSelecting:select];
+    if (carried) {  // where it was before the columns came
+        [_table tile];
+        [_scroll.contentView scrollToPoint:[_scroll.contentView constrainBoundsRect:(NSRect){_carriedOrigin, _scroll.contentView.bounds.size}].origin];
+        [_scroll reflectScrolledClipView:_scroll.contentView];
+    }
 }
 
 - (void)setFilter:(NSString *)text {

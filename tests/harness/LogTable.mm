@@ -864,6 +864,36 @@ void rows() {
           "Log Table: Delete with a row chosen and no cell: nothing cleared (%s), and said: %s", H.doc == base ? "so" : "cleared",
           status().c_str());
 
+    // The columns made again (NAME arrives, in a record that sorts last): the rows chosen, the active column, a width given, a
+    // column moved and the scroll stay as they were.
+    std::string many = head;
+    for (int i = 0; i < 300; ++i) {
+        char call[8];
+        std::snprintf(call, sizeof call, "K%04d", i);
+        many += rec(call, "1200", "c");
+    }
+    shown(many);
+    auto column = [&](NSString *title) { return [gt tableColumnWithIdentifier:[NSString stringWithFormat:@"%ld", (long)colOf(title)]]; };
+    chosen = select({"K0150", "K0151"}, @"COMMENT");
+    column(@"COMMENT").width = 211;
+    [gt moveColumn:[gt columnWithIdentifier:column(@"CALL").identifier] toColumn:1];
+    [gt scrollRowToVisible:(NSInteger)gt.selectedRowIndexes.firstIndex];
+    [gt.enclosingScrollView.contentView scrollToPoint:NSMakePoint(0, NSMinY([gt rectOfRow:(NSInteger)gt.selectedRowIndexes.firstIndex]) - 60)];
+    [gt.enclosingScrollView reflectScrolledClipView:gt.enclosingScrollView.contentView];
+    const CGFloat scrolled = NSMinY(gt.visibleRect);
+    H.doc += rec("K9NEW", "2359", "new", "<NAME:3>BOB ");
+    follow();
+    const NSInteger active = [[tw valueForKey:@"activeColumn"] integerValue];
+    NSTableColumn *activeColumn = active < 0 ? nil : [gt tableColumnWithIdentifier:[NSString stringWithFormat:@"%ld", (long)active]];
+    CHECK(chosen && colOf(@"NAME") > 0 && calls() == "K0150 K0151" && [activeColumn.title isEqualToString:@"COMMENT"] &&
+              column(@"COMMENT").width == 211 && [gt.tableColumns[1].title isEqualToString:@"CALL"] && fabs(NSMinY(gt.visibleRect) - scrolled) < 1,
+          "Log Table: its columns made again (NAME arrived): the rows chosen (%s), the active column (%s), COMMENT's width (%g), CALL "
+          "moved first (%s first), the scroll (%g, was %g) kept",
+          calls().c_str(), activeColumn.title.UTF8String, column(@"COMMENT").width, gt.tableColumns[1].title.UTF8String, NSMinY(gt.visibleRect),
+          scrolled);
+    [gt moveColumn:[gt columnWithIdentifier:column(@"CALL").identifier] toColumn:colOf(@"CALL")];  // as the log has them again
+    column(@"COMMENT").width = 96;
+
     [gt.window makeFirstResponder:nil];
     H.doc = was;
     follow();

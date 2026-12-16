@@ -34,6 +34,8 @@ struct ADIFToolColumn {
 // last either way. Unset: ADIFNaturalCompare.
 @property(nonatomic, copy) int (^compareCells)(size_t column, const std::string &a, const std::string &b);
 
+// New columns keep, by ident, the widths given and the active column, and the order the headings were dragged to; the next
+// setRows with keys keeps the rows chosen and the scroll.
 - (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable;
 // Replaces the rows; tick boxes start ticked and the selection is cleared.
 // `severities` (optional) colours each row's text.
