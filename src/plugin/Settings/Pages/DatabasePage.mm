@@ -362,9 +362,22 @@ static long long dbBookOf(NSView *v) {
     [self fillDatabase];
 }
 
+// The recorded spots come back only from a backup: asked first, with their count, as Delete is.
 - (void)dbClearSpots:(id)sender {
-    localdb::with([](adif::db::Database &d) { d.clearSpots(); });
-    [self fillDatabase];
+    long long spots = 0;
+    localdb::with([&](adif::db::Database &d) {
+        if (d.isOpen()) spots = d.spotCount();
+    });
+    if (spots <= 0) return [self fillDatabase];  // none to clear
+    __weak ADIFDatabasePage *weakSelf = self;
+    [self ask:TF(@"Clear {spots}?", @{@"spots" : ADIFString(adifhost::plural((size_t)spots, "recorded spot"))})
+        details:T(@"They come back only from a backup that has them.")
+         action:T(@"Clear")
+           from:sender
+           then:^{
+               localdb::with([](adif::db::Database &d) { d.clearSpots(); });
+               [weakSelf fillDatabase];
+           }];
 }
 
 - (void)dbAutoBackupToggled:(NSSwitch *)sender {
