@@ -120,8 +120,9 @@ void updateApplyButton(Import &u) {
 std::string itemKey(const adif::SiteQso &q) { return q.call + "|" + q.date + "|" + q.time + "|" + q.band + "|" + q.mode; }
 
 // Match the download against the log as it is now, and fill the table.
-// keepTicks: re-planned after an edit, so rows you unticked stay unticked.
-void plan(Import &u, bool keepTicks) {
+// keepTicks: re-planned after an edit, so rows you unticked stay unticked. announce: the download just ended, so VoiceOver hears
+// what it brought, the window in front or not.
+void plan(Import &u, bool keepTicks, bool announce = false) {
     if (!u.w || u.running) return;
     [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
     u.account.stringValue = accountLine(u.site);
@@ -197,6 +198,7 @@ void plan(Import &u, bool keepTicks) {
                          (cannot ? ", " + trf("{n} that can't be added", {{"n", std::to_string(cannot)}}) : "") + ". " +
                          tr("Untick any you don't want, then Apply.");
         [u.w.pane setStatus:ADIFString(st) severity:-1];
+        if (announce) [u.w.pane announce:ADIFString(st)];
     } catch (...) {
         [u.w.pane setStatus:@"Something went wrong comparing the download with the log." severity:2];
     }
@@ -236,6 +238,7 @@ void startDownload(Import &u) {
         setRunning(*pu, false);
         if (error) {
             [pu->w.pane setStatus:error severity:2];
+            [pu->w.pane announce:T(error)];
             return;
         }
         std::string body = adifText.UTF8String ?: "";
@@ -251,7 +254,7 @@ void startDownload(Import &u) {
         pu->qsos = std::move(qsos);
         pu->downloaded = true;
         uploads::downloaded((int)pu->site);
-        plan(*pu, false);
+        plan(*pu, false, true);
     });
 }
 
@@ -333,6 +336,7 @@ void applyImport(Import &u) {
         u.qsos.clear();
         plan(u, false);
         [u.w.pane setStatus:ADIFString(st) severity:-1];
+        [u.w.pane announce:ADIFString(st)];
     } catch (...) {
         [u.w.pane setStatus:@"Something went wrong applying the import." severity:2];
     }

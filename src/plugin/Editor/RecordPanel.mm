@@ -144,6 +144,16 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     return s.UTF8String ?: "";
 }
 
+- (void)sayRefused:(NSString *)why {
+    _health.stringValue = why;
+    _health.textColor = severityColor(1);
+    _health.toolTip = why;
+    if (NSWindow *window = _root.window)
+        NSAccessibilityPostNotificationWithUserInfo(
+            window, NSAccessibilityAnnouncementRequestedNotification,
+            @{NSAccessibilityAnnouncementKey : why, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+}
+
 - (void)update:(const ADIFPanelSnapshot &)snapshot {
     _snapshot = snapshot;
     _title.stringValue = ADIFString(snapshot.title);

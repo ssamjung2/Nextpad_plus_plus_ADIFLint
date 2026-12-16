@@ -214,6 +214,18 @@ void recordPanel() {
         pump(0.1);
         CHECK(H.doc.find("BAND_RX") == std::string::npos, "panel remove:\n%s", H.doc.c_str());
         CHECK([table.dataSource numberOfRowsInTableView:table] == 7, "panel row removed");
+        // The log read-only: an edit is refused, and the panel's health line says why (VoiceOver is told the same).
+        {
+            const std::string writable = H.doc;
+            H.readOnly = true;
+            edit(2, @"VE3AAA/M");
+            pump(0.1);
+            H.readOnly = false;
+            NSString *why = labelContaining(H.panelView, @"read-only");
+            CHECK(H.doc == writable && [why isEqualToString:@"This document is read-only."],
+                  "a panel edit on a read-only log: nothing written (%s), and the health line says why: %s", H.doc == writable ? "so" : "written",
+                  why.UTF8String);
+        }
         NSInteger callRow = -1;
         for (NSInteger r = 0; r < 7; ++r)
             if ([cell(table, r, @"field") isEqualToString:@"BAND"]) callRow = r;

@@ -1341,6 +1341,7 @@
   "Not an ARRL or RAC section (or DX): {section}": "ARRL이나 RAC 섹션(또는 DX)이 아닙니다: {section}",
   "Not an ARRL or RAC section (or MX, DX): {section}": "ARRL이나 RAC 섹션(또는 MX, DX)이 아닙니다: {section}",
   "Not an ARRL or RAC section: {section}": "ARRL 또는 RAC 섹션이 아닙니다: {section}",
+  "Not changed: the record changed in the log. The panel shows it as it is now.": "변경하지 않음: 로그에서 레코드가 바뀌었습니다. 패널이 지금의 레코드를 보여 줍니다.",
   "Not confirmed": "확인 안 됨",
   "Not confirmed on LoTW": "LoTW에서 확인 안 됨",
   "Not downloaded yet: press Update.": "아직 내려받지 않았습니다. 업데이트를 누르세요.",

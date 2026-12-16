@@ -1352,6 +1352,7 @@
   "Not an ARRL or RAC section (or DX): {section}": "Keine ARRL- oder RAC-Sektion (oder DX): {section}",
   "Not an ARRL or RAC section (or MX, DX): {section}": "Keine ARRL- oder RAC-Sektion (oder MX, DX): {section}",
   "Not an ARRL or RAC section: {section}": "Keine ARRL- oder RAC-Sektion: {section}",
+  "Not changed: the record changed in the log. The panel shows it as it is now.": "Nicht geändert: Der Datensatz hat sich im Log geändert. Die Leiste zeigt ihn jetzt so, wie er ist.",
   "Not confirmed": "Nicht bestätigt",
   "Not confirmed on LoTW": "Nicht auf LoTW bestätigt",
   "Not downloaded yet: press Update.": "Noch nicht geladen: Drücken Sie auf Aktualisieren.",

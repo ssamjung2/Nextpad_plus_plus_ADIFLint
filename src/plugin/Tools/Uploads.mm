@@ -469,6 +469,7 @@ void finish(Upload &u, const std::string &summary, int severity) {
     if (!groups.empty()) st += " " + trf("Marked {records} {status} Y (one undo step).", {{"records", plural(groups.size(), "record")}, {"status", f.status}});
     if (unmarked.empty()) {
         [u.w.pane setStatus:ADIFString(st) severity:severity];
+        [u.w.pane announce:ADIFString(st)];  // a run can take minutes: its end is heard, the window in front or not
         return;
     }
     std::string notWritten = notWrittenNotFound(unmarked);
@@ -483,7 +484,7 @@ void finish(Upload &u, const std::string &summary, int severity) {
                          (long long)unmarked.size(), {{"list", list}});
     }
     [u.w.pane setStatus:ADIFString(st + " " + notWritten) severity:2];
-    [u.w.pane announce:ADIFString(notWritten)];
+    [u.w.pane announce:ADIFString(st + " " + notWritten)];
 }
 
 void sendNext(Upload &u);

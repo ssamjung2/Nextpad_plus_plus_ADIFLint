@@ -1341,6 +1341,7 @@
   "Not an ARRL or RAC section (or DX): {section}": "ARRL か RAC のセクション (または DX) ではありません: {section}",
   "Not an ARRL or RAC section (or MX, DX): {section}": "ARRL か RAC のセクション (または MX、DX) ではありません: {section}",
   "Not an ARRL or RAC section: {section}": "ARRL または RAC のセクションではありません: {section}",
+  "Not changed: the record changed in the log. The panel shows it as it is now.": "変更していません: ログでレコードが変わりました。パネルは現在のレコードを表示しています。",
   "Not confirmed": "未確認",
   "Not confirmed on LoTW": "LoTWで未確認",
   "Not downloaded yet: press Update.": "まだダウンロードしていません。「更新」を押してください。",

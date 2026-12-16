@@ -201,6 +201,7 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
             NppHandle h = adifhost::scintilla();
             if (adifhost::sci(h, SCI_GETREADONLY)) {
                 NSBeep();
+                [gEditor.panel sayRefused:T(@"This document is read-only.")];
                 return;
             }
             const adif::LintResult &r = lintNow(h);
@@ -209,6 +210,7 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
             if (!grp) {
                 NSBeep();
                 refreshPanel();
+                [gEditor.panel sayRefused:T(@"Not changed: the record changed in the log. The panel shows it as it is now.")];
                 return;
             }
             std::vector<adif::TextEdit> edits;
@@ -220,6 +222,7 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
             if (!edits.empty() && !editor::applyEdits(h, v, edits, true)) {  // worked out in this turn: never stale
                 NSBeep();
                 refreshPanel();
+                [gEditor.panel sayRefused:T(@"Not changed: the record changed in the log. The panel shows it as it is now.")];
                 return;
             }
             validateNow(h, settings::autoValidate.get());

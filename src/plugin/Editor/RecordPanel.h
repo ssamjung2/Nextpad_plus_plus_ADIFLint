@@ -52,6 +52,9 @@ struct ADIFPanelSnapshot {
 @property(nonatomic, copy) void (^onSortChanged)(NSString *column, BOOL ascending);
 
 - (void)update:(const ADIFPanelSnapshot &)snapshot;
+/// An edit refused (the log read-only, or its record changed under the panel): `why` in the health line, in the warning colour,
+/// and said to VoiceOver. The next update puts the log's line back.
+- (void)sayRefused:(NSString *)why;
 - (void)setSortColumn:(NSString *)column ascending:(BOOL)ascending;  // without calling onSortChanged
 
 // Line breaks inside a value are shown as ⏎ in the single-line cells.
