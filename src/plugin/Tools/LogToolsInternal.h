@@ -1,4 +1,4 @@
-// What the log tools' files share (from LogTools.mm): helpers, and the state of a tool another file reads.
+// What the log tools' files share (from LogTools.mm): helpers, and each tool's part of documentChanged.
 #pragma once
 
 #import "UI/Charts.h"
@@ -41,96 +41,28 @@ std::vector<std::string> fieldChoices(std::string_view text, const adif::DocMode
 long parseLong(NSTextField *f);
 bool isInteger(NSTextField *f);
 
-// Tools/Summary.mm
-struct Summary {
-    ADIFTaskWindow *w = nil;
-    NSSegmentedControl *view = nil;  // Text or Charts (remembered: summaryView)
-    ADIFChartsView *charts = nil;
-    NSButton *exportPng = nil;
-};
-extern Summary summary;
-void summaryRefresh();
+// Each tool's part of documentChanged (LogTools.mm): its window, while it shows, made again from the log as it is.
+void summaryDocumentChanged();  // Tools/Summary.mm
+void trackerDocumentChanged();  // Tools/ActivationTracker.mm
+void bulkDocumentChanged();     // Tools/BulkEdit.mm: its preview kept while the log is the one previewed
+void dupesDocumentChanged();    // Tools/RemoveDuplicates.mm: its list kept while the log is the one checked
+void cmpDocumentChanged();      // Tools/CompareMerge.mm
+void potaDocumentChanged();     // Tools/PotaExport.mm
+// documentChangedLast's, after the panels.
+void orgDocumentChanged();     // Tools/Organize.mm
+void csvOutDocumentChanged();  // Tools/ExportCsv.mm
 
-// Tools/ActivationTracker.mm
-struct Tracker {
-    ADIFTaskWindow *w = nil;
-    NSPopUpButton *program = nil;
-    std::vector<adif::Activation> acts;
-    std::vector<size_t> starts;
-};
-extern Tracker tracker;
-void trackerRefresh();
+// Tools/ActivationTracker.mm: the program its window shows (POTA before the window is made).
 adif::Program trackerProgram();
 
 // Services/LogsFolder.h (the logs folder's index, from Tools/WorkedBefore.mm)
 using logsfolder::kMaxLogBytes;
 
-// Tools/BulkEdit.mm
-void bulkDocumentChanged();
-
-// Tools/RemoveDuplicates.mm
-void dupesDocumentChanged();
-
-// Tools/CompareMerge.mm
-struct Cmp {
-    ADIFTaskWindow *w = nil;
-    NSTextField *from = nil;
-    NSPopUpButton *show = nil;
-    NSButton *replace = nil, *sort = nil, *apply = nil;
-    std::string path, text;
-    adif::LintResult other;
-    std::string readPath;  // the file `text` was read from, and when: read again only once it changed (its size, date or file)
-    long long readSize = -1, readInode = -1;
-    long long readSeconds = 0, readNanoseconds = 0;
-    std::vector<adif::CompareRow> rows;  // every QSO of both logs
-    std::vector<size_t> shown;           // the table's rows: indexes into rows
-    std::string counts;                  // "15 only in that log, ..."
-    intptr_t buffer = 0;
-    adifhost::Version planned;           // the log the list was made from: Apply writes nothing into any other, or into it changed
-    bool ready = false;
-};
-extern Cmp cmp;
-void cmpPlan(bool keepTicks);
-
 // Tools/PotaExport.mm
-struct Pota {
-    ADIFTaskWindow *w = nil;
-    NSPopUpButton *program = nil;
-    adif::Program shown = adif::Program::POTA;
-    NSTextField *station = nil, *folder = nil;
-    NSButton *save = nil;
-    std::vector<adif::PotaFile> files;
-    std::string confirmReplace;  // the file list a second Save press replaces
-    intptr_t buffer = 0;
-};
-extern Pota pota;
-void potaPlan();
 std::string usualStation(std::string_view text, const adif::DocModel &m);
 void openPotaExport(adif::Program p);
 
-// Tools/Organize.mm
-const size_t kSortKeys = 3;
-
-struct Org {
-    ADIFTaskWindow *w = nil;
-    NSButton *doSort = nil, *doFields = nil, *apply = nil;
-    NSComboBox *key[kSortKeys] = {nil, nil, nil};
-    NSPopUpButton *dir[kSortKeys] = {nil, nil, nil};
-    std::vector<std::string> fields;     // the field order shown
-    std::map<std::string, size_t> uses;  // records using each field
-};
-extern Org org;
-void orgRefresh();
-
 // Tools/ExportCsv.mm
 using ui::exportCsv;  // UI/Presenting.h
-struct CsvOut {
-    ADIFTaskWindow *w = nil;
-    NSButton *save = nil;
-    std::vector<adif::Record> recs;
-    std::vector<std::string> columns;
-};
-extern CsvOut csvOut;
-void csvOutPlan();
 
 }  // namespace logtools::internal

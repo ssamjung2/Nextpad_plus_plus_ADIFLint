@@ -20,9 +20,18 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-Pota pota;
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSPopUpButton *program = nil;
+    adif::Program shown = adif::Program::POTA;
+    NSTextField *station = nil, *folder = nil;
+    NSButton *save = nil;
+    std::vector<adif::PotaFile> files;
+    std::string confirmReplace;  // the file list a second Save press replaces
+    intptr_t buffer = 0;
+} pota;
 
-void potaPlan() {
+static void potaPlan() {
     if (!pota.w) return;
     try {
         NppHandle h = scintilla();
@@ -153,11 +162,15 @@ std::string usualStation(std::string_view text, const adif::DocModel &m) {
     return best;
 }
 
+void potaDocumentChanged() {
+    if (pota.w && pota.w.window.visible) potaPlan();
+}
+
 }  // namespace logtools::internal
 
 namespace logtools {
 
-void cmdExportPota() { openPotaExport(tracker.program ? trackerProgram() : adif::Program::POTA); }
+void cmdExportPota() { openPotaExport(trackerProgram()); }
 void openActivationExport(adif::Program p) { openPotaExport(p); }
 
 }  // namespace logtools

@@ -16,9 +16,14 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-Tracker tracker;
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSPopUpButton *program = nil;
+    std::vector<adif::Activation> acts;
+    std::vector<size_t> starts;
+} tracker;
 
-void trackerRefresh() {
+static void trackerRefresh() {
     if (!tracker.w) return;
     try {
         NppHandle h = scintilla();
@@ -99,6 +104,10 @@ void trackerRefresh() {
 adif::Program trackerProgram() {
     NSInteger i = tracker.program ? tracker.program.indexOfSelectedItem : 0;
     return i == 1 ? adif::Program::WWFF : i == 2 ? adif::Program::SOTA : adif::Program::POTA;
+}
+
+void trackerDocumentChanged() {
+    if (tracker.w && tracker.w.window.visible) trackerRefresh();
 }
 
 }  // namespace logtools::internal

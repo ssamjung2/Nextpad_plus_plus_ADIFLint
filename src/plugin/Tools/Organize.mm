@@ -17,7 +17,16 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-Org org;
+const size_t kSortKeys = 3;
+
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSButton *doSort = nil, *doFields = nil, *apply = nil;
+    NSComboBox *key[kSortKeys] = {nil, nil, nil};
+    NSPopUpButton *dir[kSortKeys] = {nil, nil, nil};
+    std::vector<std::string> fields;     // the field order shown
+    std::map<std::string, size_t> uses;  // records using each field
+} org;
 
 static std::vector<std::string> splitList(const std::string &list) {
     std::vector<std::string> out;
@@ -92,7 +101,7 @@ static void orgShow(const std::vector<std::string> &select) {
 }
 
 // Re-read the log's fields, keeping the order shown.
-void orgRefresh() {
+static void orgRefresh() {
     if (!org.w) return;
     try {
         NppHandle h = scintilla();
@@ -190,6 +199,10 @@ static void orgApply() {
     } catch (...) {
         [org.w.pane setStatus:@"Something went wrong sorting the log." severity:2];
     }
+}
+
+void orgDocumentChanged() {
+    if (org.w && org.w.window.visible) orgRefresh();
 }
 
 }  // namespace logtools::internal

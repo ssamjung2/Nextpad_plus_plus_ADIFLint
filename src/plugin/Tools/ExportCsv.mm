@@ -14,10 +14,15 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-CsvOut csvOut;
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSButton *save = nil;
+    std::vector<adif::Record> recs;
+    std::vector<std::string> columns;
+} csvOut;
 
 // The log's records as the CSV will have them: a column per field, the first 200 rows shown.
-void csvOutPlan() {
+static void csvOutPlan() {
     if (!csvOut.w) return;
     try {
         NppHandle h = scintilla();
@@ -46,6 +51,10 @@ void csvOutPlan() {
                       severity:-1];
     } catch (...) {
     }
+}
+
+void csvOutDocumentChanged() {
+    if (csvOut.w && csvOut.w.window.visible) csvOutPlan();
 }
 
 }  // namespace logtools::internal

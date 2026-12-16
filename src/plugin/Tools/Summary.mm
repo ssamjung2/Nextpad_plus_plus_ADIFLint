@@ -20,11 +20,16 @@ using namespace logtools::internal;
 
 namespace logtools::internal {
 
-Summary summary;
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSSegmentedControl *view = nil;  // Text or Charts (remembered: summaryView)
+    ADIFChartsView *charts = nil;
+    NSButton *exportPng = nil;
+} summary;
 
 static bool summaryCharts() { return summary.view.selectedSegment == 1; }
 
-void summaryRefresh() {
+static void summaryRefresh() {
     if (!summary.w) return;
     try {
         NppHandle h = scintilla();
@@ -44,6 +49,10 @@ void summaryRefresh() {
                          severity:r.errors ? 1 : -1];
     } catch (...) {
     }
+}
+
+void summaryDocumentChanged() {
+    if (summary.w && summary.w.window.visible) summaryRefresh();
 }
 
 }  // namespace logtools::internal

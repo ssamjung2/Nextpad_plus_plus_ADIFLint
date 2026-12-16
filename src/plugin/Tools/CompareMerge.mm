@@ -24,7 +24,23 @@ namespace logtools::internal {
 
 enum { kShowDifferences, kShowOnlyThere, kShowOnlyHere, kShowDiffer, kShowSame, kShowAll };
 
-Cmp cmp;
+static struct {
+    ADIFTaskWindow *w = nil;
+    NSTextField *from = nil;
+    NSPopUpButton *show = nil;
+    NSButton *replace = nil, *sort = nil, *apply = nil;
+    std::string path, text;
+    adif::LintResult other;
+    std::string readPath;  // the file `text` was read from, and when: read again only once it changed (its size, date or file)
+    long long readSize = -1, readInode = -1;
+    long long readSeconds = 0, readNanoseconds = 0;
+    std::vector<adif::CompareRow> rows;  // every QSO of both logs
+    std::vector<size_t> shown;           // the table's rows: indexes into rows
+    std::string counts;                  // "15 only in that log, ..."
+    intptr_t buffer = 0;
+    adifhost::Version planned;           // the log the list was made from: Apply writes nothing into any other, or into it changed
+    bool ready = false;
+} cmp;
 
 static bool cmpReplace() { return cmp.replace.state == NSControlStateValueOn; }
 
@@ -131,7 +147,7 @@ static void cmpShow(bool keepTicks) {
     cmpUpdateButton();
 }
 
-void cmpPlan(bool keepTicks) {
+static void cmpPlan(bool keepTicks) {
     cmp.ready = false;
     cmp.rows.clear();
     [cmp.w.pane setTarget:logLine()];
@@ -281,6 +297,10 @@ static void cmpApply() {
     } catch (...) {
         [cmp.w.pane setStatus:@"Something went wrong applying the changes." severity:2];
     }
+}
+
+void cmpDocumentChanged() {
+    if (cmp.w && cmp.w.window.visible && cmp.ready) cmpPlan(true);
 }
 
 }  // namespace logtools::internal
