@@ -854,6 +854,16 @@ void rows() {
           "Log Table, the rows' menu: K7BKV's COMMENT right-clicked, the columns made again while it is open: Remove removes COMMENT, "
           "NAME and CALL kept:\n%s", H.doc.c_str());
 
+    // Delete with no cell chosen (a row chosen by its # cell, or by Log QSO): nothing cleared, and said, as the Edit menu's Delete.
+    shown(base);
+    chosen = select({"K7BKV"}, nil);
+    [tw setValue:@(-1) forKey:@"activeColumn"];
+    [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:gt.window.windowNumber
+                                  context:nil characters:@"\x7f" charactersIgnoringModifiers:@"\x7f" isARepeat:NO keyCode:51]];
+    CHECK(chosen && H.doc == base && status() == "Click a cell to clear (or select rows and click a column).",
+          "Log Table: Delete with a row chosen and no cell: nothing cleared (%s), and said: %s", H.doc == base ? "so" : "cleared",
+          status().c_str());
+
     [gt.window makeFirstResponder:nil];
     H.doc = was;
     follow();

@@ -594,6 +594,16 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 - (BOOL)gridKeyDown:(NSEvent *)event {
     if (!_spreadsheet) return NO;
     NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption);
+    // Delete clears the active cell only once one is chosen: with none its owner refuses, as the Edit menu's Delete does.
+    if (event.keyCode == 51 || event.keyCode == 117) {  // Delete, Forward delete
+        if (mods & NSEventModifierFlagCommand) {
+            if (self.onDeleteRows) self.onDeleteRows();
+        } else if (self.onClearCells) {
+            self.onClearCells();
+        }
+        return YES;
+    }
+    // Return, Tab, the arrows and typing start from the first editable column when none is chosen.
     if (_activeColumn < 0 || ![self isEditableColumn:_activeColumn]) _activeColumn = [self columnBeside:0];
     NSInteger lead = [self leadRow];
     switch (event.keyCode) {
@@ -609,14 +619,6 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
             return YES;
         case 124:  // Right
             self.activeColumn = [self columnBeside:1];
-            return YES;
-        case 51:   // Delete
-        case 117:  // Forward delete
-            if (mods & NSEventModifierFlagCommand) {
-                if (self.onDeleteRows) self.onDeleteRows();
-            } else if (self.onClearCells) {
-                self.onClearCells();
-            }
             return YES;
         default: break;
     }
