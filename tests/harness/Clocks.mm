@@ -54,7 +54,8 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
           cw.canBecomeKeyWindow ? "yes" : "no", cw.canBecomeMainWindow ? "yes" : "no", (unsigned long)cw.collectionBehavior,
           cw.styleMask & NSWindowStyleMaskMiniaturizable ? "on" : "off", cw.identifier.UTF8String, NSStringFromSize(cw.contentMinSize).UTF8String);
     CHECK(show && cw.visible && utcClock && localClock && NSWidth(utcClock.frame) > 100 && [utcSpoken hasPrefix:@"UTC"] &&
-              [utcSpoken rangeOfString:@"^UTC .*\\d\\d:\\d\\d:\\d\\d$" options:NSRegularExpressionSearch].location != NSNotFound &&
+              [utcSpoken rangeOfString:@"^UTC .*\\d\\d:\\d\\d:\\d\\d(, \\d{4}-\\d\\d-\\d\\d \\w+)?$" options:NSRegularExpressionSearch].location !=
+                  NSNotFound &&
               !viewWithIdentifier(cw.contentView, @"clocks.add") && !viewWithIdentifier(panelView(qwL), @"clock.utc"),
           "Clocks: UTC and local time, ticking (%s); no Add Clock button; none in New QSO", utcSpoken.UTF8String);
     auto saved = [&](NSString *key) { return iniValue(key.UTF8String); };
@@ -185,6 +186,31 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
         if ([a.name isEqualToString:@"Move Right"]) a.handler();
     CHECK(movedLeft && afterLeft == "local,UTC,America/Chicago" && saved(@"clockZones") == "UTC,local,America/Chicago",
           "Clocks: Move Left and Move Right as VoiceOver's actions (%s)", afterLeft.c_str());
+    {  // VoiceOver's place kept: moved by its action, or its look changed from its menu, the clock made again has the focus; its label
+       // has the date it shows.
+        NSResponder *keyboardWas = cw.firstResponder;
+        for (NSAccessibilityCustomAction *a in clockOf(@"local").accessibilityCustomActions)
+            if ([a.name isEqualToString:@"Move Right"]) a.handler();
+        bool moveKept = cw.firstResponder == clockOf(@"local");
+        for (NSAccessibilityCustomAction *a in clockOf(@"local").accessibilityCustomActions)
+            if ([a.name isEqualToString:@"Move Left"]) a.handler();
+        NSTextField *date = (NSTextField *)viewWithIdentifier(clockOf(@"UTC"), @"clock.date");
+        bool dated = date.stringValue.length && [clockOf(@"UTC").accessibilityLabel containsString:date.stringValue];
+        auto showDate = [&] {
+            NSMenu *menu = clockOf(@"UTC").menu;
+            NSInteger at = [menu indexOfItemWithTitle:@"Show Date"];
+            if (at >= 0) [menu performActionForItemAtIndex:at];
+            return at >= 0;
+        };
+        [cw makeFirstResponder:clockOf(@"local")];
+        bool looked = showDate();
+        bool lookKept = cw.firstResponder == clockOf(@"UTC");
+        showDate();
+        CHECK(moveKept && dated && looked && lookKept && saved(@"clockZones") == "UTC,local,America/Chicago",
+              "VoiceOver: a clock moved by its action keeps the focus (%d); its look changed from its menu, too (%d); its label has its date (%s)",
+              moveKept, lookKept, clockOf(@"UTC").accessibilityLabel.UTF8String);
+        [cw makeFirstResponder:keyboardWas];
+    }
     {  // Without a pointer (HIG, Accessibility: "Let people use the keyboard alone"): a clock takes the keyboard (a Tab stop, a focus ring
        // round it); Option-Right moves it a step along the clocks' order and Option-Left back, the keyboard staying on it and its place said
        // to VoiceOver; clockZones as the drag to the same place writes it; its menu's Move Left off at the first clock and Move Right at

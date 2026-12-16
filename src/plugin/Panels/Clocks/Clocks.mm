@@ -80,7 +80,8 @@ NSString *titled(const std::string &zone) {
 
 void moveClock(const std::string &zone, int by);  // the panel's, below
 bool canMoveClock(const std::string &zone, int by);
-void movedClock(const std::string &zone, bool keyboard);  // moved without a pointer: its place said (and the keyboard on it again)
+void movedClock(const std::string &zone);  // moved without a pointer: its place said, and the keyboard on it again
+void focusClock(const std::string &zone);  // the keyboard, and VoiceOver with it, on the zone's clock (made again)
 
 // Whether there is a font and a colour to draw text with: with no font or colour, a clock's text draws nothing, as a segment
 // does, since a nil in the text's attributes throws and AppKit makes an exception in drawRect a crash. Why one was nil in a
@@ -639,7 +640,8 @@ static NSString *gClockMoveSaid;
                                            : [NSString stringWithFormat:@"%@ · %@", cityOf(_zone).uppercaseString, abbreviation];
     NSString *spoken = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     if (meridiem) spoken = [spoken stringByAppendingFormat:@" %@", meridiem];
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@ %@", _name.stringValue, spoken];
+    self.accessibilityLabel = _date ? [NSString stringWithFormat:@"%@ %@, %@", _name.stringValue, spoken, _date.stringValue]
+                                    : [NSString stringWithFormat:@"%@ %@", _name.stringValue, spoken];
 }
 
 // On the second, while it is shown; and in every run loop mode, so it keeps time while a menu is open.
@@ -714,7 +716,7 @@ static NSString *gClockMoveSaid;
         [actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:by < 0 ? T(@"Move Left") : T(@"Move Right")
                                                                      handler:^BOOL {
                                                                          moveClock(zone, by);
-                                                                         movedClock(zone, false);
+                                                                         movedClock(zone);
                                                                          return YES;
                                                                      }]];
     }
@@ -747,7 +749,7 @@ static NSString *gClockMoveSaid;
         int by = event.keyCode == 123 ? -1 : 1;
         if (canMoveClock(zone, by)) {
             moveClock(zone, by);
-            movedClock(zone, true);  // the clocks are made again: the keyboard goes to this zone's new clock
+            movedClock(zone);  // the clocks are made again: the keyboard goes to this zone's new clock
         }
         return;
     }
@@ -1058,6 +1060,7 @@ void relook(const std::string &zone, const std::function<void(Look &)> &change) 
     change(looks[zone]);
     saveLooks(looks);
     fill();
+    focusClock(zone);  // its menu was open on it: VoiceOver stays there
 }
 
 bool canMoveClock(const std::string &zone, int by) {
@@ -1075,15 +1078,18 @@ void moveClock(const std::string &zone, int by) {
     }
 }
 
+void focusClock(const std::string &zone) {
+    for (NSView *v in gClocks.shelf.subviews)
+        if ([v isKindOfClass:ADIFStatusClock.class] && [((ADIFStatusClock *)v).zoneName isEqualToString:ADIFString(zone)])
+            [gClocks.shelf.window makeFirstResponder:v];
+}
+
 // After a move without a pointer: its place said to VoiceOver, which would otherwise not know (AppKit: an announcement, posted for the
-// application); moved from the keyboard, the keyboard on the clock's new view (fill made the clocks again).
-void movedClock(const std::string &zone, bool keyboard) {
+// application), and the keyboard on the clock's new view (fill made the clocks again), where VoiceOver follows it.
+void movedClock(const std::string &zone) {
     std::vector<std::string> zones = savedZones();
     size_t at = (size_t)(std::find(zones.begin(), zones.end(), zone) - zones.begin());
-    if (keyboard)
-        for (NSView *v in gClocks.shelf.subviews)
-            if ([v isKindOfClass:ADIFStatusClock.class] && [((ADIFStatusClock *)v).zoneName isEqualToString:ADIFString(zone)])
-                [gClocks.shelf.window makeFirstResponder:v];
+    focusClock(zone);
     gClockMoveSaid = TF(@"{name}, position {n} of {count}", @{@"name" : titled(zone), @"n" : @(at + 1), @"count" : @(zones.size())});
     NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
                                                 @{NSAccessibilityAnnouncementKey : gClockMoveSaid, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
@@ -1257,8 +1263,8 @@ NSMenu *clockMenu(const std::string &zone) {
     [menu addItem:NSMenuItem.separatorItem];
     std::vector<std::string> zones = savedZones();
     size_t at = (size_t)(std::find(zones.begin(), zones.end(), zone) - zones.begin());
-    choice(menu, T(@"Move Left"), false, ^{ moveClock(z, -1), movedClock(z, false); }).enabled = at > 0 && at < zones.size();
-    choice(menu, T(@"Move Right"), false, ^{ moveClock(z, 1), movedClock(z, false); }).enabled = at + 1 < zones.size();
+    choice(menu, T(@"Move Left"), false, ^{ moveClock(z, -1), movedClock(z); }).enabled = at > 0 && at < zones.size();
+    choice(menu, T(@"Move Right"), false, ^{ moveClock(z, 1), movedClock(z); }).enabled = at + 1 < zones.size();
 
     [menu addItem:NSMenuItem.separatorItem];
     addZoneItems(submenu(menu, T(@"Add Clock")));
