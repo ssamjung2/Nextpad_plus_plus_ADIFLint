@@ -172,7 +172,7 @@ std::string jsonQuote(std::string_view s);  // a JSON string literal
 // `retryAfter`: seconds from a 429's Retry-After, or 0.
 std::string wrlErrorText(int httpStatus, std::string_view code, std::string_view message, std::string_view hint, long long retryAfter = 0);
 
-// Set the service's status to Y and its date to `today` (YYYYMMDD) on these records.
+// Set the service's status to Y and its date to `today` (YYYYMMDD) on these records; a record named more than once, once.
 std::vector<TextEdit> markUploaded(std::string_view text, const DocModel &m, const std::vector<int> &groups, UploadService s,
                                    std::string_view today, LengthUnit unit, bool utf8);
 

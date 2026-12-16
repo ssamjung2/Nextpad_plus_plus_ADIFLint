@@ -1482,6 +1482,14 @@ static void testUpload() {
                   recs[4].get("QRZCOM_QSO_UPLOAD_DATE") == "20261007" && recs[1].get("QRZCOM_QSO_UPLOAD_STATUS") == "N",
               "status and date set:\n%s", marked.c_str());
     }
+    // A record named twice (two QSOs sent that follow to it) is marked once: a status written twice makes the record invalid.
+    std::string twice = applyTextEdits(t, markUploaded(t, r.model, {q[1].group, q[1].group}, UploadService::ClubLog, "20261007",
+                                                       LengthUnit::Bytes, true));
+    LintResult twr = lintModel(twice);
+    size_t statuses = 0;
+    for (size_t at = twice.find("CLUBLOG_QSO_UPLOAD_STATUS"); at != std::string::npos; at = twice.find("CLUBLOG_QSO_UPLOAD_STATUS", at + 1)) ++statuses;
+    CHECK(twr.errors == r.errors && statuses == 1, "a record named twice is marked once (%zu statuses, %zu errors, %zu before):\n%s", statuses,
+          twr.errors, r.errors, twice.c_str());
     std::string mp = multipartBody({{"email", "a@b.c", ""}, {"file", "<EOR>", "log.adi"}}, "XyZ");
     CHECK(mp == "--XyZ\r\nContent-Disposition: form-data; name=\"email\"\r\n\r\na@b.c\r\n"
                 "--XyZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"log.adi\"\r\nContent-Type: application/octet-stream"

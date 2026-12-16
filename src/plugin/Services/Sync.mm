@@ -199,16 +199,17 @@ std::string qsoName(const adif::FieldList &f) {
     return get("CALL") + " " + adif::displayDate(get("QSO_DATE")) + " " + adif::displayTime(get("TIME_ON"));
 }
 
-// Each record's group, by its identity (dbn::qsoKey); the first one when two share it.
+// Each record's group, by its identity (dbn::qsoKey); -1 when two or more share it, as which of them was sent can't be told.
 std::map<std::string, int> groupsByKey(std::string_view text, const adif::DocModel &m) {
     std::map<std::string, int> out;
-    for (const adif::Record &r : adif::records(text, m)) out.emplace(dbn::qsoKey(r.fields), r.group);
+    for (const adif::Record &r : adif::records(text, m))
+        if (auto [at, added] = out.emplace(dbn::qsoKey(r.fields), r.group); !added) at->second = -1;
     return out;
 }
 
 // Mark the QSOs sent from each log in it, where it can be changed now: the service's status Y and its date. The replies came
 // later: each QSO is found by its identity in the log as it is now (a log open in another tab waits until its tab is active), and
-// one no longer there is marked nowhere and named in its account's line.
+// one no longer there, or there twice, is marked nowhere and named in its account's line.
 void markLogs() {
     std::vector<std::string> logs;
     localdb::with([&](dbn::Database &d) { logs = d.outboxLogs(); });
@@ -231,7 +232,7 @@ void markLogs() {
             std::string account = q.destination.substr(q.destination.find(':') + 1);
             const AccountKind *a = accountKind(account);
             auto g = groups.find(q.qkey);
-            if (a && g != groups.end()) byService[(int)a->service].push_back(g->second);
+            if (a && g != groups.end() && g->second >= 0) byService[(int)a->service].push_back(g->second);
             else if (a) missing[{q.pipeline, account}].push_back(qsoName(q.fields));
         }
         std::string today = utcNow("%Y%m%d");

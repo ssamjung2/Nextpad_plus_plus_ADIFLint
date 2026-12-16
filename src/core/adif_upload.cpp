@@ -574,8 +574,11 @@ std::vector<TextEdit> markUploaded(std::string_view text, const DocModel &m, con
                                    std::string_view today, LengthUnit unit, bool utf8) {
     UploadFields f = uploadFields(s);
     std::vector<PlannedChange> changes;
+    std::vector<int> seen;  // a record named twice is marked once: its fields added twice would make it invalid
     for (int gi : groups) {
         if (gi < 0 || (size_t)gi >= m.groups.size() || m.groups[(size_t)gi].header) continue;
+        if (std::find(seen.begin(), seen.end(), gi) != seen.end()) continue;
+        seen.push_back(gi);
         const ModelGroup &g = m.groups[(size_t)gi];
         for (const auto &want : {std::make_pair(f.status, std::string("Y")), std::make_pair(f.date, std::string(today))}) {
             PlannedChange c;
