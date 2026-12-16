@@ -849,7 +849,7 @@
   "Hide": "Ausblenden",
   "Hide All": "Alle ausblenden",
   "Hide List": "Liste ausblenden",
-  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": "Betriebshilfen bis zum nächsten Start von ADIF Lint ausblenden (dauerhaft aus: „Vorschläge auf einmal“ in ihrem Menü)",
+  "Hide Operating Aids until ADIF Lint starts again": "Betriebshilfen bis zum nächsten Start von ADIF Lint ausblenden",
   "Hide Selected Panel": "Auswahlbereich ausblenden",
   "Hide Sidebar": "Seitenleiste ausblenden",
   "Hide Toolbar": "Werkzeugleiste ausblenden",

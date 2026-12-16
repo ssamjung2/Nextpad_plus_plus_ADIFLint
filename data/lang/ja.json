@@ -842,7 +842,7 @@
   "Hide": "隠す",
   "Hide All": "すべて隠す",
   "Hide List": "一覧を隠す",
-  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": "ADIF Lint を次に起動するまで運用支援を隠します (完全にオフにするにはメニューの「同時に表示する提案」)",
+  "Hide Operating Aids until ADIF Lint starts again": "ADIF Lint を次に起動するまで運用支援を隠します",
   "Hide Selected Panel": "選択パネルを隠す",
   "Hide Sidebar": "サイドバーを隠す",
   "Hide Toolbar": "ツールバーを隠す",

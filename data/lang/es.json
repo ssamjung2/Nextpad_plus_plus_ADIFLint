@@ -849,7 +849,7 @@
   "Hide": "Ocultar",
   "Hide All": "Ocultar todo",
   "Hide List": "Ocultar la lista",
-  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": "Ocultar las Ayudas de operación hasta que ADIF Lint vuelva a iniciarse (para apagarlas del todo: «Sugerencias a la vez», en su menú)",
+  "Hide Operating Aids until ADIF Lint starts again": "Ocultar las Ayudas de operación hasta que ADIF Lint vuelva a iniciarse",
   "Hide Selected Panel": "Ocultar el panel de selección",
   "Hide Sidebar": "Ocultar la barra lateral",
   "Hide Toolbar": "Ocultar la barra de herramientas",

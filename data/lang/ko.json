@@ -842,7 +842,7 @@
   "Hide": "숨기기",
   "Hide All": "모두 숨기기",
   "Hide List": "목록 숨기기",
-  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": "ADIF Lint를 다시 시작할 때까지 운용 도우미를 숨깁니다(완전히 끄려면 메뉴의 '한 번에 보일 제안')",
+  "Hide Operating Aids until ADIF Lint starts again": "ADIF Lint를 다시 시작할 때까지 운용 도우미를 숨깁니다",
   "Hide Selected Panel": "선택 패널 숨기기",
   "Hide Sidebar": "사이드바 숨기기",
   "Hide Toolbar": "도구 막대 숨기기",

@@ -179,6 +179,9 @@ void aids() {
                   !viewWithIdentifier(aw.contentView, @"newqso.aids") && !viewWithIdentifier(aw.contentView, @"aids"),
               "Operating Aids in their own panel: closed and opened again as they were (%s); none in New QSO", rowsSaid().c_str());
     }
+    NSString *hideTip = viewWithIdentifier(pw.contentView, @"aids.hide").toolTip;
+    CHECK([hideTip isEqualToString:@"Hide Operating Aids until ADIF Lint starts again"],
+          "Hide's tip says what it does, and sends no one to Suggestions at Once, which hides only the suggestions: %s", hideTip.UTF8String);
     press(@"aids.hide");
     bool hid = text(@"aids.title") == "Operating Aids: hidden" && rowsSaid().empty() && viewWithIdentifier(pw.contentView, @"aids.show") &&
                viewWithIdentifier(pw.contentView, @"aids").menu;

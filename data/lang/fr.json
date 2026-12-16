@@ -849,7 +849,7 @@
   "Hide": "Masquer",
   "Hide All": "Tout masquer",
   "Hide List": "Masquer la liste",
-  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": "Masquer les Aides à l’opération jusqu’au prochain lancement d’ADIF Lint (pour les désactiver : « Suggestions à la fois », dans leur menu)",
+  "Hide Operating Aids until ADIF Lint starts again": "Masquer les Aides à l’opération jusqu’au prochain lancement d’ADIF Lint",
   "Hide Selected Panel": "Masquer le panneau de sélection",
   "Hide Sidebar": "Masquer la barre latérale",
   "Hide Toolbar": "Masquer la barre d'outils",

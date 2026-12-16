@@ -1169,6 +1169,22 @@
     "ko": "Heat map"
    }
   },
+  "Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)": {
+   "translations": {
+    "de": "Betriebshilfen bis zum nächsten Start von ADIF Lint ausblenden (dauerhaft aus: „Vorschläge auf einmal“ in ihrem Menü)",
+    "es": "Ocultar las Ayudas de operación hasta que ADIF Lint vuelva a iniciarse (para apagarlas del todo: «Sugerencias a la vez», en su menú)",
+    "fr": "Masquer les Aides à l’opération jusqu’au prochain lancement d’ADIF Lint (pour les désactiver : « Suggestions à la fois », dans leur menu)",
+    "ja": "ADIF Lint を次に起動するまで運用支援を隠します (完全にオフにするにはメニューの「同時に表示する提案」)",
+    "ko": "ADIF Lint를 다시 시작할 때까지 운용 도우미를 숨깁니다(완전히 끄려면 메뉴의 '한 번에 보일 제안')"
+   },
+   "after": {
+    "de": "Hide List",
+    "es": "Hide List",
+    "fr": "Hide List",
+    "ja": "Hide List",
+    "ko": "Hide List"
+   }
+  },
   "IOTA Groups": {
    "translations": {
     "de": "IOTA-Gruppen",

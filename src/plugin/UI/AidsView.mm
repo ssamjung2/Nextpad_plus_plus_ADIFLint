@@ -603,7 +603,7 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
     }
     [parts addObject:c.hidden ? [self link:T(@"Show") ident:[_prefix stringByAppendingString:@".show"] tip:T(@"Show Operating Aids again") line:-1]
                               : [self link:T(@"Hide") ident:[_prefix stringByAppendingString:@".hide"]
-                                       tip:T(@"Hide Operating Aids until ADIF Lint starts again (Suggestions at Once, in their menu, turns them off for good)")
+                                       tip:T(@"Hide Operating Aids until ADIF Lint starts again")
                                       line:-1]];
     NSStackView *line = lineOf(parts, 0);
     [line setCustomSpacing:10 afterView:parts[parts.count - 2]];
