@@ -83,21 +83,42 @@ static std::string jsonString(NSDictionary *d, NSString *key, size_t limit = 120
 
 const char *const kSpotBands[] = {"160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm"};
 
+// What the spots are marked against: this log's CALLs today (UTC) on a band, and the references worked in it or in the Worked Before
+// folder. Read from the whole log, so again only when the log, the day or the folder's index changes, not at each filter or fetch.
+struct Marks {
+    adifhost::Version read;
+    std::string date, folder;
+    double indexed = -1;
+    size_t logs = 0;
+    std::set<std::string> today, refs;
+};
+static const Marks &marks() {
+    static Marks m;
+    const std::string date = utcNow("%Y%m%d");
+    NppHandle h = scintilla();
+    if (adifhost::current(h, m.read) && m.date == date && m.folder == logsfolder::idx.folder && m.indexed == logsfolder::idx.builtAt &&
+        m.logs == logsfolder::idx.logs.size())
+        return m;
+    m.today.clear();
+    m.read = {};
+    try {
+        const adif::LintResult &r = lint(h);
+        for (const adif::Record &rec : adif::records(adifhost::text(h), r.model))
+            if (rec.get("QSO_DATE") == date) m.today.insert(adif::lookupCall(rec.get("CALL")) + "|" + adif::effectiveBand(rec));
+        m.read = adifhost::version(h);
+    } catch (...) {  // read again next time
+    }
+    m.refs = workedReferences();
+    m.date = date, m.folder = logsfolder::idx.folder, m.indexed = logsfolder::idx.builtAt, m.logs = logsfolder::idx.logs.size();
+    return m;
+}
+
 void spotsShow() {
     if (!spots.w) return;
     std::string band = spots.band.indexOfSelectedItem > 0 ? ADIFStd(spots.band.titleOfSelectedItem) : "";
     NSInteger modeIdx = spots.mode.indexOfSelectedItem;
-    // What this log already has today (UTC): CALL on a band.
-    std::set<std::string> today;
-    try {
-        NppHandle h = scintilla();
-        const adif::LintResult &r = lint(h);
-        std::string date = utcNow("%Y%m%d");
-        for (const adif::Record &rec : adif::records(adifhost::text(h), r.model))
-            if (rec.get("QSO_DATE") == date) today.insert(adif::lookupCall(rec.get("CALL")) + "|" + adif::effectiveBand(rec));
-    } catch (...) {
-    }
-    std::set<std::string> refs = workedReferences();
+    const Marks &marked = marks();
+    const std::set<std::string> &today = marked.today, &refs = marked.refs;
     std::string program = spots.spothole && spots.activity.indexOfSelectedItem > 0 ? ADIFStd(spots.activity.titleOfSelectedItem) : "";
     std::vector<std::vector<std::string>> rows;
     std::vector<int> sev;
