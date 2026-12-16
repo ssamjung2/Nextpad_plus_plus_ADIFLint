@@ -27,8 +27,8 @@ std::string_view categoryId(Category c);  // "station", "weather"... (kept in AD
 const char *categoryTitle(Category c);    // English, for tr()
 bool onAtFirst(Category c);               // every topic but age and career
 
-// How many suggestions show at once, the same in every style and as the menu says it: Off none (the aids only say they are
-// off), Minimal 1, Standard 2, More 3.
+// How many suggestions show at once, the same in every style and as the menu says it: Off none (the rest of the aids as
+// ever), Minimal 1, Standard 2, More 3.
 enum class Level { Off, Minimal, Standard, More };
 Level parseLevel(std::string_view s);  // "off", "minimal", "standard", "more"; else Standard
 std::string_view levelId(Level l);

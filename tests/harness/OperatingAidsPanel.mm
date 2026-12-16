@@ -333,6 +333,48 @@ void blocks() {
               "The blocks in each style, with a contact and without, 100, 200 and 400 points high: the ones the design says, the next step "
               "alone, one more, then every step (%d, %d overlaps%s%s)",
               shown, overlapping, wrong.empty() ? "" : ": ", wrong.c_str());
+
+        // Suggestions at once: Off. The suggestions alone go, none shown or counted; every other block as it is with them, its lines the
+        // same, and the title. The empty panel's text comes with no style alone
+        auto others = [&] {  // the lines of every block but the suggestions'
+            NSView *might = b.view(@"aids.block.might");
+            std::string all;
+            for (int k = 0; k < Bench::kRows; ++k)
+                if (NSView *row = b.view([NSString stringWithFormat:@"aids.row.%d", k]); row && !(might && [row isDescendantOf:might]))
+                    all += std::string(all.empty() ? "" : " | ") + ((NSTextField *)row).stringValue.UTF8String;
+            return all;
+        };
+        std::string off;
+        for (const auto &w : wanted) {
+            styleMenu(w.style);
+            w.contact ? b.enterCall(@"K1ABC") : b.noCall();
+            std::string with[3];
+            for (int i = 0; i < 3; ++i) b.high(heights[i]), with[i] = others();
+            b.choose(@"Suggestions at once", @"Off");
+            for (int i = 0; i < 3; ++i) {
+                b.high(heights[i]);
+                std::string blocks = w.at[i];  // as with them, less their block and their count
+                blocks = blocks.substr(0, blocks.find(", "));
+                if (size_t at = blocks.find(" might"); at != std::string::npos) blocks.erase(at, 6);
+                const std::string lines = others();
+                if (b.blocks() != blocks || !b.suggestions().empty() || lines != with[i] || b.text(@"aids.title") != "Operating Aids" ||
+                    !b.view(@"aids.empty").hidden)
+                    off += std::string(off.empty() ? "" : "; ") + w.style.UTF8String + (w.contact ? " at " : ", no contact, at ") +
+                           std::to_string((int)heights[i]) + ": " + b.blocks() + " (" + blocks + "), " + std::to_string(b.suggestions().size()) +
+                           " suggestions, " + (lines == with[i] ? "the same lines" : "the lines " + lines) + ", titled " + b.text(@"aids.title");
+            }
+            b.choose(@"Suggestions at once", @"2");
+        }
+        styleMenu(@"social");
+        b.choose(@"Suggestions at once", @"Off");
+        styleMenu(@"No Style");
+        const bool empty = !b.view(@"aids.empty").hidden;
+        styleMenu(@"social");
+        b.choose(@"Suggestions at once", @"2");
+        CHECK(off.empty() && empty,
+              "Suggestions at once: Off, in each style with a contact and without, 100, 200 and 400 points high: no suggestion shown or "
+              "counted, every other block and line as with them, the title as ever; the empty panel's text with no style alone (%s)%s%s",
+              empty ? "so" : "not shown", off.empty() ? "" : ": ", off.c_str());
     }
     {  // The header's count: how many wait in a panel too short for them, with what they are in its tooltip; as many as the menu says
         styleMenu(@"social");
@@ -384,6 +426,41 @@ void blocks() {
             }
         b.choose(@"New suggestions", @"At natural pauses (a new call, a QSO logged)");
         CHECK(wrong.empty(), "A contact entered and cleared 100 and 200 points high: the suggestions counted, listed and shown are its own%s",
+              wrong.c_str());
+    }
+    {  // Off, then on again: while off, the panel for the contact in hand, and for it entered again meanwhile, with no suggestion; on
+       // again, that contact's suggestions, chosen afresh, never those for before a contact. When only Skip brings new ones, the very ones
+       // it had
+        styleMenu(@"social");
+        std::string wrong;
+        for (NSString *timing in @[ @"Only when I press Skip", @"At natural pauses (a new call, a QSO logged)" ])
+            for (CGFloat height : {400.0, 200.0}) {
+                auto listed = [&] { return height > 320 ? b.suggestions() : b.waiting(); };  // shown, or counted with what they are
+                const bool onSkip = [timing hasPrefix:@"Only"];
+                b.choose(@"New suggestions", timing);
+                b.high(height);
+                b.noCall();
+                const std::vector<std::string> before = listed();
+                b.enterCall(@"K1ABC");
+                const std::vector<std::string> its = listed();
+                b.choose(@"Suggestions at once", @"Off");
+                const bool kept = b.isFor(@"K1ABC") && b.suggestions().empty() && b.waiting().empty();
+                b.noCall();
+                const bool entered = b.enterCall(@"K1ABC") && b.suggestions().empty() && b.waiting().empty();
+                b.choose(@"Suggestions at once", @"2");
+                const std::vector<std::string> back = listed();
+                bool theirs = back.size() == 2 && its.size() == 2 && !before.empty() && (!onSkip || back == its);
+                for (const std::string &s : back) theirs = theirs && std::find(before.begin(), before.end(), s) == before.end();
+                if (!kept || !entered || !theirs)
+                    wrong += "; " + std::to_string((int)height) + " points, " + timing.UTF8String + ": " + (kept ? "" : "not for K1ABC once off, ") +
+                             (entered ? "" : "not for it entered again, ") + "then " + joined(back) + " (it had " + joined(its) +
+                             "; before a contact, " + joined(before) + ")";
+            }
+        b.choose(@"New suggestions", @"At natural pauses (a new call, a QSO logged)");
+        b.high(400);
+        CHECK(wrong.empty(),
+              "Suggestions at once: Off, then 2 again, 400 and 200 points high, at pauses and only on Skip: while off, the panel for K1ABC with "
+              "no suggestion, entered again too; on again, K1ABC's suggestions, not those for before a contact (on Skip, the ones it had)%s",
               wrong.c_str());
     }
     {  // and what New QSO covers meanwhile isn't counted: NAME and QTH filled; a QSO logged there, the next contact's. Only on Skip, so

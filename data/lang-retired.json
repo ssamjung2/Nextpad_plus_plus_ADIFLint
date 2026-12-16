@@ -1793,6 +1793,22 @@
     "ko": "Operating Aids ({style}): hidden"
    }
   },
+  "Operating Aids: off": {
+   "translations": {
+    "de": "Betriebshilfen: aus",
+    "es": "Ayudas de operación: apagadas",
+    "fr": "Aides au trafic : désactivées",
+    "ja": "運用サポート: オフ",
+    "ko": "운용 도움: 꺼짐"
+   },
+   "after": {
+    "de": "Operating Aids: hidden",
+    "es": "Operating Aids: hidden",
+    "fr": "Operating Aids: hidden",
+    "ja": "Operating Aids: hidden",
+    "ko": "Operating Aids: hidden"
+   }
+  },
   "Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)": {
    "translations": {
     "de": "Betriebshilfen: die Fakten und Vorschläge des Betriebsstils für den Kontakt im QSO-Bereich (an, solange sie sichtbar sind; erneut klicken schließt sie)",

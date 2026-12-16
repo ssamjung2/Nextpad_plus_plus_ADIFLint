@@ -155,14 +155,14 @@ void aids() {
     option(@"1");
     s0 = firstSuggestion();
     bool minimal = s0 >= 0 && !viewWithIdentifier(pw.contentView, named(@"skip", s0 + 1));
-    option(@"Off");
-    bool offTitle = text(@"aids.title") == "Operating Aids: off" && rowsSaid().empty();
+    option(@"Off");  // the suggestions alone stop
+    bool off = text(@"aids.title") == "Operating Aids" && firstSuggestion() < 0 && rowsSaid().find("Before: 1 QSO with K1ABC") == 0;
     option(@"2");
     option(@"Station and antenna");  // a topic off
     bool topicOff = iniValue("aidsTopicsOffSocial").find("station") != std::string::npos;
     option(@"Station and antenna");
-    CHECK(minimal && offTitle && topicOff && iniValue("aidsLevelSocial") == "standard",
-          "Options: one suggestion, none (the title says off), two again; a topic turned off and on (%s)", iniValue("aidsTopicsOffSocial").c_str());
+    CHECK(minimal && off && topicOff && iniValue("aidsLevelSocial") == "standard",
+          "Options: one suggestion, none (the rest as it was), two again; a topic turned off and on (%s)", iniValue("aidsTopicsOffSocial").c_str());
     CHECK(optionsItem(@"Work and projects").first && [optionsItem(@"Work and projects").first itemAtIndex:optionsItem(@"Work and projects").second].state ==
                                                           NSControlStateValueOff &&
               optionsItem(@"Good practice").first,

@@ -387,16 +387,16 @@ ADIFAidsContents aidsContents(OperatingStyle style, aids::Height height, aids::M
         return out;
     }
     const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
-    out.title = level == aids::Level::Off ? T(@"Operating Aids: off") : T(@"Operating Aids");
+    out.title = T(@"Operating Aids");
     NppHandle h = adifhost::scintilla();
     const std::string &call = gAids.call;
     aidsEarlier(h, call);
     const std::optional<sc::ModeGroup> group = aidsModeGroup();
     const aids::Context context = suggestionContext(style, level, call, group);
-    // The suggestions for this contact, moved on when their timing says so; not where nobody sees them (counted alone, or closed).
-    const bool seen = aidsPanelShown() && height == aids::Height::Tall;
+    // The suggestions for this contact, moved on when their timing says so. Seen only where they show: not counted alone, closed, or
+    // off. Off stops the suggestions alone, every other block stays; they follow the contact meanwhile, so that on again they are its own.
+    const bool seen = aidsPanelShown() && height == aids::Height::Tall && level != aids::Level::Off;
     gAids.shown = gAids.suggester.update(context, aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style))), moment, seen);
-    if (level == aids::Level::Off) return out;
 
     Rows facts = factsFor(style, h, call);
     const sc::Values values = scriptValues();
