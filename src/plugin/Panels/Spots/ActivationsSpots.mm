@@ -64,6 +64,7 @@ struct Spots {
     std::vector<size_t> rowSpot;  // model row -> index into all
     NSTimer *timer = nil;
     bool loading = false;
+    unsigned asked = 0;   // the latest request's number: an answer to an earlier one (another program's) is dropped
     std::string fetched;  // UTC time of the last good fetch
     void (^handler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
 };
@@ -200,18 +201,18 @@ static std::vector<Spot> spotholeSpots(NSArray<NSDictionary *> *list) {
 
 // Spothole: its programs once (outdoor ones with references; never SOTA, and not POTA or WWFF, read from
 // their own sites), then one request for all of them, filtered here, as Spothole asks of clients.
-static void spotholeFetch(NSString *agent) {
+static void spotholeFetch(NSString *agent, unsigned mine) {
     spots.lastSpothole = CFAbsoluteTimeGetCurrent();
     void (^fetchSpots)(void) = ^{
         std::string csv;
         for (const std::string &p : spots.programs) csv += (csv.empty() ? "" : ",") + p;
         ADIFFetchSpotholeSpots(agent, ADIFString(csv), ^(NSArray<NSDictionary *> *list, NSString *error) {
+            if (mine != spots.asked) return;  // you moved on meanwhile
             spots.loading = false;
             if (error) {
                 [spots.w setStatus:TF(@"Could not fetch spots from Spothole: {why}", @{@"why" : error}) severity:2];
                 return;
             }
-            if (spots.program.indexOfSelectedItem != kSpotsSpothole) return;  // you moved on meanwhile
             spots.all = spotholeSpots(list);
             spots.spothole = true;
             spots.clubsota = false;
@@ -221,6 +222,7 @@ static void spotholeFetch(NSString *agent) {
     };
     if (!spots.programs.empty()) return fetchSpots();
     ADIFFetchSpotholePrograms(agent, ^(NSArray<NSDictionary *> *programs, NSString *error) {
+        if (mine != spots.asked) return;
         if (error) {
             spots.loading = false;
             [spots.w setStatus:TF(@"Could not reach Spothole: {why}", @{@"why" : error}) severity:2];
@@ -258,10 +260,10 @@ static std::vector<Spot> clubsotaSpots(NSString *body) {
 
 // ClubsOTA's board, which needs no token; its POTA spots are cached for a minute there (meta.cache_ttl_seconds 60 on
 // /spots/pota), so the window's minute is often enough.
-static void clubsotaFetch(NSString *agent) {
+static void clubsotaFetch(NSString *agent, unsigned mine) {
     ADIFClubsotaGet(agent, @"/spots/board", NO, ^(NSInteger status, NSString *body, NSString *error) {
+        if (mine != spots.asked) return;  // you moved on meanwhile
         spots.loading = false;
-        if (spots.program.indexOfSelectedItem != kSpotsClubsota) return;  // you moved on meanwhile
         if (error || status != 200) {
             adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(body));
             std::string why = error ? ADIFStd(error) : !r.error.empty() && r.error != "not a ClubsOTA reply" ? r.error : "HTTP " + std::to_string(status);
@@ -277,16 +279,19 @@ static void clubsotaFetch(NSString *agent) {
     });
 }
 
+// One request at a time, numbered: a change of program drops the one in flight before it asks again.
 static void spotsFetch() {
     if (spots.loading) return;
     spots.loading = true;
+    unsigned mine = ++spots.asked;
     if (spots.all.empty()) spotsShow();
     NSString *agent = [NSString stringWithFormat:@"ADIF Lint/%s (Nextpad++ plugin; https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint)",
                                                  ADIFLINT_VERSION];
-    if (spots.program.indexOfSelectedItem == kSpotsSpothole) return spotholeFetch(agent);
-    if (spots.program.indexOfSelectedItem == kSpotsClubsota) return clubsotaFetch(agent);
+    if (spots.program.indexOfSelectedItem == kSpotsSpothole) return spotholeFetch(agent, mine);
+    if (spots.program.indexOfSelectedItem == kSpotsClubsota) return clubsotaFetch(agent, mine);
     adif::Program program = spots.program.indexOfSelectedItem == kSpotsWwff ? adif::Program::WWFF : adif::Program::POTA;
     auto received = ^(NSArray<NSDictionary *> *list, NSString *error) {
+        if (mine != spots.asked) return;  // you moved on meanwhile
         spots.loading = false;
         if (error) {
             [spots.w setStatus:TF(@"Could not fetch spots: {why}", @{@"why" : error}) severity:2];
@@ -411,6 +416,8 @@ void open() {
             NSInteger i = spots.program.indexOfSelectedItem;
             settings::spotsProgram.set(i == kSpotsSpothole ? "SPOTHOLE" : i == kSpotsWwff ? "WWFF" : i == kSpotsClubsota ? "CLUBSOTA" : "POTA");
             spots.activity.hidden = i != kSpotsSpothole;
+            ++spots.asked;  // the request in flight, if any, is another program's: its answer is dropped
+            spots.loading = false;
             spots.all.clear();
             spots.fetched.clear();
             spots.spothole = spots.clubsota = false;

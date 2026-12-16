@@ -251,7 +251,33 @@ void spots() {
         }
         [programPop selectItemWithTitle:@"POTA"];
         [programPop sendAction:programPop.action to:programPop.target];
-        pump(0.2);
+        waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 3; });
+
+        // A change of program while a fetch is in flight: the old program's answer is dropped, and the new program's fetched and
+        // shown. (The fixtures answer on the main queue, after the turn that asked.)
+        auto refsAre = [&](bool wwff, NSInteger count) {  // `count` rows, every reference WWFF's (KFF-5255) or none, and nothing fetching
+            NSInteger rows = [spt.dataSource numberOfRowsInTableView:spt];
+            bool all = rows == count;
+            for (NSInteger r = 0; all && r < rows; ++r) all = ([cell(spt, r, @"4") rangeOfString:@"FF-"].location != NSNotFound) == wwff;
+            return all && ![labelWithLines(spw.contentView, 4) containsString:@"Fetching"];
+        };
+        NSButton *refresh = findButton(spw.contentView, @"Refresh");
+        [refresh sendAction:refresh.action to:refresh.target];  // POTA asked
+        [programPop selectItemWithTitle:@"WWFF"];
+        [programPop sendAction:programPop.action to:programPop.target];
+        bool wwffShown = waitUntil([&] { return refsAre(true, 2); }, 5);
+        pump(0.3);  // and stays so: nothing else is asked
+        CHECK(wwffShown && refsAre(true, 2), "Spots: WWFF chosen while POTA's spots were being fetched: WWFF's spots, not POTA's (%ld rows, %s): %s",
+              (long)[spt.dataSource numberOfRowsInTableView:spt], cell(spt, 0, @"4").UTF8String, labelWithLines(spw.contentView, 4).UTF8String);
+        [programPop selectItemWithTitle:@"ClubsOTA"];
+        [programPop sendAction:programPop.action to:programPop.target];  // ClubsOTA asked
+        [programPop selectItemWithTitle:@"POTA"];
+        [programPop sendAction:programPop.action to:programPop.target];
+        bool potaBack = waitUntil([&] { return refsAre(false, 3); }, 5);
+        pump(0.3);
+        CHECK(potaBack && refsAre(false, 3), "Spots: POTA chosen while ClubsOTA's board was being fetched: POTA's spots, fetched (%ld rows): %s",
+              (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
+
         [spw orderOut:nil];
         if (qw4) [qw4 orderOut:nil];
     }
