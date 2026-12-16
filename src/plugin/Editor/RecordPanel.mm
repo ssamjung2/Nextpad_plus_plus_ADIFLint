@@ -49,10 +49,10 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     [_health setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
                                       forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    _previous = ui::symbolButton(@"chevron.up", @"▲", @"Previous record", self, @selector(previousRecord:));
-    _next = ui::symbolButton(@"chevron.down", @"▼", @"Next record", self, @selector(nextRecord:));
-    _add = ui::symbolButton(@"plus", @"+", @"Add a field to this record", self, @selector(addField:));
-    _remove = ui::symbolButton(@"minus", @"-", @"Remove the selected field", self, @selector(removeField:));
+    _previous = ui::symbolButton(@"chevron.up", @"▲", T(@"Previous record"), self, @selector(previousRecord:));
+    _next = ui::symbolButton(@"chevron.down", @"▼", T(@"Next record"), self, @selector(nextRecord:));
+    _add = ui::symbolButton(@"plus", @"+", T(@"Add a field to this record"), self, @selector(addField:));
+    _remove = ui::symbolButton(@"minus", @"-", T(@"Remove the selected field"), self, @selector(removeField:));
 
     _table = [[NSTableView alloc] initWithFrame:NSZeroRect];
     _table.dataSource = self;
