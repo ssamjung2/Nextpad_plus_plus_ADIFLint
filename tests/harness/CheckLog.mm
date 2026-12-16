@@ -157,6 +157,23 @@ void stale() {
     press(again);
     CHECK(again && H.doc.find("2026-10-06") == std::string::npos && H.doc.find("<BAND:3>40m") != std::string::npos,
           "and the list made again, Repair Ticked repairs both:\n%s", H.doc.c_str());
+    // A repair in a record whose data lengths are wrong waits for Fix Lengths: Repair Ticked writes nothing, and says why.
+    H.doc = "waits\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <COMMENT:3>abcdef <EOR>\n";
+    int waited = gDocChecks;
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    documentFollowed(waited);
+    pump(0.4);  // Check Log's own follow-up, 0.3 s on
+    NSButton *waits = nil;
+    NSMutableArray *buttons = [NSMutableArray array];
+    if (cw) collect(cw.contentView, NSButton.class, buttons);
+    for (NSButton *b in buttons)
+        if ([b.title hasPrefix:@"Repair "] && [b.title hasSuffix:@" Ticked"] && b.enabled) waits = b;
+    const std::string waitsDoc = H.doc;
+    press(waits);
+    said = cw ? std::string(labelWithLines(cw.contentView, 4).UTF8String) : "";
+    CHECK(waits && H.doc == waitsDoc && said == "Those repairs wait for Fix Lengths (their records have wrong lengths).",
+          "Check Log, a repair in a record with a wrong length: nothing written (%s), and why said: %s", H.doc == waitsDoc ? "so" : "written",
+          said.c_str());
     [cw close];
     H.doc = was;
     H.path = wasPath;

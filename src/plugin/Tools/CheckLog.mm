@@ -203,11 +203,11 @@ void repairTicked() {
             [chk.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
             return;
         }
-        if (edits.empty()) {
+        if (edits.empty()) {  // the list made again first: it sets the status, which then says why
+            plan(true);
             [chk.w.pane setStatus:todo.empty() ? N(@"The log changed since the list was made; it has been checked again.")
                                                : N(@"Those repairs wait for Fix Lengths (their records have wrong lengths).")
                          severity:1];
-            plan(true);
             return;
         }
         // The ticked rows' repairs, found again in the log as it is: written only if it is still the log the list was made from.
