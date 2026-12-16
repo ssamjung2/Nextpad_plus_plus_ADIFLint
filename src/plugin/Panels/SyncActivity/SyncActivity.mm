@@ -30,6 +30,18 @@
 
 using namespace adifhost;
 
+// A view that says when the pane it is in is put into a window: the console moving the panel into a frame, or a tab bringing it forward.
+@interface ADIFActivityShownView : NSView
+@property(nonatomic, copy) void (^moved)(void);
+@end
+
+@implementation ADIFActivityShownView
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window && self.moved) self.moved();
+}
+@end
+
 namespace syncactivity {
 namespace {
 
@@ -279,7 +291,17 @@ void cmdMonitor() {
         m.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes
         m.w = w;
-        capture::onChange(^{ refresh(); });  // from now on the engine's changes show here
+        // From now on the engine's changes show here, while it shows: hidden, the window is filled again when it shows (below).
+        capture::onChange(^{
+            if (shown()) refresh();
+        });
+        ADIFActivityShownView *moved = [[ADIFActivityShownView alloc] initWithFrame:NSZeroRect];
+        moved.moved = ^{  // once the console has finished putting it in place
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (shown()) capture::refresh();
+            });
+        };
+        [w.view addSubview:moved];
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Panels menu follows
                     ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");
@@ -369,8 +391,8 @@ void cmdMonitor() {
         }];
         [w setDefaultButton:m.startStop];
     }
-    capture::refresh();
     [m.host show];
+    capture::refresh();
 }
 
 // Through its host (none until it is first made): its own window, or its frame in the console.
