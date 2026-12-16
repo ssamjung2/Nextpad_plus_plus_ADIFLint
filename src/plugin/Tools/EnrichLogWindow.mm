@@ -266,7 +266,7 @@ static const std::vector<FieldOption> &fieldOptions() {
 }
 
 - (void)setStatus:(NSString *)text severity:(int)severity {
-    _status.stringValue = text ?: @"";
+    _status.stringValue = T(text ?: @"");  // as ADIFToolPane's: the callers pass the English, or words already put together
     _status.textColor = severityColor(severity);
 }
 

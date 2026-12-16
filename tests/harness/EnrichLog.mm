@@ -273,6 +273,22 @@ void stale() {
     CHECK(applied && H.doc == copy && said() == "Switch back to the log these changes are for, then Apply.",
           "Enrich, another log active at Apply: nothing written into it (%s): %s", H.doc == copy ? "so" : "written", said().c_str());
 
+    // The status line in the language chosen (Nextpad++'s): Find Data's refusal said in German once German is chosen.
+    {
+        auto language = [](const char *code) {
+            setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
+            [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+            pump(0.3);
+        };
+        NSButton *findIt = findButton(ce.contentView, @"Find Data");
+        shown("no records here\n");
+        language("de");
+        press(findIt);
+        std::string german = said();
+        language("en");
+        CHECK(german == "Dieses Dokument hat keine ADIF-Datensätze.", "Enrich's status line, German chosen: %s", german.c_str());
+    }
+
     [ce orderOut:nil];
     H.bufferId = wasBuffer;
     H.path = wasPath;
