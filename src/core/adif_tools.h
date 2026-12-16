@@ -53,6 +53,10 @@ std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::
 // place when `now` is `then` field for field (nothing that names a record changed, so twins are told apart by their order); else
 // by key (rowsFollowed), so a record that went, or that can't be told from another, is -1.
 std::vector<long> recordsFollowed(const std::vector<Record> &then, const std::vector<long> &rows, const std::vector<Record> &now);
+/// Whether `now` holds what `then` held: every field but the tracking ones (isTrackingField: statuses, their dates, APP_ fields)
+/// with the same value, in any order. A record followed to its place after a service's reply but not the same is not what the
+/// service took, so it isn't marked as sent.
+bool sameData(const Record &then, const Record &now);
 
 // Apply sorted, non-overlapping edits to a copy of the text.
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits);

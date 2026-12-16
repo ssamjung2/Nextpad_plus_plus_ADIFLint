@@ -1689,6 +1689,16 @@ static void testRowFollowing() {
                   recordsFollowed(then, rows, twin) == (std::vector<long>{1, -1, -1, 4, -1, -1}) &&
                   recordsFollowed({}, {0}, {}) == std::vector<long>{-1},
               "recordsFollowed: by place when nothing changed, twins too; by key once it did, twins and the gone refused");
+        // sameData: a record found again after a reply is what was sent only if its data is; marks and APP_ fields aside, order aside.
+        Record sent = rec("K7AFS", "1010", "BOB"), marked = sent, reordered = sent, corrected = sent, added = sent;
+        marked.fields.push_back({"QRZCOM_QSO_UPLOAD_STATUS", "Y"});
+        marked.fields.push_back({"APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS", "Y"});
+        std::reverse(reordered.fields.begin(), reordered.fields.end());
+        corrected.fields.back().second = "ROBERT";
+        added.fields.push_back({"COMMENT", "QRP"});
+        CHECK(sameData(sent, sent) && sameData(sent, marked) && sameData(sent, reordered) && !sameData(sent, corrected) &&
+                  !sameData(sent, added) && !sameData(added, sent),
+              "sameData: the same with marks added or the fields in another order; not with a value corrected, or a field added or gone");
     }
 }
 

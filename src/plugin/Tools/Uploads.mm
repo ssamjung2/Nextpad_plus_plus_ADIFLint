@@ -408,9 +408,9 @@ void plan(Upload &u, bool keepTicks = false) {
 
 // The run is over: mark the records that the service accepted, in one undo step. The replies came later: each record sent is found
 // again in the log as it is now (by place while nothing that names a record changed, else by its key), and a record that went, can't
-// be told from another or is in a log no longer active is marked nowhere and named. Another log is never marked: the marks say what
-// a service took from the log the user had open, so they wait for no other moment; sending again is safe (a service answers that it
-// has the QSO, and Uploads marks it then).
+// be told from another, was edited since it was sent or is in a log no longer active is marked nowhere and named. Another log is
+// never marked: the marks say what a service took from the log the user had open, so they wait for no other moment; sending again is
+// safe (a service answers that it has the QSO, and Uploads marks it then).
 void finish(Upload &u, const std::string &summary, int severity) {
     setRunning(u, false);
     u.results = true;
@@ -435,7 +435,10 @@ void finish(Upload &u, const std::string &summary, int severity) {
             std::vector<adif::Record> now = adif::records(text, r.model);
             std::vector<long> at = adif::recordsFollowed(u.sentFrom, records, now);
             for (size_t i = 0; i < taken.size(); ++i) {
-                if (at[i] >= 0) groups.push_back(now[(size_t)at[i]].group);
+                // A record edited while its reply was on the way isn't what the service holds: left unmarked and named, so that the
+                // next upload sends it again.
+                bool same = at[i] >= 0 && adif::sameData(u.sentFrom[(size_t)records[i]], now[(size_t)at[i]]);
+                if (same) groups.push_back(now[(size_t)at[i]].group);
                 else unmarked.push_back(name(*taken[i]));
             }
             // Worked out from the log as it is, in this turn: never stale.

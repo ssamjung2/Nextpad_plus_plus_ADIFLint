@@ -354,6 +354,17 @@ std::vector<long> recordsFollowed(const std::vector<Record> &then, const std::ve
     return out;
 }
 
+bool sameData(const Record &then, const Record &now) {
+    auto data = [](const Record &r) {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const auto &f : r.fields)
+            if (!isTrackingField(f.first)) out.push_back(f);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    return data(then) == data(now);
+}
+
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits) {
     std::string out;
     out.reserve(text.size());

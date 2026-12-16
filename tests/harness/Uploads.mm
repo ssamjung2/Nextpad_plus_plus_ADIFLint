@@ -722,6 +722,19 @@ void marks() {
               status(qz).find(notMarked) != std::string::npos,
           "Uploads, a QSO sent deleted before the replies: the other marked, it named: %s", status(qz).c_str());
 
+    // One sent corrected before the replies (K1AB's station callsign, the key unchanged): the other marked; it, found by its key but
+    // no longer what QRZ took, left unmarked and named, so the next upload sends it again.
+    shown(base);
+    sent = start();
+    size_t station = H.doc.find("<STATION_CALLSIGN:4>KW9D", H.doc.find("K1AB"));
+    if (station != std::string::npos) H.doc.replace(station + 20, 4, "KW9E");
+    notify(SCN_MODIFIED, 0, (intptr_t)station, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+    finished = done();
+    CHECK(sent && finished && marked("K1AA") && !marked("K1AB") && lineOf(H.doc, "K1AB").find("KW9E") != std::string::npos &&
+              status(qz).find(notMarked) != std::string::npos,
+          "Uploads, a QSO sent corrected before the replies: the other marked, it left unmarked (%s) and named: %s",
+          lineOf(H.doc, "K1AB").c_str(), status(qz).c_str());
+
     // Another log active when the replies come (here a copy of the same QSOs): nothing written into it, every QSO sent named.
     shown(base);
     sent = start();
