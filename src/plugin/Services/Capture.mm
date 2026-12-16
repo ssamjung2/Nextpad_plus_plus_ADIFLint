@@ -320,14 +320,16 @@ std::string inLog(const std::string &text, const std::string &log) {
     return log == target() ? text : text + " " + trf("in {file}", {{"file", baseName(log)}});
 }
 
-// Queued rows for `log` got written: say where.
+// Queued rows for `log` got written: say where. A row is matched by its QSO's log now, as the queue's QSOs are: one queued with no log
+// chosen goes into the first log chosen.
 void markQueuedRows(const std::vector<adif::CaptureOutcome> &outs, size_t count, bool disk, const std::string &log) {
     // The queue is in arrival order; rows are newest first.
     std::vector<Row *> queued;
     for (auto it = m.rows.rbegin(); it != m.rows.rend(); ++it)
-        if (it->queued && it->log == log) queued.push_back(&*it);
+        if (it->queued && logOf(it->qso) == log) queued.push_back(&*it);
     for (size_t i = 0; i < queued.size(); ++i) {
         queued[i]->queued = false;
+        queued[i]->log = log;
         size_t k = i + (count > queued.size() ? count - queued.size() : 0);
         if (k < outs.size() && k < count) {
             queued[i]->result = inLog(outcomeText(outs[k], disk, &queued[i]->severity), log) + ", " + tr("from the queue");
@@ -339,7 +341,8 @@ void markQueuedRows(const std::vector<adif::CaptureOutcome> &outs, size_t count,
     }
 }
 
-// Add to the queue for `log`: not the same QSO as one already waiting for it, nor one the log's file has.
+// Add to the queue for `log`: not the same QSO as one already waiting for it, nor one the log's file has. Each stays with `log`, should
+// another log be chosen meanwhile; with no log chosen, it waits for the first one chosen.
 void enqueue(std::vector<adif::CapturedQso> &queue, const std::string &log, const std::vector<adif::CapturedQso> &qsos, const std::string &why,
              int severity, bool quietDuplicates) {
     std::vector<adif::Record> known;
@@ -369,9 +372,11 @@ void enqueue(std::vector<adif::CapturedQso> &queue, const std::string &log, cons
             if (!quietDuplicates) addRow(q, tr("Already waiting or in the log"), 0);
             continue;
         }
-        queue.push_back(q);
+        adif::CapturedQso kept = q;
+        if (kept.log.empty()) kept.log = log;
+        queue.push_back(kept);
         known.push_back(cand);
-        addRow(q, trf("Queued: {why}", {{"why", why}}), severity, true);
+        addRow(kept, trf("Queued: {why}", {{"why", why}}), severity, true);
     }
 }
 

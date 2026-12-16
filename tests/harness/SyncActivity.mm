@@ -51,7 +51,6 @@ void capture() {
         if (activityItem) [activityItem.menu.delegate menuNeedsUpdate:activityItem.menu];
         CHECK([activityItem.title isEqualToString:@"Hide Sync Activity"], "the Panels menu has Sync Activity (%s)", activityItem.title.UTF8String);
     }
-    [findButton(mw.contentView, @"Use the Open Log") performClick:nil];
     // What it listens to is Settings → Applications: nothing at first; each program added from Add Application's list.
     NSString *listensTo = ((NSTextField *)viewWithIdentifier(mw.contentView, @"monitor.applications")).stringValue ?: @"";
     CHECK([listensTo hasPrefix:@"nothing yet"], "Monitor names no application yet: %s", listensTo.UTF8String);
@@ -105,6 +104,17 @@ void capture() {
               findButton(mw.contentView, @"Stop") != nil,
           "Monitor listens: %s", head.UTF8String);
     auto lastResult = [&]() { return std::string(cell(mt, 0, @"7").UTF8String ?: ""); };  // the Result column
+    // No log chosen yet: a QSO waits, its row saying so; the first log chosen gets it, and its row says where it went.
+    sendUdp(base + 1, "<CALL:5>K0NOL <QSO_DATE:8>20261009 <TIME_ON:4>1100 <BAND:3>20m <MODE:2>CW <EOR>");
+    pump(0.3);
+    waitUntil([&] { return lastResult().find("no log chosen") != std::string::npos; });
+    bool waitedForLog = lastResult() == "Queued: no log chosen";
+    [findButton(mw.contentView, @"Use the Open Log") performClick:nil];
+    pump(0.1);
+    CHECK(waitedForLog && H.doc.find("<CALL:5>K0NOL") != std::string::npos && lastResult() == "Added as record 1, from the queue" &&
+              !findButton(mw.contentView, @"Add 1 Queued QSO"),
+          "a QSO queued with no log chosen: the log chosen gets it, and its row says so, not Queued (%s)", lastResult().c_str());
+    activate(logPath, "station\n<ADIF_VER:5>3.1.7\n<EOH>\n", {});  // the log as the checks below begin it
 
     // WSJT-X sends QSO Logged, then Logged ADIF, for one QSO: one record, from the ADIF.
     std::string adif = "\n<adif_ver:5>3.1.0\n<programid:6>WSJT-X\n<EOH>\n<call:4>W1AW <gridsquare:4>FN31 <mode:3>FT8 "

@@ -45,7 +45,7 @@ struct CapturedQso {
     std::string client;   // WSJT-X: the sender's Id ("WSJT-X", "JTDX", a --rig-name...)
     std::string app;      // the application it came from (Settings → Applications, its instance id); "" not known
     std::string pipeline; // the Sync pipeline that took it (adif_sync.h), "" none: it goes to Sync Activity's own log
-    std::string log;      // the log it goes into, when a pipeline chose it; "" Sync Activity's own
+    std::string log;      // the log it goes into, when a pipeline chose it or it was queued for one; "" Sync Activity's, when it goes in
 };
 
 // A WSJT-X message: QSO Logged (5) and Logged ADIF (12) become QSOs; any other type, or
