@@ -27,6 +27,33 @@ std::string fieldValue(const char *name) {
     return {};
 }
 
+// Your station: where it is now (MY_LAT and MY_LON), else its grid (MY_GRIDSQUARE), else Your Station's, else the log's (the
+// Map's home: its most used MY_GRIDSQUARE).
+bool homeOf(double *lat, double *lon) {
+    return (adif::locationToDegrees(fieldValue("MY_LAT"), true, lat) && adif::locationToDegrees(fieldValue("MY_LON"), false, lon)) ||
+           adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), lat, lon) || adif::gridToLatLon(settings::stationGrid.get(), lat, lon) ||
+           adif::gridToLatLon(opportunities::stationHome(), lat, lon);
+}
+
+// What the map says under it: the contact, where it is, and the way there from your station; marked when it is the QSO just logged.
+NSString *captionOf(const std::string &call, const adif::ContactPlace &place, bool home, double hlat, double hlon) {
+    const bool located = (bool)place;
+    NSString *caption = place.approximate ? [NSString stringWithFormat:T(@"Approximate home location: %@"), ADIFString(place.name)]
+                        : located         ? [NSString stringWithFormat:@"%@  ·  %@", ADIFString(call),
+                                                               place.name.empty() ? [NSString stringWithFormat:@"%.2f°, %.2f°", place.lat, place.lon]
+                                                                                  : ADIFString(place.name)]
+                                          : T(@"A grid square (or LAT and LON) places the contact");
+    if (located && home) {
+        double km = adif::greatCircleKm(hlat, hlon, place.lat, place.lon);
+        long bearing = std::lround(adif::initialBearing(hlat, hlon, place.lat, place.lon)) % 360;
+        caption = [caption stringByAppendingFormat:@"  ·  %@",
+                                                   ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
+                                                                                               {"bearing", std::to_string(bearing)}}))];
+    }
+    if (currentqso::logged() && !call.empty()) caption = [NSString stringWithFormat:@"%@  ·  %@", T(@"Logged"), caption];  // held until the next call
+    return caption;
+}
+
 bool countryBounds(const std::string &call, double *west, double *south, double *east, double *north) {
     const adif::CountryTable &countries = ADIFCountries();
     adif::CountryInfo entity;
@@ -90,6 +117,20 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     self.needsDisplay = YES;
 }
 - (BOOL)isFlipped { return YES; }
+// VoiceOver: the map is one picture, said as its caption and its Spot Info card, worked out when asked rather than as it was last drawn.
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSAccessibilityRole)accessibilityRole { return NSAccessibilityImageRole; }
+- (NSString *)accessibilityLabel {
+    const std::string call = fieldValue("CALL");
+    double hlat = 0, hlon = 0;
+    bool home = homeOf(&hlat, &hlon);
+    NSString *said = captionOf(call, currentqso::place(), home, hlat, hlon);
+    const std::vector<std::pair<std::string, std::string>> rows =
+        settings::contactMapSpotInfo.get() ? opportunities::spotInfoFor(call, 6) : std::vector<std::pair<std::string, std::string>>();
+    if (!rows.empty()) said = [said stringByAppendingFormat:@". %@", TF(@"{call} spotted", @{@"call" : ADIFString(call).uppercaseString})];
+    for (const auto &[label, value] : rows) said = [said stringByAppendingFormat:@". %@: %@", ADIFString(label), ADIFString(value)];
+    return said;
+}
 - (void)drawRect:(NSRect)dirtyRect {
     NSRect bounds = self.bounds;
     [[NSColor.controlBackgroundColor colorWithAlphaComponent:0.98] setFill];
@@ -99,12 +140,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     const adif::ContactPlace place = currentqso::place();  // where every map of the contact shows it
     const bool located = (bool)place, approximate = place.approximate;
     const double lat = place.lat, lon = place.lon;
-    // Your station: where it is now (MY_LAT and MY_LON), else its grid (MY_GRIDSQUARE), else Your
-    // Station's, else the log's (the Map's home: its most used MY_GRIDSQUARE).
     double hlat = 0, hlon = 0;
-    bool home = (adif::locationToDegrees(fieldValue("MY_LAT"), true, &hlat) && adif::locationToDegrees(fieldValue("MY_LON"), false, &hlon)) ||
-                adif::gridToLatLon(fieldValue("MY_GRIDSQUARE"), &hlat, &hlon) || adif::gridToLatLon(settings::stationGrid.get(), &hlat, &hlon) ||
-                adif::gridToLatLon(opportunities::stationHome(), &hlat, &hlon);
+    bool home = homeOf(&hlat, &hlon);
 
     NSRect map = NSInsetRect(bounds, 12, 12);
     map.origin.y += 22;
@@ -217,18 +254,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     if (located) marked.push_back(mapPoint(lon, lat));
     if (home) marked.push_back(mapPoint(hlon, hlat));
     [self drawSpotCardIn:map clearOf:marked];
-    NSString *caption = approximate ? [NSString stringWithFormat:T(@"Approximate home location: %@"), ADIFString(place.name)]
-                        : located   ? [NSString stringWithFormat:@"%@  ·  %@", ADIFString(call),
-                                                                 place.name.empty() ? [NSString stringWithFormat:@"%.2f°, %.2f°", lat, lon] : ADIFString(place.name)]
-                                    : T(@"A grid square (or LAT and LON) places the contact");
-    if (located && home) {
-        double km = adif::greatCircleKm(hlat, hlon, lat, lon);
-        long bearing = std::lround(adif::initialBearing(hlat, hlon, lat, lon)) % 360;
-        caption = [caption stringByAppendingFormat:@"  ·  %@",
-                                                   ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
-                                                                                               {"bearing", std::to_string(bearing)}}))];
-    }
-    if (currentqso::logged() && !call.empty()) caption = [NSString stringWithFormat:@"%@  ·  %@", T(@"Logged"), caption];  // held until the next call
+    NSString *caption = captionOf(call, place, home, hlat, hlon);
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;  // one line, ended with "..." in a narrow frame (its tooltip has it all)
     [caption drawInRect:NSMakeRect(kADIFMargin, 4, NSWidth(bounds) - 2 * kADIFMargin - 24, 18)

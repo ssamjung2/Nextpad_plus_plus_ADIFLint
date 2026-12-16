@@ -125,6 +125,15 @@ void staticMap() {
     enter(@"CALL", @"DL2XYZ");
     waitUntil([&] { return detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3"); }, 5);  // adif::InterestKind::NewDxcc
     const bool newDxcc = detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3");
+    {  // VoiceOver: the Static Map one element, its caption its label; QSO Details' reason marks left out (the text says the reason)
+        NSView *mapView = map.contentView;
+        [mapView display];
+        NSView *mark = ((NSStackView *)viewWithIdentifier(panelView(details), @"qsodetails.why.3")).arrangedSubviews.firstObject;
+        CHECK(mapView.isAccessibilityElement && [mapView.accessibilityLabel hasPrefix:mapView.toolTip ?: @"-"] &&
+                  [mapView.accessibilityLabel containsString:@"DL2XYZ"] && [mark isKindOfClass:NSImageView.class] && !mark.isAccessibilityElement,
+              "VoiceOver: the Static Map says its caption (%s: %s); QSO Details' reason mark left out (%d)", mapView.isAccessibilityElement ? "an element" : "no element",
+              mapView.accessibilityLabel.UTF8String, mark && !mark.isAccessibilityElement);
+    }
     [findButton(qw.contentView, @"Log QSO") performClick:nil];
     pump(0.6);
     CHECK(lastAnnounced().rfind("Logged DL2XYZ as record ", 0) == 0, "VoiceOver: Log QSO's result said: %s", lastAnnounced().c_str());
