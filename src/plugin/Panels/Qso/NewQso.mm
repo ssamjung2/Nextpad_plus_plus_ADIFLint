@@ -721,6 +721,12 @@ void cmdNewQso() {
     }
 }
 
+void openPanel() {
+    if (!gNewQso.qso || !qsoVisible()) return cmdNewQso();
+    [gNewQso.qso show];  // a layout or Start Logging moves it: what is typed stays
+    ADIFPanelShownChanged();
+}
+
 void toggleNewQso() {
     if (!qsoVisible()) return cmdNewQso();
     [gNewQso.qso hide];  // in the console, its frame closes

@@ -46,7 +46,7 @@ const std::vector<Spec> &all() {
     static const Spec table[] = {
         {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), @"map.newqso",
          true,
-         {420, 300}, NSZeroSize, adifhost::newQsoShown, adifhost::openNewQso, closeNewQso, nil, "station", false},
+         {420, 300}, NSZeroSize, adifhost::newQsoShown, newqso::openPanel, closeNewQso, nil, "station", false},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
          N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true,
          {380, 240}, NSZeroSize, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false},

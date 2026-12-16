@@ -14,6 +14,7 @@ void followRadio();  // the radio's frequency and mode, in the rows it shows
 void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);  // a spot picked: New QSO filled from it
 void refreshQsoTarget();  // what it is logging to, in its window and the console's status bar
 void cmdNewQso();  // New QSO... on the active document
+void openPanel();  // shown by the shell (a layout, Start Logging): opened as New QSO... does, or moved with what is typed kept
 void toggleNewQso();  // opened, or closed when it shows
 void stationChanged();  // the station profile or activation changed: its rows follow
 

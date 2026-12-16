@@ -41,6 +41,12 @@ static void onAirShown() {
 void startLogging() {  // Start Logging restores the Map, Log Table and New QSO frames
     for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
         if ([key hasPrefix:@"NSSplitView Subview Frames adif.layout"]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+    // New QSO in its own window with a contact half typed: Start Logging brings it into the console with what is typed kept.
+    run("New QSO...");
+    NSWindow *own = qsoWindow();
+    bool inOwn = own && own.visible && !consoleOf(own);
+    qsoControl(own, @"CALL").stringValue = @"W1AW";
+    qsoControl(own, @"RST_SENT").stringValue = @"579";
     run("Start Logging");
     pump(0.3);
     host = windowTitled(@"Operating Console");
@@ -49,6 +55,12 @@ void startLogging() {  // Start Logging restores the Map, Log Table and New QSO 
     tt = tw ? findTable(panelView(tw)) : nil;
     CHECK(host && host.visible && panelShown(qwL) && panelShown(mapw0) && panelShown(tw),
           "Start Logging: Map, Log Table and New QSO share the logging layout");
+    CHECK(inOwn && consoleOf(qwL) && [qsoControl(qwL, @"CALL").stringValue isEqualToString:@"W1AW"] &&
+              [qsoControl(qwL, @"RST_SENT").stringValue isEqualToString:@"579"],
+          "Start Logging: New QSO, half typed in its own window (%d), brought into the console with what was typed kept (CALL %s, "
+          "RST_SENT %s)", inOwn, qsoControl(qwL, @"CALL").stringValue.UTF8String, qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
+    qsoControl(qwL, @"CALL").stringValue = @"";
+    qsoControl(qwL, @"RST_SENT").stringValue = @"599";
     // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
     pump(0.2);
     if (mapw0) {
