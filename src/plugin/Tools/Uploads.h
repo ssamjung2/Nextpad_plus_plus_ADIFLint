@@ -9,6 +9,8 @@
 //            queue.
 #pragma once
 
+#include "adif_upload.h"
+
 #include <string>
 #include <vector>
 
@@ -33,6 +35,10 @@ void downloaded(int site);
 
 // The active document changed or another became active.
 void documentChanged();
+
+/// Whether the service's account is saved and on (Settings): what its uploads sign in with, and LoTW's downloads (its uploads sign
+/// with TQSL). Not a test on the words that say so, which another language words differently.
+bool hasAccount(adif::UploadService s);
 
 /// Nextpad++ quits: TQSL, if it is signing, is ended (with what it started), and the file it was given removed. A run's marks
 /// can't be written any more.

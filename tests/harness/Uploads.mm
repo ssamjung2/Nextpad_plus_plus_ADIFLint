@@ -574,6 +574,19 @@ void uploads() {
         snapshot(sync, "qsl-sync");
     }
     [sync orderOut:nil];
+    // A Keychain that refuses (no account found): every service's Account says none, LoTW's too, whose account line is empty.
+    setenv("ADIFLINT_TEST_KEYCHAIN_REFUSES", "1", 1);
+    runItem("Uploads & Confirmations...");
+    std::string accounts;
+    bool none = syncTable && [syncTable.dataSource numberOfRowsInTableView:syncTable] == 12;
+    for (NSInteger row = 0; syncTable && row < [syncTable.dataSource numberOfRowsInTableView:syncTable]; ++row) {
+        accounts += std::string(cell(syncTable, row, @"0").UTF8String) + " " + cell(syncTable, row, @"1").UTF8String + "; ";
+        none = none && [cell(syncTable, row, @"1") isEqualToString:@"none"];
+    }
+    unsetenv("ADIFLINT_TEST_KEYCHAIN_REFUSES");
+    runItem("Uploads & Confirmations...");
+    [sync orderOut:nil];
+    CHECK(none, "Uploads & Confirmations with no account found: each service's Account says none: %s", accounts.c_str());
 
     // Awards: each site's badges, drawn (no site serves images): ClubsOTA's definitions and the ones earned,
     // eQSL.info's catalogue, progress and certificates, LoTW's DXCC credits, POTA's profile and QRZ.com's awards

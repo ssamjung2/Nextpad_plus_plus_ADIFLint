@@ -24,12 +24,16 @@ ADIFSource accountSource(adif::ImportSite s) {
     return s == adif::ImportSite::LoTW ? ADIFSourceLoTW : s == adif::ImportSite::QRZLogbook ? ADIFSourceQRZLogbook : ADIFSourceEQSL;
 }
 
-// An account to download with: eQSL.info's and DxQSO's are the catalog's (they have no ADIFSource; DxQSO needs its
-// vendor token too), the others' their source's.
+// An account to download with: the service's of the same name (Uploads keeps the one test for both).
 bool hasAccount(adif::ImportSite s) {
-    if (s == adif::ImportSite::EqslInfo) return ADIFIntegrationAccount("eqsl-info") != nil;
-    if (s == adif::ImportSite::DxQSO) return ADIFIntegrationAccount("dxqso") && ADIFIntegrationAccount("dxqso-vendor");
-    return ADIFHasSecret(accountSource(s));
+    switch (s) {
+        case adif::ImportSite::LoTW: return uploads::hasAccount(adif::UploadService::LoTW);
+        case adif::ImportSite::QRZLogbook: return uploads::hasAccount(adif::UploadService::QRZ);
+        case adif::ImportSite::EQSL: return uploads::hasAccount(adif::UploadService::EQSL);
+        case adif::ImportSite::EqslInfo: return uploads::hasAccount(adif::UploadService::EqslInfo);
+        case adif::ImportSite::DxQSO: return uploads::hasAccount(adif::UploadService::DxQSO);
+    }
+    return false;
 }
 
 // The Settings card for the site's account.

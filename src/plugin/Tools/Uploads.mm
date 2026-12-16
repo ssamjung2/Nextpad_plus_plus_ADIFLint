@@ -1497,15 +1497,14 @@ void syncRefresh() {
         std::string waiting;
         for (adif::UploadService s : kSyncOrder) {
             adif::ServiceSummary sum = adif::serviceSummary(text, r.model, s);
-            NSString *acct = accountLine(s);
-            bool hasAccount = ![acct hasPrefix:@"No "];
+            bool account = uploads::hasAccount(s);
             std::string last = lastDownload(s) ? lastDownload(s)->get() : "";
-            rows.push_back({syncLabel(s), hasAccount ? tr("saved") : tr("none"), std::to_string(sum.toUpload),
+            rows.push_back({syncLabel(s), account ? tr("saved") : tr("none"), std::to_string(sum.toUpload),
                             sum.modified ? std::to_string(sum.modified) : "", std::to_string(sum.uploaded),
                             sum.problems ? std::to_string(sum.problems) : "",
                             noConfirmations(s) ? "—" : std::to_string(sum.confirmed), adif::displayDate(sum.lastUpload),
                             !hasDownload(s) ? "—" : last.empty() ? tr("never") : last});
-            sev.push_back(!hasAccount ? 0 : sum.toUpload ? 1 : 3);
+            sev.push_back(!account ? 0 : sum.toUpload ? 1 : 3);
             keys.push_back(syncLabel(s));
             if (sum.toUpload)
                 waiting += (waiting.empty() ? "" : ", ") + trf("{n} for {service}", {{"n", std::to_string(sum.toUpload)}, {"service", adif::uploadServiceName(s)}});
@@ -1593,6 +1592,24 @@ void shutdown() {
         if (u.tqslFile) [[NSFileManager defaultManager] removeItemAtPath:u.tqslFile error:nil];
         u.tqslFile = nil;
     }
+}
+
+bool hasAccount(adif::UploadService s) {
+    switch (s) {
+        case adif::UploadService::QRZ: return ADIFHasSecret(ADIFSourceQRZLogbook);
+        case adif::UploadService::LoTW: return ADIFHasSecret(ADIFSourceLoTW);
+        case adif::UploadService::ClubLog: return ADIFHasSecret(ADIFSourceClubLog);
+        case adif::UploadService::EQSL: return ADIFHasSecret(ADIFSourceEQSL);
+        case adif::UploadService::WRL: return ADIFHasSecret(ADIFSourceWRL);
+        case adif::UploadService::HRDLog: return ADIFHasSecret(ADIFSourceHRDLog);
+        case adif::UploadService::HamQTH: return ADIFHasSecret(ADIFSourceHamQTH);
+        case adif::UploadService::EqslInfo: return ADIFIntegrationAccount("eqsl-info") != nil;
+        case adif::UploadService::ClubsOTA: return ADIFIntegrationAccount("clubsota") != nil;
+        case adif::UploadService::Wavelog: return ADIFIntegrationAccount("wavelog") != nil;
+        case adif::UploadService::DxQSO: return ADIFIntegrationAccount("dxqso") && ADIFIntegrationAccount("dxqso-vendor");
+        case adif::UploadService::QRZCQ: return ADIFIntegrationAccount("qrzcq-log") != nil;
+    }
+    return false;
 }
 
 void documentChanged() {
