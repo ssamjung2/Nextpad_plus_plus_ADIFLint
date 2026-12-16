@@ -97,12 +97,26 @@ static Rows contestFacts(const std::string &call) {
     return out;
 }
 
+// The activation's count: read from the whole log, so again only when the log, the activation, the day or the language changes.
+static const std::vector<station::ActivationProgress> &activationNow(NppHandle h) {
+    static adifhost::Version read;
+    static std::string readFor;
+    static std::vector<station::ActivationProgress> counts;
+    const station::Activation a = station::activation();
+    std::string key = std::to_string(a.active) + " " + std::to_string((int)a.program) + " " + settings::stationCall.get() + " " +
+                      adifhost::utcNow("%Y%m%d") + " " + adif::i18n::language();
+    for (const std::string &r : a.refs) key += " " + r;
+    if (adifhost::current(h, read) && key == readFor) return counts;
+    counts = station::activationCounts(adifhost::text(h), adifhost::lint(h).model);
+    read = adifhost::version(h), readFor = key;
+    return counts;
+}
+
 // Portable: the activation's count, then the station's state (aids::portableCues).
 static Rows portableFacts(NppHandle h, const std::string &call) {
     aidsSync(h);
     aids::PortableState s;
-    for (station::ActivationProgress &p : station::activationCounts(adifhost::text(h), adifhost::lint(h).model))
-        s.activation.push_back({std::move(p.text), p.qsos, p.needed});
+    for (const station::ActivationProgress &p : activationNow(h)) s.activation.push_back({p.text, p.qsos, p.needed});
     s.callEntered = !call.empty();
     s.duplicate = gQsoState.duplicate;
     s.missing = gQsoState.missing;
@@ -377,6 +391,17 @@ static void addBlock(ADIFAidsContents &to, aids::Block block, Filled lines, bool
     b.rows = std::move(lines.rows);
     gAids.lines.insert(gAids.lines.end(), lines.lines.begin(), lines.lines.end());
     to.blocks.push_back(std::move(b));
+}
+
+void aidsFollow(OperatingStyle style, aids::Moment moment) {
+    if (gAids.hidden) return;
+    const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
+    const std::string &call = gAids.call;
+    aidsEarlier(adifhost::scintilla(), call);  // the suggestions weigh what earlier QSOs' notes say
+    // gAids.shown stays as the hidden panel shows it, which its lines point into, until aidsContents makes it again.
+    gAids.suggester.update(suggestionContext(style, level, call, aidsModeGroup()), aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style))),
+                           moment, false);
+    if (!adif::aids::sameContact(gAids.stepsCall, call)) gAids.stepsCall = call;  // as makeSteps keeps it
 }
 
 ADIFAidsContents aidsContents(OperatingStyle style, aids::Height height, aids::Moment moment) {

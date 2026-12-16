@@ -52,8 +52,24 @@
 
 @interface ADIFAidsDocument : NSView  // the panel's page: the aids from the top
 @end
-@implementation ADIFAidsDocument
+namespace aidspanel {
+static void catchUp();
+}
+
+@implementation ADIFAidsDocument {
+    id _shownAgain;  // its window's occlusion, observed
+}
 - (BOOL)isFlipped { return YES; }
+// The panel shows again (its window back on screen, Nextpad++ active again, or moved to the console): the aids caught up with the
+// updates skipped while it was hidden. AppKit posts the occlusion change when a window becomes visible (NSWindow.h).
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (_shownAgain) [NSNotificationCenter.defaultCenter removeObserver:_shownAgain];
+    _shownAgain = nil;
+    if (!self.window) return;
+    _shownAgain = ui::observe(NSWindowDidChangeOcclusionStateNotification, self.window, self, ^(NSNotification *) { aidspanel::catchUp(); });
+    dispatch_async(dispatch_get_main_queue(), ^{ aidspanel::catchUp(); });
+}
 @end
 
 namespace aidspanel {
@@ -77,6 +93,7 @@ static bool callEntered() {
 static struct {
     ADIFAidsPanel *panel;  // its content, nil until it is first opened
     ADIFPanelHost *host;   // where it shows: its own window, or a console frame
+    bool behind;           // an update was skipped while it was hidden
 } gAidsPanel;
 
 }  // namespace aidspanel
@@ -167,8 +184,7 @@ static void makeAidsPanel() {
     });
 }
 
-// The aids in their panel (made when it first opens; kept up to date while it is closed), in the
-// look the menu chose.
+// The aids in their panel (made when it first opens; brought up to date as it shows), in the look the menu chose.
 static void showAids(const ADIFAidsContents &contents, std::optional<adif::styles::OperatingStyle> style = std::nullopt) {
     if (!gAidsPanel.panel) return;
     (void)gAidsPanel.panel.view;  // its views, made
@@ -301,6 +317,16 @@ void updateAids(bool pause, bool logged) {
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if (!style) return showAids({});
     const aids::Moment moment = logged ? aids::Moment::Logged : pause || another ? aids::Moment::Settled : aids::Moment::None;
+    // Hidden (closed, never opened, or its window away while Nextpad++ isn't active): the blocks read the log and are for no one.
+    if (!aidsPanelShown()) {
+        try {
+            aidsFollow(*style, moment);
+        } catch (...) {
+        }
+        gAidsPanel.behind = true;
+        return;
+    }
+    gAidsPanel.behind = false;
     ADIFAidsContents contents;
     try {
         contents = aidsContents(*style, gAidsPanel.panel ? gAidsPanel.panel.height : aids::Height::Middle, moment);
@@ -309,6 +335,11 @@ void updateAids(bool pause, bool logged) {
         gAids.lines.clear();
     }
     showAids(contents, style);
+}
+
+// Shown again after updates were skipped: brought up to date, the suggestions as they followed the contact meanwhile.
+static void catchUp() {
+    if (gAidsPanel.behind && aidsPanelShown() && gNewQso.qso) updateAids(false, false);
 }
 
 // Choose the suggestions again now (Skip, Dismiss, Note, an option changed), for the call as it stands.

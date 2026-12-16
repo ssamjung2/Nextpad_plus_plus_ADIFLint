@@ -627,6 +627,27 @@ void aids() {
             [liveSpots sendAction:liveSpots.action to:liveSpots.target];
         }
     }
+    {  // Closed, the aids aren't worked out: a call settled meanwhile leaves the hidden panel as it was. Opened, they are the call's.
+        styleMenu(@"social");
+        typeCall(@"K1ABC");
+        const std::string open = rowsSaid();
+        [pw performClose:nil];
+        pump(0.3);
+        NSTextField *call = qsoControl(aw, @"CALL");
+        call.stringValue = @"W9ZZZ";
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:call];
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidEndEditingNotification object:call];
+        pump(1.2);
+        const std::string hidden = rowsSaid();
+        pw = showAidsPanel();
+        pump(0.3);
+        const std::string shown = rowsSaid();
+        CHECK(open.find("with K1ABC") != std::string::npos && hidden == open && !shown.empty() && shown.find("K1ABC") == std::string::npos,
+              "Operating Aids closed: W9ZZZ settled leaves them as they were (%s); opened, they are W9ZZZ's (%s)", hidden.c_str(), shown.c_str());
+        call.stringValue = @"";
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:call];
+        pump(0.3);
+    }
     styleMenu(@"No Style");
     [aw orderOut:nil];
     H.doc = wasDoc, H.path = wasPath;

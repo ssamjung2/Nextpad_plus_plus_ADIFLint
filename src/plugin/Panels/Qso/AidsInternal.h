@@ -90,6 +90,9 @@ std::optional<sc::ModeGroup> aidsModeGroup();
 // The blocks as things are (AidsBlocks.mm): the panel's contents at this height. `moment`: what has happened in New QSO since the last
 // time; the suggestions move on at it only when they show.
 ADIFAidsContents aidsContents(adif::styles::OperatingStyle style, aids::Height height, aids::Moment moment);
+// With the panel hidden: only what must follow the contact meanwhile (the suggestions move on at its moments), none of the log read
+// for what no one sees. aidsContents does the rest when the panel shows again.
+void aidsFollow(adif::styles::OperatingStyle style, aids::Moment moment);
 
 // What New QSO calls: the operating style the aids are for (Aids.mm), and the aids brought up to date (AidsPanel.mm).
 std::optional<adif::styles::OperatingStyle> aidsStyle();
