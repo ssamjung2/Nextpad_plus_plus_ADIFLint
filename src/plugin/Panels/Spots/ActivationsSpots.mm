@@ -482,7 +482,9 @@ void toggle() {
 }
 
 void documentChanged() {
-    if (shown() && !spots.all.empty()) spotsShow();  // in the console too: asked through its host
+    if (!shown()) return;  // in the console too: asked through its host
+    [spots.w setTarget:logLine()];  // the log the Worked column is worked out from
+    if (!spots.all.empty()) spotsShow();
 }
 
 }  // namespace activationsspots

@@ -278,6 +278,18 @@ void spots() {
         CHECK(potaBack && refsAre(false, 3), "Spots: POTA chosen while ClubsOTA's board was being fetched: POTA's spots, fetched (%ld rows): %s",
               (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
 
+        // Another log made active: the header names the log the Worked column is worked out from, the one active now.
+        const intptr_t wasBuffer = H.bufferId;
+        const std::string wasPath = H.path;
+        H.bufferId = wasBuffer + 13;
+        H.path = "/tmp/other-hunt.adi";
+        notify(NPPN_BUFFERACTIVATED);
+        bool named = waitUntil([&] { return labelContaining(spw.contentView, @"other-hunt.adi") != nil; }, 5);
+        CHECK(named, "Spots: another log active, the header names it (%s)", (labelContaining(spw.contentView, @"Log: ") ?: @"no Log line").UTF8String);
+        H.bufferId = wasBuffer;
+        H.path = wasPath;
+        notify(NPPN_BUFFERACTIVATED);
+        waitUntil([&] { return labelContaining(spw.contentView, @"other-hunt.adi") == nil; }, 5);
         [spw orderOut:nil];
         if (qw4) [qw4 orderOut:nil];
     }
