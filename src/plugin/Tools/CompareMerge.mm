@@ -13,7 +13,9 @@
 #include "adif_tools.h"
 #include "adif_upload.h"
 
+#include <map>
 #include <set>
+#include <sys/stat.h>
 
 using namespace adifhost;
 using namespace logtools::internal;
@@ -25,6 +27,29 @@ enum { kShowDifferences, kShowOnlyThere, kShowOnlyHere, kShowDiffer, kShowSame, 
 Cmp cmp;
 
 static bool cmpReplace() { return cmp.replace.state == NSControlStateValueOn; }
+
+// Whether the other log on disk may not be the text read: another file chosen, or the file's size, date or identity changed since.
+static bool cmpOtherChanged() {
+    struct stat st;
+    if (cmp.readPath.empty() || cmp.readPath != cmp.path || stat(cmp.path.c_str(), &st) != 0) return true;
+    return (long long)st.st_size != cmp.readSize || (long long)st.st_ino != cmp.readInode ||
+           (long long)st.st_mtimespec.tv_sec != cmp.readSeconds || (long long)st.st_mtimespec.tv_nsec != cmp.readNanoseconds;
+}
+
+// The other log read from disk, and when, so that a list made again compares with the same text until the file changes.
+static bool cmpRead(std::string *error) {
+    cmp.readPath.clear();
+    struct stat st;
+    bool stamped = stat(cmp.path.c_str(), &st) == 0;
+    if (!readFile(cmp.path, kMaxLogBytes, &cmp.text, error)) return false;
+    cmp.other = lintText(cmp.text);
+    if (stamped) {
+        cmp.readPath = cmp.path;
+        cmp.readSize = (long long)st.st_size, cmp.readInode = (long long)st.st_ino;
+        cmp.readSeconds = (long long)st.st_mtimespec.tv_sec, cmp.readNanoseconds = (long long)st.st_mtimespec.tv_nsec;
+    }
+    return true;
+}
 
 static bool cmpTickable(const adif::CompareRow &r) {
     return r.kind == adif::CompareKind::OnlyThere || !adif::copyChanges(r, cmpReplace()).empty();
@@ -61,6 +86,7 @@ static void cmpShow(bool keepTicks) {
     std::vector<int> sev;
     std::vector<std::string> keys;
     std::vector<bool> ticks, tickable;
+    std::map<std::string, int> repeats;
     cmp.shown.clear();
     for (size_t i = 0; i < cmp.rows.size(); ++i) {
         const adif::CompareRow &c = cmp.rows[i];
@@ -81,7 +107,20 @@ static void cmpShow(bool keepTicks) {
                         c.there >= 0 ? std::to_string(adif::recordNumber(cmp.other.model, c.there)) : "", get("CALL"),
                         adif::displayDate(get("QSO_DATE")), adif::displayTime(get("TIME_ON")), band, mode, cmpWhat(c)});
         sev.push_back(c.kind == adif::CompareKind::OnlyThere ? 3 : c.kind == adif::CompareKind::Differ ? 1 : c.kind == adif::CompareKind::OnlyHere ? 0 : -1);
-        keys.push_back(std::to_string(c.here) + "|" + std::to_string(c.there));
+        // Named by the QSOs themselves, not their places: a record coming or going in either log moves every place after it, and the
+        // ticks kept by key would land on other QSOs.
+        auto qso = [&](bool inHere, int gi) {
+            if (gi < 0) return std::string("-");
+            std::string_view s = inHere ? text : std::string_view(cmp.text);
+            const adif::DocModel &dm = inHere ? r.model : cmp.other.model;
+            const adif::ModelGroup &mg = dm.groups[(size_t)gi];
+            std::string k;
+            for (const char *f : {"CALL", "QSO_DATE", "TIME_ON", "BAND", "MODE"}) k += std::string(adif::groupValue(s, dm, mg, f)) + "|";
+            return k;
+        };
+        std::string key = qso(true, c.here) + "/" + qso(false, c.there);
+        if (int n = ++repeats[key]; n > 1) key += "#" + std::to_string(n);
+        keys.push_back(key);
         bool t = cmpTickable(c);
         ticks.push_back(t);
         tickable.push_back(t);
@@ -116,9 +155,8 @@ void cmpPlan(bool keepTicks) {
             cmpUpdateButton();
             [cmp.w.pane setStatus:ADIFString(why) severity:2];
         };
-        if (!readFile(cmp.path, kMaxLogBytes, &cmp.text, &error)) return fail(trf("Could not read it: {why}.", {{"why", error}}));
+        if (cmpOtherChanged() && !cmpRead(&error)) return fail(trf("Could not read it: {why}.", {{"why", error}}));
         if (cmp.path == path()) return fail(tr("That is this log. Choose another one."));
-        cmp.other = lintText(cmp.text);
         if (!hasRecords(cmp.other)) return fail(tr("That file has no ADIF records."));
         if (!adif::canReformat(cmp.other))
             return fail(tr("That log has structural problems (wrong lengths or broken tags). Open it, run Fix Lengths, save it, then "
@@ -171,9 +209,13 @@ static void cmpApply() {
             [cmp.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
-        Version planned = cmp.planned;  // the list Apply was pressed on
-        cmpPlan(true);                  // against the log as it is now
-        if (!cmp.ready) return;
+        // The list as shown, written only into the log it was made from, with the other log as it was read: either changed, the
+        // list is made again and nothing is written.
+        if (!current(h, cmp.planned) || cmpOtherChanged()) {
+            cmpPlan(true);
+            [cmp.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
+            return;
+        }
         adif::LintResult r = lint(h);  // a copy: the edits below change the document
         std::string text(adifhost::text(h));
         std::vector<bool> ticks = [cmp.w.pane.table ticked];
@@ -223,9 +265,8 @@ static void cmpApply() {
                 }
             }
         }
-        // The ticked rows, worked out again from the log as it is: written only if it is still the log the list was made from (the
-        // list made again shows it as it is now).
-        if (!adifhost::apply(h, planned, {adif::minimalEdit(text, merged)})) {
+        if (!adifhost::apply(h, cmp.planned, {adif::minimalEdit(text, merged)})) {
+            cmpPlan(true);
             [cmp.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
             return;
         }
@@ -258,6 +299,7 @@ void cmdCompareLogs() {
             chooseOpen(cmp.w.window, @"Choose the ADIF log to compare with", false, nil, ^(const std::string &p) {
                 if (p.empty()) return;
                 cmp.path = p;
+                cmp.readPath.clear();  // chosen again: read again, changed or not
                 cmpPlan(false);
             });
         });

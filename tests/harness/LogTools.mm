@@ -677,6 +677,16 @@ void stale() {
         CHECK(apply && H.doc == then && status(mw) == refused && findButton(mw.contentView, @"Apply 1") != nil,
               "Compare and Merge, the log edited after the comparison: Apply writes nothing (%s), says so (%s), and compares again",
               H.doc == then ? "so" : "written", status(mw).c_str());
+        // The other log grown on disk after the comparison (another QSO logged in it): Apply adds nothing the list didn't show, says
+        // so, and compares again, the new QSO now listed.
+        apply = findButton(mw.contentView, @"Apply 1");
+        std::string grown = otherText + rec("W3AB", "2240");
+        [@(grown.c_str()) writeToFile:other atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        press(apply);
+        CHECK(apply && H.doc == then && status(mw) == refused && findButton(mw.contentView, @"Apply 2") != nil,
+              "Compare and Merge, the other log changed on disk after the comparison: Apply writes nothing (%s), says so (%s), and "
+              "compares again",
+              H.doc == then ? "so" : "written", status(mw).c_str());
         [mw orderOut:nil];
     }
     if (wasOpenFile.empty()) unsetenv("ADIFLINT_TEST_OPEN_FILE");

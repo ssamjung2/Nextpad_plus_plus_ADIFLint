@@ -79,6 +79,9 @@ struct Cmp {
     NSButton *replace = nil, *sort = nil, *apply = nil;
     std::string path, text;
     adif::LintResult other;
+    std::string readPath;  // the file `text` was read from, and when: read again only once it changed (its size, date or file)
+    long long readSize = -1, readInode = -1;
+    long long readSeconds = 0, readNanoseconds = 0;
     std::vector<adif::CompareRow> rows;  // every QSO of both logs
     std::vector<size_t> shown;           // the table's rows: indexes into rows
     std::string counts;                  // "15 only in that log, ..."
