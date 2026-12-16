@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 // What the table asks of its owner in spreadsheet mode.
 @interface ADIFRecordsTable (Grid)
@@ -227,11 +229,12 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     }
     _pending = false;
     // What was selected and ticked, by key.
-    std::set<std::string> selectedKeys;
-    std::map<std::string, bool> oldTicks;
+    std::unordered_set<std::string> selectedKeys;
+    std::unordered_map<std::string, bool> oldTicks;
     if (_keys.size() == _rows.size()) {
         for (NSInteger r : [self selectedShownRows]) selectedKeys.insert(_keys[(size_t)r]);
-        for (size_t i = 0; i < _keys.size() && i < _ticked.size(); ++i) oldTicks[_keys[i]] = _ticked[i];
+        if (keepTicks)
+            for (size_t i = 0; i < _keys.size() && i < _ticked.size(); ++i) oldTicks[_keys[i]] = _ticked[i];
     }
     bool keyed = keys.size() == rows.size();
     _rows = rows;
@@ -298,9 +301,12 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
             return asc ? c < 0 : c > 0;
         });
     }
+    std::vector<char> chosen(_rows.size(), 0);  // by model row: one pass, not a search for each row shown
+    for (NSInteger r : selected)
+        if (r >= 0 && (size_t)r < chosen.size()) chosen[(size_t)r] = 1;
     NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
     for (size_t i = 0; i < _shown.size(); ++i)
-        if (std::find(selected.begin(), selected.end(), _shown[i]) != selected.end()) [set addIndex:i];
+        if (chosen[(size_t)_shown[i]]) [set addIndex:i];
     bool wasQuiet = _quiet;  // a caller may be quiet already (setColumns)
     _quiet = true;           // restoring the selection is not the user choosing a row
     [_table reloadData];
@@ -604,9 +610,12 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 }
 
 - (void)selectRows:(const std::vector<NSInteger> &)rows {
+    std::vector<char> chosen(_rows.size(), 0);
+    for (NSInteger r : rows)
+        if (r >= 0 && (size_t)r < chosen.size()) chosen[(size_t)r] = 1;
     NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
     for (size_t i = 0; i < _shown.size(); ++i)
-        if (std::find(rows.begin(), rows.end(), _shown[i]) != rows.end()) [set addIndex:i];
+        if (chosen[(size_t)_shown[i]]) [set addIndex:i];
     [_table selectRowIndexes:set byExtendingSelection:NO];
     if (set.count) [_table scrollRowToVisible:(NSInteger)set.firstIndex];
 }

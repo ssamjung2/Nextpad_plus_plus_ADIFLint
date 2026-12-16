@@ -36,9 +36,15 @@ static bool tableEditable(NppHandle h, const adif::LintResult &r) {
 
 // The selected rows (model rows) in the order shown.
 static std::vector<NSInteger> tableSelection() {
-    std::vector<NSInteger> sel = [table.w.table selectedRows], out;
+    std::vector<char> chosen;  // by model row: one pass, not a search for each row shown
+    for (NSInteger row : [table.w.table selectedRows])
+        if (row >= 0) {
+            if ((size_t)row >= chosen.size()) chosen.resize((size_t)row + 1, 0);
+            chosen[(size_t)row] = 1;
+        }
+    std::vector<NSInteger> out;
     for (NSInteger row : [table.w.table shownRows])
-        if (std::find(sel.begin(), sel.end(), row) != sel.end()) out.push_back(row);
+        if (row >= 0 && (size_t)row < chosen.size() && chosen[(size_t)row]) out.push_back(row);
     return out;
 }
 
