@@ -58,33 +58,44 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     const adif::CountryTable &countries = ADIFCountries();
     adif::CountryInfo entity;
     if (countries.empty() || !countries.lookup(call, &entity) || !entity.dxcc) return false;
+    // An entity's bounds worked out when it is first drawn, its areas decoded once each, and kept: a draw is a lookup. All again when
+    // the country table changes.
+    struct Bounds {
+        bool found = false;
+        double west = 999, south = 999, east = -999, north = -999;
+    };
     static size_t cachedEntities = 0;
     static std::map<int, std::vector<adif::RingRef>> ringsByEntity;
+    static std::map<int, Bounds> boundsByEntity;
     if (cachedEntities != countries.entities()) {
         std::vector<adif::EntityPlace> places;
         for (const adif::CountryInfo &country : countries.all())
             places.push_back({country.dxcc, country.lat, country.lon, country.name});
         ringsByEntity = adif::dxccRings(places);
+        boundsByEntity.clear();
         cachedEntities = countries.entities();
     }
-    auto found = ringsByEntity.find(entity.dxcc);
-    if (found == ringsByEntity.end() || found->second.empty()) return false;
-    *west = 999; *south = 999; *east = -999; *north = -999;
-    bool foundAny = false;
-    for (const adif::RingRef &ref : found->second) {
-        adif::OverlayArea area = adif::overlayArea(adif::Overlay::Subunits, ref.area);
-        if (ref.ring >= area.rings.size()) continue;
-        const auto &ring = area.rings[ref.ring];
-        double w = 999, s = 999, e = -999, n = -999;
-        for (const auto &point : ring) {
-            w = std::min(w, point.first); s = std::min(s, point.second);
-            e = std::max(e, point.first); n = std::max(n, point.second);
+    auto known = boundsByEntity.find(entity.dxcc);
+    if (known == boundsByEntity.end()) {
+        Bounds b;
+        if (auto found = ringsByEntity.find(entity.dxcc); found != ringsByEntity.end()) {
+            std::map<size_t, adif::OverlayArea> areas;
+            for (const adif::RingRef &ref : found->second) {
+                auto decoded = areas.find(ref.area);
+                if (decoded == areas.end()) decoded = areas.emplace(ref.area, adif::overlayArea(adif::Overlay::Subunits, ref.area)).first;
+                if (ref.ring >= decoded->second.rings.size()) continue;
+                for (const auto &point : decoded->second.rings[ref.ring]) {
+                    b.west = std::min(b.west, point.first); b.south = std::min(b.south, point.second);
+                    b.east = std::max(b.east, point.first); b.north = std::max(b.north, point.second);
+                }
+                b.found = true;
+            }
         }
-        *west = std::min(*west, w); *south = std::min(*south, s);
-        *east = std::max(*east, e); *north = std::max(*north, n);
-        foundAny = true;
+        known = boundsByEntity.emplace(entity.dxcc, b).first;
     }
-    return foundAny;
+    if (!known->second.found) return false;
+    *west = known->second.west, *south = known->second.south, *east = known->second.east, *north = known->second.north;
+    return true;
 }
 }  // namespace
 
