@@ -50,9 +50,10 @@ struct Upload {
     NSTextField *account = nil, *callsign = nil, *nickname = nil, *tqsl = nil;
     NSComboBox *location = nil, *certificate = nil;
     NSPopUpButton *station = nil;  // Wavelog: the station location QSOs go to (its station_id as representedObject)
+    NSString *stationId = nil;     // Wavelog: the run's, read at its start (Refresh empties the popup while it asks again)
     bool stationsAsked = false;
     std::string locationFor;  // LoTW: the profile (lastLocationKey) the Station Location and certificate were offered for
-    NSButton *includeDone = nil, *selectionOnly = nil, *upload = nil, *stop = nil;
+    NSButton *includeDone = nil, *selectionOnly = nil, *upload = nil, *stop = nil, *refresh = nil;
     intptr_t buffer = 0;
     Version planned;  // the log the list was made from: Upload sends nothing from any other, or from it changed
     std::vector<adif::UploadItem> items;  // model rows
@@ -259,6 +260,7 @@ void setRunning(Upload &u, bool running) {
     u.running = running;
     u.upload.enabled = !running;
     u.stop.enabled = running;
+    u.refresh.enabled = !running;  // it would make the list, and Wavelog's stations, again under the run
     for (NSControl *c in @[ u.includeDone, u.selectionOnly ]) c.enabled = !running;
     if (u.station && u.station.selectedItem.representedObject) u.station.enabled = !running;
 }
@@ -523,7 +525,7 @@ void loadWavelogStations(Upload &u) {
 // Wavelog: one QSO. A duplicate (Wavelog skips it) counts as sent: Wavelog has it.
 void wavelogSend(Upload &u, size_t i, void (^later)(void)) {
     Upload *pu = &u;
-    NSString *station = u.station.selectedItem.representedObject ?: @"";
+    NSString *station = u.stationId ?: @"";
     ADIFWavelogQso(agent(), station, ADIFString(u.sent[i].adi), ^(NSInteger status, NSString *reply, NSString *error) {
         adif::services::WavelogReply r = adif::services::parseWavelogReply(ADIFStd(reply));
         if (error) {
@@ -1084,6 +1086,7 @@ void startUpload(Upload &u) {
         ++u.run;
         u.fatal.clear();
         u.cancelled = false;
+        if (u.station) u.stationId = u.station.selectedItem.representedObject ?: @"";
         u.imported = u.duplicates = u.invalid = u.unmarked = 0;
         u.lockedUntil.clear();
         std::string nick = u.nickname ? ADIFStd(u.nickname.stringValue) : std::string();
@@ -1381,7 +1384,8 @@ void openUpload(adif::UploadService s) {
                                                              {"status", "Status", 140}, {"result", "Result", 250}}
             checkboxes:YES
               sortable:NO];
-        [w.pane addButton:@"Refresh" trailing:NO action:^{
+        u.refresh = [w.pane addButton:@"Refresh" trailing:NO action:^{
+            if (pu->running) return;
             if (pu->station) loadWavelogStations(*pu);
             plan(*pu);
         }];

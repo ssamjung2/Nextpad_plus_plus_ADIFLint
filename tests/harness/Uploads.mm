@@ -310,6 +310,28 @@ void uploads() {
         [ww.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(ww.contentView) == 0, "Wavelog upload controls do not overlap");
         snapshot(ww, "upload-wavelog");
+        // Refresh is off while a run goes, and the run sends every QSO to the station location chosen at its start, whatever the
+        // popup shows meanwhile (Refresh empties it while it asks Wavelog again).
+        NSButton *alsoSent = nil;
+        NSMutableArray *wboxes = [NSMutableArray array];
+        collect(ww.contentView, NSButton.class, wboxes);
+        for (NSButton *b in wboxes)
+            if ([b.title isEqualToString:@"Also list QSOs already sent"]) alsoSent = b;
+        [alsoSent performClick:nil];
+        size_t toStation = count(uploadsLog(), "WAVELOG QSO station=1 <CALL:"), toNone = count(uploadsLog(), "WAVELOG QSO station= <CALL:");
+        NSButton *sendAll = findButton(ww.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]);
+        [sendAll sendAction:sendAll.action to:sendAll.target];
+        bool refreshOff = !findButton(ww.contentView, @"Refresh").enabled;
+        [station removeAllItems];
+        [station addItemWithTitle:@"Asking Wavelog…"];
+        waitDone(ww);
+        CHECK(sendAll && refreshOff && count(uploadsLog(), "WAVELOG QSO station=1 <CALL:") == toStation + records - 1 &&
+                  count(uploadsLog(), "WAVELOG QSO station= <CALL:") == toNone,
+              "Wavelog: Refresh off while it sends (%s), and every QSO to the station chosen at the start: %s", refreshOff ? "so" : "on",
+              status(ww).c_str());
+        [alsoSent performClick:nil];
+        [findButton(ww.contentView, @"Refresh") performClick:nil];
+        waitUntil([&] { return station.numberOfItems >= 2; });
         [ww orderOut:nil];
     }
     // DxQSO: the QSOs as one ADIF file, each marked by the result DxQSO gives for it (inserted, or updated: it had it).
