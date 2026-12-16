@@ -966,15 +966,23 @@ BOOL ADIFSaveTqslPassphrase(NSString *call, NSString *passphrase, NSString **err
         }
         return YES;
     }
-    ADIFForgetTqslPassphrase(call);  // one passphrase per callsign
-    NSDictionary *item = @{
+    // One passphrase per callsign, replaced in place as an account's credential is (integrations::saveCredential): a refused write
+    // keeps the old one.
+    NSDictionary *match = @{
         (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
         (__bridge id)kSecAttrService : kTqslPassphraseService,
         (__bridge id)kSecAttrAccount : call,
+    };
+    NSDictionary *values = @{
         (__bridge id)kSecAttrLabel : [kTqslPassphraseService stringByAppendingFormat:@" (%@)", call],
         (__bridge id)kSecValueData : [passphrase dataUsingEncoding:NSUTF8StringEncoding],
     };
-    OSStatus st = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    OSStatus st = SecItemUpdate((__bridge CFDictionaryRef)match, (__bridge CFDictionaryRef)values);
+    if (st == errSecItemNotFound) {
+        NSMutableDictionary *item = [match mutableCopy];
+        [item addEntriesFromDictionary:values];
+        st = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    }
     if (st != errSecSuccess && error) {
         NSString *msg = CFBridgingRelease(SecCopyErrorMessageString(st, NULL));
         *error = msg ?: [NSString stringWithFormat:T(@"Keychain error %d"), (int)st];

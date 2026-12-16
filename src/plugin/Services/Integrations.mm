@@ -287,15 +287,25 @@ BOOL saveCredential(const Integration &in, NSString *user, NSString *secret, NSS
         fakeStore()[service(in, label)] = @[ user, secret ];
         return YES;
     }
-    deleteCredential(in, label);  // one credential per account
-    NSDictionary *item = @{
+    // One credential per account, replaced in place: SecItemUpdate keeps the old item until the new one is written, so a refused
+    // write (a locked Keychain whose unlock is cancelled) leaves the old credential and its access as they were, and a read on the
+    // status snapshot's queue sees the old one or the new one. An account with none yet is added (SecItem.h; Apple's "Updating and
+    // deleting keychain items": errSecItemNotFound when nothing matches).
+    NSDictionary *match = @{
         (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
         (__bridge id)kSecAttrService : service(in, label),
+    };
+    NSDictionary *values = @{
         (__bridge id)kSecAttrAccount : user,
         (__bridge id)kSecAttrLabel : service(in, label),
         (__bridge id)kSecValueData : [secret dataUsingEncoding:NSUTF8StringEncoding],
     };
-    OSStatus st = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    OSStatus st = SecItemUpdate((__bridge CFDictionaryRef)match, (__bridge CFDictionaryRef)values);
+    if (st == errSecItemNotFound) {
+        NSMutableDictionary *item = [match mutableCopy];
+        [item addEntriesFromDictionary:values];
+        st = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    }
     if (st != errSecSuccess && error) {
         NSString *msg = CFBridgingRelease(SecCopyErrorMessageString(st, NULL));
         *error = msg ?: [NSString stringWithFormat:T(@"Keychain error %d"), (int)st];
