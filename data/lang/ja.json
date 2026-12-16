@@ -835,6 +835,7 @@
   "Heard by {n} station within 1,500 km of you|Heard by {n} stations within 1,500 km of you": {
    "other": "1,500 km以内の {n} 局が受信"
   },
+  "Hearing": "受信中",
   "Heat map": "ヒートマップ",
   "Here": "こちら",
   "Hidden##spotters": "非表示",
@@ -981,6 +982,7 @@
   "List": "一覧",
   "Listen first, then ask if the frequency is in use: QRL? on CW and keyboard modes, \"Is this frequency in use?\" on phone": "まず聞いてから、周波数が使用中か尋ねる: CW とキーボードモードは QRL?、電話は「この周波数は使用中ですか?」",
   "Listen, and listen again, before calling: call only if you copy the DX well, and be sure of its call, not only the cluster's word": "呼ぶ前によく聞く: DX がよく聞こえるときだけ呼び、クラスターに頼らずコールサインを確かめる",
+  "Listening": "待ち受け中",
   "Listening first, identifying, the DX Code of Conduct, contest and POTA practice: each says where it comes from": "まず聞く、局名の送出、DX Code of Conduct、コンテストと POTA の運用: それぞれ出典付き",
   "Listening on {where} ({protocol}).": "{where} で受信中 ({protocol})。",
   "Listening: {list}": "受信中: {list}",
@@ -1034,6 +1036,7 @@
   "More: Save View, Copy Map, Export PNG, Focus Map, Help, and what the row has no room for": "その他: ビューを保存、地図をコピー、PNG をエクスポート、地図のみ、ヘルプ、および行に収まらない項目",
   "More: Save View, Copy Map, Export PNG, Focus Map, Map Display, the panels, Help": "その他: ビューを保存、地図をコピー、PNG をエクスポート、地図のみ、マップ表示、パネル、ヘルプ",
   "Name:": "名前:",
+  "Needs attention": "要対応",
   "Never call on top of a contact in progress": "進行中の交信に重ねて呼ばない",
   "New QSO from Spot": "スポットから新規 QSO",
   "New QSO stops following its radio.": "新規 QSO はその無線機に追従しなくなります。",
@@ -1632,6 +1635,7 @@
   "REPLACE": "REPLACE",
   "Reading the build's directories: {why}": "ビルドのディレクトリの読み込み: {why}",
   "Reading the logs in {folder}…": "{folder} のログを読み込み中…",
+  "Ready": "準備完了",
   "Recent": "最近",
   "Recent ({n})": "最近 ({n})",
   "Recent QSOs ({n})": "最近のQSO ({n})",
@@ -1753,6 +1757,7 @@
   "Selected ({n})": "選択 ({n})",
   "Send them to your national WWFF log manager.": "自国の WWFF ログマネージャーに送ってください。",
   "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.": "CQ ゾーンと、米国・カナダでは州を送ってください (それ以外は DX)。RTTY のみ、WARC バンドを除く 80 から 10 m。マルチはバンドごとに 1 回です。",
+  "Sending": "送信中",
   "Sending {n} of {count}: {call} (3 at a time)…": "{count} 件中 {n} 件目を送信中: {call} (一度に 3 件)…",
   "Sending {n} of {count}: {call}…": "{count} 件中 {n} 件目を送信中: {call}…",
   "Sending {qsos} to World Radio League…": "{qsos} を World Radio League に送信中…",
@@ -3693,6 +3698,12 @@
   "beacons too": "ビーコンも",
   "unattended data stations": "無人のデータ局",
   "{n} of {needed}": "{needed} のうち {n}",
+  "{n} sent|{n} sent": {
+   "other": "送信済み {n} 件"
+  },
+  "{n} waiting|{n} waiting": {
+   "other": "待機中 {n} 件"
+  },
   "{title}, {date} (read {read}): {url}": "{title}、{date} ({read} 閲覧): {url}",
   "{n} suggestion waits|{n} suggestions wait": {
    "other": "提案 {n} 件が待機中"

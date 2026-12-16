@@ -842,6 +842,7 @@
    "one": "Oído por {n} estación a menos de 1500 km de ti",
    "other": "Oído por {n} estaciones a menos de 1500 km de ti"
   },
+  "Hearing": "Recibiendo",
   "Heat map": "Mapa de calor",
   "Here": "Aquí",
   "Hidden##spotters": "Ocultos",
@@ -989,6 +990,7 @@
   "List": "Lista",
   "Listen first, then ask if the frequency is in use: QRL? on CW and keyboard modes, \"Is this frequency in use?\" on phone": "Primero escuche, luego pregunte si la frecuencia está en uso: QRL? en CW y modos de teclado, «¿Está esta frecuencia en uso?» en fonía",
   "Listen, and listen again, before calling: call only if you copy the DX well, and be sure of its call, not only the cluster's word": "Escuche, y vuelva a escuchar, antes de llamar: llame solo si copia bien al DX, y asegúrese de su indicativo, no solo por el clúster",
+  "Listening": "Escuchando",
   "Listening first, identifying, the DX Code of Conduct, contest and POTA practice: each says where it comes from": "Escuchar primero, identificarse, el DX Code of Conduct, prácticas de concurso y POTA: cada una dice su fuente",
   "Listening on {where} ({protocol}).": "Escuchando en {where} ({protocol}).",
   "Listening: {list}": "Escuchando: {list}",
@@ -1042,6 +1044,7 @@
   "More: Save View, Copy Map, Export PNG, Focus Map, Help, and what the row has no room for": "Más: Guardar la vista, Copiar mapa, Exportar PNG, Solo el mapa, Ayuda y lo que no cabe en la fila",
   "More: Save View, Copy Map, Export PNG, Focus Map, Map Display, the panels, Help": "Más: Guardar la vista, Copiar mapa, Exportar PNG, Solo el mapa, Vista del mapa, los paneles, Ayuda",
   "Name:": "Nombre:",
+  "Needs attention": "Requiere atención",
   "Never call on top of a contact in progress": "Nunca llame encima de un contacto en curso",
   "New QSO from Spot": "Nuevo QSO desde el spot",
   "New QSO stops following its radio.": "Nuevo QSO deja de seguir su radio.",
@@ -1646,6 +1649,7 @@
   "REPLACE": "REPLACE",
   "Reading the build's directories: {why}": "Leyendo los directorios de la compilación: {why}",
   "Reading the logs in {folder}…": "Leyendo los logs de {folder}…",
+  "Ready": "Listo",
   "Recent": "Recientes",
   "Recent ({n})": "Recientes ({n})",
   "Recent QSOs ({n})": "QSO recientes ({n})",
@@ -1768,6 +1772,7 @@
   "Selected ({n})": "Selección ({n})",
   "Send them to your national WWFF log manager.": "Envíalos al gestor de logs WWFF de tu país.",
   "Send your CQ zone, and your state or province in the US and Canada (others send DX). RTTY only, 80 to 10 m without the WARC bands; multipliers count once per band.": "Envía tu zona CQ, y tu estado o provincia en EE. UU. y Canadá (los demás envían DX). Solo RTTY, de 80 a 10 m sin las bandas WARC; los multiplicadores cuentan una vez por banda.",
+  "Sending": "Enviando",
   "Sending {n} of {count}: {call} (3 at a time)…": "Enviando {n} de {count}: {call} (3 a la vez)…",
   "Sending {n} of {count}: {call}…": "Enviando {n} de {count}: {call}…",
   "Sending {qsos} to World Radio League…": "Enviando {qsos} a World Radio League…",
@@ -3798,6 +3803,14 @@
   "beacons too": "también balizas",
   "unattended data stations": "estaciones de datos desatendidas",
   "{n} of {needed}": "{n} de {needed}",
+  "{n} sent|{n} sent": {
+   "one": "enviado: {n}",
+   "other": "enviados: {n}"
+  },
+  "{n} waiting|{n} waiting": {
+   "one": "{n} en espera",
+   "other": "{n} en espera"
+  },
   "{title}, {date} (read {read}): {url}": "{title}, {date} (leído {read}): {url}",
   "{n} suggestion waits|{n} suggestions wait": {
    "one": "{n} sugerencia espera",
