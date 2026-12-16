@@ -61,6 +61,17 @@ void startLogging() {  // Start Logging restores the Map, Log Table and New QSO 
           "RST_SENT %s)", inOwn, qsoControl(qwL, @"CALL").stringValue.UTF8String, qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
     qsoControl(qwL, @"CALL").stringValue = @"";
     qsoControl(qwL, @"RST_SENT").stringValue = @"599";
+    if (qwL && consoleOf(qwL)) {  // its rows made again while docked: its own window keeps its width, not the frame's
+        const NSSize was = [qwL contentRectForFrameRect:qwL.frame].size;
+        const CGFloat frameWidth = NSWidth(panelView(qwL).frame), own = frameWidth + 157;
+        [qwL setContentSize:NSMakeSize(own, was.height)];
+        run("New QSO...");
+        pump(0.2);
+        const CGFloat after = [qwL contentRectForFrameRect:qwL.frame].size.width;
+        CHECK(consoleOf(qwL) && after == own, "New QSO's rows made again in the console: its own window keeps its width (%g, not the frame's %g): %g",
+              own, frameWidth, after);
+        [qwL setContentSize:was];
+    }
     // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
     pump(0.2);
     if (mapw0) {

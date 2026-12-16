@@ -354,11 +354,14 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     ]];
     _scrollHeight.constant = MIN(520.0, 30.0 * rows.size() + 8);
     [self updateTimeEditability];
-    // Fit the window to the rows (keeping any width the user gave it).
-    NSView *root = _root;  // in its window, or in its frame in the console (the window, hidden, is fitted to it all the same)
+    // Fit the window to the rows (keeping any width the user gave it). Docked, the content is in its frame in the console, and the
+    // window, hidden, keeps its own width rather than the frame's: it comes back as it was.
+    NSView *root = _root;
     [root layoutSubtreeIfNeeded];
     NSSize fit = root.fittingSize;
-    [_host.window setContentSize:NSMakeSize(MAX(NSWidth(root.frame), fit.width), fit.height)];
+    NSWindow *own = _host.window;
+    CGFloat width = root.window == own ? NSWidth(root.frame) : [own contentRectForFrameRect:own.frame].size.width;
+    [own setContentSize:NSMakeSize(MAX(width, fit.width), fit.height)];
 }
 
 - (std::vector<std::pair<std::string, std::string>>)values {
