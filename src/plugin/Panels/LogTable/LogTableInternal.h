@@ -2,6 +2,7 @@
 #pragma once
 
 #import "UI/ToolPane.h"
+#import "Foundation/PluginHost.h"
 #import "Windowing/PanelHost.h"
 #include "adif_tools.h"
 
@@ -33,6 +34,7 @@ struct Table {
     NSSearchField *search = nil;
     NSTextField *count = nil;
     intptr_t buffer = 0;
+    adifhost::Version shown;          // the log as the table last showed it: a change it showed as it wrote it isn't shown again
     std::vector<adif::Record> recs;   // per model row
     std::vector<std::string> columns; // shown, after "#"
     std::vector<std::string> all;     // every field the log uses

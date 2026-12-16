@@ -854,6 +854,22 @@ void rows() {
           "Log Table, the rows' menu: K7BKV's COMMENT right-clicked, the columns made again while it is open: Remove removes COMMENT, "
           "NAME and CALL kept:\n%s", H.doc.c_str());
 
+    // The table's own edit, told to the plugin at once as Scintilla does, then the log checked again and followed: the table showed
+    // the edit as it wrote it, and isn't made again for it. (Each making remakes the headings' menu.)
+    shown(base);
+    chosen = select({"K7AFS"}, @"COMMENT");
+    int checked = gDocChecks;
+    H.notifiesEdits = true;
+    [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:gt.window.windowNumber
+                                  context:nil characters:@"\x7f" charactersIgnoringModifiers:@"\x7f" isARepeat:NO keyCode:51]];
+    H.notifiesEdits = false;
+    NSMenuItem *heading = gt.headerView.menu.itemArray.firstObject;
+    bool cleared = H.doc != base && lineOf(H.doc, "K7AFS").find("<COMMENT") == std::string::npos;
+    bool followed = documentFollowed(checked);
+    CHECK(chosen && cleared && followed && heading && gt.headerView.menu.itemArray.firstObject == heading,
+          "Log Table: its own edit (K7AFS's COMMENT cleared: %d), then the log checked and followed (%d): the table made once, not again",
+          cleared, followed);
+
     // Delete with no cell chosen (a row chosen by its # cell, or by Log QSO): nothing cleared, and said, as the Edit menu's Delete.
     shown(base);
     chosen = select({"K7BKV"}, nil);

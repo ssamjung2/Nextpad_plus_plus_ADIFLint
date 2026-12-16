@@ -167,6 +167,7 @@ void tableRefresh() {
                                @"record. Click a heading to sort; right-click the headings to choose, add or remove columns."
                       severity:-1];
         tableUpdateCount();
+        table.shown = adifhost::version(h);
     } catch (...) {
     }
 }
@@ -194,7 +195,7 @@ NSWindow *window() { return table.host.window; }
 
 void showRecord(size_t start) {
     if (!tableVisible()) return;
-    tableRefresh();
+    if (!adifhost::current(scintilla(), table.shown)) tableRefresh();
     for (size_t row = 0; row < table.starts.size(); ++row)
         if (table.starts[row] == start) return [table.w.table selectRow:(NSInteger)row];
 }
@@ -323,7 +324,7 @@ void toggle() {
 }
 
 void documentChanged() {
-    if (tableVisible()) tableRefresh();
+    if (tableVisible() && !adifhost::current(scintilla(), table.shown)) tableRefresh();
 }
 
 }  // namespace logtable

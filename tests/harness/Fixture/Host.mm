@@ -118,6 +118,7 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
                 intptr_t delta = (intptr_t)text.size() - (H.targetEnd - H.targetStart);
                 if (H.pos >= H.targetEnd) H.pos += delta;  // Scintilla keeps the caret after the edit
                 else if (H.pos > H.targetStart) H.pos = H.targetStart + (intptr_t)text.size();
+                if (H.notifiesEdits) notify(SCN_MODIFIED, 0, H.targetStart, delta < 0 ? SC_MOD_DELETETEXT : SC_MOD_INSERTTEXT);
                 return (intptr_t)w;
             }
             case SCI_SETMOUSEDWELLTIME: H.dwell[handle] = (intptr_t)w; return 0;
