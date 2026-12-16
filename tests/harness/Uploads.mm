@@ -749,6 +749,36 @@ void marks() {
           "Uploads, another log active when the replies come: nothing written into it (%s), every QSO sent named: %s",
           H.doc == copy ? "so" : "written", status(qz).c_str());
 
+    // A QSO unticked, the window put away, the log edited meanwhile (the follow pass passes a hidden window by), then Upload: refused,
+    // as the list is older than the log, with the QSO still unticked, so that a second press doesn't send it.
+    H.bufferId = wasBuffer;
+    H.path = "/tmp/marks.adi";
+    H.doc = base;
+    notify(NPPN_BUFFERACTIVATED);
+    shown(base);
+    [findButton(qz.contentView, @"Refresh") performClick:nil];
+    NSTableView *list = findTable(qz.contentView);
+    NSButton *k1aa = nil;
+    for (NSInteger row = 0; list && row < [list.dataSource numberOfRowsInTableView:list]; ++row)
+        for (NSInteger col = 1; col < list.numberOfColumns; ++col)
+            if ([[[list viewAtColumn:col row:row makeIfNecessary:YES] valueForKey:@"stringValue"] isEqual:@"K1AA"])
+                k1aa = [list viewAtColumn:0 row:row makeIfNecessary:YES];
+    if ([k1aa isKindOfClass:NSButton.class]) [k1aa performClick:nil];
+    bool unticked = findButton(qz.contentView, @"Upload 1 QSO") != nil;
+    [qz orderOut:nil];
+    int checked = gDocChecks;
+    station = H.doc.find("<STATION_CALLSIGN:4>KW9D", H.doc.find("K1AB"));
+    if (station != std::string::npos) H.doc.replace(station + 20, 4, "KW9E");
+    notify(SCN_MODIFIED, 0, (intptr_t)station, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+    documentFollowed(checked);
+    [qz orderFront:nil];
+    const std::string afterEdit = H.doc;
+    press(findButton(qz.contentView, @"Upload 1 QSO"));
+    CHECK(unticked && H.doc == afterEdit && status(qz).find("The log changed; check the list, then Upload again.") != std::string::npos &&
+              findButton(qz.contentView, @"Upload 1 QSO") != nil,
+          "Uploads, Upload refused after the log changed behind a hidden window: the unticked QSO stays unticked (%s), nothing sent: %s",
+          findButton(qz.contentView, @"Upload 1 QSO") ? "so" : "ticked again", status(qz).c_str());
+
     [qz orderOut:nil];
     H.bufferId = wasBuffer;
     H.path = wasPath;

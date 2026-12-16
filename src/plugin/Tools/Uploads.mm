@@ -1048,9 +1048,10 @@ void startUpload(Upload &u) {
     if (u.running) return;
     try {
         NppHandle h = scintilla();
-        if (buffer() != u.buffer || !current(h, u.planned)) {  // send only what the list showed
-            plan(u);
-            [u.w.pane setStatus:@"The log changed; check the list, then Upload again." severity:1];
+        // Send only what the list showed. Made again, the list keeps the user's ticks, so that a second press sends no QSO unticked.
+        if (buffer() != u.buffer || !current(h, u.planned)) {
+            plan(u, true);
+            [u.w.pane setNotWritten:T(@"The log changed; check the list, then Upload again.")];
             return;
         }
         const adif::LintResult &r = lint(h);
@@ -1074,8 +1075,8 @@ void startUpload(Upload &u) {
             if (!ticks[row] || !i.problem.empty()) continue;
             if (i.group < 0 || (size_t)i.group >= r.model.groups.size() ||
                 !adif::equalsNoCase(adif::groupValue(text, r.model, r.model.groups[(size_t)i.group], "CALL"), i.call)) {
-                plan(u);
-                [u.w.pane setStatus:@"The log changed; check the list, then Upload again." severity:1];
+                plan(u, true);
+                [u.w.pane setNotWritten:T(@"The log changed; check the list, then Upload again.")];
                 return;
             }
             Upload::Sent s;
