@@ -1352,6 +1352,9 @@
   "Not listening": "受信していません",
   "Not logged: {why}": "記録されませんでした: {why}",
   "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).": "12、17、30、60 m は不可、FT8 などの WSJT モードも不可 (2027 年のルール)。",
+  "Not written: the log is read-only, so {n} QSO the service took isn't marked as sent: {list}. Make the log writable, then mark it by hand or send it again.|Not written: the log is read-only, so {n} QSOs the service took aren't marked as sent: {list}. Make the log writable, then mark them by hand or send them again.": {
+   "other": "書き込まれませんでした: ログが読み取り専用のため、サービスが受け付けた QSO {n} 件に送付済みの印が付いていません: {list}。ログを書き込めるようにしてから、手で印を付けるか、もう一度送ってください。"
+  },
   "Note: ": "注記: ",
   "Notes": "メモ",
   "Nothing is sent until you press Upload; afterwards each one sent gets {status} Y and {date}.": "「アップロード」を押すまで何も送信しません。送信した QSO には {status} Y と {date} が付きます。",

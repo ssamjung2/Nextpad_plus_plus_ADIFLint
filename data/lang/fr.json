@@ -1363,6 +1363,10 @@
   "Not listening": "À l'arrêt",
   "Not logged: {why}": "Non enregistré : {why}",
   "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).": "Pas sur 12, 17, 30 ou 60 m, et pas de modes WSJT comme FT8 (règles 2027).",
+  "Not written: the log is read-only, so {n} QSO the service took isn't marked as sent: {list}. Make the log writable, then mark it by hand or send it again.|Not written: the log is read-only, so {n} QSOs the service took aren't marked as sent: {list}. Make the log writable, then mark them by hand or send them again.": {
+   "one": "Non écrit : le journal est en lecture seule, donc {n} QSO accepté par le service n'est pas marqué comme envoyé : {list}. Rendez le journal modifiable, puis marquez-le à la main ou envoyez-le de nouveau.",
+   "other": "Non écrit : le journal est en lecture seule, donc {n} QSO acceptés par le service ne sont pas marqués comme envoyés : {list}. Rendez le journal modifiable, puis marquez-les à la main ou envoyez-les de nouveau."
+  },
   "Note: ": "Remarque : ",
   "Notes": "Notes",
   "Nothing is sent until you press Upload; afterwards each one sent gets {status} Y and {date}.": "Rien n'est envoyé avant d'appuyer sur Envoyer ; ensuite, chaque QSO envoyé reçoit {status} Y et {date}.",

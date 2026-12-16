@@ -80,6 +80,7 @@ enum : uintptr_t { kNpp = 1, kSciMain = 2, kSciSecond = 3 };
 struct Host {
     std::string doc;
     bool modified = false;  // the document has changes not saved (SCI_GETMODIFY)
+    bool readOnly = false;  // the document can't be edited (SCI_GETREADONLY)
     std::string path = "/tmp/test.adi";
     std::string configDir;
     intptr_t pos = 0;

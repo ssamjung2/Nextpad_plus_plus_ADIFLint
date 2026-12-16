@@ -1352,6 +1352,9 @@
   "Not listening": "듣지 않음",
   "Not logged: {why}": "기록 안 됨: {why}",
   "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules).": "12, 17, 30, 60 m 제외, FT8 같은 WSJT 모드 제외(2027년 규칙).",
+  "Not written: the log is read-only, so {n} QSO the service took isn't marked as sent: {list}. Make the log writable, then mark it by hand or send it again.|Not written: the log is read-only, so {n} QSOs the service took aren't marked as sent: {list}. Make the log writable, then mark them by hand or send them again.": {
+   "other": "기록되지 않음: 로그가 읽기 전용이라 서비스가 받은 QSO {n}건이 보냄으로 표시되지 않았습니다: {list}. 로그를 쓸 수 있게 한 다음 직접 표시하거나 다시 보내세요."
+  },
   "Note: ": "참고: ",
   "Notes": "메모",
   "Nothing is sent until you press Upload; afterwards each one sent gets {status} Y and {date}.": "업로드를 누르기 전에는 아무것도 보내지 않습니다. 보낸 뒤에는 각각 {status} Y와 {date}을(를) 받습니다.",

@@ -425,6 +425,7 @@ void finish(Upload &u, const std::string &summary, int severity) {
     u.upload.title = T(@"Upload");
     std::vector<int> groups;
     std::vector<std::string> unmarked;  // "K7AFS 2026-10-06 10:10"
+    bool locked = false;                // the log, still the active one, is read-only: nothing can be marked
     auto name = [](const Upload::Sent &s) { return s.call + " " + adif::displayDate(s.date) + " " + adif::displayTime(s.time); };
     try {
         std::vector<const Upload::Sent *> taken;
@@ -435,7 +436,8 @@ void finish(Upload &u, const std::string &summary, int severity) {
             records.push_back(s.record);
         }
         NppHandle h = scintilla();
-        if (!taken.empty() && buffer() == u.buffer && !readOnly(h)) {
+        locked = !taken.empty() && buffer() == u.buffer && readOnly(h);
+        if (!taken.empty() && buffer() == u.buffer && !locked) {
             adif::LintResult r = lint(h);  // a copy: the edit changes the document
             Version v = version(h);
             std::string_view text = adifhost::text(h);
@@ -468,6 +470,16 @@ void finish(Upload &u, const std::string &summary, int severity) {
         return;
     }
     std::string notWritten = notWrittenNotFound(unmarked);
+    if (locked) {
+        std::string list;  // a status line's worth, as notWrittenNotFound names them
+        for (size_t i = 0; i < unmarked.size() && i < 10; ++i) list += (i ? ", " : "") + unmarked[i];
+        if (unmarked.size() > 10) list += ", …";
+        notWritten = trp("Not written: the log is read-only, so {n} QSO the service took isn't marked as sent: {list}. Make the log writable, "
+                         "then mark it by hand or send it again.",
+                         "Not written: the log is read-only, so {n} QSOs the service took aren't marked as sent: {list}. Make the log "
+                         "writable, then mark them by hand or send them again.",
+                         (long long)unmarked.size(), {{"list", list}});
+    }
     [u.w.pane setStatus:ADIFString(st + " " + notWritten) severity:2];
     [u.w.pane announce:ADIFString(notWritten)];
 }

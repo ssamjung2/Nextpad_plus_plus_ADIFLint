@@ -849,6 +849,15 @@ void marks() {
     finished = done();
     CHECK(sent && finished && marked("K1AA") && marked("K1AB") && status(qz).find("Sent 2 of 2") == 0,
           "Uploads, the window closed and opened again during a run: the run isn't stopped: %s", status(qz).c_str());
+    // The log read-only when the replies come: nothing marked, and said as read-only, not as a change.
+    shown(base);
+    sent = start();
+    H.readOnly = true;
+    finished = done();
+    H.readOnly = false;
+    CHECK(sent && finished && !marked("K1AA") && !marked("K1AB") && status(qz).find("the log is read-only") != std::string::npos &&
+              status(qz).find("changed, or") == std::string::npos,
+          "Uploads, the log read-only when the replies come: nothing marked, and said so: %s", status(qz).c_str());
     [qz orderOut:nil];
     H.bufferId = wasBuffer;
     H.path = wasPath;
