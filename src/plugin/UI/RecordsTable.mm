@@ -3,6 +3,7 @@
 #import "Foundation/Strings.h"
 #import "UI/RecordsTable.h"
 #import "UI/Theme.h"
+#import "UI/ToolPane.h"
 
 #import "Foundation/L10n.h"
 
@@ -646,6 +647,14 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     if (self.onRowMenuClose) self.onRowMenuClose();
 }
 
+// The active cell said to VoiceOver, as only its colour shows it: its column's title and the lead row's value ("CALL, K1ABC").
+- (void)sayActiveCell:(NSInteger)lead {
+    if (_activeColumn < 0 || (size_t)_activeColumn >= _columns.size()) return;
+    const size_t col = (size_t)_activeColumn;
+    const std::string value = lead >= 0 && (size_t)lead < _rows.size() && col < _rows[(size_t)lead].size() ? _rows[(size_t)lead][col] : "";
+    ui::announce([NSString stringWithFormat:@"%@, %@", T(ADIFString(_columns[col].title)), ADIFString(value)]);
+}
+
 // The model row of the lead selected row, or -1.
 - (NSInteger)leadRow {
     NSInteger r = _table.selectedRow;
@@ -674,12 +683,15 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
             return YES;
         case 48:   // Tab
             self.activeColumn = [self columnBeside:(event.modifierFlags & NSEventModifierFlagShift) ? -1 : 1];
+            [self sayActiveCell:lead];
             return YES;
         case 123:  // Left
             self.activeColumn = [self columnBeside:-1];
+            [self sayActiveCell:lead];
             return YES;
         case 124:  // Right
             self.activeColumn = [self columnBeside:1];
+            [self sayActiveCell:lead];
             return YES;
         default: break;
     }

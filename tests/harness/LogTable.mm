@@ -869,6 +869,17 @@ void rows() {
     CHECK(chosen && cleared && followed && heading && gt.headerView.menu.itemArray.firstObject == heading,
           "Log Table: its own edit (K7AFS's COMMENT cleared: %d), then the log checked and followed (%d): the table made once, not again",
           cleared, followed);
+    // VoiceOver: the row action's result said as the status line says it; the active cell said as the keyboard moves it.
+    const std::string clearedSaid = lastAnnounced();
+    unichar left = NSLeftArrowFunctionKey;
+    NSString *leftKey = [NSString stringWithCharacters:&left length:1];
+    [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagNumericPad | NSEventModifierFlagFunction
+                                timestamp:0 windowNumber:gt.window.windowNumber context:nil characters:leftKey charactersIgnoringModifiers:leftKey
+                                isARepeat:NO keyCode:123]];
+    const std::string movedSaid = lastAnnounced();
+    CHECK(!status().empty() && clearedSaid == status() && movedSaid == "MODE, CW",
+          "VoiceOver: the Log Table says its row action's result (%s, the status line %s) and the active cell moved to (%s)", clearedSaid.c_str(),
+          status().c_str(), movedSaid.c_str());
 
     // Delete with no cell chosen (a row chosen by its # cell, or by Log QSO): nothing cleared, and said, as the Edit menu's Delete.
     shown(base);

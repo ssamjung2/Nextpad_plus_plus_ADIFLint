@@ -19,16 +19,21 @@ using namespace logtable::internal;
 
 namespace logtable::internal {
 
+// The status line, said to VoiceOver too: an action's result or refusal comes where VoiceOver may not be looking.
+static void tableSay(NSString *text, int severity) {
+    [table.w setStatus:text severity:severity];
+    [table.w announce:T(text)];
+}
+
 // The log the table shows, ready for an edit; otherwise a message in the table and false.
 static bool tableEditable(NppHandle h, const adif::LintResult &r) {
     if (table.buffer != buffer() || readOnly(h)) {
-        [table.w setStatus:@"Switch back to the log the table shows (and make sure it isn't read-only)." severity:2];
+        tableSay(N(@"Switch back to the log the table shows (and make sure it isn't read-only)."), 2);
         return false;
     }
     if (r.structuralErrors) {
-        [table.w setStatus:@"The log has structural problems (run Fix Lengths, then fix the errors marked in red); nothing "
-                           @"was changed."
-                  severity:2];
+        tableSay(N(@"The log has structural problems (run Fix Lengths, then fix the errors marked in red); nothing "
+                   @"was changed."), 2);
         return false;
     }
     return true;
@@ -207,10 +212,9 @@ NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
         std::string value = adif::cellValue(field, ADIFStd(text));  // shown as 2026-10-06 and 22:30
         int number = now[(size_t)at].number;
         if (!tableChange(v, {{now[(size_t)at].group, field, value}}, {}, {})) return row;
-        [table.w setStatus:ADIFString(value.empty() ? trf("Record {n}: {field} removed (one undo step).", {{"n", std::to_string(number)}, {"field", field}})
-                                                    : trf("Record {n}: {field} set to {value} (one undo step).",
-                                                          {{"n", std::to_string(number)}, {"field", field}, {"value", value}}))
-                  severity:-1];
+        tableSay(ADIFString(value.empty() ? trf("Record {n}: {field} removed (one undo step).", {{"n", std::to_string(number)}, {"field", field}})
+                                          : trf("Record {n}: {field} set to {value} (one undo step).",
+                                                {{"n", std::to_string(number)}, {"field", field}, {"value", value}})), -1);
         return at;
     } catch (...) {
         return -1;
@@ -220,7 +224,7 @@ NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
 void tableCopy() {
     std::vector<NSInteger> rows = tableSelection();
     if (rows.empty()) {
-        [table.w setStatus:@"Select the rows to copy." severity:1];
+        tableSay(N(@"Select the rows to copy."), 1);
         return;
     }
     std::vector<size_t> cols;
@@ -238,10 +242,9 @@ void tableCopy() {
     [pb clearContents];
     [pb setString:tsv forType:NSPasteboardTypeString];
     [pb setString:tsv forType:@"public.utf8-tab-separated-values-text"];
-    [table.w setStatus:ADIFString(trf("Copied {rows} of {columns}, with a heading row of field names: paste into Numbers or Excel, or back "
-                                      "into this table.",
-                                      {{"rows", plural(rows.size(), "row")}, {"columns", plural(cols.size(), "column")}}))
-              severity:-1];
+    tableSay(ADIFString(trf("Copied {rows} of {columns}, with a heading row of field names: paste into Numbers or Excel, or back "
+                            "into this table.",
+                            {{"rows", plural(rows.size(), "row")}, {"columns", plural(cols.size(), "column")}})), -1);
 }
 
 // Rows of cells from pasted text: tab-separated (quotes as a spreadsheet writes them), or one cell per line.
@@ -274,7 +277,7 @@ void tablePaste(NSString *pasted) {
     try {
         std::vector<std::vector<std::string>> rows = pastedCells(ADIFStd(pasted));
         if (rows.empty()) {
-            [table.w setStatus:@"Nothing to paste." severity:1];
+            tableSay(N(@"Nothing to paste."), 1);
             return;
         }
         // A heading row of field names (as Copy writes it) places each column by name.
@@ -300,7 +303,7 @@ void tablePaste(NSString *pasted) {
                 if (*it >= 1 && *it <= table.columns.size()) fields.push_back(table.columns[*it - 1]);
         }
         if (fields.empty()) {
-            [table.w setStatus:@"Click the cell to paste into first." severity:1];
+            tableSay(N(@"Click the cell to paste into first."), 1);
             return;
         }
         // From the first selected row down; rows past the end of the log become new QSOs.
@@ -340,9 +343,9 @@ void tablePaste(NSString *pasted) {
                                              {{"rows", plural(rows.size(), "row")}, {"records", plural(updated, "record")},
                                               {"added", plural(added.size(), "new record")}});
         if (ignored) st += " " + trf("{columns} past the last one left out.", {{"columns", plural(ignored, "column")}});
-        [table.w setStatus:ADIFString(st) severity:ignored ? 1 : -1];
+        tableSay(ADIFString(st), ignored ? 1 : -1);
     } catch (...) {
-        [table.w setStatus:@"Something went wrong pasting." severity:2];
+        tableSay(N(@"Something went wrong pasting."), 2);
     }
 }
 
@@ -351,8 +354,7 @@ void tableFillDown(const Chosen &chosen) {
     const std::vector<NSInteger> &rows = chosen.rows;
     const std::string &field = chosen.field;
     if (rows.size() < 2 || field.empty()) {
-        [table.w setStatus:@"Select two or more rows and click the column: the first row's value is copied down to the others."
-                  severity:1];
+        tableSay(N(@"Select two or more rows and click the column: the first row's value is copied down to the others."), 1);
         return;
     }
     std::vector<int> groups;
@@ -363,18 +365,17 @@ void tableFillDown(const Chosen &chosen) {
     std::vector<adif::CellChange> changes;
     for (size_t i = 1; i < groups.size(); ++i) changes.push_back({groups[i], field, value});
     if (tableChange(v, changes, {}, {}))
-        [table.w setStatus:ADIFString(value.empty() ? trf("Filled {field} (empty) down {records} (one undo step).",
-                                                          {{"field", field}, {"records", plural(rows.size() - 1, "record")}})
-                                                    : trf("Filled {field} = {value} down {records} (one undo step).",
-                                                          {{"field", field}, {"value", value}, {"records", plural(rows.size() - 1, "record")}}))
-                  severity:-1];
+        tableSay(ADIFString(value.empty() ? trf("Filled {field} (empty) down {records} (one undo step).",
+                                                {{"field", field}, {"records", plural(rows.size() - 1, "record")}})
+                                          : trf("Filled {field} = {value} down {records} (one undo step).",
+                                                {{"field", field}, {"value", value}, {"records", plural(rows.size() - 1, "record")}})), -1);
 }
 
 void tableClearCells(const Chosen &chosen) {
     const std::vector<NSInteger> &rows = chosen.rows;
     const std::string &field = chosen.field;
     if (rows.empty() || field.empty()) {
-        [table.w setStatus:@"Click a cell to clear (or select rows and click a column)." severity:1];
+        tableSay(N(@"Click a cell to clear (or select rows and click a column)."), 1);
         return;
     }
     std::vector<int> groups;
@@ -383,22 +384,20 @@ void tableClearCells(const Chosen &chosen) {
     std::vector<adif::CellChange> changes;
     for (int group : groups) changes.push_back({group, field, ""});
     if (tableChange(v, changes, {}, {}))
-        [table.w setStatus:ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(rows.size(), "record")}}))
-                  severity:-1];
+        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(rows.size(), "record")}})), -1);
 }
 
 void tableDeleteRows(const Chosen &chosen) {
     const std::vector<NSInteger> &rows = chosen.rows;
     if (rows.empty()) {
-        [table.w setStatus:@"Select the rows to delete." severity:1];
+        tableSay(N(@"Select the rows to delete."), 1);
         return;
     }
     std::vector<int> groups;
     Version v;
     if (!rowsNow(rows, &groups, &v)) return;
     if (tableChange(v, {}, groups, {}))
-        [table.w setStatus:ADIFString(trf("Deleted {records} (one undo step: Command-Z brings them back).", {{"records", plural(rows.size(), "record")}}))
-                  severity:-1];
+        tableSay(ADIFString(trf("Deleted {records} (one undo step: Command-Z brings them back).", {{"records", plural(rows.size(), "record")}})), -1);
 }
 
 // New File...: a new log (its header only), saved where you choose and opened in Nextpad++; the
@@ -411,16 +410,16 @@ void tableNewFile() {
         std::string header = adif::newLogHeader(ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"), "\n");
         NSError *error = nil;
         if (![[NSData dataWithBytes:header.data() length:header.size()] writeToFile:ADIFString(path) options:NSDataWritingAtomic error:&error]) {
-            [table.w setStatus:TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"}) severity:2];
+            tableSay(TF(@"Could not create the log: {why}", @{@"why" : error.localizedDescription ?: @"?"}), 2);
             return;
         }
-        if (!openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the new log. Open it from the folder.") severity:2];
+        if (!openFile(path, false)) tableSay(T(@"Nextpad++ did not open the new log. Open it from the folder."), 2);
     });
 }
 
 void tableOpenFile() {
     ui::chooseOpen(table.w.view.window, @"Choose a log to open.", false, nil, ^(const std::string &path) {
-        if (!path.empty() && !openFile(path, false)) [table.w setStatus:T(@"Nextpad++ did not open the log.") severity:2];
+        if (!path.empty() && !openFile(path, false)) tableSay(T(@"Nextpad++ did not open the log."), 2);
     });
 }
 
@@ -438,8 +437,7 @@ void tableAddRow() {
         if (!tableChange(v, {}, {}, {fields})) return;
         NSInteger last = (NSInteger)table.recs.size() - 1;
         auto call = std::find(table.columns.begin(), table.columns.end(), "CALL");
-        [table.w setStatus:@"Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL."
-                  severity:-1];
+        tableSay(N(@"Added a QSO at the end with today's UTC date and time and your station's fields: type its CALL."), -1);
         if (last >= 0 && call != table.columns.end())
             [table.w.table beginEditingRow:last column:(size_t)(call - table.columns.begin()) + 1];
     } catch (...) {
@@ -468,9 +466,8 @@ void tableAddField() {
     const adif::FieldDef *d = adif::findField(f);
     if (f.empty() || (!(d && !d->header) && f.rfind("APP_", 0) != 0 &&
                       std::find(table.all.begin(), table.all.end(), f) == table.all.end())) {
-        [table.w setStatus:ADIFString(f.empty() ? tr("Type an ADIF field to add.")
-                                                : trf("{field} is not a QSO field: choose an ADIF field to add.", {{"field", f}}))
-                  severity:2];
+        tableSay(ADIFString(f.empty() ? tr("Type an ADIF field to add.")
+                                      : trf("{field} is not a QSO field: choose an ADIF field to add.", {{"field", f}})), 2);
         return;
     }
     if (std::find(table.extra.begin(), table.extra.end(), f) == table.extra.end()) table.extra.push_back(f);
@@ -485,15 +482,14 @@ void tableAddField() {
     auto it = std::find(table.columns.begin(), table.columns.end(), f);
     if (it != table.columns.end()) table.w.table.activeColumn = (NSInteger)(it - table.columns.begin()) + 1;
     [table.host makeFirstResponder:nil];
-    [table.w setStatus:ADIFString(trf("Added the column {field}: select a row and type its value (or paste a column of values).", {{"field", f}}))
-              severity:-1];
+    tableSay(ADIFString(trf("Added the column {field}: select a row and type its value (or paste a column of values).", {{"field", f}})), -1);
 }
 
 // Remove a field from every record that has it in the log as it is now (one undo step): named, not by its column, which a refresh
 // may make again while a menu is open; a field no record has any more is removed from none, and the status line says so.
 void tableRemoveField(const std::string &field) {
     if (field.empty()) {
-        [table.w setStatus:@"Right-click the heading of the column to remove." severity:1];
+        tableSay(N(@"Right-click the heading of the column to remove."), 1);
         return;
     }
     NppHandle h = scintilla();
@@ -505,12 +501,11 @@ void tableRemoveField(const std::string &field) {
     table.extra.erase(std::remove(table.extra.begin(), table.extra.end(), field), table.extra.end());
     if (changes.empty()) {
         tableRefresh();
-        [table.w setStatus:ADIFString(trf("No record has {field}.", {{"field", field}})) severity:-1];
+        tableSay(ADIFString(trf("No record has {field}.", {{"field", field}})), -1);
         return;
     }
     if (tableChange(v, changes, {}, {}))
-        [table.w setStatus:ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(changes.size(), "record")}}))
-                  severity:-1];
+        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(changes.size(), "record")}})), -1);
 }
 
 }  // namespace logtable::internal
