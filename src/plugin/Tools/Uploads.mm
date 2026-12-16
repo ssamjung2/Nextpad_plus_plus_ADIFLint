@@ -57,6 +57,7 @@ struct Upload {
     Version planned;  // the log the list was made from: Upload sends nothing from any other, or from it changed
     std::vector<adif::UploadItem> items;  // model rows
     bool running = false, cancelled = false, results = false;
+    bool unseen = false;  // the run ended with its window closed: opened again, the window shows the result
     // The run: what was sent, and what came back.
     struct Sent {
         size_t row;
@@ -77,6 +78,7 @@ struct Upload {
     unsigned run = 0;  // which upload an answer belongs to
     std::string fatal;
     NSTask *task = nil;
+    NSString *tqslFile = nil;  // the file TQSL signs, removed when it ends, or when Nextpad++ quits
 };
 Upload ups[kServices];
 
@@ -418,6 +420,7 @@ void plan(Upload &u, bool keepTicks = false) {
 void finish(Upload &u, const std::string &summary, int severity) {
     setRunning(u, false);
     u.results = true;
+    u.unseen = !u.w.window.visible;
     u.upload.enabled = NO;  // Refresh lists what is left, so nothing is sent twice by accident
     u.upload.title = T(@"Upload");
     std::vector<int> groups;
@@ -1214,6 +1217,7 @@ void startUpload(Upload &u) {
                     return;
                 }
                 chmod(tmp.fileSystemRepresentation, 0600);
+                u.tqslFile = tmp;
                 [u.w.pane setStatus:ADIFString(trf("TQSL is signing and uploading {qsos}…", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
                 // -x batch, -d no date dialog, -u upload, -a compliant: sign valid QSOs, skip duplicates and out-of-range ones.
                 NSMutableArray *args = [@[ @"-x", @"-d", @"-u", @"-a", @"compliant", @"-l", ADIFString(loc) ] mutableCopy];
@@ -1231,6 +1235,7 @@ void startUpload(Upload &u) {
                 runTqsl(tq, args, &u,
                         ^(int code, NSString *output) {
                             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+                            pu->tqslFile = nil;
                             if (code == kTqslSignalled || (pu->cancelled && code != 0)) {  // stopped: what TQSL sent is unknown
                                 for (size_t i = 0; i < pu->sent.size(); ++i) recordResult(*pu, i, false, tr("stopped"), 1);
                                 finish(*pu, tr("Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say "
@@ -1395,9 +1400,8 @@ void openUpload(adif::UploadService s) {
         u.upload = [w.pane addButton:@"Upload" trailing:YES action:^{ startUpload(*pu); }];
         [w.pane setDefaultButton:u.upload];
         w.pane.table.onTicksChanged = ^{ updateUploadButton(*pu); };
-        w.onClose = ^{
-            pu->cancelled = true;  // a QRZ or eQSL run stops after the current QSO
-        };
+        // Closing the window leaves a run going (Stop stops it): it ends as it would, marks what was taken, and the window opened
+        // again shows how it ended.
         setRunning(u, false);
     }
     if (u.callsign && !u.callsign.stringValue.length) {
@@ -1413,7 +1417,8 @@ void openUpload(adif::UploadService s) {
         u.callsign.stringValue = ADIFString(call);
     }
     if (u.station && !u.stationsAsked && !u.running) loadWavelogStations(u);
-    if (!u.running) plan(u);
+    if (!u.running && !u.unseen) plan(u);
+    u.unseen = false;
     [u.w show];
 }
 
@@ -1580,6 +1585,14 @@ void downloaded(int site) {
                                            : settings::lastDownloadEQSL;
     kept.set(utcNow("%Y-%m-%d %H:%M UTC"));
     if (qsl.w && qsl.w.window.visible) syncRefresh();
+}
+
+void shutdown() {
+    for (Upload &u : ups) {
+        if (u.task.running) [u.task terminate];
+        if (u.tqslFile) [[NSFileManager defaultManager] removeItemAtPath:u.tqslFile error:nil];
+        u.tqslFile = nil;
+    }
 }
 
 void documentChanged() {

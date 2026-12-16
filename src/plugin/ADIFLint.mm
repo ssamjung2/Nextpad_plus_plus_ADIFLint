@@ -845,6 +845,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 windowing::keepShownFrames();  // while a setting may still be kept
                 adifhost::setReady(false);
                 capture::shutdown();
+                uploads::shutdown();
                 syncengine::shutdown();
                 radio::shutdown();
                 localdb::shutdown();

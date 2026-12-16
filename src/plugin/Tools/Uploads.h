@@ -34,4 +34,8 @@ void downloaded(int site);
 // The active document changed or another became active.
 void documentChanged();
 
+/// Nextpad++ quits: TQSL, if it is signing, is ended (with what it started), and the file it was given removed. A run's marks
+/// can't be written any more.
+void shutdown();
+
 }  // namespace uploads

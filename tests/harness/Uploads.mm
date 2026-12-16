@@ -451,6 +451,21 @@ void uploads() {
         waitUntil([&] { return status(lw).find("TQSL is signing") == std::string::npos; });
         CHECK(working && status(lw).find("Stopped. TQSL may have sent some QSOs") == 0 && status(lw).find("passphrase") == std::string::npos,
               "TQSL stopped: %s", status(lw).c_str());
+        // The window closed while TQSL works: the run goes on to its end, and the window opened again shows its result, not a list
+        // made again.
+        NSString *quick = [tmp stringByAppendingPathComponent:@"tqsl-quick"];
+        [@"#!/bin/sh\nsleep 1\necho 'Signed and uploaded' >&2\nexit 0\n" writeToFile:quick atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        chmod(quick.fileSystemRepresentation, 0755);
+        setenv("ADIFLINT_TEST_OPEN_FILE", quick.UTF8String, 1);
+        [findButton(lw.contentView, @"Choose…") performClick:nil];
+        [findButton(lw.contentView, @"Refresh") performClick:nil];
+        [findButton(lw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+        working = waitUntil([&] { return status(lw).find("TQSL is signing") != std::string::npos; });
+        [lw performClose:nil];
+        bool ended = waitUntil([&] { return status(lw).find("TQSL is signing") == std::string::npos; });
+        run("Upload to LoTW (TQSL)...");
+        CHECK(working && ended && lw.visible && status(lw).find("TQSL: all QSOs were signed and uploaded") == 0,
+              "LoTW's window closed while TQSL works: the run ends, and the window opened again shows its result: %s", status(lw).c_str());
 
         // Pre-flight: QSOs whose station fields disagree with the Station Location, as TQSL compares them.
         [[NSFileManager defaultManager] createDirectoryAtPath:tqslDir withIntermediateDirectories:YES attributes:nil error:nil];
@@ -802,6 +817,25 @@ void marks() {
           "QRZ's place (QRZ's hidden: %s)", cl.visible ? "so" : "not", qz.visible ? "no" : "yes");
     if (clTitle) cl.title = clTitle;
     [cl orderOut:nil];
+
+    // The window closed while the replies come: the run goes on to its end, every QSO sent and marked, and the window opened again
+    // shows its result, not a list made again. Opened again, it is no run stopped: the next Upload sends all it lists.
+    shown(base);
+    run("Upload to QRZ.com Logbook...");
+    sent = start();
+    [qz performClose:nil];
+    finished = done();
+    run("Upload to QRZ.com Logbook...");
+    CHECK(sent && finished && qz.visible && marked("K1AA") && marked("K1AB") && status(qz).find("Sent 2 of 2") == 0,
+          "Uploads, the window closed while the replies come: the run ends, both marked, and the window opened again says so: %s",
+          status(qz).c_str());
+    shown(base);
+    sent = start();
+    [qz performClose:nil];
+    run("Upload to QRZ.com Logbook...");
+    finished = done();
+    CHECK(sent && finished && marked("K1AA") && marked("K1AB") && status(qz).find("Sent 2 of 2") == 0,
+          "Uploads, the window closed and opened again during a run: the run isn't stopped: %s", status(qz).c_str());
     [qz orderOut:nil];
     H.bufferId = wasBuffer;
     H.path = wasPath;
