@@ -92,6 +92,8 @@ void logging();
 void fields();
 /// New QSO's lookup line as the call is typed: country, zones, distance and bearing.
 void lookups();
+/// A callbook's answer that comes after Log QSO: the next contact's fields stay empty; the call typed again is looked up again.
+void lateAnswer();
 }  // namespace newqso
 
 #pragma mark - EnrichLog

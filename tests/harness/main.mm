@@ -165,6 +165,7 @@ const std::vector<Mode> &modes() {
         {"Looks", "matrix", looks::matrix, {"Settings.accounts", "SyncActivity.capture", "NewQso.lookups"}},
         {"Chores", "chores", chores::chores, {}},
         {"Appearances", "type", appearances::type, {"SyncActivity.capture"}},
+        {"NewQso", "lateAnswer", newqso::lateAnswer, {}},
         }, false},
     };
     return all;

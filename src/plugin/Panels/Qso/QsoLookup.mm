@@ -296,6 +296,17 @@ void runLookup() {
                        }];
 }
 
+void forgetLookup() {
+    ++gNewQso.lookup.token;  // a lookup scheduled for the logged call
+    gNewQso.lookup.call.clear();  // its answer fails the completion's guard
+    gNewQso.lookup.filled.clear();  // the fields were emptied: a value typed in the next contact is the user's, never taken back
+    gNewQso.lookup.callbook.clear();
+    gNewQso.lookup.service.clear();
+    gNewQso.lookup.message.clear();
+    gNewQso.lookup.away = false;
+    gNewQso.lookup.asking = false;
+}
+
 void scheduleLookup() {
     int64_t mine = ++gNewQso.lookup.token;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

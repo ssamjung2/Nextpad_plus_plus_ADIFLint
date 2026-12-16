@@ -77,6 +77,8 @@ std::string qsoValue(const char *name);
 void showLookupInfo();
 void scheduleLookup();
 void runLookup();
+/// The contact was logged: its lookup ends, so an answer still to come is dropped, and the next contact's lookup takes back nothing of it.
+void forgetLookup();
 /// A field of New QSO's left, or a spot put in it: the contact has settled (currentqso::settle), but for a callbook still to answer.
 void settleQso();
 

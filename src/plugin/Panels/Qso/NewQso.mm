@@ -338,6 +338,7 @@ static void logQso() {
             [gNewQso.qso setValue:(q.name == "RST_SENT" || q.name == "RST_RCVD") ? adif::defaultReport(mode) : std::string()
                          forField:q.name];
         }
+        forgetLookup();
         if (gNewQso.qso.useCurrentTime) [gNewQso.qso refreshTime];
         [gNewQso.qso setRowStatus:std::vector<std::pair<int, std::string>>(gNewQso.qsoFields.size(), {-1, std::string()})];
         [gNewQso.qso setSummary:done severity:c.severity == 1 ? 1 : -1];

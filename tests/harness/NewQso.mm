@@ -306,4 +306,59 @@ void lookups() {
     }
 }
 
+#pragma mark - A callbook's answer after Log QSO
+
+// A callbook's answer that comes after Log QSO is the logged contact's: it fills nothing in the next contact's empty fields. The
+// stand-in QRZ.com answers on the main queue's next turn, so Log QSO pressed in the same turn as the lookup starts comes first.
+void lateAnswer() {
+    const std::string docWas = H.doc, pathWas = H.path;
+    const intptr_t posWas = H.pos;
+    H.doc = "log\n<ADIF_VER:5>3.1.8\n<EOH>\n"
+            "<CALL:5>K1ABC <QSO_DATE:8>20261010 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <NAME:3>BOB <QTH:6>BOSTON <GRIDSQUARE:6>FN42aa <EOR>\n";
+    H.path = std::string(tmp.UTF8String) + "/late-answer.adi";
+    H.pos = (intptr_t)H.doc.size();
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.3);
+    run("New QSO...");
+    NSWindow *w = qsoWindow();
+    NSStackView *row = w ? lookupRow(w) : nil;
+    NSPopUpButton *pop = row.arrangedSubviews.count > 1 ? (NSPopUpButton *)row.arrangedSubviews[1] : nil;
+    NSTextField *call = qsoControl(w, @"CALL"), *grid = qsoControl(w, @"GRIDSQUARE"), *name = qsoControl(w, @"NAME"), *qth = qsoControl(w, @"QTH");
+    NSButton *logButton = w ? findButton(panelView(w), @"Log QSO") : nil;
+    CHECK(pop && [pop indexOfItemWithTag:2] >= 0 && call && grid && name && qth && logButton, "New QSO with Look up, CALL, GRIDSQUARE, NAME, QTH and Log QSO");
+    if (!pop || [pop indexOfItemWithTag:2] < 0 || !call || !grid || !name || !qth || !logButton) return;
+    for (NSTextField *f in @[ grid, name, qth ]) f.stringValue = @"";
+    call.stringValue = @"W0TEST";
+    qsoControl(w, @"BAND").stringValue = @"20m";
+    qsoControl(w, @"MODE").stringValue = @"CW";
+    // QRZ.com chosen in Look up: W0TEST asked at once, its answer queued. Log QSO pressed before it comes.
+    [pop selectItemAtIndex:[pop indexOfItemWithTag:2]];
+    [pop sendAction:pop.action to:pop.target];
+    [logButton performClick:nil];
+    const bool logged = H.doc.find("<CALL:6>W0TEST") != std::string::npos;
+    queuedAfter(0.3);
+    std::string left;
+    for (NSString *f in @[ @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT", @"LON", @"DISTANCE" ])
+        if (NSTextField *c = qsoControl(w, f); c.stringValue.length) left += std::string(" ") + f.UTF8String + "=" + c.stringValue.UTF8String;
+    CHECK(logged && left.empty() && call.stringValue.length == 0,
+          "W0TEST logged (%d) before QRZ.com answered: the answer fills none of the next contact's fields (%s)", logged, left.empty() ? "none" : left.c_str());
+    // The same call typed again is looked up again: the callbook answers, and fills them.
+    call.stringValue = @"W0TEST";
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:call];
+    waitUntil([&] { return [grid.stringValue isEqualToString:@"DM79ms"]; }, 5);
+    CHECK([grid.stringValue isEqualToString:@"DM79ms"] && [name.stringValue isEqualToString:@"TEST STATION"],
+          "W0TEST typed again after it was logged: looked up again, its grid and name filled (%s, %s)", grid.stringValue.UTF8String,
+          name.stringValue.UTF8String);
+    for (NSString *f in @[ @"CALL", @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT", @"LON", @"DISTANCE" ])
+        qsoControl(w, f).stringValue = @"";
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:call];
+    pump(0.8);
+    [w orderOut:nil];
+    H.doc = docWas, H.path = pathWas, H.pos = posWas;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.3);
+}
+
 }  // namespace newqso
