@@ -617,6 +617,33 @@ void stale() {
         H.view = 0;
         CHECK(apply && H.doc == then && status(bw) == refused, "Bulk Edit, the other view active at Apply: nothing written (%s), and said: %s",
               H.doc == then ? "so" : "written", status(bw).c_str());
+        // The editor's selection as the records: K1AA previewed, then the caret moved into K1AC (no edit), then Apply. The record
+        // previewed is the one written, as the user saw it, not the one the caret is in now.
+        shown(base);
+        auto pickScope = [&](NSString *title) {
+            for (NSPopUpButton *pb in pops)
+                if ([pb indexOfItemWithTitle:title] >= 0) {
+                    [pb selectItemWithTitle:title];
+                    [pb sendAction:pb.action to:pb.target];
+                }
+        };
+        pickScope(@"Records in the editor selection");
+        H.selStart = H.selEnd = -1;
+        H.pos = (intptr_t)H.doc.find("K1AA") + 2;
+        [findButton(bw.contentView, @"Preview") performClick:nil];
+        NSButton *one = findButton(bw.contentView, @"Apply 1 Change");
+        H.pos = (intptr_t)H.doc.find("K1AC") + 2;
+        press(one);
+        auto recordOf = [](const char *call) {
+            size_t at = H.doc.find(call);
+            return at == std::string::npos ? std::string() : H.doc.substr(at, H.doc.find("<EOR>", at) - at);
+        };
+        CHECK(one && recordOf("K1AA").find("<MY_STATE:2>KS") != std::string::npos && recordOf("K1AC").find("MY_STATE") == std::string::npos,
+              "Bulk Edit, the caret moved to another record between Preview and Apply: the record previewed is written (K1AA: %s), "
+              "not the one at the caret (K1AC: %s)",
+              recordOf("K1AA").c_str(), recordOf("K1AC").c_str());
+        pickScope(@"All records");
+        H.pos = 0;
         [bw orderOut:nil];
     }
 

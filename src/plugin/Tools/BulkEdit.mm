@@ -42,13 +42,15 @@ static struct {
     NSView *rowField = nil, *rowSet = nil, *rowReplace = nil, *rowRename = nil, *rowShift = nil, *rowCase = nil;
     size_t previewCount = 0;
     intptr_t buffer = 0;
-    Version planned;  // the log the preview was made from: Apply writes nothing into any other, or into it changed
+    Version planned;      // the log the preview was made from: Apply writes nothing into any other, or into it changed
+    adif::ChangePlan plan;  // the changes previewed, on the records previewed: what Apply writes, the selection then being gone
 } bulk;
 
 void bulkClear(NSString *why) {
     if (!bulk.w) return;
     bool had = bulk.previewCount > 0;
     bulk.previewCount = 0;
+    bulk.plan = {};
     [bulk.w.pane.table setRows:kNoRows severities:kNoSev];
     bulk.apply.enabled = NO;
     bulk.apply.title = T(@"Apply Changes");
@@ -274,6 +276,7 @@ static void bulkPreview() {
         }
         [bulk.w.pane.table setRows:rows severities:kNoSev];
         bulk.previewCount = plan.changes.size();
+        bulk.plan = plan;
         // What the validator would say afterwards.
         std::string_view text = adifhost::text(h);
         std::string after = adif::applyTextEdits(text, adif::planEdits(text, r.model, plan.changes, lengthUnit(), utf8(h)));
@@ -320,15 +323,11 @@ static void bulkApply() {
             [bulk.w.pane setStatus:@"This document is read-only." severity:2];
             return;
         }
+        // The preview's own changes, not a plan made again: the selection, the Log Table's rows and the window's settings may all
+        // have moved since, and none of them changes the log's version.
+        if (!current(h, bulk.planned)) return bulkPreviewAgain();
         adif::LintResult r = lint(h);  // a copy: the edit below changes the document
-        adif::ChangePlan plan;
-        std::string error;
-        if (!bulkPlan(h, r, &plan, &error) || plan.changes.size() != bulk.previewCount) {
-            if (!current(h, bulk.planned)) return bulkPreviewAgain();  // the log changed: said as apply's refusal is
-            bulkClear(nil);
-            [bulk.w.pane setStatus:@"The log changed since the preview. Preview again." severity:1];
-            return;
-        }
+        const adif::ChangePlan plan = bulk.plan;
         std::vector<bool> ticked = [bulk.w.pane.table ticked];
         std::vector<adif::PlannedChange> chosen;
         std::set<int> records;

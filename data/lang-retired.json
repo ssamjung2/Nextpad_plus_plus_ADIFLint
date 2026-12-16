@@ -2881,6 +2881,22 @@
     "ko": "Restore Default Layout"
    }
   },
+  "The log changed since the preview. Preview again.": {
+   "translations": {
+    "de": "Das Log hat sich seit der Vorschau geändert. Zeigen Sie die Vorschau erneut.",
+    "es": "El log cambió desde la vista previa. Vuelve a ver la vista previa.",
+    "fr": "Le journal a changé depuis l'aperçu. Relancez l'aperçu.",
+    "ja": "プレビューの後でログが変わりました。もう一度プレビューしてください。",
+    "ko": "미리 보기 이후 로그가 바뀌었습니다. 다시 미리 보세요."
+   },
+   "after": {
+    "de": "The log changed since the list was made; it has been checked again.",
+    "es": "The log changed since the list was made; it has been checked again.",
+    "fr": "The log changed since the list was made; it has been checked again.",
+    "ja": "The log changed since the list was made; it has been checked again.",
+    "ko": "The log changed since the list was made; it has been checked again."
+   }
+  },
   "The map alone: hide the sidebar, the list and the selected panel (again to bring them back)": {
    "translations": {
     "de": "Nur die Karte: Seitenleiste, Liste und Auswahlbereich ausblenden (erneut, um sie zurückzuholen)",
