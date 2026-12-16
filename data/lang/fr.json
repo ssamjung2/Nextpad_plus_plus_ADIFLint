@@ -3806,6 +3806,7 @@
   "{n} suggestion waits|{n} suggestions wait": {
    "one": "{n} suggestion en attente",
    "other": "{n} suggestions en attente"
-  }
+  },
+  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} en attente, gardés seulement jusqu'à la fermeture de Nextpad++ : le fichier de la file d'attente ne peut pas être écrit ({why})."
  }
 }

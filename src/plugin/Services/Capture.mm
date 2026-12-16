@@ -121,7 +121,8 @@ struct State {
     std::vector<Pending> pending;  // WSJT-X QSO Logged, waiting for its Logged ADIF
     uint64_t nextId = 1;
     std::deque<std::pair<std::string, double>> logged12;  // client|CALL of Logged ADIF messages, with when
-    std::vector<adif::CapturedQso> memoryQueue;            // when the host has no config folder
+    std::vector<adif::CapturedQso> memoryQueue;            // when the host has no config folder, or the queue file can't be written
+    std::string queueUnwritten;                            // why the queue file can't be written, while memoryQueue holds the queue
     std::string note;  // the last thing that happened, for the status line
     int noteSeverity = -1;
     int closing = 0;  // listening sockets still closing: a restart waits for their ports
@@ -181,24 +182,31 @@ std::string queuePath() {
 
 std::vector<adif::CapturedQso> loadQueue() {
     std::string p = queuePath();
-    if (p.empty()) return m.memoryQueue;
+    if (p.empty() || !m.queueUnwritten.empty()) return m.memoryQueue;
     NSData *d = [NSData dataWithContentsOfFile:ADIFString(p)];
     if (!d.length) return {};
     return adif::parseQueue(std::string((const char *)d.bytes, d.length));
 }
 
-void saveQueue(const std::vector<adif::CapturedQso> &q) {
+// The queue kept in its file; when that can't be written (a full disk, a locked folder), in memory, so that nothing is lost while
+// Nextpad++ runs, with why in queueUnwritten. Each save tries the file again. False when the file couldn't be written.
+bool saveQueue(const std::vector<adif::CapturedQso> &q) {
     std::string p = queuePath();
-    if (p.empty()) {
-        m.memoryQueue = q;
-        return;
-    }
+    m.memoryQueue = q;
+    if (p.empty()) return true;
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *file = ADIFString(p);
+    NSError *error = nil;
+    bool written;
     if (q.empty()) {
-        [[NSFileManager defaultManager] removeItemAtPath:ADIFString(p) error:nil];
-        return;
+        written = ![fm fileExistsAtPath:file] || [fm removeItemAtPath:file error:&error];
+    } else {
+        std::string text = adif::queueText(q, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
+        written = [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:file options:NSDataWritingAtomic error:&error];
     }
-    std::string text = adif::queueText(q, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
-    [[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(p) options:NSDataWritingAtomic error:nil];
+    m.queueUnwritten = written ? std::string() : ADIFStd(error.localizedDescription ?: @"?");
+    if (written) m.memoryQueue.clear();
+    return written;
 }
 
 // ── Writing to the logs: Sync Activity's own, or the one a QSO's Sync pipeline chose ──
@@ -421,8 +429,12 @@ void deliver(const std::vector<adif::CapturedQso> &qsos, bool quietDuplicates) {
         }
         for (const auto &[pipeline, fields] : byPipeline) syncengine::written(pipeline, log, fields);
     }
-    saveQueue(stay);
-    if (!failWhy.empty()) {
+    bool kept = saveQueue(stay);
+    if (!kept) {
+        m.note = trf("{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).",
+                     {{"qsos", plural(stay.size(), "QSO")}, {"why", m.queueUnwritten}});
+        m.noteSeverity = 2;
+    } else if (!failWhy.empty()) {
         m.note = failWhy;
         m.noteSeverity = 2;
     } else if (waiting) {
@@ -1094,7 +1106,7 @@ std::vector<std::string> watchedFiles() {
 
 size_t queuedCount() {
     std::string p = queuePath();
-    if (p.empty()) return m.memoryQueue.size();
+    if (p.empty() || !m.queueUnwritten.empty()) return m.memoryQueue.size();
     if (![[NSFileManager defaultManager] fileExistsAtPath:ADIFString(p)]) return 0;
     return loadQueue().size();
 }

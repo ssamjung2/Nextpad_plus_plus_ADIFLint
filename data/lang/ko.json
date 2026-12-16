@@ -3701,6 +3701,7 @@
   "{title}, {date} (read {read}): {url}": "{title}, {date}({read} 열람): {url}",
   "{n} suggestion waits|{n} suggestions wait": {
    "other": "제안 {n}개 대기 중"
-  }
+  },
+  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos}이(가) 대기 중이며 Nextpad++를 종료할 때까지만 보관됩니다: 대기열 파일을 쓸 수 없습니다({why})."
  }
 }

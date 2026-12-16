@@ -242,6 +242,23 @@ void capture() {
     CHECK(H.doc.find("<CALL:5>K5QUE") != std::string::npos && fileText(queuePath).empty() &&
               lastResult().find("from the queue") != std::string::npos,
           "the queue goes in when the log is active (%s)", lastResult().c_str());
+    // The queue file can't be written (a folder in its place fails the write, as a full disk would): the QSO waits in memory, the
+    // status line says it is kept only until Nextpad++ quits, and it goes in when the log is active.
+    [[NSFileManager defaultManager] createDirectoryAtPath:@(queuePath.c_str()) withIntermediateDirectories:NO attributes:nil error:nil];
+    std::string withQueued = H.doc;
+    activate(otherPath, otherDoc, {logPath});
+    sendUdp(base + 1, "<CALL:5>K5QU2 <QSO_DATE:8>20261009 <TIME_ON:4>1222 <BAND:3>20m <MODE:2>CW <EOR>");
+    pump(0.3);
+    waitUntil([&] { return lastResult().find("station.adi is open in another tab") != std::string::npos && [cell(mt, 0, @"2") containsString:@"K5QU2"]; });
+    NSString *keptLine = labelWithLines(mw.contentView, 4);
+    bool keptInMemory = findButton(mw.contentView, @"Add 1 Queued QSO") != nil && [keptLine containsString:@"kept only until Nextpad++ quits"];
+    activate(logPath, withQueued, {otherPath});
+    BOOL folder = NO;
+    bool queueGone = ![[NSFileManager defaultManager] fileExistsAtPath:@(queuePath.c_str()) isDirectory:&folder];
+    CHECK(keptInMemory && H.doc.find("<CALL:5>K5QU2") != std::string::npos && queueGone,
+          "the queue file can't be written: the QSO kept in memory and said (%s), then added when the log is active (%s)", keptLine.UTF8String,
+          lastResult().c_str());
+    if (!queueGone) [[NSFileManager defaultManager] removeItemAtPath:@(queuePath.c_str()) error:nil];
 
     // The log not open at all: written to its file.
     [[NSData dataWithBytes:H.doc.data() length:H.doc.size()] writeToFile:@(logPath.c_str()) atomically:YES];
