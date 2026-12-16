@@ -297,8 +297,15 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
               saved(@"clockZones") == "UTC,local" && !clockOf(chi),
           "Clocks: Chicago removed from the panel's menu, its look too (%s; '%s'); the last clock stays (%s)", zonesLeft.c_str(),
           looksLeft.c_str(), oneLeft.c_str());
-    [cw performClose:nil];
-    pump(0.2);
+    {  // Closed, the clocks stop: nothing is kept to the second in a window no one sees.
+        NSView *utc = clockOf(@"UTC");
+        [cw performClose:nil];
+        pump(0.2);
+        NSString *closedSaid = [utc.accessibilityLabel copy];
+        pump(1.3);
+        CHECK(!cw.visible && utc && [utc.accessibilityLabel isEqualToString:closedSaid], "Clocks closed: the clocks stop (%s, then %s)",
+              closedSaid.UTF8String, utc.accessibilityLabel.UTF8String);
+    }
 }
 
 }  // namespace clocks

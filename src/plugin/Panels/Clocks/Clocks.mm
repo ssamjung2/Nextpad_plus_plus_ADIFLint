@@ -525,6 +525,7 @@ static NSString *gClockMoveSaid;
     ADIFSegmentDisplay *_digits;
     ADIFAnalogFace *_face;
     NSTimer *_timer;
+    id _seen;  // its window's occlusion, observed
     NSPoint _downAt;
     BOOL _pressed;
 }
@@ -633,23 +634,42 @@ static NSString *gClockMoveSaid;
         _digits.meridiem = meridiem;
     }
     [_face setHour:h minute:m second:s];
-    _date.stringValue = [date stringFromDate:now];
+    // The name and date change at most daily: set only then, not each second.
+    NSString *day = [date stringFromDate:now];
+    if (_date && ![_date.stringValue isEqualToString:day]) _date.stringValue = day;
     NSString *abbreviation = [zone abbreviationForDate:now] ?: zone.name;
-    _name.stringValue = _zone == "UTC"     ? T(@"UTC · LOG TIME")
-                        : _zone == "local" ? [T(@"LOCAL · ") stringByAppendingString:abbreviation]
-                                           : [NSString stringWithFormat:@"%@ · %@", cityOf(_zone).uppercaseString, abbreviation];
+    NSString *name = _zone == "UTC"     ? T(@"UTC · LOG TIME")
+                     : _zone == "local" ? [T(@"LOCAL · ") stringByAppendingString:abbreviation]
+                                        : [NSString stringWithFormat:@"%@ · %@", cityOf(_zone).uppercaseString, abbreviation];
+    if (![_name.stringValue isEqualToString:name]) _name.stringValue = name;
     NSString *spoken = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     if (meridiem) spoken = [spoken stringByAppendingFormat:@" %@", meridiem];
     self.accessibilityLabel = _date ? [NSString stringWithFormat:@"%@ %@, %@", _name.stringValue, spoken, _date.stringValue]
                                     : [NSString stringWithFormat:@"%@ %@", _name.stringValue, spoken];
 }
 
-// On the second, while it is shown; and in every run loop mode, so it keeps time while a menu is open.
+// On the second, while it can be seen; and in every run loop mode, so it keeps time while a menu is open. Closed, the panel's window
+// is only ordered out, and in the console its content goes back to that window: the window's occlusion says when it can be seen
+// (AppKit: NSWindowDidChangeOcclusionStateNotification, for "halting any expensive calculations that the user can not see").
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
-    [_timer invalidate];
-    _timer = nil;
-    if (!self.window) return;
+    if (_seen) [NSNotificationCenter.defaultCenter removeObserver:_seen];
+    _seen = nil;
+    if (self.window) {
+        __weak ADIFStatusClock *weakSelf = self;
+        _seen = ui::observe(NSWindowDidChangeOcclusionStateNotification, self.window, self, ^(NSNotification *) { [weakSelf keepTime]; });
+    }
+    [self keepTime];
+}
+
+- (void)keepTime {
+    const bool seen = self.window && (self.window.occlusionState & NSWindowOcclusionStateVisible);
+    if (!seen) {
+        [_timer invalidate];
+        _timer = nil;
+        return;
+    }
+    if (_timer) return;
     [self tick];
     __weak ADIFStatusClock *weakSelf = self;
     double wait = 1 - fmod(NSDate.date.timeIntervalSince1970, 1);
