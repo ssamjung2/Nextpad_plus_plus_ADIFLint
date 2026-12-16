@@ -236,6 +236,8 @@ NSArray<NSString *> *naturalSpotKeys(const spotfeeds::Config &c) {
     NSPopUpButton *_spotsPskQuery;
     NSTextField *_spotsPskArea;
     NSTextField *_spotsPskCall;
+    NSMutableDictionary<NSString *, NSString *> *_spotsPskShown;  // what fillSpots last put in each of PSKReporter's fields, by identifier
+    NSMutableDictionary<NSString *, NSString *> *_spotsBasis;     // what each card was made from (spotBasis:), by key
     id _spotsObserver;
 }
 
@@ -352,48 +354,86 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 }
 
 
-// The cards, afresh, in their order; a card that was open stays open.
+// What each card is made from, by key: a card whose basis is unchanged is kept as it is, with what is typed in it and not saved. A node's
+// is what its form, its "may post" box, its title and its pills' identifiers show (its switch is set from what is saved anyway);
+// ClubsOTA's, whether it has its account and was added.
+- (NSDictionary<NSString *, NSString *> *)spotBasis:(const spotfeeds::Config &)c {
+    NSMutableDictionary<NSString *, NSString *> *basis = [NSMutableDictionary dictionaryWithDictionary:@{@"spothole" : @"", @"psk" : @""}];
+    for (const spotfeeds::ClusterNode &n : c.clusters) {
+        std::string b = n.name + '\x1F' + n.host + '\x1F' + std::to_string(n.port) + '\x1F' + n.login + '\x1F' + n.commands + '\x1F' +
+                        (n.noSkimmer ? "1" : "0") + (n.post ? "1" : "0") + (&n == &c.clusters.front() ? "1" : "0");
+        basis[[@"node." stringByAppendingString:ADIFString(n.id)]] = ADIFString(b);
+    }
+    if (c.clubsotaShown)
+        basis[@"clubsota"] = [NSString stringWithFormat:@"%d%d", settingsstatus::accountUser("clubsota") != nil, (int)c.clubsotaAdded];
+    if (c.hrdlogShown) basis[@"hrdlog"] = @"";
+    return basis;
+}
+
+// The cards in their order. A card whose basis (spotBasis:) is as it was is kept, with what is typed in it and not saved; one that is
+// new, or whose saved settings changed (its own Save), is made; one whose source has gone is removed. A card that was open stays open.
+// Nothing changes while a card is being dragged.
 - (void)rebuildSpotCards {
+    if (ADIFCardColumn.liftedCard) return;
     spotfeeds::Config c = spotfeeds::config();
-    NSMutableSet<NSString *> *open = [NSMutableSet set];
-    for (NSString *k in _spotCards)
-        if (_spotCards[k].expanded) [open addObject:k];
-    for (NSView *v in [_spotsCards.arrangedSubviews copy]) [v removeFromSuperview];
-    [_spotCards removeAllObjects];
-    _spotsPills = [NSMutableDictionary dictionary];
-    [_spotsNodeSwitches removeAllObjects];
-    [_spotsNodeForms removeAllObjects];
-    [_spotsNodePost removeAllObjects];
-    NSString *spots = N(@"Spots"), *spotting = N(@"Spotting"), *spotsSymbol = @"dot.radiowaves.left.and.right";
+    NSDictionary<NSString *, NSString *> *basis = [self spotBasis:c];
     NSMutableDictionary<NSString *, ADIFSourceCard *> *made = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, NSArray<ADIFCapabilityPill *> *> *keptPills = [NSMutableDictionary dictionary];
+    NSMutableSet<NSString *> *open = [NSMutableSet set];
+    for (NSString *k in [_spotCards.allKeys copy]) {
+        if (basis[k] && _spotsBasis[k] && [basis[k] isEqualToString:_spotsBasis[k]]) {
+            made[k] = _spotCards[k], keptPills[k] = _spotsPills[k];
+            continue;
+        }
+        if (_spotCards[k].expanded) [open addObject:k];
+        [_spotCards[k] removeFromSuperview];
+        if ([k hasPrefix:@"node."]) {
+            NSString *idStr = [k substringFromIndex:5];
+            [_spotsNodeSwitches removeObjectForKey:idStr];
+            [_spotsNodeForms removeObjectForKey:idStr];
+            [_spotsNodePost removeObjectForKey:idStr];
+        }
+    }
+    [_spotCards removeAllObjects];
+    _spotsPills = keptPills;
+    _spotsBasis = [basis mutableCopy];
+    for (const spotfeeds::ClusterNode &n : c.clusters)  // a kept node's switch, as saved
+        _spotsNodeSwitches[ADIFString(n.id)].state = n.on ? NSControlStateValueOn : NSControlStateValueOff;
+    auto needs = ^BOOL(NSString *key) { return made[key] == nil; };
+    NSString *spots = N(@"Spots"), *spotting = N(@"Spotting"), *spotsSymbol = @"dot.radiowaves.left.and.right";
 
-    _spotsPills[@"spothole"] = @[ sourcePill(spots, spotsSymbol, @"settings.spots.capability.spothole.spots") ];
-    made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spothole")
-        subtitle:label(@"settings.spots", @"settings.spots.card.spothole")
-        symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole pills:_spotsPills[@"spothole"]
-        about:T(@"Spothole gathers spots from the DX clusters and from outdoor programs (POTA, WWFF, GMA, WWBOTA, IOTA and many more) in one "
-                @"place. ADIF Lint reads them every 2 minutes, as Spothole asks of programs, and never posts to it.")
-        details:T(@"spothole.app, by M0TRT and contributors. SOTA's spots are left out: SOTA's terms don't allow software like this to use "
-                  @"them without approval.")
-        body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
+    if (needs(@"spothole")) {
+        _spotsPills[@"spothole"] = @[ sourcePill(spots, spotsSymbol, @"settings.spots.capability.spothole.spots") ];
+        made[@"spothole"] = [[ADIFSourceCard alloc] initWithKey:@"spothole" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spothole")
+            subtitle:label(@"settings.spots", @"settings.spots.card.spothole")
+            symbol:@"antenna.radiowaves.left.and.right" toggle:_spotsSpothole pills:_spotsPills[@"spothole"]
+            about:T(@"Spothole gathers spots from the DX clusters and from outdoor programs (POTA, WWFF, GMA, WWBOTA, IOTA and many more) in one "
+                    @"place. ADIF Lint reads them every 2 minutes, as Spothole asks of programs, and never posts to it.")
+            details:T(@"spothole.app, by M0TRT and contributors. SOTA's spots are left out: SOTA's terms don't allow software like this to use "
+                      @"them without approval.")
+            body:@[ _spotsSpotholePrograms, _spotsSpotholeDx ]];
+    }
 
-    _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
-    made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.psk")
-        subtitle:label(@"settings.spots", @"settings.spots.card.psk")
-        symbol:@"waveform.path.ecg" toggle:_spotsPsk pills:_spotsPills[@"psk"]
-        about:T(@"Reception reports, not spots: programs such as WSJT-X send what they decode, by themselves (in WSJT-X, Settings, Reporting, "
-                @"Enable PSK Reporter Spotting). They show who hears whom, your own signal included, and how well. ADIF Lint asks at most "
-                @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
-        details:nil
-        body:@[ settingRow(label(@"settings.spots", @"settings.spots.pskquery"), nil, nil, @[ steady(_spotsPskQuery) ]),
-                settingRow(label(@"settings.spots", @"settings.spots.pskcall"), nil, nil, @[ steady(_spotsPskCall) ]),
-                settingRow(label(@"settings.spots", @"settings.spots.pskarea"), nil, nil, @[ steady(_spotsPskArea) ]),
-                // Why an email address: the label alone doesn't say (D5), its tooltip's words under it.
-                withNoteBelow(settingRow(label(@"settings.spots", @"settings.spots.email"), _spotsEmail.toolTip, nil, @[ steady(_spotsEmail) ])),
-                _spotsPskSave ]];
+    if (needs(@"psk")) {
+        _spotsPills[@"psk"] = @[ sourcePill(N(@"Reports"), @"waveform.path.ecg", @"settings.spots.capability.psk.reports") ];
+        made[@"psk"] = [[ADIFSourceCard alloc] initWithKey:@"psk" title:settingssearch::title(entries(), @"settings.spots", @"settings.spots.psk")
+            subtitle:label(@"settings.spots", @"settings.spots.card.psk")
+            symbol:@"waveform.path.ecg" toggle:_spotsPsk pills:_spotsPills[@"psk"]
+            about:T(@"Reception reports, not spots: programs such as WSJT-X send what they decode, by themselves (in WSJT-X, Settings, Reporting, "
+                    @"Enable PSK Reporter Spotting). They show who hears whom, your own signal included, and how well. ADIF Lint asks at most "
+                    @"every 5 minutes, as PSKReporter asks, and follows its live feed.")
+            details:nil
+            body:@[ settingRow(label(@"settings.spots", @"settings.spots.pskquery"), nil, nil, @[ steady(_spotsPskQuery) ]),
+                    settingRow(label(@"settings.spots", @"settings.spots.pskcall"), nil, nil, @[ steady(_spotsPskCall) ]),
+                    settingRow(label(@"settings.spots", @"settings.spots.pskarea"), nil, nil, @[ steady(_spotsPskArea) ]),
+                    // Why an email address: the label alone doesn't say (D5), its tooltip's words under it.
+                    withNoteBelow(settingRow(label(@"settings.spots", @"settings.spots.email"), _spotsEmail.toolTip, nil, @[ steady(_spotsEmail) ])),
+                    _spotsPskSave ]];
+    }
 
     for (const spotfeeds::ClusterNode &n : c.clusters) {
         NSString *idStr = ADIFString(n.id), *key = [@"node." stringByAppendingString:idStr];
+        if (!needs(key)) continue;
         bool first = &n == &c.clusters.front();  // the first node keeps the old identifiers of the one node there was
         _spotsPills[key] = @[ sourcePill(spots, spotsSymbol, first ? @"settings.spots.capability.cluster.spots" : [key stringByAppendingString:@".spots"]),
                               sourcePill(spotting, @"megaphone",
@@ -433,7 +473,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         form.onNodeChosen = ^(bool takesSpots) { post.state = takesSpots ? NSControlStateValueOn : NSControlStateValueOff; };
     }
 
-    if (c.clubsotaShown) {
+    if (c.clubsotaShown && needs(@"clubsota")) {
         bool account = settingsstatus::accountUser("clubsota") != nil;
         NSMutableArray *pills = [NSMutableArray arrayWithObject:sourcePill(spots, spotsSymbol, @"settings.spots.capability.clubsota.spots")];
         if (account) [pills addObject:sourcePill(spotting, @"megaphone", @"settings.spots.capability.clubsota.spotting")];
@@ -464,7 +504,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
             body:body];
     }
 
-    if (c.hrdlogShown) {
+    if (c.hrdlogShown && needs(@"hrdlog")) {
         _spotsPills[@"hrdlog"] = @[ sourcePill(N(@"On Air"), @"megaphone", @"settings.spots.capability.hrdlog.spotting") ];
         NSButton *b = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.account.hrdlog") target:self action:@selector(spotsAccount:)];
         b.identifier = @"settings.spots.account.hrdlog";
@@ -476,12 +516,16 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
             details:nil body:@[ b ]];
     }
 
+    // Every card out of the column's order, the kept ones still its subviews (the keyboard stays in a field being typed in), then each
+    // in its place.
+    for (NSView *v in [_spotsCards.arrangedSubviews copy]) [_spotsCards removeArrangedSubview:v];
     for (NSString *key in [self spotOrder:made.allKeys.count ? [self naturalSpotKeys:c] : @[]]) {
         ADIFSourceCard *card = made[key];
         if (!card) continue;
         _spotCards[key] = card;
+        BOOL fresh = card.superview != _spotsCards;
         [_spotsCards addArrangedSubview:card];
-        [card.widthAnchor constraintEqualToAnchor:_spotsCards.widthAnchor].active = YES;
+        if (fresh) [card.widthAnchor constraintEqualToAnchor:_spotsCards.widthAnchor].active = YES;
         if ([open containsObject:key]) [card setExpanded:YES];
     }
 }
@@ -491,28 +535,41 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     return naturalSpotKeys(c);
 }
 
-// The cards were dragged or moved: their order is kept, and the nodes take it (the first that takes spots is Used for
-// spotting).
-- (void)spotCardsReordered {
+// The cards' keys in their order on screen.
+- (NSArray<NSString *> *)spotKeysShown {
     NSMutableArray<NSString *> *keys = [NSMutableArray array];
     for (NSView *v in _spotsCards.arrangedSubviews)
         if ([v isKindOfClass:ADIFSourceCard.class]) [keys addObject:((ADIFSourceCard *)v).key];
-    settings::spotsOrder.set(ADIFStd([keys componentsJoinedByString:@","]));
-    spotfeeds::Config c = spotfeeds::config();
+    return keys;
+}
+
+// The settings with the nodes in the cards' order on screen; NO when the cards don't show every node.
+- (BOOL)config:(spotfeeds::Config *)c inOrderShown:(NSArray<NSString *> *)keys {
     std::vector<spotfeeds::ClusterNode> ordered;
     for (NSString *k in keys)
         if ([k hasPrefix:@"node."])
-            for (const spotfeeds::ClusterNode &n : c.clusters)
+            for (const spotfeeds::ClusterNode &n : c->clusters)
                 if (n.id == ADIFStd([k substringFromIndex:5])) ordered.push_back(n);
-    if (ordered.size() == c.clusters.size()) {
-        c.clusters = ordered;
-        spotfeeds::setConfig(c);
-    }
+    if (ordered.size() != c->clusters.size()) return NO;
+    c->clusters = ordered;
+    return YES;
+}
+
+// The cards were dropped or moved: their order is kept, and the nodes take it (the first that takes spots is Used for spotting).
+- (void)spotCardsReordered {
+    NSArray<NSString *> *keys = [self spotKeysShown];
+    settings::spotsOrder.set(ADIFStd([keys componentsJoinedByString:@","]));
+    spotfeeds::Config c = spotfeeds::config();
+    if ([self config:&c inOrderShown:keys]) spotfeeds::setConfig(c);
     [self fillSpotsPills];
 }
 
+// A card is being dragged: the pills as the order on screen would make them (Used for spotting follows it), nothing kept until it is
+// dropped (spotCardsReordered), so a drag writes ADIFLint.ini once.
 - (void)refreshSpotPostingPills {
-    [self spotCardsReordered];
+    spotfeeds::Config c = spotfeeds::config();
+    [self config:&c inOrderShown:[self spotKeysShown]];
+    [self fillSpotsPillsFor:c];
 }
 
 - (void)spotsAccount:(NSButton *)sender {
@@ -529,9 +586,15 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     _spotsSpotholePrograms.state = c.spotholePrograms ? NSControlStateValueOn : NSControlStateValueOff;
     _spotsSpotholeDx.state = c.spotholeDx ? NSControlStateValueOn : NSControlStateValueOff;
     [_spotsPskQuery selectItemAtIndex:c.pskQuery];
-    _spotsPskCall.stringValue = @(c.pskCall.c_str());
-    _spotsPskArea.stringValue = @(c.pskArea.c_str());
-    _spotsEmail.stringValue = @(c.email.c_str());
+    // PSKReporter's fields are kept by its Save: one typed in since it was filled (its text unlike what was put there) is left as it is.
+    if (!_spotsPskShown) _spotsPskShown = [NSMutableDictionary dictionary];
+    for (NSArray *f in @[ @[ _spotsPskCall, ADIFString(c.pskCall) ], @[ _spotsPskArea, ADIFString(c.pskArea) ], @[ _spotsEmail, ADIFString(c.email) ] ]) {
+        NSTextField *field = f[0];
+        NSString *shown = _spotsPskShown[field.identifier];
+        if (shown && ![field.stringValue isEqualToString:shown]) continue;
+        field.stringValue = f[1];
+        _spotsPskShown[field.identifier] = f[1];
+    }
     [_spotsClubsotaWhich selectItemAtIndex:c.clubsotaBoard ? 1 : 0];
     [self rebuildSpotCards];
     [self fillSpotsStatus];
@@ -568,7 +631,11 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 // Each source's pills: off with its switch; waiting for what it needs; else ready. The node New QSO posts to says Used
 // for spotting, as Look up's callbook says Used for lookup.
 - (void)fillSpotsPills {
-    spotfeeds::Config c = spotfeeds::config();
+    [self fillSpotsPillsFor:spotfeeds::config()];
+}
+
+// The same for these settings (the nodes in the order a drag shows).
+- (void)fillSpotsPillsFor:(const spotfeeds::Config &)c {
     NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get());
     auto set = ^(NSString *key, NSUInteger i, BOOL on, NSString *needs, NSString *use) {
         NSArray<ADIFCapabilityPill *> *pills = self->_spotsPills[key];
@@ -638,6 +705,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
     c.clubsotaBoard = _spotsClubsotaWhich.indexOfSelectedItem == 1;
     if (c.hrdlogShown) c.hrdlog = _spotsHrdlog.state == NSControlStateValueOn;
     spotfeeds::setConfig(c);
+    for (NSTextField *f in @[ _spotsPskCall, _spotsPskArea, _spotsEmail ]) _spotsPskShown[f.identifier] = f.stringValue;  // saved as they are
     [self fillSpotsStatus];
     [self summarize];
 }
