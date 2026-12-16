@@ -131,6 +131,10 @@ NSArray<NSString *> *tqslLocations() {
     return out;
 }
 
+// TQSL's run ended by a signal (Stop's SIGTERM, or Nextpad++ quitting), not by an exit of its own: its status is then the signal's
+// number, which read as TQSL's exit code would mean something else (15, a wrong passphrase).
+constexpr int kTqslSignalled = -2;
+
 void runTqsl(const std::string &path, NSArray<NSString *> *args, Upload *u, void (^done)(int code, NSString *output)) {
     if (ADIFOffline()) {  // TQSL uploads to LoTW itself
         done(-1, ADIFOfflineReason());
@@ -161,7 +165,7 @@ void runTqsl(const std::string &path, NSArray<NSString *> *args, Upload *u, void
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSData *out = [pipe.fileHandleForReading readDataToEndOfFile];
         [task waitUntilExit];
-        int code = task.terminationStatus;
+        int code = task.terminationReason == NSTaskTerminationReasonUncaughtSignal ? kTqslSignalled : task.terminationStatus;
         NSString *text = [[NSString alloc] initWithData:out encoding:NSUTF8StringEncoding] ?: @"";
         dispatch_async(dispatch_get_main_queue(), ^{
             u->task = nil;
@@ -1227,6 +1231,13 @@ void startUpload(Upload &u) {
                 runTqsl(tq, args, &u,
                         ^(int code, NSString *output) {
                             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+                            if (code == kTqslSignalled || (pu->cancelled && code != 0)) {  // stopped: what TQSL sent is unknown
+                                for (size_t i = 0; i < pu->sent.size(); ++i) recordResult(*pu, i, false, tr("stopped"), 1);
+                                finish(*pu, tr("Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say "
+                                               "which."),
+                                       1);
+                                return;
+                            }
                             std::string out = ADIFStd([output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
                             out = adif::shortenedTail(out, 603);  // "…" and its last 600 bytes, cut between letters
                             bool ok = code == 0;

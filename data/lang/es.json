@@ -1911,6 +1911,7 @@
   "Stopped watching.": "Seguimiento detenido.",
   "Stopped.": "Detenido.",
   "Stopped. Nothing was kept.": "Detenido. No se conservó nada.",
+  "Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say which.": "Detenido. TQSL puede haber enviado algunos QSO antes de terminar; ninguno está marcado, porque no dice cuáles.",
   "Stopped: {why}.": "Detenido: {why}.",
   "Streets and buildings (zoom 15)": "Calles y edificios (zoom 15)",
   "Strong##reference": "Intenso",

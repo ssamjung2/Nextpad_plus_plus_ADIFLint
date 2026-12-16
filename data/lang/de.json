@@ -1911,6 +1911,7 @@
   "Stopped watching.": "Beobachtung beendet.",
   "Stopped.": "Gestoppt.",
   "Stopped. Nothing was kept.": "Gestoppt. Nichts wurde behalten.",
+  "Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say which.": "Gestoppt. TQSL hat vor dem Ende vielleicht einige QSOs gesendet; keines ist markiert, da es nicht sagt, welche.",
   "Stopped: {why}.": "Gestoppt: {why}.",
   "Streets and buildings (zoom 15)": "Straßen und Gebäude (Zoom 15)",
   "Strong##reference": "Kräftig",

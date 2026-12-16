@@ -1896,6 +1896,7 @@
   "Stopped watching.": "状況の確認をやめました。",
   "Stopped.": "停止しました。",
   "Stopped. Nothing was kept.": "停止しました。何も保存していません。",
+  "Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say which.": "停止しました。TQSL は終了する前に一部の QSO を送った可能性があります。どれかを伝えないため、何も印を付けていません。",
   "Stopped: {why}.": "停止しました: {why}。",
   "Streets and buildings (zoom 15)": "街路と建物 (ズーム 15)",
   "Strong##reference": "濃い",

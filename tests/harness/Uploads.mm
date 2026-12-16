@@ -443,6 +443,14 @@ void uploads() {
         CHECK(status(lw).find("did not finish within 1 seconds, so it was stopped") != std::string::npos,
               "TQSL time limit: %s", status(lw).c_str());
         unsetenv("ADIFLINT_TEST_TQSL_SECONDS");
+        // Stop pressed while TQSL works: said as stopped, not as what the signal's number means as an exit code of TQSL's.
+        [findButton(lw.contentView, @"Refresh") performClick:nil];
+        [findButton(lw.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
+        bool working = waitUntil([&] { return status(lw).find("TQSL is signing") != std::string::npos; });
+        [findButton(lw.contentView, @"Stop") performClick:nil];
+        waitUntil([&] { return status(lw).find("TQSL is signing") == std::string::npos; });
+        CHECK(working && status(lw).find("Stopped. TQSL may have sent some QSOs") == 0 && status(lw).find("passphrase") == std::string::npos,
+              "TQSL stopped: %s", status(lw).c_str());
 
         // Pre-flight: QSOs whose station fields disagree with the Station Location, as TQSL compares them.
         [[NSFileManager defaultManager] createDirectoryAtPath:tqslDir withIntermediateDirectories:YES attributes:nil error:nil];

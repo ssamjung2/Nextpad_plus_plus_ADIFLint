@@ -1896,6 +1896,7 @@
   "Stopped watching.": "확인을 멈췄습니다.",
   "Stopped.": "중지했습니다.",
   "Stopped. Nothing was kept.": "중지했습니다. 아무것도 보관하지 않았습니다.",
+  "Stopped. TQSL may have sent some QSOs before it ended; none is marked, as it doesn't say which.": "중지했습니다. TQSL이 끝나기 전에 일부 QSO를 보냈을 수 있습니다. 어느 것인지 알려 주지 않으므로 아무것도 표시하지 않았습니다.",
   "Stopped: {why}.": "중지됨: {why}.",
   "Streets and buildings (zoom 15)": "거리와 건물(줌 15)",
   "Strong##reference": "진하게",
