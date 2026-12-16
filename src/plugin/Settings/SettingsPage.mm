@@ -642,6 +642,7 @@ static void enable(NSView *v, BOOL on) {
         [body addArrangedSubview:v];
         [v.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;
     }
+    [out removeFromSuperview];  // the empty stack, and its constraints, out of the panel's document: the next opening adds a new one
     [_taken removeObjectForKey:ident];
     [_away removeObjectForKey:ident];
 }
