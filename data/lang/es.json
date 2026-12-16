@@ -2515,7 +2515,6 @@
    "one": "oída cerca de ti: {n} estación",
    "other": "oídas cerca de ti: {n} estaciones"
   },
-  "hearing": "recibiendo",
   "home {grid}": "casa {grid}",
   "host:port": "host:puerto",
   "hours": "horas",
@@ -2561,7 +2560,6 @@
   "larger than expected": "más grande de lo esperado",
   "line {n}": "línea {n}",
   "lines to contacts (in their colours)": "líneas a los contactos (con sus colores)",
-  "listening": "escuchando",
   "low, high": "bajo, alto",
   "lower case": "minúsculas",
   "matches pattern": "coincide con el patrón",
@@ -3127,7 +3125,6 @@
    "one": "{n} fila",
    "other": "{n} filas"
   },
-  "{n} sent": "enviados: {n}",
   "{n} source|{n} sources": {
    "one": "{n} fuente",
    "other": "{n} fuentes"
@@ -3166,7 +3163,6 @@
    "one": "{n} vez en este registro en otras bandas, modos o días",
    "other": "{n} veces en este registro en otras bandas, modos o días"
   },
-  "{n} waiting": "{n} en espera",
   "{n} warning|{n} warnings": {
    "one": "{n} aviso",
    "other": "{n} avisos"

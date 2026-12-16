@@ -178,11 +178,7 @@ void fillSources() {
                      : like == ADIFCapabilityReady ? theme::accent()
                      : like == ADIFCapabilityNeeds ? theme::warning()
                                                    : theme::fainter();
-        NSString *said = !i.on                                  ? T(@"off")
-                         : st.state == applications::kHearing   ? T(@"hearing")
-                         : st.state == applications::kListening ? T(@"listening")
-                         : st.state == applications::kProblem   ? T(@"needs attention")
-                                                                : T(@"stopped");
+        NSString *said = applications::stateWord(i);  // as its card in Settings says it
         b.image = ui::settingsGlyph(ui::stateSymbol(like), c, 9);
         b.accessibilityLabel = TF(@"{source}, {state}", @{@"source" : b.title, @"state" : said});
         b.state = m.filter == i.id ? NSControlStateValueOn : NSControlStateValueOff;
@@ -223,9 +219,8 @@ void refresh() {
             std::string pipeName;
             for (const adif::sync::Pipeline &p : pipes)
                 if (p.id == st.pipeline && pipes.size() > 1) pipeName = syncengine::pipelineName(p) + ": ";
-            parts.push_back(pipeName + st.name + " " + (st.state == syncengine::State::Stopped ? tr("stopped")
-                                                        : st.waiting                           ? trf("{n} waiting", {{"n", std::to_string(st.waiting)}})
-                                                                                               : trf("{n} sent", {{"n", std::to_string(st.sent)}})));
+            // Its state as the Sync page says it.
+            parts.push_back(ADIFStd(TF(@"{source}, {state}", @{@"source" : ADIFString(pipeName + st.name), @"state" : syncengine::stateWord(st)})));
         }
         m.syncLine.stringValue = parts.empty() ? (pipes.empty() ? T(@"no pipelines: QSOs go into the log above") : T(@"no online logbook chosen"))
                                                : ADIFString(ADIFJoined(parts, " · "));

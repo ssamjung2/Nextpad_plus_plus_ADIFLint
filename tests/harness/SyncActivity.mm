@@ -154,12 +154,12 @@ void capture() {
     // Each source's state as the strip above the list shows it (its symbol, and what VoiceOver says), for the check once the
     // last of them has shown.
     std::vector<StateLook> sourceLooks;
-    auto sourceLook = [&](const char *state, NSString *id_) {
+    auto sourceLook = [&](const char *state, const char *words, NSString *id_) {  // words: the state as Settings' card says it
         NSButton *b = (NSButton *)viewWithIdentifier(mw.contentView, [@"activity.source." stringByAppendingString:id_]);
-        sourceLooks.push_back({state, b.image, voiceOverSays(b), state});
+        sourceLooks.push_back({state, b.image, voiceOverSays(b), words});
     };
-    sourceLook("hearing", @"a1");
-    sourceLook("listening", @"a3");
+    sourceLook("hearing", "Hearing", @"a1");
+    sourceLook("listening", "Listening", @"a3");
     // QSO Logged alone (an older program) is used after a moment.
     sendUdp(base, wsjtxQsoLogged("K2XYZ", "FT4", 14080000, (12 * 3600 + 30 * 60) * 1000));
     pump(0.3);
@@ -447,6 +447,12 @@ void capture() {
         NSTextField *qrzPill = (NSTextField *)viewWithIdentifier(aset.contentView, @"settings.sync.state.sync.p1.to.qrz-logbook");
         CHECK([qrzLine isEqualToString:@"Sent 1."] && [qrzPill.stringValue isEqualToString:@"1 sent"],
               "QRZ.com Logbook's sub-card says so: %s, %s", qrzLine.UTF8String, qrzPill.stringValue.UTF8String);
+        // Sync Activity's line says each online logbook's state in the words its sub-card's pill has.
+        NSTextField *clubPill = (NSTextField *)viewWithIdentifier(aset.contentView, @"settings.sync.state.sync.p1.to.clublog");
+        NSString *syncSaid = ((NSTextField *)viewWithIdentifier(mw.contentView, @"activity.sync")).stringValue ?: @"";
+        NSString *syncWords = [NSString stringWithFormat:@"QRZ.com Logbook, %@ · Club Log, %@", qrzPill.stringValue, clubPill.stringValue];
+        CHECK(clubPill && [syncSaid isEqualToString:syncWords], "Sync Activity's line in the Sync page's words: %s (%s)", syncSaid.UTF8String,
+              syncWords.UTF8String);
         // A local log file as a source: what it holds when added stays as it is; a QSO added to it later goes through.
         NSString *home = [tmp stringByAppendingPathComponent:@"home-log.adi"];
         [@"Home log\n<EOH>\n<CALL:5>9A1OLD <QSO_DATE:8>20261009 <TIME_ON:4>1100 <BAND:3>40m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n"
@@ -485,7 +491,7 @@ void capture() {
     [findButton(mw.contentView, @"Stop") performClick:nil];
     pump(0.1);
     CHECK([labelWithLines(mw.contentView, 2) isEqualToString:@"Stopped"], "Monitor stops");
-    sourceLook("stopped", @"a1");
+    sourceLook("stopped", "Ready", @"a1");
     int blocker = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};
     a.sin_len = sizeof a;
@@ -498,10 +504,11 @@ void capture() {
     NSString *status = labelWithLines(mw.contentView, 4);
     CHECK([status containsString:@"is in use by another program"] && [status containsString:@"multicast"],
           "a port in use is explained: %s", status.UTF8String);
-    sourceLook("needs attention", @"a1");
+    sourceLook("needs attention", "Needs attention", @"a1");
     std::string apart = statesUnlike(sourceLooks);
     CHECK(apart.empty() && sourceLooks.size() == 4,
-          "Sync Activity's sources: hearing, listening, needs attention and stopped each a symbol of its own, and said in words (not:%s)",
+          "Sync Activity's sources: hearing, listening, needs attention and stopped each a symbol of its own, and said in Settings' words "
+          "(not:%s)",
           apart.empty() ? " none" : apart.c_str());
     [findButton(mw.contentView, @"Stop") performClick:nil];
     close(blocker);

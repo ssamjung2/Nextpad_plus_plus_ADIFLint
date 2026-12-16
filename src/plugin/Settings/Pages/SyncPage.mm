@@ -480,9 +480,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             }
             if (ADIFSourceCard *sub = _syncCardsByKey[[key stringByAppendingFormat:@".to.%s", st.account.c_str()]]) {
                 sub.statePill.hidden = NO;
-                sub.statePill.stringValue = st.state == syncengine::State::Off ? T(@"Off") : st.state == syncengine::State::Stopped ? T(@"Needs attention")
-                                            : st.state == syncengine::State::Sending ? T(@"Sending") : st.waiting ? TP(@"{n} waiting", @"{n} waiting", st.waiting)
-                                            : st.sent ? TP(@"{n} sent", @"{n} sent", st.sent) : T(@"Ready");
+                sub.statePill.stringValue = syncengine::stateWord(st);  // as Sync Activity's line says it
                 sub.statePill.positive = st.state != syncengine::State::Off && st.state != syncengine::State::Stopped && st.sent > 0;
                 sub.statePill.failed = st.state == syncengine::State::Stopped;
                 sub.statePill.toolTip = ADIFString(st.line);

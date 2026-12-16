@@ -256,14 +256,9 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             line = asked ? radio::status() : i.on ? tr("Not asked: another radio is chosen.") : tr("Switched off.");
         } else {
             applications::Status st = applications::status(i.id);
-            switch (st.state) {
-                case applications::kOff: pill = T(@"Off"); break;
-                case applications::kStopped: pill = T(@"Ready"), tip = T(@"Sync Activity is stopped: press Start there to listen."); break;
-                case applications::kListening: pill = T(@"Listening"); break;
-                case applications::kHearing: pill = T(@"Hearing"), positive = YES; break;
-                case applications::kProblem: pill = T(@"Needs attention"), failed = YES; break;
-            }
-            if (!i.on) pill = T(@"Off"), positive = failed = NO;
+            pill = applications::stateWord(i);  // as Sync Activity's source says it
+            positive = i.on && st.state == applications::kHearing, failed = i.on && st.state == applications::kProblem;
+            if (i.on && st.state == applications::kStopped) tip = T(@"Sync Activity is stopped: press Start there to listen.");
             line = st.line;
             if (st.lastHeard > 0) {
                 heardShown = true;

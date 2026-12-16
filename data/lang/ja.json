@@ -2491,7 +2491,6 @@
   "heard near you: {n} station|heard near you: {n} stations": {
    "other": "近くで受信: {n}局"
   },
-  "hearing": "受信中",
   "home {grid}": "自宅 {grid}",
   "host:port": "ホスト:ポート",
   "hours": "時間",
@@ -2536,7 +2535,6 @@
   "larger than expected": "想定より大きい",
   "line {n}": "{n} 行目",
   "lines to contacts (in their colours)": "交信相手への線 (それぞれの色で)",
-  "listening": "待ち受け中",
   "low, high": "下限, 上限",
   "lower case": "小文字",
   "matches pattern": "パターンに一致",
@@ -3049,7 +3047,6 @@
   "{n} row|{n} rows": {
    "other": "{n} 行"
   },
-  "{n} sent": "送信済み {n} 件",
   "{n} source|{n} sources": {
    "other": "ソース{n}件"
   },
@@ -3079,7 +3076,6 @@
   "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days": {
    "other": "このログに他のバンド、モード、日付で {n} 回"
   },
-  "{n} waiting": "待機中 {n} 件",
   "{n} warning|{n} warnings": {
    "other": "警告 {n} 件"
   },

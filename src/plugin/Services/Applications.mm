@@ -1,6 +1,7 @@
 #import "Services/Applications.h"
 
 #import "Services/Capture.h"
+#import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Timers.h"
@@ -109,6 +110,17 @@ Status status(const std::string &id) {
     Status s = it == gStatus.end() ? Status() : it->second;
     if (s.state == kHearing && CFAbsoluteTimeGetCurrent() - s.lastHeard > 60) s.state = kListening;
     return s;
+}
+
+NSString *stateWord(const adif::apps::Instance &i) {
+    switch (i.on ? status(i.id).state : kOff) {
+        case kOff: return T(@"Off");
+        case kStopped: return T(@"Ready");
+        case kListening: return T(@"Listening");
+        case kHearing: return T(@"Hearing");
+        case kProblem: return T(@"Needs attention");
+    }
+    return T(@"Off");
 }
 
 void setStatus(const std::string &id, State state, const std::string &line) {

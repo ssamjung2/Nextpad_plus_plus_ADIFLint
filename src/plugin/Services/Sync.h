@@ -52,6 +52,9 @@ struct Status {
     std::string line;  // "3 waiting: as logged, next in 2 s", "Stopped: QRZ.com refused the key (AUTH)"
 };
 std::vector<Status> status();
+/// An account's state in a word, as Settings' Sync page and Sync Activity both say it: Off, Needs attention (stopped), Sending,
+/// "3 waiting", "12 sent" or Ready.
+NSString *stateWord(const Status &st);
 std::string pipelineName(const adif::sync::Pipeline &p);  // its name, or "Logs" when it has none
 std::string summary(const adif::sync::Pipeline &p);       // one sentence on what it does
 

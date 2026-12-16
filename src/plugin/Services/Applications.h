@@ -31,6 +31,9 @@ struct Status {
     size_t messages = 0;    // QSOs and reports it has sent since Monitor started
 };
 Status status(const std::string &id);  // Hearing while it was heard in the last minute
+/// Its state in a word, as Settings' card and Sync Activity's source both say it: Off (switched off), Ready (on, Sync Activity
+/// stopped), Listening, Hearing or Needs attention. rigctld's card says the radio's state instead.
+NSString *stateWord(const adif::apps::Instance &i);
 void setStatus(const std::string &id, State state, const std::string &line);  // Monitor and Radio
 void heard(const std::string &id);  // a message from it arrived
 void clearStatus();                  // Monitor stopped or restarted: every count from nothing

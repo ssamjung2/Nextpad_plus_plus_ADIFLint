@@ -2515,7 +2515,6 @@
    "one": "in Ihrer Nähe gehört: {n} Station",
    "other": "in Ihrer Nähe gehört: {n} Stationen"
   },
-  "hearing": "empfängt",
   "home {grid}": "Zuhause {grid}",
   "host:port": "Host:Port",
   "hours": "Stunden",
@@ -2561,7 +2560,6 @@
   "larger than expected": "größer als erwartet",
   "line {n}": "Zeile {n}",
   "lines to contacts (in their colours)": "Linien zu Kontakten (in ihren Farben)",
-  "listening": "hört zu",
   "low, high": "niedrig, hoch",
   "lower case": "Kleinbuchstaben",
   "matches pattern": "passt auf Muster",
@@ -3127,7 +3125,6 @@
    "one": "{n} Zeile",
    "other": "{n} Zeilen"
   },
-  "{n} sent": "{n} gesendet",
   "{n} source|{n} sources": {
    "one": "{n} Quelle",
    "other": "{n} Quellen"
@@ -3166,7 +3163,6 @@
    "one": "{n}-mal in diesem Log auf anderen Bändern, Betriebsarten oder Tagen",
    "other": "{n}-mal in diesem Log auf anderen Bändern, Betriebsarten oder Tagen"
   },
-  "{n} waiting": "{n} wartend",
   "{n} warning|{n} warnings": {
    "one": "{n} Warnung",
    "other": "{n} Warnungen"

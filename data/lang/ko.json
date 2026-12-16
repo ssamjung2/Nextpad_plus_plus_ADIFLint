@@ -2491,7 +2491,6 @@
   "heard near you: {n} station|heard near you: {n} stations": {
    "other": "내 근처에서 들림: {n}국"
   },
-  "hearing": "수신 중",
   "home {grid}": "집 {grid}",
   "host:port": "호스트:포트",
   "hours": "시간",
@@ -2536,7 +2535,6 @@
   "larger than expected": "예상보다 큼",
   "line {n}": "{n}행",
   "lines to contacts (in their colours)": "교신 상대까지의 선(각자의 색으로)",
-  "listening": "듣는 중",
   "low, high": "낮은 값, 높은 값",
   "lower case": "소문자",
   "matches pattern": "패턴과 일치",
@@ -3049,7 +3047,6 @@
   "{n} row|{n} rows": {
    "other": "{n}행"
   },
-  "{n} sent": "{n}건 보냄",
   "{n} source|{n} sources": {
    "other": "소스 {n}개"
   },
@@ -3079,7 +3076,6 @@
   "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days": {
    "other": "이 로그에 다른 밴드, 모드 또는 날짜로 {n}회"
   },
-  "{n} waiting": "대기 {n}건",
   "{n} warning|{n} warnings": {
    "other": "경고 {n}개"
   },

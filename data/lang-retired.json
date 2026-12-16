@@ -3361,6 +3361,38 @@
     "ko": "as named in TQSL"
    }
   },
+  "hearing": {
+   "translations": {
+    "de": "empfängt",
+    "es": "recibiendo",
+    "fr": "en réception",
+    "ja": "受信中",
+    "ko": "수신 중"
+   },
+   "after": {
+    "de": "heard near you: {n} station|heard near you: {n} stations",
+    "es": "heard near you: {n} station|heard near you: {n} stations",
+    "fr": "heard near you: {n} station|heard near you: {n} stations",
+    "ja": "heard near you: {n} station|heard near you: {n} stations",
+    "ko": "heard near you: {n} station|heard near you: {n} stations"
+   }
+  },
+  "listening": {
+   "translations": {
+    "de": "hört zu",
+    "es": "escuchando",
+    "fr": "à l'écoute",
+    "ja": "待ち受け中",
+    "ko": "듣는 중"
+   },
+   "after": {
+    "de": "lines to contacts (in their colours)",
+    "es": "lines to contacts (in their colours)",
+    "fr": "lines to contacts (in their colours)",
+    "ja": "lines to contacts (in their colours)",
+    "ko": "lines to contacts (in their colours)"
+   }
+  },
   "none downloaded": {
    "translations": {
     "de": "keine heruntergeladen",
@@ -3516,6 +3548,38 @@
     "fr": "{n} byte|{n} bytes",
     "ja": "{n} byte|{n} bytes",
     "ko": "{n} byte|{n} bytes"
+   }
+  },
+  "{n} sent": {
+   "translations": {
+    "de": "{n} gesendet",
+    "es": "enviados: {n}",
+    "fr": "envoyés : {n}",
+    "ja": "送信済み {n} 件",
+    "ko": "{n}건 보냄"
+   },
+   "after": {
+    "de": "{n} row|{n} rows",
+    "es": "{n} row|{n} rows",
+    "fr": "{n} row|{n} rows",
+    "ja": "{n} row|{n} rows",
+    "ko": "{n} row|{n} rows"
+   }
+  },
+  "{n} waiting": {
+   "translations": {
+    "de": "{n} wartend",
+    "es": "{n} en espera",
+    "fr": "{n} en attente",
+    "ja": "待機中 {n} 件",
+    "ko": "대기 {n}건"
+   },
+   "after": {
+    "de": "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days",
+    "es": "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days",
+    "fr": "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days",
+    "ja": "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days",
+    "ko": "{n} time in this log on other bands, modes or days|{n} times in this log on other bands, modes or days"
    }
   },
   "{on} of {all} on · ADIF {version}": {

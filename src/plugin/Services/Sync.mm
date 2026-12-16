@@ -706,6 +706,13 @@ void retry(const std::string &pipeline, const std::string &account) {
     tick();
 }
 
+NSString *stateWord(const Status &st) {
+    if (st.state == State::Off) return T(@"Off");
+    if (st.state == State::Stopped) return T(@"Needs attention");
+    if (st.state == State::Sending) return T(@"Sending");
+    return st.waiting ? TP(@"{n} waiting", @"{n} waiting", st.waiting) : st.sent ? TP(@"{n} sent", @"{n} sent", st.sent) : T(@"Ready");
+}
+
 std::vector<Status> status() {
     load();
     std::vector<Status> out;

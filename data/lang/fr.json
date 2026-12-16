@@ -2515,7 +2515,6 @@
    "one": "entendu près de vous : {n} station",
    "other": "entendues près de vous : {n} stations"
   },
-  "hearing": "en réception",
   "home {grid}": "domicile {grid}",
   "host:port": "hôte:port",
   "hours": "heures",
@@ -2561,7 +2560,6 @@
   "larger than expected": "plus grand que prévu",
   "line {n}": "ligne {n}",
   "lines to contacts (in their colours)": "lignes vers les contacts (dans leurs couleurs)",
-  "listening": "à l'écoute",
   "low, high": "bas, haut",
   "lower case": "minuscules",
   "matches pattern": "correspond au motif",
@@ -3127,7 +3125,6 @@
    "one": "{n} ligne",
    "other": "{n} lignes"
   },
-  "{n} sent": "envoyés : {n}",
   "{n} source|{n} sources": {
    "one": "{n} source",
    "other": "{n} sources"
@@ -3166,7 +3163,6 @@
    "one": "{n} fois dans ce journal sur d'autres bandes, modes ou jours",
    "other": "{n} fois dans ce journal sur d'autres bandes, modes ou jours"
   },
-  "{n} waiting": "{n} en attente",
   "{n} warning|{n} warnings": {
    "one": "{n} avertissement",
    "other": "{n} avertissements"
