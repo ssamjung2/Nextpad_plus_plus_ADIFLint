@@ -267,6 +267,7 @@ static void logQso() {
         NppHandle h = adifhost::scintilla();
         if (adifhost::sci(h, SCI_GETREADONLY)) {
             [gNewQso.qso setSummary:"This document is read-only." severity:2];
+            [gNewQso.qso announceSummary];
             NSBeep();
             return;
         }
@@ -274,6 +275,7 @@ static void logQso() {
         showQsoCheck(c);
         if (!c.ok) {
             [gNewQso.qso setSummary:"Fix the fields marked in red, then log." severity:2];
+            [gNewQso.qso announceSummary];
             NSBeep();
             return;
         }
@@ -283,12 +285,14 @@ static void logQso() {
         adifhost::Version v = adifhost::version(h);
         if (!blank && r.model.fields.empty() && r.model.groups.empty()) {
             [gNewQso.qso setSummary:"This document is not an ADIF log. Open an .adi file, or start a new empty document." severity:2];
+            [gNewQso.qso announceSummary];
             NSBeep();
             return;
         }
         if (!r.model.groups.empty() && !r.model.groups.back().header && r.model.groups.back().markerB == adif::kNoPos) {
             [gNewQso.qso setSummary:"The log's last record has no <EOR>, so a new record would run into it. Add <EOR> first."
                            severity:2];
+            [gNewQso.qso announceSummary];
             NSBeep();
             return;
         }
@@ -349,6 +353,7 @@ static void logQso() {
         if (gNewQso.qso.useCurrentTime) [gNewQso.qso refreshTime];
         [gNewQso.qso setRowStatus:std::vector<std::pair<int, std::string>>(gNewQso.qsoFields.size(), {-1, std::string()})];
         [gNewQso.qso setSummary:done severity:c.severity == 1 ? 1 : -1];
+        [gNewQso.qso announceSummary];
         refreshQsoTarget();
         console::setStatus(done + "  ·  " + gNewQso.qsoTargetLine);
         [gNewQso.qso focusField:"CALL"];

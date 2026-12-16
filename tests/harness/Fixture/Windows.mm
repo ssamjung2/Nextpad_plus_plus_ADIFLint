@@ -68,6 +68,14 @@ NSWindow *showPanel(NSString *panel, NSString *title) {
     return nil;
 }
 
+std::string lastAnnounced() {
+    Class pane = NSClassFromString(@"ADIFToolPane");
+    SEL record = NSSelectorFromString(@"lastAnnouncedForTests");
+    if (![pane respondsToSelector:record]) return "(no record)";
+    NSString *said = ((NSString * (*)(id, SEL))objc_msgSend)(pane, record);
+    return said ? said.UTF8String : "";
+}
+
 // The lookup's facts, where they are now: QSO Details (opened from the Panels menu when it isn't;
 // it works them out while it is open).
 std::string detailsFacts() {

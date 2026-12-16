@@ -112,12 +112,22 @@ void staticMap() {
         return std::string(call.stringValue.UTF8String ?: "");
     };
     auto detailsHas = [&](NSString *ident) { return viewWithIdentifier(panelView(details), ident) != nil; };
+    // VoiceOver: each field named by its label; Log QSO refused, said.
+    NSTextField *callTitle = (NSTextField *)qsoControl(qw, @"CALL").accessibilityTitleUIElement;
+    NSTextField *gridTitle = (NSTextField *)qsoControl(qw, @"GRIDSQUARE").accessibilityTitleUIElement;
+    [findButton(qw.contentView, @"Log QSO") performClick:nil];
+    const std::string refused = lastAnnounced();
+    CHECK([callTitle isKindOfClass:NSTextField.class] && [callTitle.stringValue isEqualToString:@"CALL"] &&
+              [gridTitle.stringValue isEqualToString:@"GRIDSQUARE"] && refused == "Fix the fields marked in red, then log.",
+          "VoiceOver: New QSO's fields named by their labels (%s, %s); Log QSO with no call refused, and said: %s", callTitle.stringValue.UTF8String,
+          gridTitle.stringValue.UTF8String, refused.c_str());
     enter(@"BAND", @"20m"), enter(@"MODE", @"CW"), enter(@"GRIDSQUARE", @"JO62");
     enter(@"CALL", @"DL2XYZ");
     waitUntil([&] { return detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3"); }, 5);  // adif::InterestKind::NewDxcc
     const bool newDxcc = detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3");
     [findButton(qw.contentView, @"Log QSO") performClick:nil];
     pump(0.6);
+    CHECK(lastAnnounced().rfind("Logged DL2XYZ as record ", 0) == 0, "VoiceOver: Log QSO's result said: %s", lastAnnounced().c_str());
     [map.contentView display];
     const std::string said = (map.contentView.toolTip ?: @"").UTF8String;
     CHECK(details && newDxcc && H.doc.find("<CALL:6>DL2XYZ") != std::string::npos && qsoControl(qw, @"CALL").stringValue.length == 0 &&

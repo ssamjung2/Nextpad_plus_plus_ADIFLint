@@ -322,6 +322,9 @@ NSStackView *lookupRow(NSWindow *w);
 std::string lookupInfo(NSWindow *w, NSString *grid = @"qso.facts");
 /// The lookup's facts, where they are now: QSO Details (opened from the Panels menu when it isn't; it works them out while open).
 std::string detailsFacts();
+/// What the plugin last said to VoiceOver as an announcement (ui::announce, reached through the runtime: +[ADIFToolPane
+/// lastAnnouncedForTests]); "(no record)" when it keeps none.
+std::string lastAnnounced();
 
 #pragma mark - Settings
 

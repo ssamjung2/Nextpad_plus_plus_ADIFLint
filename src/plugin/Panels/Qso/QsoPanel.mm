@@ -6,6 +6,7 @@
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
+#import "UI/ToolPane.h"
 #import "Windowing/WindowFrames.h"
 #import "Windowing/WindowHost.h"
 #import "UI/WrapRow.h"
@@ -328,6 +329,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
         label.alignment = NSTextAlignmentRight;
         label.toolTip = ADIFString(row.description);
         NSTextField *control = [self makeControlForRow:row];
+        control.accessibilityTitleUIElement = label;  // VoiceOver names the field by it
         NSTextField *status = [NSTextField labelWithString:@""];
         status.font = theme::small();
         status.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -402,6 +404,10 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 - (void)setSummary:(const std::string &)text severity:(int)severity {
     _summary.stringValue = ADIFString(tr(text));  // a fixed text in the user's language
     _summary.textColor = severityColor(severity);
+}
+
+- (void)announceSummary {
+    ui::announce(_summary.stringValue);
 }
 
 - (BOOL)spotCluster {

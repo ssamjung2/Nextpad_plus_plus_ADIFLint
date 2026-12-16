@@ -73,6 +73,7 @@ struct ADIFQsoRow {
 // Per row, in row order: severity (-1 none, 0 note, 1 warning, 2 error) and message.
 - (void)setRowStatus:(const std::vector<std::pair<int, std::string>> &)status;
 - (void)setSummary:(const std::string &)text severity:(int)severity;
+- (void)announceSummary;  // the summary line said to VoiceOver: Log QSO's result or refusal, which a beep alone doesn't say
 - (void)setTarget:(const std::string &)documentName;
 - (void)setNote:(NSString *)note;  // e.g. station fields copied from the last record
 // What the lookup says: its facts ([name, fact] or [name, fact, more for its tooltip]) are QSO
