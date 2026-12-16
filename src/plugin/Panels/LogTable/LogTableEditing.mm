@@ -55,6 +55,40 @@ std::string tableField(NSInteger column) {
     return column >= 1 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : std::string();
 }
 
+NSString *tableRemoveTitle(const std::string &field) {
+    return field.empty() ? T(@"Remove Field from Every Record") : TF(@"Remove {field} from Every Record", @{@"field" : ADIFString(field)});
+}
+
+Chosen tableChosen() { return {tableSelection(), tableField(table.w.table.activeColumn)}; }
+
+Chosen tableMenuChosen() {
+    if (!table.rowMenu.open) return tableChosen();
+    Chosen chosen = std::move(table.rowMenu.chosen);
+    table.rowMenu = RowMenu();
+    return chosen;
+}
+
+// The rows' menu opens over `column`: the table has chosen the row clicked and made the column clicked active. Taken now, with the
+// field of the column clicked for Remove, named in its title.
+void tableRowMenuOpens(NSInteger column) {
+    table.rowMenu = RowMenu{true, false, tableChosen(), tableField(column)};
+    table.rowRemoveItem.title = tableRemoveTitle(table.rowMenu.clicked);
+    table.rowRemoveItem.enabled = !table.rowMenu.clicked.empty();
+}
+
+// The table's records are about to become `now`: the rows the open menu took follow their records there (adif::recordsFollowed), -1
+// for one that went or can't be told from another, or for every one when `now` is another log's. A closed menu is forgotten.
+void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog) {
+    RowMenu &m = table.rowMenu;
+    if (!m.open || m.closed) {
+        m = RowMenu();
+        return;
+    }
+    std::vector<long> rows(m.chosen.rows.begin(), m.chosen.rows.end());
+    std::vector<long> at = sameLog ? adif::recordsFollowed(table.recs, rows, now) : std::vector<long>(rows.size(), -1);
+    m.chosen.rows.assign(at.begin(), at.end());
+}
+
 // A row action refused: a row chosen in the table names no record in the log as it is now (the table follows the log a moment
 // late), or one it can't tell from another. The status line says so, and VoiceOver.
 static void tableRowsNotWritten() {
@@ -116,20 +150,22 @@ static std::vector<adif::Record> logRecords(NppHandle h, const adif::LintResult 
 }
 
 // The table's `rows` (model rows, as the table gives them) in the log as it is now, ready for an edit: each one's group in it,
-// found as recordNow finds a record, all at once, and the log's version. False, nothing to write, when a row's record went or
-// can't be told from another; the status line and VoiceOver say so.
-static bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, Version *v) {
+// found as recordNow finds a record, all at once, and the log's version; with `found`, each one's record as it is now. False,
+// nothing to write, when a row's record went or can't be told from another; the status line and VoiceOver say so.
+static bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, Version *v, std::vector<adif::Record> *found = nullptr) {
     NppHandle h = scintilla();
     const adif::LintResult &r = lint(h);
     *v = version(h);
     std::vector<adif::Record> now = logRecords(h, r);
     groups->clear();
+    if (found) found->clear();
     for (long at : adif::recordsFollowed(table.recs, std::vector<long>(rows.begin(), rows.end()), now)) {
         if (at < 0) {
             tableRowsNotWritten();
             return false;
         }
         groups->push_back(now[(size_t)at].group);
+        if (found) found->push_back(now[(size_t)at]);
     }
     return true;
 }
@@ -304,21 +340,22 @@ void tablePaste(NSString *pasted) {
     }
 }
 
-void tableFillDown() {
-    std::vector<NSInteger> rows = tableSelection();
-    std::string field = tableField(table.w.table.activeColumn);
+// The first row's value, as the log has it now, into the other rows.
+void tableFillDown(const Chosen &chosen) {
+    const std::vector<NSInteger> &rows = chosen.rows;
+    const std::string &field = chosen.field;
     if (rows.size() < 2 || field.empty()) {
         [table.w setStatus:@"Select two or more rows and click the column: the first row's value is copied down to the others."
                   severity:1];
         return;
     }
-    const std::vector<std::string> &first = table.cells[(size_t)rows[0]];
-    std::string value = adif::cellValue(field, (size_t)table.w.table.activeColumn < first.size() ? first[(size_t)table.w.table.activeColumn] : "");
     std::vector<int> groups;
+    std::vector<adif::Record> found;
     Version v;
-    if (!rowsNow(std::vector<NSInteger>(rows.begin() + 1, rows.end()), &groups, &v)) return;
+    if (!rowsNow(rows, &groups, &v, &found)) return;
+    std::string value = found[0].get(field);
     std::vector<adif::CellChange> changes;
-    for (int group : groups) changes.push_back({group, field, value});
+    for (size_t i = 1; i < groups.size(); ++i) changes.push_back({groups[i], field, value});
     if (tableChange(v, changes, {}, {}))
         [table.w setStatus:ADIFString(value.empty() ? trf("Filled {field} (empty) down {records} (one undo step).",
                                                           {{"field", field}, {"records", plural(rows.size() - 1, "record")}})
@@ -327,9 +364,9 @@ void tableFillDown() {
                   severity:-1];
 }
 
-void tableClearCells() {
-    std::vector<NSInteger> rows = tableSelection();
-    std::string field = tableField(table.w.table.activeColumn);
+void tableClearCells(const Chosen &chosen) {
+    const std::vector<NSInteger> &rows = chosen.rows;
+    const std::string &field = chosen.field;
     if (rows.empty() || field.empty()) {
         [table.w setStatus:@"Click a cell to clear (or select rows and click a column)." severity:1];
         return;
@@ -344,8 +381,8 @@ void tableClearCells() {
                   severity:-1];
 }
 
-void tableDeleteRows() {
-    std::vector<NSInteger> rows = tableSelection();
+void tableDeleteRows(const Chosen &chosen) {
+    const std::vector<NSInteger> &rows = chosen.rows;
     if (rows.empty()) {
         [table.w setStatus:@"Select the rows to delete." severity:1];
         return;

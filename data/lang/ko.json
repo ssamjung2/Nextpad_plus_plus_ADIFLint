@@ -1667,7 +1667,7 @@
   "Remove Duplicates": "중복 제거",
   "Remove Duplicates...": "중복 제거...",
   "Remove Field from Every Record": "모든 레코드에서 필드 제거",
-  "Remove This Column's Field from Every Record": "모든 레코드에서 이 열의 필드 제거",
+  "Remove {field} from Every Record": "모든 레코드에서 {field} 제거",
   "Remove a field": "필드 제거",
   "Remove the filter {name}": "필터 {name} 제거",
   "Remove this filter": "이 필터 제거",

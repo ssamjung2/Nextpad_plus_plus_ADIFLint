@@ -81,6 +81,11 @@ struct ADIFToolColumn {
 - (void)beginEditingRow:(NSInteger)row column:(size_t)column;  // model row, editable column
 - (void)selectRows:(const std::vector<NSInteger> &)rows;       // model rows
 - (void)setRowMenu:(NSMenu *)menu;                             // the rows' right-click menu
+/// The rows' menu opens over this column (-1: none, or opened without a pointer). A row clicked outside the selection has been chosen
+/// and an editable column clicked made the active one, so the selection and the active column are what was clicked.
+@property(nonatomic, copy) void (^onRowMenuOpen)(NSInteger column);
+/// The rows' menu closed. AppKit may tell it before it sends the chosen item's action.
+@property(nonatomic, copy) void (^onRowMenuClose)(void);
 
 @end
 

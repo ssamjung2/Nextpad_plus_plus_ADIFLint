@@ -76,8 +76,10 @@ void tableRefresh() {
         std::string_view text = adifhost::text(h);
         [table.w setTarget:@""];
         console::setStatus(ADIFStd(logLine()));
+        std::vector<adif::Record> recs = adif::records(text, r.model);
+        tableRowMenuFollows(recs, table.buffer == buffer());
         table.buffer = buffer();
-        table.recs = adif::records(text, r.model);
+        table.recs = std::move(recs);
         table.all = adif::tableColumns(table.recs);
         for (const std::string &f : table.extra)  // added columns, still empty
             if (std::find(table.all.begin(), table.all.end(), f) == table.all.end()) table.all.push_back(f);
@@ -135,10 +137,8 @@ void tableRefresh() {
         }
         [table.menu addItem:NSMenuItem.separatorItem];
         ADIFBlockMenuItem([table.menu addItemWithTitle:T(@"Add Field…") action:nil keyEquivalent:@""], ^{ tableShowAddField(); });
-        table.removeItem = [table.menu addItemWithTitle:T(@"Remove Field from Every Record") action:nil keyEquivalent:@""];
-        ADIFBlockMenuItem(table.removeItem, ^{
-            tableRemoveField(table.menuField.empty() ? tableField(table.w.table.activeColumn) : table.menuField);
-        });
+        table.removeItem = [table.menu addItemWithTitle:tableRemoveTitle("") action:nil keyEquivalent:@""];
+        ADIFBlockMenuItem(table.removeItem, ^{ tableRemoveField(table.menuField); });
         std::vector<std::vector<std::string>> rows;
         table.starts.clear();
         rows.reserve(table.recs.size());
@@ -238,16 +238,16 @@ void open() {
         w.table.spreadsheet = YES;
         w.table.onCopy = ^{ tableCopy(); };
         w.table.onPaste = ^(NSString *text) { tablePaste(text); };
-        w.table.onFillDown = ^{ tableFillDown(); };
-        w.table.onClearCells = ^{ tableClearCells(); };
-        w.table.onDeleteRows = ^{ tableDeleteRows(); };
+        w.table.onFillDown = ^{ tableFillDown(tableChosen()); };
+        w.table.onClearCells = ^{ tableClearCells(tableChosen()); };
+        w.table.onDeleteRows = ^{ tableDeleteRows(tableChosen()); };
         w.table.onHeaderMenuOpen = ^(NSInteger column) {
             table.menuField = tableField(column);
-            const std::string &field = table.menuField;
-            table.removeItem.title = field.empty() ? T(@"Remove Field from Every Record")
-                                                   : ADIFString("Remove " + field + " from Every Record");
-            table.removeItem.enabled = !field.empty();
+            table.removeItem.title = tableRemoveTitle(table.menuField);
+            table.removeItem.enabled = !table.menuField.empty();
         };
+        w.table.onRowMenuOpen = ^(NSInteger column) { tableRowMenuOpens(column); };
+        w.table.onRowMenuClose = ^{ table.rowMenu.closed = true; };
         table.addName = ADIFComboBox(@[], 200);
         table.addName.placeholderString = T(@"e.g. RST_SENT");
         NSButton *addOk = [NSButton buttonWithTitle:T(@"Add Column") target:nil action:nil];
@@ -257,24 +257,32 @@ void open() {
         table.addRow = [w addOptionRow:@[ ADIFLabel(@"Add field:"), table.addName, addOk, addCancel ]];
         table.addRow.hidden = YES;
         NSMenu *rowMenu = [[NSMenu alloc] initWithTitle:@"Log Table"];
+        rowMenu.autoenablesItems = NO;  // Remove is enabled over a field's column only
         NSString *back = [NSString stringWithFormat:@"%C", (unichar)NSBackspaceCharacter];
         auto rowItem = [&](NSString *title, NSString *key, NSEventModifierFlags mods, void (^block)(void)) {
             NSMenuItem *item = [rowMenu addItemWithTitle:T(title) action:nil keyEquivalent:key];
             item.keyEquivalentModifierMask = mods;
             ADIFBlockMenuItem(item, block);
+            return item;
         };
         rowItem(@"Copy", @"c", NSEventModifierFlagCommand, ^{ tableCopy(); });
         rowItem(@"Paste", @"v", NSEventModifierFlagCommand, ^{
             NSString *text = [clipboard::pasteboard() stringForType:NSPasteboardTypeString];
             if (text) tablePaste(text);
         });
-        rowItem(@"Fill Down", @"d", NSEventModifierFlagCommand, ^{ tableFillDown(); });
-        rowItem(@"Clear Cells", back, 0, ^{ tableClearCells(); });
-        rowItem(@"Delete Rows", back, NSEventModifierFlagCommand, ^{ tableDeleteRows(); });
+        // What was right-clicked, taken as the menu opened.
+        rowItem(@"Fill Down", @"d", NSEventModifierFlagCommand, ^{ tableFillDown(tableMenuChosen()); });
+        rowItem(@"Clear Cells", back, 0, ^{ tableClearCells(tableMenuChosen()); });
+        rowItem(@"Delete Rows", back, NSEventModifierFlagCommand, ^{ tableDeleteRows(tableMenuChosen()); });
         [rowMenu addItem:NSMenuItem.separatorItem];
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
         rowItem(@"Add Field…", @"", 0, ^{ tableShowAddField(); });
-        rowItem(@"Remove This Column's Field from Every Record", @"", 0, ^{ tableRemoveField(tableField(table.w.table.activeColumn)); });
+        table.rowRemoveItem = rowItem(@"Remove Field from Every Record", @"", 0, ^{
+            std::string field = table.rowMenu.open ? table.rowMenu.clicked : std::string();
+            table.rowMenu = RowMenu();
+            tableRemoveField(field);
+        });
+        table.rowRemoveItem.enabled = NO;  // until the menu opens over a field's column
         [w.table setRowMenu:rowMenu];
         w.table.onSortChanged = ^(NSInteger column, BOOL ascending) {
             std::string field = column == 0 ? "#" : column > 0 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : "";

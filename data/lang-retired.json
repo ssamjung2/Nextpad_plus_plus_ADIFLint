@@ -2177,6 +2177,22 @@
     "ko": "Reference"
    }
   },
+  "Remove This Column's Field from Every Record": {
+   "translations": {
+    "de": "Das Feld dieser Spalte aus jedem Datensatz entfernen",
+    "es": "Quitar el campo de esta columna de todos los registros",
+    "fr": "Retirer le champ de cette colonne de chaque enregistrement",
+    "ja": "すべてのレコードからこの列のフィールドを削除",
+    "ko": "모든 레코드에서 이 열의 필드 제거"
+   },
+   "after": {
+    "de": "Remove {field} from Every Record",
+    "es": "Remove {field} from Every Record",
+    "fr": "Remove {field} from Every Record",
+    "ja": "Remove {field} from Every Record",
+    "ko": "Remove {field} from Every Record"
+   }
+  },
   "Removed from your Keychain.": {
    "translations": {
     "de": "Aus dem Schlüsselbund entfernt.",

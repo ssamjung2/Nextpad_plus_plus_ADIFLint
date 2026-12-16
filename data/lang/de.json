@@ -1681,7 +1681,7 @@
   "Remove Duplicates": "Duplikate entfernen",
   "Remove Duplicates...": "Duplikate entfernen...",
   "Remove Field from Every Record": "Feld aus jedem Datensatz entfernen",
-  "Remove This Column's Field from Every Record": "Das Feld dieser Spalte aus jedem Datensatz entfernen",
+  "Remove {field} from Every Record": "{field} aus jedem Datensatz entfernen",
   "Remove a field": "Ein Feld entfernen",
   "Remove the filter {name}": "Filter {name} entfernen",
   "Remove this filter": "Diesen Filter entfernen",

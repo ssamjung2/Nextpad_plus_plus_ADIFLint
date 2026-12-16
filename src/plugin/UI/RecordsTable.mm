@@ -18,6 +18,8 @@
 - (BOOL)gridKeyDown:(NSEvent *)event;
 - (BOOL)gridKeyEquivalent:(NSEvent *)event;
 - (BOOL)gridActive;
+- (void)rowMenuWillOpen:(NSEvent *)event;
+- (void)rowMenuDidClose;
 @end
 
 // The table: in spreadsheet mode, keys and the Edit menu's Copy, Paste and
@@ -49,6 +51,16 @@
     if (a == @selector(copy:) || a == @selector(paste:) || a == @selector(delete:)) return self.owner.gridActive;
     if ([NSTableView instancesRespondToSelector:@selector(validateUserInterfaceItem:)]) return [super validateUserInterfaceItem:item];
     return [self respondsToSelector:a];
+}
+// The rows' menu opens over a click: what it acts on is what was clicked (AppKit, willOpenMenu:withEvent:, "update any visual state
+// in response — such as making a selection").
+- (void)willOpenMenu:(NSMenu *)menu withEvent:(NSEvent *)event {
+    [super willOpenMenu:menu withEvent:event];
+    if (menu == self.menu) [self.owner rowMenuWillOpen:event];
+}
+- (void)didCloseMenu:(NSMenu *)menu withEvent:(NSEvent *)event {
+    [super didCloseMenu:menu withEvent:event];
+    if (menu == self.menu) [self.owner rowMenuDidClose];
 }
 @end
 
@@ -549,6 +561,28 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 
 - (void)setRowMenu:(NSMenu *)menu {
     _table.menu = menu;
+}
+
+// A click outside the selection chooses its row, and an editable column clicked becomes the active one, as a left click makes it;
+// then the owner is told over which column. Opened without a pointer (VoiceOver's Show Menu), it acts on the selection as it is.
+- (void)rowMenuWillOpen:(NSEvent *)event {
+    NSInteger shown = -1, column = -1;
+    NSEventType type = event ? event.type : NSEventTypeKeyDown;
+    if (type == NSEventTypeRightMouseDown || type == NSEventTypeLeftMouseDown || type == NSEventTypeOtherMouseDown) {
+        NSPoint p = [_table convertPoint:event.locationInWindow fromView:nil];
+        shown = [_table rowAtPoint:p];
+        NSInteger c = [_table columnAtPoint:p];
+        if (c >= 0 && ![_table.tableColumns[(NSUInteger)c].identifier isEqualToString:@"__use"])
+            column = _table.tableColumns[(NSUInteger)c].identifier.integerValue;
+    }
+    if (shown >= 0 && (size_t)shown < _shown.size() && ![_table isRowSelected:shown])
+        [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)shown] byExtendingSelection:NO];
+    if (_spreadsheet && [self isEditableColumn:column]) self.activeColumn = column;
+    if (self.onRowMenuOpen) self.onRowMenuOpen(column);
+}
+
+- (void)rowMenuDidClose {
+    if (self.onRowMenuClose) self.onRowMenuClose();
 }
 
 // The model row of the lead selected row, or -1.

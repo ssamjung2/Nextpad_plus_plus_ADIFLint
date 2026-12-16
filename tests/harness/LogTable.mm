@@ -744,6 +744,116 @@ void rows() {
           "Log Table: Remove COMMENT from Every Record, COMMENT gone from the log while its menu was open: nothing written (%s), and "
           "said: %s", H.doc == none ? "so" : "written", status().c_str());
 
+    // The rows' menu acts on what was right-clicked, taken as it opens: a right-click outside the selection chooses the row clicked
+    // (AppKit's willOpenMenu:withEvent:, "such as making a selection"), and an editable column clicked becomes the active one; Remove
+    // names the field of the column clicked. AppKit asks the table for its menu at the click and tells it the menu opens; once an
+    // item is chosen it may tell it the menu closed before it sends the item's action, so `choose` does both, in that order.
+    auto rightClick = [&](const char *call, NSString *column) {  // column nil: the # column
+        NSString *callColumn = [NSString stringWithFormat:@"%ld", (long)colOf(@"CALL")];
+        NSInteger row = -1;
+        for (NSInteger r = 0; r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+            if ([cell(gt, r, callColumn) isEqualToString:@(call)]) row = r;
+        NSInteger col = [gt columnWithIdentifier:column ? [NSString stringWithFormat:@"%ld", (long)colOf(column)] : @"0"];
+        if (row < 0 || col < 0) return false;
+        NSRect r = [gt frameOfCellAtColumn:col row:row];
+        NSEvent *e = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:[gt convertPoint:NSMakePoint(NSMidX(r), NSMidY(r)) toView:nil]
+                                   modifierFlags:0 timestamp:0 windowNumber:gt.window.windowNumber context:nil eventNumber:0 clickCount:1
+                                        pressure:1];
+        NSMenu *m = [gt menuForEvent:e];
+        if (!m) return false;
+        [gt willOpenMenu:m withEvent:e];
+        if ([m.delegate respondsToSelector:@selector(menuNeedsUpdate:)]) [m.delegate menuNeedsUpdate:m];
+        return true;
+    };
+    auto choose = [&](NSString *prefix) {  // an item of the open rows' menu
+        [gt didCloseMenu:gt.menu withEvent:nil];
+        return menuItem(gt.menu, prefix);
+    };
+    auto removeItem = [&]() -> NSMenuItem * {
+        for (NSMenuItem *item in gt.menu.itemArray)
+            if ([item.title hasPrefix:@"Remove "]) return item;
+        return nil;
+    };
+    auto calls = [&]() {  // the selected rows, by CALL
+        std::string out;
+        NSString *callColumn = [NSString stringWithFormat:@"%ld", (long)colOf(@"CALL")];
+        NSIndexSet *set = gt.selectedRowIndexes;
+        for (NSUInteger i = set.firstIndex; i != NSNotFound; i = [set indexGreaterThanIndex:i])
+            out += std::string(out.empty() ? "" : " ") + cell(gt, (NSInteger)i, callColumn).UTF8String;
+        return out;
+    };
+    // CALL's cell clicked, then a right-click on K7BKV's COMMENT: Remove names COMMENT and removes it, not CALL.
+    shown(base);
+    chosen = select({"K7AFS"}, @"CALL");
+    bool clicked = rightClick("K7BKV", @"COMMENT");
+    NSString *title = removeItem().title;
+    bool enabled = removeItem().enabled;
+    menu = choose(@"Remove ");
+    std::string noComment = base;
+    for (size_t at; (at = noComment.find("<COMMENT:")) != std::string::npos;) noComment.erase(at, noComment.find(' ', at) + 1 - at);
+    CHECK(chosen && clicked && menu && [title isEqualToString:@"Remove COMMENT from Every Record"] && enabled && H.doc == noComment,
+          "Log Table, the rows' menu: CALL's cell clicked, then a right-click on K7BKV's COMMENT: \"%s\" (%s) removes COMMENT, and "
+          "nothing else:\n%s", title.UTF8String, enabled ? "enabled" : "disabled", H.doc.c_str());
+    // Rows chosen, then a right-click on another: Delete Rows deletes the row right-clicked, which becomes the selection.
+    shown(base);
+    chosen = select({"K7TDX", "K7AFS"}, nil);
+    clicked = rightClick("K7CCC", @"COMMENT");
+    std::string selected = calls();
+    menu = choose(@"Delete Rows");
+    deleted = base;
+    deleted.erase(deleted.find(lineOf(base, "K7CCC")), lineOf(base, "K7CCC").size());
+    CHECK(chosen && clicked && menu && selected == "K7CCC" && H.doc == deleted,
+          "Log Table, the rows' menu: K7TDX and K7AFS chosen, a right-click on K7CCC chooses it (%s), and Delete Rows deletes it "
+          "and no other:\n%s", selected.c_str(), H.doc.c_str());
+    // The # column right-clicked: no field to remove, and the item says so.
+    shown(base);
+    chosen = select({"K7AFS"}, @"CALL");
+    clicked = rightClick("K7AFS", nil);
+    title = removeItem().title;
+    enabled = removeItem().enabled;
+    [gt didCloseMenu:gt.menu withEvent:nil];
+    CHECK(chosen && clicked && [title isEqualToString:@"Remove Field from Every Record"] && !enabled,
+          "Log Table, the rows' menu: a right-click on #: \"%s\", %s", title.UTF8String, enabled ? "enabled" : "disabled");
+    // The columns made again while the rows' menu is open (a write elsewhere: NAME arrives before COMMENT, which empties the
+    // selection as the columns are made): Fill Down, Clear Cells and Remove act on the rows and the field taken as it opened.
+    auto nameArrives = [&]() {
+        H.doc.insert(top, rec("K9NEW", "0900", "new", "<NAME:3>BOB "));
+        follow();
+        return colOf(@"NAME") > 0 && colOf(@"NAME") < colOf(@"COMMENT") ? H.doc : std::string();
+    };
+    shown(base);
+    chosen = select({"K7AFS", "K7BKV", "K7CCC"}, @"CALL");
+    clicked = rightClick("K7CCC", @"COMMENT");
+    arrived = nameArrives();
+    menu = choose(@"Fill Down");
+    std::string filled = arrived;
+    for (const char *call : {"K7BKV", "K7CCC"}) {
+        std::string line = lineOf(filled, call), now = line;
+        size_t at = now.find("<COMMENT:");
+        if (at != std::string::npos) now.replace(at, now.find(' ', at) - at, "<COMMENT:3>two");
+        if (!line.empty()) filled.replace(filled.find(line), line.size(), now);
+    }
+    CHECK(chosen && clicked && !arrived.empty() && menu && H.doc == filled,
+          "Log Table, the rows' menu: K7AFS to K7CCC chosen, COMMENT right-clicked, the columns made again while it is open: Fill "
+          "Down writes K7AFS's COMMENT into K7BKV and K7CCC, and nothing else:\n%s", H.doc.c_str());
+    shown(base);
+    chosen = select({"K7AFS"}, @"CALL");
+    clicked = rightClick("K7BKV", @"COMMENT");
+    arrived = nameArrives();
+    menu = choose(@"Clear Cells");
+    CHECK(chosen && clicked && !arrived.empty() && menu && onlyIn(H.doc, arrived, "K7BKV", "<BAND:3>20m", "<COMMENT"),
+          "Log Table, the rows' menu: K7BKV's COMMENT right-clicked, the columns made again while it is open: Clear Cells clears "
+          "K7BKV's COMMENT, and nothing else:\n%s", H.doc.c_str());
+    shown(base);
+    chosen = select({"K7AFS"}, @"CALL");
+    clicked = rightClick("K7BKV", @"COMMENT");
+    arrived = nameArrives();
+    menu = choose(@"Remove ");
+    CHECK(chosen && clicked && !arrived.empty() && menu && H.doc.find("<COMMENT") == std::string::npos &&
+              H.doc.find("<NAME:3>BOB ") != std::string::npos && H.doc.find("<CALL:5>K7AFS") != std::string::npos,
+          "Log Table, the rows' menu: K7BKV's COMMENT right-clicked, the columns made again while it is open: Remove removes COMMENT, "
+          "NAME and CALL kept:\n%s", H.doc.c_str());
+
     [gt.window makeFirstResponder:nil];
     H.doc = was;
     follow();

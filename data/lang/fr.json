@@ -1681,7 +1681,7 @@
   "Remove Duplicates": "Supprimer les doublons",
   "Remove Duplicates...": "Supprimer les doublons...",
   "Remove Field from Every Record": "Retirer le champ de chaque enregistrement",
-  "Remove This Column's Field from Every Record": "Retirer le champ de cette colonne de chaque enregistrement",
+  "Remove {field} from Every Record": "Retirer {field} de chaque enregistrement",
   "Remove a field": "Retirer un champ",
   "Remove the filter {name}": "Retirer le filtre {name}",
   "Remove this filter": "Retirer ce filtre",

@@ -1667,7 +1667,7 @@
   "Remove Duplicates": "重複を削除",
   "Remove Duplicates...": "重複を削除...",
   "Remove Field from Every Record": "すべてのレコードからフィールドを削除",
-  "Remove This Column's Field from Every Record": "すべてのレコードからこの列のフィールドを削除",
+  "Remove {field} from Every Record": "すべてのレコードから {field} を削除",
   "Remove a field": "フィールドを削除",
   "Remove the filter {name}": "フィルター {name} を外す",
   "Remove this filter": "このフィルターを外す",
