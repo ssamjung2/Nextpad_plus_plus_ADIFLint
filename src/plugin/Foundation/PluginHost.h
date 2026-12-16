@@ -99,16 +99,12 @@ void treatAsAdif();  // the same, without checking it now
 /// undo step, then the buffer treated as ADIF and checked again. Nothing is written, and nullptr returned, when the document in `h`
 /// is no longer `v` (it changed, or another is active); else the check's result. The caller says a refusal ("Not written: …").
 [[nodiscard]] const adif::LintResult *apply(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits);
-/// The same write, the active document then checked again as typing would check it, not marked as validated on request (Enrich
-/// Log's Apply). False, and nothing written, when the document is no longer `v`.
-[[nodiscard]] bool applyEdits(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits);
 /// What a writer that showed a list of changes says, in its status line and to VoiceOver, when apply refused it because the log
 /// changed after the list was made (the list then made again): "Not written: …", in the language in use.
 std::string notWrittenListChanged();
 /// What a writer whose result arrived later (a reply, a background job) says of the records it couldn't find again in the log as it
 /// is then (they changed or went, or another log was active), naming each (`names`: "K7AFS 2026-10-06 10:10"): "Not written: …".
 std::string notWrittenNotFound(const std::vector<std::string> &names);
-void recheck(NppHandle h);
 bool readOnly(NppHandle h);
 void fixLengths();  // Fix Lengths on the active document (the menu command)
 void openUploads();  // Uploads & Confirmations (the menu command)

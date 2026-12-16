@@ -355,11 +355,11 @@ static void enrichApply() {
         for (const adif::EnrichChange &c : verified)
             if (!adif::isTrackingField(c.field)) changedData.push_back(c.group);
         edits = adif::mergeEdits(edits, adif::markModified(text, r.model, changedData, adifhost::lengthUnit(), adifhost::utf8(h)));
-        if (!edits.empty() && !adifhost::applyEdits(h, v, edits)) {  // worked out in this turn: never stale
+        // Written as every writer writes (then checked again, the log treated as ADIF): worked out in this turn, so never stale.
+        if (!edits.empty() && !adifhost::apply(h, v, edits)) {
             [e.panel setStatus:@"Something went wrong applying the changes." severity:2];
             return;
         }
-        adifhost::recheck(h);
         std::string status = trf("Applied {changes} changes to {records} records (one undo step).",
                                  {{"changes", std::to_string(verified.size())}, {"records", std::to_string(records.size())}});
         if (skipped) status += " " + trf("Skipped {n} whose record changed since Find Data.", {{"n", std::to_string(skipped)}});

@@ -16,7 +16,7 @@ under the step that removes it. An import that breaks the rule and isn't listed 
 that no longer exists, so the list only shrinks.
 
 Writing to the log: a document's text changes only in editor::applyEdits (Editor/Lint.mm), which writes nothing unless the
-document is still the version its edits were worked out from (adifhost::current); adifhost::apply and applyEdits reach it.
+document is still the version its edits were worked out from (adifhost::current); adifhost::apply reaches it.
 Its unchecked write, writeEdits, is the only code that sends a Scintilla message that writes text (WRITES), and only
 applyEdits calls it. The check fails, naming the file and line, on such a message anywhere else, on a call of writeEdits
 outside applyEdits, on a Nextpad++ message that changes a buffer's text (NPP_WRITES), and on a message sent past

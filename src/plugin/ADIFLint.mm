@@ -637,8 +637,6 @@ const adif::LintResult *apply(NppHandle h, const Version &v, const std::vector<a
     editor::treatAsAdif();
     return &editor::validateNow(h, settings::autoValidate.get());
 }
-bool applyEdits(NppHandle h, const Version &v, const std::vector<adif::TextEdit> &edits) { return editor::applyEdits(h, v, edits); }
-void recheck(NppHandle h) { editor::validateNow(h, settings::autoValidate.get()); }
 void fixLengths() { editor::cmdFixLengths(); }
 void openSettings(long source) { settingswindow::openSettings((NSInteger)source); }
 void openAccount(const std::string &integration) { settingswindow::openAccount(integration); }
