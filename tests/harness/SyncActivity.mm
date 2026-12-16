@@ -505,6 +505,41 @@ void capture() {
           apart.empty() ? " none" : apart.c_str());
     [findButton(mw.contentView, @"Stop") performClick:nil];
     close(blocker);
+    // Two watched files, the first switched off while Sync Activity is stopped: the other's QSOs logged meanwhile still come in at
+    // Start, from where it stopped (its saved place found by its file, not by its place in the list).
+    {
+        const std::string jtdxPath = std::string(work.UTF8String) + "/Журнал-ß.adi";
+        std::string jtdx = "JTDX ADIF Export<eoh>\n<call:4>OLD2 <qso_date:8>20261008 <time_on:6>110000 <band:3>20m <mode:3>FT8 <eor>\n";
+        [[NSData dataWithBytes:jtdx.data() length:jtdx.size()] writeToFile:@(jtdxPath.c_str()) atomically:NO];
+        showSettingsPage(@"applications");
+        setenv("ADIFLINT_TEST_WATCH", jtdxPath.c_str(), 1);
+        bool second = addApp(@"adif-file");
+        unsetenv("ADIFLINT_TEST_WATCH");
+        [findButton(mw.contentView, @"Start") performClick:nil];
+        pump(0.3);
+        [findButton(mw.contentView, @"Stop") performClick:nil];
+        pump(0.1);
+        auto setOn = [&](NSString *id_, bool on) {
+            NSSwitch *sw = (NSSwitch *)viewWithIdentifier(aset.contentView, [NSString stringWithFormat:@"settings.apps.%@.switch", id_]);
+            sw.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+            [sw sendAction:sw.action to:sw.target];
+            pump(0.1);
+            return sw != nil;
+        };
+        bool switched = setOn(@"a6", false);
+        NSFileHandle *jh = [NSFileHandle fileHandleForWritingAtPath:@(jtdxPath.c_str())];
+        [jh seekToEndOfFile];
+        [jh writeData:[@"<call:5>K7JTD <qso_date:8>20261009 <time_on:6>124500 <band:3>20m <mode:3>FT8 <eor>\n" dataUsingEncoding:NSUTF8StringEncoding]];
+        [jh closeFile];
+        [findButton(mw.contentView, @"Start") performClick:nil];
+        bool caught = waitUntil([&] { return (H.doc + fileText(logPath)).find("K7JTD") != std::string::npos; });
+        [findButton(mw.contentView, @"Stop") performClick:nil];
+        pump(0.1);
+        setOn(@"a6", true);
+        SheetAsked removed = askInSheet(aset, viewWithIdentifier(aset.contentView, @"settings.page.applications"), @"settings.apps.a7.remove", @"Remove");
+        CHECK(second && switched && caught && removed.ok,
+              "the first watched file switched off while stopped: the second's QSO logged meanwhile comes in at Start (%s)", removed.said.c_str());
+    }
     NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@(("monitorTarget=" + logPath + "\n").c_str())] && [ini containsString:@"application.a3.kind=n1mm\n"] &&
               [ini containsString:@"applications=a1,a2,a3,a4,a5,a6\n"],

@@ -897,13 +897,14 @@ void startWatches() {
             w->seen = true;
             w->inode = st.st_ino;
             w->offset = st.st_size;  // from now on
-            // Where the last run stopped, when it's the same file: QSOs logged while Nextpad++ was closed.
-            if (i < saved.size()) {
+            // Where the last run stopped, found by the file (its inode): QSOs logged while Capture was stopped. Not by its place in the
+            // list, which changes when another watched file is switched off or added.
+            for (const std::string &place : saved) {
                 unsigned long long ino = 0;
                 long long off = -1;
-                if (std::sscanf(saved[i].c_str(), "%llu:%lld", &ino, &off) == 2 && ino == (unsigned long long)st.st_ino && off >= 0 &&
-                    off <= st.st_size)
-                    w->offset = (off_t)off;
+                if (std::sscanf(place.c_str(), "%llu:%lld", &ino, &off) != 2 || ino != (unsigned long long)st.st_ino) continue;
+                if (off >= 0 && off <= st.st_size) w->offset = (off_t)off;
+                break;
             }
         }
         m.watches.push_back(w);
