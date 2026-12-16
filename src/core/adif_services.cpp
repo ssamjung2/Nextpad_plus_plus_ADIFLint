@@ -654,8 +654,9 @@ std::string headerValue(std::string_view text, size_t eoh, std::string_view name
     return {};
 }
 
-// An HTML page's words, short: LoTW's explanation of a failed query.
+// An HTML page's words, short: LoTW's explanation of a failed query, cut between letters.
 std::string pageWords(std::string_view html) {
+    constexpr size_t kMost = 244;  // 241 bytes of words and "…"
     std::string out;
     bool tag = false, space = false;
     size_t body = html.find("<body");
@@ -671,12 +672,9 @@ std::string pageWords(std::string_view html) {
                 out += c;
             }
         }
-        if (out.size() > 240) {
-            out += "…";
-            break;
-        }
+        if (out.size() > kMost) break;  // enough to know it is cut
     }
-    return out;
+    return shortened(out, kMost);
 }
 
 }  // namespace

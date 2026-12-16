@@ -547,7 +547,6 @@ static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error));
 static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message));
 static NSString *fakeText(NSString *relative);
-static NSString *utf8(const std::string &s) { return [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding] ?: @""; }
 
 static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(BOOL ok, NSString *message)) {
     if (!ADIFSavedAccount(source, label) || !ADIFHasSecret(source, label)) {
@@ -594,9 +593,9 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
             NSDictionary *limits = [data[@"limits"] isKindOfClass:NSDictionary.class] ? data[@"limits"] : nil;
             NSDictionary *logbook = [data[@"defaultLogbook"] isKindOfClass:NSDictionary.class] ? data[@"defaultLogbook"] : nil;
             id tier = data[@"membershipTier"], perDay = limits[@"importContactsPerDay"], resolution = logbook[@"resolution"];
-            done(YES, utf8(adif::wrlKeySummary([tier isKindOfClass:NSString.class] ? [tier UTF8String] : "",
-                                                     [perDay isKindOfClass:NSNumber.class] ? [perDay longLongValue] : -1,
-                                                     [resolution isKindOfClass:NSString.class] ? [resolution UTF8String] : "")));
+            done(YES, ADIFString(adif::wrlKeySummary([tier isKindOfClass:NSString.class] ? [tier UTF8String] : "",
+                                                           [perDay isKindOfClass:NSNumber.class] ? [perDay longLongValue] : -1,
+                                                           [resolution isKindOfClass:NSString.class] ? [resolution UTF8String] : "")));
         };
         if (fakeNet()) {
             NSString *t = fakeText(@"wrl/me.json")
@@ -1033,9 +1032,8 @@ static void wrlReply(NSInteger status, NSData *body, long long retryAfter, NSStr
     }
     NSDictionary *e = [envelope[@"error"] isKindOfClass:NSDictionary.class] ? envelope[@"error"] : nil;
     std::string message = jsonText(e[@"message"]), hint = jsonText(e[@"hint"]);
-    if (message.size() > 300) message = message.substr(0, 300) + "…";
-    if (hint.size() > 300) hint = hint.substr(0, 300) + "…";
-    done(nil, retryAfter, utf8(adif::wrlErrorText((int)status, jsonText(e[@"code"]), message, hint, retryAfter)));
+    message = adif::shortened(message, 303), hint = adif::shortened(hint, 303);  // 300 bytes and "…", cut between letters
+    done(nil, retryAfter, ADIFString(adif::wrlErrorText((int)status, jsonText(e[@"code"]), message, hint, retryAfter)));
 }
 
 // Test mode: "HTTP 409\nRetry-After: 30\n\n{json}", or just the JSON (then 200).
@@ -1098,7 +1096,8 @@ static NSString *problemDetail(NSData *body) {
     id obj = body.length ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
     id detail = [obj isKindOfClass:NSDictionary.class] ? obj[@"detail"] : nil;
     NSString *d = [detail isKindOfClass:NSString.class] ? detail : @"";
-    return d.length > 300 ? [[d substringToIndex:300] stringByAppendingString:@"…"] : d;
+    if (d.length <= 300) return d;
+    return [[d substringToIndex:[d rangeOfComposedCharacterSequenceAtIndex:300].location] stringByAppendingString:@"…"];  // between letters
 }
 
 static void hamqthLogin(NSString *agent, void (^done)(NSString *token, NSString *error)) {

@@ -182,6 +182,10 @@ int naturalCompare(std::string_view a, std::string_view b);
 // `text` whole when it is at most `most` bytes; else its start and "…", in no
 // more than that, cut between letters (in text that isn't UTF-8, between bytes).
 std::string shortened(std::string_view text, size_t most);
+// `text` whole when it is at most `most` bytes; else "…" and its end, in no
+// more than that, cut between letters as shortened() cuts: a program's report,
+// whose last lines say what happened.
+std::string shortenedTail(std::string_view text, size_t most);
 // Two values of a field, in the order a log sorts them: bands by frequency
 // (160m before 20m), dates and times in time order (with or without - and :),
 // numbers by value, anything else as naturalCompare. -1, 0 or 1.

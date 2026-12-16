@@ -2207,6 +2207,13 @@ static void testOrganize() {
               shortened("三エレ八木", 14) == "三エレ…" &&
               shortened("QSL 📮 📮", 10) == "QSL …" && shortened("\xB0\xB0\xB0\xB0\xB0\xB0\xB0\xB0", 7) == "\xB0\xB0\xB0\xB0…",
           "cut between letters: accented, Japanese, an emoji; Latin-1 where the bytes end");
+    CHECK(shortenedTail("talked about his yagi", 21) == "talked about his yagi" && shortenedTail("talked about his yagi", 20) == "…ed about his yagi" &&
+              shortenedTail("", 0).empty(),
+          "a text whole when it fits, else an ellipsis and its end, in as many bytes");
+    CHECK(shortenedTail("München, Zoë", 7) == "…Zoë" && shortenedTail("Zoë, München", 9) == "…nchen" &&
+              shortenedTail("三エレ八木", 12) == "…レ八木" && shortenedTail("三エレ八木", 11) == "…八木" &&
+              shortenedTail("📮 📮 QSL", 10) == "… QSL" && shortenedTail("\xB0\xB0\xB0\xB0\xB0\xB0\xB0\xB0", 7) == "…\xB0\xB0\xB0\xB0",
+          "its end cut between letters: accented, Japanese, an emoji; Latin-1 where the bytes start");
 
     // Records by BAND, then CALL descending; a record without BAND goes last; a comment moves with its record.
     std::string t = std::string(kHeader) +
@@ -3453,6 +3460,13 @@ static void testServiceAwards() {
     CHECK(parseLotwDxccCredits("<html><head><title>x</title></head><body><p>Why the query failed</p></body></html>", &lrec, &why).empty() &&
               why == "Why the query failed",
           "LoTW: a failed query's page, in its words (%s)", why.c_str());
+    {  // A long page cut between letters: an accented letter across the cut leaves valid UTF-8.
+        std::string words(240, 'a');
+        words += "\xC3\xA9 and more words after it";  // é at bytes 240 and 241, across the 241st
+        parseLotwDxccCredits("<html><body><p>" + words + "</p></body></html>", &lrec, &why);
+        CHECK(why == std::string(240, 'a') + "…" && why.size() <= 244, "LoTW: a long page's words cut between letters (%zu bytes, ending %s)",
+              why.size(), why.substr(why.size() > 8 ? why.size() - 8 : 0).c_str());
+    }
 }
 
 static void testApps() {

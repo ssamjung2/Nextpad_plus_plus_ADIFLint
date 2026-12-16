@@ -1195,6 +1195,17 @@ std::string shortened(std::string_view text, size_t most) {
     return std::string(text.substr(0, cut)) + std::string(kMore);
 }
 
+std::string shortenedTail(std::string_view text, size_t most) {
+    static constexpr std::string_view kMore = "…";
+    if (text.size() <= most) return std::string(text);
+    const size_t room = most > kMore.size() ? most - kMore.size() : 0;
+    const size_t from = text.size() - room;
+    size_t cut = from;
+    while (cut < text.size() && cut - from < 3 && ((unsigned char)text[cut] & 0xC0) == 0x80) ++cut;  // a character's last bytes: three at most
+    if (cut < text.size() && ((unsigned char)text[cut] & 0xC0) == 0x80) cut = from;                  // not UTF-8
+    return std::string(kMore) + std::string(text.substr(cut));
+}
+
 int compareFieldValues(std::string_view field, std::string_view a, std::string_view b) {
     std::string x = trim(a), y = trim(b);
     const FieldDef *d = findField(field);

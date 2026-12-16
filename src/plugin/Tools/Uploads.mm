@@ -1224,7 +1224,7 @@ void startUpload(Upload &u) {
                         ^(int code, NSString *output) {
                             [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
                             std::string out = ADIFStd([output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
-                            if (out.size() > 600) out = "…" + out.substr(out.size() - 600);
+                            out = adif::shortenedTail(out, 603);  // "…" and its last 600 bytes, cut between letters
                             bool ok = code == 0;
                             for (size_t i = 0; i < pu->sent.size(); ++i)
                                 recordResult(*pu, i, ok, ok ? tr("uploaded") : tr("see below"), ok ? 3 : code == 9 || code == 8 ? 1 : 2);
