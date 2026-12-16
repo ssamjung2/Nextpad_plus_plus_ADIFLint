@@ -905,8 +905,13 @@ panel does for a spot:
 The **Static Map** shows the contact in the QSO panel and your station on a small map, with the way
 between them and the distance and bearing under it. Both are always in view.
 
-- **The contact** is where the QSO panel's GRIDSQUARE (or LAT and LON) puts it, else at the grid the
-  lookup found in the callbook, else where its spot places it, else in its country (roughly).
+- **The contact** is where its details put it, the best first: the LAT and LON you typed; a grid
+  square you typed (four characters or more); a park you typed, when POTA's park list (Settings →
+  Reference Data) has it; the callbook's position, else its grid square; where its spot places it;
+  else in its country (roughly). A field the lookup filled counts as the callbook's until you change
+  it, so an activator is at the park, not at home. The caption names the place: its grid square or
+  park, else its position in degrees. The Interactive Map marks the contact at the same place (see
+  [The contact you are logging](#the-contact-you-are-logging)).
 - **Your station** is where MY_LAT and MY_LON put it, else at MY_GRIDSQUARE (a station profile's
   or a park's), else at Your Station's grid in Settings, else at the grid the log uses most (as
   the Map's home).
@@ -1455,6 +1460,9 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
 A style never moves the map or changes its zoom, the band and mode, or what is chosen (a
 square, a contact or a spotted station stays chosen while it is still on the map), and never
 touches Offline Mode, the spot sources, your accounts, the log, an activation or a contest.
+The map moves by itself only to bring the contact you are logging into view (see [The contact you are
+logging](#the-contact-you-are-logging)). That is the QSO panel's doing, not a style's: choosing a style
+moves nothing.
 Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
 
 From the keyboard, Tab to the styles in the toolbar (with Keyboard navigation on), then use the
@@ -1575,7 +1583,9 @@ with the card above it, and is where it was when it shows again.
 
 Each layer in the sidebar's **Layers** card has up to three boxes, in three groups
 (**Worked areas**, **Programs**, **Places**, each a card of its own, closed with its heading);
-the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)):
+the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)), and so
+is **New QSO**, the contact you are logging, with one box, All (see [The contact you are
+logging](#the-contact-you-are-logging)):
 
 - **Worked** marks what you worked on that layer: the worked grid squares, countries, states,
   counties and zones shaded in the map's colours, the POTA parks you worked badged, the IOTA
@@ -1826,6 +1836,35 @@ LAT and LON are left out when:
 Then a 6 or 8 character grid places the contact, or nothing does; the situation counts
 the LAT/LON left out. The grids AA00 and JJ00 are placeholders too, and are drawn nowhere.
 
+### The contact you are logging
+
+While the QSO panel is open, the Map marks the contact in it, until you log it: a ring with its call
+on a tag beside it, over the other marks. It is drawn in the map's own black and white, so it reads in
+every palette; by Night it is red.
+
+- **Where:** the place the Static Map shows (see [The Static Map](#the-static-map)), so the two never
+  disagree. The marker moves as the place gets better: from the call's country as you type it, to
+  the callbook's place when it answers, to the park when you type it.
+- **About:** when only the call's country is known, the ring is dashed and empty, the tag is hollow,
+  and it reads "about" before the call. You can tell the two kinds apart without colour.
+- **Out of view:** once the contact has settled (the lookup has answered, or you leave a field of the
+  QSO panel; with Look up off, only when you leave a field), the map moves until the marker is a little
+  inside its edge, clear of the legend and the zoom buttons. It moves only as far as it must and keeps
+  its zoom; the globe turns the short way round. There is no animation. A contact in view already
+  leaves the map still, and no key you type moves it. If you stop part way through a call, that part
+  is looked up, as always, and the map may go to its country.
+- **The map stays yours:** it never moves while you drag, zoom or press on it, and once you move it
+  away it isn't pulled back for the same place. Choosing an operating style, a workflow or a Quick
+  View moves nothing.
+- **Point** at the marker for what it is, how its place is known, and the distance and bearing from
+  your station. **Click** it to see it in the selected panel, with its position and DXCC entity.
+  VoiceOver reads the same words, and a press chooses it.
+- **The legend** explains the marker while the QSO panel is open.
+- **After Log QSO** the marker goes, and the QSO is on the map like any other contact. If the Map's
+  filters hide that QSO (another band, say), nothing stands in for it.
+- **To turn it off,** untick **New QSO** under **Places** in the Layers card. It is on at first, and no
+  workflow, Quick View or style turns it on or off. While it is off, the map never moves for a contact.
+
 ### Overlays
 
 Each layer's **All** box (its overlay), and its **Labels** box its names or numbers (each works while
@@ -2022,7 +2061,8 @@ dimmed while it is closed or has nothing for them to act on.
 - With macOS's keyboard navigation on (System Settings, Keyboard), Tab moves between the
   sidebar's, the list's and the panel's controls.
 - **VoiceOver** reads the map as a group: its legend, a section for each layer, with a checkbox for each entry that a
-  click turns off or on; what is selected; and what is under the VoiceOver cursor, named by its layer. The rotor has
+  click turns off or on; the contact you are logging, while its marker is in view; what is selected; and what is under
+  the VoiceOver cursor, named by its layer. The rotor has
   **Spots**: each spot in view, the best opportunities first, found by typing its call and chosen with a press.
 
 ### POTA parks in: fewer parks

@@ -427,7 +427,7 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Today:** none. The same constraints as the Propagation panel apply: no automated access to voacap.com, so a local engine is needed.
   - **Note:** a VOACAP result depends on the path, the hour and the month. The overlay needs a stated transmit point (home by default), a time (now, or a chosen UTC hour), and a grid resolution. It must not compute every square on every pan.
   - **Decide:** the engine and its licence (shared with the Propagation panel), the grid resolution, and the default (off).
-- [ ] Mark the contact in the QSO panel on the map, without zooming in to it. *(Added 2026-11-18.)*
+- [x] Mark the contact in the QSO panel on the map, without zooming in to it. *(Added 2026-11-18.)*
   - **Today:** the Interactive Map shows no marker for the call being typed. It does not read `currentqso` (`src/plugin/Services/CurrentQso.h`), which hands that QSO to the Static Map and QSO Details. The Static Map places the contact by the QSO panel's GRIDSQUARE (or LAT and LON), else the lookup's grid, else its spot, else its country, roughly (USER_GUIDE, The Static Map).
   - **Decided 2026-11-18:** when a call is typed in the QSO panel, the map shows a marker for the contact. The map does not zoom in to the contact: it is shown on the fuller view, 1× to 2.5×.
   - **Decided 2026-11-18:** the marker goes where the QSO's details put the contact as they are filled in: when a grid square, a POTA park or another location is given, that is where the marker is shown.
@@ -436,6 +436,18 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Build:** the Map observes `ADIFCurrentQsoChangedNotification` and draws one marker of its own kind for the contact in hand, with a legend entry. The marker moves as better places arrive. Proposed order, best first: LAT and LON; GRIDSQUARE; the park or summit in POTA_REF, SIG_INFO, WWFF_REF or SOTA_REF (from the park list); the lookup's grid; its spot; its country, roughly. The Static Map should use the same order, so the two never disagree; today its order has no step for a park typed by hand. The move is a change of the map's centre only; it waits for the place to settle (the lookup's answer, a grid typed in full) so the map does not jump on every keystroke.
   - **Decide:** how far the map moves: the least that brings the contact into view with a margin (proposed), or centred on the contact; and that it stays still when the contact is already in view (proposed). Whether a line from your station is drawn. The order above, where a park outranks a callbook's grid (an activator is at the park, not at home). How a contact placed only by its country is shown as approximate. What happens to the marker after Log QSO.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The contact in hand, on the map; Rules, 1.
+  - **Decided 2026-12-15 (the owner, on the preview's sheet: all four as built):** the map moves the least that brings
+    the contact into view, a little inside the edge, not to the middle; no line from your station (the Static Map shows
+    the way, and pointing at the marker gives the distance and bearing); a park typed outranks the callbook's address;
+    the marker has its own row in the Layers card, **New QSO** under Places, on at first.
+  - **Done 2026-12-15** (in the windowing spike, the Proof; base73): the contact in the QSO panel is marked on the
+    Interactive Map until it is logged, a ring with its call, dashed and empty with "about" when only its country is
+    known; once it settles (its lookup answered, or a field left) the map moves to it at the same zoom when it is out of
+    view, the globe by turning, with no animation, and never during a drag or for a key, a style, a workflow or a Quick
+    View. The order above is `adif::contactPlace` (`src/core/adif_place.h`), with the callbook's LAT and LON before its
+    grid, and the Static Map uses it too. After Log QSO the marker goes and the log's own marks show the QSO (USER_GUIDE,
+    The contact you are logging). The owner's check by hand is pending (`mapqso-report.md`, "For the owner to try by
+    hand").
 - [ ] One row of bars when the Map is in a console frame. *(Added 2026-11-18.)*
   - **Today:** the header, the toolbar and the filters are built for a wide window and wrap in a narrow one: in a console frame 800 points wide they take about 230 points (docs/images/operating-console.png).
   - **Build:** in a frame, one row: the styles and workflows, a Filters button with the tags of those in force, and a menu for the rest. The panel buttons move to the console's own bar (docs/LAYOUT_STENCILS_PLAN.md).

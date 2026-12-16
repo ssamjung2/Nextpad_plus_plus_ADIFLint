@@ -2,8 +2,9 @@
 
 Status: **proposal** (2026-11-18), with the owner's decisions of that day marked **Decided**. Part 1
 is the cluster around the form: QSO, QSO Details, Static Map and Operating Aids. Part 2 is the tables
-(Log Table, Activations & Spots, Sync Activity), Clocks and the Interactive Map. Nothing here is built
-and no code was changed.
+(Log Table, Activations & Spots, Sync Activity), Clocks and the Interactive Map. When it was written
+nothing here was built. Since then the contact in hand on the Interactive Map has been built (2026-12-15); its
+section says what was built otherwise.
 
 ## What this document is
 
@@ -691,6 +692,20 @@ In the two-column layout on a laptop this takes the map area from about 446 poin
   with a margin, at the same zoom, once the place has settled. If it is in view, the map stays
   still.
 - After Log QSO it becomes an ordinary contact marker.
+
+**Built** (2026-12-15, the windowing spike's Proof, base73; `mapqso-report.md`), with the owner's four answers as
+built: the least move, no line from your station, a park before the callbook, and a row of its own in the Layers
+card (**New QSO**, under Places, on at first). Built otherwise than above:
+
+- The marker has a legend section of its own, **New QSO**, shown while the QSO panel is open, not a line in a
+  Markers piece.
+- The callbook's LAT and LON count before its grid (the same answer, finer). The Static Map uses the same order, so
+  its caption shows degrees where it showed the grid.
+- After Log QSO the marker goes and the log's own marks show the QSO. Where the Map's filters hide it, nothing
+  stands in for it.
+- No animation, for anyone. A move missed while the map is being dragged or pressed is dropped, not kept for later.
+- The ring is kept clear of the legend, the zoom bar and the other boxes; its call's tag may still lie under the
+  legend.
 
 **Selecting.** A click on the map selects, as now. What is selected shows in QSO Details, the list's
 Selected tab lists its QSOs, and the status bar describes what is under the pointer.

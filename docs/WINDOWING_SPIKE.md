@@ -2744,6 +2744,18 @@ under the ground rules.
   `LintingPage.mm`): one constant in Foundation. The registry's owner names "Preferences" and "Online Accounts" name
   parts by old page titles (left: an owner is a part, not a page). `-[ADIFStationPage stationProfiles:]` is dead (base's).
   The old titles' translations could be added as search terms.
+- **From the contact on the map (mapqso; `mapqso-report.md`, its by-hand list, "Not built, or built otherwise",
+  "Findings that aren't this step's" and "Speed").** The owner by hand: the marker on a real display while logging, the
+  move at the usual zoom and at 1×; a drag, a pinch and held arrow keys while the callbook is asked; a field left by a
+  click on the map with the Map and New QSO in one console frame; Night Mode in a dark room, Increase Contrast and
+  VoiceOver; a real callbook's answers and a real park list. For a native speaker: the ten new strings in each language
+  (`mapqso/scripts/add_strings.py` lists them), "about" before a call most of all. Found, not this step's: a QSO logged
+  before its callbook answers lets the late answer fill the next contact's empty fields (older than this work);
+  `spike-test.sh` doesn't keep the display awake, and checks that read the window server's picture fail while it sleeps.
+  For the Review: on the 30k log's gestures malloc kept more freed memory in four of this work's five runs (`bench/memory/`,
+  cause not known); the marker in Export PNG and Copy Map (read, not tried); and "a call settles" is said twice, Elmer's
+  own (`gAids.entered` and its own end-of-editing observer) beside `currentqso::settled()`, the two differing with Look
+  up off (Elmer at 0.6 s after the last key, the Map when a field is left): one, in `currentqso`.
 - **From the windows' frames (S1; `s1-report.md`).** The owner by hand: two displays, one unplugged and plugged in again with
   windows open and at a start; the Map closed, and Nextpad++ quit, in full screen; the green button's tiling. For the
   Review: should macOS fail to put a window into full screen, its keeper waits for an exit that never comes and stops
