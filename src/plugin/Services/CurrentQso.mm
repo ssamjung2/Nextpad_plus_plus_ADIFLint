@@ -50,7 +50,10 @@ void setFields(const std::vector<std::pair<std::string, std::string>> &fields, c
 
 bool logged() { return gQsoLogged; }
 
-void setLogged() { gQsoLogged = true, gSettledCall.clear(); }
+void setLogged() {
+    gQsoLogged = true, gSettledCall.clear();
+    changed(Part::Logged);
+}
 
 void settle(bool answerDue) {
     ADIF_ASSERT_MAIN("the contact in New QSO settled");

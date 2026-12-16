@@ -23,13 +23,14 @@ extern NSString *const ADIFQsoLoggedStartKey;   // where its record starts in th
 
 namespace currentqso {
 
-enum class Part { Fields, LookupGrid, Details, Settled };
+enum class Part { Fields, LookupGrid, Details, Settled, Logged };
 Part partOf(NSNotification *note);  // the part an ADIFCurrentQsoChangedNotification was posted for
 
 const std::vector<std::pair<std::string, std::string>> &fields();
-/// New QSO logged the QSO of fields() and hands nothing on until its next: the log has that one now.
+/// New QSO logged the QSO of fields() and hands nothing on until its next call: the log has that one now, and the panels that show
+/// the contact keep it, marked as logged.
 bool logged();
-/// As it logs it, before ADIFQsoLoggedNotification says so; the next setFields takes it back.
+/// As it logs it, before ADIFQsoLoggedNotification says so; posts Part::Logged. The next setFields takes it back.
 void setLogged();
 /// `lookupFilled`: of these, the fields the lookup filled itself, with what it put there (place() tells them from yours).
 void setFields(const std::vector<std::pair<std::string, std::string>> &fields, const std::map<std::string, std::string> &lookupFilled);
@@ -56,6 +57,7 @@ struct Details {
     std::vector<std::pair<std::string, std::string>> facts;  // the lookup's: label, value
     std::string qso;                                         // "20m · 14.062 MHz · CW · 599 sent, 579 received"
     std::vector<std::string> history;                        // your QSOs with the call, newest first
+    bool logged = false;                                     // the QSO just logged (currentqso::logged), not one being typed
 };
 const Details &details();
 void setDetails(const Details &details);

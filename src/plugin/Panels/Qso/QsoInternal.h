@@ -66,8 +66,10 @@ extern DetailsLookup gDetailsLookup;
 
 // NewQso.mm:
 /// The QSO as the window holds it, handed to the panels that show it (Services/CurrentQso.h): its fields, and which of them the lookup
-/// filled. After every change to them but a run of changes, which ends with it.
+/// filled. After every change to them but a run of changes, which ends with it. Not while the QSO just logged is held.
 void handOnFields();
+/// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed since.
+bool holdingLogged();
 // keepStation false: the station changed, so station fields come from it, not the window.
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation = true);
 

@@ -242,8 +242,10 @@ static void showQsoCheck(const QsoCheck &c) {
     aidspanel::updateAids(false, false);
 }
 
+bool holdingLogged() { return currentqso::logged() && qsoValue("CALL").empty(); }
+
 void handOnFields() {
-    if (gNewQso.qso) currentqso::setFields([gNewQso.qso values], gNewQso.lookup.filled);
+    if (gNewQso.qso && !holdingLogged()) currentqso::setFields([gNewQso.qso values], gNewQso.lookup.filled);
 }
 
 void scheduleQsoCheck() {
@@ -326,6 +328,9 @@ static void logQso() {
         const adif::LintResult &after = *written;
         adifhost::sci(h, SCI_GOTOPOS, start);
         adifhost::sci(h, SCI_SCROLLCARET);
+        // The QSO as logged is the one the panels hold until the next call, whatever is handed on while the form is made ready.
+        handOnFields();
+        currentqso::setLogged();
 
         std::string call, mode;
         for (const auto &f : c.fields) {
@@ -352,7 +357,7 @@ static void logQso() {
         NSMutableArray<NSString *> *calls = [NSMutableArray array];
         for (const auto &f : c.fields)
             if (f.first == "CALL") [calls addObject:ADIFString(f.second)];
-        currentqso::setLogged();
+        updateQsoDetails();
         [NSNotificationCenter.defaultCenter postNotificationName:ADIFQsoLoggedNotification object:nil
                                                         userInfo:@{ADIFQsoLoggedCallsKey : calls, ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
                                                                    ADIFQsoLoggedStartKey : @(start)}];

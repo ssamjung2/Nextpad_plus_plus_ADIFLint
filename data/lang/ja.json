@@ -1021,6 +1021,7 @@
   "Log: {name}": "ログ: {name}",
   "Log: {name} (open)": "ログ: {name} (開いています)",
   "Logged {call} as record {n}.": "{call} をレコード {n} として記録しました。",
+  "Logged": "記録済み",
   "Logs": "ログ",
   "Logs folder": "ログのフォルダ",
   "Logs {n}": "ログ {n}",

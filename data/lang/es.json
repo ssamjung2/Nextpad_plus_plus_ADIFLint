@@ -1029,6 +1029,7 @@
   "Log: {name}": "Log: {name}",
   "Log: {name} (open)": "Log: {name} (abierto)",
   "Logged {call} as record {n}.": "Se registró {call} como registro {n}.",
+  "Logged": "Registrado",
   "Logs": "Logs",
   "Logs folder": "Carpeta de logs",
   "Logs {n}": "Logs {n}",

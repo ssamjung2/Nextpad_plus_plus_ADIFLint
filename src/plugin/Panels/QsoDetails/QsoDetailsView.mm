@@ -69,6 +69,21 @@ static NSString *reasonSymbol(int kind, NSColor **colour) {
     return symbol;
 }
 
+// A line with its mark before it.
+- (void)mark:(NSString *)symbol colour:(NSColor *)colour text:(const std::string &)text identifier:(NSString *)identifier {
+    NSImageView *mark = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
+    mark.contentTintColor = colour;
+    mark.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightSemibold];
+    [mark setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [mark.widthAnchor constraintEqualToConstant:16].active = YES;
+    NSTextField *line = [self text:text font:theme::small() colour:NSColor.labelColor];
+    NSStackView *row = [NSStackView stackViewWithViews:@[ mark, line ]];
+    row.alignment = NSLayoutAttributeFirstBaseline;
+    row.spacing = 6;
+    row.identifier = identifier;
+    [self addFull:row];
+}
+
 - (void)show:(const currentqso::Details &)d {
     for (NSView *v in [_stack.arrangedSubviews copy]) [v removeFromSuperview];
     NSFont *small = theme::small();
@@ -92,23 +107,17 @@ static NSString *reasonSymbol(int kind, NSColor **colour) {
     top.spacing = 10;
     [self addFull:top];
     if (!d.where.empty()) [self addFull:[self text:d.where font:small colour:theme::faint()]];
+    if (d.logged) {  // the QSO just logged, held until the next call
+        NSString *symbol = @"checkmark.circle.fill";
+        [self mark:symbol colour:theme::markColour(symbol) text:tr("Logged") identifier:@"qsodetails.logged"];
+    }
 
     if (!d.why.empty()) {
         [self heading:N(@"Why this contact")];
         for (const auto &[kind, text] : d.why) {
             NSColor *colour = nil;
             NSString *symbol = reasonSymbol(kind, &colour);
-            NSImageView *mark = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [NSImage new]];
-            mark.contentTintColor = colour;
-            mark.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightSemibold];
-            [mark setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-            [mark.widthAnchor constraintEqualToConstant:16].active = YES;
-            NSTextField *line = [self text:text font:small colour:NSColor.labelColor];
-            NSStackView *row = [NSStackView stackViewWithViews:@[ mark, line ]];
-            row.alignment = NSLayoutAttributeFirstBaseline;
-            row.spacing = 6;
-            row.identifier = [NSString stringWithFormat:@"qsodetails.why.%d", kind];
-            [self addFull:row];
+            [self mark:symbol colour:colour text:text identifier:[NSString stringWithFormat:@"qsodetails.why.%d", kind]];
         }
     }
     if (!d.facts.empty()) {

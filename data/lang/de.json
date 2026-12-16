@@ -1029,6 +1029,7 @@
   "Log: {name}": "Log: {name}",
   "Log: {name} (open)": "Log: {name} (geöffnet)",
   "Logged {call} as record {n}.": "{call} als Datensatz {n} geloggt.",
+  "Logged": "Geloggt",
   "Logs": "Logs",
   "Logs folder": "Log-Ordner",
   "Logs {n}": "Logs {n}",

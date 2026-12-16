@@ -228,6 +228,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
                                                    ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
                                                                                                {"bearing", std::to_string(bearing)}}))];
     }
+    if (currentqso::logged() && !call.empty()) caption = [NSString stringWithFormat:@"%@  ·  %@", T(@"Logged"), caption];  // held until the next call
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;  // one line, ended with "..." in a narrow frame (its tooltip has it all)
     [caption drawInRect:NSMakeRect(kADIFMargin, 4, NSWidth(bounds) - 2 * kADIFMargin - 24, 18)

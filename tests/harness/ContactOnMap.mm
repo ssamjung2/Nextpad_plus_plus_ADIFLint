@@ -103,6 +103,39 @@ void staticMap() {
     enter(@"CALL", @"");
     pump(0.8);
     CHECK(staticMapSays(map) == "A grid square (or LAT and LON) places the contact", "no call: nowhere: %s", staticMapSays(map).c_str());
+
+    // Logged: the Static Map and QSO Details keep the contact, marked Logged, until the next call. QSO Details drops the verdict the
+    // log has made untrue: a new DXCC is in the log now.
+    NSWindow *details = showPanel(@"qsodetails", @"QSO Details");
+    auto detailsCall = [&] {
+        NSTextField *call = (NSTextField *)viewWithIdentifier(panelView(details), @"qsodetails.call");
+        return std::string(call.stringValue.UTF8String ?: "");
+    };
+    auto detailsHas = [&](NSString *ident) { return viewWithIdentifier(panelView(details), ident) != nil; };
+    enter(@"BAND", @"20m"), enter(@"MODE", @"CW"), enter(@"GRIDSQUARE", @"JO62");
+    enter(@"CALL", @"DL2XYZ");
+    waitUntil([&] { return detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3"); }, 5);  // adif::InterestKind::NewDxcc
+    const bool newDxcc = detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.why.3");
+    [findButton(qw.contentView, @"Log QSO") performClick:nil];
+    pump(0.6);
+    [map.contentView display];
+    const std::string said = (map.contentView.toolTip ?: @"").UTF8String;
+    CHECK(details && newDxcc && H.doc.find("<CALL:6>DL2XYZ") != std::string::npos && qsoControl(qw, @"CALL").stringValue.length == 0 &&
+              detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.logged") && !detailsHas(@"qsodetails.why.3") &&
+              said.find("Logged") != std::string::npos && said.find("DL2XYZ") != std::string::npos,
+          "logged, the form empty: QSO Details keeps the call (%s), marked Logged (%d), its new DXCC gone (%d, was %d); the Static Map "
+          "too: %s",
+          detailsCall().c_str(), detailsHas(@"qsodetails.logged"), !detailsHas(@"qsodetails.why.3"), newDxcc, said.c_str());
+    enter(@"BAND", @"40m");
+    pump(0.3);
+    CHECK(detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") != std::string::npos,
+          "a key in another field: both keep it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+    enter(@"CALL", @"W0TEST");
+    pump(0.3);
+    CHECK(detailsCall() == "W0TEST" && !detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") == std::string::npos,
+          "the next call: both take it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+    for (NSString *f in @[ @"GRIDSQUARE", @"CALL" ]) enter(f, @"");
+    [details performClose:nil];
     [map performClose:nil];
     [qw performClose:nil];
 }

@@ -1029,6 +1029,7 @@
   "Log: {name}": "Journal : {name}",
   "Log: {name} (open)": "Journal : {name} (ouvert)",
   "Logged {call} as record {n}.": "{call} enregistré comme enregistrement {n}.",
+  "Logged": "Enregistré",
   "Logs": "Journaux",
   "Logs folder": "Dossier des journaux",
   "Logs {n}": "Journaux {n}",

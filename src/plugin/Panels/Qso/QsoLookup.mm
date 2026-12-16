@@ -37,12 +37,13 @@ namespace newqso {
 
 // ── New QSO: call lookup, distance, hunting history ─────────────────────────
 
-std::string qsoValue(const char *name) {
-    std::string v = [gNewQso.qso valueForField:name];
+static std::string trimmed(std::string v) {
     while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
     while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(0, 1);
     return v;
 }
+
+std::string qsoValue(const char *name) { return trimmed([gNewQso.qso valueForField:name]); }
 
 // Fill a shown, still empty field, remembering it so a new call can take it back.
 static void lookupFill(const std::string &name, const std::string &value) {
@@ -122,16 +123,24 @@ void showLookupInfo() {
 
 // QSO Details (the Operating Console): who New QSO's call is and where, why the contact is worth
 // having (adif::contactInterest, against this log, as the Map's selected panel says it for a spot),
-// the lookup's facts, this QSO, and your QSOs with the call. Worked out only while it is open.
+// the lookup's facts, this QSO, and your QSOs with the call. Worked out only while it is open. After Log QSO, until the next call: the
+// QSO as logged, marked so, with no reasons to have it (the log has it now: a new DXCC is no longer new).
 void updateQsoDetails() {
     if (!gNewQso.qso || !panels::shown(adif::layout::kQsoDetails)) return;
     currentqso::Details d;
-    std::string call = qsoValue("CALL");
+    d.logged = holdingLogged();
+    auto value = [&](const char *name) {
+        if (!d.logged) return qsoValue(name);
+        for (const auto &[f, v] : currentqso::fields())
+            if (f == name) return trimmed(v);
+        return std::string();
+    };
+    std::string call = value("CALL");
     for (char &c : call) c = (char)std::toupper((unsigned char)c);
     if (call.empty()) return currentqso::setDetails(d);
     d.call = call;
     bool looked = gDetailsLookup.call == call;  // the lookup's facts are for this call
-    std::string name = qsoValue("NAME"), qth = qsoValue("QTH"), state = qsoValue("STATE");
+    std::string name = value("NAME"), qth = value("QTH"), state = value("STATE");
     if (looked) {
         if (name.empty()) name = gDetailsLookup.name;
         if (qth.empty()) qth = gDetailsLookup.qth;
@@ -165,12 +174,12 @@ void updateQsoDetails() {
     } catch (...) {
     }
     adif::ContactSubject c;
-    c.call = call, c.band = qsoValue("BAND"), c.mode = qsoValue("MODE");
-    c.date8 = qsoValue("QSO_DATE");
-    if (c.date8.empty() || gNewQso.qso.useCurrentTime) c.date8 = adifhost::utcNow("%Y%m%d");
-    std::string refs = qsoValue("POTA_REF"), sig = qsoValue("SIG");
+    c.call = call, c.band = value("BAND"), c.mode = value("MODE");
+    c.date8 = value("QSO_DATE");
+    if (c.date8.empty() || (gNewQso.qso.useCurrentTime && !d.logged)) c.date8 = adifhost::utcNow("%Y%m%d");
+    std::string refs = value("POTA_REF"), sig = value("SIG");
     c.program = !refs.empty() ? "POTA" : sig;
-    if (refs.empty()) refs = qsoValue("SIG_INFO");
+    if (refs.empty()) refs = value("SIG_INFO");
     for (size_t start = 0; start < refs.size();) {
         size_t comma = refs.find(',', start);
         std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
@@ -180,11 +189,12 @@ void updateQsoDetails() {
     }
     if (c.program.empty() && !c.refs.empty() && adif::isPotaRef(c.refs[0])) c.program = "POTA";
     c.activating = settings::activationActive.get();
-    for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(settings::mapWatch.get())))
-        d.why.push_back({(int)i.kind, i.text});
+    if (!d.logged)
+        for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(settings::mapWatch.get())))
+            d.why.push_back({(int)i.kind, i.text});
 
-    // This QSO, as it will be logged.
-    std::string freq = qsoValue("FREQ"), rstS = qsoValue("RST_SENT"), rstR = qsoValue("RST_RCVD");
+    // This QSO, as it will be logged (or was).
+    std::string freq = value("FREQ"), rstS = value("RST_SENT"), rstR = value("RST_RCVD");
     for (const std::string &part : {c.band, freq.empty() ? std::string() : freq + " MHz", c.mode})
         if (!part.empty()) d.qso += (d.qso.empty() ? "" : " \u00B7 ") + part;
     if (!rstS.empty() || !rstR.empty())
