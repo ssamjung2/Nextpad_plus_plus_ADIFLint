@@ -281,6 +281,7 @@ void recordPanel() {
 void settings() {
     {
         run("Settings...");
+        showSettingsPage(@"editor");  // made when first shown: run alone, no earlier part has shown it
         NSWindow *sw = settingsWindow();
         NSSwitch *countBox = sw ? toggleBeside(sw.contentView, @"Count lengths in characters, not bytes (for UTF-8 logs)") : nil;
         NSSwitch *colourBox = sw ? toggleBeside(sw.contentView, @"Colour ADIF syntax") : nil;
