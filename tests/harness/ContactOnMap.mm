@@ -700,6 +700,22 @@ void moves() {
         CHECK(meanwhile == closed && shows && zoomOf(mapPlace()) == zoomOf(closed) && markerSays().find("callbook") != std::string::npos,
               "the Map closed, nothing is done for the contact; opened, it shows it (%d, %s): %s", shows, mapPlace().c_str(), markerSays().c_str());
     }
+    {  // The Map's line for today: the last QSO's time as the Map writes times, its colon in its place.
+        NSDateFormatter *utc = [[NSDateFormatter alloc] init];
+        utc.dateFormat = @"yyyyMMdd";
+        utc.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+        utc.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        const std::string was = H.doc;
+        H.doc += "<CALL:5>K2TOD <QSO_DATE:8>" + std::string([utc stringFromDate:NSDate.date].UTF8String) +
+                 " <TIME_ON:4>0854 <BAND:3>20m <MODE:2>CW <EOR>\n";
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        NSTextField *today = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.today");
+        waitUntil([&] { return [today.stringValue containsString:@"K2TOD"]; }, 5);
+        CHECK([today.stringValue containsString:@"the last at 08:54, K2TOD."], "the Map's line for today: %s", today.stringValue.UTF8String);
+        H.doc = was;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        pump(0.3);
+    }
     setHook(nullptr);
     empty();
     [mapw performClose:nil];

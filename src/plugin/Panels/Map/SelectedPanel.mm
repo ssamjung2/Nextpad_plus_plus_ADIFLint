@@ -1141,7 +1141,7 @@ void showSituation() {
     else {
         std::string bands;
         for (const std::string &b : g.todayBands) bands += (bands.empty() ? "" : ", ") + b;
-        std::string time = g.lastTime.size() >= 4 ? g.lastTime.substr(0, 2) + ":" + g.lastTime.substr(2, 2) : g.lastTime;
+        std::string time = g.lastTime.substr(0, 5);  // "08:54": written already (adif::displayTime), its seconds left out
         line = trp("Today (UTC): {n} QSO (CW {cw}, phone {phone}, data {data}) on {bands}; the last at {time}, {call}.",
                    "Today (UTC): {n} QSOs (CW {cw}, phone {phone}, data {data}) on {bands}; the last at {time}, {call}.", (long long)g.today,
                    {{"cw", std::to_string(g.todayModes[0])}, {"phone", std::to_string(g.todayModes[1])}, {"data", std::to_string(g.todayModes[2])},
