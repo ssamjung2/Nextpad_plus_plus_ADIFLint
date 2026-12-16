@@ -46,6 +46,15 @@ void downloads();
 void changes();
 /// The search's results list: typed, chosen by the keyboard, the sidebar back.
 void results();
+/// What is typed and not saved stays while a page fills again (Spot Sources, Database); a section's panel leaves nothing behind; a drag
+/// writes ADIFLint.ini once.
+void kept();
+/// Settings' pages with its window closed: the changes they observe do nothing until it opens again (measured).
+void quiet();
+/// Search's rows of the accounts set up: each placed in its card; none for a row the card hides.
+void found();
+/// What Settings tells VoiceOver (search's count, Test Sign-In's result, Check Size's outcome); each i named by what it explains.
+void said();
 /// Settings made with no page, each page made when first shown and kept; what is set for a page not made yet set when it is made; search
 /// making no page; each deep link as the first thing, landing as base42's; Spot Configuration and Your Station before Settings.
 void lazy();
@@ -94,6 +103,8 @@ void fields();
 void lookups();
 /// A callbook's answer that comes after Log QSO: the next contact's fields stay empty; the call typed again is looked up again.
 void lateAnswer();
+/// New QSO's spot boxes, hidden and shown, through a burst of spot feed changes: measured.
+void quietSpots();
 }  // namespace newqso
 
 #pragma mark - EnrichLog

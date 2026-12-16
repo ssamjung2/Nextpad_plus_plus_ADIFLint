@@ -121,6 +121,26 @@ void capture() {
     CHECK(appState(@"a1") == "Hearing" && appState(@"a3") == "Listening" &&
               [((NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1")).stringValue containsString:@"Last heard"],
           "WSJT-X's card: Hearing, last heard; N1MM's Listening (%s, %s)", appState(@"a1").c_str(), appState(@"a3").c_str());
+    {  // Decodes from WSJT-X, already Hearing, a main-queue turn apart: none changes its state, so none tells the others (Sync
+       // Activity, Settings' pages); its card's "Last heard" line follows each second on its own. Measured: the posts over 20 decodes.
+        __block int posts = 0;
+        id token = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFApplicationsChanged" object:nil queue:nil
+                                                               usingBlock:^(NSNotification *) { ++posts; }];
+        for (int i = 0; i < 20; ++i) {
+            sendUdp(base, wsjtxMessage(2) + qString("decode"));
+            pump(0.05);
+        }
+        pump(0.2);
+        [NSNotificationCenter.defaultCenter removeObserver:token];
+        NSTextField *heardLine = (NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1");
+        NSString *was = heardLine.stringValue ?: @"";
+        pump(1.5);
+        NSString *now = heardLine.stringValue ?: @"";
+        std::printf("measure: 20 decodes from WSJT-X while Hearing: %d applications-changed posts\n", posts);
+        CHECK(posts == 0 && appState(@"a1") == "Hearing" && [now containsString:@"Last heard"] && ![now isEqualToString:was],
+              "20 decodes from WSJT-X while Hearing: %d changes told (none); its card's line follows on its own ('%s', then '%s')", posts,
+              was.UTF8String, now.UTF8String);
+    }
     // Each source's state as the strip above the list shows it (its symbol, and what VoiceOver says), for the check once the
     // last of them has shown.
     std::vector<StateLook> sourceLooks;

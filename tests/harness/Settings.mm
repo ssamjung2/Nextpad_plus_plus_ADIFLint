@@ -9,6 +9,7 @@
 #import "Harness.h"
 #import "Parts.h"
 #include "../tqsl_fixture.h"
+#include "adif_db.h"
 #include "adif_profiles.h"
 
 #include <mach/mach_time.h>
@@ -72,6 +73,33 @@ static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
 
 void search() {
     welcomeMade();
+    {  // A local logbook is found by its name before the Database page is made in the session (search reads the logbooks itself, as the
+       // page would); a search with no database yet makes none.
+        id finder = settingsObject();
+        auto results = [&](NSString *query) {
+            return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"), query);
+        };
+        NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
+        const bool had = [NSFileManager.defaultManager fileExistsAtPath:file];
+        if (!had) results(@"Field Day 2026");  // none yet: one is not made (with one, the logbook goes in before a search reads it)
+        const bool unmade = had || ![NSFileManager.defaultManager fileExistsAtPath:file];
+        adif::db::Database db;
+        std::string error;
+        long long book = db.open(file.UTF8String, &error) ? db.createLogbook("Field Day 2026", "W9BEN", "2026-12-15T00:00:00Z", &error) : -1;
+        db.close();
+        NSString *card = [NSString stringWithFormat:@"settings.db.disclosure.db.book.%lld", book];
+        bool named = false;
+        for (NSArray<NSString *> *r in results(@"Field Day 2026")) named |= [r[0] isEqualToString:@"database"] && [r[1] isEqualToString:card];
+        NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"madePagesForTests"));
+        const bool pageUnmade = ![made containsObject:@"database"];
+        if (db.open(file.UTF8String, &error)) db.deleteLogbook(book, &error);  // as it was: no logbook (the page's checks below)
+        db.close();
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFDatabaseChanged" object:nil];  // as another writer says it
+        CHECK(unmade && book > 0 && named && pageUnmade,
+              "Search names a local logbook (Field Day 2026, %lld) before the Database page is made (%d; unmade %d); a search made no "
+              "database (%d; one there already %d)",
+              book, named, pageUnmade, unmade, had);
+    }
     NSWindow *setW = windowIdentified(@"settings.window");
     NSSearchField *search = (NSSearchField *)viewWithIdentifier(setW.contentView.superview, @"settings.search");
     NSRect searchRect = [search convertRect:search.bounds toView:nil];
@@ -885,6 +913,38 @@ void search() {
         NSString *restored = ((NSTextField *)viewWithIdentifier(dbPage, @"settings.db.status.db.backup")).stringValue ?: @"";
         CHECK(backupFile && deleted && viewWithIdentifier(dbPage, @"settings.db.card.db.book.1") && [restored hasPrefix:@"Restored from"],
               "backed up, deleted, restored: %s", restored.UTF8String);
+        {  // Clear Recorded Spots asks first, with their count, as Delete does: Cancel keeps them.
+            NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
+            auto spotsNow = [&] {
+                adif::db::Database d;
+                std::string error;
+                long long n = d.open(file.UTF8String, &error) ? d.spotCount() : -1;
+                d.close();
+                return n;
+            };
+            long long was = spotsNow();
+            {  // two spots, as the feeds' are recorded, through a connection of the harness's own
+                adif::db::Database d;
+                std::string error;
+                std::vector<adif::Spot> two(2);
+                for (size_t i = 0; i < two.size(); ++i)
+                    two[i].key = "clear-" + std::to_string(i), two[i].epoch = (long long)time(nullptr), two[i].activator = "K5ABC", two[i].khz = "14062",
+                    two[i].band = "20m", two[i].mode = "CW";
+                if (d.open(file.UTF8String, &error)) d.addSpots(two, (long long)time(nullptr), &error);
+                d.close();
+            }
+            long long planted = spotsNow();
+            SheetQuestion keepThem = askedBy((NSButton *)viewWithIdentifier(dbPage, @"settings.db.spots.clear"), @"Clear", @"Cancel", setW);
+            long long afterCancel = spotsNow();
+            SheetQuestion clearThem = askedBy((NSButton *)viewWithIdentifier(dbPage, @"settings.db.spots.clear"), @"Clear", @"Clear", setW);
+            pump(0.1);
+            long long afterClear = spotsNow();
+            std::string expected = "Clear " + std::to_string(planted) + " recorded spots?";
+            CHECK(planted == was + 2 && keepThem.ok && keepThem.message == expected &&
+                      keepThem.details == "They come back only from a backup that has them." && afterCancel == planted && clearThem.ok && afterClear == 0,
+                  "Clear Recorded Spots asks first: %s; \"%s\" \"%s\"; Cancel keeps the %lld spots (%lld), Clear removes them (%lld)",
+                  keepThem.said.c_str(), keepThem.message.c_str(), keepThem.details.c_str(), planted, afterCancel, afterClear);
+        }
         [(NSButton *)viewWithIdentifier(dbPage, @"settings.db.backup.check") performClick:nil];
         NSString *checked = ((NSTextField *)viewWithIdentifier(dbPage, @"settings.db.status.db.backup")).stringValue ?: @"";
         CHECK([checked containsString:@"sound"], "checked and compacted: %s", checked.UTF8String);
@@ -2530,6 +2590,15 @@ void downloads() {
 
 namespace {
 
+// A section panel's document (ADIFSettingsDocument), where the section's controls go while it is open.
+NSView *sectionDocument(NSWindow *pw) {
+    NSMutableArray *scrolls = [NSMutableArray array];
+    collect(pw.contentView, NSScrollView.class, scrolls);
+    for (NSScrollView *s in scrolls)
+        if ([s.documentView isKindOfClass:NSClassFromString(@"ADIFSettingsDocument")]) return s.documentView;
+    return nil;
+}
+
 // The identifiers under `root` that begin with `prefix` ("settings.spots.card.node."), in no order.
 NSSet<NSString *> *identifiersFrom(NSView *root, NSString *prefix) {
     NSMutableSet *out = [NSMutableSet set];
@@ -2994,6 +3063,286 @@ void removes() {
               "they were",
               activeGone, profileNames().c_str(), iniValue("qsoProfile").c_str(), iniValue("profileDefault").c_str());
     }
+    doneWithSettings();
+}
+
+#pragma mark - What is typed and not saved
+
+// What is typed in Settings and not yet saved stays while its page fills again: a Spot Sources card's and PSKReporter's fields through a
+// status snapshot, Settings opened again and a section's panel opened (each fills Spot Sources), a logbook's name through a batch of
+// recorded spots. A section's panel opened and closed leaves nothing in its window. A card dragged writes ADIFLint.ini only when dropped.
+void kept() {
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    if (!w) return;
+    [w makeKeyAndOrderFront:nil];
+    showSettingsPage(@"spot-sources");
+    NSView *page = viewWithIdentifier(w.contentView, @"settings.page.spot-sources");
+    NSSet *nodesBefore = identifiersFrom(page, @"settings.spots.card.node.");
+    [(NSButton *)viewWithIdentifier(page, @"settings.spots.add") performClick:nil];
+    waitUntil([&] { return w.attachedSheet != nil; }, 5);
+    NSWindow *addSheet = w.attachedSheet;
+    [(NSButton *)viewWithIdentifier(addSheet.contentView, @"spots.add.cluster") performClick:nil];
+    ((NSComboBox *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.node")).stringValue = @"127.0.0.1:1";
+    ((NSTextField *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.nodename")).stringValue = @"Kept node";
+    [(NSButton *)viewWithIdentifier(addSheet.contentView, @"settings.spots.add.save") performClick:nil];
+    waitUntil([&] { return !w.attachedSheet; }, 5);
+    NSString *card = newIdentifier(page, @"settings.spots.card.node.", nodesBefore);
+    NSString *node = [card substringFromIndex:@"settings.spots.card.node.".length];
+    NSString *loginId = [NSString stringWithFormat:@"settings.spots.%@.login", node];
+    NSView *cardView = viewWithIdentifier(page, card);
+    NSTextField *login = (NSTextField *)viewWithIdentifier(page, loginId), *pskCall = (NSTextField *)viewWithIdentifier(page, @"settings.spots.pskcall");
+    NSString *pskWas = pskCall.stringValue ?: @"";
+    login.stringValue = @"k9typed";
+    pskCall.stringValue = @"K9TYPED";
+    std::vector<std::string> through;
+    auto still = [&](const char *what) {
+        if (viewWithIdentifier(page, card) != cardView || viewWithIdentifier(page, loginId) != login || ![login.stringValue isEqualToString:@"k9typed"])
+            through.push_back(std::string(what) + ": the node's login \"" + (((NSTextField *)viewWithIdentifier(page, loginId)).stringValue.UTF8String ?: "") + "\"");
+        if (![pskCall.stringValue isEqualToString:@"K9TYPED"])
+            through.push_back(std::string(what) + ": PSKReporter's callsign \"" + (pskCall.stringValue.UTF8String ?: "") + "\"");
+    };
+    ((void (*)(id, SEL))objc_msgSend)(settingsObject(), NSSelectorFromString(@"statusArrived"));
+    still("a status snapshot");
+    run("Settings...");
+    still("Settings opened again");
+    // Your Station's panel, opened and closed twice: Spot Sources filled each time; nothing left in the panel's window after.
+    NSWindow *pw = openSectionPanel(@"station");
+    NSView *doc = pw ? sectionDocument(pw) : nil;
+    std::vector<NSUInteger> counts{doc.subviews.count};
+    still("Your Station's panel opened");
+    for (int i = 0; i < 2 && pw; ++i) {
+        [pw performClose:nil];
+        waitUntil([&] { return !pw.visible; }, 5);
+        counts.push_back(doc.subviews.count);
+        if (i == 0) openSectionPanel(@"station"), counts.push_back(doc.subviews.count);
+    }
+    std::string said, lost;
+    for (NSUInteger c : counts) said += (said.empty() ? "" : ", ") + std::to_string(c);
+    for (const std::string &t : through) lost += (lost.empty() ? "" : "; ") + t;
+    CHECK(card && login && cardView && through.empty(), "Spot Sources keeps what is typed and not saved (a node's login, PSKReporter's callsign) through %s",
+          through.empty() ? "a status snapshot, Settings opened again and Your Station's panel opened" : lost.c_str());
+    CHECK(doc && counts.size() == 4 && counts[0] > 0 && counts[1] == counts[0] - 1 && counts[2] == counts[0] && counts[3] == counts[1],
+          "Your Station's panel holds its section while open, and leaves nothing once closed, each time (views in its document, open and closed "
+          "twice: %s)", said.c_str());
+    // As it was: the node removed, PSKReporter's callsign as saved.
+    askedBy((NSButton *)viewWithIdentifier(page, [NSString stringWithFormat:@"settings.spots.%@.remove", node]), @"Remove", @"Remove", w);
+    pskCall.stringValue = pskWas;
+
+    {  // A card dragged: the pills follow it, and ADIFLint.ini is written when it is dropped, not at each step.
+        NSView *spothole = viewWithIdentifier(page, @"settings.spots.card.spothole"), *psk = viewWithIdentifier(page, @"settings.spots.card.psk");
+        NSStackView *column = (NSStackView *)spothole.superview;
+        auto index = [&](NSView *v) { return [column.arrangedSubviews indexOfObject:v]; };
+        __block int during = 0, dropped = 0;
+        __block bool dragging = false;
+        NSMutableArray<NSString *> *duringKeys = [NSMutableArray array];
+        id token = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFSettingChanged" object:nil queue:nil usingBlock:^(NSNotification *n) {
+            bool spots = false;  // the cards' order, or the nodes' (the window's frame, kept a moment after its resize, is not the drag's)
+            for (NSString *k in n.userInfo[@"keys"] ?: @[]) spots |= [k hasPrefix:@"spots"] || [k hasPrefix:@"cluster"];
+            if (!spots) return;
+            ++(dragging ? during : dropped);
+            if (dragging) [duringKeys addObjectsFromArray:n.userInfo[@"keys"]];
+        }];
+        NSRect frameWas = w.frame;
+        [w setFrame:NSMakeRect(NSMinX(frameWas), NSMinY(frameWas), NSWidth(frameWas), 1700) display:NO];  // both cards in view: no scrolling
+        [w.contentView layoutSubtreeIfNeeded];
+        [spothole scrollRectToVisible:spothole.bounds];
+        [w.contentView layoutSubtreeIfNeeded];
+        auto mouse = [&](NSEventType type, NSPoint p) {
+            return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
+                                       context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+        };
+        NSView *title = viewWithIdentifier(psk, @"source.title");
+        NSRect t = [title convertRect:title.bounds toView:nil];
+        NSPoint p = NSMakePoint(NSMidX(t), NSMidY(t));
+        const bool below = index(psk) > index(spothole);
+        dragging = true;
+        [w sendEvent:mouse(NSEventTypeLeftMouseDown, p)];
+        for (int i = 0; i < 60 && index(psk) > index(spothole); ++i) {
+            NSRect target = [spothole convertRect:spothole.bounds toView:nil];
+            p.y = MIN(p.y + 24, NSMaxY(target) + 8);
+            [w sendEvent:mouse(NSEventTypeLeftMouseDragged, p)];
+            pump(0.02);
+        }
+        const bool moved = index(psk) < index(spothole);
+        dragging = false;
+        [w sendEvent:mouse(NSEventTypeLeftMouseUp, p)];
+        pump(0.4);
+        [NSNotificationCenter.defaultCenter removeObserver:token];
+        const std::string order = iniValue("spotsOrder");
+        const bool kept = order.find("psk") < order.find("spothole") && order.find("spothole") != std::string::npos;
+        // As it was: Spothole first again.
+        NSMutableArray *heads = [NSMutableArray array];
+        collect(spothole, NSClassFromString(@"ADIFCardLiftHeader"), heads);
+        NSMenu *moves = [(NSView *)heads.firstObject menuForEvent:[NSApp currentEvent]];
+        NSInteger at = [moves indexOfItemWithTitle:@"Move to Top"];
+        if (at >= 0 && [moves itemAtIndex:at].enabled) [moves performActionForItemAtIndex:at];
+        [w setFrame:frameWas display:NO];
+        CHECK(below && moved && kept && during == 0 && dropped > 0,
+              "PSKReporter's card dragged above Spothole's (%d, %d): settings changed (ADIFLint.ini written) %d times during the drag (%s), %d at "
+              "the drop, the order kept (%s)",
+              below, moved, during, [duringKeys componentsJoinedByString:@","].UTF8String, dropped, order.c_str());
+    }
+
+    {  // A logbook's name typed and not renamed stays through a batch of recorded spots (the database's change notice).
+        showSettingsPage(@"database");
+        NSView *dbPage = viewWithIdentifier(w.contentView, @"settings.page.database");
+        NSTextField *name = (NSTextField *)viewWithIdentifier(dbPage, @"settings.db.book.1.name");
+        NSString *was = name.stringValue ?: @"";
+        name.stringValue = @"Typed, not renamed";
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFDatabaseChanged" object:nil];
+        NSTextField *now = (NSTextField *)viewWithIdentifier(dbPage, @"settings.db.book.1.name");
+        CHECK(name && now == name && [now.stringValue isEqualToString:@"Typed, not renamed"],
+              "A logbook's name being typed stays through a batch of recorded spots (\"%s\"; its field kept %d)", now.stringValue.UTF8String, now == name);
+        name.stringValue = was;
+    }
+    doneWithSettings();
+}
+
+#pragma mark - Each account's rows in search
+
+// Search's rows of the accounts set up: each placed in its card by the name the card shows, so the same row of two accounts reads
+// apart (to VoiceOver too, which reads a result's name and place); none for a row its card hides (Log callsign, a new card's; the
+// user row of a service signed in with a key alone).
+void found() {
+    run("Settings...");
+    if (!settingsWindow()) return;
+    id finder = settingsObject();
+    auto results = [&](NSString *query) {
+        return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"), query);
+    };
+    NSMutableArray<NSString *> *places = [NSMutableArray array];
+    NSMutableSet<NSString *> *distinct = [NSMutableSet set];
+    for (NSArray<NSString *> *r in results(@"Test Sign-In"))
+        if ([r[1] hasSuffix:@"/account.test"]) [places addObject:r[3]], [distinct addObject:r[3]];
+    std::string hidden;
+    NSArray *keyOnly = @[ @"qrz-logbook", @"clublog", @"wrl", @"clubsota", @"eqsl-info", @"dxqso" ];
+    for (NSString *query in @[ @"Log callsign", @"Username" ])
+        for (NSArray<NSString *> *r in results(query)) {
+            NSString *card = [r[1] componentsSeparatedByString:@"/"].firstObject;
+            NSString *service = [card hasPrefix:@"settings.account."] ? [card substringFromIndex:@"settings.account.".length] : @"";
+            service = [service componentsSeparatedByString:@"."].firstObject;
+            if ([r[1] hasSuffix:@"/account.log"] || ([r[1] hasSuffix:@"/account.user"] && [keyOnly containsObject:service]))
+                hidden += std::string(hidden.empty() ? "" : ", ") + r[1].UTF8String;
+        }
+    CHECK(places.count >= 2 && distinct.count == places.count && ![distinct containsObject:@"Accounts › Accounts"] && hidden.empty(),
+          "Search's Test Sign-In rows, one an account, each placed in its card (%s); none for a row the card hides (%s)",
+          [places componentsJoinedByString:@"; "].UTF8String, hidden.empty() ? "none" : hidden.c_str());
+    doneWithSettings();
+}
+
+#pragma mark - What VoiceOver is told
+
+// Settings tells VoiceOver what changes away from the keyboard: search's count as the query is typed (or that none match), an account's
+// Test Sign-In result, Check Size's outcome; read as said (+[ADIFAnnouncements lastSaid]: VoiceOver itself isn't run). Each i is named
+// by what it explains, its help the details; its tracking area its own, another's left on the button.
+void said() {
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    if (!w) return;
+    auto lastSaid = [] {
+        NSString *s = ((NSString * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFAnnouncements"), NSSelectorFromString(@"lastSaid"));
+        return std::string(s.UTF8String ?: "");
+    };
+    NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
+    search.stringValue = @"zzqx";
+    [search sendAction:search.action to:search.target];
+    std::string none = lastSaid();
+    search.stringValue = @"Test Sign-In";
+    [search sendAction:search.action to:search.target];
+    std::string some = lastSaid();
+    NSUInteger found = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(settingsObject(), NSSelectorFromString(@"settingsResultsFor:"), @"Test Sign-In").count;
+    search.stringValue = @"";
+    [search sendAction:search.action to:search.target];
+    // QRZ.com's Test Sign-In (test data): its result said with its name.
+    showSettingsPage(@"accounts");
+    SettingsRow qrz = accountRow(w, @"settings.account.qrz-xml");
+    openAccount(qrz);
+    [findButton(qrz.box, @"Test Sign-In") performClick:nil];
+    waitUntil([&] { return ![qrz.pill.stringValue isEqualToString:@"Signing in…"]; });
+    std::string tested = lastSaid();
+    // Check Size (test data): its outcome said.
+    openSettingsGroup(w, @"settings.mapdetail");
+    NSPopUpButton *region = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.region");
+    NSSegmentedControl *level = (NSSegmentedControl *)viewWithIdentifier(w.contentView, @"settings.mapdetail.level");
+    NSTextField *status = (NSTextField *)viewWithIdentifier(w.contentView, @"settings.mapdetail.status");
+    [region selectItemAtIndex:[region indexOfItemWithRepresentedObject:@"state:WI"]];
+    level.selectedSegment = 2;
+    [level sendAction:level.action to:level.target];
+    press((NSButton *)viewWithIdentifier(w.contentView, @"settings.mapdetail.check"));
+    bool checked = waitUntil([&] { return [status.stringValue containsString:@"Press Download"]; }, 40);
+    std::string sizeSaid = lastSaid();
+    std::string expectSome = std::to_string(found) + " matching settings";
+    CHECK(none == "No matching settings." && some == expectSome && tested == "QRZ.com: Signed in" && checked && sizeSaid == (status.stringValue.UTF8String ?: ""),
+          "Said to VoiceOver: a search with none '%s', one with %lu '%s'; QRZ.com's Test Sign-In '%s'; Check Size's outcome '%s'", none.c_str(),
+          (unsigned long)found, some.c_str(), tested.c_str(), sizeSaid.c_str());
+    // Each i in the pages made: named by what it explains, its details its help; one's tracking area its own.
+    NSMutableArray *infos = [NSMutableArray array];
+    for (NSString *page in @[ @"accounts", @"spot-sources", @"database", @"data" ]) {
+        showSettingsPage(page);
+        collect(w.contentView, NSClassFromString(@"ADIFInfoButton"), infos);
+    }
+    std::string unnamed;
+    for (NSButton *b in infos)
+        if (![b.accessibilityLabel hasPrefix:@"More information about "] || b.accessibilityLabel.length <= @"More information about ".length ||
+            ![b.accessibilityHelp isEqualToString:[b valueForKey:@"details"]] || !b.accessibilityHelp.length)
+            unnamed += std::string(unnamed.empty() ? "" : "; ") + (b.accessibilityLabel.UTF8String ?: "") + " (help " + (b.accessibilityHelp.length ? "set" : "none") + ")";
+    NSButton *one = infos.firstObject;
+    NSTrackingArea *another = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                             owner:w userInfo:nil];
+    [one addTrackingArea:another];
+    [one updateTrackingAreas];
+    const bool kept = [one.trackingAreas containsObject:another];
+    [one removeTrackingArea:another];
+    CHECK(infos.count >= 3 && unnamed.empty() && kept, "%lu i buttons, each named by what it explains, its help the details (not: %s); another's tracking "
+          "area left on one as it updates its own (%d); first: '%s'", (unsigned long)infos.count, unnamed.empty() ? "none" : unnamed.c_str(), kept,
+          one.accessibilityLabel.UTF8String);
+    doneWithSettings();
+}
+
+#pragma mark - Quiet while closed
+
+// Settings' pages, once made, are kept for the session with its window. Closed, they do nothing for the database's, Sync's, the
+// applications' and the spot feeds' changes, and what changed meanwhile shows when Settings opens again. Measured: 100 of each change
+// with the window closed: their time, the whole window's summaries, and the Keychain's reads on the main thread.
+void quiet() {
+    run("Settings...");
+    if (!settingsWindow()) return;
+    for (NSString *page in @[ @"database", @"sync", @"spot-sources", @"applications" ]) showSettingsPage(page);
+    pump(0.3);
+    doneWithSettings();
+    pump(0.3);
+    NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
+    long long spots = -1;
+    {  // a spot recorded while it is closed, through a connection of the harness's own
+        adif::db::Database d;
+        std::string error;
+        adif::Spot one;
+        one.key = "quiet-1", one.epoch = (long long)time(nullptr), one.activator = "K5ABC", one.khz = "14062", one.band = "20m", one.mode = "CW";
+        if (d.open(file.UTF8String, &error)) d.addSpots({one}, (long long)time(nullptr), &error), spots = d.spotCount();
+        d.close();
+    }
+    listenToSignposts(true);
+    uint64_t t0 = mach_absolute_time();
+    for (int i = 0; i < 100; ++i)
+        for (NSString *name in @[ @"ADIFDatabaseChanged", @"ADIFSyncChangedNotification", @"ADIFApplicationsChanged", @"ADIFSpotsChanged" ])
+            [NSNotificationCenter.defaultCenter postNotificationName:name object:nil];
+    uint64_t t1 = mach_absolute_time();
+    int summaries = count("summarize", true, t0, t1), reads = 0;
+    for (const Signpost &s : signpostsSoFar()) reads += s.main && isStoreRead(s) && s.start >= t0 && s.end <= t1;
+    listenToSignposts(false);
+    mach_timebase_info_data_t tb;
+    mach_timebase_info(&tb);
+    double ms = (double)(t1 - t0) * tb.numer / tb.denom / 1e6;
+    std::printf("measure: 400 changes with Settings closed: %.2f ms, %d whole-window summaries, %d main-thread Keychain reads\n", ms, summaries, reads);
+    run("Settings...");
+    showSettingsPage(@"database");
+    NSString *line = ((NSTextField *)viewWithIdentifier(settingsWindow().contentView, @"settings.db.status.db.spots")).stringValue ?: @"";
+    NSString *count_ = [NSString stringWithFormat:@"%lld spot", spots];
+    CHECK(summaries == 0 && reads == 0 && spots > 0 && [line hasPrefix:count_],
+          "400 changes with Settings closed (100 each of the database's, Sync's, the applications' and the spot feeds'): %.2f ms, %d whole-window "
+          "summaries (none), %d Keychain reads on the main thread (none); opened again, Database shows the spot recorded meanwhile ('%s')",
+          ms, summaries, reads, line.UTF8String);
     doneWithSettings();
 }
 

@@ -9,6 +9,9 @@
 #import "Harness.h"
 #import "Parts.h"
 
+#include <mach/mach_time.h>
+#include <mutex>
+
 namespace newqso {
 
 static NSWindow *qw;  // New QSO, as logging() opened it
@@ -359,6 +362,72 @@ void lateAnswer() {
     notify(NPPN_BUFFERACTIVATED);
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
+}
+
+namespace {
+// The Keychain's credential reads on the main thread, and New QSO's spot boxes refreshed (each refresh, and its time), through the
+// plugin's timing hook (Foundation/Signposts.h).
+std::mutex gReadsLock;
+int gMainReads = 0, gBoxes = 0;
+uint64_t gBoxesTime = 0;
+void readsHook(const char *name, const char *, uint64_t start, uint64_t end, bool main) {
+    std::lock_guard<std::mutex> hold(gReadsLock);
+    gMainReads += main && !std::strcmp(name, "savedCredential");
+    if (!std::strcmp(name, "spotBoxes")) ++gBoxes, gBoxesTime += end - start;
+}
+using Hook = void (*)(const char *, const char *, uint64_t, uint64_t, bool);
+void hookReads(bool on) {
+    ((void (*)(id, SEL, Hook))objc_msgSend)(NSClassFromString(@"ADIFSignposts"), NSSelectorFromString(@"setTimingHook:"), on ? readsHook : nullptr);
+}
+int mainReads() {
+    std::lock_guard<std::mutex> hold(gReadsLock);
+    return gMainReads;
+}
+std::pair<int, uint64_t> boxes() {
+    std::lock_guard<std::mutex> hold(gReadsLock);
+    return {gBoxes, gBoxesTime};
+}
+}  // namespace
+
+// New QSO's spot boxes and the spot feeds' changes (one at most every half second while a feed brings spots): hidden, it does nothing
+// for them (shown again, its check refreshes them); shown, the spotting accounts' credentials are read from the Keychain once, not
+// on each change. Measured: 200 changes each way, the boxes' refreshes and their time, and the Keychain's reads on the main thread.
+void quietSpots() {
+    run("New QSO...");
+    NSWindow *w = qsoWindow();
+    CHECK(w != nil, "New QSO shown");
+    if (!w) return;
+    pump(0.5);
+    hookReads(true);
+    auto burst = [&](int *reads, int *refreshes) {
+        int was = mainReads();
+        auto [n0, t0] = boxes();
+        for (int i = 0; i < 200; ++i) [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil];
+        auto [n1, t1] = boxes();
+        *reads = mainReads() - was;
+        *refreshes = n1 - n0;
+        mach_timebase_info_data_t tb;
+        mach_timebase_info(&tb);
+        return (double)(t1 - t0) * tb.numer / tb.denom / 1e6;
+    };
+    int shownReads = 0, hiddenReads = 0, shownBoxes = 0, hiddenBoxes = 0;
+    double shownMs = burst(&shownReads, &shownBoxes);
+    [w performClose:nil];
+    pump(0.3);
+    const bool hidden = !w.visible;
+    double hiddenMs = burst(&hiddenReads, &hiddenBoxes);
+    hookReads(false);
+    run("New QSO...");
+    pump(0.5);
+    const bool again = qsoWindow().visible;
+    std::printf("measure: New QSO's spot boxes, 200 spots changes: shown %d refreshes in %.2f ms, %d main-thread Keychain reads; hidden %d "
+                "refreshes in %.2f ms, %d reads\n",
+                shownBoxes, shownMs, shownReads, hiddenBoxes, hiddenMs, hiddenReads);
+    CHECK(hidden && again && shownBoxes == 200 && shownReads <= 3 && hiddenBoxes == 0,
+          "New QSO's spot boxes, 200 spots changes: shown, %d refreshes in %.2f ms and %d Keychain reads on the main thread (the accounts' once "
+          "at most); hidden, %d refreshes (none) in %.2f ms (%d reads, all the app's); shown again (%d)",
+          shownBoxes, shownMs, shownReads, hiddenBoxes, hiddenMs, hiddenReads, again);
+    [qsoWindow() orderOut:nil];
 }
 
 }  // namespace newqso
