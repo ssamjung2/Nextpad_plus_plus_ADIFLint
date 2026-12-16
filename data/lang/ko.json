@@ -892,9 +892,6 @@
   "Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)": "식별: 교신 끝에, 긴 교신에서는 10분마다 내 호출부호(미국 기준, 다른 곳은 면허 규정대로)",
   "Import CSV": "CSV 가져오기",
   "Import from %s": "%s에서 가져오기",
-  "Import from LoTW": "LoTW에서 가져오기",
-  "Import from QRZ.com Logbook": "QRZ.com Logbook에서 가져오기",
-  "Import from eQSL": "eQSL에서 가져오기",
   "Import from:": "가져올 곳:",
   "Import only in ADIF {version}: {problem} ({schema}, for writing, rejects it; {generic}, for reading, accepts it.)": "ADIF {version}에서는 가져오기 전용: {problem} (쓰기용 {schema}은(는) 거부하고, 읽기용 {generic}은(는) 받아들입니다.)",
   "Import...": "가져오기...",
@@ -2177,10 +2174,7 @@
   "Upload them at pota.app, My Log Uploads.": "pota.app의 My Log Uploads에서 업로드하세요.",
   "Upload them at sotadata.org.uk.": "sotadata.org.uk에서 업로드하세요.",
   "Upload to %s": "%s에 업로드",
-  "Upload to Club Log": "Club Log에 업로드",
   "Upload to LoTW (TQSL)": "LoTW에 업로드(TQSL)",
-  "Upload to QRZ.com Logbook": "QRZ.com Logbook에 업로드",
-  "Upload to eQSL": "eQSL에 업로드",
   "Upload to:": "업로드할 곳:",
   "Upload {n} QSO|Upload {n} QSOs": {
    "other": "QSO {n}건 업로드"

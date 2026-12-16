@@ -892,9 +892,6 @@
   "Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)": "局名の送出: 交信の終わりに、長い交信では 10 分ごとに (米国の場合。ほかの国では免許の定めに従う)",
   "Import CSV": "CSV をインポート",
   "Import from %s": "%s からインポート",
-  "Import from LoTW": "LoTW からインポート",
-  "Import from QRZ.com Logbook": "QRZ.com Logbook からインポート",
-  "Import from eQSL": "eQSL からインポート",
   "Import from:": "インポート元:",
   "Import only in ADIF {version}: {problem} ({schema}, for writing, rejects it; {generic}, for reading, accepts it.)": "ADIF {version} ではインポート専用: {problem} (書き出し用の {schema} は拒否し、読み込み用の {generic} は受け入れます。)",
   "Import...": "インポート...",
@@ -2177,10 +2174,7 @@
   "Upload them at pota.app, My Log Uploads.": "pota.app の My Log Uploads でアップロードしてください。",
   "Upload them at sotadata.org.uk.": "sotadata.org.uk でアップロードしてください。",
   "Upload to %s": "%s にアップロード",
-  "Upload to Club Log": "Club Log にアップロード",
   "Upload to LoTW (TQSL)": "LoTW にアップロード (TQSL)",
-  "Upload to QRZ.com Logbook": "QRZ.com Logbook にアップロード",
-  "Upload to eQSL": "eQSL にアップロード",
   "Upload to:": "アップロード先:",
   "Upload {n} QSO|Upload {n} QSOs": {
    "other": "QSO を {n} 件アップロード"

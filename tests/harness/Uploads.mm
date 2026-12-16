@@ -779,6 +779,21 @@ void marks() {
           "Uploads, Upload refused after the log changed behind a hidden window: the unticked QSO stays unticked (%s), nothing sent: %s",
           findButton(qz.contentView, @"Upload 1 QSO") ? "so" : "ticked again", status(qz).c_str());
 
+    // Another member of the family chosen in the popup, its window titled in another language (made before a change of language):
+    // found all the same, it takes this window's place.
+    run("Upload to Club Log...");
+    NSWindow *cl = windowIdentified(@"upload.clublog.window");
+    NSString *clTitle = cl.title;
+    cl.title = @"Zu Club Log hochladen";
+    [cl orderOut:nil];
+    [qz makeKeyAndOrderFront:nil];
+    NSPopUpButton *family = (NSPopUpButton *)viewWithIdentifier(qz.contentView, @"family.popup");
+    [family selectItemWithTitle:@"Club Log"];
+    [family sendAction:family.action to:family.target];
+    CHECK(cl && cl.visible && !qz.visible, "Uploads, Club Log chosen in the family popup, its window titled in German: it shows (%s), in "
+          "QRZ's place (QRZ's hidden: %s)", cl.visible ? "so" : "not", qz.visible ? "no" : "yes");
+    if (clTitle) cl.title = clTitle;
+    [cl orderOut:nil];
     [qz orderOut:nil];
     H.bufferId = wasBuffer;
     H.path = wasPath;

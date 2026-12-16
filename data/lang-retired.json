@@ -1201,6 +1201,54 @@
     "ko": "IOTA groups confirmed, of those in IOTA's list"
    }
   },
+  "Import from LoTW": {
+   "translations": {
+    "de": "Von LoTW importieren",
+    "es": "Importar de LoTW",
+    "fr": "Importer depuis LoTW",
+    "ja": "LoTW からインポート",
+    "ko": "LoTW에서 가져오기"
+   },
+   "after": {
+    "de": "Import from %s",
+    "es": "Import from %s",
+    "fr": "Import from %s",
+    "ja": "Import from %s",
+    "ko": "Import from %s"
+   }
+  },
+  "Import from QRZ.com Logbook": {
+   "translations": {
+    "de": "Von QRZ.com Logbook importieren",
+    "es": "Importar de QRZ.com Logbook",
+    "fr": "Importer depuis QRZ.com Logbook",
+    "ja": "QRZ.com Logbook からインポート",
+    "ko": "QRZ.com Logbook에서 가져오기"
+   },
+   "after": {
+    "de": "Import from LoTW",
+    "es": "Import from LoTW",
+    "fr": "Import from LoTW",
+    "ja": "Import from LoTW",
+    "ko": "Import from LoTW"
+   }
+  },
+  "Import from eQSL": {
+   "translations": {
+    "de": "Von eQSL importieren",
+    "es": "Importar de eQSL",
+    "fr": "Importer depuis eQSL",
+    "ja": "eQSL からインポート",
+    "ko": "eQSL에서 가져오기"
+   },
+   "after": {
+    "de": "Import from QRZ.com Logbook",
+    "es": "Import from QRZ.com Logbook",
+    "fr": "Import from QRZ.com Logbook",
+    "ja": "Import from QRZ.com Logbook",
+    "ko": "Import from QRZ.com Logbook"
+   }
+  },
   "Info...": {
    "translations": {
     "de": "Info...",
@@ -3023,6 +3071,54 @@
     "fr": "Updated to %@: %zu entities.",
     "ja": "Updated to %@: %zu entities.",
     "ko": "Updated to %@: %zu entities."
+   }
+  },
+  "Upload to Club Log": {
+   "translations": {
+    "de": "Zu Club Log hochladen",
+    "es": "Subir a Club Log",
+    "fr": "Envoyer vers Club Log",
+    "ja": "Club Log にアップロード",
+    "ko": "Club Log에 업로드"
+   },
+   "after": {
+    "de": "Upload to %s",
+    "es": "Upload to %s",
+    "fr": "Upload to %s",
+    "ja": "Upload to %s",
+    "ko": "Upload to %s"
+   }
+  },
+  "Upload to QRZ.com Logbook": {
+   "translations": {
+    "de": "Zu QRZ.com Logbook hochladen",
+    "es": "Subir a QRZ.com Logbook",
+    "fr": "Envoyer vers QRZ.com Logbook",
+    "ja": "QRZ.com Logbook にアップロード",
+    "ko": "QRZ.com Logbook에 업로드"
+   },
+   "after": {
+    "de": "Upload to LoTW (TQSL)",
+    "es": "Upload to LoTW (TQSL)",
+    "fr": "Upload to LoTW (TQSL)",
+    "ja": "Upload to LoTW (TQSL)",
+    "ko": "Upload to LoTW (TQSL)"
+   }
+  },
+  "Upload to eQSL": {
+   "translations": {
+    "de": "Zu eQSL hochladen",
+    "es": "Subir a eQSL",
+    "fr": "Envoyer vers eQSL",
+    "ja": "eQSL にアップロード",
+    "ko": "eQSL에 업로드"
+   },
+   "after": {
+    "de": "Upload to QRZ.com Logbook",
+    "es": "Upload to QRZ.com Logbook",
+    "fr": "Upload to QRZ.com Logbook",
+    "ja": "Upload to QRZ.com Logbook",
+    "ko": "Upload to QRZ.com Logbook"
    }
   },
   "Upload...": {

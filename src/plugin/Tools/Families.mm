@@ -15,40 +15,40 @@ namespace families {
 namespace {
 
 struct Member {
-    NSString *label;    // in the popup
-    NSString *title;    // the window's title
-    void (*open)();     // shows the window
+    NSString *label;       // in the popup
+    NSString *identifier;  // the window's: found by it, as its title is in the language it was made in
+    void (*open)();        // shows the window
     bool remember = true;  // Import... opens it next time (not a window without the family popup)
 };
 
 const Member kImports[] = {
-    {N(@"LoTW"), N(@"Import from LoTW"), imports::cmdImportLotw},
-    {N(@"QRZ.com Logbook"), N(@"Import from QRZ.com Logbook"), imports::cmdImportQrzLogbook},
-    {N(@"eQSL"), N(@"Import from eQSL"), imports::cmdImportEqsl},
-    {@"eQSL.info", @"Import from eQSL.info", imports::cmdImportEqslInfo},
-    {@"DxQSO", @"Import from DxQSO", imports::cmdImportDxqso},
-    {N(@"CSV file"), N(@"Import CSV"), logtools::cmdImportCsv},
-    {N(@"WSJT-X log file"), N(@"Compare and Merge Logs"), logtools::cmdImportWsjtxLog, false},
+    {N(@"LoTW"), @"import.lotw.window", imports::cmdImportLotw},
+    {N(@"QRZ.com Logbook"), @"import.qrz.window", imports::cmdImportQrzLogbook},
+    {N(@"eQSL"), @"import.eqsl.window", imports::cmdImportEqsl},
+    {@"eQSL.info", @"import.eqslinfo.window", imports::cmdImportEqslInfo},
+    {@"DxQSO", @"import.dxqso.window", imports::cmdImportDxqso},
+    {N(@"CSV file"), @"import.csv.window", logtools::cmdImportCsv},
+    {N(@"WSJT-X log file"), @"compare.window", logtools::cmdImportWsjtxLog, false},
 };
 const Member kExports[] = {
-    {N(@"Activation logs (POTA, WWFF, SOTA)"), N(@"Export Activation Logs"), logtools::cmdExportPota},
-    {N(@"CSV"), N(@"Export CSV"), logtools::cmdExportCsv},
-    {N(@"Cabrillo"), N(@"Export Cabrillo"), logtools::cmdExportCabrillo},
-    {N(@"QSL labels (PDF)"), N(@"Print QSL Labels"), labels::cmdQslLabels},
+    {N(@"Activation logs (POTA, WWFF, SOTA)"), @"export.activations.window", logtools::cmdExportPota},
+    {N(@"CSV"), @"export.csv.window", logtools::cmdExportCsv},
+    {N(@"Cabrillo"), @"export.cabrillo.window", logtools::cmdExportCabrillo},
+    {N(@"QSL labels (PDF)"), @"export.labels.window", labels::cmdQslLabels},
 };
 const Member kUploads[] = {
-    {N(@"QRZ.com Logbook"), N(@"Upload to QRZ.com Logbook"), uploads::cmdUploadQrz},
-    {N(@"LoTW (TQSL)"), N(@"Upload to LoTW (TQSL)"), uploads::cmdUploadLotw},
-    {N(@"Club Log"), N(@"Upload to Club Log"), uploads::cmdUploadClubLog},
-    {N(@"eQSL"), N(@"Upload to eQSL"), uploads::cmdUploadEqsl},
-    {@"World Radio League", @"Upload to World Radio League", uploads::cmdUploadWrl},
-    {@"HRDLog.net", @"Upload to HRDLog.net", uploads::cmdUploadHrdlog},
-    {@"HamQTH", @"Upload to HamQTH", uploads::cmdUploadHamqth},
-    {@"eQSL.info", @"Upload to eQSL.info", uploads::cmdUploadEqslInfo},
-    {@"ClubsOTA", @"Upload to ClubsOTA", uploads::cmdUploadClubsota},
-    {@"Wavelog", @"Upload to Wavelog", uploads::cmdUploadWavelog},
-    {@"DxQSO", @"Upload to DxQSO", uploads::cmdUploadDxqso},
-    {@"QRZCQ", @"Upload to QRZCQ", uploads::cmdUploadQrzcq},
+    {N(@"QRZ.com Logbook"), @"upload.qrz.window", uploads::cmdUploadQrz},
+    {N(@"LoTW (TQSL)"), @"upload.lotw.window", uploads::cmdUploadLotw},
+    {N(@"Club Log"), @"upload.clublog.window", uploads::cmdUploadClubLog},
+    {N(@"eQSL"), @"upload.eqsl.window", uploads::cmdUploadEqsl},
+    {@"World Radio League", @"upload.wrl.window", uploads::cmdUploadWrl},
+    {@"HRDLog.net", @"upload.hrdlog.window", uploads::cmdUploadHrdlog},
+    {@"HamQTH", @"upload.hamqth.window", uploads::cmdUploadHamqth},
+    {@"eQSL.info", @"upload.eqslinfo.window", uploads::cmdUploadEqslInfo},
+    {@"ClubsOTA", @"upload.clubsota.window", uploads::cmdUploadClubsota},
+    {@"Wavelog", @"upload.wavelog.window", uploads::cmdUploadWavelog},
+    {@"DxQSO", @"upload.dxqso.window", uploads::cmdUploadDxqso},
+    {@"QRZCQ", @"upload.qrzcq.window", uploads::cmdUploadQrzcq},
 };
 
 const Member *members(Family f, size_t *n) {
@@ -65,9 +65,9 @@ const settings::Number &lastChosen(Family f) {
     return f == kImport ? settings::importLast : f == kExport ? settings::exportLast : settings::uploadLast;
 }
 
-NSWindow *windowTitled(NSString *title) {
+NSWindow *windowIdentified(NSString *identifier) {
     for (NSWindow *w in NSApp.windows)
-        if ([w.title isEqualToString:title]) return w;
+        if ([w.identifier isEqualToString:identifier]) return w;
     return nil;
 }
 
@@ -78,7 +78,7 @@ void open(Family f, NSInteger index, NSWindow *from) {
     if (index < 0 || (size_t)index >= n) index = 0;
     if (m[index].remember) lastChosen(f).set(index);
     m[index].open();
-    NSWindow *to = windowTitled(T(m[index].title));  // as the window shows it
+    NSWindow *to = windowIdentified(m[index].identifier);
     if (!from || !to || to == from) return;
     windowing::takePlace(to, from);
     [to makeKeyAndOrderFront:nil];

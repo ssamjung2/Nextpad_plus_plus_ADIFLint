@@ -1252,7 +1252,7 @@ void openUpload(adif::UploadService s) {
     u.service = s;
     if (!u.w) {
         NSString *title = [NSString stringWithFormat:T(@"Upload to %s"), adif::uploadServiceName(s)];
-        if (s == adif::UploadService::LoTW) title = @"Upload to LoTW (TQSL)";
+        if (s == adif::UploadService::LoTW) title = N(@"Upload to LoTW (TQSL)");
         // Each service's window by an id of its own, which its frame is kept under (TaskWindow.h): in UploadService's order.
         static const char *const kIds[] = {"qrz", "lotw", "clublog", "eqsl", "wrl", "hrdlog", "hamqth", "eqslinfo", "clubsota", "wavelog", "dxqso", "qrzcq"};
         static_assert(std::size(kIds) == adif::kUploadServices);
