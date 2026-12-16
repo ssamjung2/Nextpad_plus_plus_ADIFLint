@@ -517,6 +517,11 @@ void capture() {
         unsetenv("ADIFLINT_TEST_WATCH");
         [findButton(mw.contentView, @"Start") performClick:nil];
         pump(0.3);
+        // Its source button names it as it is (UTF-8), and VoiceOver says the same.
+        NSButton *jtdxSource = (NSButton *)viewWithIdentifier(mw.contentView, @"activity.source.a7");
+        std::string jtdxTitle = jtdxSource.title.UTF8String ?: "", jtdxSaid = voiceOverSays(jtdxSource);
+        CHECK(jtdxTitle == "Журнал-ß.adi 0" && jtdxSaid.find("Журнал-ß.adi 0") != std::string::npos,
+              "a watched file whose name isn't ASCII: its source button says it as it is (%s; %s)", jtdxTitle.c_str(), jtdxSaid.c_str());
         [findButton(mw.contentView, @"Stop") performClick:nil];
         pump(0.1);
         auto setOn = [&](NSString *id_, bool on) {

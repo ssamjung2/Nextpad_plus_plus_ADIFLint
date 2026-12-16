@@ -175,7 +175,7 @@ void fillSources() {
         const adif::apps::App *a = adif::apps::find(i.app);
         NSButton *b = (NSButton *)buttons[k + 1];
         std::string name = a->protocol == Protocol::FileWatch && !i.path.empty() ? baseName(i.path) : a->name;
-        b.title = [NSString stringWithFormat:@"%s %zu", name.c_str(), rowsOf(i.id)];
+        b.title = [NSString stringWithFormat:@"%@ %zu", ADIFString(name), rowsOf(i.id)];  // UTF-8: %s would read the bytes as Mac Roman
         applications::Status st = applications::status(i.id);
         ADIFCapabilityState like = !i.on                                  ? ADIFCapabilityOff
                                    : st.state == applications::kHearing   ? ADIFCapabilityActive
