@@ -145,6 +145,9 @@ void spots() {
         if (k3 >= 0) {
             [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)k3] byExtendingSelection:NO];
             [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
+            const std::string copiedSaid = lastAnnounced();
+            CHECK(copiedSaid.rfind("Copied K3MTO at KFF-5255 (14025 kHz", 0) == 0 && copiedSaid.find(") to New QSO.") != std::string::npos,
+                  "VoiceOver: the spot copied to New QSO, said: %s", copiedSaid.c_str());
             pump(0.3);
             NSWindow *qw5 = qsoWindow();
             CHECK(qw5 && [qsoControl(qw5, @"CALL").stringValue isEqualToString:@"K3MTO"] &&

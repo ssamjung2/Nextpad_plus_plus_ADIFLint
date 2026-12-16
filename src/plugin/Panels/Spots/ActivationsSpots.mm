@@ -199,6 +199,12 @@ static std::vector<Spot> spotholeSpots(NSArray<NSDictionary *> *list) {
     return all;
 }
 
+// The status line, said to VoiceOver too: a spot gone to New QSO, or a fetch that failed, happens where VoiceOver isn't.
+static void spotsSay(NSString *text, int severity) {
+    [spots.w setStatus:text severity:severity];
+    [spots.w announce:T(text)];
+}
+
 // Spothole: its programs once (outdoor ones with references; never SOTA, and not POTA or WWFF, read from
 // their own sites), then one request for all of them, filtered here, as Spothole asks of clients.
 static void spotholeFetch(NSString *agent, unsigned mine) {
@@ -210,7 +216,7 @@ static void spotholeFetch(NSString *agent, unsigned mine) {
             if (mine != spots.asked) return;  // you moved on meanwhile
             spots.loading = false;
             if (error) {
-                [spots.w setStatus:TF(@"Could not fetch spots from Spothole: {why}", @{@"why" : error}) severity:2];
+                spotsSay(TF(@"Could not fetch spots from Spothole: {why}", @{@"why" : error}), 2);
                 return;
             }
             spots.all = spotholeSpots(list);
@@ -225,7 +231,7 @@ static void spotholeFetch(NSString *agent, unsigned mine) {
         if (mine != spots.asked) return;
         if (error) {
             spots.loading = false;
-            [spots.w setStatus:TF(@"Could not reach Spothole: {why}", @{@"why" : error}) severity:2];
+            spotsSay(TF(@"Could not reach Spothole: {why}", @{@"why" : error}), 2);
             return;
         }
         for (NSDictionary *a in programs) {
@@ -239,7 +245,7 @@ static void spotholeFetch(NSString *agent, unsigned mine) {
         if (keep.length && [spots.activity itemWithTitle:keep]) [spots.activity selectItemWithTitle:keep];
         if (spots.programs.empty()) {
             spots.loading = false;
-            [spots.w setStatus:@"Spothole lists no programs to show." severity:2];
+            spotsSay(N(@"Spothole lists no programs to show."), 2);
             return;
         }
         fetchSpots();
@@ -267,7 +273,7 @@ static void clubsotaFetch(NSString *agent, unsigned mine) {
         if (error || status != 200) {
             adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(body));
             std::string why = error ? ADIFStd(error) : !r.error.empty() && r.error != "not a ClubsOTA reply" ? r.error : "HTTP " + std::to_string(status);
-            [spots.w setStatus:ADIFString(trf("Could not fetch spots from ClubsOTA: {why}", {{"why", why}})) severity:2];
+            spotsSay(ADIFString(trf("Could not fetch spots from ClubsOTA: {why}", {{"why", why}})), 2);
             return;
         }
         spots.all = clubsotaSpots(body);
@@ -294,7 +300,7 @@ static void spotsFetch() {
         if (mine != spots.asked) return;  // you moved on meanwhile
         spots.loading = false;
         if (error) {
-            [spots.w setStatus:TF(@"Could not fetch spots: {why}", @{@"why" : error}) severity:2];
+            spotsSay(TF(@"Could not fetch spots: {why}", @{@"why" : error}), 2);
             return;
         }
         if (program == adif::Program::WWFF) {
@@ -372,9 +378,8 @@ static void spotsUse(NSInteger row) {
     const Spot &sp = spots.all[spots.rowSpot[(size_t)row]];
     spots.handler(spots.spothole ? adif::spotholeSpotFields(sp.program, sp.activator, sp.khz, sp.mode, sp.refs, sp.grid)
                                  : adif::programSpotFields(spots.shown, sp.activator, sp.khz, sp.mode, sp.reference));
-    [spots.w setStatus:ADIFString(trf("Copied {call} at {ref} ({khz} kHz {mode}) to New QSO.",
-                                      {{"call", sp.activator}, {"ref", sp.reference}, {"khz", sp.khz}, {"mode", sp.mode}}))
-              severity:-1];
+    spotsSay(ADIFString(trf("Copied {call} at {ref} ({khz} kHz {mode}) to New QSO.",
+                            {{"call", sp.activator}, {"ref", sp.reference}, {"khz", sp.khz}, {"mode", sp.mode}})), -1);
 }
 
 }  // namespace activationsspots::internal
