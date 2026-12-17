@@ -719,14 +719,20 @@ void moves() {
         CHECK(meanwhile == closed && shows && zoomOf(mapPlace()) == zoomOf(closed) && markerSays().find("callbook") != std::string::npos,
               "the Map closed, nothing is done for the contact; opened, it shows it (%d, %s): %s", shows, mapPlace().c_str(), markerSays().c_str());
     }
-    {  // The Map's line for today: the last QSO's time as the Map writes times, its colon in its place.
+    {  // The Map's line for today: the last QSO's time as the Map writes times, its colon in its place. Today's QSOs the mode logged
+       // (W0TEST, at the time it ran) are left out of the log meanwhile, so K2TOD, at a fixed time, is the last whatever the clock says.
         NSDateFormatter *utc = [[NSDateFormatter alloc] init];
         utc.dateFormat = @"yyyyMMdd";
         utc.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
         utc.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-        const std::string was = H.doc;
-        H.doc += "<CALL:5>K2TOD <QSO_DATE:8>" + std::string([utc stringFromDate:NSDate.date].UTF8String) +
-                 " <TIME_ON:4>0854 <BAND:3>20m <MODE:2>CW <EOR>\n";
+        const std::string was = H.doc, day = [utc stringFromDate:NSDate.date].UTF8String;
+        std::string log;  // the log without today's QSOs: each record kept unless dated today
+        for (size_t at = 0, end; at < was.size(); at = end) {
+            end = was.find("<EOR>", at);
+            end = end == std::string::npos ? was.size() : end + 5;
+            if (was.substr(at, end - at).find("<QSO_DATE:8>" + day) == std::string::npos) log += was.substr(at, end - at);
+        }
+        H.doc = log + "\n<CALL:5>K2TOD <QSO_DATE:8>" + day + " <TIME_ON:4>0854 <BAND:3>20m <MODE:2>CW <EOR>\n";
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         NSTextField *today = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.today");
         waitUntil([&] { return [today.stringValue containsString:@"K2TOD"]; }, 5);
