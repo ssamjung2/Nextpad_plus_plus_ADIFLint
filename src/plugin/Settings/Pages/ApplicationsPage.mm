@@ -9,6 +9,7 @@
 #import "UI/Presenting.h"
 #import "Foundation/Observe.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Timers.h"
 
 #import "Services/Applications.h"
 #import "Services/Capture.h"
@@ -62,6 +63,7 @@ NSString *appTitle(const std::vector<adif::apps::Instance> &list, const std::str
     NSSwitch *_appsRemote, *_appsFollow;
     NSWindow *_appsAddSheet;                                                  // Add Application
     id _appsObserver, _appsRadioObserver;
+    NSTimer *_appsHeardTicker;  // each second while a "Last heard" line shows and Settings is open
 }
 
 - (NSArray<NSView *> *)sections {
@@ -238,6 +240,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
 - (void)fillAppsStatus {
     using adif::apps::Protocol;
     radio::Source radioFrom = radio::source();
+    bool heardShown = false;  // a "Last heard" line: kept current by the ticker below, as heard() tells only of a change of state
     for (const adif::apps::Instance &i : applications::instances()) {
         ADIFSourceCard *card = _appCards[appKey(i.id)];
         const adif::apps::App *a = adif::apps::find(i.app);
@@ -263,6 +266,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             if (!i.on) pill = T(@"Off"), positive = failed = NO;
             line = st.line;
             if (st.lastHeard > 0) {
+                heardShown = true;
                 long ago = (long)(CFAbsoluteTimeGetCurrent() - st.lastHeard);
                 line += (line.empty() ? "" : " ") + (ago < 60 ? trf("Last heard {n} s ago.", {{"n", std::to_string(std::max(0L, ago))}})
                                                               : trf("Last heard {n} min ago.", {{"n", std::to_string(ago / 60)}}));
@@ -289,6 +293,24 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
                                                                                    : nil;
         }
     }
+    if (heardShown && !_appsHeardTicker) {
+        __weak ADIFApplicationsPage *weakSelf = self;
+        _appsHeardTicker = ui::every(1, self, ^(NSTimer *t) {
+            ADIFApplicationsPage *me = weakSelf;
+            if (!me || me.offScreen) {  // Settings closed: stopped, and started again when it opens (fillIfStale)
+                [t invalidate];
+                if (me) me->_appsHeardTicker = nil, me.stale = YES;
+                return;
+            }
+            if (me->_appsCards.window.visible && !me->_appsCards.hiddenOrHasHiddenAncestor) [me fillAppsStatus];
+        });
+    }
+}
+
+- (void)fillIfStale {
+    if (!self.stale) return;
+    self.stale = NO;
+    [self fillAppsStatus];
 }
 
 // The instance a card's control belongs to ("settings.apps.a1.save" -> "a1").

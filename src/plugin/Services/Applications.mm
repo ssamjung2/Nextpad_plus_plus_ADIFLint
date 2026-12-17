@@ -3,9 +3,11 @@
 #import "Services/Capture.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Timers.h"
 #import "Services/Radio.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cstdlib>
 #include <map>
 #include <optional>
@@ -18,6 +20,8 @@ namespace {
 std::optional<std::vector<adif::apps::Instance>> gList;
 std::map<std::string, Status> gStatus;
 bool gNotifyQueued = false;
+NSTimer *gQuiet = nil;  // set for when the next Hearing becomes Listening (a minute after its last message)
+constexpr double kHearingFor = 60;
 
 // One notification for a burst of messages (WSJT-X sends a datagram a decode).
 void changed() {
@@ -117,12 +121,38 @@ void setStatus(const std::string &id, State state, const std::string &line) {
     changed();
 }
 
+namespace {
+
+// A minute after an application's last message, its Hearing becomes Listening, and the others are told then: heard() tells them only
+// when its state changes, not at each message (WSJT-X sends one a decode).
+void tellWhenQuiet() {
+    if (gQuiet) return;
+    double now = CFAbsoluteTimeGetCurrent(), soonest = DBL_MAX;
+    for (const auto &[id, s] : gStatus)
+        if (s.state == kHearing && s.lastHeard > 0) soonest = std::min(soonest, s.lastHeard + kHearingFor - now);
+    if (soonest == DBL_MAX) return;
+    gQuiet = ui::after(std::max(0.5, soonest + 0.1), nil, ^(NSTimer *) {
+        gQuiet = nil;
+        double at = CFAbsoluteTimeGetCurrent();
+        bool quiet = false;
+        for (auto &[id, s] : gStatus)
+            if (s.state == kHearing && at - s.lastHeard > kHearingFor) s.state = kListening, quiet = true;
+        if (quiet) changed();
+        tellWhenQuiet();
+    });
+}
+
+}  // namespace
+
 void heard(const std::string &id) {
     Status &s = gStatus[id];
     s.lastHeard = CFAbsoluteTimeGetCurrent();
     ++s.messages;
-    if (s.state == kListening) s.state = kHearing;
-    changed();
+    if (s.state == kListening) {  // Listening becomes Hearing: said; another message from it changes no state, so says nothing
+        s.state = kHearing;
+        changed();
+    }
+    tellWhenQuiet();
 }
 
 void clearStatus() {
