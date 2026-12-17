@@ -140,9 +140,7 @@ void tools() {
     NSButton *fieldsBox = sow ? findButton(sow.contentView, @"Put the fields of every record in this order:") : nil;
     if (fieldsBox.state == NSControlStateValueOn) [fieldsBox performClick:nil];
     [findButton(sow.contentView, @"Date and Time") performClick:nil];
-    H.notifiesEdits = true;  // the sort's write told to the plugin as Scintilla tells it: the log's length is the same after
-    [findButton(sow.contentView, @"Apply") performClick:nil];
-    H.notifiesEdits = false;
+    [findButton(sow.contentView, @"Apply") performClick:nil];  // told to the plugin as Scintilla tells it: the log's length is the same after
     pump(0.3);
     CHECK(sow && H.doc.find("K1AB") < H.doc.find("K1AC") && H.doc.find("K1AC") < H.doc.find("K1AA") && H.undoActions == undo + 1,
           "sorted by the Date and Time preset:\n%s", H.doc.c_str());

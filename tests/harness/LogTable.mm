@@ -859,10 +859,8 @@ void rows() {
     shown(base);
     chosen = select({"K7AFS"}, @"COMMENT");
     int checked = gDocChecks;
-    H.notifiesEdits = true;
     [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:gt.window.windowNumber
                                   context:nil characters:@"\x7f" charactersIgnoringModifiers:@"\x7f" isARepeat:NO keyCode:51]];
-    H.notifiesEdits = false;
     NSMenuItem *heading = gt.headerView.menu.itemArray.firstObject;
     bool cleared = H.doc != base && lineOf(H.doc, "K7AFS").find("<COMMENT") == std::string::npos;
     bool followed = documentFollowed(checked);

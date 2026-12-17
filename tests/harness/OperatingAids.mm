@@ -495,7 +495,8 @@ void aids() {
                   c0 >= 0 && !text(row(c0)).empty(),
               "Contest: the contest, or that none is running, then practice (%s)", contestSaid.c_str());
     }
-    // Portable: the station's state as facts, then a brief suggestion.
+    // Portable: the station's state as facts, then a brief suggestion. The log as saved: the plugin's writes before left it modified.
+    H.modified = false;
     styleMenu(@"portable");
     typeCall(@"N0NEW");
     snapshot(pw, "aids-portable");

@@ -32,6 +32,17 @@ static void clearFills(int indicator, intptr_t from, intptr_t to) {
     H.fills[indicator] = kept;
 }
 
+// Scintilla's SCN_MODIFIED for a change it made at an action of the user's: a plugin's write is one.
+static void told(int type, intptr_t at, intptr_t length) {
+    H.modified = true;
+    SCNotification n{};
+    n.nmhdr.code = SCN_MODIFIED;
+    n.position = at;
+    n.length = length;
+    n.modificationType = type | SC_PERFORMED_USER;
+    gNotify(&n);
+}
+
 intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
     if (handle == kNpp) {
         switch (msg) {
@@ -76,6 +87,7 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
                 std::string file = l ? (const char *)l : "";
                 [[NSData dataWithBytes:H.doc.data() length:H.doc.size()] writeToFile:@(file.c_str()) atomically:YES];
                 H.path = file;
+                H.modified = false;  // saved
                 return 1;
             }
             case NPPM_GETNBOPENFILES: return (intptr_t)H.openFiles.size() + (H.path.empty() ? 0 : 1);
@@ -115,13 +127,16 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
             case SCI_ENDUNDOACTION: --H.undoDepth; return 0;
             case SCI_SETTARGETRANGE: H.targetStart = (intptr_t)w; H.targetEnd = l; return 0;
             case SCI_TARGETWHOLEDOCUMENT: H.targetStart = 0; H.targetEnd = (intptr_t)H.doc.size(); return 0;
-            case SCI_REPLACETARGET: {
+            case SCI_REPLACETARGET: {  // as Scintilla: the target deleted, then the text inserted, each told as it is done
                 std::string text((const char *)l, w);
-                H.doc.replace((size_t)H.targetStart, (size_t)(H.targetEnd - H.targetStart), text);
-                intptr_t delta = (intptr_t)text.size() - (H.targetEnd - H.targetStart);
+                intptr_t at = H.targetStart, gone = H.targetEnd - H.targetStart, delta = (intptr_t)text.size() - gone;
                 if (H.pos >= H.targetEnd) H.pos += delta;  // Scintilla keeps the caret after the edit
-                else if (H.pos > H.targetStart) H.pos = H.targetStart + (intptr_t)text.size();
-                if (H.notifiesEdits) notify(SCN_MODIFIED, 0, H.targetStart, delta < 0 ? SC_MOD_DELETETEXT : SC_MOD_INSERTTEXT);
+                else if (H.pos > at) H.pos = at + (intptr_t)text.size();
+                H.doc.erase((size_t)at, (size_t)gone);
+                if (gone) told(SC_MOD_DELETETEXT, at, gone);
+                H.doc.insert((size_t)at, text);
+                if (!text.empty()) told(SC_MOD_INSERTTEXT, at, (intptr_t)text.size());
+                H.targetEnd = at + (intptr_t)text.size();
                 return (intptr_t)w;
             }
             case SCI_SETMOUSEDWELLTIME: H.dwell[handle] = (intptr_t)w; return 0;

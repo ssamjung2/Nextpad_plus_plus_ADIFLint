@@ -47,7 +47,29 @@ void hover() {
     CHECK(H.undoDepth == 0 && H.undoActions == 1, "one balanced undo action");
     CHECK(H.tip.find("Fixed 1 data length") == 0, "fix tip: %s", H.tip.c_str());
     CHECK(countFills(kError) == 0, "no errors after fixing");
-
+    {  // The plugin's own write isn't a hand edit: Scintilla tells the plugin of it as of any (the fixture too), and Fix Field Lengths in
+       // an uploaded record leaves its QRZ.com status Y, while a hand edit there makes it M at the next clean read.
+        const std::string was = H.doc;
+        H.doc = "test\n<ADIF_VER:5>3.1.7\n<EOH>\n<QSO_DATE:8>20240115 <TIME_ON:4>1830 <CALL:4>VE3AAA <BAND:3>20m <MODE:2>CW "
+                "<QRZCOM_QSO_UPLOAD_STATUS:1>Y <QRZCOM_QSO_UPLOAD_DATE:8>20240116 <EOR>\n";
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);  // as a file opened: no edit of yours
+        pump(0.5);
+        run("Fix Field Lengths");
+        pump(1.0);  // a hand edit is marked by now
+        const std::string fixed = H.doc;
+        size_t band = H.doc.find("<BAND:3>20m");
+        if (band != std::string::npos) {
+            H.doc.replace(band, 11, "<BAND:3>40m");
+            notify(SCN_MODIFIED, 0, (intptr_t)band + 8, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
+        }
+        bool marked = waitUntil([] { return H.doc.find("<QRZCOM_QSO_UPLOAD_STATUS:1>M") != std::string::npos; }, 3);
+        CHECK(fixed.find("<CALL:6>VE3AAA") != std::string::npos && fixed.find("<QRZCOM_QSO_UPLOAD_STATUS:1>Y") != std::string::npos && marked,
+              "the plugin's own write isn't a hand edit: Fix Field Lengths leaves an uploaded QSO's status Y, a hand edit makes it M "
+              "(%d):\n%s", marked, fixed.c_str());
+        H.doc = was;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        pump(0.5);
+    }
 }
 
 #pragma mark - Reformat

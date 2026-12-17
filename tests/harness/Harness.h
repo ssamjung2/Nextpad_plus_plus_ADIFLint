@@ -99,7 +99,6 @@ struct Host {
     std::string tip;
     int undoDepth = 0, undoActions = 0;
     intptr_t targetStart = 0, targetEnd = 0;
-    bool notifiesEdits = false;  // SCI_REPLACETARGET tells the plugin at once (SCN_MODIFIED), as Scintilla does; off, the test tells it
     std::map<uintptr_t, intptr_t> dwell;
     std::map<uintptr_t, intptr_t> checks;  // cmdID -> checked
     // autocompletion
