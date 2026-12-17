@@ -72,7 +72,9 @@ build/host_harness build/ADIFLint.dylib tests/fixtures/lookup LogTable
 ```
 
 `build/host_harness --list` names each mode's surfaces, and `ADIFLINT_TEST_VERBOSE=1` prints the checks that pass as
-well.
+well. Where no surface can be named on the command line (`ctest`'s entry, say), `ADIFLINT_TEST_SURFACES="LogTable Uploads"`
+names them. Before a release, `tools/surfaces-alone.sh build` runs every surface of the whole run alone, one after another
+(see Releasing): a surface that passes only after others depends on what they left, and fails alone.
 
 Every way to show, hide, move or arrange a panel is driven in `PanelTable.mm`'s `commands()`, and after each one
 `agreeAfter()` checks that every panel says the same in every place that shows it: its Panels menu item, its window or
@@ -441,14 +443,19 @@ Download the newest Big CTY release from
 2. Move the changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) to a new version
    with the date.
 3. Run all the tests above.
-4. Run `tools/make-release.sh`. It builds `dist/ADIFLintvx.y.z.zip` (the `ADIFLint` folder
+4. Run each harness surface alone: `tools/surfaces-alone.sh build` (`ADIFLINT_TEST_SURFACES` set to each surface of the
+   whole run in turn, with the screen unlocked). It takes longer than the whole `host_harness` run, since each surface
+   also runs the parts it needs first; it prints each surface's time and the total. Each must pass: one that fails only
+   alone depends on parts of other surfaces; give it the `after` it needs in `tests/harness/main.mm`, or make it set
+   up what it uses.
+5. Run `tools/make-release.sh`. It builds `dist/ADIFLintvx.y.z.zip` (the `ADIFLint` folder
    only, without macOS metadata), checks both architectures and the version baked into the
    dylib, and prints the zip's and the dylib's SHA-256 with the entry for the Nextpad++
    plugin list.
-5. Commit, tag `vx.y.z`, push, and publish a GitHub release for the tag. Since 1.3.0 the
+6. Commit, tag `vx.y.z`, push, and publish a GitHub release for the tag. Since 1.3.0 the
    release has no zip: the plugin list builds, signs and notarizes its own from the reviewed
    commit.
-6. Ask for the plugin list to be updated: open an issue in
+7. Ask for the plugin list to be updated: open an issue in
    [nppPluginList](https://github.com/nextpad-plus-plus/nppPluginList) naming the commit to
    review and what changed (network hosts, files stored, programs run, the build, tests);
    its maintainers review the source and build the entry in `pl.macos-arm64.json`.

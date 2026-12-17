@@ -12,15 +12,17 @@
 //           (tools/map-benchmark.sh); ADIFLINT_TEST_LAYOUT_VERSIONS, layouts saved by a newer build; ADIFLINT_TEST_WINDOW_FRAMES, windows
 //           where they were left, which runs the harness again as the next start; ADIFLINT_TEST_CONTACT_ON_MAP, New QSO's contact on
 //           the maps. A mode is its ini, seeded before the plugin loads, and its parts in order.
-// Alone:    named surfaces run their parts in the mode's order. A part that needs what earlier parts of another surface left (its
-//           `after`: a part, or all of a surface's parts before it) has them run first, in their places, quietly: their checks
-//           neither counted nor printed. In the whole run they have run already, so nothing is added.
+// Alone:    named surfaces (none named, those in ADIFLINT_TEST_SURFACES, separated by spaces) run their parts in the mode's order.
+//           A part that needs what earlier parts of another surface left (its `after`: a part, or all of a surface's parts before it)
+//           has them run first, in their places, quietly: their checks neither counted nor printed. In the whole run they have run
+//           already, so nothing is added.
 // See:      CONTRIBUTING.md, "Test"; ADIFLINT_TEST_VERBOSE in Harness.h.
 #import "Harness.h"
 #import "Parts.h"
 
 #include <cxxabi.h>
 #include <csignal>
+#include <sstream>
 #include <typeinfo>
 
 namespace {
@@ -190,7 +192,8 @@ const Mode &modeNow() {
 
 void usage() {
     std::fprintf(stderr, "usage: host_harness ADIFLint.dylib LOOKUP_FIXTURE_DIR [surface ...]\n"
-                         "       host_harness --list\n");
+                         "       host_harness --list\n"
+                         "No surface named: those in ADIFLINT_TEST_SURFACES (separated by spaces), or else every one.\n");
 }
 
 void list() {
@@ -288,15 +291,21 @@ int main(int argc, char **argv) {
             return 2;
         }
         const Mode &mode = modeNow();
+        // The surfaces named after the fixture folder, or else in ADIFLINT_TEST_SURFACES (separated by spaces), as ctest can pass them.
+        std::vector<std::string> asked(argv + 3, argv + argc);
+        if (asked.empty() && getenv("ADIFLINT_TEST_SURFACES")) {
+            std::istringstream words(getenv("ADIFLINT_TEST_SURFACES"));
+            for (std::string w; words >> w;) asked.push_back(w);
+        }
         std::set<std::string> named;
-        for (int i = 3; i < argc; ++i) {
-            bool known = std::any_of(mode.parts.begin(), mode.parts.end(), [&](const Part &p) { return p.surface == std::string(argv[i]); });
+        for (const std::string &s : asked) {
+            bool known = std::any_of(mode.parts.begin(), mode.parts.end(), [&](const Part &p) { return p.surface == s; });
             if (!known) {
-                std::fprintf(stderr, "host_harness: no surface %s in the %s run (host_harness --list lists them)\n", argv[i], mode.name);
+                std::fprintf(stderr, "host_harness: no surface %s in the %s run (host_harness --list lists them)\n", s.c_str(), mode.name);
                 usage();
                 return 2;
             }
-            named.insert(argv[i]);
+            named.insert(s);
         }
         const char *verbose = getenv("ADIFLINT_TEST_VERBOSE");
         gVerbose = verbose && *verbose && std::strcmp(verbose, "0") != 0;
