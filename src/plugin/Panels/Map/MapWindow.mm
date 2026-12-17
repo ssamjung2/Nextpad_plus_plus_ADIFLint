@@ -157,7 +157,9 @@ void fitLeastSize(NSView *root) {
     NSRect was = window.frame;
     NSSize panes = panesLeastSize();
     window.contentMinSize = NSMakeSize(1, 1);
-    [window setContentSize:NSMakeSize(panes.width, 4000)];
+    // At the least width and the height it has (the window grows if the content needs more): no taller, so that the list and the
+    // panes lay out no more than the window will show.
+    [window setContentSize:NSMakeSize(panes.width, NSHeight([window contentRectForFrameRect:was]))];
     [root layoutSubtreeIfNeeded];
     [window setContentSize:NSMakeSize(NSWidth(root.bounds), 1)];
     [root layoutSubtreeIfNeeded];
@@ -255,8 +257,8 @@ void cmdMap() {
     [mw.host show];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height
         [mw.host.window layoutIfNeeded];  // its own window's: in the console none of its content, which the console lays out after
-        for (int i = 0; i < 3; ++i)
-            if (paneWanted(i)) restorePane(i);
+        if (paneWanted(0) || paneWanted(2)) restorePane(0);  // the body's two dividers, the sidebar's and the selected panel's, at once
+        if (paneWanted(1)) restorePane(1);
         mw.splitsRestored = true;
     }
     makeFirstResponder(mw.view);
