@@ -470,6 +470,7 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
     NSString *_creditDrawn;                         // the credit line the chrome drew last
     mapview::GroundPlace _ground;                   // where the ground is drawn from (MapPicture.mm)
     BOOL _groundMarked;  // the ground drawn again when next placed, wherever it is: what it draws changed, not only where
+    BOOL _picturesLetGo;  // closed, its pictures let go (letGoOfPictures): every layer drawn when it next shows
     BOOL _markNow;       // layers marked during a gesture for its step (the surface) or a pause (the marks), not held to its end
     NSTimer *_gesturePause;  // a zoom paused part-way: the marks drawn for the view then (MapGesture.mm)
     BOOL _drawingOne;                               // the picture drawn as one (drawPicture:): the map layer draws the base map itself
@@ -788,6 +789,11 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 /// Each picture layer's backing store, estimated in MB ("map 19.8, sky.hidden 0.0, ..."): its pixels at 4 bytes when its layer holds
 /// contents. For the benchmark's memory by store.
 - (NSString *)pictureStoresForTests;
+/// The Map closed: what it keeps of its drawing let go (the globe's turn's pictures and kept drawings, the terrain's kept images,
+/// each layer's store), none of it marked to be drawn while closed; drawPicturesAgain draws it when the Map next shows.
+- (void)letGoOfPictures;
+/// The Map about to show again: after letGoOfPictures, every layer marked to be drawn (nothing when nothing was let go).
+- (void)drawPicturesAgain;
 @end
 
 // The picture and its gestures (MapGesture.mm): the frame that moves and scales the picture's layers, the layers round it, and a
@@ -864,6 +870,9 @@ struct OsmCache;  // MapOsm.mm: Map Detail's tiles, decoded
 - (void)takeTurnAhead;
 /// A gesture on the globe ended: the region being made for it given up (made again round the view at rest), its memory let go.
 - (void)turnGestureEnded;
+/// The turn's pictures, the one being made and the drawings kept for them let go (the Map closed); made again a moment after the
+/// Map is next still on the globe.
+- (void)letGoOfTurn;
 @end
 
 // The terrain (MapRelief.mm).

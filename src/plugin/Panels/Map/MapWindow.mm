@@ -202,6 +202,7 @@ void observeWindow() {
     observeInHand();
     void (^closed)(NSNotification *) = ^(NSNotification *) {
         [mw.view putAwayGesture];
+        [mw.view letGoOfPictures];  // drawn again as it next shows (cmdMap)
         spotfeeds::setWanted(false);
         solar::setWanted(false, false);
         [mw.beaconTimer invalidate];
@@ -250,6 +251,7 @@ void cmdMap() {
             else if (mapShown()) showSituation();  // the sun moves on
         });
     refresh();
+    [mw.view drawPicturesAgain];  // after its closing let them go
     [mw.host show];
     if (!mw.splitsRestored) {  // the dividers where they were left: the sidebar's and the selected panel's widths, the list's height
         [mw.host.window layoutIfNeeded];  // its own window's: in the console none of its content, which the console lays out after

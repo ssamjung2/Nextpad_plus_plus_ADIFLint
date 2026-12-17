@@ -744,6 +744,24 @@ CIContext *nightContext() {
     return [out componentsJoinedByString:@", "];
 }
 
+#pragma mark - Closed and shown again
+
+- (void)letGoOfPictures {
+    ADIF_ASSERT_MAIN("the Map's pictures let go");
+    [self letGoOfTurn];
+    [self letGoOfRelief];
+    // Not marked: a layer marked while its window is closed is drawn in the next commit all the same, its store made again.
+    for (NSView *v in _pictureLayerViews) v.layer.contents = nil;
+    _ground = GroundPlace();
+    _picturesLetGo = YES;
+}
+
+- (void)drawPicturesAgain {
+    if (!_picturesLetGo) return;
+    _picturesLetGo = NO;
+    [self setNeedsDisplay:YES];  // every layer, the ground drawn again (not only placed), the turn's picture behind
+}
+
 // Each layer's backing store, estimated: its bounds in device pixels at 4 bytes a pixel (the AppKit layers' contents read RGBA8;
 // the ground's its default format), when its layer holds contents; a hidden layer's said apart ("NAME.hidden").
 - (NSString *)pictureStoresForTests {

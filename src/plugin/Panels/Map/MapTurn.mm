@@ -701,7 +701,8 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
         _turnCaches.reset();
         return;
     }
-    if (self.gesturing || !self.window || self.isHiddenOrHasHiddenAncestor || NSIsEmptyRect(self.bounds)) return;
+    // Not while the Map is closed (its own window ordered out): what was let go then stays so until it shows (letGoOfTurn).
+    if (self.gesturing || !self.window.visible || self.isHiddenOrHasHiddenAncestor || NSIsEmptyRect(self.bounds)) return;
     if (t.drawing) return [self turnSliceLater];  // one under way (left off for a gesture): carried on, or begun again if it is behind
     if (!t) t = [self turn];
     if (!t) return;
@@ -730,7 +731,7 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
 // still, or at the gesture's next step).
 - (void)makeTurnSlice {
     ADIFMapTurn *t = (ADIFMapTurn *)_turn;
-    if (!t || !self.window || self.isHiddenOrHasHiddenAncestor || ![self globe]) return;
+    if (!t || !self.window.visible || self.isHiddenOrHasHiddenAncestor || ![self globe]) return;
     BOOL during = self.gesturing;
     ADIFMapTurnPicture *p = during ? t.ahead : t.drawing;
     if (!p || p.made) return;
@@ -835,6 +836,16 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
     if (t.ahead) t.ahead = nil, ++gAheadDropped;
     t->aheadCaches.reset(), t->aheadRelief.reset();
     t->hasLast = t->hasPrev = false;
+}
+
+- (void)letGoOfTurn {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(makeTurnSlice) object:nil];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(prepareGestureParts) object:nil];
+    _turnCaches.reset();
+    ADIFMapTurn *t = (ADIFMapTurn *)_turn;
+    if (!t) return;
+    t.world = t.region = t.drawing = t.ahead = nil;
+    t->relief.reset(), t->regionCaches.reset(), t->aheadCaches.reset(), t->aheadRelief.reset();
 }
 
 - (void)gestureWillComeLater {

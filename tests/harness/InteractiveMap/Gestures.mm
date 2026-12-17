@@ -818,6 +818,33 @@ void gestures() {
               "the globe's turn's pictures over the open sea: the terrain leaves the ocean as it was (off: %s; on: %s), the land beside it "
               "drawn (%s)",
               seaOff.c_str(), seaOn.c_str(), landOn.c_str());
+
+        // Closed, the Map keeps none of its drawing (the globe's turn's pictures, the terrain's kept images, each picture layer's
+        // store); opened again, drawn at once, its turn's pictures made again a moment after.
+        auto said = [](NSString *hook) { return std::string(((NSString *)[mapView valueForKey:hook]).UTF8String ?: ""); };
+        auto megabytes = [](const std::string &stores) {  // the sum of "NAME MB" parts
+            double sum = 0;
+            for (NSString *part in [@(stores.c_str()) componentsSeparatedByString:@", "])
+                sum += [[part componentsSeparatedByString:@" "].lastObject doubleValue];
+            return sum;
+        };
+        std::string turnOpen = said(@"turnStoresForTests"), reliefOpen = said(@"reliefDrawsForTests"), layersOpen = said(@"pictureStoresForTests");
+        [mapw performClose:nil];
+        pump(0.3);
+        std::string turnClosed = said(@"turnStoresForTests"), reliefClosed = said(@"reliefDrawsForTests"),
+                    layersClosed = said(@"pictureStoresForTests");
+        reset();
+        run("Map & Explorer...");
+        waitUntil([] { return mapw.visible; }, 5);
+        settle();
+        int drawnAgain = count("layer.map");
+        bool madeAgain = waitUntil([&] { return !behind() && megabytes(said(@"turnStoresForTests")) > 0; }, 60);
+        CHECK(megabytes(turnOpen) > 0 && megabytes(layersOpen) > 0 && megabytes(turnClosed) == 0 && megabytes(layersClosed) == 0 &&
+                  reliefClosed.find("held no") != std::string::npos && drawnAgain >= 1 && madeAgain,
+              "the Map closed keeps none of its drawing: the turn's pictures (%s; open: %s), the terrain's kept images (%s; open: %s), the "
+              "layers' stores (%.1f MB; open: %.1f MB); opened again, drawn (%d) and its turn's pictures made again (%d)",
+              turnClosed.c_str(), turnOpen.c_str(), reliefClosed.substr(reliefClosed.find("held")).c_str(),
+              reliefOpen.substr(reliefOpen.find("held")).c_str(), megabytes(layersClosed), megabytes(layersOpen), drawnAgain, madeAgain);
         setBox(terrainBox, terrainWas == NSControlStateValueOn);
         settle();
     }
