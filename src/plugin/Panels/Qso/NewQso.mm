@@ -494,6 +494,10 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             if (aidspanel::aidsStyle() == adif::styles::OperatingStyle::Chasing) aidspanel::updateAids(false, false);
         });
         settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });  // Portable says so
+        // The call settled (its lookup answered, or a field left): the aids for it, at the moment the Map moves to the contact.
+        ui::observe(ADIFCurrentQsoChangedNotification, nil, nil, ^(NSNotification *note) {
+            if (currentqso::partOf(note) == currentqso::Part::Settled) aidspanel::updateAids(false, false);
+        });
         gNewQso.qso.onStationChosen = ^(NSInteger index) {
             if (index >= 0) {
                 station::chooseProfile(index);

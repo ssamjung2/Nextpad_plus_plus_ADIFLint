@@ -254,6 +254,7 @@ void runLookup() {
     NSInteger source = gNewQso.qso.lookupSource;
     if (call.empty() || source == 0) {
         showLookupInfo();
+        if (!call.empty()) lookupAnswered();  // Look up Off: nothing to wait for, so the call has settled at its pause
         return;
     }
     adif::FieldMap country = adif::countryFields(ADIFCountries(), call);

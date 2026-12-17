@@ -247,6 +247,14 @@ void suggestions() {
             pump(0.25);  // past the form's check, 0.15 s after a key
             if (b.rows() != before) still = false, changed = changed.empty() ? b.rows() : changed;
         }
+        {  // another text field's edit ended meanwhile, not one of New QSO's: the call is still being typed, the panel as it was
+            NSTextField *elsewhere = [NSTextField textFieldWithString:@"elsewhere"];
+            [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidEndEditingNotification object:elsewhere];
+            pump(0.2);  // past the form's check, before the lookup's pause
+            const std::string after = b.rows();
+            CHECK(after == before, "A call being typed: another text field's edit ending leaves the panel as it was (%s)",
+                  after == before ? "so" : after.c_str());
+        }
         NSDate *from = [NSDate date];
         b.typeInCall(@"Y");
         [b.qso makeFirstResponder:qsoControl(b.qso, @"NAME")];

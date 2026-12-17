@@ -48,7 +48,7 @@ struct AidsLine {
 struct AidsState {
     bool hidden = false;  // Hide: until ADIF Lint starts again
     std::string call;     // the call they are for: CALL as it last settled (updateAids)
-    std::string entered;  // CALL as it was when its field was left, or the panel opened or pressed: settled, whatever the lookup says
+    std::string entered;  // CALL as it was when the panel was opened or pressed: settled, whatever the lookup says
     aids::Suggester suggester;            // the suggestions and their turns, kept from one call to the next
     std::vector<aids::Suggestion> shown;  // those for now, whether or not the panel is high enough for them
     std::vector<AidsStep> scripts;        // the scripts for now, the steps of the exchange

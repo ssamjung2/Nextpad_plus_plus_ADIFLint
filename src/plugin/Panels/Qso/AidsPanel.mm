@@ -5,6 +5,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Services/AidScripts.h"
+#import "Services/CurrentQso.h"
 #import "UI/AidsView.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
@@ -175,10 +176,6 @@ static void makeAidsPanel() {
     w.hidesOnDeactivate = YES;
     gAidsPanel.panel = [[ADIFAidsPanel alloc] init];
     gAidsPanel.host = windowing::hostContent(w, gAidsPanel.panel);  // in this window or a console frame
-    // CALL left before the lookup answers: the call has settled, and the form's check (0.15 s after the last key) brings the aids.
-    ui::observe(NSControlTextDidEndEditingNotification, nil, nil, ^(NSNotification *) {
-        if (callEntered()) newqso::scheduleQsoCheck();
-    });
 }
 
 // The aids in their panel (made when it first opens; brought up to date as it shows), in the look the menu chose.
@@ -303,13 +300,14 @@ void scriptsChanged() {
 }
 
 // The aids brought up to date: their blocks, in the room the panel has (AidsBlocks.mm). `pause`: a natural pause now; `logged`: a QSO
-// was just logged. While a call is being typed nothing changes: it counts once it settles, looked up (0.6 s after the last key), or its
-// field left.
+// was just logged. While a call is being typed nothing changes: it counts once it settles as every panel of the contact has it
+// (currentqso::settled: its lookup answered, or a field of New QSO's left; New QSO then brings the aids), or the panel is opened or
+// pressed for it.
 void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
     const std::string call = callNow();
     const bool another = call != gAids.call;
-    if (another && !call.empty() && call != gNewQso.lookup.call && call != gAids.entered) return;  // being typed
+    if (another && !call.empty() && !currentqso::settled() && call != gAids.entered) return;  // being typed
     gAids.call = call;
     std::optional<adif::styles::OperatingStyle> style = aidsStyle();
     if (!style) return showAids({});

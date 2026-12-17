@@ -671,6 +671,37 @@ void moves() {
               "its marker shows again where the map has it in view (%s)",
               moved.empty() ? "each" : moved.c_str(), off.c_str(), on.c_str(), markerSays().c_str());
     }
+    {  // Look up Off: a call typed with its contact out of view (its grid typed too), not left: the map goes to it at the pause (0.6 s
+       // after the last key), when the call has settled for the Map as for the Operating Aids; no key moves it before.
+        empty();
+        NSStackView *row = lookupRow(qw);
+        NSPopUpButton *look = row.arrangedSubviews.count > 1 ? (NSPopUpButton *)row.arrangedSubviews[1] : nil;
+        auto lookUp = [&](NSInteger tag) {
+            [look selectItemAtIndex:[look indexOfItemWithTag:tag]];
+            [look sendAction:look.action to:look.target];
+            pump(0.2);
+        };
+        lookUp(0);
+        europe();
+        const std::string before = mapPlace();
+        enter(@"GRIDSQUARE", @"DM79ms");
+        std::string moved;
+        for (NSString *typed in @[ @"W", @"W0", @"W0T", @"W0TE", @"W0TES", @"W0TEST" ]) {
+            enter(@"CALL", typed);
+            settle();
+            if (mapPlace() != before) moved += std::string(" ") + typed.UTF8String + ";";
+        }
+        const bool went = waitUntil([&] { return mapPlace() != before; }, 2);
+        settle();
+        const bool shows = markerShows(home[0], home[1], &edge);
+        const std::string after = mapPlace();
+        lookUp(2);  // QRZ.com again, as the run's ini has it
+        empty();
+        CHECK(look && moved.empty() && went && shows,
+              "Look up Off, a call typed with its contact out of view and its field not left: no key moves the map (%s); at the pause it goes "
+              "there (%s; was %s), the marker in view (%d)",
+              moved.empty() ? "none" : moved.c_str(), after.c_str(), before.c_str(), shows);
+    }
     {  // The globe: turned to it, at its zoom. The call logged and typed again is another contact: the map goes to it again.
         empty();
         interactivemap::pick(interactivemap::proj, [interactivemap::proj itemAtIndex:3].title);
