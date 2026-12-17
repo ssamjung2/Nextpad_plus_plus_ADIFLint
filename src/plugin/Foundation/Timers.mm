@@ -3,6 +3,8 @@
 
 #import "Foundation/MainThread.h"
 
+#include <algorithm>
+
 namespace {
 
 NSTimer *make(NSTimeInterval seconds, BOOL repeats, id owner, void (^block)(NSTimer *), ui::TimerModes modes, NSDate *firstFire,
@@ -37,7 +39,7 @@ NSTimer *make(NSTimeInterval seconds, BOOL repeats, id owner, void (^block)(NSTi
 namespace ui {
 
 NSTimer *every(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), TimerModes modes, NSDate *firstFire, NSTimeInterval tolerance) {
-    return make(seconds, YES, owner, block, modes, firstFire, tolerance);
+    return make(seconds, YES, owner, block, modes, firstFire, std::max(tolerance, seconds / 10));
 }
 
 NSTimer *after(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), TimerModes modes, NSTimeInterval tolerance) {

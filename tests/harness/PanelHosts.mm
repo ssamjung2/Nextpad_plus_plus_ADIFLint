@@ -1984,6 +1984,22 @@ void panelHosts() {
         [console performClose:nil];
         pump(0.3);
     }
+    // Every repeating timer the panels made since New QSO first opened (ui::every's: New QSO's and the console's clocks, Clocks', the
+    // Map's sun and beacons, the spot feeds', space weather's) may fire up to a tenth of its interval late (Apple's rule for a
+    // repeating timer; docs/WINDOWING_ARCHITECTURE.md 10.5), so the system can group their wake-ups.
+    {
+        size_t repeating = 0;
+        std::string short_;
+        for (NSArray<NSTimer *> *made in @[ gTimersMade, gScheduledMade ])
+            for (NSTimer *t in made) {
+                if (t.timeInterval <= 0) continue;  // one that fires once
+                ++repeating;
+                if (t.tolerance < t.timeInterval / 10 - 1e-9 && short_.size() < 200)
+                    short_ += " " + std::to_string(t.timeInterval) + " s (" + std::to_string(t.tolerance) + ")";
+            }
+        CHECK(repeating > 5 && short_.empty(), "Containment: each of the %zu repeating timers made may fire a tenth of its interval late "
+              "(without:%s)", repeating, short_.empty() ? " none" : short_.c_str());
+    }
     captureTimers(false);
 
 }

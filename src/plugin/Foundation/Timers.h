@@ -13,10 +13,11 @@ enum class TimerModes { Default, Common };
 
 // Runs `block` every `seconds`, the first time `seconds` from now, or at `firstFire` when one is given. With an owner (held
 // weakly) the block isn't run once the owner is gone, and the timer stops then; with none it runs until it is invalidated.
-// The timer is returned, to be invalidated. `tolerance`: how late the system may fire it (none, as every timer has now).
+// The timer is returned, to be invalidated. `tolerance`: how late the system may fire it, at least a tenth of `seconds` (Apple's rule
+// for a repeating timer, so the system can group wake-ups; each fire is still reckoned from the first, so a clock doesn't drift).
 NSTimer *every(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), TimerModes modes = TimerModes::Default, NSDate *firstFire = nil,
                NSTimeInterval tolerance = 0);
-// Runs `block` once, `seconds` from now; otherwise as every.
+// Runs `block` once, `seconds` from now; otherwise as every, but `tolerance` as given (none by default).
 NSTimer *after(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), TimerModes modes = TimerModes::Default, NSTimeInterval tolerance = 0);
 
 }  // namespace ui
