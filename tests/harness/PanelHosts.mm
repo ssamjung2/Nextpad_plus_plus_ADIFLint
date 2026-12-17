@@ -155,6 +155,7 @@ void panelHosts() {
         std::function<void(NSView *)> docked, hidden;  // its own checks while docked, and with its frame closed
         const char *german;                         // its name in German (data/lang/de.json; English where it has none)
         NSSize leastWithList;                       // the Map's with its list showing (the panel table's), else none
+        std::function<std::string()> rest = {};     // what its title adds to its name, its frame's title (the Map's log), else nothing
     };
     auto hostedPanelChecks = [&](const HostedPanel &p) {
         NSMenuItem *item = panelsMenuItem(p.menuItem);
@@ -245,7 +246,8 @@ void panelHosts() {
             NSString *rest = [ownDe hasPrefix:@(p.german)]  // what the frame shows of it: the title less the panel's name (the Map's document)
                                  ? [[ownDe substringFromIndex:@(p.german).length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
                                  : nil;
-            bool retitled = rest && de.title == rest.UTF8String && de.choice == p.german && de.tabs.empty() &&
+            const std::string restWanted = p.rest ? p.rest() : "";
+            bool retitled = rest && rest.UTF8String == restWanted && de.title == restWanted && de.choice == p.german && de.tabs.empty() &&
                             de.close == "Diesen Rahmen schließen";
             CHECK(f && frameOf(panel) == f && menuDe == hideDe && retitled && (!vc || [vcDe isEqualToString:ownDe]) && en == was &&
                       [cw.title isEqualToString:ownWas] && title() == hide,
@@ -1467,7 +1469,8 @@ void panelHosts() {
     };
     hostedPanelChecks({"Interactive Map", @"org.nextpad.adiflint.panels.map", mapOwn,
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"map.footer").superview; }, NSViewController.class, {720, 460},
-                     false, mapInConsole, mapHidden, "Interaktive Karte", {720, 600}});
+                     false, mapInConsole, mapHidden, "Interaktive Karte", {720, 600},
+                     [] { return "— " + H.path.substr(H.path.find_last_of('/') + 1); }});
 
     // The Map's spot feeds, space weather and beacons through every way the console moves or closes it (wave 4's model, and wave
     // 5's for New QSO's clock), with its Spots layer, the aurora and the beacons on: kept while it moves (from its own window into
