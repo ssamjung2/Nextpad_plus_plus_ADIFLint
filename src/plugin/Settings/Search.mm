@@ -69,7 +69,7 @@ std::vector<Result> find(NSString *query) {
                 !has(e.shown ? e.shown() : nil, query))
                 continue;
             NSString *heading = T(settingssearch::title(entries, e.group, nil));
-            NSString *place = !e.control || !heading.length ? page : TF(@"{page} › {group}", @{@"page" : page, @"group" : heading});
+            NSString *place = !e.control || !heading.length ? page : TF(@"{page} › {group}", @{@"page" : page, @"group" : e.within ?: heading});
             if (!title.length) title = e.hint ? T(e.hint) : e.shown ? e.shown() : @"";  // a field with no label: its placeholder
             out.push_back({p.key, e.control ?: e.group, title, place});
         }

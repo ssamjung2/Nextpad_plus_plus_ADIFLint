@@ -37,15 +37,18 @@ namespace settingsinternal {
 settingssearch::Entries accountCardEntries(const Integration &in, NSString *card, NSString *title) {
     auto at = [&](NSString *control) { return [NSString stringWithFormat:@"%@/%@", card, control]; };
     const settingssearch::Entries &table = cardTable();
-    // Its name is its switch's (a row named as the card): search finds the switch by it, and shows it with the card opened.
+    // Its name is its switch's (a row named as the card): search finds the switch by it, and shows it with the card opened. Each row
+    // is placed in the card by its name (QRZ.com · K1ABC), so the same row of two accounts reads apart; a row the card hides is left
+    // out: Log callsign (a new card's only: these are saved accounts'), and the user row of a service signed in with a key alone.
     settingssearch::Entries out = {{@"settings.accounts", at(@"account.switch"), title, nil, nullptr, false}};
     if (!integrations::capabilities(in)) out.push_back({@"settings.accounts", at(@"account.capability.none"), table[0].title});
-    out.push_back({@"settings.accounts", at(@"account.log"), table[1].title, nil, nullptr, true});
     NSString *user = in.userLabel.empty() ? table[2].title : ADIFString(in.userLabel), *secret = ADIFString(in.secretLabel);
-    out.push_back({@"settings.accounts", at(@"account.user"), user, nil, nullptr, true,
-                   in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : user});
+    if (in.credential != adif::integrations::CredentialKind::ApiKey)
+        out.push_back({@"settings.accounts", at(@"account.user"), user, nil, nullptr, true,
+                       in.credential == adif::integrations::CredentialKind::Server ? @"http://localhost:3000" : user});
     out.push_back({@"settings.accounts", at(@"account.secret"), secret, nil, nullptr, true});
     for (size_t i = 3; i < table.size(); ++i) out.push_back({@"settings.accounts", at(table[i].control), table[i].title});
+    for (settingssearch::Entry &e : out) e.within = title;
     return out;
 }
 
