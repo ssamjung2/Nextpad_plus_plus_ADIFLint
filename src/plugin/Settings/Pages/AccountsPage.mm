@@ -660,6 +660,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         card.state = ADIFAccountSaveFailed;
         card.note = error;
         [card refreshFromStore];
+        [card announceState];
         return;
     }
     std::string before = lookupKey();
@@ -668,6 +669,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         card.state = ADIFAccountSaveFailed;
         card.note = saveError ?: T(@"Could not save.");
         [card refreshFromStore];
+        [card announceState];
         return;
     }
     // What was saved, as the Keychain now has it (saveCredential names an API key's user so).
@@ -681,6 +683,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         saved.state = card.state == ADIFAccountSignedIn ? ADIFAccountSignedIn : ADIFAccountSaved;
         saved.note = card.note;
         [saved refreshFromStore];
+        [saved announceState];
         [self openGroup:@"settings.accounts"];
         [self.settings.scroll layoutSubtreeIfNeeded];
         [saved scrollRectToVisible:saved.bounds];
@@ -689,6 +692,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         card.note = @"";
         [card reloadFields];  // the password typed is not kept in the window
         [self rebuildAccounts];
+        [_accountCards[accountKey(in.id, storeLabel)] ?: card announceState];
     }
     [self summarize];
     adifhost::enrichAccountChanged(in.legacySource);
@@ -727,6 +731,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
         c.state = unchanged ? (ok ? ADIFAccountSignedIn : ADIFAccountSignInFailed) : ADIFAccountNone;
         c.note = unchanged ? (message ?: @"") : T(@"Credentials changed during the test. Test again.");
         [c refreshFromStore];
+        [c announceState];
         [panel summarize];
     });
 }

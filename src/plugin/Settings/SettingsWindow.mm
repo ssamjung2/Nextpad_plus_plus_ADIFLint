@@ -35,6 +35,7 @@
 #import "Foundation/PluginHost.h"
 #import "Services/PotaParks.h"
 #import "Services/Integrations.h"
+#import "UI/ToolPane.h"
 #import "UI/Theme.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
@@ -679,6 +680,9 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _sidebarScroll.hidden = listed;
     _searchFeedback.stringValue = query.length && _found.empty() ? T(@"No matching settings.") : @"";
     _searchFeedback.hidden = !query.length || !_found.empty();
+    // Said as the query is typed: the keyboard stays in the field, away from the list.
+    if (query.length)
+        ui::announce(_found.empty() ? T(@"No matching settings.") : TP(@"{n} matching setting", @"{n} matching settings", (long long)_found.size()));
 }
 
 // The list put away, the sidebar back.

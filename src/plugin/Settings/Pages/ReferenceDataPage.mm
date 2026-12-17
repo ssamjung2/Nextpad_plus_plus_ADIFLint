@@ -7,6 +7,7 @@
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Controls.h"
+#import "UI/ToolPane.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
@@ -644,6 +645,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 }
 
 - (void)setMapDetailState:(NSString *)message ok:(BOOL)ok checked:(BOOL)checked busy:(BOOL)busy {
+    if (_detailBusy && !busy) ui::announce(T(message));  // a check's or a download's outcome: said, the keyboard away from its line
     _detailStatus.stringValue = T(message);
     _detailStatus.textColor = ok ? theme::faint() : theme::error();
     _detailDownload.enabled = checked && !busy;

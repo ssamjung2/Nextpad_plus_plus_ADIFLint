@@ -4,6 +4,7 @@
 #import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/AccountsPage.h"
 
+#import "UI/ToolPane.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
 #import "Foundation/L10n.h"
@@ -371,6 +372,13 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
 
 - (NSString *)storeLabel {
     return self.label.length ? self.label : nil;
+}
+
+// Its name and state said, and why it failed: after Test Sign-In or Save the keyboard is on the button, away from the pill and the note.
+- (void)announceState {
+    NSString *said = TF(@"{account}: {result}", @{@"account" : _title.stringValue ?: @"", @"result" : _statePill.stringValue ?: @""});
+    if (_statePill.failed && self.note.length) said = [said stringByAppendingFormat:@" %@", self.note];
+    ui::announce(said);
 }
 
 // The pills, the toggle, the buttons and the fields' placeholders, from what is saved (the status snapshot) and what the last action

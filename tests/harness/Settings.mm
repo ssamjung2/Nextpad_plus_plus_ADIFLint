@@ -3234,22 +3234,25 @@ void found() {
 #pragma mark - What VoiceOver is told
 
 // Settings tells VoiceOver what changes away from the keyboard: search's count as the query is typed (or that none match), an account's
-// Test Sign-In result, Check Size's outcome; read as said (+[ADIFAnnouncements lastSaid]: VoiceOver itself isn't run). Each i is named
-// by what it explains, its help the details; its tracking area its own, another's left on the button.
+// Test Sign-In result, Check Size's outcome; read as said (ui::announce's +[ADIFToolPane lastAnnouncedForTests]: VoiceOver itself isn't
+// run). Each i is named by what it explains, its help the details; its tracking area its own, another's left on the button.
 void said() {
     run("Settings...");
     NSWindow *w = settingsWindow();
     if (!w) return;
     auto lastSaid = [] {
-        NSString *s = ((NSString * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFAnnouncements"), NSSelectorFromString(@"lastSaid"));
+        Class pane = NSClassFromString(@"ADIFToolPane");
+        SEL said = NSSelectorFromString(@"lastAnnouncedForTests");
+        NSString *s = [pane respondsToSelector:said] ? ((NSString * (*)(id, SEL)) objc_msgSend)(pane, said) : nil;
         return std::string(s.UTF8String ?: "");
     };
     NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
+    // Typed, as the field tells its delegate (Return, its action, takes the first result instead).
     search.stringValue = @"zzqx";
-    [search sendAction:search.action to:search.target];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:search];
     std::string none = lastSaid();
     search.stringValue = @"Test Sign-In";
-    [search sendAction:search.action to:search.target];
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:search];
     std::string some = lastSaid();
     NSUInteger found = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(settingsObject(), NSSelectorFromString(@"settingsResultsFor:"), @"Test Sign-In").count;
     search.stringValue = @"";

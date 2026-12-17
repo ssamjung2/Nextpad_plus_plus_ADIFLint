@@ -8,6 +8,20 @@
 
 #import "Foundation/L10n.h"
 
+static NSString *gLastAnnounced;  // for the tests, which can't hear VoiceOver (+[ADIFToolPane lastAnnouncedForTests])
+
+namespace ui {
+
+void announce(NSString *text) {
+    if (!text.length) return;
+    gLastAnnounced = [text copy];
+    // Posted for the application element, as AppKit asks of this notification (NSAccessibilityConstants.h).
+    NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
+                                                @{NSAccessibilityAnnouncementKey : text, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+}
+
+}  // namespace ui
+
 // The label column's most: a longer label is a sentence, and goes on with its controls across both columns.
 static const CGFloat kFormLabelMost = 220;
 
@@ -245,10 +259,12 @@ static BOOL isRowLabel(NSView *v) {
 }
 
 - (void)announce:(NSString *)text {
-    if (NSWindow *window = self.view.window)
-        NSAccessibilityPostNotificationWithUserInfo(
-            window, NSAccessibilityAnnouncementRequestedNotification,
-            @{NSAccessibilityAnnouncementKey : text, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    ui::announce(text);
+}
+
+// The harness reaches this through the runtime; no header names it.
++ (NSString *)lastAnnouncedForTests {
+    return gLastAnnounced;
 }
 
 // ── Text report ─────────────────────────────────────────────────────────────

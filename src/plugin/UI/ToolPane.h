@@ -44,7 +44,7 @@
 - (void)setStatus:(NSString *)text severity:(int)severity;
 /// A write refused or left undone ("Not written: …"): the status line, as an error, and VoiceOver told it at once.
 - (void)setNotWritten:(NSString *)text;
-/// VoiceOver told `text` at once (high priority), from the window the pane is in: what the status line says that mustn't be missed.
+/// VoiceOver told `text` at once (ui::announce): what the status line says that mustn't be missed.
 - (void)announce:(NSString *)text;
 
 // Show a monospaced, read-only report instead of the table.
@@ -54,3 +54,11 @@
 - (NSString *)text;
 
 @end
+
+namespace ui {
+
+/// VoiceOver told `text` at once, at high priority: a result or a refusal that comes where VoiceOver isn't looking (an
+/// announcement, posted for the application).
+void announce(NSString *text);
+
+}  // namespace ui

@@ -53,6 +53,7 @@ settingssearch::Entries accountCardEntries(const integrations::Integration &in, 
 - (std::string)integrationId;
 - (NSString *)storeLabel;   // the label, or nil for the first account
 - (void)refreshFromStore;   // the pills, toggle, buttons and placeholders, from what is saved (the status snapshot: no Keychain)
+- (void)announceState;      // its name and state said to VoiceOver (after Test Sign-In or Save: the keyboard is on the button), and why it failed
 - (void)reloadFields;       // the saved username, and a blank password: the saved password is never shown
 /// The saved username in its field and a blank password, as reloadFields, without the pills (the page refreshes the card).
 - (void)reloadUser;
