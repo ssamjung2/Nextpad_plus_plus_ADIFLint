@@ -191,6 +191,8 @@ if(PYTHON3)
 endif()
 add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $<TARGET_FILE:adiflint_cli> ${OFFICIAL_ADI}
          ${CMAKE_BINARY_DIR}/cli_tools)
+# lang_layout's scripts against stand-in harnesses: a harness that can't load the plugin, stops part-way or crashes fails it.
+add_test(NAME lang_scripts COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lang_scripts.sh ${CMAKE_BINARY_DIR}/lang_scripts)
 
 # ── Nextpad++ plugin ─────────────────────────────────────────────────────────
 if(NOT ADIF_SANITIZE)

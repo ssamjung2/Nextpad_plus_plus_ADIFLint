@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fails when any language's table leaves text cut short or controls overlapping in a window, or a panel named otherwise than its
-# panel table's title somewhere (tools/lang-report.sh in each language; the lang_layout test runs this).
+# panel table's title somewhere (tools/lang-report.sh in each language; the lang_layout test runs this). A report that didn't reach
+# its end (no REPORT DONE line) or whose harness exited with an error fails too: the windows after a crash would go unchecked.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The build under test: the folder given (CTest passes its own), else ADIFLINT_BUILD_DIR, else build/. Without a harness
@@ -14,7 +15,14 @@ export ADIFLINT_BUILD_DIR="$build"
 bad=0
 for f in "$root"/data/lang/*.json; do
     lang=$(basename "$f" .json)
-    out=$(sh "$root/tools/lang-report.sh" "$lang" | grep -E '^(CLIPPED|OVERLAP|FAIL)' || true)
+    status=0
+    report=$(sh "$root/tools/lang-report.sh" "$lang" 2>&1) || status=$?
+    out=$(printf '%s\n' "$report" | grep -E '^(CLIPPED|OVERLAP|FAIL)' || true)
+    if [ "$status" != 0 ] || ! printf '%s\n' "$report" | grep -q '^REPORT DONE'; then
+        out="${out:+$out
+}the report didn't reach its end (status $status); its last lines:
+$(printf '%s\n' "$report" | tail -5 | sed 's/^/    /')"
+    fi
     if [ -n "$out" ]; then
         echo "$lang:"
         echo "$out"

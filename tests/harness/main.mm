@@ -35,7 +35,7 @@ struct Mode {
     const char *name, *variable;  // the variable that chooses it (none: the full run)
     void (*seedIni)();
     std::vector<Part> parts;
-    bool endsAfterParts;  // the language report and the benchmark: the run ends after its parts, exit 0, with no tear-down
+    bool endsAfterParts;  // the language report and the benchmark: the run ends after its parts with REPORT DONE, exit 0, no tear-down
 };
 
 // The modes, in the order their variables are looked at.
@@ -330,7 +330,10 @@ int main(int argc, char **argv) {
             ran.insert(idOf(p));
         }
         sayPartNow("tearDown");
-        if (mode.endsAfterParts) return 0;
+        if (mode.endsAfterParts) {  // their scripts read the output: the last line says the run reached its end
+            std::printf("REPORT DONE\n");
+            return 0;
+        }
         return tearDown();
     }
 }
