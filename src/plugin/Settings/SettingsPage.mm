@@ -14,6 +14,8 @@
 
 #include <objc/message.h>
 
+#include <functional>
+
 using namespace settingsinternal;
 
 @interface ADIFSettingRow ()
@@ -44,6 +46,13 @@ ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSVie
     body.detachesHiddenViews = YES;
     body.translatesAutoresizingMaskIntoConstraints = NO;
     for (NSView *part in parts) [body addArrangedSubview:part];
+    // An i not named by its row (a group's explanation) is named by the group.
+    std::function<void(NSView *)> name = [&](NSView *v) {
+        if (ADIFInfoButton *info = [v isKindOfClass:ADIFInfoButton.class] ? (ADIFInfoButton *)v : nil; info && !info.about && !info.aboutLabel)
+            info.about = T(title);
+        for (NSView *sub in v.subviews) name(sub);
+    };
+    name(body);
     body.orientation = NSUserInterfaceLayoutOrientationVertical;
     body.alignment = NSLayoutAttributeLeading;
     body.spacing = 10;
@@ -197,9 +206,11 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
 }
 
 // A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).
-NSView *explainedLabel(NSTextField *t, NSString *details) {
+NSView *explainedLabel(NSTextField *t, NSString *details, NSString *about) {
     if (!details.length) return t;
-    NSStackView *row = [NSStackView stackViewWithViews:@[ t, [ADIFInfoButton infoWithDetails:details] ]];
+    ADIFInfoButton *info = [ADIFInfoButton infoWithDetails:details];
+    info.about = about;  // none: its group's name (sectionGroup)
+    NSStackView *row = [NSStackView stackViewWithViews:@[ t, info ]];
     row.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     row.alignment = NSLayoutAttributeTop;
     row.spacing = 8;
@@ -230,7 +241,11 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
     heading.spacing = 6;
     heading.detachesHiddenViews = YES;
     [heading addView:title inGravity:NSStackViewGravityLeading];
-    if (details.length) [heading addView:[ADIFInfoButton infoWithDetails:details] inGravity:NSStackViewGravityLeading];
+    if (details.length) {
+        ADIFInfoButton *info = [ADIFInfoButton infoWithDetails:details];
+        info.aboutLabel = title;
+        [heading addView:info inGravity:NSStackViewGravityLeading];
+    }
     [heading addView:pill inGravity:NSStackViewGravityTrailing];
 
     NSTextField *text = [NSTextField wrappingLabelWithString:summary ?: @""];
@@ -353,7 +368,9 @@ static void collectRows(NSView *v, NSMutableArray<ADIFSettingRow *> *rows) {
     if (details.length) {  // one line, the i right after it
         _name = [NSTextField labelWithString:label ?: @""];
         _name.lineBreakMode = NSLineBreakByTruncatingTail;
-        NSStackView *named = [NSStackView stackViewWithViews:@[ _name, [ADIFInfoButton infoWithDetails:details] ]];
+        ADIFInfoButton *info = [ADIFInfoButton infoWithDetails:details];
+        info.aboutLabel = _name;  // named as the row is, then and when it is renamed
+        NSStackView *named = [NSStackView stackViewWithViews:@[ _name, info ]];
         named.orientation = NSUserInterfaceLayoutOrientationHorizontal;
         named.alignment = NSLayoutAttributeCenterY;
         named.spacing = 6;

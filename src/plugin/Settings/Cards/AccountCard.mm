@@ -295,7 +295,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     // In the list, the account's switch is the body's first row (one setting a row, the Settings plan's section 5; not in the heading:
     // the pill there says Off while it is off), named as the card, the service's purpose under it and its help behind the i. Setting one
     // up, the purpose alone (it has no switch until it is saved).
-    NSView *purpose = self.inSheet ? explainedLabel(purposeLabel, T(ADIFString(in.help)))
+    NSView *purpose = self.inSheet ? explainedLabel(purposeLabel, T(ADIFString(in.help)), T(ADIFString(in.name)))
                                    : (_switchRow = settingRow(@"", purposeText, T(ADIFString(in.help)), @[ _toggle ]));
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
     _body.translatesAutoresizingMaskIntoConstraints = NO;

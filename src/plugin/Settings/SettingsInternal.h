@@ -86,7 +86,7 @@ NSBox *settingsRule();  // a hairline between a page's sections
 /// A group's rows with a hairline between each two (the Settings plan's section 5: an inset card of rows), for sectionGroup's views.
 NSArray<NSView *> *withRules(NSArray<NSView *> *rows);
 using ui::wrapping;  // UI/Controls.h
-NSView *explainedLabel(NSTextField *t, NSString *details);
+NSView *explainedLabel(NSTextField *t, NSString *details, NSString *about = nil);  // about: what the i explains, by name
 NSView *explained(NSString *text, NSString *details);
 ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,
                            NSString *footnote, NSView *graphic, NSButton *remove);

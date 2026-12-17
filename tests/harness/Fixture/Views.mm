@@ -76,7 +76,7 @@ NSSwitch *toggleBeside(NSView *v, NSString *title) {
 
 // The ? beside a card's explanation (its details are in a popover).
 NSButton *infoButtonIn(NSView *v) {
-    if ([v isKindOfClass:NSButton.class] && [v.accessibilityLabel isEqualToString:@"More information"]) return (NSButton *)v;
+    if ([v isKindOfClass:NSButton.class] && [v.accessibilityLabel hasPrefix:@"More information"]) return (NSButton *)v;  // "… about {setting}" when named
     for (NSView *child in v.subviews)
         if (NSButton *found = infoButtonIn(child)) return found;
     return nil;

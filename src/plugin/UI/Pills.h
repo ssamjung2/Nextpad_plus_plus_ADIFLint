@@ -45,9 +45,12 @@ NSString *stateSymbol(ADIFCapabilityState state);
 @end
 
 // The i beside a card's explanation: its details (credits, licence, sources, instructions) show when the pointer rests on it,
-// and stay open when it is clicked, until clicked again.
+// and stay open when it is clicked, until clicked again. VoiceOver names it by what it explains ("More information about Record
+// spots"), and its help is the details.
 @interface ADIFInfoButton : NSButton <NSPopoverDelegate>
 @property(nonatomic, copy) NSString *details;
+@property(nonatomic, copy) NSString *about;           // what it explains, by name (translated); nil: not named yet
+@property(nonatomic, weak) NSTextField *aboutLabel;  // or the label naming it, read as it is then (a card's title, set later)
 + (instancetype)infoWithDetails:(NSString *)details;
 @end
 

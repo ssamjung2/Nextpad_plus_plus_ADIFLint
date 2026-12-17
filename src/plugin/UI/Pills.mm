@@ -1,5 +1,6 @@
 // The pills, the info button and the status line: see Pills.h.
 #import "UI/Pills.h"
+#import "UI/Presenting.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 
@@ -195,7 +196,8 @@ using ui::settingsGlyph;
 
 @implementation ADIFInfoButton {
     NSPopover *_popover;
-    BOOL _hovered, _pinned;
+    NSTrackingArea *_tracking, *_detailsTracking;  // its own, on the button and on the details shown
+    BOOL _hovered, _overDetails, _pinned;
 }
 + (instancetype)infoWithDetails:(NSString *)details {
     ADIFInfoButton *button = [ADIFInfoButton buttonWithImage:settingsGlyph(@"info.circle", theme::faint(), 14) target:nil action:@selector(clicked:)];
@@ -203,32 +205,44 @@ using ui::settingsGlyph;
     button.bordered = NO;
     button.imagePosition = NSImageOnly;
     button.details = T(details);
-    button.accessibilityLabel = T(@"More information");
     button.translatesAutoresizingMaskIntoConstraints = NO;
     [button.widthAnchor constraintEqualToConstant:18].active = YES;
     [button.heightAnchor constraintEqualToConstant:18].active = YES;
     [button setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     return button;
 }
+- (NSString *)accessibilityLabel {
+    NSString *name = self.aboutLabel.stringValue.length ? self.aboutLabel.stringValue : self.about;
+    return name.length ? TF(@"More information about {setting}", @{@"setting" : name}) : T(@"More information");
+}
+- (NSString *)accessibilityHelp {
+    return self.details;
+}
 - (void)updateTrackingAreas {
     [super updateTrackingAreas];
-    for (NSTrackingArea *area in self.trackingAreas) [self removeTrackingArea:area];
-    [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
-                                                        options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
-                                                          owner:self
-                                                       userInfo:nil]];
+    if (_tracking) [self removeTrackingArea:_tracking];  // its own only: another's stays
+    _tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                               owner:self
+                                            userInfo:nil];
+    [self addTrackingArea:_tracking];
 }
 - (void)mouseEntered:(NSEvent *)event {
+    if (event.trackingArea == _detailsTracking) {
+        _overDetails = YES;
+        return;
+    }
     _hovered = YES;
     [self showDetails];
 }
 - (void)mouseExited:(NSEvent *)event {
-    _hovered = NO;
-    // A short wait lets the pointer reach the details without them closing under it.
+    if (event.trackingArea == _detailsTracking) _overDetails = NO;
+    else _hovered = NO;
+    // A short wait lets the pointer reach the details without them closing under it; on them, they stay open.
     __weak ADIFInfoButton *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         ADIFInfoButton *s = weakSelf;
-        if (s && !s->_hovered && !s->_pinned) [s->_popover close];
+        if (s && !s->_hovered && !s->_overDetails && !s->_pinned) [s->_popover close];
     });
 }
 - (void)clicked:(id)sender {
@@ -238,19 +252,22 @@ using ui::settingsGlyph;
 }
 - (void)showDetails {
     if (_popover.shown) return;
-    if (!_popover) {
-        _popover = [NSPopover new];
-        _popover.behavior = NSPopoverBehaviorApplicationDefined;  // a click elsewhere leaves it open; hovering off or clicking closes it
-        _popover.delegate = self;
-    }
-    NSViewController *controller = [NSViewController new];
-    controller.view = [self detailsView];
-    _popover.contentViewController = controller;
-    theme::hostPopover(_popover);  // each time: its view is new, and Night Mode tints the view
+    // Made anew each time (its view is new, which Night Mode tints) by ui::popover, which hosts it: a click elsewhere leaves it open;
+    // hovering off it and the button, or clicking, closes it.
+    NSView *details = [self detailsView];
+    _detailsTracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                    options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                      owner:self
+                                                   userInfo:nil];
+    [details addTrackingArea:_detailsTracking];
+    _overDetails = NO;
+    _popover = ui::popover(NSPopoverBehaviorApplicationDefined, details);
+    _popover.delegate = self;
     [_popover showRelativeToRect:self.bounds ofView:self preferredEdge:NSRectEdgeMaxY];
 }
 - (void)popoverDidClose:(NSNotification *)notification {
     _pinned = NO;
+    _overDetails = NO;
 }
 - (NSView *)detailsView {
     NSTextField *text = [NSTextField wrappingLabelWithString:self.details];
