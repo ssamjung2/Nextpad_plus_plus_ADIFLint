@@ -1822,14 +1822,15 @@ void panelHosts() {
         toggle(qsoItem);
     }
 
-    // Fields... while docked: the rows chosen change, and New QSO fits them: its own window (hidden) to the
-    // frame's width and the rows' height, the view still filling its frame; its frame closed, on its own at that size. The log's
+    // Fields... while docked: the rows chosen change, and New QSO fits them: its own window (hidden) keeps its own width, not the
+    // frame's, and takes the rows' height, the view still filling its frame; its frame closed, on its own at that size. The log's
     // fields again after.
     {
         run("Start Logging");
         pump(0.5);
         NSWindow *qw = qsoWindow();
         NSView *qv = panelView(qw);
+        const CGFloat ownWidth = [qw contentRectForFrameRect:qw.frame].size.width;
         std::vector<std::string> rows = qsoRowNames(qw);
         [findButton(qv, @"Fields…") performClick:nil];
         NSWindow *fw = windowTitled(@"New QSO Fields");
@@ -1841,16 +1842,16 @@ void panelHosts() {
         pump(0.3);
         std::vector<std::string> fewer = qsoRowNames(qw);
         NSSize own = [qw contentRectForFrameRect:qw.frame].size, fit = qv.fittingSize;
-        bool fitted = NSWidth(qv.frame) == own.width && fit.height == own.height;
+        bool fitted = own.width == MAX(ownWidth, fit.width) && fit.height == own.height;
         bool fills = qv.window == console && frameOf(qv) && NSEqualSizes(qv.frame.size, qv.superview.bounds.size);
         act(frameOf(qv), @"frame.actions.close", nil);
         NSSize alone = [qw contentRectForFrameRect:qw.frame].size;
         CHECK(fw && r >= 0 && fewer.size() + 1 == rows.size() && !contains(fewer, "RST_RCVD") && fitted && fills && qv.window == qw &&
                   NSEqualSizes(alone, own) && NSEqualSizes(qv.frame.size, own),
-              "Containment: QSO docked, Fields... (RST_RCVD removed): %zu rows, then %zu; its own window fitted to them (%s, the view %s, fitting "
-              "%s), the view filling its frame (%s); its frame closed, in its own window at that size (%s)",
-              rows.size(), fewer.size(), NSStringFromSize(own).UTF8String, NSStringFromRect(qv.frame).UTF8String, NSStringFromSize(fit).UTF8String,
-              fills ? "yes" : "no", NSStringFromSize(alone).UTF8String);
+              "Containment: QSO docked, Fields... (RST_RCVD removed): %zu rows, then %zu; its own window fitted to them at its own width (%s, "
+              "%g before, fitting %s), the view filling its frame (%s); its frame closed, in its own window at that size (%s, the view %s)",
+              rows.size(), fewer.size(), NSStringFromSize(own).UTF8String, ownWidth, NSStringFromSize(fit).UTF8String, fills ? "yes" : "no",
+              NSStringFromSize(alone).UTF8String, NSStringFromRect(qv.frame).UTF8String);
         toggle(qsoItem);
         [findButton(panelView(qw), @"Fields…") performClick:nil];
         [findButton(fw.contentView, @"Use the Log's Fields") performClick:nil];
