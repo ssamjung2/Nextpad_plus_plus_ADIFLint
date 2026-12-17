@@ -25,6 +25,7 @@
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
+#import "Foundation/Signposts.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
 #include "adif_contest.h"
@@ -205,6 +206,7 @@ static QsoCheck checkQso(NppHandle h) {
 // and those carried from the last record), or why it can't.
 static void refreshSpotBoxes(const adif::FieldList &shown) {
     if (!gNewQso.qso) return;
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "spotBoxes", nullptr);  // it asks the accounts' Keychain
     gNewQso.qsoSpotFields = shown;
     adif::FieldList fields = shown;
     for (const auto &f : station::stationFields()) fields.push_back(f);
@@ -509,10 +511,15 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             w.hrdlog = gNewQso.qso.spotHrdlog, w.openhamclock = gNewQso.qso.spotOpenHamClock;
             logspot::setWanted(w);
         };
-        // The cluster connecting or dropping changes what its box can do.
-        ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(gNewQso.qsoSpotFields); });
+        // The cluster connecting or dropping changes what its box can do. Only while New QSO is shown: shown again, its check
+        // refreshes them (cmdNewQso).
+        ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) {
+            if (qsoVisible()) refreshSpotBoxes(gNewQso.qsoSpotFields);
+        });
         // An account set up, removed or switched shows or hides its box (ClubsOTA, HRDLog.net, OpenHamClock).
-        ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpotBoxes(gNewQso.qsoSpotFields); });
+        ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) {
+            if (qsoVisible()) refreshSpotBoxes(gNewQso.qsoSpotFields);
+        });
     }
     gNewQso.qso.timeDigits = timeDigits;
     gNewQso.qsoMode = mode;

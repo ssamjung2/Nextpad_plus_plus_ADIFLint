@@ -4,6 +4,7 @@
 #import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
+#import "Foundation/Observe.h"
 #import "Services/Spots.h"
 #import "Foundation/Strings.h"
 
@@ -75,13 +76,31 @@ void setWanted(const Wanted &w) {
 
 namespace {
 
+// Whether each integration has an account ready, as last asked, and when: New QSO asks on each check and each spots change, and an
+// account's credential is the Keychain's, so it is asked again only after the accounts change or once 30 seconds have passed.
+struct ReadyKept {
+    std::map<std::string, bool> ready;
+    CFAbsoluteTime at = 0;
+    id observer = nil;
+};
+ReadyKept &readyKept() {
+    static ReadyKept kept;
+    if (!kept.observer)
+        kept.observer = ui::observe(ADIFAccountsChangedNotification, nil, nil, ^(NSNotification *) { readyKept().ready.clear(); });
+    if (CFAbsoluteTimeGetCurrent() - kept.at > 30) kept.ready.clear(), kept.at = CFAbsoluteTimeGetCurrent();
+    return kept;
+}
+
 // An account of this integration is set up, on, and its provider does `capability` (Integrations.h).
 bool accountReady(const char *id, adif::integrations::Capability capability) {
     const integrations::Integration *in = integrations::find(id);
     if (!in || !(integrations::capabilities(*in) & capability)) return false;
+    ReadyKept &kept = readyKept();
+    if (auto it = kept.ready.find(id); it != kept.ready.end()) return it->second;
+    bool ready = false;
     for (const adif::integrations::Account &a : integrations::config().accounts)
-        if (a.integration == id && integrations::usable(a)) return true;
-    return false;
+        if (a.integration == id && integrations::usable(a)) ready = true;
+    return kept.ready[id] = ready;
 }
 
 // The QSO's mode as spots give it: its SUBMODE (FT8), else its MODE.
