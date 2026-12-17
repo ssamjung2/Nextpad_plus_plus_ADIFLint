@@ -30,10 +30,10 @@ struct Hub {
     const char *old, *menu;
     NSString *item;
 };
-// An item only that family's popup has (Import and Upload both offer eQSL).
+// An item only that family's popup has (Import and Upload both offer eQSL; New QSO's lookup popup offers HamQTH).
 static NSString *marker(const char *menu) {
     return !std::strcmp(menu, "Import...") ? @"CSV file" : !std::strcmp(menu, "Export...") ? @"Cabrillo"
-           : !std::strcmp(menu, "Upload...") ? @"Club Log" : @"HamQTH";
+           : !std::strcmp(menu, "Upload...") ? @"Club Log" : @"Country Data (offline)";
 }
 
 static const Hub kHubs[] = {
