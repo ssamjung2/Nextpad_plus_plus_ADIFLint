@@ -816,10 +816,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _adjusted = layout::readAdjusted(settings::consoleLayoutsAdjusted.get());
     _presetId = settings::consoleLayoutPreset.get();
     if (!saved.empty() && ![self arrangementFor:_presetId]) _presetId.clear();  // yours, since deleted: none ticked
-    if (saved.empty() && !layout::preset(_presetId)) {
-        int i = std::clamp(settings::layoutPreset.get(), 0, (int)layout::presets().size() - 1);
-        _presetId = layout::presets()[(size_t)i].id;
-    }
+    if (saved.empty() && !layout::preset(_presetId)) _presetId = layout::standardPreset(settings::layoutPreset.get()).id;  // migrate's
     // The Map's panes, kept on their own before they were part of the arrangement: moved in, once.
     static const std::pair<const settings::Flag *, const char *> kOldPanes[] = {
         {&settings::mapSidebar, "sidebar"}, {&settings::mapList, "list"}, {&settings::mapSelected, "selected"}};
@@ -1736,7 +1733,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     };
     heading(N(@"Standard Layouts"), @"org.nextpad.adiflint.layouts.standard");
     for (size_t i = 0; i < layout::presets().size(); ++i) {
-        if (i == 9) {
+        if (i == layout::standardCount()) {
             [_optionsMenu addItem:NSMenuItem.separatorItem];
             heading(N(@"Operating Layouts"), @"org.nextpad.adiflint.layouts.operating");
         }

@@ -6370,6 +6370,15 @@ static void testLayouts() {
         return it == ini.end() ? std::string() : it->second;
     };
     CHECK(migrate(get) == presets()[0].arrangement, "nothing saved: the first layout");
+    // The index from before arrangements names one of the nine standard layouts, the same one for migrate and for the console.
+    CHECK(standardCount() == 9 && presets()[standardCount()].id == "social", "nine standard layouts, then the operating ones (%zu)",
+          standardCount());
+    for (int i : {-3, 0, 5, 8, 9, 10, 12, 99}) {
+        ini["layoutPreset"] = std::to_string(i);
+        const Preset &p = standardPreset(i);
+        CHECK(migrate(get) == p.arrangement && &p < &presets()[standardCount()] && (i < 0 || i > 8 || &p == &presets()[(size_t)i]),
+              "layoutPreset %d: migrate builds the standard layout the console has in force (%s)", i, p.id.c_str());
+    }
     ini["layoutPreset"] = "7";
     CHECK(migrate(get) == act->arrangement, "the activation layout");
     ini["layoutItemsV3"] = "3,6,5,2,1";

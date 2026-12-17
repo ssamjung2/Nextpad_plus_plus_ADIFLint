@@ -948,10 +948,18 @@ const Preset *preset(std::string_view id) {
     return nullptr;
 }
 
+size_t standardCount() { return legacyPresets().size(); }
+
+namespace {
+size_t standardIndex(int index) { return (size_t)std::clamp(index, 0, (int)standardCount() - 1); }
+}  // namespace
+
+const Preset &standardPreset(int index) { return presets()[standardIndex(index)]; }
+
 Arrangement migrate(const Getter &get) {
     const std::vector<LegacyPreset> &legacy = legacyPresets();
     std::string index = get(settings::layoutPreset.key());
-    size_t which = index.empty() ? 0 : (size_t)std::clamp(std::atoi(index.c_str()), 0, (int)legacy.size() - 1);
+    size_t which = standardIndex(index.empty() ? 0 : std::atoi(index.c_str()));
     std::array<int, 5> items = legacy[which].items;
     // What each place showed, when it was saved whole and sound (each a known item, none twice).
     std::string saved = get(settings::layoutItemsV3.key());

@@ -5,7 +5,7 @@
 // each answers as a Map with no spots, and the Map is never made.
 //
 // Modes:    the unopened mode only, its ini seeded first (seedIni: Chasing, mapStyleGroupsOpen, Operating Aids' old Minimal, the
-//           spotters hidden as mapSpotters said before Faint grey).
+//           spotters hidden as mapSpotters said before Faint grey, an old layoutPreset past the standard layouts).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -15,8 +15,9 @@ namespace interactivemap {
 void seedIni() {  // its checks: the Chasing style saved before the plugin reads its settings
     // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open),
     // Operating Aids' layout from before the guide's three (Minimal: read as the list, the line kept until another is chosen), and
-    // the spotters hidden, as mapSpotters said (0) before mapSpotterStyle: Spotters' choice never made, read from it
-    NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\n";
+    // the spotters hidden, as mapSpotters said (0) before mapSpotterStyle: Spotters' choice never made, read from it; and the console's
+    // layout as the settings before arrangements named it, an index past the nine standard layouts it had then (a hand-edited file)
+    NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\nlayoutPreset=10\n";
     [ini writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
@@ -47,6 +48,32 @@ void unopened() {
         return show != nil;
     };
     CHECK(!mapMade(), "Unopened Map: the Interactive Map not made at the start");
+
+    // The console's layout from before arrangements, an index past the standard layouts (layoutPreset=10): Console Layout Options
+    // ticks the layout whose panels it ticks, the last standard one (Map + Log), not the operating layout at that index (DX Chasing).
+    {
+        NSMenu *options = nil;
+        std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+            for (NSMenuItem *mi in m.itemArray) {
+                if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.standard"]) options = m;
+                if (mi.submenu && !options) seek(mi.submenu);
+            }
+        };
+        seek(pluginMenu);
+        [options.delegate menuNeedsUpdate:options];
+        std::string ticked;
+        std::set<std::string> panels;
+        for (NSMenuItem *mi in options.itemArray) {
+            if (mi.state != NSControlStateValueOn) continue;
+            if (mi.action == NSSelectorFromString(@"presetChosen:")) ticked += std::string(ticked.empty() ? "" : ", ") + mi.title.UTF8String;
+            if (mi.action == NSSelectorFromString(@"frameToggled:")) panels.insert([mi.representedObject UTF8String] ?: "");
+        }
+        std::string shown;
+        for (const std::string &p : panels) shown += " " + p;
+        CHECK(ticked == "Map + Log" && panels == std::set<std::string>({"logtable", "map", "newqso"}),
+              "Unopened Map: an old layoutPreset past the standard layouts: Console Layout Options ticks the layout whose panels it ticks "
+              "(ticked '%s'; panels%s)", ticked.c_str(), shown.c_str());
+    }
 
     // New QSO from its toolbar button: Operating Aids (Chasing) ask the Map for the opportunities at once, for no call.
     notify(NPPN_TBMODIFICATION);

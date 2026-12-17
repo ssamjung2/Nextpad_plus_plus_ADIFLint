@@ -208,6 +208,12 @@ struct Preset {
 // styles' own: "social", "chasing", "contest", "portable").
 const std::vector<Preset> &presets();
 const Preset *preset(std::string_view id);
+/// How many of presets() are the standard layouts, first in the list: the nine the console had before the operating styles' (Console
+/// Layout Options' Standard Layouts; the rest are its Operating Layouts).
+size_t standardCount();
+/// The standard layout an index from the settings before arrangements names (`layoutPreset`), clamped to the standard ones: the layout
+/// migrate builds the console from, and the one the console then has in force.
+const Preset &standardPreset(int index);
 
 // Each layout as you adjusted it, by the console's id for it ("logging", "mine:Evening",
 // "style:chasing"); kept as one JSON value. What can't be read is left out, not the rest;
