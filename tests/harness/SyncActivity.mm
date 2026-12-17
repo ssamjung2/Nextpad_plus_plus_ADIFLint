@@ -313,20 +313,17 @@ void capture() {
     NSButton *followMldx = (NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.followradio");
     followMldx.state = NSControlStateValueOn;
     [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.apps.a5.save") performClick:nil];
-    waitUntil([&] { return [labelWithLines(mw.contentView, 2) containsString:@"MacLoggerDX"]; });  // listening again
-    sendUdp(base + 4, "[Radio Report:RxMHz:14.07400, TxMHz:14.07400, Band:20M, Mode:USB, Power:5]");
-    pump(0.3);
+    // The Save restarts the listener, which is closed for a turn or more: the report is sent again until the card says it was heard.
     NSView *mldxRadio = viewWithIdentifier(aset.contentView, @"settings.apps.a5.radio");
-    waitUntil([&] {
+    sendUdpUntil(base + 4, "[Radio Report:RxMHz:14.07400, TxMHz:14.07400, Band:20M, Mode:USB, Power:5]", [&] {
         return [mldxRadio respondsToSelector:@selector(title)] && [[mldxRadio valueForKey:@"title"] isEqualToString:@"Used for the radio"];
     });
     NSString *mldxRadioTitle = [mldxRadio respondsToSelector:@selector(title)] ? [mldxRadio valueForKey:@"title"] : @"";
     CHECK([mldxRadioTitle isEqualToString:@"Used for the radio"] && followMldx.state == NSControlStateValueOn,
           "the radio from MacLoggerDX: its card says Used for the radio (%s)", mldxRadioTitle.UTF8String);
     if (NSWindow *rq = qsoWindow()) {
-        sendUdp(base + 4, "[Radio Report:RxMHz:7.03000, TxMHz:7.03000, Band:40M, Mode:CW, Power:5]");
-        pump(0.3);
-        waitUntil([&] { return [qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"]; });
+        sendUdpUntil(base + 4, "[Radio Report:RxMHz:7.03000, TxMHz:7.03000, Band:40M, Mode:CW, Power:5]",
+                     [&] { return [qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"]; });
         CHECK([qsoControl(rq, @"FREQ").stringValue isEqualToString:@"7.030000"] && [qsoControl(rq, @"BAND").stringValue isEqualToString:@"40m"] &&
                   [qsoControl(rq, @"MODE").stringValue isEqualToString:@"CW"],
               "New QSO follows the radio: %s %s", qsoControl(rq, @"FREQ").stringValue.UTF8String, qsoControl(rq, @"MODE").stringValue.UTF8String);

@@ -16,6 +16,14 @@ void sendUdp(int port, const std::string &bytes) {
     sendto(fd, bytes.data(), bytes.size(), 0, (sockaddr *)&a, sizeof a);
     close(fd);
 }
+bool sendUdpUntil(int port, const std::string &bytes, const std::function<bool()> &seen, double seconds) {
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    do {
+        sendUdp(port, bytes);
+        if (waitUntil(seen, 0.5)) return true;
+    } while (limit.timeIntervalSinceNow > 0);
+    return false;
+}
 bool sendTcp(int port, const std::string &bytes) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in a{};

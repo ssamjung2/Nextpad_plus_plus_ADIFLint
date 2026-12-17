@@ -528,6 +528,10 @@ void applyAll(NSWindow *ew, size_t n);
 
 /// A UDP datagram sent to a loopback port, as WSJT-X, N1MM or GridTracker would send it.
 void sendUdp(int port, const std::string &bytes);
+/// A report a program sends over and over (a radio's frequency and mode) sent to a loopback port until `seen` holds, again each half
+/// second up to `seconds`: a listener restarting (after a Save) is closed for a turn or more of the run loop, and a datagram sent then is
+/// lost. Whether it was seen.
+bool sendUdpUntil(int port, const std::string &bytes, const std::function<bool()> &seen, double seconds = 15);
 /// A TCP connection to a loopback port, `bytes` sent and closed; whether they were.
 bool sendTcp(int port, const std::string &bytes);
 /// WSJT-X's NetworkMessage.hpp layout: `v` big endian in `n` bytes, appended to `o`.
