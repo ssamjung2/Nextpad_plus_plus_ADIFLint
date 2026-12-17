@@ -525,7 +525,8 @@ static NSString *gClockMoveSaid;
     ADIFSegmentDisplay *_digits;
     ADIFAnalogFace *_face;
     NSTimer *_timer;
-    id _seen;  // its window's occlusion, observed
+    id _seen;   // its window's occlusion, observed
+    id _shown;  // panels shown and closed, observed
     NSPoint _downAt;
     BOOL _pressed;
 }
@@ -648,22 +649,23 @@ static NSString *gClockMoveSaid;
                                     : [NSString stringWithFormat:@"%@ %@", _name.stringValue, spoken];
 }
 
-// On the second, while it can be seen; and in every run loop mode, so it keeps time while a menu is open. Closed, the panel's window
-// is only ordered out, and in the console its content goes back to that window: the window's occlusion says when it can be seen
-// (AppKit: NSWindowDidChangeOcclusionStateNotification, for "halting any expensive calculations that the user can not see").
+// On the second, while its window is on screen, covered or not (AppKit's isVisible); and in every run loop mode, so it keeps time
+// while a menu is open. Closed, the panel's window is only ordered out, and in the console its content goes back to that window.
+// It looks again when it moves to a window, when a panel shows or closes, and when its window's occlusion changes (minimised, the
+// application hidden, then back).
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
+    __weak ADIFStatusClock *weakSelf = self;
     if (_seen) [NSNotificationCenter.defaultCenter removeObserver:_seen];
     _seen = nil;
-    if (self.window) {
-        __weak ADIFStatusClock *weakSelf = self;
+    if (self.window)
         _seen = ui::observe(NSWindowDidChangeOcclusionStateNotification, self.window, self, ^(NSNotification *) { [weakSelf keepTime]; });
-    }
+    if (!_shown) _shown = ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [weakSelf keepTime]; });
     [self keepTime];
 }
 
 - (void)keepTime {
-    const bool seen = self.window && (self.window.occlusionState & NSWindowOcclusionStateVisible);
+    const bool seen = self.window.visible;
     if (!seen) {
         [_timer invalidate];
         _timer = nil;
