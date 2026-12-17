@@ -373,6 +373,28 @@ void panes() {
                   "Awards: %s; WAS shows the US states (%ld)", all.UTF8String, (long)views.selectedRow);
             chooseView(0);
         }
+        {  // The Situation card's rows in a narrow panel give way as the Awards card's do: the names cut short first, the numbers (and
+           // their column heads) kept whole; each at the Awards card's priorities.
+            NSGridView *stats = (NSGridView *)viewWithIdentifier(mapw.contentView, @"map.stats"),
+                       *awards = (NSGridView *)viewWithIdentifier(mapw.contentView, @"map.awards");
+            auto resist = [](NSView *v) { return [v contentCompressionResistancePriorityForOrientation:NSLayoutConstraintOrientationHorizontal]; };
+            float nameAt = awards.numberOfRows ? resist([awards cellAtColumnIndex:0 rowIndex:0].contentView) : -1,
+                  countAt = awards.numberOfRows ? resist([awards cellAtColumnIndex:1 rowIndex:0].contentView) : -1;
+            std::string unlike;
+            int looked = 0;
+            for (NSInteger r = 0; r < stats.numberOfRows; ++r)
+                for (NSInteger c = 0; c < stats.numberOfColumns; ++c) {
+                    NSView *v = [stats cellAtColumnIndex:c rowIndex:r].contentView;
+                    if (![v isKindOfClass:NSControl.class] || (c > 0 && v == [stats cellAtColumnIndex:c - 1 rowIndex:r].contentView)) continue;
+                    ++looked;
+                    float want = c == 0 ? nameAt : countAt;
+                    if (resist(v) != want)
+                        unlike += std::string("; ") + (((NSControl *)v).stringValue.UTF8String ?: "?") + " " + std::to_string((int)resist(v));
+                }
+            CHECK(stats && looked >= 10 && nameAt > 0 && countAt > nameAt && unlike.empty(),
+                  "the Situation card's names give way before its numbers, as the Awards card's (names %.0f, numbers %.0f; %d looked at%s)",
+                  nameAt, countAt, looked, unlike.empty() ? ", each so" : unlike.c_str());
+        }
         // The toolbar: what the map shows (the QSOs and their dates); a filter on, Clear can clear it; the
         // continent menu and a place chosen in More Filters (a tag, which removes it when clicked).
         NSPopUpButton *bands = findPopupWith(mapw.contentView, @"All bands");

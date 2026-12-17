@@ -1091,6 +1091,8 @@ void showSituation() {
                       : theme::digits(NSFont.smallSystemFontSize + 1, NSFontWeightMedium);
         f.textColor = head ? theme::faint() : NSColor.labelColor;
         f.alignment = NSTextAlignmentRight;
+        // A panel narrower than the rows: the names give way before the numbers and their heads, as the Awards card's do.
+        [f setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 2 forOrientation:NSLayoutConstraintOrientationHorizontal];
         return f;
     };
     [stats addRowWithViews:@[ [NSGridCell emptyContentView], number(tr("Worked"), true), number(tr("Confirmed"), true) ]];
@@ -1100,6 +1102,7 @@ void showSituation() {
         b.alignment = NSTextAlignmentLeft;
         b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize + 1];
         b.contentTintColor = view >= 0 ? NSColor.linkColor : theme::faint();
+        [b setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
         b.identifier = [NSString stringWithFormat:@"map.stat.%ld", (long)stats.numberOfRows - 1];
         b.toolTip = view >= 0 ? T(@"Show this layer in History") : mw.situation.stringValue;
         if (view >= 0) ADIFOnAction(b, ^{
