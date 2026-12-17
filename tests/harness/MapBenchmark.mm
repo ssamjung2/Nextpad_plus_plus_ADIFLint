@@ -501,13 +501,16 @@ NSPoint mapMiddle() {  // the middle of what the floating controls leave clear, 
 Step timed(const std::function<void()> &handle) {
     Step s;
     gIntervals.clear();
-    uint64_t t0 = mach_absolute_time();
-    handle();
-    uint64_t t1 = mach_absolute_time();
-    [mapView displayIfNeeded];
-    uint64_t t2 = mach_absolute_time();
-    [NSClassFromString(@"CATransaction") flush];  // the layer tree committed, as the run loop would (QuartzCore, loaded by AppKit)
-    uint64_t t3 = mach_absolute_time();
+    uint64_t t0, t1, t2, t3;
+    @autoreleasepool {  // the step's own, let go after it (untimed), as the run loop lets go of its pool after each event
+        t0 = mach_absolute_time();
+        handle();
+        t1 = mach_absolute_time();
+        [mapView displayIfNeeded];
+        t2 = mach_absolute_time();
+        [NSClassFromString(@"CATransaction") flush];  // the layer tree committed, as the run loop would (QuartzCore, loaded by AppKit)
+        t3 = mach_absolute_time();
+    }
     s.handler = ms(t1 - t0), s.display = ms(t2 - t1), s.commit = ms(t3 - t2);
     for (const Interval &i : gIntervals) {
         bool shown = i.start >= t1 && i.end <= t2;

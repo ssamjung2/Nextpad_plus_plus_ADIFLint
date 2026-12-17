@@ -599,10 +599,14 @@ CIContext *nightContext() {
     if (![[self creditLine] isEqualToString:_creditDrawn ?: @""]) [self markLayers:layerBit(PictureLayer::Chrome)];
 }
 
+// A layer drawn for the screen. In a pool of its own: what its drawing made (a path for each mark, colours, the labels' lines) is let
+// go before the next layer's, not when the run loop's turn ends (a gesture's end draws every held layer in one commit).
 - (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw {
     BOOL was = _drawingForScreen;
     _drawingForScreen = YES;
-    draw();
+    @autoreleasepool {
+        draw();
+    }
     _drawingForScreen = was;
 }
 

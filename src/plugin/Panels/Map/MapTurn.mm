@@ -530,7 +530,9 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
         _caches = own(_turnCaches), _zoom = p.zoom;
     }
     _drawingTurn = YES, _drawingOne = YES;  // the map layer draws the base map itself, as one drawing of it all does
-    draw();
+    @autoreleasepool {  // a piece's own: what it made let go before the next piece of the slice, not when the run loop's turn ends
+        draw();
+    }
     if (p.region && p.ahead) t->aheadRelief = _reliefShown;
     else if (p.region) t->relief = _reliefShown;
     _pr = view, _caches = caches, _reliefShown = relief, _entityDot = entityDot, _osmDrawn = osmDrawn, _osmZoom = osmZoom;
