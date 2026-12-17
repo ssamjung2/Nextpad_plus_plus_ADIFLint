@@ -514,4 +514,6 @@ namespace appearances {
 /// HIG's text styles at HIG's sizes where the plugin uses them: Settings' page heading (Title 1), a group's heading (Title 3), a row's
 /// note (Callout), the Add Application sheet's title and Sync Activity's headline (Title 2), a capability pill's text (Subheadline).
 void type();
+/// Night Mode over full screen: a window's title bar red again as it goes in and comes out; AppKit's full-screen title bar window left.
+void night();
 }  // namespace appearances

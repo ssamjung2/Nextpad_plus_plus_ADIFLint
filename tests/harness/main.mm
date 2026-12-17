@@ -172,6 +172,7 @@ const std::vector<Mode> &modes() {
         {"Appearances", "type", appearances::type, {"SyncActivity.capture"}},
         {"NewQso", "lateAnswer", newqso::lateAnswer, {}},
         {"NewQso", "quietSpots", newqso::quietSpots, {}},
+        {"Appearances", "night", appearances::night, {}},
         }, false},
     };
     return all;

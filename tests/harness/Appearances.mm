@@ -105,4 +105,52 @@ void type() {
     [mw orderOut:nil];
 }
 
+#pragma mark - Night Mode in full screen
+
+// Night Mode over a window going full screen and coming out (UI/Night.mm): its title bar's views, which AppKit may make anew, red again
+// as it goes in and comes out; and AppKit's own window for a full-screen window's title bar and toolbar (NSToolbarFullScreenWindow),
+// which holds that window's title bar views, left to them, so nothing goes through the red filter twice.
+void night() {
+    run("Settings...");
+    NSWindow *w = settingsWindow();
+    run("Night Mode");
+    pump(1.2);  // every window tinted (Night Mode sweeps every second)
+    auto chrome = [&]() {  // the views beside the content in the window's frame view: the title bar's container, the background
+        NSMutableArray<NSView *> *out = [NSMutableArray array];
+        for (NSView *v in w.contentView.superview.subviews)
+            if (v != w.contentView) [out addObject:v];
+        return out;
+    };
+    auto red = [&]() {
+        bool all = w && w.contentView.contentFilters.count > 0 && chrome().count > 0;
+        for (NSView *v in chrome()) all &= v.contentFilters.count > 0;
+        return all;
+    };
+    bool before = red();
+    bool again[2] = {false, false};
+    int i = 0;
+    for (NSNotificationName going : {NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification}) {
+        for (NSView *v in chrome()) v.contentFilters = @[];  // as views AppKit made anew for the title bar would be
+        [NSNotificationCenter.defaultCenter postNotificationName:going object:w];
+        pump(0.1);
+        again[i++] = red();
+    }
+    CHECK(before && again[0] && again[1], "Night Mode: a window's title bar red again as it enters full screen (%d) and leaves it (%d), red "
+          "before (%d)", again[0], again[1], before);
+    NSWindow *bar = nil;
+    if (Class barClass = NSClassFromString(@"NSToolbarFullScreenWindow")) {
+        bar = [[barClass alloc] initWithContentRect:NSMakeRect(0, 0, 400, 40) styleMask:NSWindowStyleMaskBorderless
+                                            backing:NSBackingStoreBuffered defer:YES];
+        bar.releasedWhenClosed = NO;
+    }
+    pump(1.2);  // a sweep
+    bool barLeft = bar && bar.contentView && bar.contentView.contentFilters.count == 0;
+    [bar close];
+    run("Night Mode");
+    pump(0.3);
+    doneWithSettings();
+    CHECK(barLeft, "Night Mode: AppKit's window for a full-screen window's title bar and toolbar not tinted itself (%s)",
+          !bar ? "not made" : bar.contentView.contentFilters.count ? "tinted" : "left");
+}
+
 }  // namespace appearances

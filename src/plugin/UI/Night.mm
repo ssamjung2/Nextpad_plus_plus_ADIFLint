@@ -59,10 +59,13 @@ void tintWindow(NSWindow *w, BOOL on) {
 
 // Every window of the application, not only ADIF Lint's: Nextpad++'s editor windows and its own panels too (a plugin
 // runs in Nextpad++'s process, so their content can take the same filter). Not the menu bar, status items or the Touch
-// Bar (the system's), and not popovers' windows (a popover is tinted through its view, where ADIF Lint tracks it).
+// Bar (the system's), not popovers' windows (a popover is tinted through its view, where ADIF Lint tracks it), and not the
+// window AppKit makes for a full-screen window's title bar and toolbar (NSToolbarFullScreenWindow), which holds that window's own
+// title bar views, already tinted with it: tinted too, they would go through the red filter twice.
 BOOL tintable(NSWindow *w) {
     NSString *cls = NSStringFromClass(w.class);
-    for (NSString *skip in @[ @"MenuBar", @"StatusBar", @"TouchBar", @"NSMenuWindow", @"Carbon", @"PopoverWindow", @"NSToolTip" ])
+    for (NSString *skip in @[ @"MenuBar", @"StatusBar", @"TouchBar", @"NSMenuWindow", @"Carbon", @"PopoverWindow", @"NSToolTip",
+                              @"ToolbarFullScreenWindow" ])
         if ([cls containsString:skip]) return NO;
     return w.contentView != nil;
 }
@@ -87,8 +90,16 @@ void watchWindows(BOOL on) {
     if (!on) return;
     gSweep = ui::every(1, nil, ^(NSTimer *) { sweep(); });
     static id observer;
-    if (!observer)
+    if (!observer) {
         observer = ui::observeOnMain(NSWindowDidBecomeKeyNotification, nil, nil, ^(NSNotification *) { sweep(); });
+        // In full screen AppKit moves a window's title bar and toolbar into a window of its own, and back as it leaves: each
+        // tracked window tinted again then, so title bar views made anew are red too.
+        for (NSNotificationName going : {NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification})
+            ui::observe(going, nil, nil, ^(NSNotification *note) {
+                NSWindow *w = note.object;
+                if (ADIFNightMode() && [gWindows containsObject:w]) tintWindow(w, YES);
+            });
+    }
     sweep();
 }
 
