@@ -450,6 +450,12 @@
   "City (QTH)": "Ville (QTH)",
   "City names, where they don't run into each other": "Noms des villes, là où ils ne se chevauchent pas",
   "Clear": "Effacer",
+  "Clear {spots}?": "Effacer {spots} ?",
+  "{n} recorded spot|{n} recorded spots": {
+   "one": "{n} spot enregistré",
+   "other": "{n} spots enregistrés"
+  },
+  "They come back only from a backup that has them.": "Ils ne reviennent que depuis une sauvegarde qui les contient.",
   "Clear ({n})": "Effacer ({n})",
   "Clear Cells": "Effacer les cellules",
   "Clear List": "Effacer la liste",
@@ -1589,6 +1595,7 @@
   "Project Page": "Page du projet",
   "Protomaps published a new build while this one was downloading. Check Size again for the new one.": "Protomaps a publié une nouvelle version pendant ce téléchargement. Vérifiez de nouveau la taille pour la nouvelle.",
   "Protomaps' build has no map tiles for {region}.": "La version de Protomaps n'a pas de tuiles pour {region}.",
+  "Protomaps didn't answer in time. Try Check Size again later.": "Protomaps n'a pas répondu à temps. Réessayez Vérifier la taille plus tard.",
   "Protomaps' build isn't vector tiles.": "La version de Protomaps n'est pas en tuiles vectorielles.",
   "Protomaps' build: {why}": "Version de Protomaps : {why}",
   "Protomaps' list of builds had none.": "La liste des versions de Protomaps n'en contenait aucune.",
@@ -3665,6 +3672,10 @@
   "{h} h": "{h} h",
   "{h} h {m} min": "{h} h {m} min",
   "No matching settings.": "Aucun réglage correspondant.",
+  "{n} matching setting|{n} matching settings": {
+   "one": "{n} réglage correspondant",
+   "other": "{n} réglages correspondants"
+  },
   "Basic": "Simple",
   "Normal": "Normal",
   "Detailed": "Détaillé",
@@ -3677,6 +3688,8 @@
   "Downloading": "Téléchargement",
   "Not set": "Non défini",
   "Signed in": "Connecté",
+  "{account}: {result}": "{account} : {result}",
+  "More information about {setting}": "Plus d'informations sur {setting}",
   "Sign-in failed": "Échec de la connexion",
   "Not saved": "Non enregistré",
   "Check the log when a file opens": "Vérifier le journal à l'ouverture d'un fichier",

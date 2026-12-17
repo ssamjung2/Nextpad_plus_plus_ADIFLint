@@ -450,6 +450,12 @@
   "City (QTH)": "Ciudad (QTH)",
   "City names, where they don't run into each other": "Nombres de ciudades, donde no se solapan",
   "Clear": "Borrar",
+  "Clear {spots}?": "¿Borrar {spots}?",
+  "{n} recorded spot|{n} recorded spots": {
+   "one": "{n} spot registrado",
+   "other": "{n} spots registrados"
+  },
+  "They come back only from a backup that has them.": "Solo se recuperan desde una copia de seguridad que los contenga.",
   "Clear ({n})": "Borrar ({n})",
   "Clear Cells": "Borrar celdas",
   "Clear List": "Borrar la lista",
@@ -1589,6 +1595,7 @@
   "Project Page": "Página del proyecto",
   "Protomaps published a new build while this one was downloading. Check Size again for the new one.": "Protomaps publicó una compilación nueva mientras se descargaba esta. Vuelve a comprobar el tamaño para la nueva.",
   "Protomaps' build has no map tiles for {region}.": "La compilación de Protomaps no tiene teselas de mapa para {region}.",
+  "Protomaps didn't answer in time. Try Check Size again later.": "Protomaps no respondió a tiempo. Vuelva a usar Comprobar tamaño más tarde.",
   "Protomaps' build isn't vector tiles.": "La compilación de Protomaps no son teselas vectoriales.",
   "Protomaps' build: {why}": "Compilación de Protomaps: {why}",
   "Protomaps' list of builds had none.": "La lista de compilaciones de Protomaps no tenía ninguna.",
@@ -3665,6 +3672,10 @@
   "{h} h": "{h} h",
   "{h} h {m} min": "{h} h {m} min",
   "No matching settings.": "No se encontraron ajustes.",
+  "{n} matching setting|{n} matching settings": {
+   "one": "{n} ajuste coincidente",
+   "other": "{n} ajustes coincidentes"
+  },
   "Basic": "Básico",
   "Normal": "Normal",
   "Detailed": "Detallado",
@@ -3677,6 +3688,8 @@
   "Downloading": "Descargando",
   "Not set": "Sin configurar",
   "Signed in": "Sesión iniciada",
+  "{account}: {result}": "{account}: {result}",
+  "More information about {setting}": "Más información sobre {setting}",
   "Sign-in failed": "Error al iniciar sesión",
   "Not saved": "No guardado",
   "Check the log when a file opens": "Revisar el log al abrir un archivo",

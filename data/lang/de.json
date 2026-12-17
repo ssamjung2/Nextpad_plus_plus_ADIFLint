@@ -450,6 +450,12 @@
   "City (QTH)": "Ort (QTH)",
   "City names, where they don't run into each other": "Städtenamen, wo sie sich nicht überlappen",
   "Clear": "Löschen",
+  "Clear {spots}?": "{spots} löschen?",
+  "{n} recorded spot|{n} recorded spots": {
+   "one": "{n} aufgezeichneten Spot",
+   "other": "{n} aufgezeichnete Spots"
+  },
+  "They come back only from a backup that has them.": "Sie lassen sich nur aus einer Sicherung wiederherstellen, die sie enthält.",
   "Clear ({n})": "Löschen ({n})",
   "Clear Cells": "Zellen leeren",
   "Clear List": "Liste leeren",
@@ -1589,6 +1595,7 @@
   "Project Page": "Projektseite",
   "Protomaps published a new build while this one was downloading. Check Size again for the new one.": "Protomaps hat während dieses Downloads einen neuen Build veröffentlicht. Prüfen Sie die Größe erneut für den neuen.",
   "Protomaps' build has no map tiles for {region}.": "Der Protomaps-Build hat keine Kartenkacheln für {region}.",
+  "Protomaps didn't answer in time. Try Check Size again later.": "Protomaps hat nicht rechtzeitig geantwortet. Versuchen Sie „Größe prüfen“ später erneut.",
   "Protomaps' build isn't vector tiles.": "Der Protomaps-Build besteht nicht aus Vektorkacheln.",
   "Protomaps' build: {why}": "Protomaps-Build: {why}",
   "Protomaps' list of builds had none.": "Die Build-Liste von Protomaps enthielt keinen.",
@@ -3665,6 +3672,10 @@
   "{h} h": "{h} Std.",
   "{h} h {m} min": "{h} Std. {m} Min.",
   "No matching settings.": "Keine passenden Einstellungen.",
+  "{n} matching setting|{n} matching settings": {
+   "one": "{n} passende Einstellung",
+   "other": "{n} passende Einstellungen"
+  },
   "Basic": "Einfach",
   "Normal": "Normal",
   "Detailed": "Detailliert",
@@ -3677,6 +3688,8 @@
   "Downloading": "Wird heruntergeladen",
   "Not set": "Nicht eingerichtet",
   "Signed in": "Angemeldet",
+  "{account}: {result}": "{account}: {result}",
+  "More information about {setting}": "Weitere Informationen zu {setting}",
   "Sign-in failed": "Anmeldung fehlgeschlagen",
   "Not saved": "Nicht gespeichert",
   "Check the log when a file opens": "Log prüfen, wenn eine Datei geöffnet wird",

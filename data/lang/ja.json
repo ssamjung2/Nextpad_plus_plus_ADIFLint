@@ -446,6 +446,11 @@
   "City (QTH)": "都市 (QTH)",
   "City names, where they don't run into each other": "重ならない場所の都市名",
   "Clear": "消去",
+  "Clear {spots}?": "{spots}を消去しますか？",
+  "{n} recorded spot|{n} recorded spots": {
+   "other": "記録したスポット {n} 件"
+  },
+  "They come back only from a backup that has them.": "それらを含むバックアップからしか元に戻せません。",
   "Clear ({n})": "消去 ({n})",
   "Clear Cells": "セルを消去",
   "Clear List": "一覧を消去",
@@ -1577,6 +1582,7 @@
   "Project Page": "プロジェクトページ",
   "Protomaps published a new build while this one was downloading. Check Size again for the new one.": "ダウンロード中に Protomaps が新しいビルドを公開しました。新しいビルドで「サイズを確認」をもう一度行ってください。",
   "Protomaps' build has no map tiles for {region}.": "Protomaps のビルドには {region} のマップタイルがありません。",
+  "Protomaps didn't answer in time. Try Check Size again later.": "Protomaps から時間内に応答がありませんでした。しばらくしてから「サイズを確認」をもう一度お試しください。",
   "Protomaps' build isn't vector tiles.": "Protomaps のビルドはベクタータイルではありません。",
   "Protomaps' build: {why}": "Protomaps のビルド: {why}",
   "Protomaps' list of builds had none.": "Protomaps のビルド一覧にビルドがありませんでした。",
@@ -3564,6 +3570,9 @@
   "{h} h": "{h} 時間",
   "{h} h {m} min": "{h} 時間 {m} 分",
   "No matching settings.": "一致する設定はありません。",
+  "{n} matching setting|{n} matching settings": {
+   "other": "一致する設定 {n} 件"
+  },
   "Basic": "基本",
   "Normal": "標準",
   "Detailed": "詳細",
@@ -3576,6 +3585,8 @@
   "Downloading": "ダウンロード中",
   "Not set": "未設定",
   "Signed in": "サインイン済み",
+  "{account}: {result}": "{account}: {result}",
+  "More information about {setting}": "{setting}の詳細情報",
   "Sign-in failed": "サインインに失敗",
   "Not saved": "未保存",
   "Check the log when a file opens": "ファイルを開くときにログをチェック",

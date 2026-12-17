@@ -383,7 +383,7 @@ static long long dbBookOf(NSView *v) {
     });
     if (spots <= 0) return [self fillDatabase];  // none to clear
     __weak ADIFDatabasePage *weakSelf = self;
-    [self ask:TF(@"Clear {spots}?", @{@"spots" : ADIFString(adifhost::plural((size_t)spots, "recorded spot"))})
+    [self ask:TF(@"Clear {spots}?", @{@"spots" : ADIFString(adifhost::plural(static_cast<size_t>(spots), "recorded spot"))})
         details:T(@"They come back only from a backup that has them.")
          action:T(@"Clear")
            from:sender
