@@ -20,6 +20,7 @@
 #import "Parts.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <objc/message.h>
 
 #include <dlfcn.h>
 #include <map>
@@ -583,6 +584,46 @@ void pictureLayers() {
               "Night on: the layers shown as by day (%s; by day %s), each drawn for the screen (%s), none recoloured on the CPU (%d); the "
               "Night filters on the picture's frame, hover's and the chrome's views (%s; by day %s)",
               nightShown.c_str(), dayShown.c_str(), nightDrawn.c_str(), recoloured, nightFilters.c_str(), dayFilters.c_str());
+        {  // A worked square by Night has a light edge, 3:1 or more against the land beside it (WCAG 2's contrast ratio, of relative
+           // luminance), its fill as it was (under 3:1): FN20 (W2CD, worked, not confirmed), its west edge in Pennsylvania at 40.3 N,
+           // FN10 beside it not worked; shown large (a square some 80 points wide), the grid's lines off. Read from the picture as Copy
+           // Map has it (the Night filters' recolouring, done on the CPU): the edge's brightest half point within 1.5 of it, the fill and
+           // the land each a mean over a part of their square away from its marks.
+            SEL viewSel = NSSelectorFromString(@"viewLon:lat:zoom:"), showSel = NSSelectorFromString(@"showLon:lat:zoom:");
+            double wasLon = 0, wasLat = 0, wasZoom = 1;
+            ((BOOL (*)(id, SEL, double *, double *, double *))objc_msgSend)(mapView, viewSel, &wasLon, &wasLat, &wasZoom);
+            ((void (*)(id, SEL, double, double, double))objc_msgSend)(mapView, showSel, -76.0, 40.5, 16.0);
+            NSButton *gridLines = mapBox(@"overlay", @"grid");
+            NSControlStateValue gridWas = gridLines.state;
+            if (gridLines) setBox(gridLines, false);
+            settle();
+            NSBitmapImageRep *rep = drawnImage(mapView, 2);
+            auto luminance = [](NSColor *c) {
+                auto lin = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+                return c ? 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent) : -1.0;
+            };
+            auto at = [&](double lon) { return [mapView convertPoint:pointFor(lon, 40.3) fromView:nil]; };
+            NSPoint edge = at(-76);
+            CGFloat degree = at(-75).x - edge.x;  // points
+            auto mean = [&](double fromLon, double toLon) {
+                double sum = 0;
+                int n = 0;
+                for (CGFloat x = at(fromLon).x; x <= at(toLon).x; x += 0.5) sum += luminance(drawnColour(rep, mapView, NSMakePoint(x, edge.y))), ++n;
+                return n ? sum / n : -1.0;
+            };
+            double land = mean(-76.8, -76.5), fill = mean(-75.8, -75.5), brightest = 0;
+            for (CGFloat dx = -1.5; dx <= 1.5; dx += 0.5)
+                brightest = std::max(brightest, luminance(drawnColour(rep, mapView, NSMakePoint(edge.x + dx, edge.y))));
+            double edgeContrast = (std::max(brightest, land) + 0.05) / (std::min(brightest, land) + 0.05),
+                   fillContrast = (std::max(fill, land) + 0.05) / (std::min(fill, land) + 0.05);
+            if (gridLines) setBox(gridLines, gridWas == NSControlStateValueOn);
+            ((void (*)(id, SEL, double, double, double))objc_msgSend)(mapView, showSel, wasLon, wasLat, wasZoom);
+            settle();
+            CHECK(rep && degree > 30 && land >= 0 && fill >= 0 && edgeContrast >= 3 && fillContrast > 1.2 && fillContrast < 3,
+                  "by Night a worked square's edge %.2f:1 against the land beside it (3:1 or more), its fill as it was (%.2f:1; a degree %.0f "
+                  "points)",
+                  edgeContrast, fillContrast, degree);
+        }
         NSPoint inside = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)) toView:nil];
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         settle();

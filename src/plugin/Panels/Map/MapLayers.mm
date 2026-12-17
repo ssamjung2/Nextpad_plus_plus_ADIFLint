@@ -1025,9 +1025,11 @@ bool boxesMeet(NSRect a, NSRect b) {
                 [[c colorWithAlphaComponent:alpha] setFill];
                 [cell fill];
                 if (_look.hatch && !_squareAgg[i].confirmed) [self hatch:cell within:cell.bounds];
-                if (pal.dark && darkColour(c)) {  // a dark square (60m's navy) needs an edge on a dark map
+                // A light edge where the fill alone doesn't stand out: a dark square (60m's navy) on a dark map, and by Night every
+                // square (Night's fills mostly under 2:1 against its land; the edge 4:1).
+                if (lightEdge(c, pal)) {
                     cell.lineWidth = 1;
-                    [[NSColor colorWithCalibratedWhite:1 alpha:0.5] setStroke];
+                    [[NSColor colorWithCalibratedWhite:1 alpha:pal.night ? kNightEdge : 0.5] setStroke];
                     [cell stroke];
                 }
             }
@@ -1120,6 +1122,7 @@ bool boxesMeet(NSRect a, NSRect b) {
 - (void)drawDxccDots:(MapDrawCtx &)d {
     MAP_INTERVAL("drawDxccDots");
     NSRect b = d.b;
+    const MapPalette &pal = *d.pal;
     CGFloat ink = d.ink;
     if (_look[kLayerCountries].show)
         for (size_t i = 0; i < _entities.size(); ++i) {
@@ -1132,7 +1135,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             NSBezierPath *dot = [self marker:0 at:p size:[self dotRadius:e.qsos.size()]];
             [[self colorFor:_entityAgg[i] entity:YES] setFill];
             [dot fill];
-            [[NSColor colorWithCalibratedWhite:ink alpha:lit ? 1 : 0.6] setStroke];
+            [[NSColor colorWithCalibratedWhite:ink alpha:lit ? 1 : pal.night ? kNightEdge : 0.6] setStroke];  // by Night 4:1, not 2.8:1
             dot.lineWidth = lit ? 2 : 1;
             [dot stroke];
         }
@@ -1206,8 +1209,9 @@ bool boxesMeet(NSRect a, NSRect b) {
         NSBezierPath *m = [self marker:pota ? 1 : 2 at:p size:(pota ? 5.5 : 5) * _look.marker];
         [(pota ? rgb(pal.park) : [self programColor:pk.program]) setFill];
         [m fill];
-        [[NSColor colorWithCalibratedWhite:ink alpha:lit ? 1 : 0.35] setStroke];
-        m.lineWidth = lit ? 1.5 : 0.6;
+        // By Night a light edge as the contacts' (its fill under 2:1 against the land; the edge 4:1 or more, not 1.8:1).
+        [[NSColor colorWithCalibratedWhite:ink alpha:lit ? 1 : pal.night ? kNightEdge : 0.35] setStroke];
+        m.lineWidth = lit ? 1.5 : pal.night ? 1 : 0.6;
         [m stroke];
     }
 }
