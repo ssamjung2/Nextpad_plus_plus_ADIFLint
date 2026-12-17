@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Every window where it was left: each tool's window and Settings' once for every layout, by its identifier; a panel's own window in the
-// layout in force; a first opening centred; full screen, a quit with no window closed, the screens there are as the next run starts; and
-// the two Resets that forget them.
+// layout in force; a first opening centred; the Record panel's own window on a host that can't dock it; full screen, a quit with no window
+// closed, the screens there are as the next run starts; and the two Resets that forget them.
 //
 // Runs:   ADIFLINT_TEST_WINDOW_FRAMES: `left`, which leaves windows about, quits the plugin and runs the harness again on its ini, as
 //         Nextpad++ starts again (ADIFLINT_TEST_WINDOW_FRAMES_AGAIN, the ini's path): `again`, which looks where they come back.
@@ -113,6 +113,20 @@ static NSRect clocksAt() { return at(30, 40, 420, 170); }       // in Logging
 static NSRect clocksToo() { return at(500, 300, 380, 190); }    // in QSO + Spots
 static NSRect clocksQuit() { return at(510, 310, 380, 190); }   // moved there as the plugin quits
 static NSRect activityAt() { return at(150, 120, 720, 480); }   // in Logging; left there in QSO + Spots too, as the plugin quits
+static NSRect recordAt() { return at(380, 70, 380, 460); }      // the Record panel's own window, on a host that can't dock it
+
+// The Record panel's own window, shown or hidden with its command (the host docks no panel in these runs: Nextpad++ before 1.0.3).
+static NSWindow *recordWindow(bool shown) {
+    NSWindow *w = nil;
+    for (NSWindow *x in NSApp.windows)
+        if ([x.identifier isEqualToString:@"record.window"]) w = x;
+    bool is = w.visible;
+    if (is != shown) runItem("Record Panel");
+    pump(0.1);
+    for (NSWindow *x in NSApp.windows)
+        if ([x.identifier isEqualToString:@"record.window"]) w = x;
+    return w;
+}
 
 // The panels the first run doesn't open (the Map's, Log Table's, the two of Settings' sections...), each left in a window of its own in
 // the layout it ends with: put in the next run's ini, where each must open so.
@@ -126,6 +140,7 @@ static std::vector<std::pair<const char *, NSRect>> otherPanels() {
 
 void seedIni() {
     [@"firstRunDone=1\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    H.docksPanels = false;
 }
 
 static int runAgain(NSString *kept) {
@@ -189,6 +204,21 @@ void left() {
     CHECK(closed && check.visible && same(check.frame, wide), "Window frames: Check Log closed and opened again where it was (%s)",
           said(check.frame).UTF8String);
     moveTo(check, checkLogAt());
+
+    // The Record panel on a host that can't dock it: a window host's floating window of its own, kept by its identifier as a task
+    // window is; hidden and shown again where it was left.
+    NSWindow *record = recordWindow(true);
+    bool hosted = record.visible && [record respondsToSelector:NSSelectorFromString(@"panelId")] && [record isKindOfClass:NSPanel.class] &&
+                  ((NSPanel *)record).floatingPanel;
+    if (record) moveTo(record, recordAt());
+    bool keptThere = same(toolFrame("record.window"), recordAt());
+    recordWindow(false);
+    bool hidden = !record.visible;
+    record = recordWindow(true);
+    CHECK(hosted && keptThere && hidden && record.visible && same(record.frame, recordAt()),
+          "Window frames: the Record panel's own window (no docking): a floating window host's (%d), its place kept (%s), hidden and shown "
+          "again where it was (%s)", hosted, said(toolFrame("record.window")).UTF8String, said(record ? record.frame : NSZeroRect).UTF8String);
+    recordWindow(false);
 
     // Two of a family, each its own frame. One never left anywhere opens in the place of the one it was chosen from.
     moveTo(qrz, uploadQrzAt());
@@ -349,6 +379,7 @@ void seedAgain() {
     [NSFileManager.defaultManager copyItemAtPath:@(getenv("ADIFLINT_TEST_WINDOW_FRAMES_AGAIN"))
                                           toPath:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"]
                                            error:nil];
+    H.docksPanels = false;
 }
 
 void again() {
@@ -368,6 +399,10 @@ void again() {
     CHECK(same(clocks.frame, clocksQuit()) && same(activity.frame, activityAt()),
           "Window frames, the next run: Clocks and Sync Activity open where they were as the last one quit (%s, %s)", said(clocks.frame).UTF8String,
           said(activity.frame).UTF8String);
+    NSWindow *record = recordWindow(true);
+    CHECK(record.visible && same(record.frame, recordAt()), "Window frames, the next run: the Record panel's own window opens where it was left (%s)",
+          said(record ? record.frame : NSZeroRect).UTF8String);
+    recordWindow(false);
     std::string others, wrong;
     for (const auto &[panel, frame] : otherPanels()) {
         NSString *panelId = @(panel), *ident = [@"org.nextpad.adiflint.panels." stringByAppendingString:panelId];

@@ -7,6 +7,7 @@
 #import "Foundation/PluginHost.h"
 #import "Editor/RecordPanel.h"
 #import "UI/Theme.h"
+#import "Windowing/WindowHost.h"
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 #include "adif_edit.h"
@@ -320,18 +321,14 @@ static void createPanel() {
     }
     gEditor.panelHandle = (uint64_t)adifhost::app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)gEditor.panel.view, (intptr_t)"ADIF Record");
     if (!gEditor.panelHandle) {
-        // Older host: a floating utility window instead of a docked panel.
-        gEditor.panelWindow = [[NSPanel alloc] initWithContentRect:NSMakeRect(200, 200, 360, 440)
-                                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                                                   NSWindowStyleMaskResizable | NSWindowStyleMaskUtilityWindow
-                                                           backing:NSBackingStoreBuffered
-                                                             defer:YES];
-        gEditor.panelWindow.title = T(@"ADIF Record");
-        gEditor.panelWindow.floatingPanel = YES;
+        // Older host (before Nextpad++ 1.0.3): a floating utility window instead of a docked panel, a window host's, so it opens where
+        // it was left (kept by its identifier, as a task window is) and themes itself as it shows.
+        gEditor.panelWindow = windowing::makeHost(nullptr, windowing::HostKind::FloatingPanel, NSMakeRect(200, 200, 360, 440),
+                                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                                                      NSWindowStyleMaskUtilityWindow,
+                                                  T(@"ADIF Record"), @"record.window");
         gEditor.panelWindow.hidesOnDeactivate = YES;
-        gEditor.panelWindow.releasedWhenClosed = NO;
         gEditor.panelWindow.contentView = gEditor.panel.view;
-        theme::host(gEditor.panelWindow);
     }
 }
 

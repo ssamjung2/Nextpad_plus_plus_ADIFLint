@@ -100,6 +100,7 @@ struct Host {
     intptr_t acEntered = 0;
     int acShows = 0, acCancels = 0;
     // docking panel
+    bool docksPanels = true;  // NPPM_DMM_REGISTERPANEL answered: a host before Nextpad++ 1.0.3 has none (the Record panel then floats)
     NSView *panelView = nil;
     NSWindow *panelWindow = nil;
     std::vector<std::pair<uintptr_t, std::string>> toolbar;  // NPPM_ADDTOOLBARICON_FORDARKMODE: command, icon hint

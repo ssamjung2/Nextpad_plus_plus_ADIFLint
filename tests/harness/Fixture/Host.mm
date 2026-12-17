@@ -42,7 +42,10 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
             case NPPM_ALLOCATEINDICATOR: *(int *)l = 9; return w == 7;
             case NPPM_SETMENUITEMCHECK: H.checks[w] = l; return 1;
             case NPPM_ISDARKMODEENABLED: return 0;
-            case NPPM_DMM_REGISTERPANEL: H.panelView = (__bridge NSView *)(void *)w; return 1;
+            case NPPM_DMM_REGISTERPANEL:
+                if (!H.docksPanels) return 0;
+                H.panelView = (__bridge NSView *)(void *)w;
+                return 1;
             case NPPM_DMM_SHOWPANEL:
                 if (!H.panelWindow) {
                     H.panelWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 360, 440)
