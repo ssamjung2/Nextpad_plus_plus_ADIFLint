@@ -205,8 +205,9 @@ CIContext *nightContext() {
         NSView *v = [self pictureLayerView:layer];
         if (v.hidden == hidden) return;
         v.hidden = hidden;
-        if (hidden) {
-            if (layer == PictureLayer::Ground) v.layer.contents = nil, _ground = GroundPlace();  // a layer of the Map's own: its store let go
+        if (hidden) {  // its store let go: drawn again when it shows (below), so nothing is lost
+            v.layer.contents = nil;
+            if (layer == PictureLayer::Ground) _ground = GroundPlace();
             return;
         }
         if (layer == PictureLayer::Ground) _ground = GroundPlace(), [self placeGround];  // what it held is of another time: drawn now
