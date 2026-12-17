@@ -321,7 +321,7 @@ void settings() {
         NSSwitch *colourBox = sw ? toggleBeside(sw.contentView, @"Colour ADIF syntax") : nil;
         CHECK(countBox && colourBox && countBox.state == NSControlStateValueOff && colourBox.state == NSControlStateValueOn,
               "Settings > Editor shows the options");
-        for (NSSwitch *s in @[ countBox, colourBox ]) {
+        for (NSSwitch *s in countBox && colourBox ? @[ countBox, colourBox ] : @[]) {  // not found: the check above says so
             s.state = s.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
             [s sendAction:s.action to:s.target];
         }
