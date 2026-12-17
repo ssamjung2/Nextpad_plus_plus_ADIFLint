@@ -252,7 +252,7 @@ bool makeFirstResponder(NSResponder *responder);  // the keyboard to a view of i
 void announce(NSString *said);               // said by VoiceOver, from the window its content is in
 
 // Saved choices, in ADIFLint.ini.
-void revealSection(NSString *name);
+void revealSection(NSString *name);  // a sidebar card's
 void fillOperatingStyleBar();
 void fillBandConditions();
 void switchWorkflow(int to);

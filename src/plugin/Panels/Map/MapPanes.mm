@@ -313,15 +313,15 @@ void setLayerGroupOpen(NSString *name, bool open) {
 
 void switchWorkflow(int to);
 
-// A section's control asked for (its popover; or a test): the sidebar shown and the section open;
-// the Spots section is Live's.
+// A sidebar section's control asked for (its popover): the sidebar shown and the section open; the Spots section is Live's.
 void revealSection(NSString *name) {
     if ([name isEqualToString:@"spots"] && !live()) switchWorkflow(1);
-    bool right = [@[ @"selected", @"situation", @"awards", @"style", @"settings" ] containsObject:name];
-    if (paneItem(right ? 2 : 0).collapsed) setShown(right ? 2 : 0, true, false);  // at once: its button is wanted where it ends
-    if (!mw.sectionCards[name].open) setSectionOpen(name, true);
-    [mw.host.window layoutIfNeeded];
-    [mw.sectionCards[name] scrollRectToVisible:mw.sectionCards[name].bounds];  // its button in sight, for the popover
+    if (sidebarItem.collapsed) setShown(0, true, false);  // at once: its button is wanted where it ends
+    ADIFCard *card = mw.sectionCards[name];
+    if (!card.open) setSectionOpen(name, true);
+    // Laid out where the Map is (a console frame, or its own window), so that the card is scrolled to as it is now, opened.
+    [mw.host.contentWindow layoutIfNeeded];
+    [card scrollRectToVisible:card.bounds];  // its button in sight, for the popover
 }
 
 #pragma mark - The panes, made with the window
