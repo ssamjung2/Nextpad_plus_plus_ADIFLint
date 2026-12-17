@@ -435,6 +435,9 @@ void panels();
 void commands();
 /// The language report's run: every place that names a panel says the entry's title, as the Panels menu does, in that language.
 void titles();
+/// The invariant commands() checks after each command, checked now from another part (the containment mode's states): every panel
+/// says the same in every place that shows it. `when` names the state in the check's message.
+void checkEveryPanel(const std::string &when);
 }  // namespace paneltable
 
 #pragma mark - PanelHosts

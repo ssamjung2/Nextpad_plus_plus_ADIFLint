@@ -1249,6 +1249,8 @@ bool arrangeOn() {
 
 }  // namespace
 
+void checkEveryPanel(const std::string &when) { agreeAfter(when); }
+
 #pragma mark - The panel table
 
 // The panel table (Panels.mm): the layouts' ids, the Panels menu and the console's frames agree, and each panel shows from its Panels menu

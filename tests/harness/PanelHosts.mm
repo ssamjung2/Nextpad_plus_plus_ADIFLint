@@ -1950,6 +1950,7 @@ void panelHosts() {
         CHECK(notIn.empty() && hosts == all.size(),
               "Containment: all 11 panels in the console, each through its host: no window holds its content (%lu hosts; not contained:%s)",
               (unsigned long)hosts, notIn.empty() ? " none" : notIn.c_str());
+        paneltable::checkEveryPanel("containment: all 11 panels in the console");
         [console performClose:nil];
         pump(0.3);
         std::string notOwn;
@@ -2005,8 +2006,10 @@ void panelHosts() {
               "Containment: your layout naming Map Appearance chosen: QSO and Clocks in two frames (%s), no Map Appearance; written since "
               "without it",
               seen.c_str());
+        paneltable::checkEveryPanel("containment: your layout naming Map Appearance chosen");
         [console performClose:nil];
         pump(0.3);
+        paneltable::checkEveryPanel("containment: the end");
     }
     // Every repeating timer the panels made since New QSO first opened (ui::every's: New QSO's and the console's clocks, Clocks', the
     // Map's sun and beacons, the spot feeds', space weather's) may fire up to a tenth of its interval late (Apple's rule for a
