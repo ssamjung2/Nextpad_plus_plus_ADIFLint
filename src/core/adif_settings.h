@@ -5,7 +5,7 @@
 //
 // Settings:  every key the plugin keeps in ADIFLint.ini (stored keys: never renamed), each family of keys built at run time, and
 //            the keys only read to move them or only removed.
-// Threading: the store isn't locked: read and write it on the main thread (a build without NDEBUG asserts it: ThreadCheck).
+// Threading: the store isn't locked: read and write it on the main thread (the plugin's Debug build asserts it through ThreadCheck).
 // See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting"; tools/check_layers.py, which keeps every key here.
 #pragma once
 
@@ -125,30 +125,28 @@ struct Spec {
 
 // MARK: - The store
 
-#ifndef NDEBUG
-/// Told of each read and write of the store, in a build without NDEBUG only: the key (a family's or a record's entry: the key made;
-/// "" for the store as a whole) and what was done ("read", "written", "removed", "a Batch made", "a Batch ended", "the file read").
-/// The plugin sets one that asserts the main thread (Foundation/MainThread.h); the core, which has no thread of its own, sets none.
+/// Told of each read and write of the store, in every build: the key (a family's or a record's entry: the key made; "" for the
+/// store as a whole) and what was done ("read", "written", "removed", "a Batch made", "a Batch ended", "the file read"). The
+/// plugin's Debug build sets one that asserts the main thread (Foundation/MainThread.h), and the core's tests one that notes what
+/// it is told; with none set (the plugin's Release build), each access costs a test of a null pointer. nullptr: none.
 using ThreadCheck = void (*)(const char *key, const char *doing);
 void setThreadCheck(ThreadCheck check);
-#endif
 
-/// The store's own: how many keys it has added and removed (a cached place holds while it is the same), and the text of an
-/// absent key.
+/// The store's own: how many keys it has added and removed (a cached place holds while it is the same), the text of an absent
+/// key, and the thread check set.
 namespace store {
 extern unsigned long changes;
 extern const std::string none;
+extern ThreadCheck threadCheck;
 const std::string &find(const Spec &s);  // found, and cached
-#ifndef NDEBUG
-void reached(const char *key, const char *doing);  // the thread check, when one is set
-#endif
+inline void reached(const char *key, const char *doing) {
+    if (threadCheck) threadCheck(key, doing);
+}
 }  // namespace store
 
 /// The text kept under a declared key ("" when absent). Main thread.
 inline const std::string &textOf(const Spec &s) {
-#ifndef NDEBUG
     store::reached(s.key, "read");
-#endif
     if (s.cachedAt != store::changes) return store::find(s);
     return s.cached ? *s.cached : store::none;
 }

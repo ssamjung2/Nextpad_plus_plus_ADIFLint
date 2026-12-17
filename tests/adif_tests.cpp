@@ -7637,6 +7637,39 @@ static int printSettingsTable() {
     return 0;
 }
 
+// The store's thread check, in every build: each way into the store tells it what was done to which key, so the plugin's Debug
+// build can assert the main thread there; with none set, nothing is told.
+static std::vector<std::string> gStoreReached;
+static void testSettingsThreadCheck() {
+    namespace st = adif::settings;
+    st::setSaver([] {});
+    st::forgetAll();
+    st::setThreadCheck([](const char *key, const char *doing) { gStoreReached.push_back(std::string(key) + " " + doing); });
+    auto told = [](const std::function<void()> &doIt, const std::string &said) {
+        gStoreReached.clear();
+        doIt();
+        return std::find(gStoreReached.begin(), gStoreReached.end(), said) != gStoreReached.end();
+    };
+    CHECK(told([] { (void)st::mapPalette.get(); }, "mapPalette read"), "settings' thread check: a declaration's read");
+    CHECK(told([] { (void)st::clusterPort.get("c4"); }, "spotsCluster.c4.port read"), "settings' thread check: a family's entry read");
+    CHECK(told([] { (void)st::textNamed("mapWf1mapGrid"); }, "mapWf1mapGrid read"), "settings' thread check: a key named in stored data read");
+    CHECK(told([] { st::mapPalette.set(2); }, "mapPalette written"), "settings' thread check: a declaration written");
+    CHECK(told([] { st::clusterPort.set("c4", 7300); }, "spotsCluster.c4.port written"), "settings' thread check: a family's entry written");
+    CHECK(told([] { st::setTextNamed("mapWf1mapGrid", "1"); }, "mapWf1mapGrid written"), "settings' thread check: a named key written");
+    CHECK(told([] { st::remove({&st::mapPalette.spec}); }, " removed"), "settings' thread check: declarations removed");
+    CHECK(told([] { st::removeUnder(st::clusterNode.spec, "c4"); }, "spotsCluster.c4. removed"), "settings' thread check: a record's entry removed");
+    CHECK(told([] { st::Batch batch; }, " a Batch made") && told([] { st::Batch batch; }, " a Batch ended"),
+          "settings' thread check: a Batch made and ended");
+    CHECK(told([] { st::read("mapGrid=0\n"); }, " the file read"), "settings' thread check: the file read");
+    st::setThreadCheck(nullptr);
+    gStoreReached.clear();
+    (void)st::mapGrid.get();
+    st::mapGrid.set(true);
+    CHECK(gStoreReached.empty(), "settings' thread check: none set, nothing told (%zu)", gStoreReached.size());
+    st::forgetAll();
+    st::setSaver(nullptr);
+}
+
 // docs/SETTINGS_KEYS.md is what the registry prints: its hand-written header, the marker line and a blank line, then the table
 // exactly. A declaration changed without the doc fails here.
 static void testSettingsDoc() {
@@ -8075,6 +8108,7 @@ int main(int argc, char **argv) {
     testSettings();
     testSettingsPinned();
     testSettingsFollow();
+    testSettingsThreadCheck();
     testSettingsDoc();
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]).size() > 4 && std::string(argv[i]).substr(std::string(argv[i]).size() - 4) == ".bin") testDetail(argv[i]);

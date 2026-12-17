@@ -85,17 +85,10 @@ bool Spec::owns(std::string_view k) const {
 
 // MARK: - The store
 
-#ifndef NDEBUG
-namespace {
-ThreadCheck gThreadCheck = nullptr;
-}  // namespace
-void setThreadCheck(ThreadCheck check) { gThreadCheck = check; }
 namespace store {
-void reached(const char *key, const char *doing) {
-    if (gThreadCheck) gThreadCheck(key, doing);
-}
+ThreadCheck threadCheck = nullptr;
 }  // namespace store
-#endif
+void setThreadCheck(ThreadCheck check) { store::threadCheck = check; }
 
 namespace {
 
@@ -146,9 +139,7 @@ void changed(const Spec *s, const std::string &key) {
 }
 // Found by a std::string: libc++ compares two strings faster than a string with a string_view.
 const std::string &stored(const std::string &key) {
-#ifndef NDEBUG
     store::reached(key.c_str(), "read");
-#endif
     auto it = values().find(key);
     return it == values().end() ? store::none : it->second;
 }
@@ -156,9 +147,7 @@ const std::string &stored(const Spec &s) { return textOf(s); }
 // A value kept, the file saved, and the change told; nothing done when it is so already (an absent key and "" are the same, so an
 // absent key set empty isn't added). Named, the declaration is found only when the value changes (a style's or a view's values).
 void keep(const Spec *s, const std::string &key, const std::string &value, bool named = false) {
-#ifndef NDEBUG
     store::reached(key.c_str(), "written");
-#endif
     if (stored(key) == value) return;
     auto [it, added] = values().insert_or_assign(key, value);
     if (added) ++store::changes;
@@ -237,9 +226,7 @@ std::function<void(const std::string &key, const std::string &value)> writerOf(s
 namespace {
 // The keys these declarations own removed (not the head's), the file saved once, then each told (a key that was "" is no change).
 void removeOwned(const std::vector<const Spec *> &declared) {
-#ifndef NDEBUG
     store::reached("", "removed");
-#endif
     size_t before = values().size();
     std::vector<Change> told;
     for (auto it = values().begin(); it != values().end();) {
@@ -266,9 +253,7 @@ void removeOwned(const std::vector<const Spec *> &declared) {
 void remove(std::initializer_list<const Spec *> declared) { removeOwned(std::vector<const Spec *>(declared)); }
 void removeUnder(const Spec &family, std::string_view varying) {
     std::string prefix = std::string(family.key) + std::string(varying) + ".";
-#ifndef NDEBUG
     store::reached(prefix.c_str(), "removed");
-#endif
     size_t before = values().size();
     std::vector<std::string> told;
     for (auto it = values().begin(); it != values().end();) {
@@ -293,16 +278,12 @@ void removeMoved(Owner owner) {
 void setTeller(std::function<void(const std::vector<Change> &, unsigned)> tell) { teller() = std::move(tell); }
 
 Batch::Batch(unsigned madeBy) {
-#ifndef NDEBUG
     store::reached("", "a Batch made");
-#endif
     ++pending().depth;
     pending().madeBy |= madeBy;
 }
 Batch::~Batch() {
-#ifndef NDEBUG
     store::reached("", "a Batch ended");
-#endif
     Pending &p = pending();
     if (--p.depth > 0) return;
     if (p.unsaved) {
@@ -375,9 +356,7 @@ std::map<std::string, std::string> parse(std::string_view fileText) {
 }
 
 void read(std::string_view fileText) {
-#ifndef NDEBUG
     store::reached("", "the file read");
-#endif
     for (auto &[key, value] : parse(fileText)) values()[key] = value;
     ++store::changes;
 }
