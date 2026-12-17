@@ -7423,6 +7423,36 @@ static void testSettingsFollow() {
     told = {};
     { st::Batch none; }
     CHECK(told.posts.empty(), "settings: a Batch with no change tells nothing");
+    // A Batch saves the file once, when the outermost ends, before its changes are told; a Reset is one Batch; none changed, no save.
+    {
+        int saves = 0;
+        size_t toldAtSave = SIZE_MAX;
+        st::setSaver([&] {
+            ++saves;
+            toldAtSave = told.posts.size();
+        });
+        {
+            st::Batch outer;
+            st::mapPalette.set(4);
+            st::mapGrid.set(true);
+            {
+                st::Batch inner;
+                st::mapArcs.set(true);
+            }
+            CHECK(saves == 0, "settings: nothing saved while a Batch lives (%d saves)", saves);
+        }
+        CHECK(saves == 1 && toldAtSave == 0 && told.posts.size() == 1, "settings: a Batch saved once, before its changes are told (%d saves)",
+              saves);
+        saves = 0;
+        st::reset(st::kResetByMapDisplay);
+        CHECK(saves == 1, "settings: Map Display's Reset saves once (%d saves)", saves);
+        saves = 0;
+        { st::Batch none; }
+        st::mapPalette.setText(st::mapPalette.text());
+        CHECK(saves == 0, "settings: a Batch with no change, and a value written as it was, save nothing (%d saves)", saves);
+        st::setSaver([] {});
+        told = {};
+    }
     // Each Reset puts back exactly its declarations, told once as its own; the rest stays.
     st::forgetAll();
     for (const st::Spec *s : st::all())

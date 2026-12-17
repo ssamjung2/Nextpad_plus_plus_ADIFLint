@@ -156,6 +156,7 @@ const std::vector<Mode> &modes() {
         {"LogTools", "windows", logtools::windows, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"WindowFrames", "identifiers", windowframes::identifiers, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"Shell", "exports", shell::exports, {}},
+        {"Shell", "settingsFile", shell::settingsFile, {}},
         {"Settings", "changes", settings::changes, {"SyncActivity.capture", "InteractiveMap.opening"}},
         {"Settings", "results", settings::results, {}},
         {"Settings", "lazy", settings::lazy, {"Activations.profiles"}},

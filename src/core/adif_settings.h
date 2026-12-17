@@ -192,8 +192,8 @@ struct Change {
 /// file read, tell nothing.
 void setTeller(std::function<void(const std::vector<Change> &changes, unsigned madeBy)> tell);
 /// While one lives, the changes made are kept and told once, in the order they were first made, when the outermost one ends: a Reset,
-/// an operating style chosen, a setter whose own work comes before its readers' (Night Mode's tint). `madeBy`: what makes them, as
-/// setTeller tells it. Nothing changed, nothing told. Main thread.
+/// an operating style chosen, a setter whose own work comes before its readers' (Night Mode's tint). The file is saved once then too,
+/// before they are told. `madeBy`: what makes them, as setTeller tells it. Nothing changed, nothing told or saved. Main thread.
 class Batch {
   public:
     explicit Batch(unsigned madeBy = 0);
@@ -220,7 +220,7 @@ std::map<std::string, std::string> parse(std::string_view fileText);
 /// ADIFLint.ini's text: the head's keys in their order, each written whatever it holds, then every other key in byte order, with
 /// "\n" after each line; a value holding "\n" is left out.
 std::string written();
-/// What saves the file after a change (the plugin: adifhost::saveSettings).
+/// What saves the file after a change, or once when the outermost Batch ends (the plugin: adifhost::saveSettings).
 void setSaver(std::function<void()> save);
 /// Every key kept now, in byte order (the head's included), for the tests.
 std::vector<std::pair<std::string, std::string>> kept();

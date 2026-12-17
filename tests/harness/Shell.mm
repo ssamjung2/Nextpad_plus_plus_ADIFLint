@@ -9,6 +9,9 @@
 #import "Harness.h"
 #import "Parts.h"
 
+#include <signal.h>
+#include <sys/resource.h>
+
 namespace shell {
 
 static NSMenuItem *editMenu, *reformatMenu, *organizeMenu;  // the menu's sections, as sections() found them
@@ -264,6 +267,58 @@ void toolbar() {   // Toolbar buttons: New QSO, Log Table, Check Log, Spots, eac
 void exports() {
     PMESSAGEPROC messageProc = gMessageProc;
     CHECK(messageProc(0, 0, 0) == TRUE, "messageProc answers");
+}
+
+#pragma mark - ADIFLint.ini saved
+
+// A changed setting saves ADIFLint.ini as a new file put in the old one's place, never by rewriting the file in place: a save that
+// can't be written whole (a full disk, here a limit on the size of the files the process may write) leaves the file as it was, and
+// the next save writes every value, the one that failed included.
+void settingsFile() {
+    NSString *path = [tmp stringByAppendingPathComponent:@"ADIFLint.ini"];
+    FuncItem *typing = byName["Check ADI Files While Typing"], *night = byName["Night Mode"];
+    CHECK(typing && night, "the menu has Check ADI Files While Typing and Night Mode");
+    if (!typing || !night) return;
+    const std::string typingWas = iniValue("autoValidate");
+    struct stat before{}, after{};
+    stat(path.fileSystemRepresentation, &before);
+    typing->_pFunc();
+    stat(path.fileSystemRepresentation, &after);
+    const bool replaced = before.st_ino && after.st_ino && before.st_ino != after.st_ino && iniValue("autoValidate") != typingWas;
+    CHECK(replaced, "ADIFLint.ini: a change saves it as a new file in the old one's place, not rewritten in place (inode %llu, then %llu; "
+          "autoValidate '%s', then '%s')", (unsigned long long)before.st_ino, (unsigned long long)after.st_ino, typingWas.c_str(),
+          iniValue("autoValidate").c_str());
+
+    // The next change can't be written whole: no file past 64 bytes (the run's file is far longer). Nothing is printed meanwhile.
+    const std::string whole = ini(), typingNow = iniValue("autoValidate");
+    std::fflush(stdout);
+    std::fflush(stderr);
+    void (*wasHandler)(int) = signal(SIGXFSZ, SIG_IGN);  // a write past the limit fails (EFBIG) rather than ending the process
+    struct rlimit limit{}, small{};
+    getrlimit(RLIMIT_FSIZE, &limit);
+    small = limit;
+    small.rlim_cur = 64;
+    setrlimit(RLIMIT_FSIZE, &small);
+    typing->_pFunc();
+    setrlimit(RLIMIT_FSIZE, &limit);
+    signal(SIGXFSZ, wasHandler);
+    const std::string left = ini();
+    CHECK(whole.size() > 64 && left == whole, "ADIFLint.ini: a save that can't be written whole leaves the file as it was (%zu bytes, "
+          "then %zu)", whole.size(), left.size());
+
+    // The next save writes both: the change that wasn't saved, and its own.
+    const std::string nightWas = iniValue("nightMode");
+    night->_pFunc();
+    pump(0.1);
+    const bool both = iniValue("autoValidate") != typingNow && iniValue("nightMode") != nightWas;
+    CHECK(both, "ADIFLint.ini: the next save writes the change that failed with its own (autoValidate '%s', was '%s'; nightMode '%s', was "
+          "'%s')", iniValue("autoValidate").c_str(), typingNow.c_str(), iniValue("nightMode").c_str(), nightWas.c_str());
+    night->_pFunc();  // both as they were: the typing check's second change put it back
+    pump(0.1);
+    const bool nightOn = iniValue("nightMode") == "1";  // off: written as 0 now, perhaps not written before
+    CHECK(iniValue("autoValidate") == typingWas && nightOn == (nightWas == "1"), "ADIFLint.ini: both settings as they were after "
+          "(autoValidate '%s', was '%s'; nightMode '%s', was '%s')", iniValue("autoValidate").c_str(), typingWas.c_str(),
+          iniValue("nightMode").c_str(), nightWas.c_str());
 }
 
 }  // namespace shell

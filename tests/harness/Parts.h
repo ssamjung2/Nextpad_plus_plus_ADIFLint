@@ -21,6 +21,8 @@ void nativeState();
 void toolbar();
 /// messageProc answers.
 void exports();
+/// ADIFLint.ini saved as a new file in the old one's place: a save that can't be written whole leaves it as it was.
+void settingsFile();
 }  // namespace shell
 
 #pragma mark - Settings

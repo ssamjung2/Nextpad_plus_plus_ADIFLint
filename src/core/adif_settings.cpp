@@ -108,9 +108,6 @@ std::function<void()> &saver() {
     static std::function<void()> save;
     return save;
 }
-void saved() {
-    if (saver()) saver()();
-}
 
 // The changes told: at once, or kept while a Batch lives and told when the outermost ends.
 std::function<void(const std::vector<Change> &, unsigned)> &teller() {
@@ -121,10 +118,20 @@ struct Pending {
     int depth = 0;
     unsigned madeBy = 0;
     std::vector<Change> changes;
+    bool unsaved = false;  // a change made while a Batch lives: the file saved when the outermost ends
 };
 Pending &pending() {
     static Pending p;
     return p;
+}
+// The file saved: at once, or once when the outermost Batch ends (a Reset's thirty keys are one write, not thirty).
+void saved() {
+    Pending &p = pending();
+    if (p.depth > 0) {
+        p.unsaved = true;
+        return;
+    }
+    if (saver()) saver()();
 }
 void changed(const Spec *s, const std::string &key) {
     if (!s) return;  // a key no declaration owns (a newer version's): kept, nothing to tell
@@ -298,6 +305,10 @@ Batch::~Batch() {
 #endif
     Pending &p = pending();
     if (--p.depth > 0) return;
+    if (p.unsaved) {
+        p.unsaved = false;
+        saved();
+    }
     std::vector<Change> changes;
     changes.swap(p.changes);
     unsigned madeBy = p.madeBy;

@@ -129,7 +129,9 @@ bool fileVersion();  // check each log against the ADIF version it declares (Set
 /// ADIFLint.ini read into the settings registry (adif_settings.h): the shell's, at setInfo, and again at NPPN_READY.
 void loadSettings();
 /// ADIFLint.ini written from the registry; a declaration's set saves it already, so only a writer that keeps the file as it always
-/// did calls it (the editor's options).
+/// did calls it (the editor's options). Written as a new file put in the old one's place (through a link, at the file it names), so
+/// a failed write leaves the file as it was: the values stay in force, the first failure of a run of them is logged, and the next
+/// save writes them all.
 void saveSettings();
 
 void openSettings(long source);  // the Settings window, at a source's section (-1: top; -7: Map Display, the Map's look)

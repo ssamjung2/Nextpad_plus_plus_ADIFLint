@@ -1,6 +1,7 @@
 // The host and Scintilla helpers, ADIFLint.ini read and written through the settings registry (adif_settings.h), and the rest of
 // what PluginHost.h offers that needs only the host (the shell defines the calls that reach the editor, Settings and the panels).
 #import "Foundation/PluginHost.h"
+#import "Foundation/Files.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHostInternal.h"
 #import "Foundation/SettingChanged.h"
@@ -16,7 +17,9 @@
 #include "adif_spec.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <iterator>
@@ -124,8 +127,21 @@ void loadSettings() {
 void saveSettings() {
     std::string path = configPath();
     if (path.empty()) return;
-    std::ofstream out(path, std::ios::trunc);
-    out << settings::written();
+    // A new file put in the old one's place, never the old one rewritten: a full disk, a crash or a forced quit mid-write leaves the
+    // file as it was, not cut short (every key missing would read as its default at the next start). A link is followed, so the
+    // file it names is replaced, not the link.
+    char real[PATH_MAX];
+    if (realpath(path.c_str(), real)) path = real;
+    static bool failing = false;  // logged once for a run of failed saves
+    std::string error;
+    if (files::writeFile(path, settings::written(), &error)) {
+        failing = false;
+        return;
+    }
+    if (!failing)
+        NSLog(@"ADIF Lint: ADIFLint.ini was not saved (%s): %s. The settings stay in force, and the next change saves them all.",
+              path.c_str(), error.c_str());
+    failing = true;
 }
 
 // Call tips do not wrap, so wrap long messages for readability.
