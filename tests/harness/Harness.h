@@ -272,6 +272,9 @@ int overlaps(NSView *root);
 NSInteger tableRowNamed(NSTableView *t, NSString *name);
 /// Whether `v` has `x`.
 bool contains(const std::vector<std::string> &v, const char *x);
+/// A string's text, "" for nil (a view or label a lookup didn't find): a nil NSString's UTF8String made into a std::string would crash
+/// the run, not fail a check.
+inline std::string str(NSString *s) { return s.UTF8String ?: ""; }
 
 /// What a drag destination is told of a drag in progress: where the pointer is (in the window) and what is on the pasteboard. The
 /// real NSDraggingInfo comes only from a mouse drag the window server tracks.

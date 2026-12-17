@@ -1403,7 +1403,7 @@ void countryFile() {
         auto countryStatus = [&]() {
             NSMutableArray *labels = [NSMutableArray array];
             collect(country, NSTextField.class, labels);
-            return std::string(((NSTextField *)labels.lastObject).stringValue.UTF8String);
+            return str(((NSTextField *)labels.lastObject).stringValue);
         };
         CHECK(countryStatus().find("(installed with ADIF Lint)") != std::string::npos, "country status: %s", countryStatus().c_str());
         [findButton(country, @"Update") performClick:nil];

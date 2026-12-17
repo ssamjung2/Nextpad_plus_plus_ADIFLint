@@ -134,7 +134,9 @@ void uploads() {
     [listSent performClick:nil];
     // Editing an uploaded QSO by hand makes it M: modified since upload.
     size_t k1 = H.doc.find("<CALL:4>K1AB");
-    size_t st = H.doc.find("<MY_STATE:2>KS", k1);
+    size_t st = k1 == std::string::npos ? k1 : H.doc.find("<MY_STATE:2>KS", k1);
+    CHECK(st != std::string::npos, "the log has K1AB's record, with MY_STATE KS, to edit by hand");
+    if (st == std::string::npos) return;
     H.doc.replace(st + 12, 2, "MO");
     notify(SCN_MODIFIED, 0, (intptr_t)st + 12, SC_MOD_INSERTTEXT | SC_PERFORMED_USER);
     pump(1.0);

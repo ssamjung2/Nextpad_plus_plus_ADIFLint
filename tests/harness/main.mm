@@ -19,6 +19,10 @@
 #import "Harness.h"
 #import "Parts.h"
 
+#include <cxxabi.h>
+#include <csignal>
+#include <typeinfo>
+
 namespace {
 
 struct Part {
@@ -206,6 +210,61 @@ std::string idOf(const Part &p) { return std::string(p.surface) + "." + p.name; 
 
 std::set<std::string> ran;  // the parts run so far, loudly or quietly
 
+#pragma mark - A part that throws or crashes
+
+// What a part threw, "" nothing: an Objective-C exception (a nil in an array literal, a key or selector the plugin no longer has), a
+// C++ one (std::out_of_range), or anything else. The part fails and the run goes on, so the count, the unmodelled messages and the
+// general pasteboard are still checked at its end.
+std::string thrownBy(const std::function<void()> &run) {
+    @try {
+        try {
+            run();
+        } catch (const std::exception &e) {
+            int status = 0;
+            char *name = abi::__cxa_demangle(typeid(e).name(), nullptr, nullptr, &status);
+            std::string said = std::string(name && !status ? name : typeid(e).name()) + ": " + e.what();
+            std::free(name);
+            return said;
+        }
+    } @catch (NSException *e) {
+        return std::string(e.name.UTF8String ?: "NSException") + ": " + (e.reason.UTF8String ?: "no reason");
+    } @catch (...) {
+        return "an exception that is neither an NSException nor a std::exception";
+    }
+    return "";
+}
+
+// The part running now ("Editor.settings"; "setUp", "tearDown"), for a crash's last line: a signal handler can only write what is
+// already made.
+char gPartNow[160] = "setUp";
+
+void sayPartNow(const char *id) { std::snprintf(gPartNow, sizeof gPartNow, "%s", id); }
+
+// A crash in a part (a nil string made into a std::string, an abort) ends the run: the last line names the part, so the reader
+// needn't find it. The signal is raised again to end the process as it would have.
+void crashed(int signal) {
+    char number[3] = {(char)('0' + signal / 10 % 10), (char)('0' + signal % 10), '\0'};  // signals are under 100
+    for (const char *piece : {"FAIL ", (const char *)gPartNow, ": crashed with signal ", (const char *)(signal < 10 ? number + 1 : number),
+                              "; the run ends here, so its count isn't printed\n"})
+        (void)!write(STDOUT_FILENO, piece, std::strlen(piece));
+    std::signal(signal, SIG_DFL);
+    std::raise(signal);
+}
+
+// The runner's own checks, in the full run: a part that throws each way is caught and said.
+void runnerChecks() {
+    std::string cxx = thrownBy([] { (void)std::string("short").substr(9); });
+    CHECK(cxx.rfind("std::out_of_range: ", 0) == 0, "the runner: a part's C++ exception caught and said (%s)", cxx.c_str());
+    std::string objc = thrownBy([] {
+        NSString *none = nil;
+        (void)@[ @"a", none ];
+    });
+    CHECK(objc.rfind("NSInvalidArgumentException: ", 0) == 0, "the runner: a part's nil in an array caught and said (%s)", objc.c_str());
+    std::string selector = thrownBy([] { ((void (*)(id, SEL))objc_msgSend)([NSObject new], NSSelectorFromString(@"noSuchSelectorForTheRunner")); });
+    CHECK(selector.find("unrecognized selector") != std::string::npos, "the runner: a selector the plugin no longer has caught and said (%s)",
+          selector.c_str());
+}
+
 }  // namespace
 
 bool partRan(const char *id) { return ran.count(id) != 0; }
@@ -255,14 +314,22 @@ int main(int argc, char **argv) {
         for (const Part &p : mode.parts)
             if (named.empty() || named.count(p.surface)) need(p);
 
+        for (int s : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP}) std::signal(s, crashed);
         if (!setUp(mode.seedIni)) return 1;
+        if (!mode.variable) runnerChecks();
         for (const Part &p : mode.parts) {
             if (!needed.count(idOf(p))) continue;
-            gQuiet = !named.empty() && !named.count(p.surface);
-            p.run();
+            sayPartNow(idOf(p).c_str());
+            bool quiet = gQuiet = !named.empty() && !named.count(p.surface);
+            std::string threw = thrownBy(p.run);
             gQuiet = false;
+            if (!threw.empty()) {  // counted even in a part run quietly: what the named surfaces needed is missing
+                ++gChecks, ++gFailures;
+                std::printf("FAIL %s%s: threw %s\n", idOf(p).c_str(), quiet ? " (run first, quietly)" : "", threw.c_str());
+            }
             ran.insert(idOf(p));
         }
+        sayPartNow("tearDown");
         if (mode.endsAfterParts) return 0;
         return tearDown();
     }

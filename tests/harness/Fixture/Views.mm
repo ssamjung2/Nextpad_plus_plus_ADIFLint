@@ -105,7 +105,7 @@ std::vector<std::string> reviewRows(NSTableView *t) {
     for (NSInteger r = 0; r < n; ++r) {
         auto text = [&](NSString *col) {
             NSView *v = [t.delegate tableView:t viewForTableColumn:[t tableColumnWithIdentifier:col] row:r];
-            return std::string(((NSTextField *)v).stringValue.UTF8String);
+            return str(((NSTextField *)v).stringValue);
         };
         out.push_back(text(@"record") + " " + text(@"call") + " " + text(@"field") + "=" + text(@"value"));
     }

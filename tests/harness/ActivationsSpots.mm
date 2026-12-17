@@ -102,7 +102,7 @@ void spots() {
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification
                                                                     object:qsoControl(qw4, @"CALL")];
                 pump(0.4);
-                return std::string(summaryLabel(qw4.contentView).stringValue.UTF8String);
+                return str(summaryLabel(qw4.contentView).stringValue);
             };
             std::string other = summaryFor(@"US-99999"), same = summaryFor(@"US-12593");
             CHECK(other.find("already in this log") == std::string::npos, "another park is not a repeat: %s", other.c_str());
