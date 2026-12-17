@@ -17,7 +17,7 @@ void cabrillo() {
     // Cabrillo.
     run("Export Cabrillo...");
     NSWindow *cw = windowTitled(@"Export Cabrillo");
-    if (cw) {
+    if (NEED(cw, "Export Cabrillo opens")) {
         NSMutableArray *tvs = [NSMutableArray array];
         collect(cw.contentView, NSTextView.class, tvs);
         NSString *cab = @"";  // the longest: a field editor may be in the window too

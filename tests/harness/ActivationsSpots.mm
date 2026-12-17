@@ -14,7 +14,7 @@ void spots() {
     // New QSO with an SSB entry, so a CW spot must clear its SUBMODE.
     run("New QSO...");
     NSWindow *qw3 = qsoWindow();
-    if (qw3) {
+    if (NEED(qw3, "New QSO opens")) {
         qsoControl(qw3, @"MODE").stringValue = @"SSB";
         qsoControl(qw3, @"SUBMODE").stringValue = @"USB";
         [qw3.contentView layoutSubtreeIfNeeded];

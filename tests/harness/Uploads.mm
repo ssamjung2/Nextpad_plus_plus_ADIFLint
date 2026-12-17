@@ -44,7 +44,7 @@ void uploads() {
     // Settings lists the upload accounts.
     run("Settings...");
     NSWindow *setw = settingsWindow();
-    if (setw) {
+    if (NEED(setw, "Settings opens")) {
         openSettingsGroup(setw, @"settings.accounts");
         SettingsRow club = settingsRow(setw, 4);
         CHECK(club.title && [club.title.stringValue isEqualToString:@"Club Log"] &&
@@ -147,7 +147,7 @@ void uploads() {
     // eQSL, with a QTH nickname.
     run("Upload to eQSL...");
     NSWindow *eq = windowTitled(@"Upload to eQSL");
-    if (eq) {
+    if (NEED(eq, "Upload to eQSL opens")) {
         NSMutableArray *fields = [NSMutableArray array];
         collect(eq.contentView, NSTextField.class, fields);
         for (NSTextField *f in fields)
@@ -166,7 +166,7 @@ void uploads() {
     // its own result.
     run("Upload to Club Log...");
     NSWindow *cl = windowTitled(@"Upload to Club Log");
-    if (cl) {
+    if (NEED(cl, "Upload to Club Log opens")) {
         CHECK([labelContaining(cl.contentView, @"Club Log token saved") length] > 0, "the Club Log account line names the token");
         [findButton(cl.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitDone(cl);
@@ -186,7 +186,7 @@ void uploads() {
     auto waitWrl = [&](NSWindow *w) {  // its steps say "..." until the run is over
         waitUntil([&] { return !status(w).empty() && status(w).rfind("…") != status(w).size() - 3; });
     };
-    if (wl) {
+    if (NEED(wl, "Upload to World Radio League opens")) {
         CHECK([labelContaining(wl.contentView, @"World Radio League API key saved") containsString:@"default logbook"],
               "the WRL account line");
         [findButton(wl.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
@@ -236,7 +236,7 @@ void uploads() {
     // HRDLog.net and HamQTH: one QSO per request; the duplicate counts as already in the log.
     run("Upload to HRDLog.net...");
     NSWindow *hr = windowTitled(@"Upload to HRDLog.net");
-    if (hr) {
+    if (NEED(hr, "Upload to HRDLog.net opens")) {
         [findButton(hr.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitDone(hr);
         log = uploadsLog();
@@ -247,7 +247,7 @@ void uploads() {
     }
     run("Upload to HamQTH...");
     NSWindow *hq = windowTitled(@"Upload to HamQTH");
-    if (hq) {
+    if (NEED(hq, "Upload to HamQTH opens")) {
         [findButton(hq.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitDone(hq);
         log = uploadsLog();
@@ -424,7 +424,7 @@ void uploads() {
     setenv("ADIFLINT_TEST_OPEN_FILE", script.UTF8String, 1);
     run("Upload to LoTW (TQSL)...");
     NSWindow *lw = windowTitled(@"Upload to LoTW (TQSL)");
-    if (lw) {
+    if (NEED(lw, "Upload to LoTW (TQSL) opens")) {
         [findButton(lw.contentView, @"Choose…") performClick:nil];
         NSMutableArray *combos = [NSMutableArray array];
         collect(lw.contentView, NSComboBox.class, combos);

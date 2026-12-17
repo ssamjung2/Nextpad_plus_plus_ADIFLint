@@ -376,7 +376,7 @@ void search() {
         }
         NSArray<NSArray<NSString *> *> *map = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, @"Map");
         NSString *first = map.count ? [NSString stringWithFormat:@"%@ %@", map[0][0], map[0][1]] : @"none";
-        CHECK(unfound.empty() && [first isEqualToString:@"data settings.mapdetail"],
+        CHECK(switches > 0 && unfound.empty() && [first isEqualToString:@"data settings.mapdetail"],
               "Search finds each of the %zu switches on Settings' pages by its row's name, its VoiceOver name (not:%s); "
               "\"Map\" first finds %s", switches, unfound.empty() ? " none" : unfound.c_str(), first.UTF8String);
     }

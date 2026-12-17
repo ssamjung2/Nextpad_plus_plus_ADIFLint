@@ -168,7 +168,7 @@ void csv() {
     setenv("ADIFLINT_TEST_OPEN_FILE", csvPath.UTF8String, 1);
     run("Import CSV...");
     NSWindow *iw = windowTitled(@"Import CSV");
-    if (iw) {
+    if (NEED(iw, "Import CSV opens")) {
         [findButton(iw.contentView, @"Choose…") performClick:nil];
         NSTableView *it = findTable(iw.contentView);
         CHECK(tableRows(it) == 1 && [cell(it, 0, @"0") isEqualToString:@"W1AW"] && [cell(it, 0, @"3") isEqualToString:@"20m"],

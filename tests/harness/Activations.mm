@@ -33,7 +33,7 @@ void programs() {
     NSWindow *aw = windowTitled(@"Activation Tracker");
     NSTableView *at = aw ? findTable(aw.contentView) : nil;
     NSPopUpButton *prog = aw ? findPopup(aw.contentView) : nil;
-    if (at && prog) {
+    if (NEED(at && prog, "Activation Tracker opens, with its table and program popup")) {
         CHECK(tableRows(at) == 0 && [labelWithLines(aw.contentView, 2) containsString:@"No POTA activations"], "no POTA here");
         [prog selectItemWithTitle:@"WWFF"];
         [prog sendAction:prog.action to:prog.target];

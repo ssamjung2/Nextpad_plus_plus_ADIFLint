@@ -348,7 +348,7 @@ void features() {
     run("Log Table...");
     NSWindow *tw = windowTitled(@"Log Table");
     NSTableView *t = tw ? findTable(tw.contentView) : nil;
-    if (t) {
+    if (NEED(t, "the Log Table opens, with its table")) {
         NSSortDescriptor *sd = t.sortDescriptors.firstObject;
         CHECK(sd && [sd.key isEqualToString:@"2"] && sd.ascending, "the saved sort is applied (%s)", sd.key.UTF8String);
         CHECK([cell(t, 0, @"1") isEqualToString:@"2026-10-06"] && [cell(t, 0, @"2") isEqualToString:@"22:50"],

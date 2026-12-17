@@ -384,7 +384,7 @@ void tools() {
     // Worked Before: index the output folder (it holds the POTA file).
     run("Worked Before...");
     NSWindow *ww = windowTitled(@"Worked Before");
-    if (ww) {
+    if (NEED(ww, "Worked Before opens")) {
         [findButton(ww.contentView, @"Choose…") performClick:nil];
         NSMutableArray *searches = [NSMutableArray array];
         collect(ww.contentView, NSSearchField.class, searches);
@@ -409,7 +409,7 @@ void tools() {
     // ...and New QSO mentions it.
     run("New QSO...");
     NSWindow *qw2 = qsoWindow();
-    if (qw2) {
+    if (NEED(qw2, "New QSO opens")) {
         NSTextField *callField = qsoControl(qw2, @"CALL");
         callField.stringValue = @"K1AE";
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:callField];
@@ -433,7 +433,7 @@ void distance() {
     // Bulk Edit: DISTANCE from both grid squares.
     run("Bulk Edit...");
     NSWindow *bw = windowTitled(@"Bulk Edit");
-    if (bw) {
+    if (NEED(bw, "Bulk Edit opens")) {
         NSMutableArray *pops = [NSMutableArray array], *buttons = [NSMutableArray array];
         collect(bw.contentView, NSPopUpButton.class, pops);
         collect(bw.contentView, NSButton.class, buttons);
@@ -468,7 +468,7 @@ void sort() {
     run("Sort & Organize...");
     NSWindow *ow = windowTitled(@"Sort and Organize");
     NSTableView *ot = ow ? findTable(ow.contentView) : nil;
-    if (ow && ot) {
+    if (NEED(ow && ot, "Sort and Organize opens, with its table")) {
         NSMutableArray *combos = [NSMutableArray array], *pops = [NSMutableArray array], *boxes = [NSMutableArray array];
         collect(ow.contentView, NSComboBox.class, combos);
         collect(ow.contentView, NSPopUpButton.class, pops);
@@ -520,7 +520,7 @@ void sort() {
     run("Log Table...");
     NSWindow *tw2 = windowTitled(@"Log Table");
     NSTableView *tt = tw2 ? findTable(tw2.contentView) : nil;
-    if (tt) {
+    if (NEED(tt, "the Log Table opens, with its table")) {
         NSInteger timeCol = -1;
         for (NSTableColumn *c in tt.tableColumns)
             if ([c.title isEqualToString:@"TIME_ON"]) timeCol = c.identifier.integerValue;
@@ -582,7 +582,7 @@ void stale() {
     // Bulk Edit: MY_STATE for every record, previewed; the log edited; Apply.
     run("Bulk Edit...");
     NSWindow *bw = windowTitled(@"Bulk Edit");
-    if (bw) {
+    if (NEED(bw, "Bulk Edit opens")) {
         NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
                        *boxes = [NSMutableArray array];
         collect(bw.contentView, NSComboBox.class, combos);
@@ -663,7 +663,7 @@ void stale() {
     shown(base);
     run("Remove Duplicates...");
     NSWindow *dw = windowTitled(@"Remove Duplicates");
-    if (dw) {
+    if (NEED(dw, "Remove Duplicates opens")) {
         NSButton *remove = findButton(dw.contentView, @"Remove 1 Record");
         std::string then = edited();
         press(remove);
@@ -688,7 +688,7 @@ void stale() {
     setenv("ADIFLINT_TEST_OPEN_FILE", other.UTF8String, 1);
     run("Compare and Merge Logs...");
     NSWindow *mw = windowTitled(@"Compare and Merge Logs");
-    if (mw) {
+    if (NEED(mw, "Compare and Merge Logs opens")) {
         [findButton(mw.contentView, @"Choose…") performClick:nil];
         NSButton *apply = findButton(mw.contentView, @"Apply 1");
         std::string then = edited();

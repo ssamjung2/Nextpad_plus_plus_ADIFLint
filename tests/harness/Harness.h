@@ -69,6 +69,15 @@ const char *harnessPath(const char *file);
         }                                                                               \
     } while (0)
 
+/// Checks that what a block of checks needs is there (a window, a table), as CHECK does, and gives whether it is:
+/// `if (NEED(w, "Bulk Edit opens")) { … }`, so the block's checks fail when it is missing instead of passing by not running.
+#define NEED(found, ...)                \
+    [&] {                               \
+        bool found_ = (found);          \
+        CHECK(found_, __VA_ARGS__);     \
+        return found_;                  \
+    }()
+
 #pragma mark - The simulated host and its document
 
 /// The handles Nextpad++ gives the plugin: itself, and its two Scintilla views.
