@@ -621,15 +621,21 @@ void panelHosts() {
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
         return spotRows(panel);
     };
-    auto loggedToday = [&](NSView *panel) {  // WG0Y logged today on 20m (its spot's band): its Worked column then; the log put back
-        std::string was = H.doc;
+    // WG0Y logged today on 20m (its spot's band): its Worked column then; the log put back. Showing, the change is waited for (to 10 s,
+    // under load); closed, nothing may change, which can't be waited for: a fixed wait.
+    auto loggedToday = [&](NSView *panel, bool shows) {
+        std::string was = H.doc, before = worked(panel, @"WG0Y");
+        auto settle = [&](bool changed) {
+            if (shows) waitUntil([&] { return (worked(panel, @"WG0Y") != before) == changed; }, 10);
+            else pump(1.2);
+        };
         H.doc += "<QSO_DATE:8>" + utcDate() + " <TIME_ON:4>1200 <CALL:4>WG0Y <BAND:3>20m <MODE:2>CW <EOR>\n";
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
-        pump(1.2);
+        settle(true);
         std::string marked = worked(panel, @"WG0Y");
         H.doc = was;
         notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
-        pump(1.2);
+        settle(false);
         return marked;
     };
     captureTimers(true);  // its timer, as it is made (it first opens on its own)
@@ -638,7 +644,7 @@ void panelHosts() {
                      {400, 220}, true,
                      [&](NSView *panel) {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
-                         std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel);
+                         std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, true);
                          CHECK(minuteTimers() == 1 && before == 3 && after == 4 && was == "NEW" && marked == "today",
                                "Containment: Activations & Spots docked: its minute's refresh fetches the spots again (%ld, then %ld; %d timer), "
                                "and a change to the log marks them again (WG0Y %s, then %s)",
@@ -646,7 +652,7 @@ void panelHosts() {
                      },
                      [&](NSView *panel) {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
-                         std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel);
+                         std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, false);
                          CHECK(before == 3 && after == 3 && was == "NEW" && marked == "NEW",
                                "Containment: Activations & Spots with its frame closed: neither refreshed (%ld, then %ld) nor marked again "
                                "(WG0Y %s, then %s)",
