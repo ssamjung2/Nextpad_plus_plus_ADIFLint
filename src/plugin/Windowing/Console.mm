@@ -40,8 +40,8 @@ const panels::Spec *specOf(NSString *panel) {
     return panel ? panels::find(panel.UTF8String) : nullptr;
 }
 
-// The order the console opens, arranges and gives back its panels in: the layouts' (adif::layout::knownPanels()). Opening in it
-// decides what a refused Start Logging leaves: the Map and the Log Table, before New QSO, are adopted, then given back unshown.
+// The order the console arranges and gives back its panels in: the layouts' (adif::layout::knownPanels()). It opens them in it too,
+// but New QSO first (openPreset:).
 const std::vector<std::string> &inOrder() { return layout::knownPanels(); }
 
 // Each stack of a tree, in order (left to right, top to bottom).
@@ -1059,32 +1059,38 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (BOOL)openPreset:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
     _closing = NO;
     [self loadSettings];
+    const layout::Arrangement was = _layout;  // put back if New QSO won't open
+    const std::string wasId = _presetId;
     if (!presetId.empty()) [self takePreset:presetId];
     if (!layout::inConsole(_layout, layout::kNewQso) && layout::shown(_layout).empty())  // nothing left: its layout again
         [self takePreset:[self arrangementFor:_presetId] ? _presetId : layout::presets()[0].id];
-    [self saveSettings];
     [self makeHost];
     _active = YES;
-    [self startClock];
     _batching = YES;
     _builtShape.clear();
-    [_host makeKeyAndOrderFront:nil];
-    BOOL ok = YES;
-    for (const std::string &id : inOrder()) {
-        if (!layout::inConsole(_layout, id)) continue;
-        openPanel(ADIFString(id));
-        // New QSO must open, unless an activation's log is still to be made (it takes its place when it opens): its host adopted.
-        if (![_hosts objectForKey:ADIFString(id)] && id == layout::kNewQso && !allowEmptyQso) {
-            ok = NO;
-            break;
+    // New QSO first, before the console shows: it must open, unless an activation's log is still to be made (it takes its place when
+    // it opens). When it won't (a document that isn't a log; it says why), nothing has been taken in, moved, shown or saved.
+    NSString *qso = ADIFString(layout::kNewQso);
+    if (layout::inConsole(_layout, layout::kNewQso)) {
+        openPanel(qso);
+        if (![_hosts objectForKey:qso] && !allowEmptyQso) {
+            _batching = NO;
+            _active = NO;
+            bool panes = _layout.panes != was.panes;
+            _layout = was;
+            _presetId = wasId;
+            if (panes && gApplyPanes) gApplyPanes();  // a layout of yours brings its panes: the Map's as they were
+            [self showLayoutInForce];
+            return NO;
         }
     }
+    [self saveSettings];
+    [self startClock];
+    [_host makeKeyAndOrderFront:nil];
+    for (const std::string &id : inOrder())
+        if (id != layout::kNewQso && layout::inConsole(_layout, id)) openPanel(ADIFString(id));
     _batching = NO;
     windowing::placePanelWindows();  // once what the console holds has left its own window: the rest, where the layout has them
-    if (!ok) {
-        [self abandon];
-        return NO;
-    }
     [self rebuild];
     if (self.onChange) self.onChange(YES);
     return YES;

@@ -1773,10 +1773,11 @@ void panelHosts() {
         pump(0.3);
     }
 
-    // Start Logging opens the console with New QSO docked (Console.mm's openPreset asks whether it opened: its window docked, or with
-    // containment its host). With a document that isn't an ADIF log New QSO won't open, so the console gives up as it opens (abandon):
-    // the Map and the Log Table, shown on their own before and taken into it first, back in their own windows, not shown, neither told
-    // it closed; New QSO, on its own before, as it was, its clock going on.
+    // Start Logging opens the console with New QSO docked (Console.mm's openPreset asks whether it opened: with containment its host
+    // adopted). With a document that isn't an ADIF log New QSO won't open, so the console gives up
+    // before anything moves: it isn't shown, nothing is taken in, the layout in force stays, and Start Contest opens no contest set-up.
+    // The Map and the Log Table, shown on their own before, stay shown there where they were, neither told it closed, the Map's feeds as
+    // they were; New QSO, on its own before, as it was, its clock going on.
     {
         run("Start Logging");
         pump(0.5);
@@ -1792,34 +1793,52 @@ void panelHosts() {
         NSWindow *mw = windowIdentified(@"map.window"), *tw = windowTitled(@"Log Table");
         NSTimer *t = qsoTimer();
         bool before = mw.visible && panelShown(tw) && qw.visible && kept(t) && !console.visible;
-        const bool feedsBefore = feedsOn();
+        const bool feedsBefore = feedsOn(), solarBefore = solarOn();
+        const NSRect mapAt = mw.frame, tableAt = tw.frame;
+        const std::string layoutWas = iniValue("consoleLayout"), presetWas = iniValue("consoleLayoutPreset");
         const std::string wasDoc = H.doc;
         H.doc = "Notes for tonight: not a log.\n";
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         pump(0.3);
-        __block int told = 0;
+        int told = 0, *tells = &told;  // the observers' blocks count through the pointer, the checks read `told`
         id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:nil
-                                                               usingBlock:^(NSNotification *n) { told += n.object == mw || n.object == tw || n.object == qw; }];
+                                                               usingBlock:^(NSNotification *n) { *tells += n.object == mw || n.object == tw || n.object == qw; }];
         id closed = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedInConsoleNotification" object:nil queue:nil
-                                                              usingBlock:^(NSNotification *) { ++told; }];
-        run("Start Logging");
-        pump(0.5);
+                                                              usingBlock:^(NSNotification *) { ++*tells; }];
+        auto asWere = [&](const char *command) {
+            watchFront();
+            run(command);
+            pump(0.5);
+            NSWindow *contest = nil;
+            for (NSWindow *w in NSApp.windows)
+                if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contest = w;
+            bool consoleAsWas = !console.visible && gAskedFront != console;
+            bool mapAsWas = mw.visible && panelView(mw).window == mw && NSEqualRects(mw.frame, mapAt) && viewWithIdentifier(mw.contentView, @"map.sidebar");
+            bool tableAsWas = tw.visible && panelShown(tw) && panelView(tw).window == tw && NSEqualRects(tw.frame, tableAt) && findTable(tw.contentView);
+            bool qsoAsWas = qw.visible && panelView(qw).window == qw && titleOf(qsoItem) == "Hide QSO" && kept(t);
+            bool feedsAsWere = feedsBefore && feedsOn() == feedsBefore && solarOn() == solarBefore;
+            bool layoutAsWas = iniValue("consoleLayout") == layoutWas && iniValue("consoleLayoutPreset") == presetWas;
+            CHECK(before && consoleAsWas && mapAsWas && tableAsWas && qsoAsWas && told == 0 && feedsAsWere && layoutAsWas && !contest,
+                  "Containment: %s with a document that isn't a log: the console given up before it shows (%s); the Map and the Log Table "
+                  "shown in their own windows where they were (%s, %s); QSO on its own as it was, its clock going on (%s); none told it "
+                  "closed (%d); the Map's feeds as they were (%s); the layout in force as it was (%s, '%s'); no contest set-up (%s)",
+                  command, consoleAsWas ? "yes" : console.visible ? "still open" : "asked in front", mapAsWas ? "the Map" : "not the Map",
+                  tableAsWas ? "the Log Table" : "not the Log Table", qsoAsWas ? "yes" : "no", told, feedsAsWere ? "yes" : "no",
+                  layoutAsWas ? "yes" : "changed", iniValue("consoleLayoutPreset").c_str(), contest ? "opened" : "none");
+            if (contest) [contest performClose:nil];
+            pump(0.2);
+        };
+        asWere("Start Logging");
+        asWere("Start Contest...");
         [NSNotificationCenter.defaultCenter removeObserver:closing];
         [NSNotificationCenter.defaultCenter removeObserver:closed];
-        bool mapBack = mw && !mw.visible && viewWithIdentifier(mw.contentView, @"map.sidebar");
-        bool tableBack = tw && !tw.visible && !panelShown(tw) && panelView(tw).window == tw && findTable(tw.contentView);
-        bool qsoAsWas = qw.visible && panelView(qw).window == qw && titleOf(qsoItem) == "Hide QSO" && kept(t);
-        bool feedsAsWere = feedsBefore && feedsOn();  // not told it closed: its feeds not stopped
-        CHECK(before && !console.visible && mapBack && tableBack && qsoAsWas && told == 0 && feedsAsWere,
-              "Containment: Start Logging with a document that isn't a log: the console given up as it opens; the Map and the Log Table back in "
-              "their own windows, not shown (%s, %s); QSO on its own as it was, its clock going on (%s); none told it closed (%d), the Map's "
-              "spot feeds as they were (%s)",
-              mapBack ? "the Map" : "not the Map", tableBack ? "the Log Table" : "not the Log Table", qsoAsWas ? "yes" : "no", told,
-              feedsAsWere ? "on" : feedsBefore ? "stopped" : "off before");
         H.doc = wasDoc;
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         pump(0.3);
         toggle(qsoItem);
+        // The Map and the Log Table closed, as the checks after expect them.
+        if (mw.visible) toggle(mapItem);
+        if (panelShown(tw)) toggle(panelsMenuItem(@"org.nextpad.adiflint.panels.logtable"));
     }
 
     // Fields... while docked: the rows chosen change, and New QSO fits them: its own window (hidden) keeps its own width, not the

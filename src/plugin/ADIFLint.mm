@@ -445,10 +445,10 @@ static void cmdStartLogging() {
     if (console::openLogging()) map::showForLogging();
 }
 
-// Start Contest...: as Start Activation, the logging layout first, then the contest's setup.
+// Start Contest...: as Start Activation, the logging layout first, then the contest's setup; neither when New QSO won't open on the
+// document (it says why).
 static void cmdStartContest() {
-    console::openContest();
-    contest::cmdContest();
+    if (console::openContest()) contest::cmdContest();
 }
 
 static void cmdToggleNight() { ADIFSetNightMode(!ADIFNightMode()); }
