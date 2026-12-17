@@ -26,6 +26,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Network.h"
+#import "Foundation/Observe.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
@@ -303,7 +304,8 @@ using namespace map;
 #pragma mark - The menu forms
 
 // An item's form, in the overflow menu and in the row's More: a pane's button its Show or Hide; the workflows and the styles a
-// submenu each, the one in force ticked; space weather and the bell, what a click on them shows.
+// submenu each, the Map's commands' (MapCommands.mm), the one in force ticked; space weather and the bell, what a click on them
+// shows.
 - (NSMenuItem *)formOf:(NSString *)ident {
     const Item *spec = tableEntry(ident);
     NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(spec->label) action:@selector(formChosen:) keyEquivalent:@""];
@@ -313,24 +315,11 @@ using namespace map;
     if ([ident isEqualToString:kWorkflow]) {
         form.action = nil;
         form.submenu = [[NSMenu alloc] initWithTitle:form.title];
-        for (NSInteger s = 0; s < mw.workflow.segmentCount; ++s) {
-            NSMenuItem *w = [form.submenu addItemWithTitle:[mw.workflow labelForSegment:s] action:@selector(workflowChosen:) keyEquivalent:@""];
-            w.target = self;
-            w.tag = s;
-        }
+        fillWorkflows(form.submenu);
     } else if ([ident isEqualToString:kStyle]) {
         form.action = nil;
         form.submenu = [[NSMenu alloc] initWithTitle:form.title];
-        for (int s = 0; s < adif::styles::kStyleCount; ++s) {
-            NSMenuItem *w = [form.submenu addItemWithTitle:T(ADIFString(adif::styles::title((adif::styles::OperatingStyle)s)))
-                                                    action:@selector(styleChosen:)
-                                             keyEquivalent:@""];
-            w.target = self;
-            w.tag = s;
-        }
-        NSMenuItem *none = [form.submenu addItemWithTitle:T(@"No style") action:@selector(styleChosen:) keyEquivalent:@""];
-        none.target = self;
-        none.tag = -1;
+        fillStyles(form.submenu);
         [form.submenu addItem:NSMenuItem.separatorItem];
         NSMenuItem *options = [form.submenu addItemWithTitle:T(@"Operating style options") action:@selector(formChosen:) keyEquivalent:@""];
         options.target = self;
@@ -346,36 +335,22 @@ using namespace map;
     if ([ident isEqualToString:kSolar]) return showSolarPopover();
     if ([ident isEqualToString:kBell]) return popUpHere(mw.bellMenu);
     if ([ident isEqualToString:@"map.operatingstyle.menu"]) return popUpHere(mw.operatingStyleMenu.menu);
-    if ([ident isEqualToString:kFind]) return (void)makeFirstResponder(mw.findField);
+    if ([ident isEqualToString:kFind]) return beginFind();
 }
 
-- (void)workflowChosen:(NSMenuItem *)item {
-    if (item.tag != workflow()) switchWorkflow((int)item.tag);
-}
-
-- (void)styleChosen:(NSMenuItem *)item {
-    chooseOperatingStyle(item.tag < 0 ? std::nullopt : std::optional<adif::styles::OperatingStyle>((adif::styles::OperatingStyle)item.tag));
-    fillOperatingStyleBar();
-}
-
-// Each form as the Map is now: a pane's Show or Hide ticked while it shows, the workflow and the style in force ticked, Focus Map
-// ticked while the map is alone.
+// Each form as the Map is now: a pane's Show or Hide ticked while it shows.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     NSString *ident = item.representedObject;
     int pane = [ident isKindOfClass:NSString.class] ? paneOf(ident) : -1;
     if (pane >= 0) item.state = mw.paneToggle[pane].state;
-    if (item.action == @selector(workflowChosen:)) item.state = item.tag == workflow() ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(styleChosen:)) {
-        std::optional<adif::styles::OperatingStyle> now = operatingStyle();
-        item.state = (item.tag < 0 ? !now : now == (adif::styles::OperatingStyle)item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
-    }
     return YES;
 }
 
 #pragma mark - More
 
 // More's menu: the map kept, copied, saved and alone; Map Display and the panels (in its own window: in a frame, the frame's menu
-// has Interactive Map Settings and the console's toolbar the panels); Help. One builder for the window's and the row's.
+// has Interactive Map Settings and the console's toolbar the panels); Help. One builder for the window's and the row's; its actions
+// the Map's commands (MapCommands.mm), as the menu bar and the frame's menu have them, each with its own identifier here.
 - (NSMenu *)moreMenu:(BOOL)inFrame {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"More")];
     menu.delegate = self;
@@ -388,14 +363,15 @@ using namespace map;
         [menu addItem:i];
         return i;
     };
-    add(@"map.toolbar.saveview", N(@"Save View…"), ^{ showSaveView(anchorFor(nil)); });
-    add(@"map.toolbar.copy", N(@"Copy Map"), ^{ copyMap(); });
-    add(@"map.toolbar.export", N(@"Export PNG…"), ^{ exportPng(); });
+    auto command = [&](NSString *command, NSString *ident) { [menu addItem:commandItem(command, ident)]; };
+    command(@"map.command.saveview", @"map.toolbar.saveview");
+    command(@"map.command.copy", @"map.toolbar.copy");
+    command(@"map.command.export", @"map.toolbar.export");
     [menu addItem:NSMenuItem.separatorItem];
-    add(@"map.toolbar.focus", N(@"Focus Map"), ^{ focusMap(); });
+    command(@"map.command.focus", @"map.toolbar.focus");
     [menu addItem:NSMenuItem.separatorItem];
     if (!inFrame) {
-        add(@"map.display.open", N(@"Map Display…"), ^{ openSettings(-7); });  // Settings at its Map Display page (D9)
+        command(@"map.command.display", @"map.display.open");  // Settings at its Map Display page (D9)
         std::vector<const panels::Spec *> buttoned;
         for (const panels::Spec &p : panels::all())
             if (p.toolbar) buttoned.push_back(&p);
@@ -412,12 +388,10 @@ using namespace map;
     return menu;
 }
 
-// More opening: Focus Map ticked while the map is alone; in the frame's row, what the row has no room for, after the rest.
+// More opening: its commands titled and ticked as the Map is now (Focus Map while the map is alone); in the frame's row, what the row
+// has no room for, after the rest.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
-    bool alone = true;
-    for (int i = 0; i < 3; ++i) alone = alone && mw.paneToggle[i].state != NSControlStateValueOn;
-    for (NSMenuItem *i in menu.itemArray)
-        if ([i.identifier isEqualToString:@"map.toolbar.focus"]) i.state = alone ? NSControlStateValueOn : NSControlStateValueOff;
+    refreshCommandItems(menu);
     if (menu != self.barMore.menu) return;
     while (menu.itemArray.lastObject.tag == 7) [menu removeItem:menu.itemArray.lastObject];  // the last opening's
     NSArray<NSView *> *out = self.bar.detachedViews;
@@ -469,6 +443,7 @@ NSView *filterBar = nil, *slot = nil;
 NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
 NSPopover *filtersPopover = nil;
 NSLayoutConstraint *filtersWidth = nil;  // the popover's width: its widest group of filters (they don't wrap within a group)
+NSPopover *findPopover = nil;            // the find field, while it has no place in sight (beginFind)
 
 // `v` in `into`, `across` points in from its sides and `down` from its top and bottom; the bottom gives way (below required) when
 // `into` is held shorter, as the closed slot is.
@@ -587,6 +562,7 @@ void fillRow() {
         const Item *spec = tableEntry(ident);
         if (!spec) continue;
         if (k == styles) g = NSStackViewGravityCenter;  // centred, as the toolbar holds them
+        if ([ident isEqualToString:kFind] && findPopover.shown) continue;  // in Find's popover: back when it closes
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
         if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row (D10)
             add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
@@ -773,10 +749,49 @@ void placeToolbar() {
     showTitle();
 }
 
-// ⌘F: the toolbar's search item in the Map's own window (it may show as a button), else the field where it is (the frame's row).
+namespace {
+
+// The find field back where it lives once Find's popover has closed: the frame's row, or nowhere until Search is put back in the
+// window's toolbar (whose new item takes it).
+void homeFindField() {
+    if (!findPopover || mw.findField.superview != findPopover.contentViewController.view) return;
+    [mw.findField removeFromSuperview];
+    if (wasInFrame) fillRow();
+}
+
+// The find field in a popover from the row's More (or the Map's corner) with the keyboard in it, while it has no place in sight: the
+// frame's row too narrow for it (Find let go to More), or Search taken out of the window's toolbar. HIG Keyboards: Command-F
+// "jump[s] to the search field control"; a field in no window can't take the keyboard.
+void showFindPopover() {
+    if (!findPopover) {
+        findPopover = [[NSPopover alloc] init];
+        findPopover.behavior = NSPopoverBehaviorTransient;
+        NSViewController *vc = [[NSViewController alloc] initWithNibName:nil bundle:nil];
+        vc.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 40)];
+        findPopover.contentViewController = vc;
+        ui::observe(NSPopoverDidCloseNotification, findPopover, nil, ^(NSNotification *) { homeFindField(); });
+    }
+    NSView *content = findPopover.contentViewController.view;
+    if (mw.findField.superview != content) {
+        if ([toolbar.bar.views containsObject:mw.findField]) [toolbar.bar removeView:mw.findField];  // let go there or not
+        [mw.findField removeFromSuperview];
+        pinInside(mw.findField, content, 10, 8);
+    }
+    NSView *at = anchorFor(nil);
+    theme::hostPopover(findPopover);
+    findPopover.contentSize = NSMakeSize(260, mw.findField.fittingSize.height + 16);
+    [findPopover showRelativeToRect:at.bounds ofView:at preferredEdge:NSRectEdgeMaxY];
+    [content.window makeFirstResponder:mw.findField];
+}
+
+}  // namespace
+
+// ⌘F: the toolbar's search item in the Map's own window (it may show as a button), else the field where it is (the frame's row);
+// with no place in sight, in a popover.
 void beginFind() {
     if (NSSearchToolbarItem *search = toolbar.live ? toolbar.searchItem : nil) return [search beginSearchInteraction];
-    makeFirstResponder(mw.findField);
+    if (inSight(mw.findField)) return (void)makeFirstResponder(mw.findField);
+    showFindPopover();
 }
 
 }  // namespace map

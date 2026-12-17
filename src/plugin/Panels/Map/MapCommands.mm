@@ -61,9 +61,6 @@ bool chosen() { return mw.view.selectedHit.kind != ADIFMapHit::None; }
 // Its own window's toolbar, while the Map is there (in a frame the console's window has its own); nil else.
 NSToolbar *ownToolbar() { return mw.host.place == ADIFPanelPlaceWindow ? mw.host.window.toolbar : nil; }
 
-void fillWorkflows(NSMenu *menu);
-void fillStyles(NSMenu *menu);
-
 const Command kCommands[] = {
     {@"map.command.find", N(@"Find on Map"), nil, kMenuBar | kFrame, nullptr, nullptr, [] { forward(); beginFind(); }},
     {},
@@ -109,6 +106,11 @@ const Command *commandOf(NSString *ident) {
     for (const Command &c : kCommands)
         if (c.ident && [c.ident isEqualToString:ident]) return &c;
     return nullptr;
+}
+
+// An item's command: its own identifier's, or, where another menu gives it its own identifier (More's), the one it carries.
+const Command *commandOf(NSMenuItem *item) {
+    return commandOf([item.representedObject isKindOfClass:NSString.class] ? (NSString *)item.representedObject : item.identifier);
 }
 
 // Whether a command can run now: the Map shown, and what the command needs of it.
@@ -159,7 +161,7 @@ using namespace map;
 
 - (void)commandChosen:(NSMenuItem *)item {
     ADIF_ASSERT_MAIN("a Map command chosen");
-    const Command *c = commandOf(item.identifier);
+    const Command *c = commandOf(item);
     if (c && c->run && runnable(*c)) c->run();
 }
 
@@ -188,7 +190,7 @@ using namespace map;
         item.state = (item.tag < 0 ? !now : now == (adif::styles::OperatingStyle)item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
         return mapShown();
     }
-    const Command *c = commandOf(item.identifier);
+    const Command *c = commandOf(item);
     if (!c) return NO;
     bool on = mapShown() && c->on && c->on();
     item.title = T(on && c->other ? c->other : c->title);
@@ -213,6 +215,8 @@ ADIFMapCommands *target() {
     static ADIFMapCommands *one = [[ADIFMapCommands alloc] init];
     return one;
 }
+
+}  // namespace
 
 #pragma mark - The submenus
 
@@ -240,9 +244,21 @@ void fillStyles(NSMenu *menu) {
     add(T(@"No style"), -1);
 }
 
-}  // namespace
-
 #pragma mark - The menus
+
+NSMenuItem *commandItem(NSString *command, NSString *ident) {
+    const Command *c = commandOf(command);
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:c ? T(c->title) : @"" action:@selector(commandChosen:) keyEquivalent:@""];
+    item.identifier = ident;
+    item.representedObject = command;
+    item.target = target();
+    return item;
+}
+
+void refreshCommandItems(NSMenu *menu) {
+    for (NSMenuItem *item in menu.itemArray)
+        if (item.target == target() && item.action == @selector(commandChosen:)) [target() validateMenuItem:item];
+}
 
 void addCommands(NSMenu *menu, bool inFrame) {
     ADIF_ASSERT_MAIN("the Map's commands added to a menu");

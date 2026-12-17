@@ -282,6 +282,16 @@ void fillSynced();
 void fillDxccPotaBars();
 void fillLayerMenu(NSMenu *menu);
 bool mapShortcut(NSEvent *e);
+// The Map's commands (MapCommands.mm) where another menu offers them: the toolbar's More and its items' menu forms.
+/// An item that runs the command `command` (map.command.<name>), titled, ticked and enabled as the menu bar's is when its menu opens
+/// (and as `refreshCommandItems` says), with its own identifier `ident`.
+NSMenuItem *commandItem(NSString *command, NSString *ident);
+/// The command items of `menu` titled in the language chosen and ticked as the Map is now, as when the menu opens (for a harness
+/// that opens no menu, and for a menu filled before it opens).
+void refreshCommandItems(NSMenu *menu);
+/// The workflows, the one in force ticked when its menu opens; the operating styles, then No style, likewise.
+void fillWorkflows(NSMenu *menu);
+void fillStyles(NSMenu *menu);
 bool stepList(int by);
 void useSelectedSpot();
 void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now);

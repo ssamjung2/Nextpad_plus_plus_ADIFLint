@@ -452,6 +452,53 @@ static NSMutableArray<NSString *> *asRow(NSArray<NSString *> *ids) {
 
 static std::string joined(NSArray<NSString *> *ids) { return ids ? [ids componentsJoinedByString:@" "].UTF8String : "none kept"; }
 
+// One of the Map's commands (map.command.<name>) in the menu bar's Map menu, as it is when that menu opens: filled and validated.
+static NSMenuItem *menuBarCommand(NSString *ident) {
+    NSMenu *found = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.menu.map"]) found = mi.submenu;
+            if (mi.submenu && !found) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    [found.delegate menuNeedsUpdate:found];
+    [found update];
+    for (NSMenuItem *mi in found.itemArray)
+        if ([mi.identifier isEqualToString:ident]) {
+            if (mi.submenu) [mi.submenu.delegate menuNeedsUpdate:mi.submenu], [mi.submenu update];
+            return mi;
+        }
+    return nil;
+}
+
+// Find on Map chosen from the menu bar: whether the keyboard is then in the Map's search field (or its field editor), in a window
+// on screen and in sight there; what was found said in `said`.
+static bool findTakesKeyboard(NSSearchField *field, std::string &said) {
+    NSMenuItem *find = menuBarCommand(@"map.command.find");
+    if (!find.enabled) return said = "Find on Map not enabled", false;
+    [find.menu performActionForItemAtIndex:[find.menu indexOfItem:find]];
+    auto inField = [&] {
+        NSResponder *r = field.window.firstResponder;
+        return field.window.visible && !NSIsEmptyRect(field.visibleRect) &&
+               (r == field || ([r isKindOfClass:NSText.class] && ((NSText *)r).delegate == (id)field));
+    };
+    bool ok = waitUntil(inField, 2);
+    said = !field.window ? "the field in no window" : !field.window.visible ? "the field's window not on screen"
+         : ok ? "the keyboard in the field, in " + std::string(NSStringFromClass(field.window.class).UTF8String)
+              : "the keyboard elsewhere";
+    return ok;
+}
+
+// The window the field is in closed, when it is a popover's (Find's); nothing else.
+static void closeFindPopover(NSSearchField *field) {
+    for (NSResponder *r = field.window.contentView; r; r = r.nextResponder)
+        if ([r isKindOfClass:NSPopover.class]) return [(NSPopover *)r close];
+    for (NSView *v = field.superview; v; v = v.superview)
+        for (NSResponder *r = v.nextResponder; r; r = r.nextResponder)
+            if ([r isKindOfClass:NSPopover.class]) return [(NSPopover *)r close];
+}
+
 void toolbarPanels() {
     // The Map's own window's toolbar (K2, D8): three groups, its items in Apple's order (HIG Toolbars): the sidebar's button first, at
     // the leading edge, then the workflows; the operating styles in the middle; space weather and the bell (D11), Find, the list's
@@ -473,6 +520,57 @@ void toolbarPanels() {
     CHECK([order isEqualToArray:want] && centred && found.empty() && panels.submenu.numberOfItems > 0,
           "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items)",
           [order componentsJoinedByString:@" "].UTF8String, centred, found.empty() ? " none" : found.c_str(), (long)panels.submenu.numberOfItems);
+
+    // More's actions are the Map's commands (MapCommands.mm's table, as the frame's ⋯ menu's are): each item has the menu bar's
+    // command's target and action and, as its menu opens, the command's title in the language chosen (German, then English again)
+    // and its tick; the workflows' and the styles' forms in the overflow menu choose through the commands' target too.
+    NSSearchField *field = (NSSearchField *)mapControl(@"map.find");
+    {
+        auto language = [](const char *code) {
+            if (code) setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
+            else unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
+            [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+            pump(0.3);
+        };
+        struct Pair {
+            NSString *more, *command, *english;
+        };
+        const Pair pairs[] = {{@"map.toolbar.saveview", @"map.command.saveview", @"Save View…"},
+                              {@"map.toolbar.copy", @"map.command.copy", @"Copy Map"},
+                              {@"map.toolbar.export", @"map.command.export", @"Export PNG…"},
+                              {@"map.toolbar.focus", @"map.command.focus", @"Focus Map"},
+                              {@"map.display.open", @"map.command.display", @"Map Display…"}};
+        auto unlike = [&](bool german) {
+            std::string out;
+            for (const Pair &p : pairs) {
+                NSMenuItem *m = moreItem(p.more), *c = menuBarCommand(p.command);
+                [m.menu update];  // as when it opens
+                bool same = m && c && m.target == c.target && m.action == c.action && [m.title isEqualToString:c.title] && m.state == c.state &&
+                            [c.title isEqualToString:p.english] != german;
+                if (!same)
+                    out += std::string("; ") + p.more.UTF8String + " \"" + (m.title.UTF8String ?: "none") + "\" against \"" +
+                           (c.title.UTF8String ?: "none") + "\"" + (m && c && m.target != c.target ? " (another target)" : "");
+            }
+            return out;
+        };
+        language("de");
+        std::string inGerman = unlike(true);
+        language(nullptr);
+        std::string inEnglish = unlike(false);
+        auto firstOfForm = [](NSString *ident) {
+            return toolbarItem(mapw, ident).menuFormRepresentation.submenu.itemArray.firstObject;
+        };
+        NSMenuItem *wfForm = firstOfForm(@"map.workflow"), *styleForm = firstOfForm(@"map.operatingstyle");
+        NSMenuItem *wfCommand = menuBarCommand(@"map.command.workflow").submenu.itemArray.firstObject,
+                   *styleCommand = menuBarCommand(@"map.command.operatingstyle").submenu.itemArray.firstObject;
+        bool forms = wfForm && styleForm && wfForm.target == wfCommand.target && wfForm.action == wfCommand.action &&
+                     styleForm.target == styleCommand.target && styleForm.action == styleCommand.action;
+        CHECK(inGerman.empty() && inEnglish.empty() && forms,
+              "More's actions are the Map's commands: their target, action, tick and title, in German (%s) and in English again (%s); "
+              "the workflows' and the styles' forms choose through the commands' target (%d)",
+              inGerman.empty() ? "as the menu bar's" : inGerman.c_str() + 2, inEnglish.empty() ? "as the menu bar's" : inEnglish.c_str() + 2,
+              forms);
+    }
 
     // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the styles first, then the
     // selected panel's and the list's buttons, Find and the workflows; space weather and the bell last (D11). What has gone at each
@@ -501,6 +599,26 @@ void toolbarPanels() {
     }
     [mapw setFrame:was display:YES];
     pump(0.3);
+
+    // Find on Map with Search taken out of the toolbar: the field shows in a popover from the Map's corner with the keyboard in it, and
+    // goes back into Search when that is put back.
+    {
+        NSToolbar *t = mapw.toolbar;
+        NSInteger at = (NSInteger)[[t.items valueForKey:@"itemIdentifier"] indexOfObject:@"map.find"];
+        if (at != NSNotFound) [t removeItemAtIndex:at];
+        pump(0.3);
+        std::string said;
+        bool shown = at != NSNotFound && findTakesKeyboard(field, said);
+        bool apart = field.window && field.window != mapw;
+        closeFindPopover(field);
+        pump(0.3);
+        if (at != NSNotFound) [t insertItemWithItemIdentifier:@"map.find" atIndex:at];
+        pump(0.3);
+        CHECK(shown && apart && mapControl(@"map.find") == field && field.window == mapw,
+              "Find on Map with Search taken out of the Map's toolbar: %s (in a window of its own: %d); with Search back, the field in "
+              "the toolbar again (%d)",
+              said.c_str(), apart, field.window == mapw);
+    }
 
     // Export PNG...'s save panel: a sheet on the window the Map is in, here its own (cancelled: nothing saved).
     auto exportSheet = [&](NSWindow *on) {
@@ -576,6 +694,37 @@ void toolbarPanels() {
     CHECK(console && consoleOf(mapw) == console && [row isEqualToArray:asRow(less)],
           "the Map in a console frame: its row the toolbar's items in the toolbar's order, the bell taken out not among them (%s)",
           joined(row).c_str());
+    {  // Find on Map with the row too narrow for Find (Start Logging's frame, the console narrowed until the row lets Find go): the
+       // field shows in a popover from the row's More with the keyboard in it; closed, the field is back among the row's items. More's
+       // actions here too are the commands'.
+        NSStackView *bar = (NSStackView *)viewWithIdentifier(panelView(mapw), @"map.frame.bar");
+        NSRect consoleWas = console.frame;
+        bool detached = false;
+        for (int i = 0; i < 16 && console && !(detached = [bar.detachedViews containsObject:field]); ++i) {
+            NSRect f = console.frame;
+            [console setFrame:NSMakeRect(NSMinX(f), NSMinY(f), NSWidth(f) - 60, NSHeight(f)) display:YES];
+            [console.contentView layoutSubtreeIfNeeded];
+            pump(0.3);
+        }
+        std::string said;
+        bool shown = findTakesKeyboard(field, said);
+        bool apart = field.window && field.window != console;
+        closeFindPopover(field);
+        pump(0.3);
+        bool home = [bar.views containsObject:field];
+        if (console) [console setFrame:consoleWas display:YES];
+        pump(0.3);
+        std::string unlike;
+        for (NSString *ident : @[ @"saveview", @"copy", @"export", @"focus" ]) {
+            NSMenuItem *m = moreItem([@"map.toolbar." stringByAppendingString:ident]),
+                       *c = menuBarCommand([@"map.command." stringByAppendingString:ident]);
+            if (!m || !c || m.target != c.target || m.action != c.action) unlike += std::string(" ") + ident.UTF8String;
+        }
+        CHECK(detached && shown && apart && home && unlike.empty(),
+              "Find on Map in Start Logging's frame, the row with no room for Find (%d): %s (in a window of its own: %d), the field back "
+              "in the row after (%d); the row's More's actions the commands' (%s)",
+              detached, said.c_str(), apart, home, unlike.empty() ? "each" : unlike.c_str());
+    }
     CHECK(symbolOf(rowMore) == "chevron.down.circle" && symbolOf(frameMore) == "ellipsis.circle",
           "the Map's row in a frame: its More a chevron in a circle (%s), the frame's own menu ⋯ (%s)", symbolOf(rowMore).c_str(),
           symbolOf(frameMore).c_str());
