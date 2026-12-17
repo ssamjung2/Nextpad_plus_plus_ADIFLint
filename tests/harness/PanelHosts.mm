@@ -1498,11 +1498,15 @@ void panelHosts() {
             pump(0.4);
         };
         auto kept = [&](NSTimer *b) { return feedsOn() && solarOn() && beacon == b && b.valid; };
-        auto lookChanged = [&]() {  // a change of look (a Map Display switch, as Settings' page tells it: another's, with its
-                                     // declaration): the Map applies it, asking whether it shows; nothing written
-            [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSettingChanged" object:NSApp
-                                                            userInfo:@{@"changes" : @[ [NSValue valueWithPointer:&adif::settings::mapHatch.spec] ],
-                                                                       @"keys" : @[ @"mapHatch" ]}];
+        auto lookChanged = [&]() {  // a change of look, made as Settings makes it (Map Display's Hatch switch turned and turned back, so
+                                     // the plugin's own declaration is told): the Map applies it, asking whether it shows. The harness's
+                                     // copy of the core has declarations of its own, which the plugin's observers by identity never see.
+            NSSwitch *hatch = (NSSwitch *)viewWithIdentifier(madeSettingsPage(@"map-display"), @"settings.mapdisplay.hatch");
+            CHECK([hatch isKindOfClass:NSSwitch.class], "Containment: Map Display's Hatch switch, to change the Map's look");
+            for (int turn = 0; turn < 2; ++turn) {
+                hatch.state = hatch.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+                [hatch sendAction:hatch.action to:hatch.target];
+            }
             pump(0.2);
         };
 
