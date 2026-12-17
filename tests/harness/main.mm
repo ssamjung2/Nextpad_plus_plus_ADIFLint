@@ -251,6 +251,14 @@ void crashed(int signal) {
     std::raise(signal);
 }
 
+// Whether the Mac's screen is locked now: the session's CGSSessionScreenIsLocked (not in the SDK's headers; absent, not locked). While
+// it is, the window server draws nothing new and the open and save panel service doesn't answer, so a check that reads the screen's
+// picture, shows a popover or opens a save panel fails or waits: the run says so beside its count, and fails nothing for it.
+bool screenLocked() {
+    NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
+    return [session[@"CGSSessionScreenIsLocked"] boolValue];
+}
+
 // The runner's own checks, in the full run: a part that throws each way is caught and said.
 void runnerChecks() {
     std::string cxx = thrownBy([] { (void)std::string("short").substr(9); });
@@ -317,9 +325,11 @@ int main(int argc, char **argv) {
         for (int s : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP}) std::signal(s, crashed);
         if (!setUp(mode.seedIni)) return 1;
         if (!mode.variable) runnerChecks();
+        std::vector<std::string> lockedAt;  // the parts that began with the screen locked
         for (const Part &p : mode.parts) {
             if (!needed.count(idOf(p))) continue;
             sayPartNow(idOf(p).c_str());
+            if (screenLocked()) lockedAt.push_back(idOf(p));
             bool quiet = gQuiet = !named.empty() && !named.count(p.surface);
             std::string threw = thrownBy(p.run);
             gQuiet = false;
@@ -330,6 +340,13 @@ int main(int argc, char **argv) {
             ran.insert(idOf(p));
         }
         sayPartNow("tearDown");
+        if (!lockedAt.empty() || screenLocked()) {
+            std::string parts;
+            for (const std::string &id : lockedAt) parts += (parts.empty() ? "" : ", ") + id;
+            std::printf("NOTE the screen was locked during the run (as %zu parts began%s%s): a failure that reads the screen's picture, "
+                        "shows a popover or opens a save panel may be the lock's\n",
+                        lockedAt.size(), parts.empty() ? "" : ": ", parts.c_str());
+        }
         if (mode.endsAfterParts) {  // their scripts read the output: the last line says the run reached its end
             std::printf("REPORT DONE\n");
             return 0;

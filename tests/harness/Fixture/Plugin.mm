@@ -15,6 +15,9 @@ std::map<std::string, FuncItem *> byName;
 NSMenu *pluginMenu;
 PMESSAGEPROC gMessageProc;
 intptr_t callTag;
+// The run's activity: kept out of App Nap and the display from idle sleep, as an application a person is using is. Napped (the display
+// asleep), the run loop wakes too seldom for a wait of many turns to end in its time, and the window server's picture is stale.
+static id<NSObject> gRunActivity;
 void runItem(const char *name) {
     FuncItem *f = byName.count(name) ? byName[name] : nullptr;
     CHECK(f && f->_pFunc, "menu item %s exists", name);
@@ -135,6 +138,9 @@ bool noWarnings(std::string *h) {
 
 bool setUp(void (*seedIni)()) {
     [NSApplication sharedApplication];
+    gRunActivity = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityIdleDisplaySleepDisabled |
+                                                                       NSActivityLatencyCritical
+                                                                reason:@"host_harness: a run"];
     // Keep test windows (New QSO) from taking focus on the desktop.
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);  // lookups read fixtures, never the network
@@ -229,6 +235,7 @@ int tearDown() {
     for (uint32_t m : H.unknown) CHECK(false, "plugin sent a message the harness does not model: %u", m);
     clipboardUntouched();
     [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+    [NSProcessInfo.processInfo endActivity:gRunActivity];
     std::printf("%d/%d host checks passed\n", gChecks - gFailures, gChecks);
     return gFailures ? 1 : 0;
 }

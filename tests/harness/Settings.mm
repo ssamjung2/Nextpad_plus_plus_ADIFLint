@@ -2419,11 +2419,8 @@ void referenceData() {
 void downloads() {
     // Each dataset in each state the fixtures give, by its row's action as a person uses it (never the network): present, busy, failed
     // (Offline Mode's refusal, the reason under the row) and present again; the parts' downloads, Stop and Remove; and a download under
-    // way when the window closes, its result shown when it opens again. Kept out of App Nap meanwhile, as an application a person is
-    // using is: late in a whole run with the display asleep, the run loop woke too seldom for Map Detail's check (a dozen answers through
-    // it) to end within its wait (h12a's "held at Checking...").
-    id<NSObject> awake = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical
-                                                                      reason:@"Settings.downloads"];
+    // way when the window closes, its result shown when it opens again. The run's activity (setUp) keeps it out of App Nap: napped, the
+    // run loop woke too seldom for Map Detail's check (a dozen answers through it) to end within its wait.
     run("Settings...");
     NSWindow *w = settingsWindow();
     openSettingsGroup(w, @"settings.lookups");
@@ -2583,7 +2580,6 @@ void downloads() {
               regionAfter.c_str(), regionGone.c_str());
     }
     closeSettings();
-    [NSProcessInfo.processInfo endActivity:awake];
 }
 
 #pragma mark - Removes
