@@ -10,6 +10,7 @@
 #import "UI/Controls.h"
 #import "UI/Presenting.h"
 #import "Foundation/Observe.h"
+#import "Foundation/Signposts.h"
 #import "Foundation/L10n.h"
 
 #import "Services/Lookup.h"
@@ -282,8 +283,12 @@ NSArray<NSString *> *naturalSpotKeys(const spotfeeds::Config &c) {
     _spotsCards.onDropped = ^(ADIFCard *) { [panel spotCardsReordered]; };
     _spotsAdd = [NSButton buttonWithTitle:label(@"settings.spots", @"settings.spots.add") target:self action:@selector(showAddSpotSource:)];
     _spotsAdd.identifier = @"settings.spots.add";
-    if (!_spotsObserver)
-        _spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { [self fillSpotsStatus]; });
+    if (!_spotsObserver)  // off screen, in Settings or in its panel: Settings' refresh fills it (fillSpots) when either is shown
+        _spotsObserver = ui::observe(ADIFSpotsChangedNotification, nil, self, ^(NSNotification *) {
+            ADIFSpotSourcesPage *me = panel;
+            NSWindow *w = me ? me->_spotsCards.window : nil;  // the cards: in the section panel's window while it holds them
+            if (w.visible || w.miniaturized) [me fillSpotsStatus];
+        });
     // Spothole's settings: which of its spots to ask for.
     _spotsSpotholePrograms = [ADIFWrappingCheckbox boxWithTitle:settingssearch::title(entries(), @"settings.spots", @"settings.spots.spotholeprograms")
                                                          target:self
@@ -603,6 +608,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
 
 // Each card's state pill (Ready, Connected, Receiving, Not answering, Off) and its status line.
 - (void)fillSpotsStatus {
+    SIGNPOST_INTERVAL(signposts::settings(), "fillSpotsStatus");  // the harness counts it while Settings is closed
     spotfeeds::Config c = spotfeeds::config();
     for (NSString *key in _spotCards) {
         ADIFSourceCard *card = _spotCards[key];

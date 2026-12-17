@@ -14,6 +14,7 @@
 
 #import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
+#import "Foundation/Signposts.h"
 
 #include <algorithm>
 #include <optional>
@@ -165,7 +166,11 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
                                 @"settings.database.data", YES, nil);
     if (!_dbObserver) {
         __weak ADIFDatabasePage *weakSelf = self;
-        _dbObserver = ui::observe(ADIFDatabaseChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillDatabase]; });
+        _dbObserver = ui::observe(ADIFDatabaseChangedNotification, nil, self, ^(NSNotification *) {
+            ADIFDatabasePage *me = weakSelf;
+            if (me.offScreen) me.stale = YES;  // filled when Settings is opened again
+            else [me fillDatabase];
+        });
     }
     [self fillDatabase];
     return books;
@@ -175,8 +180,16 @@ static NSString *byteText(long long bytes) {
     return [NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleFile];
 }
 
-// The logbooks' cards afresh (an open one stays open), the spots' and backups' lines.
+// Settings opened again after the database changed while it was closed.
+- (void)fillIfStale {
+    if (!self.stale) return;
+    self.stale = NO;
+    [self fillDatabase];
+}
+
+// The logbooks' cards (fillBooks:), the spots' and backups' lines.
 - (void)fillDatabase {
+    SIGNPOST_INTERVAL(signposts::settings(), "fillDatabase");  // the harness counts it while Settings is closed
     std::vector<adif::db::Logbook> books;
     long long spots = 0, oldest = 0, bytes = 0;
     bool open = false;

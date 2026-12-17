@@ -51,6 +51,11 @@
 - (void)returnSection:(NSString *)ident;
 - (void)offerPanel:(NSString *)ident tip:(NSString *)tip;
 - (void)showSectionPanel:(NSString *)ident;  // the panel that is this section (the panel table's), shown
+// Settings' window kept for the session, with its pages: off screen (closed, not minimised), a page whose observer would fill it
+// leaves it stale instead, and Settings' refresh (each open and deep link) fills it then (fillIfStale, each page's own).
+@property(nonatomic) BOOL stale;
+- (BOOL)offScreen;
+- (void)fillIfStale;
 // Settings', passed on, so that the pages' code reads as it did.
 - (void)summarize;
 - (void)selectCategory:(NSString *)key;

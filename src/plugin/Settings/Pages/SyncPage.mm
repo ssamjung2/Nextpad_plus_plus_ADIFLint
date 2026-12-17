@@ -7,6 +7,7 @@
 #import "UI/Controls.h"
 #import "UI/Presenting.h"
 #import "Foundation/Observe.h"
+#import "Foundation/Signposts.h"
 
 #import "Services/LocalDB.h"
 #import "Services/Applications.h"
@@ -97,7 +98,11 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _syncAdd.toolTip = T(@"A new Logs pipeline: QSOs from your applications into a log, with their station fields and country data");
     if (!_syncObserver) {
         __weak ADIFSyncPage *weakSelf = self;
-        void (^update)(NSNotification *) = ^(NSNotification *) { [weakSelf fillSyncStatus]; };
+        void (^update)(NSNotification *) = ^(NSNotification *) {
+            ADIFSyncPage *me = weakSelf;
+            if (me.offScreen) me.stale = YES;  // filled when Settings is opened again
+            else [me fillSyncStatus];
+        };
         _syncObserver = @[
             ui::observeOnMain(ADIFSyncChangedNotification, nil, self, update),
             ui::observeOnMain(ADIFApplicationsChangedNotification, nil, self, update),
@@ -434,8 +439,16 @@ std::string idPart(NSView *v, NSUInteger n) {
     }
 }
 
+// Settings opened again after Sync or the applications changed while it was closed.
+- (void)fillIfStale {
+    if (!self.stale) return;
+    self.stale = NO;
+    [self fillSyncStatus];
+}
+
 // Start/Stop, each card's state, and each online logbook's sub-card and line.
 - (void)fillSyncStatus {
+    SIGNPOST_INTERVAL(signposts::settings(), "fillSyncStatus");  // the harness counts it while Settings is closed
     if (!_syncView) return;
     bool running = capture::running();
     _syncStart.title = running ? T(kStopSync) : label(@"settings.sync", @"settings.sync.startstop");

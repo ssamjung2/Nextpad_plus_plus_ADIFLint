@@ -3304,7 +3304,8 @@ void said() {
 
 // Settings' pages, once made, are kept for the session with its window. Closed, they do nothing for the database's, Sync's, the
 // applications' and the spot feeds' changes, and what changed meanwhile shows when Settings opens again. Measured: 100 of each change
-// with the window closed: their time, the whole window's summaries, and the Keychain's reads on the main thread.
+// with the window closed: their time, the whole window's summaries, the Database, Sync and Spot Sources pages' fills, and the
+// Keychain's reads on the main thread (the whole app's: in a full run, other panels' observers read it too).
 void quiet() {
     run("Settings...");
     if (!settingsWindow()) return;
@@ -3328,21 +3329,25 @@ void quiet() {
         for (NSString *name in @[ @"ADIFDatabaseChanged", @"ADIFSyncChangedNotification", @"ADIFApplicationsChanged", @"ADIFSpotsChanged" ])
             [NSNotificationCenter.defaultCenter postNotificationName:name object:nil];
     uint64_t t1 = mach_absolute_time();
-    int summaries = count("summarize", true, t0, t1), reads = 0;
+    int summaries = count("summarize", true, t0, t1), reads = 0, fills = 0;
+    for (const char *fill : {"fillDatabase", "fillSyncStatus", "fillSpotsStatus"}) fills += count(fill, true, t0, t1);
     for (const Signpost &s : signpostsSoFar()) reads += s.main && isStoreRead(s) && s.start >= t0 && s.end <= t1;
+    std::string readsIn = mainThreadReads(t0, t1);
     listenToSignposts(false);
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     double ms = (double)(t1 - t0) * tb.numer / tb.denom / 1e6;
-    std::printf("measure: 400 changes with Settings closed: %.2f ms, %d whole-window summaries, %d main-thread Keychain reads\n", ms, summaries, reads);
+    std::printf("measure: 400 changes with Settings closed: %.2f ms, %d whole-window summaries, %d page fills, %d main-thread Keychain reads (%s)\n",
+                ms, summaries, fills, reads, readsIn.empty() ? "none" : readsIn.c_str());
     run("Settings...");
     showSettingsPage(@"database");
     NSString *line = ((NSTextField *)viewWithIdentifier(settingsWindow().contentView, @"settings.db.status.db.spots")).stringValue ?: @"";
     NSString *count_ = [NSString stringWithFormat:@"%lld spot", spots];
-    CHECK(summaries == 0 && reads == 0 && spots > 0 && [line hasPrefix:count_],
+    CHECK(summaries == 0 && fills == 0 && spots > 0 && [line hasPrefix:count_],
           "400 changes with Settings closed (100 each of the database's, Sync's, the applications' and the spot feeds'): %.2f ms, %d whole-window "
-          "summaries (none), %d Keychain reads on the main thread (none); opened again, Database shows the spot recorded meanwhile ('%s')",
-          ms, summaries, reads, line.UTF8String);
+          "summaries (none), %d fills of the Database, Sync and Spot Sources pages (none); opened again, Database shows the spot recorded "
+          "meanwhile ('%s')",
+          ms, summaries, fills, line.UTF8String);
     doneWithSettings();
 }
 

@@ -905,6 +905,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     [self.accounts rebuildAccounts];
     if (!self.accounts) spotfeeds::accountsChanged();  // as the Accounts page's rebuild tells the spot feeds, at each open
     [self.station rebuildProfiles];
+    for (NSString *key in _categoryKeys) [_pages[key] fillIfStale];  // what changed while the window was closed
     [self summarize];
     [self.accounts endPass];
 }

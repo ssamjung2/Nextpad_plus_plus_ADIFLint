@@ -584,6 +584,15 @@ static void enable(NSView *v, BOOL on) {
     [self.settings summarize];
 }
 
+- (BOOL)offScreen {
+    NSWindow *w = self.settings.view.window;
+    return !w.visible && !w.miniaturized;
+}
+
+- (void)fillIfStale {
+    self.stale = NO;
+}
+
 - (void)selectCategory:(NSString *)key {
     [self.settings selectCategory:key];
 }
