@@ -6,6 +6,7 @@
 // v4 (docs.protomaps.com/basemaps/layers, read 2026-10-18); the colours follow the Map's
 // palette, so worked areas and markers stay readable over them.
 #import "Panels/Map/MapView.h"
+#import "Panels/Map/MapLayerTable.h"
 
 #import "Services/MapDetail.h"
 
@@ -193,9 +194,11 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
 
 @implementation ADIFMapView (Osm)
 
+// Map Detail's regions installed, updated or removed: the layers that draw its paths (the ground's base map and the globe's turn
+// with them), as IOTA's list marks its own change, not every layer.
 - (void)osmChanged {
     _osm.reset();
-    [self setNeedsDisplay:YES];
+    [self markChanges:kChangeDetail];
 }
 
 // Zoomed in up to 16,384× where a downloaded region is (its zoom 15 needs it), else 1,024×.

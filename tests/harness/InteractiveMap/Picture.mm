@@ -2,7 +2,7 @@
 
 // The Interactive Map's picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h): each a view of its own, drawn only when what
 // it shows changes. Hover draws hover's layer and no map layer; a change draws the layers that show it and no other (Map Detail's
-// regions every layer shown, the ground too); the legend and the scale bar (the chrome) stay where they are while a gesture moves the
+// regions the layers that draw its paths, the ground too); a hidden layer keeps no picture; the legend and the scale bar (the chrome) stay where they are while a gesture moves the
 // map under them, and are where they were after; a pan within the margin shows the land the map draws there, not the ocean alone (the
 // ground, only a margin with the terrain off, hidden); after each change the screen shows what drawing every layer again shows (no
 // layer left stale), read from the window server's own picture of the window; the band counts, the parks' filter and park places
@@ -23,6 +23,7 @@
 
 #include <dlfcn.h>
 #include <map>
+#include <set>
 #include <vector>
 
 #include "adif_world.h"
@@ -328,19 +329,26 @@ void pictureLayers() {
         }
         CHECK(only, "a change draws the layers that show it and no other (%s)", seen.c_str());
     }
-    {  // Map Detail's regions downloaded or removed (none here): every layer shown is drawn again, the ground with them when it shows
-       // (its base map takes Map Detail's paths from 12x: drawn again where it is, not only placed; with the terrain off, hidden).
+    {  // Map Detail's regions downloaded or removed (none here): the layers that show its paths and are shown are drawn again, as for
+       // IOTA's list, the ground with them when it shows (its base map takes Map Detail's paths from 12x: drawn again where it is, not
+       // only placed; with the terrain off, hidden); the others (the markers, always shown) are not.
         settle();
         reset();
         ((void (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"osmChanged"));
         settle();
-        std::string shown;
+        const std::set<std::string> detail = {"ground", "map", "lines", "selection", "hover", "chrome"};  // MapLayerTable.h's kChangeDetail
+        std::string shown, wanted;
         for (const char *l : kLayers)
-            if (!layerView(l).hidden) shown += (shown.empty() ? "" : " ") + std::string(l);
+            if (!layerView(l).hidden) {
+                shown += (shown.empty() ? "" : " ") + std::string(l);
+                if (detail.count(l)) wanted += (wanted.empty() ? "" : " ") + std::string(l);
+            }
         std::string drawn = drawnLayers();
         bool ground = layerView("ground").hidden ? gDraws["layer.ground"] == 0 : gDraws["layer.ground"] == 1;
-        CHECK(drawn == shown && ground, "Map Detail's regions changed: every layer shown drawn again, the ground too when it shows (%s; shown: %s)",
-              drawn.c_str(), shown.c_str());
+        CHECK(drawn == wanted && ground && gDraws["layer.markers"] == 0,
+              "Map Detail's regions changed: the layers shown that draw its paths drawn again (%s; wanted %s; shown: %s), the ground too when "
+              "it shows, not the markers",
+              drawn.c_str(), wanted.c_str(), shown.c_str());
     }
     {  // The chrome stays where it is during a gesture, under which the map moves (the marks moved with it); after it, where it was.
         settle();
