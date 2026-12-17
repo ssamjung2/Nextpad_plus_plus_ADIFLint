@@ -708,16 +708,19 @@ void refreshQsoTarget() {
     console::setStatus(line);
 }
 
+// Whether the active document can take New QSO's records: not text that isn't a log, which a tip says.
+static bool takesRecords(NppHandle h, const adif::LintResult &r) {
+    if (isBlank(adifhost::text(h)) || !r.model.fields.empty() || !r.model.groups.empty()) return true;
+    adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS),
+            tr("ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document."));
+    return false;
+}
+
 void cmdNewQso() {
     try {
         NppHandle h = adifhost::scintilla();
-        std::string_view text = adifhost::text(h);
         const adif::LintResult &r = adifhost::lintNow(h);
-        if (!isBlank(text) && r.model.fields.empty() && r.model.groups.empty()) {
-            adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS),
-                    tr("ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document."));
-            return;
-        }
+        if (!takesRecords(h, r)) return;
         adifhost::treatAsAdif();
         loadQsoRows(h, r, false);
         handOnFields();
@@ -733,7 +736,14 @@ void cmdNewQso() {
 
 void openPanel() {
     if (!gNewQso.qso || !qsoVisible()) return cmdNewQso();
-    [gNewQso.qso show];  // a layout or Start Logging moves it: what is typed stays
+    // A layout or Start Logging moves it, and what is typed stays. On text that isn't a log it stays where it is, as New QSO... refuses.
+    try {
+        NppHandle h = adifhost::scintilla();
+        if (!takesRecords(h, adifhost::lintNow(h))) return;
+    } catch (...) {
+        return;
+    }
+    [gNewQso.qso show];
     ADIFPanelShownChanged();
 }
 

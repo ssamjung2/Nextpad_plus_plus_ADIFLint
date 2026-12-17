@@ -41,10 +41,11 @@ static void onAirShown() {
 void startLogging() {  // Start Logging restores the Map, Log Table and New QSO frames
     for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
         if ([key hasPrefix:@"NSSplitView Subview Frames adif.layout"]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
-    // New QSO in its own window with a contact half typed: Start Logging brings it into the console with what is typed kept.
+    // New QSO with a contact half typed: Start Logging brings it into the console with what is typed kept. It starts in its own
+    // window, or docked when the console is already open (in the whole run, the activation layout is left open before this).
     run("New QSO...");
     NSWindow *own = qsoWindow();
-    bool inOwn = own && own.visible && !consoleOf(own);
+    const bool inOwn = own && own.visible && !consoleOf(own);
     qsoControl(own, @"CALL").stringValue = @"W1AW";
     qsoControl(own, @"RST_SENT").stringValue = @"579";
     run("Start Logging");
@@ -55,10 +56,11 @@ void startLogging() {  // Start Logging restores the Map, Log Table and New QSO 
     tt = tw ? findTable(panelView(tw)) : nil;
     CHECK(host && host.visible && panelShown(qwL) && panelShown(mapw0) && panelShown(tw),
           "Start Logging: Map, Log Table and New QSO share the logging layout");
-    CHECK(inOwn && consoleOf(qwL) && [qsoControl(qwL, @"CALL").stringValue isEqualToString:@"W1AW"] &&
+    CHECK(consoleOf(qwL) && [qsoControl(qwL, @"CALL").stringValue isEqualToString:@"W1AW"] &&
               [qsoControl(qwL, @"RST_SENT").stringValue isEqualToString:@"579"],
-          "Start Logging: New QSO, half typed in its own window (%d), brought into the console with what was typed kept (CALL %s, "
-          "RST_SENT %s)", inOwn, qsoControl(qwL, @"CALL").stringValue.UTF8String, qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
+          "Start Logging: New QSO, half typed (%s), in the console with what was typed kept (CALL %s, RST_SENT %s)",
+          inOwn ? "in its own window" : "docked already", qsoControl(qwL, @"CALL").stringValue.UTF8String,
+          qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
     qsoControl(qwL, @"CALL").stringValue = @"";
     qsoControl(qwL, @"RST_SENT").stringValue = @"599";
     if (qwL && consoleOf(qwL)) {  // its rows made again while docked: its own window keeps its width, not the frame's
