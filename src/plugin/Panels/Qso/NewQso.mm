@@ -744,6 +744,8 @@ void openPanel() {
         return;
     }
     [gNewQso.qso show];
+    // The keyboard in its call field, as when it opens: in the console its host keeps the request until the panel has its frame.
+    [gNewQso.qso focusField:"CALL"];
     ADIFPanelShownChanged();
 }
 

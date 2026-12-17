@@ -61,6 +61,14 @@ void startLogging() {  // Start Logging restores the Map, Log Table and New QSO 
           "Start Logging: New QSO, half typed (%s), in the console with what was typed kept (CALL %s, RST_SENT %s)",
           inOwn ? "in its own window" : "docked already", qsoControl(qwL, @"CALL").stringValue.UTF8String,
           qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
+    {  // and the keyboard in its call field, as when New QSO opens with Start Logging
+        NSTextField *call = qsoControl(qwL, @"CALL");
+        id responder = host.firstResponder;
+        const bool callTyped =
+            call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
+        CHECK(callTyped, "Start Logging: New QSO, half typed (%s), has the keyboard in its call field (the console's first responder: %s)",
+              inOwn ? "in its own window" : "docked already", responder ? NSStringFromClass([responder class]).UTF8String : "none");
+    }
     qsoControl(qwL, @"CALL").stringValue = @"";
     qsoControl(qwL, @"RST_SENT").stringValue = @"599";
     if (qwL && consoleOf(qwL)) {  // its rows made again while docked: its own window keeps its width, not the frame's
