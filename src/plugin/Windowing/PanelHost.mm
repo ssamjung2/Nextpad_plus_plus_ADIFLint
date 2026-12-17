@@ -10,9 +10,13 @@
 
 NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsoleNotification";
 
+static NSUInteger gAsked;  // how many responders have been kept: the order they were asked for in
+
 @implementation ADIFPanelHost {
     NSWindow<ADIFWindowHost> *_window;
     BOOL _contained;  // the console has adopted its content
+    __weak NSResponder *_awaitingWindow;  // asked for the keyboard while its content had no window (makeFirstResponder:)
+    NSUInteger _askedAt;                  // when, in gAsked's order
 }
 
 - (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window {
@@ -66,7 +70,23 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
 
 - (BOOL)makeFirstResponder:(NSResponder *)responder {
     NSWindow *w = self.contentWindow;
+    _awaitingWindow = !w && _contained ? responder : nil;  // in the console, between its own window and its frame: given in its frame
+    _askedAt = _awaitingWindow ? ++gAsked : 0;
     return w && [w makeFirstResponder:responder];
+}
+
++ (void)contentsPlaced:(NSArray<ADIFPanelHost *> *)hosts {
+    // Of those now in a window, the one asked for first: the console opens New QSO before the panels beside it, so its call field
+    // has the keyboard after Start Logging, not the Map that asks as it opens after it.
+    ADIFPanelHost *first = nil;
+    for (ADIFPanelHost *h in hosts)
+        if (h->_awaitingWindow && h.contentWindow && (!first || h->_askedAt < first->_askedAt)) first = h;
+    if (!first) return;  // none asked for, or each still behind a tab: kept until its tab comes to the front
+    NSResponder *r = first->_awaitingWindow;
+    NSWindow *w = first.contentWindow;
+    for (ADIFPanelHost *h in hosts)
+        if (h.contentWindow) h->_awaitingWindow = nil;  // the rest asked after it: one first responder in a window
+    if (![r isKindOfClass:NSView.class] || ((NSView *)r).window == w) [w makeFirstResponder:r];
 }
 
 - (BOOL)keyEquivalent:(NSEvent *)event { return _window.keyEquivalent && _window.keyEquivalent(event); }
@@ -91,6 +111,7 @@ NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsol
 
 - (void)movedToWindow {
     _contained = NO;
+    _awaitingWindow = nil;
     [self putInWindow];
     theme::retint(_window);  // its own look again
 }

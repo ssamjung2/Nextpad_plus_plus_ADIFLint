@@ -31,12 +31,18 @@ extern NSString *const ADIFPanelClosedInConsoleNotification;
 @property(nonatomic, readonly) NSWindow *contentWindow;  // the window its content is in now (none behind a tab)
 - (void)show;  // in its frame when the console holds its place (or the one it was closed from), else its own window; brought forward
 - (void)hide;  // its frame closed, its place kept; or its own window closed
-- (BOOL)makeFirstResponder:(NSResponder *)responder;  // in the window its content is in now
+/// In the window its content is in now. While the content has no window (the console putting it in a frame, or behind a tab) the
+/// responder is kept, and given once the console has put the content in its frame (contentsPlaced:); NO is returned then.
+- (BOOL)makeFirstResponder:(NSResponder *)responder;
 - (BOOL)keyEquivalent:(NSEvent *)event;               // its panel's shortcuts (its window's keyEquivalent) while in a frame
 
 // The console's (Console.mm), as it adopts the content or gives it back.
 - (void)movedToConsole;  // out of its own window, which is put away with no content
 - (void)movedToWindow;   // its own window's content again, not shown
+/// The console has put these hosts' contents where they show (or behind tabs). Of the responders kept by makeFirstResponder: for
+/// those now in a window, the one asked for first is given and the rest are forgotten (a window has one first responder); one behind
+/// a tab is kept until its tab comes to the front.
++ (void)contentsPlaced:(NSArray<ADIFPanelHost *> *)hosts;
 @end
 
 namespace windowing {

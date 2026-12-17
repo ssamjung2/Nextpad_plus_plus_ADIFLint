@@ -2006,6 +2006,7 @@ static double weightOf(NSView *v, bool width) {
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
     [self tellLayoutChanged];
     _rebuilding = NO;
+    [ADIFPanelHost contentsPlaced:_hosts.objectEnumerator.allObjects];  // the keyboard one asked for while it had no window
 }
 
 // VoiceOver told when the rebuild changed what the console shows (HIG, VoiceOver: "Inform VoiceOver when visible content or layout

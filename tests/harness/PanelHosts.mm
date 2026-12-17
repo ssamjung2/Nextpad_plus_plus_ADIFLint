@@ -1774,7 +1774,7 @@ void panelHosts() {
     }
 
     // Start Logging opens the console with New QSO docked (Console.mm's openPreset asks whether it opened: with containment its host
-    // adopted). With a document that isn't an ADIF log New QSO won't open, so the console gives up
+    // adopted), and the keyboard in its call field. With a document that isn't an ADIF log New QSO won't open, so the console gives up
     // before anything moves: it isn't shown, nothing is taken in, the layout in force stays, and Start Contest opens no contest set-up.
     // The Map and the Log Table, shown on their own before, stay shown there where they were, neither told it closed, the Map's feeds as
     // they were; New QSO, on its own before, as it was, its clock going on.
@@ -1782,9 +1782,14 @@ void panelHosts() {
         run("Start Logging");
         pump(0.5);
         NSWindow *qw = qsoWindow();
+        NSTextField *call = qsoControl(qw, @"CALL");
+        id responder = console.firstResponder;
+        bool callTyped = call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
         CHECK(console.visible && panelView(qw).window == console && frameOf(panelView(qw)) && consoleOf(qw) == console &&
                   titleOf(qsoItem) == "Hide QSO",
               "Containment: Start Logging opens the console, QSO docked in it (%s)", console.visible ? "open" : "given up");
+        CHECK(callTyped, "Containment: Start Logging: the keyboard in New QSO's call field (the console's first responder: %s)",
+              responder ? NSStringFromClass([responder class]).UTF8String : "none");
         [console performClose:nil];
         pump(0.3);
         run("Map & Explorer...");
