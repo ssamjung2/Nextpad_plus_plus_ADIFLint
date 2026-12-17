@@ -277,6 +277,23 @@ void left() {
           "Window frames: in full screen, the frame from before it stays the one kept (%s)",
           said(toolFrame("checklog.window")).UTF8String);
 
+    // An entry into full screen that fails (NSWindow.h: "in the midst of handling some other animation or user gesture"; AppKit tells
+    // only the window's delegate, which the keeper isn't): will-enter, and no did-enter, the window never full screen. Once the entry
+    // would have ended, its moves are kept again.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillEnterFullScreenNotification object:check];
+    moveTo(check, at(330, 210, 700, 420));
+    bool during = same(toolFrame("checklog.window"), checkLogAt());  // while it may still be going in: not kept, as in full screen
+    int tries = 0;
+    bool after = waitUntil([&] {  // a move each time (a frame set again as it is posts none)
+        NSRect to = at(340 + 10 * (++tries % 2), 210, 700, 420);
+        moveTo(check, to);
+        return same(toolFrame("checklog.window"), to);
+    }, 10);
+    moveTo(check, checkLogAt());
+    CHECK(during && after && same(toolFrame("checklog.window"), checkLogAt()),
+          "Window frames: a full screen that fails to open: its moves kept again once it would have opened (%d, %d; %s)", during, after,
+          said(toolFrame("checklog.window")).UTF8String);
+
     // A move that comes as the displays change is AppKit's, which brings the windows of one unplugged to another: the place it was left
     // in stays the one kept.
     [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidChangeScreenParametersNotification object:NSApp];

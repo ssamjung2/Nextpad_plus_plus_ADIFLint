@@ -21,6 +21,7 @@ namespace {
 namespace layout = adif::layout;
 
 const NSTimeInterval kSettle = 0.5;         // as a console divider's (Console.mm, queueSave)
+const NSTimeInterval kEntering = 3.0;       // longer than AppKit's animation into full screen: an entry not done by then has failed
 const NSTimeInterval kScreensSettle = 2.0;  // how long after the displays changed a window's move is taken for AppKit's
 NSTimeInterval gScreensChanged = -kScreensSettle;  // when they last did (systemUptime)
 
@@ -59,7 +60,8 @@ bool onAScreen(NSRect r) {
     BOOL _left;        // left somewhere by the user, now or in an earlier run: no longer simply centred
     BOOL _moving;      // a move is settling
     BOOL _unkept;      // left somewhere, but the layout in force has it nowhere yet
-    BOOL _fullScreen;  // from before it enters until it is out again
+    BOOL _fullScreen;  // from before it enters until it is out again, or its entry failed
+    BOOL _entered;     // in full screen: the entry done (did-enter), not only begun
     BOOL _placeAfter;  // a layout chosen while in full screen: placed once it is out
 }
 
@@ -73,6 +75,7 @@ bool onAScreen(NSRect r) {
     [self on:NSWindowDidEndLiveResizeNotification run:^(ADIFFrameKeeper *k) { [k resized]; }];
     [self on:NSWindowWillCloseNotification run:^(ADIFFrameKeeper *k) { [k leave]; }];
     [self on:NSWindowWillEnterFullScreenNotification run:^(ADIFFrameKeeper *k) { [k willEnterFullScreen]; }];
+    [self on:NSWindowDidEnterFullScreenNotification run:^(ADIFFrameKeeper *k) { [k didEnterFullScreen]; }];
     [self on:NSWindowDidExitFullScreenNotification run:^(ADIFFrameKeeper *k) { [k didExitFullScreen]; }];
     return self;
 }
@@ -231,10 +234,31 @@ bool onAScreen(NSRect r) {
     [self settleMove];
     _before = _window.frame;
     _fullScreen = YES;
+    _entered = NO;
+    [self checkEntrySoon];
+}
+
+- (void)didEnterFullScreen {
+    _fullScreen = _entered = YES;  // in, even after an entry slow enough to be taken for a failed one
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(checkEntry) object:nil];
+}
+
+- (void)checkEntrySoon {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(checkEntry) object:nil];
+    [self performSelector:@selector(checkEntry) withObject:nil afterDelay:kEntering inModes:@[ NSRunLoopCommonModes ]];
+}
+
+// An entry that fails is told only to the window's delegate (NSWindowDelegate's windowDidFailToEnterFullScreen:), which is the window's
+// module, never the keeper: no did-enter by now, and the window without the full-screen style, it isn't going in, and is as it was.
+- (void)checkEntry {
+    if (!_fullScreen || _entered) return;
+    if (_window.styleMask & NSWindowStyleMaskFullScreen) return [self checkEntrySoon];  // still going in
+    [self didExitFullScreen];
 }
 
 - (void)didExitFullScreen {
-    _fullScreen = NO;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(checkEntry) object:nil];
+    _fullScreen = _entered = NO;
     if (!_placed) [self place];
     else if (_placeAfter) [self give:_before];
     _placeAfter = NO;
