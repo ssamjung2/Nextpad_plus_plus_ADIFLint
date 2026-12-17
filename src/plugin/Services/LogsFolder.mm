@@ -116,11 +116,17 @@ void indexRebuild() {
     });
 }
 
+// The index's logs; none while it is of another folder than the one chosen.
+const std::vector<std::shared_ptr<const IndexedLog>> &indexedLogs() {
+    static const std::vector<std::shared_ptr<const IndexedLog>> none;
+    return idx.folder == logsFolder() ? idx.logs : none;
+}
+
 // Index hits for a call (by base call), outside the active file.
 std::vector<adif::WorkedHit> indexLookup(const std::string &call) {
     std::vector<adif::WorkedHit> hits;
     std::string base = adif::lookupCall(call);
-    if (base.empty()) return hits;
+    if (base.empty() || idx.folder != logsFolder()) return hits;
     auto it = idx.byBase.find(base);
     if (it == idx.byBase.end()) return hits;
     std::string active = path();
@@ -150,7 +156,7 @@ static std::vector<adif::WorkedHit> referenceHits(const std::string &ref) {
     } catch (...) {
     }
     std::string active = path();
-    for (const auto &log : idx.logs)
+    for (const auto &log : indexedLogs())
         if (log->path != active)
             for (const adif::Contact &c : log->contacts)
                 if (!c.theirRefs.empty()) hits.push_back({log->name, c});

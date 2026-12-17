@@ -40,7 +40,10 @@ extern const size_t kMaxLogBytes;
 
 std::string logsFolder();  // the folder chosen (setting logsFolder); "" when none
 void indexRebuild();       // read the folder again (the logs that changed), on a background queue
-// The index's QSOs with a call (by base call), the active file left out.
+// The index's logs, none while it is of another folder than the one chosen (until the chosen one's is read): every reader of the
+// index's QSOs reads them through this or indexLookup.
+const std::vector<std::shared_ptr<const IndexedLog>> &indexedLogs();
+// The index's QSOs with a call (by base call), the active file left out; none while the index is of another folder.
 std::vector<adif::WorkedHit> indexLookup(const std::string &call);
 
 // From the logs folder chosen in Worked Before (the active file left out):

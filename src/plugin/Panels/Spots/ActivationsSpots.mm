@@ -40,7 +40,7 @@ static std::set<std::string> workedReferences() {
         for (const adif::Contact &c : adif::contacts(adifhost::text(h), lint(h).model)) add(c);
     } catch (...) {
     }
-    for (const auto &log : logsfolder::idx.logs)
+    for (const auto &log : logsfolder::indexedLogs())
         for (const adif::Contact &c : log->contacts) add(c);
     return out;
 }
