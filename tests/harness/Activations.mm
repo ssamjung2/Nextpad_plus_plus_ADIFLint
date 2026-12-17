@@ -190,6 +190,7 @@ void profiles() {
                     pump(0.1);
                     return;
                 }
+            CHECK(false, "the certificate popup offers %s (%s)", prefix.UTF8String, [certs.itemTitles componentsJoinedByString:@" | "].UTF8String);
         };
         auto profilesFile = [&] {
             return [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"] encoding:NSUTF8StringEncoding
@@ -253,6 +254,15 @@ void profiles() {
         waitUntil([&] { return note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos; });
         CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase…") isHidden],
               "forgotten: %s", note().c_str());
+        // Enter Passphrase... asks for the chosen one's; Cancel leaves W9CLB the profile's, its passphrase still to enter.
+        [findButton(card, @"Enter Passphrase…") performClick:nil];
+        waitUntil([&] { return sw.attachedSheet != nil; });
+        prompt = sw.attachedSheet;
+        CHECK(prompt && labelContaining(prompt.contentView, @"Passphrase for W9CLB") != nil, "Enter Passphrase... asks for the chosen W9CLB's");
+        [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.cancel") performClick:nil];
+        waitUntil([&] { return !sw.attachedSheet; });
+        CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] && ![findButton(card, @"Enter Passphrase…") isHidden],
+              "Enter Passphrase... cancelled: W9CLB stays the profile's, its passphrase still to enter (%s)", note().c_str());
         choose(@"KW9D");
         waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"]; });
         choose(@"W9CLB");
@@ -262,7 +272,7 @@ void profiles() {
         pump(0.2);
         CHECK(prompt && !sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] && [certs.titleOfSelectedItem hasPrefix:@"KW9D"],
               "Cancel: the profile keeps KW9D (%s)", certs.titleOfSelectedItem.UTF8String);
-        // Enter Passphrase... asks for the chosen one's; W9CLB is the profile's again, as the tests after expect.
+        // Choosing W9CLB again asks for its passphrase; saved, W9CLB is the profile's again, as the tests after expect.
         choose(@"W9CLB");
         prompt = sw.attachedSheet;
         ((NSSecureTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.passphrase")).stringValue = @"club pass";
