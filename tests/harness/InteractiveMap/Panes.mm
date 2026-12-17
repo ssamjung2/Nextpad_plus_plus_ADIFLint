@@ -711,6 +711,98 @@ void panesInFrames() {
           "the Map's panes in each layout's frame (%d of 5) never under their least, at their sizes, and kept back in its own window "
           "(%.0f, %.0f, %.0f):%s%s",
           held, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
+
+    // The frame's row after a layout of another shape, the Map in a frame throughout (the console makes new frames and moves the Map
+    // into one): narrowed, the row ends at the new frame's edge as before, not at the old frame's width. The frame narrower than the
+    // Map's least width throughout, so that the frame's own edge (its clip view) alone says how much of the row shows.
+    {
+        choose(startLogging);
+        NSWindow *console = consoleOf(mapw);
+        NSRect consoleWas = console.frame;
+        auto rowAndClip = [&](CGFloat *row, CGFloat *clip) {
+            [console.contentView layoutSubtreeIfNeeded];
+            pump(0.3);
+            [console.contentView layoutSubtreeIfNeeded];
+            NSView *bar = viewWithIdentifier(panelView(mapw), @"map.frame.bar");
+            *row = NSWidth(bar.frame);
+            *clip = NSWidth(bar.enclosingScrollView.contentView.bounds);
+        };
+        auto narrow = [&](CGFloat by) {
+            NSRect f = console.frame;
+            [console setFrame:NSMakeRect(NSMinX(f), NSMinY(f), NSWidth(f) - by, NSHeight(f)) display:YES];
+        };
+        CGFloat row = 0, clip = 0;
+        rowAndClip(&row, &clip);
+        if (clip > 980) narrow(clip - 980);  // the frame under the Map's least width (1100)
+        rowAndClip(&row, &clip);
+        NSString *other = nil;
+        for (NSString *title in @[ @"Contest", @"Social", @"DX Chasing", @"Portable" ]) {
+            NSView *frameWas = viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView;
+            if (NSMenuItem *mi = layoutNamed(title)) choose(mi);
+            if (consoleOf(mapw) && viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView != frameWas) {
+                other = title;
+                break;
+            }
+        }
+        CGFloat rowBefore = 0, clipBefore = 0, rowAfter = 0, clipAfter = 0;
+        rowAndClip(&rowBefore, &clipBefore);
+        narrow(120);
+        rowAndClip(&rowAfter, &clipAfter);
+        [console setFrame:consoleWas display:YES];
+        pump(0.2);
+        CHECK(other && clipBefore < 1100 && clipAfter < clipBefore - 60 && rowAfter <= clipAfter + 1,
+              "after %s's layout (new frames, the Map in one), the frame narrowed from %.0f to %.0f: the row %.0f wide (was %.0f), ending "
+              "at the frame's edge",
+              other ? other.UTF8String : "no other layout with the Map in a new frame", clipBefore, clipAfter, rowAfter, rowBefore);
+    }
+    // A layout that wants a pane shown, applied while that pane slides shut (Reduce Motion off): the pane shown once the slide has
+    // ended, as the layout has it, its button on. A layout of your own (saved here with the sidebar shown): its Reset brings its own
+    // panes, where a built-in layout keeps them as they are.
+    {
+        choose(startLogging);
+        NSWindow *console = consoleOf(mapw);
+        NSMenu *options = startLogging.menu;
+        auto item = [&](NSString *ident) -> NSMenuItem * {
+            [options.delegate menuNeedsUpdate:options];  // as when it opens
+            for (NSMenuItem *mi in options.itemArray)
+                if ([mi.identifier isEqualToString:ident]) return mi;
+            return nil;
+        };
+        auto perform = [&](NSMenuItem *mi) {
+            if (mi) [options performActionForItemAtIndex:[options indexOfItem:mi]];
+        };
+        NSButton *toggle = (NSButton *)mapControl(@"map.sidebar.toggle");
+        bool wanted = shown(@"map.sidebar");
+        perform(item(@"org.nextpad.adiflint.layouts.save"));
+        pump(0.3);
+        NSWindow *sheet = console.attachedSheet;
+        NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+        name.stringValue = @"Panes Test";
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:name];
+        [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
+        pump(0.3);
+        bool saved = item(@"org.nextpad.adiflint.layouts.mine.Panes Test").state == NSControlStateValueOn;
+        reduceMotion = false;
+        if (wanted) [toggle performClick:nil];  // sliding shut
+        bool sliding = wanted && shown(@"map.sidebar");
+        NSMenuItem *reset = item(@"org.nextpad.adiflint.layouts.reset");
+        bool canReset = reset.enabled;
+        perform(reset);  // at once, during the slide
+        pump(1.0);       // past the slide
+        reduceMotion = true;
+        bool after = shown(@"map.sidebar"), on = toggle.state == NSControlStateValueOn;
+        NSMenuItem *remove = item(@"org.nextpad.adiflint.layouts.delete");
+        for (NSInteger k = 0; k < remove.submenu.numberOfItems; ++k)
+            if ([[remove.submenu itemAtIndex:k].title isEqualToString:@"Panes Test"]) {
+                [remove.submenu performActionForItemAtIndex:k];
+                break;
+            }
+        pump(0.2);
+        CHECK(wanted && saved && sliding && canReset && after && on && !item(@"org.nextpad.adiflint.layouts.mine.Panes Test"),
+              "your layout reset while its sidebar slides shut (saved %d, sliding %d, Reset %d): the sidebar shown after the slide as the "
+              "layout has it (%d), its button on (%d)",
+              saved, sliding, canReset, after, on);
+    }
     choose(startLogging);  // as Start Logging left it
 }
 

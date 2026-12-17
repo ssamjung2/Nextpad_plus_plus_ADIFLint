@@ -732,10 +732,11 @@ void setListSuppressed(bool on) {
 void applyPanes() {
     if (!mw.host) return;
     for (int i = 0; i < 3; ++i) {
-        NSView *v = i == 0 ? mw.sidebar : i == 1 ? mw.listPanel : mw.selectedPanel;
         bool want = paneWanted(i);
         if (i == 1 && gListSuppressed) continue;  // shown again, or not, when the Log Table leaves
-        if (want == v.hidden) showPane(i, want);
+        // Compared with where the pane is going, not its view: a pane sliding shut is still on screen, and is hidden as the slide
+        // ends unless shown again now.
+        if (want != paneShowing(i)) showPane(i, want);
     }
 }
 

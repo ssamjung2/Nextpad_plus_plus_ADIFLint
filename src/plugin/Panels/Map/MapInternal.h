@@ -438,6 +438,8 @@ void copyMap();
 void focusMap();
 extern const char *const kPaneNames[3];
 bool paneWanted(int pane);
+/// Whether a pane is shown or sliding open (not hidden, nor sliding shut): what a layout's panes are compared with.
+bool paneShowing(int pane);
 extern bool gListSuppressed;
 void restorePane(int pane);
 void setLayerGroupOpen(NSString *name, bool open);

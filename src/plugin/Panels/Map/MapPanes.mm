@@ -251,6 +251,8 @@ void focusMap() {
 // with your layouts, and for the Map on its own.
 const char *const kPaneNames[3] = {"sidebar", "list", "selected"};
 bool paneWanted(int pane) { return console::paneShown(adif::layout::kMap, kPaneNames[pane]); }
+// Its item's state, which changes as a slide starts; its view is hidden only once a slide shut has ended.
+bool paneShowing(int pane) { return !paneItem(pane).collapsed; }
 bool gListSuppressed = false;  // the list hidden while the Log Table shows the same records beside the Map
 
 // A pane at the size it was left, else its first size; the sidebar's and the selected panel's together, so that neither squeezes
