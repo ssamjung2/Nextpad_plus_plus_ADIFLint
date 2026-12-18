@@ -40,47 +40,47 @@ void closeQsoDetails() {
 namespace panels {
 
 const std::vector<Spec> &all() {
-    // Each least size keeps its frame large enough to use; longer content scrolls inside its frame. Each panel with settings of its own
+    // Each least size keeps its frame large enough to use; longer content scrolls inside its frame. Its own window's least size is
+    // what its content needs there (the Map's and the Static Map's are set by their modules). Each panel with settings of its own
     // names Settings' page for them (its frame's "{Panel} Settings..."): QSO, Station & Profiles; the Map, Map Display; Activations &
     // Spots, Spot Sources; Sync Activity, Sync. The others have none yet (Elmer's own settings have no page).
     static const Spec table[] = {
-        {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), @"map.newqso",
-         true,
-         {420, 300}, NSZeroSize, adifhost::newQsoShown, newqso::openPanel, closeNewQso, nil, "station", false},
+        {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), 0, true,
+         {420, 300}, NSZeroSize, {420, 260}, adifhost::newQsoShown, newqso::openPanel, closeNewQso, nil, "station", false},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
-         N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), @"map.logtable", true,
-         {380, 240}, NSZeroSize, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false},
+         N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), 1, true,
+         {380, 240}, NSZeroSize, {520, 320}, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false},
         // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows. Its window titled by its module, with its log's name.
-        {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, nil, false,
-         {720, 460}, {720, 600}, map::mapShown, map::cmdMap, map::closeMap, nil, "map-display", true,
+        {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, 4, false,
+         {720, 460}, {720, 600}, NSZeroSize, map::mapShown, map::cmdMap, map::closeMap, nil, "map-display", true,
          map::addCommands},
         {adif::layout::kSpots, N(@"Activations & Spots"), @"antenna.radiowaves.left.and.right",
-         N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), @"map.spotstable", true,
-         {400, 220}, NSZeroSize, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false},
+         N(@"Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), 2, true,
+         {400, 220}, NSZeroSize, {520, 320}, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false},
         {adif::layout::kStaticMap, N(@"Static Map"), @"mappin.and.ellipse",
-         N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), @"map.contactmap", true,
-         {240, 200}, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil, nullptr, false},
+         N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), 3, true,
+         {240, 200}, NSZeroSize, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil, nullptr, false},
         {adif::layout::kQsoDetails, N(@"QSO Details"), @"person.text.rectangle",
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
-         @"map.qsodetails", true,
-         {320, 200}, NSZeroSize, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil, nullptr, false},
+         3, true,
+         {320, 200}, NSZeroSize, {240, 160}, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil, nullptr, false},
         {adif::layout::kAids, N(@"“Elmer” Operating Aids"), @"text.bubble",
          N(@"“Elmer” Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again "
            @"to close it)"),
-         @"map.aids", true,
-         {300, 90}, NSZeroSize, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
-        {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, nil, false,
-         {460, 240}, NSZeroSize,  // its sources, its headline and a few rows
+         5, true,
+         {300, 90}, NSZeroSize, {300, 90}, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
+        {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, 2, false,
+         {460, 240}, NSZeroSize, {520, 320},  // its sources, its headline and a few rows
          syncactivity::shown, syncactivity::cmdMonitor, syncactivity::closePanel, nil, "sync", false},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
-         N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), @"map.clocks", true,
-         {220, 100}, NSZeroSize, clocks::shown, clocks::open, clocks::close, nil, nullptr, false},
-        {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, nil, false,  // Settings' sections
-         {340, 300}, NSZeroSize, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
+         N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), 6, true,
+         {220, 100}, NSZeroSize, {220, 90}, clocks::shown, clocks::open, clocks::close, nil, nullptr, false},
+        {adif::layout::kSpotSources, N(@"Spot Configuration"), @"dot.radiowaves.left.and.right", nil, 6, false,  // Settings' sections
+         {340, 300}, NSZeroSize, {320, 200}, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
          @"settings.spots", nullptr, false},
-        {adif::layout::kStation, N(@"Your Station"), @"house", nil, nil, false,
-         {320, 220}, NSZeroSize, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station", nullptr, false},
+        {adif::layout::kStation, N(@"Your Station"), @"house", nil, 6, false,
+         {320, 220}, NSZeroSize, {320, 200}, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station", nullptr, false},
     };
     static const std::vector<Spec> specs(std::begin(table), std::end(table));
     return specs;

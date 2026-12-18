@@ -21,7 +21,6 @@ void open() {
         NSWindow<ADIFWindowHost> *window =
             windowing::makeHost(adif::layout::kQsoDetails, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
                                 NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
-        window.contentMinSize = NSMakeSize(240, 160);
         gQsoDetailsView = [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
         gQsoDetailsHost = windowing::hostContent(window, gQsoDetailsView);  // in this window or a console frame; titled by its entry
         ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows

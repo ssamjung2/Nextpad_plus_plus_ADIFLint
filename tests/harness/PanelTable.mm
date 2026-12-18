@@ -1347,6 +1347,32 @@ void panels() {
           "each panel's own window by what it takes: the panels to look at become the key window only when needed (%s); the others are "
           "normal windows, key when clicked (%s)%s",
           keyOnly.c_str(), normal.c_str(), bad.c_str());
+
+    // Each panel's own window no smaller than its content needs: its least content size, the panel table's for it (the Map's follows its
+    // panes, so it isn't here).
+    const std::map<std::string, NSSize> least = {{"newqso", {420, 260}},      {"logtable", {520, 320}}, {"spots", {520, 320}},
+                                                 {adif::layout::kStaticMap, {240, 160}}, {"qsodetails", {240, 160}}, {"aids", {300, 90}},
+                                                 {"activity", {520, 320}},    {"clocks", {220, 90}},     {"spotsources", {320, 200}},
+                                                 {"station", {320, 200}}};
+    bad.clear();
+    for (const auto &[id, size] : least)
+        if (NSWindow *own = ownWindow(id); !own || !NSEqualSizes(own.contentMinSize, size))
+            bad += " " + id + ": " + (own ? NSStringFromSize(own.contentMinSize).UTF8String : "no window") + ";";
+    CHECK(bad.empty(), "each panel's own window keeps its least content size (%zu panels;%s)", least.size(), bad.c_str());
+
+    // Console Layout Options' Visible Panels: each panel once, in its groups (not the Panels menu's order), a separator between them.
+    std::string groups;
+    bool under = false;
+    for (NSMenuItem *mi in optionsMenu().itemArray) {
+        if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.visible"]) under = true;
+        else if (under && mi.action == NSSelectorFromString(@"frameToggled:")) groups += (groups.empty() || groups.back() == ' ' ? "" : ",") +
+                                                                                        std::string([mi.representedObject UTF8String] ?: "?");
+        else if (under && mi.isSeparatorItem) groups += " | ";
+        else if (under) break;
+    }
+    CHECK(groups == std::string("newqso | logtable | spots,activity | ") + adif::layout::kStaticMap +
+                        ",qsodetails | map | aids | clocks,spotsources,station | ",
+          "Console Layout Options' Visible Panels: every panel in its group, the groups apart (%s)", groups.c_str());
 }
 
 #pragma mark - Every command

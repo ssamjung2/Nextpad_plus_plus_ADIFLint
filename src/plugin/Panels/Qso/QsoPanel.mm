@@ -71,7 +71,6 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     window.tabbingMode = NSWindowTabbingModeDisallowed;
     window.delegate = self;
     window.autorecalculatesKeyViewLoop = YES;
-    window.contentMinSize = NSMakeSize(420, 260);
     windowing::restoreFrame(window);  // now, not as it shows: its rows fit its height from here (setRows:)
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
     NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];

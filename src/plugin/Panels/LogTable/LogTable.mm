@@ -208,7 +208,6 @@ void open() {
                                                                    NSWindowStyleMaskMiniaturizable,
                                                                nil, nil);
         window.tabbingMode = NSWindowTabbingModeDisallowed;
-        window.contentMinSize = NSMakeSize(520, 320);
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(980, 560) headline:NO];
         table.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [table.host hide]; };  // in the console, its frame closes

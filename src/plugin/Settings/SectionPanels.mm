@@ -69,7 +69,6 @@ static void openSectionPanel(SectionPanel &p) {
                                                               NSWindowStyleMaskMiniaturizable,
                                                           nil, [@"settings.panel." stringByAppendingString:@(spec.id)]);
         w.tabbingMode = NSWindowTabbingModeDisallowed;
-        w.contentMinSize = NSMakeSize(320, 200);
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
         ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame; titled by its entry
         NSString *section = spec.section;

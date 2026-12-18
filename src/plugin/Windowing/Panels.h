@@ -3,7 +3,8 @@
 // window of its own or a frame of the Operating Console. Every control that shows or hides a
 // panel goes through here, so none keeps a state of its own: the console's toolbar buttons and the
 // Map's, the Panels menu (Show and Hide), and next the console's frames and layouts. Its table is the one
-// list of panels: the console's least sizes and Settings' section panels come from it.
+// list of panels: the least sizes (a frame's and its own window's), Console Layout Options' Visible Panels and Settings' section
+// panels come from it.
 //
 // Threading: the main thread (its windows and views), asserted in a build without NDEBUG.
 #pragma once
@@ -26,10 +27,13 @@ struct Spec {
     NSString *title;       // English, for T()
     NSString *symbol;      // its SF Symbol, in the menu and the toolbars
     NSString *tip;         // English, for T(): its toolbar buttons' tooltip
-    NSString *identifier;  // its button's in the Map's toolbar (the console's: console.toolbar.<id>, Windowing/ConsoleToolbar.h)
+    int group;             // its group in Console Layout Options' Visible Panels: the groups in order, a separator between, each
+                           // group's panels in the table's order
     bool toolbar;          // a button in the console's toolbar, and in the Map's (none for the Map itself)
     NSSize least;          // the least size of its frame's content in the console; longer content scrolls inside
     NSSize leastWithList;  // the Map's, while its own list shows under it in the console; zero for the others
+    NSSize windowLeast;    // the least size of its own window's content, set as windowing::makeHost makes it; zero: its module sets it
+                           // (the Map's follows its panes)
     bool (*shown)();       // its module's calls: whether it shows (its window, or its frame in the console),
     void (*open)();        // open it (or bring it forward when it shows)
     void (*close)();       // and close it

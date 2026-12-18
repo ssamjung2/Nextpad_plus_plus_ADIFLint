@@ -1744,16 +1744,16 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     remove.action = @selector(deleteLayoutShown:);  // after its submenu, which sets AppKit's own
     [_optionsMenu addItem:NSMenuItem.separatorItem];
     heading(N(@"Visible Panels"), @"org.nextpad.adiflint.layouts.visible");
-    // Each panel by its id, in groups of its own order (not the Panels menu's), a separator between them.
-    const std::vector<std::vector<const char *>> groups = {
-        {layout::kNewQso}, {layout::kLogTable}, {layout::kSpots, layout::kActivity}, {layout::kStaticMap, layout::kQsoDetails},
-        {layout::kMap}, {layout::kAids}, {layout::kClocks, layout::kSpotSources, layout::kStation}};
-    for (const std::vector<const char *> &group : groups) {
-        if (&group != &groups.front()) [_optionsMenu addItem:NSMenuItem.separatorItem];
-        for (const char *panel : group) {
-            NSMenuItem *mi = [_optionsMenu addItemWithTitle:nameOf(@(panel)) action:@selector(frameToggled:) keyEquivalent:@""];
+    // Each panel by its id, in the panel table's groups (not the Panels menu's order), a separator between them.
+    int groups = 0;
+    for (const panels::Spec &s : panels::all()) groups = std::max(groups, s.group + 1);
+    for (int group = 0; group < groups; ++group) {
+        if (group) [_optionsMenu addItem:NSMenuItem.separatorItem];
+        for (const panels::Spec &s : panels::all()) {
+            if (s.group != group) continue;
+            NSMenuItem *mi = [_optionsMenu addItemWithTitle:nameOf(@(s.id)) action:@selector(frameToggled:) keyEquivalent:@""];
             mi.target = self;
-            mi.representedObject = @(panel);
+            mi.representedObject = @(s.id);
         }
     }
     [_optionsMenu addItem:NSMenuItem.separatorItem];

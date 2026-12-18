@@ -2,6 +2,7 @@
 #import "Windowing/WindowHost.h"
 
 #import "UI/Theme.h"
+#import "Windowing/Panels.h"
 #import "Windowing/WindowFrames.h"
 
 // The two classes a window host is made of, this file's own: callers hold the window makeHost returns, an NSWindow that is an
@@ -68,6 +69,9 @@ __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, 
     // input", so a click on an operating panel leaves the keyboard where it was (the editor's). AppKit makes it key then only for a
     // view whose needsPanelToBecomeKey is YES (a text field's). Task windows' panels have fields to type in: they stay as they are.
     if (panelId && kind != HostKind::Window) ((ADIFHostPanel *)host).becomesKeyOnlyIfNeeded = YES;
+    // A panel's window no smaller than its content needs, from its entry (Panels.h), before its keeper fits the frame it was left at.
+    if (const panels::Spec *spec = panelId ? panels::find(panelId) : nullptr; spec && spec->windowLeast.width > 0)
+        host.contentMinSize = spec->windowLeast;
     keepFrame(host, panelId);
     return host;
 }

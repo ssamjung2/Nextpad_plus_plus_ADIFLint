@@ -1333,7 +1333,6 @@ void make() {
     w.hidesOnDeactivate = NO;  // a clock is wanted in sight
     w.styleMask |= NSWindowStyleMaskMiniaturizable;
     w.tabbingMode = NSWindowTabbingModeDisallowed;
-    w.contentMinSize = NSMakeSize(220, 90);
     gClocks.shelf = [[ADIFClockShelf alloc] initWithFrame:NSZeroRect];
     gClocks.shelf.identifier = @"clocks.shelf";
     gClocks.shelf.toolTip = T(@"Control-click to add or remove a clock; drag a clock to move it.");

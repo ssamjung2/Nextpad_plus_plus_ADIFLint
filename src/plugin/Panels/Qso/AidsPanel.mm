@@ -173,7 +173,6 @@ static void makeAidsPanel() {
                                                       NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil,
                                                       @"aids.window");
     w.hidesOnDeactivate = YES;
-    w.contentMinSize = NSMakeSize(300, 90);  // the panel table's least width for its frame, and the height of its title and two lines
     gAidsPanel.panel = [[ADIFAidsPanel alloc] init];
     gAidsPanel.host = windowing::hostContent(w, gAidsPanel.panel);  // in this window or a console frame
     ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
