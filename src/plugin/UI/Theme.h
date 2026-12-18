@@ -90,10 +90,3 @@ void hostPopover(NSPopover *popover);
 void retint(NSWindow *window);
 
 }  // namespace theme
-
-// The margin and spacing above by their older names, so buttons and controls line up from window to window.
-extern const CGFloat kADIFMargin;
-extern const CGFloat kADIFSpacing;
-
-// Severity colours: -1 plain, 0 blue (note), 1 orange (warning), 2 red (error), 3 green (done).
-NSColor *ADIFSeverityColor(int severity);

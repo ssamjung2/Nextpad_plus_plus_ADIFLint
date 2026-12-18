@@ -21,7 +21,7 @@
     _stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     _stack.alignment = NSLayoutAttributeLeading;
     _stack.spacing = 6;
-    _stack.edgeInsets = NSEdgeInsetsMake(10, kADIFMargin, 12, kADIFMargin);
+    _stack.edgeInsets = NSEdgeInsetsMake(10, theme::kMargin, 12, theme::kMargin);
     _stack.translatesAutoresizingMaskIntoConstraints = NO;
     _stack.identifier = @"qsodetails.stack";
     [self addSubview:_stack];
@@ -41,7 +41,7 @@
 // A view the column's width (less its margins), so text in it wraps there.
 - (void)addFull:(NSView *)v {
     [_stack addArrangedSubview:v];
-    [v.widthAnchor constraintEqualToAnchor:_stack.widthAnchor constant:-2 * kADIFMargin].active = YES;
+    [v.widthAnchor constraintEqualToAnchor:_stack.widthAnchor constant:-2 * theme::kMargin].active = YES;
 }
 
 - (NSTextField *)text:(const std::string &)text font:(NSFont *)font colour:(NSColor *)colour {

@@ -15,7 +15,7 @@ static NSString *const kNoteColumn = @"note";
 static NSString *const kLineBreakGlyph = @"⏎";  // ⏎
 
 // Problems in their colour; plain text dimmed.
-static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : ADIFSeverityColor(severity); }
+static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
 
 @implementation ADIFRecordPanel {
     ADIFPanelSnapshot _snapshot;

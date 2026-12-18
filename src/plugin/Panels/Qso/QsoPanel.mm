@@ -18,7 +18,7 @@
 #include <ctime>
 
 // Problems in their colour; plain text dimmed.
-static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : ADIFSeverityColor(severity); }
+static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
 
 // A scroll view's document view must be flipped for content to start at the top.
 @interface ADIFFlippedView : NSView
@@ -219,7 +219,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
         [root addSubview:v];
     // The link follows QSO Details opening and closing.
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [me showDetailsLink]; });
-    const CGFloat m = kADIFMargin;
+    const CGFloat m = theme::kMargin;
     _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
     _logAfterStatus = [buttons.topAnchor constraintEqualToAnchor:_spotStatus.bottomAnchor constant:8];
     // The lookup's line no taller than its row (with none, nothing): the window's spare height goes

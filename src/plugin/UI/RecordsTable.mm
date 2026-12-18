@@ -429,7 +429,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     f.backgroundColor = active ? [theme::accent() colorWithAlphaComponent:0.3] : NSColor.clearColor;
     f.stringValue = col < cells.size() ? ADIFString(cells[col]) : @"";
     f.toolTip = f.stringValue.length > 24 ? f.stringValue : nil;
-    f.textColor = ADIFSeverityColor(model < _severity.size() ? _severity[model] : -1);
+    f.textColor = theme::severity(model < _severity.size() ? _severity[model] : -1);
     return f;
 }
 

@@ -416,7 +416,7 @@ void (^gSetListSuppressed)(bool on);
         [_treeHolder.topAnchor constraintEqualToAnchor:root.topAnchor],
         [_treeHolder.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [_treeHolder.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [_treeHolder.bottomAnchor constraintEqualToAnchor:status.topAnchor constant:-kADIFMargin],
+        [_treeHolder.bottomAnchor constraintEqualToAnchor:status.topAnchor constant:-theme::kMargin],
         [status.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [status.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
         [status.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
@@ -424,10 +424,10 @@ void (^gSetListSuppressed)(bool on);
         [statusRule.topAnchor constraintEqualToAnchor:status.topAnchor],
         [statusRule.leadingAnchor constraintEqualToAnchor:status.leadingAnchor],
         [statusRule.trailingAnchor constraintEqualToAnchor:status.trailingAnchor],
-        [_statusText.leadingAnchor constraintEqualToAnchor:status.leadingAnchor constant:kADIFMargin],
+        [_statusText.leadingAnchor constraintEqualToAnchor:status.leadingAnchor constant:theme::kMargin],
         [_statusText.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
-        [_statusClock.leadingAnchor constraintEqualToAnchor:_statusText.trailingAnchor constant:kADIFSpacing],
-        [_statusClock.trailingAnchor constraintEqualToAnchor:status.trailingAnchor constant:-kADIFMargin],
+        [_statusClock.leadingAnchor constraintEqualToAnchor:_statusText.trailingAnchor constant:theme::kSpacing],
+        [_statusClock.trailingAnchor constraintEqualToAnchor:status.trailingAnchor constant:-theme::kMargin],
         [_statusClock.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
     ]];
 }
@@ -1015,7 +1015,7 @@ void (^gSetListSuppressed)(bool on);
         [weakSheet.sheetParent endSheet:weakSheet returnCode:NSModalResponseOK];
     });
     NSStackView *buttons = [NSStackView stackViewWithViews:@[ cancel, save ]];
-    buttons.spacing = kADIFSpacing;
+    buttons.spacing = theme::kSpacing;
     NSStackView *stack = [NSStackView stackViewWithViews:@[ title, help, name, buttons ]];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     stack.alignment = NSLayoutAttributeLeading;
@@ -1385,7 +1385,7 @@ static double weightOf(NSView *v, bool width) {
             ]];
             // The window at least as big as the new tree needs before its frames are sized, so none starts below its least.
             NSSize least = minimumOf(_root);
-            _host.contentMinSize = NSMakeSize(std::max<CGFloat>(least.width, 480), least.height + kStatusHeight + kADIFMargin);
+            _host.contentMinSize = NSMakeSize(std::max<CGFloat>(least.width, 480), least.height + kStatusHeight + theme::kMargin);
             NSSize now = _host.contentView.frame.size;
             if (now.width < _host.contentMinSize.width || now.height < _host.contentMinSize.height)
                 [_host setContentSize:NSMakeSize(std::max(now.width, _host.contentMinSize.width), std::max(now.height, _host.contentMinSize.height))];
@@ -1404,7 +1404,7 @@ static double weightOf(NSView *v, bool width) {
         _frames[i].split = in == layout::Node::Kind::Row ? 1 : in == layout::Node::Kind::Column ? 2 : 0;
     }
     NSSize m = _root ? minimumOf(_root) : NSZeroSize;
-    _host.contentMinSize = NSMakeSize(std::max<CGFloat>(m.width, 480), m.height + kStatusHeight + kADIFMargin);
+    _host.contentMinSize = NSMakeSize(std::max<CGFloat>(m.width, 480), m.height + kStatusHeight + theme::kMargin);
     // A panel in a frame smaller than it needs (chosen there, swapped or split in): the window at
     // least the frames' least size, then each frame at least its own, the room taken from the others.
     if (_root) {

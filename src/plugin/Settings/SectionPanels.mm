@@ -83,10 +83,10 @@ static void openSectionPanel(SectionPanel &p) {
         controls.translatesAutoresizingMaskIntoConstraints = NO;
         [page addSubview:controls];
         [NSLayoutConstraint activateConstraints:@[
-            [controls.topAnchor constraintEqualToAnchor:page.topAnchor constant:kADIFMargin],
-            [controls.leadingAnchor constraintEqualToAnchor:page.leadingAnchor constant:kADIFMargin],
-            [controls.trailingAnchor constraintEqualToAnchor:page.trailingAnchor constant:-kADIFMargin],
-            [page.bottomAnchor constraintEqualToAnchor:controls.bottomAnchor constant:kADIFMargin],
+            [controls.topAnchor constraintEqualToAnchor:page.topAnchor constant:theme::kMargin],
+            [controls.leadingAnchor constraintEqualToAnchor:page.leadingAnchor constant:theme::kMargin],
+            [controls.trailingAnchor constraintEqualToAnchor:page.trailingAnchor constant:-theme::kMargin],
+            [page.bottomAnchor constraintEqualToAnchor:controls.bottomAnchor constant:theme::kMargin],
         ]];
     }
     [settings() showSource:-1];  // its values as they are now

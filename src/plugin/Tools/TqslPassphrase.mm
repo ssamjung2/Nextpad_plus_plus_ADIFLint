@@ -87,7 +87,7 @@ void ask(NSWindow *parent, const adif::TqslCertificate &c) {
     NSView *gap = [NSView new];  // the buttons at the lower right, as a sheet's are
     [gap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     NSStackView *buttons = [NSStackView stackViewWithViews:@[ gap, cancel, save ]];
-    buttons.spacing = kADIFSpacing;
+    buttons.spacing = theme::kSpacing;
     NSStackView *stack = [NSStackView stackViewWithViews:@[ title, help, field, problem, buttons ]];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     stack.alignment = NSLayoutAttributeLeading;

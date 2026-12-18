@@ -168,7 +168,7 @@ static BOOL isRowLabel(NSView *v) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];
     }
-    const CGFloat m = kADIFMargin;
+    const CGFloat m = theme::kMargin;
     NSMutableArray *c = [NSMutableArray array];
     NSView *above = nil;
     for (NSView *v in views) {
@@ -198,7 +198,7 @@ static BOOL isRowLabel(NSView *v) {
     _target.stringValue = text ?: @"";
     BOOL empty = _target.stringValue.length == 0;
     _target.hidden = empty;
-    _targetTop.constant = empty ? 0 : kADIFMargin;
+    _targetTop.constant = empty ? 0 : theme::kMargin;
     _targetGap.constant = empty ? 0 : 10;
     _targetHeight.active = empty;
 }
@@ -245,12 +245,12 @@ static BOOL isRowLabel(NSView *v) {
 
 - (void)setHeadline:(NSString *)text severity:(int)severity {
     _headline.stringValue = T(text);
-    _headline.textColor = ADIFSeverityColor(severity);
+    _headline.textColor = theme::severity(severity);
 }
 
 - (void)setStatus:(NSString *)text severity:(int)severity {
     _status.stringValue = T(text);
-    _status.textColor = severity < 0 ? theme::faint() : ADIFSeverityColor(severity);
+    _status.textColor = severity < 0 ? theme::faint() : theme::severity(severity);
 }
 
 - (void)setNotWritten:(NSString *)text {

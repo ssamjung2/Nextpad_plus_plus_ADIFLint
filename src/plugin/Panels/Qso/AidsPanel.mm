@@ -117,7 +117,7 @@ static struct {
     _page.orientation = NSUserInterfaceLayoutOrientationVertical;
     _page.alignment = NSLayoutAttributeLeading;
     _page.spacing = 6;
-    _page.edgeInsets = NSEdgeInsetsMake(kADIFMargin, kADIFMargin, kADIFMargin, kADIFMargin);
+    _page.edgeInsets = NSEdgeInsetsMake(theme::kMargin, theme::kMargin, theme::kMargin, theme::kMargin);
     _page.translatesAutoresizingMaskIntoConstraints = NO;
     _scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 360, 440)];
     _scroll.hasVerticalScroller = YES;
@@ -133,7 +133,7 @@ static struct {
         [doc.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
         [_page.topAnchor constraintEqualToAnchor:doc.topAnchor], [_page.leadingAnchor constraintEqualToAnchor:doc.leadingAnchor],
         [_page.trailingAnchor constraintEqualToAnchor:doc.trailingAnchor], [_page.bottomAnchor constraintEqualToAnchor:doc.bottomAnchor],
-        [_aids.widthAnchor constraintEqualToAnchor:_page.widthAnchor constant:-2 * kADIFMargin],
+        [_aids.widthAnchor constraintEqualToAnchor:_page.widthAnchor constant:-2 * theme::kMargin],
         [_empty.widthAnchor constraintEqualToAnchor:_aids.widthAnchor],
     ]];
     self.view = _scroll;
@@ -152,8 +152,8 @@ static struct {
 
 - (void)show:(const ADIFAidsContents &)contents menu:(NSMenu *)menu {
     _shownFor = self.height;
-    const CGFloat edge = contents.compact ? 8 : kADIFMargin;  // a short panel gives its lines the room
-    _page.edgeInsets = NSEdgeInsetsMake(edge, kADIFMargin, edge, kADIFMargin);
+    const CGFloat edge = contents.compact ? 8 : theme::kMargin;  // a short panel gives its lines the room
+    _page.edgeInsets = NSEdgeInsetsMake(edge, theme::kMargin, edge, theme::kMargin);
     [_aids show:contents menu:menu];
     _scroll.documentView.menu = _scroll.menu = menu;  // the page round the aids, and the panel below them (a click there reaches the scroll view)
     _empty.hidden = contents.title != nil;

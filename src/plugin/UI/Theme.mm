@@ -182,8 +182,3 @@ void hostPopover(NSPopover *popover) { ADIFNightTrackPopover(popover); }
 void retint(NSWindow *window) { ADIFNightRetint(window); }
 
 }  // namespace theme
-
-const CGFloat kADIFMargin = theme::kMargin;  // Theme.h's tokens, by their older names
-const CGFloat kADIFSpacing = theme::kSpacing;
-
-NSColor *ADIFSeverityColor(int severity) { return theme::severity(severity); }

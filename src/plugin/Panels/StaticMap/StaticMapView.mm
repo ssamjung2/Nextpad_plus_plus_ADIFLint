@@ -268,7 +268,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     NSString *caption = captionOf(call, place, home, hlat, hlon);
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;  // one line, ended with "..." in a narrow frame (its tooltip has it all)
-    [caption drawInRect:NSMakeRect(kADIFMargin, 4, NSWidth(bounds) - 2 * kADIFMargin - 24, 18)
+    [caption drawInRect:NSMakeRect(theme::kMargin, 4, NSWidth(bounds) - 2 * theme::kMargin - 24, 18)
          withAttributes:@{NSFontAttributeName : theme::small(),
                           NSForegroundColorAttributeName : theme::faint(),
                           NSParagraphStyleAttributeName : cut}];

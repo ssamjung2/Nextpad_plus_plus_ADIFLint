@@ -648,7 +648,7 @@ static void enable(NSView *v, BOOL on) {
         [panel showSectionPanel:name];
     });
     NSStackView *note = [NSStackView stackViewWithViews:@[ where, show ]];
-    note.spacing = kADIFSpacing;
+    note.spacing = theme::kSpacing;
     note.identifier = [ident stringByAppendingString:@".away"];
     [body addArrangedSubview:note];
     [note.widthAnchor constraintEqualToAnchor:body.widthAnchor].active = YES;

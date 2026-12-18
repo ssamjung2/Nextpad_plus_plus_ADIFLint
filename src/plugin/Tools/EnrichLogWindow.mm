@@ -9,7 +9,7 @@
 #import "Services/Lookup.h"
 
 // Problems in their colour; plain text dimmed.
-static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : ADIFSeverityColor(severity); }
+static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
 
 // The fields the window offers, and which sources provide them: bit (1 << ADIFSource).
 const unsigned kQrz = 1u << ADIFSourceQRZ, kHamQth = 1u << ADIFSourceHamQTH, kCountryData = 1u << ADIFSourceCountryData;

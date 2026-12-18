@@ -420,6 +420,8 @@ RETIRED = {
     'mapToolbar': 'toolbar (panels::Spec\'s flag)',
     # A panel's closing is told one way, by its host, however it closes.
     'ADIFPanelClosedInConsoleNotification': 'ADIFPanelClosedNotification',
+    # The theme's tokens by one name each (10.5).
+    'kADIFMargin': 'theme::kMargin', 'kADIFSpacing': 'theme::kSpacing', 'ADIFSeverityColor': 'theme::severity',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}
