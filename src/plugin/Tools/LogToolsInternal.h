@@ -48,9 +48,8 @@ void bulkDocumentChanged();     // Tools/BulkEdit.mm: its preview kept while the
 void dupesDocumentChanged();    // Tools/RemoveDuplicates.mm: its list kept while the log is the one checked
 void cmpDocumentChanged();      // Tools/CompareMerge.mm
 void potaDocumentChanged();     // Tools/PotaExport.mm
-// documentChangedLast's, after the panels.
-void orgDocumentChanged();     // Tools/Organize.mm
-void csvOutDocumentChanged();  // Tools/ExportCsv.mm
+void orgDocumentChanged();      // Tools/Organize.mm
+void csvOutDocumentChanged();   // Tools/ExportCsv.mm
 
 // Tools/ActivationTracker.mm: the program its window shows (POTA before the window is made).
 adif::Program trackerProgram();

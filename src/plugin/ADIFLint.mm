@@ -531,7 +531,7 @@ static void cmdAbout() {
 // ── Content reaching other content ──────────────────────────────────────────
 
 // The Log Table, the log tools' windows and Activations & Spots follow the active document a quarter of a second after it last
-// changed or another became active, in one pass, in the order they always have (from logtools::documentChanged).
+// changed or another became active, in one pass.
 static void followDocumentSoon() {
     static int64_t token = 0;
     int64_t mine = ++token;
@@ -540,8 +540,17 @@ static void followDocumentSoon() {
         logtable::documentChanged();
         logtools::documentChanged();
         activationsspots::documentChanged();
-        logtools::documentChangedLast();
     });
+}
+
+// What follows the active document, whatever its kind, as it is checked again and as another becomes active: those above, then
+// Uploads, Imports, Check Log and Awards.
+static void followDocument() {
+    followDocumentSoon();
+    uploads::documentChanged();
+    imports::documentChanged();
+    checklog::documentChanged();
+    awards::documentChanged();
 }
 
 // How one module reaches another (content doesn't import content): what it posts, and the handlers a lower layer calls,
@@ -558,11 +567,7 @@ static void routeContentEvents() {
     logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.
     ui::observe(ADIFDocumentChangedNotification, nil, nil, ^(NSNotification *note) {
-        followDocumentSoon();
-        uploads::documentChanged();
-        imports::documentChanged();
-        checklog::documentChanged();
-        awards::documentChanged();
+        followDocument();
         if (![note.userInfo[ADIFDocumentIsAdiKey] boolValue]) return;  // an ADX buffer, or not a log: none of the ADI tools look at it
         contest::documentChanged();
         labels::documentChanged();
@@ -865,11 +870,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     newqso::cmdNewQso();
                 }
                 enrichlog::documentActivated();
-                followDocumentSoon();
-                uploads::documentChanged();
-                imports::documentChanged();
-                checklog::documentChanged();
-                awards::documentChanged();
+                followDocument();
                 capture::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.
                 if (n->nmhdr.code == NPPN_BUFFERACTIVATED && gOpenedBuffers.insert(adifhost::buffer()).second && adifhost::ready() &&

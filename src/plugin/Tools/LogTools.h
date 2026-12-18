@@ -39,9 +39,7 @@ void openActivationExport(adif::Program p);  // Export Activation Logs for a pro
 void setTableSelectionHandler(bool (^handler)(std::vector<int> *groups));
 
 // The active document was re-checked (after an edit), or another one became active: the tools' windows follow. The shell
-// calls the two a quarter of a second after the last change, in one pass, Activations & Spots between them (the order they
-// always followed in).
+// calls it a quarter of a second after the last change, in one pass with the panels that follow the document.
 void documentChanged();
-void documentChangedLast();
 
 }  // namespace logtools

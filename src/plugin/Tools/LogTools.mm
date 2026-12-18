@@ -12,9 +12,6 @@ void documentChanged() {
     dupesDocumentChanged();
     cmpDocumentChanged();
     potaDocumentChanged();
-}
-
-void documentChangedLast() {
     orgDocumentChanged();
     csvOutDocumentChanged();
 }
