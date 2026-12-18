@@ -363,11 +363,6 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     [_table reloadData];
 }
 
-- (void)setTicked:(const std::vector<bool> &)ticked {
-    for (size_t i = 0; i < _ticked.size() && i < ticked.size(); ++i) _ticked[i] = ticked[i];
-    [_table reloadData];
-}
-
 - (void)setCell:(const std::string &)text row:(NSInteger)row column:(size_t)column {
     if (row < 0 || (size_t)row >= _rows.size()) return;
     if (_rows[(size_t)row].size() <= column) _rows[(size_t)row].resize(column + 1);
@@ -608,17 +603,6 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     [_table editColumn:col row:shown withEvent:nil select:YES];
     if (text.length && [self editedCell])
         [(NSTextView *)_table.window.firstResponder insertText:text replacementRange:NSMakeRange(NSNotFound, 0)];
-}
-
-- (void)selectRows:(const std::vector<NSInteger> &)rows {
-    std::vector<char> chosen(_rows.size(), 0);
-    for (NSInteger r : rows)
-        if (r >= 0 && (size_t)r < chosen.size()) chosen[(size_t)r] = 1;
-    NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-    for (size_t i = 0; i < _shown.size(); ++i)
-        if (chosen[(size_t)_shown[i]]) [set addIndex:i];
-    [_table selectRowIndexes:set byExtendingSelection:NO];
-    if (set.count) [_table scrollRowToVisible:(NSInteger)set.firstIndex];
 }
 
 - (void)setRowMenu:(NSMenu *)menu {

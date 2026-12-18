@@ -7,7 +7,6 @@
 
 #import "UI/Theme.h"
 
-#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,14 +16,11 @@
 namespace console {
 
 bool active();  // the layout's window is open
-// The menu command: open the layout, or close it. open() puts up the window and shows each panel
-// it holds (through Panels.h, as the Panels menu would); they dock themselves.
-bool open();  // false when New QSO would not open (it says why) and the layout is not
+// Start Activation, Start Logging and Start Contest: each puts up the window in its layout and shows each panel it holds (through
+// Panels.h, as the Panels menu would); they dock themselves. False when New QSO would not open (it says why) and the layout is not.
 bool openActivation();  // the activation preset: New QSO and its log, spots, Static Map and details
 bool openLogging();  // restore the focused New QSO, interactive Map and Log Table layout
 bool openContest();  // the Contest layout: New QSO over the log, the Map beside them
-void abandon();
-void close();
 NSMenuItem *optionsMenuItem();
 // A panel's panes (the Map's "sidebar", "list", "selected") as the console's arrangement keeps
 // them, saved with your layouts: shown unless hidden.
@@ -47,8 +43,6 @@ bool styleLayoutDiffers(const std::string &style);  // the console open in anoth
 void restoreBeforeStyle();                          // Restore Previous Layout: the console as it was
 std::string styleLayoutName(const std::string &style);  // for Info, translated
 void retitleMenu();
-// Told when the layout opens or closes.
-void setOnChange(std::function<void(bool active)> onChange);
 // The status bar's text (the log, what was last done); the UTC time sits beside it.
 void setStatus(const std::string &text);
 // The Map's own calls (the console names no panel), set by the shell (ADIFLint.mm) before the console arranges anything:

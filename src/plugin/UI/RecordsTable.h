@@ -54,7 +54,6 @@ struct ADIFToolColumn {
 - (std::vector<NSInteger>)selectedRows;  // model rows
 - (std::vector<bool>)ticked;             // per model row
 - (void)setAllTicked:(BOOL)ticked;
-- (void)setTicked:(const std::vector<bool> &)ticked;  // per model row
 // Per model row: false hides that row's tick box (nothing to tick) and unticks it. Call after setRows.
 - (void)setTickable:(const std::vector<bool> &)tickable;
 - (void)setCell:(const std::string &)text row:(NSInteger)row column:(size_t)column;  // model row; keeps ticks and sort
@@ -81,7 +80,6 @@ struct ADIFToolColumn {
 @property(nonatomic, copy) void (^onHeaderMenuOpen)(NSInteger column);
 @property(nonatomic) NSInteger activeColumn;            // a column index, -1 for none
 - (void)beginEditingRow:(NSInteger)row column:(size_t)column;  // model row, editable column
-- (void)selectRows:(const std::vector<NSInteger> &)rows;       // model rows
 - (void)setRowMenu:(NSMenu *)menu;                             // the rows' right-click menu
 /// The rows' menu opens over this column (-1: none, or opened without a pointer). A row clicked outside the selection has been chosen
 /// and an editable column clicked made the active one, so the selection and the active column are what was clicked.

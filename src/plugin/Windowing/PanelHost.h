@@ -10,7 +10,7 @@ typedef NS_ENUM(NSInteger, ADIFPanelPlace) { ADIFPanelPlaceNowhere, ADIFPanelPla
 
 // A panel closed by the console, its host the object: its frame closed, the console closed while it showed, or a layout or a
 // frame's menu without it. Its own window posts NSWindowWillCloseNotification only when it closes itself, so the console tells the
-// panel with this (G19). Not when the console only gives a panel back (abandoned as it opens).
+// panel with this (G19).
 extern NSString *const ADIFPanelClosedInConsoleNotification;
 
 // A panel's content, and the window of its own that shows it when the console does not (controller containment,

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
 #include <tuple>
@@ -711,14 +712,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 @interface ADIFConsole : NSObject <NSWindowDelegate, NSSplitViewDelegate, NSMenuDelegate, NSMenuItemValidation>
 @property(nonatomic, readonly) BOOL active;
 @property(nonatomic, readonly) NSWindow *host;
-@property(nonatomic, copy) void (^onChange)(BOOL active);
 + (instancetype)shared;
-- (BOOL)open;
 - (BOOL)openActivation;
 - (BOOL)openLogging;
 - (NSMenuItem *)optionsMenuItem;
 - (void)retitleMenu;
-- (void)abandon;
 - (void)closeLayout;
 - (void)presetChosen:(NSMenuItem *)sender;
 - (BOOL)shows:(NSString *)panel;
@@ -1023,10 +1021,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // ── Opening and closing ──
 
-- (BOOL)open {
-    return [self openPreset:"" allowEmptyQso:NO];
-}
-
 // Start Logging, Start Activation and Start Contest: each its layout and its own set-up (the
 // architecture's profiles; ADIFLint.mm and Contest.mm do the set-up). The console opened in the
 // layout, or put in it when it is open. An activation's log may be made after it opens.
@@ -1092,7 +1086,6 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _batching = NO;
     windowing::placePanelWindows();  // once what the console holds has left its own window: the rest, where the layout has them
     [self rebuild];
-    if (self.onChange) self.onChange(YES);
     return YES;
 }
 
@@ -1123,24 +1116,16 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _statusText.stringValue = text ?: @"";
 }
 
-- (void)abandon {
-    [self disownAll:NO];
-    [self stopClock];
-    _active = NO;
-    [_host orderOut:nil];
-}
-
 - (void)closeLayout {
     if (!_active) return;
-    [self disownAll:YES];
+    [self disownAll];
     [self stopClock];
     _active = NO;
     [_host orderOut:nil];
-    if (self.onChange) self.onChange(NO);
 }
 
 // Each panel's content back in its own window, not shown; those that were showing are told they closed.
-- (void)disownAll:(BOOL)closed {
+- (void)disownAll {
     _closing = YES;
     for (const std::string &id : inOrder()) {
         NSString *panel = ADIFString(id);
@@ -1148,7 +1133,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         if (!h) continue;
         BOOL shown = [self shows:panel];
         [self disown:panel];
-        if (shown && closed) [self closedHost:h];
+        if (shown) [self closedHost:h];
     }
     for (ADIFConsoleFrame *f in _frames) [f showPanels:@[] front:nil title:@"" content:nil];
     [_frames removeAllObjects];
@@ -1233,7 +1218,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 
 // A panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h): its frame closed (closePanel:), the
-// console closed while it showed (disownAll:), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
+// console closed while it showed (disownAll), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
 - (void)closedHost:(ADIFPanelHost *)h {
     if (h) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedInConsoleNotification object:h];
 }
@@ -2072,46 +2057,13 @@ static double weightOf(NSView *v, bool width) {
 
 namespace console {
 
-static std::function<void(bool)> gOnChange;
-
 bool active() { return ADIFConsole.shared.active; }
 
-bool open() {
-    if (ADIFConsole.shared.active) return true;
-    ADIFConsole *ws = ADIFConsole.shared;
-    ws.onChange = ^(BOOL on) {
-        if (gOnChange) gOnChange(on);
-    };
-    return [ws open];
-}
+bool openActivation() { return [ADIFConsole.shared openActivation]; }
 
-bool openActivation() {
-    ADIFConsole *ws = ADIFConsole.shared;
-    ws.onChange = ^(BOOL on) {
-        if (gOnChange) gOnChange(on);
-    };
-    return [ws openActivation];
-}
+bool openContest() { return [ADIFConsole.shared openProfile:"contest" allowEmptyQso:NO]; }
 
-bool openContest() {
-    ADIFConsole *ws = ADIFConsole.shared;
-    ws.onChange = ^(BOOL on) {
-        if (gOnChange) gOnChange(on);
-    };
-    return [ws openProfile:"contest" allowEmptyQso:NO];
-}
-
-bool openLogging() {
-    ADIFConsole *ws = ADIFConsole.shared;
-    ws.onChange = ^(BOOL on) {
-        if (gOnChange) gOnChange(on);
-    };
-    return [ws openLogging];
-}
-
-void abandon() { [ADIFConsole.shared abandon]; }
-
-void close() { [ADIFConsole.shared closeLayout]; }
+bool openLogging() { return [ADIFConsole.shared openLogging]; }
 
 NSMenuItem *optionsMenuItem() { return [ADIFConsole.shared optionsMenuItem]; }
 
@@ -2125,8 +2077,6 @@ void setStatus(const std::string &text) {
 void setApplyPanesHandler(void (^handler)(void)) { gApplyPanes = handler; }
 
 void setListSuppressedHandler(void (^handler)(bool on)) { gSetListSuppressed = handler; }
-
-void setOnChange(std::function<void(bool)> onChange) { gOnChange = std::move(onChange); }
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 
