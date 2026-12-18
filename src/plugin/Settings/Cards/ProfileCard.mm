@@ -158,7 +158,7 @@ static std::string trimmedStd(NSString *s) {
     [parts addObject:_factsHeading];
     [parts addObject:wrapping(@"What Operating Aids' scripts say of your station, as {MYNAME}, {MYQTH}, {MYRIG} and the rest. Name, QTH, licensed, "
                               @"age, weather, club and about stay here, never written into a QSO; leave any empty.",
-                              NSFont.smallSystemFontSize, theme::faint())];
+                              theme::small(), theme::faint())];
     for (size_t i = 0; i < std::size(adif::kStationFacts); ++i) {
         NSTextField *f = [self box:kFactHints[i] identifier:[@"profile.fact." stringByAppendingString:@(adif::kStationFacts[i])]];
         [_factBoxes addObject:f];
@@ -199,7 +199,7 @@ static std::string trimmedStd(NSString *s) {
         [parts addObject:cardHeading(N(@"Logbook Accounts"))];
         [parts addObject:wrapping(@"Which account this profile's QSOs use with a service that has one for each logbook. By the log's callsign: "
                                   @"the account named with the log's station callsign, else the first.",
-                                  NSFont.smallSystemFontSize, theme::faint())];
+                                  theme::small(), theme::faint())];
         for (const integrations::Integration *in : logbooks) {
             NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
             popup.target = self;
@@ -210,7 +210,7 @@ static std::string trimmedStd(NSString *s) {
             [parts addObject:settingRow(T(ADIFString(in->name)), nil, nil, @[ steady(popup) ])];
         }
     }
-    _status = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _status = wrapping(@"", theme::small(), theme::faint());
     _status.identifier = @"profile.status";
     [parts addObject:_status];
     _save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(saveTapped:)];

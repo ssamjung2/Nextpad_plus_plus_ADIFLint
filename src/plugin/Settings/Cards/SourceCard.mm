@@ -117,7 +117,7 @@ using namespace settingsinternal;
     // pill says Off while it is off), named as the card, what it is and does under it and the details behind the i; VoiceOver names the
     // switch by the row, the card's title, as before. A card with no switch (a logbook's, a pipeline's part) opens to what it is.
     NSView *aboutView = toggle ? settingRow(title, about, details, @[ toggle ]) : details.length ? explainedLabel(aboutLabel, details, title) : aboutLabel;
-    _statusLine = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _statusLine = wrapping(@"", theme::small(), theme::faint());
     _statusLine.identifier = [base stringByAppendingFormat:@"status.%@", key];
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
     _body.translatesAutoresizingMaskIntoConstraints = NO;

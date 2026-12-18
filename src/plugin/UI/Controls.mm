@@ -247,10 +247,10 @@ NSTextField *heading(NSString *text) {
     return t;
 }
 
-NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color) {
+NSTextField *wrapping(NSString *text, NSFont *font, NSColor *color) {
     NSTextField *t = text.length ? [NSTextField wrappingLabelWithString:T(text)] : [ADIFStatusLine wrappingLabelWithString:@""];
     t.hidden = text.length == 0;
-    t.font = [NSFont systemFontOfSize:size];
+    t.font = font;
     t.textColor = color;
     [t setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     return t;
@@ -258,7 +258,7 @@ NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color) {
 
 NSTextField *syncHeading(NSString *text) {
     NSTextField *l = [NSTextField labelWithString:T(text).uppercaseString];
-    l.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
+    l.font = theme::small(NSFontWeightSemibold);
     l.textColor = theme::faint();
     return l;
 }

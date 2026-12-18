@@ -316,7 +316,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSButton *remove = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.remove") target:self action:@selector(shortcutRemove:)];
     remove.identifier = @"settings.keyboard.remove";
     ADIFWrapRow *buttons = trailingButtons(@[ add, change, remove ]);  // under the list, at its trailing edge (Settings' button rows)
-    _shortcutsStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _shortcutsStatus = wrapping(@"", theme::small(), theme::faint());
     _shortcutsStatus.identifier = @"settings.keyboard.status";
     if (!_shortcutsObserver) {
         __weak ADIFGeneralPage *weakSelf = self;
@@ -403,7 +403,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
         [_shortcutKeys.centerYAnchor constraintEqualToAnchor:recorder.centerYAnchor],
         [_shortcutKeys.leadingAnchor constraintEqualToAnchor:recorder.leadingAnchor constant:10]
     ]];
-    _shortcutProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _shortcutProblem = wrapping(@"", theme::small(), theme::error());
     _shortcutProblem.identifier = @"settings.keyboard.problem";
     __weak ADIFGeneralPage *weakSelf = self;
     recorder.onKeys = ^(NSString *key, NSEventModifierFlags modifiers) {

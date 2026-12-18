@@ -244,7 +244,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _searchField.target = self;
     _searchField.action = @selector(searchSettings:);
     _searchField.sendsWholeSearchString = YES;  // typing lists the results; Return (or the search button) takes the first
-    _searchFeedback = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _searchFeedback = wrapping(@"", theme::small(), theme::faint());
     _searchFeedback.translatesAutoresizingMaskIntoConstraints = NO;
     _searchFeedback.identifier = @"settings.search.feedback";
 
@@ -302,7 +302,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _categoryTitle = [NSTextField labelWithString:@""];
     _categoryTitle.identifier = @"settings.heading.title";
     _categoryTitle.font = theme::title1(NSFontWeightBold);
-    _categoryDescription = wrapping(@"", NSFont.systemFontSize, theme::faint());
+    _categoryDescription = wrapping(@"", theme::body(), theme::faint());
     NSStackView *titles = [NSStackView stackViewWithViews:@[ _categoryTitle, _categoryDescription ]];
     titles.orientation = NSUserInterfaceLayoutOrientationVertical;
     titles.alignment = NSLayoutAttributeLeading;

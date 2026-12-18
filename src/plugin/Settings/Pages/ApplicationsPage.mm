@@ -148,7 +148,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
     [_appFields removeAllObjects];
     const std::vector<adif::apps::Instance> &list = applications::instances();
     if (list.empty()) {
-        NSTextField *none = wrapping(@"No applications yet: Add… lists the programs ADIF Lint can hear.", NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *none = wrapping(@"No applications yet: Add… lists the programs ADIF Lint can hear.", theme::small(), theme::faint());
         none.identifier = @"settings.applications.none";
         [_appsCards addArrangedSubview:none];
         [none.widthAnchor constraintEqualToAnchor:_appsCards.widthAnchor].active = YES;
@@ -470,7 +470,7 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
     NSTextField *title = [NSTextField labelWithString:T(@"Add Application")];
     title.font = theme::title2(NSFontWeightBold);
     NSTextField *intro = wrapping(@"Choose a program ADIF Lint should listen to. Its card then says how to set the program up to send here.",
-                                  NSFont.smallSystemFontSize, theme::faint());
+                                  theme::small(), theme::faint());
     NSStackView *choices = [[NSStackView alloc] initWithFrame:NSZeroRect];
     choices.orientation = NSUserInterfaceLayoutOrientationVertical;
     choices.alignment = NSLayoutAttributeLeading;
@@ -497,7 +497,7 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
         NSTextField *t = [NSTextField labelWithString:@(a.name)];
         t.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
         NSString *how = a.port > 0 ? [NSString stringWithFormat:@"%@ (%s %d)", T(@(a.summary)), adif::apps::protocolName(a.protocol), a.port] : T(@(a.summary));
-        NSTextField *l = wrapping(how, NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *l = wrapping(how, theme::small(), theme::faint());
         NSStackView *text = [NSStackView stackViewWithViews:@[ t, l ]];
         text.orientation = NSUserInterfaceLayoutOrientationVertical;
         text.alignment = NSLayoutAttributeLeading;

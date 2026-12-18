@@ -179,9 +179,9 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     __weak ADIFAccountsPage *panel = self;
     _accountList.onOrderChanged = ^{ [panel refreshLookupPills]; };  // Used for lookup follows a card being dragged
     _accountList.onDropped = ^(ADIFCard *card) { [panel accountCardDropped:(ADIFAccountCard *)card]; };
-    _accountEmpty = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _accountEmpty = wrapping(@"", theme::small(), theme::faint());
     _accountEmpty.identifier = @"settings.accounts.none";
-    _accountProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _accountProblem = wrapping(@"", theme::small(), theme::error());
     _accountProblem.identifier = @"settings.accounts.problem";
     _addAccount = [NSButton buttonWithTitle:label(@"settings.accounts", @"settings.accounts.add") target:self action:@selector(showAddAccount:)];
     _addAccount.identifier = @"settings.accounts.add";
@@ -250,7 +250,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
     title.font = theme::title2(NSFontWeightBold);
     NSTextField *intro = wrapping(@"Choose a service to sign ADIF Lint in to. A new account goes to the end of the list: drag it up for Look up to use it first.",
-                                  NSFont.smallSystemFontSize, theme::faint());
+                                  theme::small(), theme::faint());
     _addSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _addSearch.placeholderString = T(@"Search services");
     _addSearch.identifier = @"settings.accounts.add.search";
@@ -339,7 +339,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
             lastInGroup = card;
         }
     }
-    _addNone = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _addNone = wrapping(@"", theme::small(), theme::faint());
     _addNone.identifier = @"settings.accounts.add.none";
     [_addChoices addArrangedSubview:_addNone];
     [_addNone.widthAnchor constraintEqualToAnchor:_addChoices.widthAnchor].active = YES;

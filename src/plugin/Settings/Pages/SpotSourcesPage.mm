@@ -809,7 +809,7 @@ static std::string nodeIdOf(NSButton *b) {
     // The first step: the sources, as cards.
     NSTextField *title = [NSTextField labelWithString:T(@"Add Spot Source")];
     title.font = theme::title2(NSFontWeightBold);
-    NSTextField *intro = wrapping(@"Choose a source to add. Spothole and PSKReporter are always in the list; switch them off there.", NSFont.smallSystemFontSize,
+    NSTextField *intro = wrapping(@"Choose a source to add. Spothole and PSKReporter are always in the list; switch them off there.", theme::small(),
                                   theme::faint());
     NSStackView *choices = [[NSStackView alloc] initWithFrame:NSZeroRect];
     choices.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -827,7 +827,7 @@ static std::string nodeIdOf(NSButton *b) {
         [icon.widthAnchor constraintEqualToConstant:28].active = YES;
         NSTextField *t = [NSTextField labelWithString:name];
         t.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
-        NSTextField *l = wrapping(line, NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *l = wrapping(line, theme::small(), theme::faint());
         NSStackView *text = [NSStackView stackViewWithViews:@[ t, l ]];
         text.orientation = NSUserInterfaceLayoutOrientationVertical;
         text.alignment = NSLayoutAttributeLeading;
@@ -879,7 +879,7 @@ static std::string nodeIdOf(NSButton *b) {
     NSTextField *formIntro = wrapping(@"Choose a node from the list (NG3K's and DXCluster.info's, with each node's own notes) or type one, as host:port. "
                                       @"It logs in with your callsign; a node that asks for a password isn't used. For skimmer (RBN) spots, "
                                       @"choose a node that relays them and turn them on with its command (Insert Command).",
-                                      NSFont.smallSystemFontSize, theme::faint());
+                                      theme::small(), theme::faint());
     _spotsAddPost = [ADIFWrappingCheckbox boxWithTitle:@"New QSO may post my spots to this node" target:nil action:nil];
     _spotsAddPost.identifier = @"settings.spots.add.post";
     _spotsAddPost.state = NSControlStateValueOn;
@@ -888,7 +888,7 @@ static std::string nodeIdOf(NSButton *b) {
     NSButton *add = [NSButton buttonWithTitle:T(@"Add Node") target:self action:@selector(addSpotNode:)];
     add.identifier = @"settings.spots.add.save";
     add.keyEquivalent = @"\r";
-    _spotsAddProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _spotsAddProblem = wrapping(@"", theme::small(), theme::error());
     _spotsAddProblem.identifier = @"settings.spots.add.problem";
     NSView *gap = [NSView new];
     [gap setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];

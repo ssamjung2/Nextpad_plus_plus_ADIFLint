@@ -46,8 +46,9 @@ NSPopUpButton *pullDown(NSString *title, NSString *tip);
 NSButton *symbolButton(NSString *symbol, NSString *fallback, NSString *tip, id target, SEL action);
 // A bold label: a list's heading.
 NSTextField *heading(NSString *text);
-// A wrapping label in a size and colour; one with no text is a status line, hidden until it has something to say.
-NSTextField *wrapping(NSString *text, CGFloat size, NSColor *color);
+/// A wrapping label in a text style's font (Theme.h: theme::small(), theme::body()…) and a colour; one with no text is a status line,
+/// hidden until it has something to say.
+NSTextField *wrapping(NSString *text, NSFont *font, NSColor *color);
 // A small heading in capitals, semibold and faint (the parts of a Sync pipeline's card).
 NSTextField *syncHeading(NSString *text);
 /// A menu's heading over a group of its items (HIG, Menus: title-style capitalization), its title as given: a section header (NSMenuItem's

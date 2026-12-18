@@ -107,7 +107,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _dbBooks = cardList(@"settings.db.books");
     _dbAdd = [NSButton buttonWithTitle:label(@"settings.database", @"settings.database.add") target:self action:@selector(dbAddLogbook:)];
     _dbAdd.identifier = @"settings.database.add";
-    _dbProblem = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _dbProblem = wrapping(@"", theme::small(), theme::error());
     _dbProblem.identifier = @"settings.database.problem";
     NSStackView *books = sectionGroup(groupTitle(@"settings.database"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
 
@@ -153,9 +153,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
                                          @"is now among the backups, so a restore can itself be undone. Check and Compact checks the file's "
                                          @"integrity and frees unused space.",
                                          @[ _dbAutoBackup ]);
-    _dbBackupStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _dbBackupStatus = wrapping(@"", theme::small(), theme::faint());
     _dbBackupStatus.identifier = @"settings.db.status.db.backup";
-    _dbFile = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _dbFile = wrapping(@"", theme::small(), theme::faint());
     _dbFile.identifier = @"settings.database.file";
     // The buttons at the trailing edge (Settings' button rows), on as many lines as the card's width needs.
     NSArray<NSView *> *rows = [withRules(@[ spots, withNoteBelow(_dbKeepRow) ]) arrayByAddingObject:trailingButtons(@[ clear ])];
@@ -245,7 +245,7 @@ static NSString *byteText(long long bytes) {
     [_dbBookCards removeAllObjects];
     [_dbBookNames removeAllObjects];
     if (books.empty()) {
-        NSTextField *none = wrapping(@"No logbooks yet: Add… makes one.", NSFont.smallSystemFontSize, theme::faint());
+        NSTextField *none = wrapping(@"No logbooks yet: Add… makes one.", theme::small(), theme::faint());
         none.identifier = @"settings.database.none";
         [_dbBooks addArrangedSubview:none];
         [none.widthAnchor constraintEqualToAnchor:_dbBooks.widthAnchor].active = YES;

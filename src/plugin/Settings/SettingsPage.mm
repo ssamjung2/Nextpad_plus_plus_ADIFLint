@@ -219,7 +219,7 @@ NSView *explainedLabel(NSTextField *t, NSString *details, NSString *about) {
 
 // A card's explanation: what its settings are for, and an i beside it for the details.
 NSView *explained(NSString *text, NSString *details) {
-    return explainedLabel(wrapping(text, NSFont.smallSystemFontSize, theme::faint()), details);
+    return explainedLabel(wrapping(text, theme::small(), theme::faint()), details);
 }
 
 
@@ -638,7 +638,7 @@ static void enable(NSView *v, BOOL on) {
         [out addArrangedSubview:v];
         [v.widthAnchor constraintEqualToAnchor:out.widthAnchor].active = YES;
     }
-    NSTextField *where = wrapping(@"Shown in a panel of its own.", NSFont.smallSystemFontSize, theme::faint());
+    NSTextField *where = wrapping(@"Shown in a panel of its own.", theme::small(), theme::faint());
     NSButton *show = [NSButton buttonWithTitle:T(@"Show It") target:nil action:nil];
     show.identifier = [ident stringByAppendingString:@".showpanel"];
     __weak ADIFSettingsPage *me = self;

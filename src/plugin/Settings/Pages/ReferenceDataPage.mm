@@ -171,7 +171,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 - (NSStackView *)countrySection {
     _countryUpdate = [NSButton buttonWithTitle:label(@"settings.country", @"settings.country.update") target:self action:@selector(countryUpdate:)];
     _countryUpdate.identifier = @"settings.country.update";
-    _countryStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _countryStatus = wrapping(@"", theme::small(), theme::faint());
     return downloadRow(@"settings.country", T(groupTitle(@"settings.country")), T(@"Callsign prefixes and DXCC entities, from AD1C."),
                        kCountryDetails, @[ _countryUpdate ], _countryStatus, nil);
 }
@@ -179,7 +179,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 - (NSStackView *)lotwSection {
     _lotwUpdate = [NSButton buttonWithTitle:label(@"settings.lotwusers", @"settings.lotwusers.update") target:self action:@selector(lotwUpdate:)];
     _lotwUpdate.identifier = @"settings.lotwusers.update";
-    _lotwStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _lotwStatus = wrapping(@"", theme::small(), theme::faint());
     return downloadRow(@"settings.lotwusers", T(groupTitle(@"settings.lotwusers")), T(@"Shows who uploads to LoTW, and how recently."),
                        kLotwDetails, @[ _lotwUpdate ], _lotwStatus, nil);
 }
@@ -206,7 +206,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 - (NSStackView *)iotaSection {
     _iotaUpdate = [NSButton buttonWithTitle:label(@"settings.iota", @"settings.iota.update") target:self action:@selector(iotaUpdate:)];
     _iotaUpdate.identifier = @"settings.iota.update";
-    _iotaStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _iotaStatus = wrapping(@"", theme::small(), theme::faint());
     return downloadRow(@"settings.iota", T(groupTitle(@"settings.iota")), T(@"Island groups for the Map."), kIotaDetails, @[ _iotaUpdate ],
                        _iotaStatus, nil);
 }
@@ -255,7 +255,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 - (NSStackView *)potaSection {
     _potaUpdate = [NSButton buttonWithTitle:label(@"settings.pota", @"settings.pota.update") target:self action:@selector(potaUpdate:)];
     _potaUpdate.identifier = @"settings.pota.update";
-    _potaStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _potaStatus = wrapping(@"", theme::small(), theme::faint());
     return downloadRow(@"settings.pota", T(groupTitle(@"settings.pota")), T(@"Park names and locations for logging and the Map."), kPotaDetails,
                        @[ _potaUpdate ], _potaStatus, nil);
 }
@@ -274,7 +274,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _outlinesDownload = [NSButton buttonWithTitle:label(@"settings.outlines", @"settings.outlines.download") target:self action:@selector(outlinesDownload:)];
     _outlinesDownload.identifier = @"settings.outlines.download";
     ADIFWrapRow *outlinesRow = trailingButtons(@[ _outlinesLocation, _outlinesDownload ]);  // at the trailing edge, as Settings' button rows
-    _outlinesStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _outlinesStatus = wrapping(@"", theme::small(), theme::faint());
     _outlinesStatus.identifier = @"settings.outlines.status";
     // What is downloaded: a card for each location, and all of them summed up.
     _outlinesCards = [[NSStackView alloc] initWithFrame:NSZeroRect];
@@ -283,9 +283,9 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _outlinesCards.spacing = 12;
     _outlinesCards.detachesHiddenViews = YES;
     _outlinesCards.identifier = @"settings.outlines.cards";
-    _outlinesNone = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _outlinesNone = wrapping(@"", theme::small(), theme::faint());
     _outlinesNone.identifier = @"settings.outlines.none";
-    _outlinesSummary = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _outlinesSummary = wrapping(@"", theme::small(), theme::faint());
     _outlinesSummary.identifier = @"settings.outlines.summary";
     _outlinesOn = [self toggleWithAction:@selector(outlinesToggled:)];  // its own row, under the outlines' (sections)
     _outlinesOn.identifier = @"settings.outlines.switch";
@@ -475,7 +475,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 // chosen holds, the region and the detail, Check Size and Download, and a card for each region downloaded.
 - (NSStackView *)mapDetailSection {
     _detailWhat = wrapping(@"Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose.",
-                           NSFont.smallSystemFontSize, theme::faint());
+                           theme::small(), theme::faint());
     _detailRegion = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _detailRegion.identifier = @"settings.mapdetail.region";
     // The detail is three segments, Basic to Detailed; each says its full name (the level's) when pointed at.
@@ -495,10 +495,10 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailDownload.enabled = _detailStop.enabled = NO;
     _detailStop.hidden = YES;  // the row's action while a check or a download runs (showRegions)
     ADIFWrapRow *buttons = trailingButtons(@[ _detailCheck, _detailDownload ]);  // Settings' button rows trail
-    _detailStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _detailStatus = wrapping(@"", theme::small(), theme::faint());
     _detailStatus.identifier = @"settings.mapdetail.status";
     // What is downloaded: a card for each region (setMapDetailChoices:), or a line saying there is none.
-    _detailNone = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _detailNone = wrapping(@"", theme::small(), theme::faint());
     _detailNone.identifier = @"settings.mapdetail.none";
     _detailRegionCards = [NSStackView stackViewWithViews:@[ _detailNone ]];
     _detailRegionCards.orientation = NSUserInterfaceLayoutOrientationVertical;

@@ -88,7 +88,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSButton *activity = [NSButton buttonWithTitle:label(@"settings.sync", @"settings.sync.activity") target:self action:@selector(syncShowActivity:)];
     activity.identifier = @"settings.sync.activity";
     ADIFWrapRow *controls = trailingButtons(@[ _syncStart, activity ]);
-    _syncState = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _syncState = wrapping(@"", theme::small(), theme::faint());
     _syncState.identifier = @"settings.sync.state";
     _syncCards = cardList(@"settings.sync.cards");
     _syncCardsByKey = [NSMutableDictionary dictionary];
@@ -214,7 +214,7 @@ std::string idPart(NSView *v, NSUInteger n) {
     [_syncCardsByKey removeAllObjects];
     std::vector<adif::sync::Pipeline> list = syncengine::pipelines();
     if (list.empty()) {
-        NSTextField *none = wrapping(@"No pipelines yet: Add… makes one that takes your applications' QSOs into a log.", NSFont.smallSystemFontSize,
+        NSTextField *none = wrapping(@"No pipelines yet: Add… makes one that takes your applications' QSOs into a log.", theme::small(),
                                      theme::faint());
         none.identifier = @"settings.sync.none";
         [_syncCards addArrangedSubview:none];
@@ -263,12 +263,12 @@ std::string idPart(NSView *v, NSUInteger n) {
             [fromBody addObject:box];
         }
         if (!fromBody.count)
-            [fromBody addObject:wrapping(@"No application that logs QSOs yet: add one under Applications.", NSFont.smallSystemFontSize, theme::faint())];
+            [fromBody addObject:wrapping(@"No application that logs QSOs yet: add one under Applications.", theme::small(), theme::faint())];
         size_t fileIndex = 0;
         for (const std::string &src : p.sources) {
             if (!adif::sync::isFileSource(src)) continue;
             NSString *path = ADIFString(adif::sync::fileOf(src));
-            NSTextField *where = wrapping(path.stringByAbbreviatingWithTildeInPath, NSFont.smallSystemFontSize, NSColor.labelColor);
+            NSTextField *where = wrapping(path.stringByAbbreviatingWithTildeInPath, theme::small(), NSColor.labelColor);
             NSButton *remove = [NSButton buttonWithTitle:T(@"Remove") target:self action:@selector(syncRemoveFile:)];
             remove.identifier = ident([NSString stringWithFormat:@"file.%zu.remove", fileIndex++]);
             NSStackView *row = [NSStackView stackViewWithViews:@[ [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"doc.text" accessibilityDescription:nil]],
@@ -328,7 +328,7 @@ std::string idPart(NSView *v, NSUInteger n) {
                            symbol:stepSymbol(st.kind) toggle:nil about:stepAbout(st) body:stepBody]);
         }
         if (p.steps.empty())
-            add(wrapping(@"No steps: the QSOs go in as they came (one the log has already is still skipped).", NSFont.smallSystemFontSize, theme::faint()));
+            add(wrapping(@"No steps: the QSOs go in as they came (one the log has already is still skipped).", theme::small(), theme::faint()));
         NSPopUpButton *addStep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
         addStep.identifier = ident(@"steps.add");
         [addStep addItemWithTitle:T(@"Add Step")];
@@ -343,7 +343,7 @@ std::string idPart(NSView *v, NSUInteger n) {
         // ── To: the log, a local logbook, the online logbooks ──
         add(ui::syncHeading(@"To"));
         NSString *logPath = log ? ADIFString(log->target) : @"";
-        NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), NSFont.smallSystemFontSize,
+        NSTextField *pathLabel = wrapping(logPath.length ? logPath.stringByAbbreviatingWithTildeInPath : T(@"No log chosen yet"), theme::small(),
                                           NSColor.labelColor);
         pathLabel.identifier = ident(@"log.path");
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:self action:@selector(syncChooseLog:)];
@@ -402,7 +402,7 @@ std::string idPart(NSView *v, NSUInteger n) {
             // "Wait [n] minutes after a QSO before sending it": a row named Wait, the field and its sentence together as its control.
             NSStackView *holdRow = [NSStackView stackViewWithViews:@[ hold, ADIFLabel(@"minutes after a QSO before sending it") ]];
             holdRow.spacing = 6;
-            NSTextField *line = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+            NSTextField *line = wrapping(@"", theme::small(), theme::faint());
             line.identifier = ident([@"status." stringByAppendingString:a]);
             add([self syncSubCard:[NSString stringWithFormat:@"%@.to.%@", key, a] title:ADIFString(in ? in->name : acct)
                          subtitle:dest && dest->on ? syncTimingTitle(chosen) : T(@"Off") symbol:@"icloud.and.arrow.up" toggle:toggle

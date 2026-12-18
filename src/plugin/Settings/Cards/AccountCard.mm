@@ -258,7 +258,7 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     _secretField.identifier = @"account.secret";
     _secretRow = settingRow(secretLabel, nil, nil, @[ steady(_secretField) ]);
 
-    _failure = wrapping(@"", NSFont.smallSystemFontSize, theme::error());
+    _failure = wrapping(@"", theme::small(), theme::error());
     _failure.identifier = @"account.failure";
 
     _save = [NSButton buttonWithTitle:self.isNew ? T(@"Add Account") : cardLabel(@"account.save") target:self action:@selector(saveTapped:)];

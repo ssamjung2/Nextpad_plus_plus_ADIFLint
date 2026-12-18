@@ -91,7 +91,7 @@ static std::string trimmed(std::string_view s) {
     _welcome = wrapping(@"Welcome to ADIF Lint. Enter your callsign and grid in Your Station: New QSO and the exports use them for "
                         @"a log that doesn't have them yet. Accounts for QRZ.com, LoTW, eQSL and Club Log are further "
                         @"down, when you want them.",
-                        NSFont.systemFontSize, NSColor.labelColor);
+                        theme::body(), NSColor.labelColor);
     _welcome.hidden = YES;
     _welcome.identifier = @"settings.welcome";
     NSStackView *stationGroup = [self stationSection];
@@ -161,11 +161,11 @@ static std::string trimmed(std::string_view s) {
         });
     }
     [self fillStationProfiles];
-    _stationStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _stationStatus = wrapping(@"", theme::small(), theme::faint());
     _stationStatus.identifier = @"settings.station.status";
     NSTextField *help = wrapping(@"Used when a log doesn't say: New QSO fills STATION_CALLSIGN and MY_GRIDSQUARE from them "
                                  @"in a new log, and the exports use the callsign. Worked Before searches the logs folder.",
-                                 NSFont.smallSystemFontSize, theme::faint());
+                                 theme::small(), theme::faint());
     // A card of rows (the Settings plan's section 5), each control at Settings' 260 points; the profile in use says what it chooses (its
     // tooltip's words) under its name, the others' names say enough.
     auto row = [&](NSString *control, NSView *view, NSString *note) {
@@ -285,9 +285,9 @@ static std::string trimmed(std::string_view s) {
 // The Profiles section: a card for each station profile, and Add beside its heading.
 - (NSStackView *)profilesSection {
     _profileList = cardList(@"settings.profiles.list");
-    _profilesEmpty = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _profilesEmpty = wrapping(@"", theme::small(), theme::faint());
     _profilesEmpty.identifier = @"settings.profiles.none";
-    _profilesStatus = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _profilesStatus = wrapping(@"", theme::small(), theme::faint());
     _profilesStatus.identifier = @"settings.profiles.status";
     NSButton *add = [NSButton buttonWithTitle:label(@"settings.profiles", @"settings.profiles.add") target:self action:@selector(addProfile:)];
     add.identifier = @"settings.profiles.add";

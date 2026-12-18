@@ -90,7 +90,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
                        @"every log against the version it declares. Check Log offers the same choice.");
     // Newer versions: adif.org.uk looked at each week (or now); one published is read into the checks (SpecUpdate.h). One switch
     // turns the weekly look on and off (HIG, Toggles).
-    _adifUpdate = wrapping(@"", NSFont.smallSystemFontSize, theme::faint());
+    _adifUpdate = wrapping(@"", theme::small(), theme::faint());
     _adifUpdate.identifier = @"settings.adifversion.update";
     _adifWeekly = [self toggleWithAction:@selector(adifWeeklyChanged:)];
     _adifWeekly.identifier = @"settings.adifversion.weekly";
@@ -139,7 +139,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 - (NSStackView *)rulesSection {
     NSTextField *help = wrapping(@"Each problem ADIF Lint finds names its rule by a code, as Check Log groups them. The list of rules says where "
                                  @"each comes from in the ADIF specification, the formats it applies to, and what a conforming file does.",
-                                 NSFont.smallSystemFontSize, theme::faint());
+                                 theme::small(), theme::faint());
     NSButton *link = [NSButton buttonWithTitle:label(@"settings.rules", @"settings.rules.link") target:self action:@selector(openRules:)];
     link.identifier = @"settings.rules.link";
     link.bordered = NO;
