@@ -292,8 +292,6 @@ struct {
     double asked = 0;  // when the sites were last asked (CFAbsoluteTime)
 } win;
 
-NSString *agent() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
-
 // The site the popup chooses, or -1 for all of them.
 int chosenSite() { return win.site ? (int)win.site.indexOfSelectedItem - 1 : -1; }
 
@@ -366,7 +364,7 @@ void fetchClubsota() {
     s.loading = true;
     s.asked = true;
     refreshView();
-    ADIFClubsotaGet(agent(), @"/awards/definitions", NO, ^(NSInteger status, NSString *body, NSString *error) {
+    ADIFClubsotaGet(@"/awards/definitions", NO, ^(NSInteger status, NSString *body, NSString *error) {
         if (run != s.run) return;
         std::string why;
         std::vector<Award> defs;
@@ -376,7 +374,7 @@ void fetchClubsota() {
             return finish(s, std::move(defs),
                           tr("To see which you have earned, add a ClubsOTA token with the awards:read and profile:read scopes in Settings."), 1);
         auto kept = std::make_shared<std::vector<Award>>(std::move(defs));
-        ADIFClubsotaGet(agent(), @"/me/awards", YES, ^(NSInteger st, NSString *mine, NSString *err) {
+        ADIFClubsotaGet(@"/me/awards", YES, ^(NSInteger st, NSString *mine, NSString *err) {
             if (run != s.run) return;
             std::string why2, msg;
             int sev = -1;
@@ -420,7 +418,7 @@ void fetchEqslInfo() {
     }
     s.loading = true;
     refreshView();
-    ADIFEqslInfoGet(agent(), @"/awards", ^(NSInteger status, NSString *body, NSString *error) {
+    ADIFEqslInfoGet(@"/awards", ^(NSInteger status, NSString *body, NSString *error) {
         if (run != s.run) return;
         std::string why;
         std::vector<Award> catalogue;
@@ -428,14 +426,14 @@ void fetchEqslInfo() {
         if (error || status != 200 || !why.empty())
             return failed(s, trf("eQSL.info's awards didn't come: {why}", {{"why", why.empty() ? eqslInfoWhy(status, error, body, "awards:read") : why}}));
         auto kept = std::make_shared<std::vector<Award>>(std::move(catalogue));
-        ADIFEqslInfoGet(agent(), @"/awards/progress", ^(NSInteger st, NSString *progress, NSString *err) {
+        ADIFEqslInfoGet(@"/awards/progress", ^(NSInteger st, NSString *progress, NSString *err) {
             if (run != s.run) return;
             auto msg = std::make_shared<std::string>();
             std::string why2;
             if (err || st != 200) *msg = trf("Your progress didn't come: {why}", {{"why", eqslInfoWhy(st, err, progress, "awards:read")}});
             else if (adif::services::applyEqslInfoProgress(ADIFStd(progress), kept.get(), &why2) < 0)
                 *msg = trf("Your progress didn't come: {why}", {{"why", why2}});
-            ADIFEqslInfoGet(agent(), @"/certificates", ^(NSInteger cs, NSString *certs, NSString *cerr) {
+            ADIFEqslInfoGet(@"/certificates", ^(NSInteger cs, NSString *certs, NSString *cerr) {
                 if (run != s.run) return;
                 std::string why3;
                 int sev = msg->empty() ? -1 : 2;
@@ -469,7 +467,7 @@ void fetchLotw() {
     }
     s.loading = true;
     refreshView();
-    ADIFLotwDxccCredits(agent(), ^(NSInteger status, NSString *body, NSString *error) {
+    ADIFLotwDxccCredits(^(NSInteger status, NSString *body, NSString *error) {
         if (run != s.run) return;
         if (error || status != 200) return failed(s, trf("LoTW's DXCC credits didn't come: {why}", {{"why", httpWhy(status, error, "")}}));
         std::string why;
@@ -501,7 +499,7 @@ void fetchPota() {
     }
     s.loading = true;
     refreshView();
-    ADIFPotaProfileGet(agent(), ADIFString(call), ^(NSInteger status, NSString *body, NSString *error) {
+    ADIFPotaProfileGet(ADIFString(call), ^(NSInteger status, NSString *body, NSString *error) {
         if (run != s.run) return;
         if (!error && status == 404) return failed(s, trf("POTA has no profile for {call}.", {{"call", call}}));
         std::string why;

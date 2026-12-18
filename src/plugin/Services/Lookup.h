@@ -46,7 +46,8 @@ BOOL ADIFLookupFakeMode(void);
 
 typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal);
 
-// One client per Enrich run: keeps the session and a cache of answers.
+// One client per Enrich run: keeps the session and a cache of answers. `agent` is the program's name the callbook is told (QRZ.com
+// XML's agent=, HamQTH's prg=); the User-Agent header is the session's (Network.h).
 @interface ADIFCallbookClient : NSObject
 - (instancetype)initWithSource:(ADIFSource)source agent:(NSString *)agent;
 // Completion runs on the main queue. `fatal` means stop (bad login, service down).
@@ -57,12 +58,12 @@ typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::st
 // Current POTA activator spots from https://api.pota.app/spot/activator (a JSON
 // array of objects). In test mode, <ADIFLINT_FAKE_LOOKUP_DIR>/pota/spots.json.
 // Completion on the main queue: the objects (NSDictionary only) or an error.
-void ADIFFetchPotaSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
+void ADIFFetchPotaSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
 
 // ── Uploads (completion on the main queue) ──────────────────────────────────
 
 // QRZ.com Logbook: one INSERT with the saved API key. `reply` is the body ("RESULT=OK&LOGID=...").
-void ADIFQrzLogbookInsert(NSString *agent, NSString *adi, BOOL replace, void (^done)(NSString *reply, NSString *error));
+void ADIFQrzLogbookInsert(NSString *adi, BOOL replace, void (^done)(NSString *reply, NSString *error));
 // TQSL's certificate password, or nil (for tqsl -p).
 NSString *ADIFTqslPassword(void);
 // A callsign certificate's own passphrase (Station Profiles' TQSL Certificate), kept in the
@@ -74,9 +75,9 @@ BOOL ADIFForgetTqslPassphrase(NSString *call);
 // Club Log's REST API (adif_services.h): POST /qso/batch with up to 100 QSOs ({"qsos": [...]}, from
 // adif::services::clublogBatchJson), with the saved token. `status` is the HTTP code (0 when nothing came back);
 // `retryAfter` the Retry-After header's seconds, 0 none.
-void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error));
+void ADIFClubLogBatch(NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error));
 // eQSL ImportADIF.cfm: the saved username and password; `reply` is the returned page.
-void ADIFEqslUpload(NSString *agent, NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error));
+void ADIFEqslUpload(NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error));
 
 // World Radio League's ADIF import (adif::WrlImport), with the saved API key: start one (POST
 // /v1/imports, programId "ADIF Lint"), send the file to its upload address (PUT, without the key;
@@ -84,67 +85,67 @@ void ADIFEqslUpload(NSString *agent, NSString *adiFile, NSString *fileName, void
 // words (adif::wrlErrorText); `retryAfter` is a 429's Retry-After in seconds. Test mode: answers
 // from <fake dir>/wrl/start.txt and import.txt when present ("HTTP 409\nRetry-After: 30\n\n{json}",
 // the status line and headers optional), else a successful import; each request noted in uploads.log.
-void ADIFWrlStartImport(NSString *agent, void (^done)(const adif::WrlImport &imp, NSString *error));
-void ADIFWrlUploadFile(NSString *agent, NSString *url, NSString *adiFile, void (^done)(NSString *error));
-void ADIFWrlImportStatus(NSString *agent, NSString *importId, void (^done)(const adif::WrlImport &imp, long long retryAfter, NSString *error));
+void ADIFWrlStartImport(void (^done)(const adif::WrlImport &imp, NSString *error));
+void ADIFWrlUploadFile(NSString *url, NSString *adiFile, void (^done)(NSString *error));
+void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport &imp, long long retryAfter, NSString *error));
 
 // HRDLog.net (adif::hrdlogBody), with the saved callsign and upload code: one QSO inserted, or
 // with `key` (adif::qsoKeyAdi) updated. Test mode: noted in uploads.log; <CALL:4>DUPE is a duplicate.
-void ADIFHrdlogSend(NSString *agent, NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error));
+void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error));
 // HamQTH API v2 (adif::hamqthQsoJson): one QSO, POST or with `replace` PUT, signed in with the saved
 // HamQTH account (the token kept for its hour, and signed in again once if it has run out).
 // `status` is the HTTP status and `detail` the problem's detail. Test mode: noted in uploads.log;
 // a POST of CALL DUPE is 409.
-void ADIFHamqthSendQso(NSString *agent, NSString *json, BOOL replace, void (^done)(NSInteger status, NSString *detail, NSString *error));
+void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger status, NSString *detail, NSString *error));
 
 // ── Spots and the QSO you log, to the services added with the catalog (completion on the main queue) ──
 // adif_services.h and adif_upload.h say what each documents. `message` is why it failed (nil on success).
 
 // HRDLog.net On Air (adif::hrdlogOnAirBody): your frequency (Hz), mode and rig, with the saved callsign and upload code;
 // `station` when the log's station callsign isn't the account's. Test mode: noted in uploads.log, without the code.
-void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message));
+void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message));
 // ClubsOTA: a spot (adif::services::clubsotaSpotJson) with the saved token. Test mode: noted in uploads.log.
-void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message));
+void ADIFClubsotaSpot(NSString *json, void (^done)(BOOL ok, NSString *message));
 // OpenHamClock: one QSO (adif::services::openHamClockQsoJson) to the QSO layer of the server the account names, with
 // its write key when it has one. Test mode: noted in uploads.log.
-void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message));
+void ADIFOpenHamClockQso(NSString *json, void (^done)(BOOL ok, NSString *message));
 
 // ── Uploads to the services added with the catalog (completion on the main queue) ──
 // Each signs in with the integration's first usable account (integrations::usableLabel).
 // eQSL.info: an ADIF file to POST /adif/import?mode=skip (duplicates skipped), with the saved key. `reply` is the JSON
 // answer (adif::services::parseEqslInfoReply). Test mode: noted in uploads.log; a QSO with CALL DUPE is a duplicate.
-void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+void ADIFEqslInfoImport(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
 // ClubsOTA: one activation log (adif::services::clubsotaLogJson) to POST /logs, with the saved token. Test mode: noted
 // in uploads.log.
-void ADIFClubsotaLog(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error));
+void ADIFClubsotaLog(NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error));
 // Wavelog: the station locations of the saved server and key (GET /index.php/api/station_info/{key}), each a dictionary
 // with station_id, station_profile_name, station_callsign, station_active... Test mode: wavelog/station_info.json.
-void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *stations, NSString *error));
+void ADIFWavelogStations(void (^done)(NSArray<NSDictionary *> *stations, NSString *error));
 // Wavelog: one QSO (an ADIF record) to a station location (POST /index.php/api/qso). `reply` is the JSON answer
 // (adif::services::parseWavelogReply). Test mode: noted in uploads.log, without the key; CALL DUPE is a duplicate.
-void ADIFWavelogQso(NSString *agent, NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error));
+void ADIFWavelogQso(NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error));
 // DxQSO: an ADIF file (at most adif::services::kDxqsoBatch QSOs) to POST /upload as text/plain, with the vendor and
 // station tokens. `reply` is the JSON answer (adif::services::parseDxqsoReply). Test mode: noted in uploads.log; a
 // result for each QSO, CALL DUPE "updated".
-void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+void ADIFDxqsoUpload(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
 // QRZCQ's log upload (alpha; adif::services::qrzcqLogUploadJson): an ADIF file, with the saved callsign and logbook key.
 // `reply` is the JSON answer (adif::services::parseQrzcqReply). Test mode: noted in uploads.log, without the key.
-void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
+void ADIFQrzcqLogUpload(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));
 
 // ── Awards and spots read from the services added with the catalog (completion on the main queue) ──
 // ClubsOTA: GET https://clubsota.app/api/v1<path> ("/awards/definitions", "/me/awards", "/spots/board"); `signedIn`
 // sends the saved token (fails at once when there is none). eQSL.info: GET https://www.eqsl.info/api/v1<path>
 // ("/awards", "/awards/progress", "/certificates") with the saved key. `body` is the reply as it came.
 // Test mode: <fake dir>/clubsota/<path with - for />.json and eqslinfo/..., else 404 (ClubsOTA) or 403 (eQSL.info).
-void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error));
-void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error));
+void ADIFClubsotaGet(NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error));
+void ADIFEqslInfoGet(NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error));
 // POTA: a callsign's public profile, GET https://api.pota.app/profile/<call> (no sign-in; adif_services.h). Only the
 // callsign is sent. Test mode: <fake dir>/pota/profile.json, else 404.
-void ADIFPotaProfileGet(NSString *agent, NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error));
+void ADIFPotaProfileGet(NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error));
 // LoTW: the DXCC credits on your DXCC record, GET https://lotw.arrl.org/lotwuser/logbook/qslcards.php with the LoTW
 // account of Your Station's log (its documented form: login and password as query parameters, over HTTPS). `body` is
 // the reply as it came (ADIF, or LoTW's HTML page explaining a failure). Test mode: <fake dir>/lotw/qslcards.adi.
-void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSString *body, NSString *error));
+void ADIFLotwDxccCredits(void (^done)(NSInteger status, NSString *body, NSString *error));
 
 // ── Imports, spots and data downloads (completion on the main queue) ────────
 
@@ -158,36 +159,36 @@ void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSStrin
 void ADIFDownloadSiteQsos(adif::ImportSite site, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error));
 // WWFF spots from https://spots.wwff.co/static/spots.json (WWFF asks for no more than
 // one fetch every 30 seconds). Test mode: <fake dir>/wwff/spots.json.
-void ADIFFetchWwffSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
+void ADIFFetchWwffSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
 // Spothole (spothole.app, API v3): spots from many programs at once. Its conditions of use
 // (spothole.app/help/usage/clients#terms, read 2026-10-10): identify the software, poll at a
 // sensible rate (it reads POTA every 2 minutes, so no faster than that), expect downtime,
 // check for API changes now and then. No QRZ.com or HamQTH login is ever sent to it.
 // The programs it knows (GET /api/v3/options, "activities"). Test mode: <fake dir>/spothole/options.json.
-void ADIFFetchSpotholePrograms(NSString *agent, void (^done)(NSArray<NSDictionary *> *programs, NSString *error));
+void ADIFFetchSpotholePrograms(void (^done)(NSArray<NSDictionary *> *programs, NSString *error));
 // Spots of these programs (comma-separated names), not QRT, from the last hour (GET /api/v3/spots).
 // Test mode: <fake dir>/spothole/spots.json.
-void ADIFFetchSpotholeSpots(NSString *agent, NSString *programs, void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
+void ADIFFetchSpotholeSpots(NSString *programs, void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
 // The Map's spots: these programs' (NO_ACTIVITY for plain DX spots from clusters and the RBN), not
 // QRT, at most 1000, received after `receivedSince` (Spothole's received_time, for the next poll)
 // or, when it is 0, in the last `maxAge` seconds (spothole.app/static/apidocs/openapi.yml, read
 // 2026-10-19). Test mode: <fake dir>/spothole/map-spots.json, the query noted in uploads.log.
-void ADIFFetchSpotholeMapSpots(NSString *agent, NSString *programs, long long receivedSince, long long maxAge,
+void ADIFFetchSpotholeMapSpots(NSString *programs, long long receivedSince, long long maxAge,
                                void (^done)(NSArray<NSDictionary *> *spots, NSString *error));
 // PSKReporter's reception reports for a query (adif::pskQueryUrl), as text. PSKReporter asks for
 // no more than one query every five minutes (pskreporter.info/pskdev.html, read 2026-10-19): the
 // caller keeps to that. Test mode: <fake dir>/pskreporter/query.xml, the query noted in uploads.log.
-void ADIFFetchPskReports(NSString *agent, NSString *url, void (^done)(NSData *xml, NSString *error));
+void ADIFFetchPskReports(NSString *url, void (^done)(NSData *xml, NSString *error));
 // ARRL's LoTW user activity list, https://lotw.arrl.org/lotw-user-activity.csv (about 6 MB).
 // Test mode: <fake dir>/lotw/lotw-user-activity.csv.
-void ADIFDownloadLotwUsers(NSString *agent, void (^done)(NSData *body, NSString *error));
+void ADIFDownloadLotwUsers(void (^done)(NSData *body, NSString *error));
 // IOTA's island groups, https://www.iota-world.org/islands-on-the-air/downloads/download-file.html?path=groups.json
 // (about 290 KB), only when the user asks (Settings). Test mode: <fake dir>/iota/groups.json.
-void ADIFDownloadIotaGroups(NSString *agent, void (^done)(NSData *body, NSString *error));
+void ADIFDownloadIotaGroups(void (^done)(NSData *body, NSString *error));
 // POTA's park list, https://pota.app/all_parks_ext.csv (about 9.5 MB: every park's name and
 // place), only when the user asks (Settings). Test mode: <fake dir>/pota/all_parks_ext.csv.
-void ADIFDownloadPotaParks(NSString *agent, void (^done)(NSData *body, NSString *error));
+void ADIFDownloadPotaParks(void (^done)(NSData *body, NSString *error));
 // The newest Big CTY cty.csv from www.country-files.com: the release list's first
 // bigcty-*.zip, unzipped. `release` is its name ("bigcty-20260915").
 // Test mode: <fake dir>/cty/cty.csv.
-void ADIFDownloadCountryData(NSString *agent, void (^done)(NSString *ctyCsv, NSString *release, NSString *error));
+void ADIFDownloadCountryData(void (^done)(NSString *ctyCsv, NSString *release, NSString *error));

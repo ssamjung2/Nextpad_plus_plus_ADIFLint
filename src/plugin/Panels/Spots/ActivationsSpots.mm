@@ -228,12 +228,12 @@ static void spotsSay(NSString *text, int severity) {
 
 // Spothole: its programs once (outdoor ones with references; never SOTA, and not POTA or WWFF, read from
 // their own sites), then one request for all of them, filtered here, as Spothole asks of clients.
-static void spotholeFetch(NSString *agent, unsigned mine) {
+static void spotholeFetch(unsigned mine) {
     spots.lastSpothole = CFAbsoluteTimeGetCurrent();
     void (^fetchSpots)(void) = ^{
         std::string csv;
         for (const std::string &p : spots.programs) csv += (csv.empty() ? "" : ",") + p;
-        ADIFFetchSpotholeSpots(agent, ADIFString(csv), ^(NSArray<NSDictionary *> *list, NSString *error) {
+        ADIFFetchSpotholeSpots(ADIFString(csv), ^(NSArray<NSDictionary *> *list, NSString *error) {
             if (mine != spots.asked) return;  // you moved on meanwhile
             spots.loading = false;
             if (error) {
@@ -248,7 +248,7 @@ static void spotholeFetch(NSString *agent, unsigned mine) {
         });
     };
     if (!spots.programs.empty()) return fetchSpots();
-    ADIFFetchSpotholePrograms(agent, ^(NSArray<NSDictionary *> *programs, NSString *error) {
+    ADIFFetchSpotholePrograms(^(NSArray<NSDictionary *> *programs, NSString *error) {
         if (mine != spots.asked) return;
         if (error) {
             spots.loading = false;
@@ -287,8 +287,8 @@ static std::vector<Spot> clubsotaSpots(NSString *body) {
 
 // ClubsOTA's board, which needs no token; its POTA spots are cached for a minute there (meta.cache_ttl_seconds 60 on
 // /spots/pota), so the window's minute is often enough.
-static void clubsotaFetch(NSString *agent, unsigned mine) {
-    ADIFClubsotaGet(agent, @"/spots/board", NO, ^(NSInteger status, NSString *body, NSString *error) {
+static void clubsotaFetch(unsigned mine) {
+    ADIFClubsotaGet(@"/spots/board", NO, ^(NSInteger status, NSString *body, NSString *error) {
         if (mine != spots.asked) return;  // you moved on meanwhile
         spots.loading = false;
         if (error || status != 200) {
@@ -312,10 +312,8 @@ static void spotsFetch() {
     spots.loading = true;
     unsigned mine = ++spots.asked;
     if (spots.all.empty()) spotsShow();
-    NSString *agent = [NSString stringWithFormat:@"ADIF Lint/%s (Nextpad++ plugin; https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint)",
-                                                 ADIFLINT_VERSION];
-    if (spots.program.indexOfSelectedItem == kSpotsSpothole) return spotholeFetch(agent, mine);
-    if (spots.program.indexOfSelectedItem == kSpotsClubsota) return clubsotaFetch(agent, mine);
+    if (spots.program.indexOfSelectedItem == kSpotsSpothole) return spotholeFetch(mine);
+    if (spots.program.indexOfSelectedItem == kSpotsClubsota) return clubsotaFetch(mine);
     adif::Program program = spots.program.indexOfSelectedItem == kSpotsWwff ? adif::Program::WWFF : adif::Program::POTA;
     auto received = ^(NSArray<NSDictionary *> *list, NSString *error) {
         if (mine != spots.asked) return;  // you moved on meanwhile
@@ -390,8 +388,8 @@ static void spotsFetch() {
         spots.fetched = utcNow("%H:%M");
         spotsShow();
     };
-    if (program == adif::Program::WWFF) ADIFFetchWwffSpots(agent, received);
-    else ADIFFetchPotaSpots(agent, received);
+    if (program == adif::Program::WWFF) ADIFFetchWwffSpots(received);
+    else ADIFFetchPotaSpots(received);
 }
 
 static void spotsUse(NSInteger row) {

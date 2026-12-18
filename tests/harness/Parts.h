@@ -423,6 +423,8 @@ void inConsole();
 namespace offlinemode {
 /// Every request refused, links not opened; the menu tick and Settings agree.
 void offline();
+/// Every session's requests say who is asking in one spelling, to an HTTP server of the run's own on this Mac.
+void userAgent();
 }  // namespace offlinemode
 
 #pragma mark - PanelTable

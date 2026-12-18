@@ -43,8 +43,6 @@ double tqslSeconds() {
 }
 enum { kColRecord, kColCall, kColDate, kColTime, kColBand, kColMode, kColStatus, kColResult };
 
-NSString *agent() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
-
 struct Upload {
     adif::UploadService service = adif::UploadService::QRZ;
     ADIFTaskWindow *w = nil;
@@ -501,7 +499,7 @@ void loadWavelogStations(Upload &u) {
     [u.station removeAllItems];
     [u.station addItemWithTitle:T(@"Asking Wavelog…")];
     u.station.enabled = NO;
-    ADIFWavelogStations(agent(), ^(NSArray<NSDictionary *> *stations, NSString *error) {
+    ADIFWavelogStations(^(NSArray<NSDictionary *> *stations, NSString *error) {
         [pu->station removeAllItems];
         if (error || !stations.count) {
             [pu->station addItemWithTitle:error ? T(@"None: see below") : T(@"None in Wavelog")];
@@ -530,7 +528,7 @@ void loadWavelogStations(Upload &u) {
 void wavelogSend(Upload &u, size_t i, void (^later)(void)) {
     Upload *pu = &u;
     NSString *station = u.stationId ?: @"";
-    ADIFWavelogQso(agent(), station, ADIFString(u.sent[i].adi), ^(NSInteger status, NSString *reply, NSString *error) {
+    ADIFWavelogQso(station, ADIFString(u.sent[i].adi), ^(NSInteger status, NSString *reply, NSString *error) {
         adif::services::WavelogReply r = adif::services::parseWavelogReply(ADIFStd(reply));
         if (error) {
             recordResult(*pu, i, false, trf("not sent: {why}", {{"why", ADIFStd(error)}}), 2);
@@ -577,7 +575,7 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
     [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to eQSL.info…",
                                        {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
-    ADIFEqslInfoImport(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+    ADIFEqslInfoImport(ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
         adif::services::EqslInfoReply e = adif::services::parseEqslInfoReply(ADIFStd(reply));
         if (error || status < 200 || status >= 300 || !e.ok) {
@@ -656,7 +654,7 @@ void clublogBatch(Upload &u, const std::string &call, size_t from, int waits) {
     [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to Club Log…",
                                        {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
-    ADIFClubLogBatch(agent(), ADIFString(adif::services::clublogBatchJson(qsos)), ^(NSInteger status, NSString *body, long long retryAfter, NSString *error) {
+    ADIFClubLogBatch(ADIFString(adif::services::clublogBatchJson(qsos)), ^(NSInteger status, NSString *body, long long retryAfter, NSString *error) {
         if (pu->run != run) return;
         if (error) {
             for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
@@ -750,7 +748,7 @@ void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog
     std::vector<int> groups = log.groups;
     [u.w.pane setStatus:ADIFString(trf("Sending the log for {park} ({qsos}) to ClubsOTA…", {{"park", park}, {"qsos", plural(groups.size(), "QSO")}}))
              severity:-1];
-    ADIFClubsotaLog(agent(), ADIFString(adif::services::clubsotaLogJson(file, park)), ^(NSInteger status, NSString *reply, NSString *error) {
+    ADIFClubsotaLog(ADIFString(adif::services::clubsotaLogJson(file, park)), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
         adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(reply));
         if (error || status < 200 || status >= 300 || !r.ok) {
@@ -804,7 +802,7 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
     [u.w.pane setStatus:ADIFString(trf("Sending QSOs {from} to {to} of {count} to DxQSO…",
                                        {{"from", std::to_string(from + 1)}, {"to", std::to_string(to)}, {"count", std::to_string(u.sent.size())}}))
              severity:-1];
-    ADIFDxqsoUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+    ADIFDxqsoUpload(ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
         adif::services::DxqsoReply r = adif::services::parseDxqsoReply(ADIFStd(reply), (long)status);
         if (error || !r.ok) {
@@ -863,7 +861,7 @@ void qrzcqSend(Upload &u, const std::string &file) {
     }
     settings::qrzcqLastUpload.set(now);
     [u.w.pane setStatus:ADIFString(trf("Sending {qsos} to QRZCQ…", {{"qsos", plural(u.sent.size(), "QSO")}})) severity:-1];
-    ADIFQrzcqLogUpload(agent(), ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
+    ADIFQrzcqLogUpload(ADIFString(file), ^(NSInteger status, NSString *reply, NSString *error) {
         if (pu->run != run) return;
         adif::services::QrzcqReply r = adif::services::parseQrzcqReply(ADIFStd(reply));
         bool ok = !error && status >= 200 && status < 300 && r.ok;
@@ -883,7 +881,7 @@ void qrzcqSend(Upload &u, const std::string &file) {
 // is finished, Stop is pressed, or a quarter of an hour has passed.
 void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime started) {
     Upload *pu = &u;
-    ADIFWrlImportStatus(agent(), ADIFString(importId), ^(const adif::WrlImport &imp, long long retryAfter, NSString *error) {
+    ADIFWrlImportStatus(ADIFString(importId), ^(const adif::WrlImport &imp, long long retryAfter, NSString *error) {
         if (pu->run != run) return;
         if (!error && adif::wrlImportFinished(imp.status)) {
             bool all = adif::wrlImportAllIn(imp, pu->sent.size());
@@ -922,7 +920,7 @@ void recordResult(Upload &u, size_t i, bool ok, const std::string &text, int sev
 void hrdlogSend(Upload &u, size_t i, bool update, void (^later)(void)) {
     Upload *pu = &u;
     unsigned run = u.run;
-    ADIFHrdlogSend(agent(), ADIFString(u.sent[i].adi), update ? ADIFString(u.sent[i].key) : nil, ^(const adif::HrdlogReply &r, NSString *error) {
+    ADIFHrdlogSend(ADIFString(u.sent[i].adi), update ? ADIFString(u.sent[i].key) : nil, ^(const adif::HrdlogReply &r, NSString *error) {
         if (pu->run != run) return;
         if (error) {
             recordResult(*pu, i, false, trf("not sent: {why}", {{"why", ADIFStd(error)}}), 2);
@@ -953,7 +951,7 @@ void hamqthSend(Upload &u, size_t i, bool replace, void (^later)(void)) {
         size_t at = json.rfind(",\"original\":");
         if (at != std::string::npos) json = json.substr(0, at) + "}";
     }
-    ADIFHamqthSendQso(agent(), ADIFString(json), replace, ^(NSInteger status, NSString *detail, NSString *error) {
+    ADIFHamqthSendQso(ADIFString(json), replace, ^(NSInteger status, NSString *detail, NSString *error) {
         if (pu->run != run) return;
         std::string why = ADIFStd(detail);
         if (error) {
@@ -1015,7 +1013,7 @@ void sendNext(Upload &u) {
     if (qrz) {
         // M (changed since upload), or sending again one already uploaded: replace QRZ's copy.
         bool replace = u.items[u.sent[i].row].replace || u.items[u.sent[i].row].done;
-        ADIFQrzLogbookInsert(agent(), ADIFString(u.sent[i].adi), replace, ^(NSString *reply, NSString *error) {
+        ADIFQrzLogbookInsert(ADIFString(u.sent[i].adi), replace, ^(NSString *reply, NSString *error) {
             if (error) {
                 recordResult(*pu, i, false, trf("not sent: {why}", {{"why", ADIFStd(error)}}), 2);
                 pu->fatal = trf("Stopped: {why}.", {{"why", ADIFStd(error)}});
@@ -1047,7 +1045,7 @@ void sendNext(Upload &u) {
         wavelogSend(u, i, later);
     } else {
         std::string file = u.sent[i].adi;
-        ADIFEqslUpload(agent(), ADIFString(file), @"adiflint.adi", ^(NSString *reply, NSString *error) {
+        ADIFEqslUpload(ADIFString(file), @"adiflint.adi", ^(NSString *reply, NSString *error) {
             if (error) {
                 recordResult(*pu, i, false, trf("not sent: {why}", {{"why", ADIFStd(error)}}), 2);
                 pu->fatal = trf("Stopped: {why}.", {{"why", ADIFStd(error)}});
@@ -1187,7 +1185,7 @@ void startUpload(Upload &u) {
                 [u.w.pane setStatus:ADIFString(trf("Starting an import of {qsos} at World Radio League…", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
                 unsigned run = u.run;
                 NSString *adi = ADIFString(file);
-                ADIFWrlStartImport(agent(), ^(const adif::WrlImport &imp, NSString *error) {
+                ADIFWrlStartImport(^(const adif::WrlImport &imp, NSString *error) {
                     if (pu->run != run) return;
                     if (error || pu->cancelled) {
                         for (size_t i = 0; i < pu->sent.size(); ++i) recordResult(*pu, i, false, tr("not sent"), error ? 2 : 1);
@@ -1196,7 +1194,7 @@ void startUpload(Upload &u) {
                     }
                     [pu->w.pane setStatus:ADIFString(trf("Sending {qsos} to World Radio League…", {{"qsos", plural(pu->sent.size(), "QSO")}})) severity:-1];
                     std::string importId = imp.id;
-                    ADIFWrlUploadFile(agent(), ADIFString(imp.uploadUrl), adi, ^(NSString *err) {
+                    ADIFWrlUploadFile(ADIFString(imp.uploadUrl), adi, ^(NSString *err) {
                         if (pu->run != run) return;
                         if (err) {
                             for (size_t i = 0; i < pu->sent.size(); ++i) recordResult(*pu, i, false, tr("not sent"), 2);

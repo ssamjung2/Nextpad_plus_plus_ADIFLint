@@ -108,19 +108,6 @@ static NSString *callOfAdi(NSString *adi) {
 
 // ── HTTP and XML helpers ────────────────────────────────────────────────────
 
-static NSURLSession *lookupSession() {
-    static NSURLSession *session;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        c.timeoutIntervalForRequest = 20;
-        c.timeoutIntervalForResource = 120;
-        c.URLCache = nil;
-        session = [NSURLSession sessionWithConfiguration:c];
-    });
-    return session;
-}
-
 static NSString *encode(NSString *v) {
     static NSCharacterSet *allowed;
     static dispatch_once_t once;
@@ -138,7 +125,7 @@ static void httpSend(NSURLRequest *request, void (^done)(NSData *body, NSString 
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, why); });
         return;
     }
-    NSURLSessionDataTask *task = [lookupSession()
+    NSURLSessionDataTask *task = [ADIFSession(ADIFSessionServices)
         dataTaskWithRequest:request
           completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
               NSString *problem = nil;
@@ -473,7 +460,7 @@ static void lotwDownload(NSString *from, NSString *to, void (^done)(NSString *ad
 
 // ── Test a saved credential ─────────────────────────────────────────────────
 
-static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData *json,
+static void wrlRequest(NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error));
 static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message));
 static NSString *fakeText(NSString *relative);
@@ -509,8 +496,6 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kQrzLogbookApi]];
         r.HTTPMethod = @"POST";
         [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-        // "All applications ... *MUST* provide an identifiable user agent header" (ApplicationName/version): as uploads do.
-        [r setValue:[NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION] forHTTPHeaderField:@"User-Agent"];
         r.HTTPBody = [@(adif::qrzStatusBody(key.UTF8String ?: "").c_str()) dataUsingEncoding:NSUTF8StringEncoding];
         httpSend(r, ^(NSData *body, NSString *error) {
             if (error) done(NO, [@"QRZ.com: " stringByAppendingString:error]);
@@ -545,7 +530,7 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
             dispatch_async(dispatch_get_main_queue(), ^{ handle(data, 0, data ? nil : @"bad test data"); });
             return;
         }
-        wrlRequest([NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION], @"GET", @"/v1/me", nil, handle);
+        wrlRequest(@"GET", @"/v1/me", nil, handle);
         return;
     }
     if (!canTest(source)) {
@@ -639,7 +624,7 @@ void integrations::registerBuiltinProviders() {
     }
 }
 
-void ADIFFetchPotaSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
+void ADIFFetchPotaSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"pota/spots.json"]];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -650,7 +635,6 @@ void ADIFFetchPotaSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *s
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://api.pota.app/spot/activator"]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpSend(r, ^(NSData *body, NSString *error) {
         if (error) {
@@ -685,7 +669,7 @@ static void httpExchangeHeaders(NSURLRequest *request, void (^done)(NSInteger st
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, nil, why); });
         return;
     }
-    NSURLSessionDataTask *task = [lookupSession()
+    NSURLSessionDataTask *task = [ADIFSession(ADIFSessionServices)
         dataTaskWithRequest:request
           completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
               NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
@@ -704,18 +688,17 @@ static NSString *text(NSData *d) {
     return [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
 }
 
-static NSMutableURLRequest *multipartRequest(NSString *url, NSString *agent, const std::vector<adif::MultipartPart> &parts) {
+static NSMutableURLRequest *multipartRequest(NSString *url, const std::vector<adif::MultipartPart> &parts) {
     std::string boundary = "ADIFLint-" + std::string([NSUUID UUID].UUIDString.UTF8String);
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
     r.HTTPMethod = @"POST";
     [r setValue:[NSString stringWithFormat:@"multipart/form-data; boundary=%s", boundary.c_str()] forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     std::string body = adif::multipartBody(parts, boundary);
     r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
     return r;
 }
 
-void ADIFQrzLogbookInsert(NSString *agent, NSString *adi, BOOL replace, void (^done)(NSString *reply, NSString *error)) {
+void ADIFQrzLogbookInsert(NSString *adi, BOOL replace, void (^done)(NSString *reply, NSString *error)) {
     NSString *label = logbookLabel(ADIFSourceQRZLogbook, callOfAdi(adi));
     NSString *key = label ? savedSecret(ADIFSourceQRZLogbook, label) : nil;
     if (!key.length) {
@@ -734,7 +717,6 @@ void ADIFQrzLogbookInsert(NSString *agent, NSString *adi, BOOL replace, void (^d
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kQrzLogbookApi]];
     r.HTTPMethod = @"POST";
     [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];  // QRZ requires an identifiable User-Agent
     std::string body = adif::qrzInsertBody(key.UTF8String ?: "", adi.UTF8String ?: "", replace);
     r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
@@ -744,12 +726,11 @@ void ADIFQrzLogbookInsert(NSString *agent, NSString *adi, BOOL replace, void (^d
     });
 }
 
-// A Club Log REST request with the saved token: "Authorization: Bearer cl_…" and a User-Agent naming ADIF Lint.
-static NSMutableURLRequest *clublogRequest(NSString *agent, NSString *method, NSString *path, NSString *token) {
+// A Club Log REST request with the saved token: "Authorization: Bearer cl_…" (the session's User-Agent names ADIF Lint).
+static NSMutableURLRequest *clublogRequest(NSString *method, NSString *path, NSString *token) {
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[kClubLogApi stringByAppendingString:path]]];
     r.HTTPMethod = method;
     [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     return r;
 }
@@ -762,8 +743,7 @@ static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *messag
         dispatch_async(dispatch_get_main_queue(), ^{ done(YES, T(@"Club Log accepted the token (test data).")); });
         return;
     }
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
-    httpExchange(clublogRequest(agent, @"GET", @"/me/usage?days=1", token ?: @""), ^(NSInteger status, NSData *body, NSString *error) {
+    httpExchange(clublogRequest(@"GET", @"/me/usage?days=1", token ?: @""), ^(NSInteger status, NSData *body, NSString *error) {
         if (error) {
             done(NO, [@"Club Log: " stringByAppendingString:error]);
             return;
@@ -778,7 +758,7 @@ static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *messag
     });
 }
 
-void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error)) {
+void ADIFClubLogBatch(NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error)) {
     NSString *token = savedSecret(ADIFSourceClubLog);
     if (!token.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, 0, T(@"No Club Log token yet. Add it in Settings.")); });
@@ -797,7 +777,7 @@ void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger st
         dispatch_async(dispatch_get_main_queue(), ^{ done(200, text(reply), 0, nil); });
         return;
     }
-    NSMutableURLRequest *r = clublogRequest(agent, @"POST", @"/qso/batch", token);
+    NSMutableURLRequest *r = clublogRequest(@"POST", @"/qso/batch", token);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
     httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
@@ -808,7 +788,7 @@ void ADIFClubLogBatch(NSString *agent, NSString *json, void (^done)(NSInteger st
     });
 }
 
-void ADIFEqslUpload(NSString *agent, NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error)) {
+void ADIFEqslUpload(NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error)) {
     NSString *user = savedUser(ADIFSourceEQSL), *password = savedSecret(ADIFSourceEQSL);
     if (!user.length || !password.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No eQSL account yet. Add it in Settings.")); });
@@ -825,7 +805,7 @@ void ADIFEqslUpload(NSString *agent, NSString *adiFile, NSString *fileName, void
     std::vector<adif::MultipartPart> parts = {{"EQSL_USER", user.UTF8String, ""},
                                               {"EQSL_PSWD", password.UTF8String, ""},
                                               {"Filename", adiFile.UTF8String ?: "", fileName.UTF8String ?: "log.adi"}};
-    httpExchange(multipartRequest(kEqslImport, agent, parts), ^(NSInteger status, NSData *data, NSString *error) {
+    httpExchange(multipartRequest(kEqslImport, parts), ^(NSInteger status, NSData *data, NSString *error) {
         if (error) done(nil, error);
         else if (status != 200) done(nil, [NSString stringWithFormat:T(@"HTTP %ld from eQSL (the service may be down; try again later)"), (long)status]);
         else done(text(data), nil);
@@ -990,7 +970,7 @@ static BOOL fakeWrl(NSString *name, NSInteger *status, NSData **body, long long 
 
 static NSString *const kHrdlogNewEntry = @"https://robot.hrdlog.net/NewEntry.aspx";
 
-void ADIFHrdlogSend(NSString *agent, NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error)) {
+void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error)) {
     NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
     if (!call.length || !code.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(adif::HrdlogReply(), T(@"No HRDLog.net callsign and upload code yet. Add them in Settings.")); });
@@ -1006,7 +986,6 @@ void ADIFHrdlogSend(NSString *agent, NSString *adi, NSString *key, void (^done)(
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kHrdlogNewEntry]];
     r.HTTPMethod = @"POST";
     [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     std::string body = adif::hrdlogBody(call.UTF8String, code.UTF8String, "ADIF Lint", adi.UTF8String ?: "", key.UTF8String ?: "");
     r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
@@ -1031,7 +1010,7 @@ static NSString *problemDetail(NSData *body) {
     return [[d substringToIndex:[d rangeOfComposedCharacterSequenceAtIndex:300].location] stringByAppendingString:@"…"];  // between letters
 }
 
-static void hamqthLogin(NSString *agent, void (^done)(NSString *token, NSString *error)) {
+static void hamqthLogin(void (^done)(NSString *token, NSString *error)) {
     if (hamqthToken && [hamqthTokenUntil timeIntervalSinceNow] > 60) {
         done(hamqthToken, nil);
         return;
@@ -1050,7 +1029,6 @@ static void hamqthLogin(NSString *agent, void (^done)(NSString *token, NSString 
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[kHamqthApi stringByAppendingString:@"login"]]];
     r.HTTPMethod = @"POST";
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"callsign" : call, @"password" : password} options:0 error:nil];
     httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
         if (error) {
@@ -1075,11 +1053,11 @@ static void hamqthLogin(NSString *agent, void (^done)(NSString *token, NSString 
     });
 }
 
-void ADIFHamqthSendQso(NSString *agent, NSString *json, BOOL replace, void (^done)(NSInteger status, NSString *detail, NSString *error)) {
+void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger status, NSString *detail, NSString *error)) {
     __block BOOL retried = NO;
     __block void (^attempt)(void);
     attempt = ^{
-        hamqthLogin(agent, ^(NSString *token, NSString *error) {
+        hamqthLogin(^(NSString *token, NSString *error) {
             if (error) {
                 done(0, nil, error);
                 attempt = nil;
@@ -1096,7 +1074,6 @@ void ADIFHamqthSendQso(NSString *agent, NSString *json, BOOL replace, void (^don
             r.HTTPMethod = replace ? @"PUT" : @"POST";
             [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
             [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-            [r setValue:agent forHTTPHeaderField:@"User-Agent"];
             [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
             r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
             httpExchange(r, ^(NSInteger status, NSData *body, NSString *err) {
@@ -1121,7 +1098,7 @@ void ADIFHamqthSendQso(NSString *agent, NSString *json, BOOL replace, void (^don
 static NSString *fakeWrlFile;  // test mode: the last file sent, for the import's counts
 static int fakeWrlPolls;
 
-static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData *json,
+static void wrlRequest(NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error)) {
     NSString *key = savedSecret(ADIFSourceWRL);
     if (!key.length) {
@@ -1131,7 +1108,6 @@ static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[kWrlApi stringByAppendingString:path]]];
     r.HTTPMethod = method;
     [r setValue:[@"Bearer " stringByAppendingString:key] forHTTPHeaderField:@"Authorization"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     if (json) {
         [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
@@ -1145,7 +1121,7 @@ static void wrlRequest(NSString *agent, NSString *method, NSString *path, NSData
     });
 }
 
-void ADIFWrlStartImport(NSString *agent, void (^done)(const adif::WrlImport &imp, NSString *error)) {
+void ADIFWrlStartImport(void (^done)(const adif::WrlImport &imp, NSString *error)) {
     NSData *json = [NSJSONSerialization dataWithJSONObject:@{@"programId" : @"ADIF Lint"} options:0 error:nil];
     void (^handle)(NSDictionary *, long long, NSString *) = ^(NSDictionary *data, long long, NSString *error) {
         adif::WrlImport imp = data ? wrlImportFrom(data) : adif::WrlImport();
@@ -1167,14 +1143,13 @@ void ADIFWrlStartImport(NSString *agent, void (^done)(const adif::WrlImport &imp
         dispatch_async(dispatch_get_main_queue(), ^{ wrlReply(status, body, retry, nil, handle); });
         return;
     }
-    wrlRequest(agent, @"POST", @"/v1/imports", json, handle);
+    wrlRequest(@"POST", @"/v1/imports", json, handle);
 }
 
-static void wrlPut(NSString *agent, NSURL *url, NSData *file, int tries, void (^done)(NSString *error)) {
+static void wrlPut(NSURL *url, NSData *file, int tries, void (^done)(NSString *error)) {
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
     r.HTTPMethod = @"PUT";
     [r setValue:@"text/plain" forHTTPHeaderField:@"Content-Type"];  // and no API key: the address carries its own token
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = file;
     httpExchange(r, ^(NSInteger status, NSData *, NSString *error) {
         if (!error && status >= 200 && status < 300) {
@@ -1184,12 +1159,12 @@ static void wrlPut(NSString *agent, NSURL *url, NSData *file, int tries, void (^
         NSString *why = error ?: [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host];
         // "If a PUT fails part-way, send it again" (the API's createImport); not for a refusal.
         if (tries < 2 && !ADIFOffline() && (error || status >= 500))
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ wrlPut(agent, url, file, tries + 1, done); });
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ wrlPut(url, file, tries + 1, done); });
         else done(why);
     });
 }
 
-void ADIFWrlUploadFile(NSString *agent, NSString *url, NSString *adiFile, void (^done)(NSString *error)) {
+void ADIFWrlUploadFile(NSString *url, NSString *adiFile, void (^done)(NSString *error)) {
     NSURL *u = [NSURL URLWithString:url];
     if (![u.scheme.lowercaseString isEqualToString:@"https"] || !u.host.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(T(@"World Radio League gave an upload address that isn't HTTPS, so nothing was sent.")); });
@@ -1202,10 +1177,10 @@ void ADIFWrlUploadFile(NSString *agent, NSString *url, NSString *adiFile, void (
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil); });
         return;
     }
-    wrlPut(agent, u, file, 1, done);
+    wrlPut(u, file, 1, done);
 }
 
-void ADIFWrlImportStatus(NSString *agent, NSString *importId, void (^done)(const adif::WrlImport &imp, long long retryAfter, NSString *error)) {
+void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport &imp, long long retryAfter, NSString *error)) {
     // An id is a UUID: nothing else goes into the path.
     NSCharacterSet *notUuid = [[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF-"] invertedSet];
     if (!importId.length || [importId rangeOfCharacterFromSet:notUuid].location != NSNotFound) {
@@ -1237,17 +1212,16 @@ void ADIFWrlImportStatus(NSString *agent, NSString *importId, void (^done)(const
         dispatch_async(dispatch_get_main_queue(), ^{ wrlReply(status, body, retry, nil, handle); });
         return;
     }
-    wrlRequest(agent, @"GET", [@"/v1/imports/" stringByAppendingString:importId], nil, handle);
+    wrlRequest(@"GET", [@"/v1/imports/" stringByAppendingString:importId], nil, handle);
 }
 
 // One FETCH page; then the next from the highest APP_QRZLOG_LOGID + 1, until a short page.
-static void qrzFetchPage(NSString *agent, NSString *key, std::string between, long long after, NSMutableString *all, int pages,
+static void qrzFetchPage(NSString *key, std::string between, long long after, NSMutableString *all, int pages,
                          void (^done)(NSString *adif, NSString *error)) {
     const int kMax = 250;
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kQrzLogbookApi]];
     r.HTTPMethod = @"POST";
     [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     std::string body = adif::qrzFetchBody(key.UTF8String ?: "", after, kMax, between);
     r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
@@ -1286,14 +1260,14 @@ static void qrzFetchPage(NSString *agent, NSString *key, std::string between, lo
             done(all, nil);
             return;
         }
-        qrzFetchPage(agent, key, between, highest + 1, all, pages + 1, done);
+        qrzFetchPage(key, between, highest + 1, all, pages + 1, done);
     });
 }
 
 // QRZ.com Logbook FETCH (www.qrz.com/docs/logbook/QRZLogbookAPI.html, updated
 // 2025-03-07): every record (STATUS:ALL is the default), or those BETWEEN two
 // QSO dates, 250 at a time.
-static void qrzDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
+static void qrzDownload(NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
     if (fakeNet()) {
         NSString *body = fakeText(@"qrzlog/fetch.txt");
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -1315,13 +1289,13 @@ static void qrzDownload(NSString *agent, NSString *from, NSString *to, void (^do
         std::string f = from.UTF8String, t = to.UTF8String;
         between = f.substr(0, 4) + "-" + f.substr(4, 2) + "-" + f.substr(6) + "+" + t.substr(0, 4) + "-" + t.substr(4, 2) + "-" + t.substr(6);
     }
-    qrzFetchPage(agent, key, between, 0, [NSMutableString string], 1, done);
+    qrzFetchPage(key, between, 0, [NSMutableString string], 1, done);
 }
 
 // eQSL DownloadInBox (www.eqsl.cc/qslcard/DownloadInBox.txt, revised 2025-10-12):
 // the eQSLs other stations sent you, optionally for QSO dates LimitDateLo to
 // LimitDateHi (MM/DD/YYYY).
-static void eqslDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
+static void eqslDownload(NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
     if (fakeNet()) {
         NSString *adif = fakeText(@"eqsl/inbox.adi");
         dispatch_async(dispatch_get_main_queue(), ^{ done(adif, adif ? nil : @"no test InBox"); });
@@ -1344,7 +1318,6 @@ static void eqslDownload(NSString *agent, NSString *from, NSString *to, void (^d
     }
     NSURL *url = [NSURL URLWithString:address];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
         if (error || status != 200) {
             done(nil, error ?: [NSString stringWithFormat:T(@"HTTP %ld from eQSL"), (long)status]);
@@ -1362,7 +1335,6 @@ static void eqslDownload(NSString *agent, NSString *from, NSString *to, void (^d
             return;
         }
         NSMutableURLRequest *get = [NSMutableURLRequest requestWithURL:file.absoluteURL];
-        [get setValue:agent forHTTPHeaderField:@"User-Agent"];
         httpExchange(get, ^(NSInteger st, NSData *adi, NSString *err) {
             if (err || st != 200) done(nil, err ?: [NSString stringWithFormat:T(@"HTTP %ld from eQSL"), (long)st]);
             else done(text(adi), nil);
@@ -1370,21 +1342,20 @@ static void eqslDownload(NSString *agent, NSString *from, NSString *to, void (^d
     });
 }
 
-static void eqslInfoDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error));
-static void dxqsoDownload(NSString *agent, void (^done)(NSString *adif, NSString *error));
+static void eqslInfoDownload(NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error));
+static void dxqsoDownload(void (^done)(NSString *adif, NSString *error));
 
 void ADIFDownloadSiteQsos(adif::ImportSite site, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
     switch (site) {
         case adif::ImportSite::LoTW: lotwDownload(from, to, done); return;
-        case adif::ImportSite::QRZLogbook: qrzDownload(agent, from, to, done); return;
-        case adif::ImportSite::EQSL: eqslDownload(agent, from, to, done); return;
-        case adif::ImportSite::EqslInfo: eqslInfoDownload(agent, from, to, done); return;
-        case adif::ImportSite::DxQSO: dxqsoDownload(agent, done); return;  // every page; Imports keeps the dates asked for
+        case adif::ImportSite::QRZLogbook: qrzDownload(from, to, done); return;
+        case adif::ImportSite::EQSL: eqslDownload(from, to, done); return;
+        case adif::ImportSite::EqslInfo: eqslInfoDownload(from, to, done); return;
+        case adif::ImportSite::DxQSO: dxqsoDownload(done); return;  // every page; Imports keeps the dates asked for
     }
 }
 
-void ADIFFetchWwffSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
+void ADIFFetchWwffSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"wwff/spots.json"]];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -1395,7 +1366,6 @@ void ADIFFetchWwffSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *s
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://spots.wwff.co/static/spots.json"]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpSend(r, ^(NSData *body, NSString *error) {
         if (error) {
             done(nil, error);
@@ -1407,7 +1377,7 @@ void ADIFFetchWwffSpots(NSString *agent, void (^done)(NSArray<NSDictionary *> *s
     });
 }
 
-void ADIFFetchSpotholePrograms(NSString *agent, void (^done)(NSArray<NSDictionary *> *programs, NSString *error)) {
+void ADIFFetchSpotholePrograms(void (^done)(NSArray<NSDictionary *> *programs, NSString *error)) {
     auto parse = ^NSArray<NSDictionary *> *(NSData *d) {
         id json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
         NSArray *list = [json isKindOfClass:NSDictionary.class] ? json[@"activities"] : nil;
@@ -1425,7 +1395,6 @@ void ADIFFetchSpotholePrograms(NSString *agent, void (^done)(NSArray<NSDictionar
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://spothole.app/api/v3/options"]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpSend(r, ^(NSData *body, NSString *error) {
         if (error) {
@@ -1437,7 +1406,7 @@ void ADIFFetchSpotholePrograms(NSString *agent, void (^done)(NSArray<NSDictionar
     });
 }
 
-void ADIFFetchSpotholeSpots(NSString *agent, NSString *programs, void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
+void ADIFFetchSpotholeSpots(NSString *programs, void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"spothole/spots.json"]];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -1451,7 +1420,6 @@ void ADIFFetchSpotholeSpots(NSString *agent, NSString *programs, void (^done)(NS
     c.queryItems = @[ [NSURLQueryItem queryItemWithName:@"activity" value:programs], [NSURLQueryItem queryItemWithName:@"allow_qrt" value:@"false"],
                       [NSURLQueryItem queryItemWithName:@"max_age" value:@"3600"] ];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:c.URL];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpSend(r, ^(NSData *body, NSString *error) {
         if (error) {
@@ -1464,7 +1432,7 @@ void ADIFFetchSpotholeSpots(NSString *agent, NSString *programs, void (^done)(NS
     });
 }
 
-void ADIFFetchSpotholeMapSpots(NSString *agent, NSString *programs, long long receivedSince, long long maxAge,
+void ADIFFetchSpotholeMapSpots(NSString *programs, long long receivedSince, long long maxAge,
                                void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     NSURLComponents *c = [NSURLComponents componentsWithString:@"https://spothole.app/api/v3/spots"];
     NSMutableArray *q = [NSMutableArray arrayWithArray:@[
@@ -1485,7 +1453,6 @@ void ADIFFetchSpotholeMapSpots(NSString *agent, NSString *programs, long long re
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:c.URL];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpSend(r, ^(NSData *body, NSString *error) {
         if (error) {
@@ -1498,7 +1465,7 @@ void ADIFFetchSpotholeMapSpots(NSString *agent, NSString *programs, long long re
     });
 }
 
-void ADIFFetchPskReports(NSString *agent, NSString *url, void (^done)(NSData *xml, NSString *error)) {
+void ADIFFetchPskReports(NSString *url, void (^done)(NSData *xml, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         fakeUploadLog([@"PSKREPORTER " stringByAppendingString:url]);
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"pskreporter/query.xml"]];
@@ -1511,22 +1478,20 @@ void ADIFFetchPskReports(NSString *agent, NSString *url, void (^done)(NSData *xm
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:u];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpSend(r, done);
 }
 
-void ADIFDownloadLotwUsers(NSString *agent, void (^done)(NSData *body, NSString *error)) {
+void ADIFDownloadLotwUsers(void (^done)(NSData *body, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"lotw/lotw-user-activity.csv"]];
         dispatch_async(dispatch_get_main_queue(), ^{ done(d, d ? nil : @"no test LoTW user list"); });
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://lotw.arrl.org/lotw-user-activity.csv"]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpSend(r, done);
 }
 
-void ADIFDownloadIotaGroups(NSString *agent, void (^done)(NSData *body, NSString *error)) {
+void ADIFDownloadIotaGroups(void (^done)(NSData *body, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"iota/groups.json"]];
         dispatch_async(dispatch_get_main_queue(), ^{ done(d, d ? nil : @"no test IOTA group list"); });
@@ -1534,24 +1499,22 @@ void ADIFDownloadIotaGroups(NSString *agent, void (^done)(NSData *body, NSString
     }
     NSURL *url = [NSURL URLWithString:@"https://www.iota-world.org/islands-on-the-air/downloads/download-file.html?path=groups.json"];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpSend(r, done);
 }
 
-void ADIFDownloadPotaParks(NSString *agent, void (^done)(NSData *body, NSString *error)) {
+void ADIFDownloadPotaParks(void (^done)(NSData *body, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"pota/all_parks_ext.csv"]];
         dispatch_async(dispatch_get_main_queue(), ^{ done(d, d ? nil : @"no test POTA park list"); });
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://pota.app/all_parks_ext.csv"]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpSend(r, done);
 }
 
 // ── Country data ────────────────────────────────────────────────────────────
 
-void ADIFDownloadCountryData(NSString *agent, void (^done)(NSString *ctyCsv, NSString *release, NSString *error)) {
+void ADIFDownloadCountryData(void (^done)(NSString *ctyCsv, NSString *release, NSString *error)) {
     if (fakeNet()) {
         NSString *csv = fakeText(@"cty/cty.csv");
         dispatch_async(dispatch_get_main_queue(), ^{ done(csv, @"bigcty-test", csv ? nil : @"no test country file"); });
@@ -1559,7 +1522,6 @@ void ADIFDownloadCountryData(NSString *agent, void (^done)(NSString *ctyCsv, NSS
     }
     NSURL *list = [NSURL URLWithString:@"https://www.country-files.com/category/big-cty/"];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:list];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
         if (error || status != 200) {
             done(nil, nil, error ?: [NSString stringWithFormat:T(@"HTTP %ld from country-files.com"), (long)status]);
@@ -1577,7 +1539,6 @@ void ADIFDownloadCountryData(NSString *agent, void (^done)(NSString *ctyCsv, NSS
         }
         NSString *zipURL = [page substringWithRange:m.range], *release = [page substringWithRange:[m rangeAtIndex:1]];
         NSMutableURLRequest *get = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:zipURL]];
-        [get setValue:agent forHTTPHeaderField:@"User-Agent"];
         httpExchange(get, ^(NSInteger st, NSData *zip, NSString *err) {
             if (err || st != 200 || zip.length < 100) {
                 done(nil, nil, err ?: [NSString stringWithFormat:T(@"HTTP %ld downloading %@"), (long)st, release]);
@@ -1620,7 +1581,8 @@ static NSString *const kDxqsoApi = @"https://api.dxqso.net";
 // code never travels in the clear.
 static NSString *const kHrdlogOnAir = @"https://robot.hrdlog.net/OnAir.aspx";
 
-static NSString *agentName() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
+// QRZCQ's own agent= parameter: the program's name and version, as QRZ.com XML's is (not the User-Agent, which the session sends).
+static NSString *qrzcqAgent() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
 
 // An account's saved secret (the token or key), or nil; during Test Sign-In, the one typed.
 static NSString *secretOf(const char *id, NSString *label = nil) {
@@ -1632,7 +1594,6 @@ static NSMutableURLRequest *jsonRequest(NSString *url, NSString *method, NSStrin
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
     r.HTTPMethod = method;
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    [r setValue:agentName() forHTTPHeaderField:@"User-Agent"];
     if (bearer.length) [r setValue:[@"Bearer " stringByAppendingString:bearer] forHTTPHeaderField:@"Authorization"];
     return r;
 }
@@ -1666,7 +1627,7 @@ static void testQrzcq(NSString *label, void (^done)(BOOL ok, NSString *message))
         return;
     }
     httpGet([NSURL URLWithString:[NSString stringWithFormat:@"%@?username=%@&password=%@&agent=%@", kQrzcqXml, encode(user ?: @""), encode(pass ?: @""),
-                                                            encode(agentName())]],
+                                                            encode(qrzcqAgent())]],
             handle);
 }
 
@@ -1758,7 +1719,7 @@ static void testOpenHamClock(NSString *label, void (^done)(BOOL ok, NSString *me
     });
 }
 
-void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message)) {
+void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message)) {
     NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
     if (!call.length || !code.length || !hasAccount(ADIFSourceHRDLog)) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No HRDLog.net callsign and upload code yet. Add them in Settings.")); });
@@ -1781,7 +1742,6 @@ void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *ra
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kHrdlogOnAir]];
     r.HTTPMethod = @"POST";
     [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [NSData dataWithBytes:body.data() length:body.size()];
     httpExchange(r, ^(NSInteger status, NSData *data, NSString *error) {
         if (error) done(NO, [@"HRDLog.net: " stringByAppendingString:error]);
@@ -1790,7 +1750,7 @@ void ADIFHrdlogOnAir(NSString *agent, long long hz, NSString *mode, NSString *ra
     });
 }
 
-void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message)) {
+void ADIFClubsotaSpot(NSString *json, void (^done)(BOOL ok, NSString *message)) {
     NSString *token = integrations::usableSecret("clubsota");
     if (!token.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No ClubsOTA token yet. Add it in Settings.")); });
@@ -1810,12 +1770,11 @@ void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSS
     }
     NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:@"/spots"], @"POST", token);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
     httpExchange(r, handle);
 }
 
-void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message)) {
+void ADIFOpenHamClockQso(NSString *json, void (^done)(BOOL ok, NSString *message)) {
     NSString *address = integrations::usableUser("openhamclock"), *key = integrations::usableSecret("openhamclock");
     if (!address.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No OpenHamClock address yet. Add it in Settings.")); });
@@ -1838,7 +1797,6 @@ void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, 
     }
     NSMutableURLRequest *r = jsonRequest([base stringByAppendingString:@"/api/qso-layer"], @"POST", key);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
     httpExchange(r, handle);
 }
@@ -1882,7 +1840,7 @@ static void testWavelog(NSString *label, void (^done)(BOOL ok, NSString *message
     httpExchange(r, handle);
 }
 
-void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *stations, NSString *error)) {
+void ADIFWavelogStations(void (^done)(NSArray<NSDictionary *> *stations, NSString *error)) {
     NSString *address = integrations::usableUser("wavelog"), *key = integrations::usableSecret("wavelog");
     NSString *base = address ? wavelogBase(address) : nil;
     auto parse = ^NSArray<NSDictionary *> *(NSData *d) {
@@ -1905,7 +1863,6 @@ void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *
         return;
     }
     NSMutableURLRequest *r = jsonRequest([NSString stringWithFormat:@"%@/index.php/api/station_info/%@", base, encode(key)], @"GET", nil);
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
         if (error) done(nil, TF(@"Wavelog didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
         else if (status == 401) done(nil, T(@"Wavelog didn't accept the API key."));
@@ -1914,7 +1871,7 @@ void ADIFWavelogStations(NSString *agent, void (^done)(NSArray<NSDictionary *> *
     });
 }
 
-void ADIFWavelogQso(NSString *agent, NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+void ADIFWavelogQso(NSString *stationId, NSString *adifRecord, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *address = integrations::usableUser("wavelog"), *key = integrations::usableSecret("wavelog");
     NSString *base = address ? wavelogBase(address) : nil;
     if (!key.length || (!base && !fakeNet())) {
@@ -1933,7 +1890,6 @@ void ADIFWavelogQso(NSString *agent, NSString *stationId, NSString *adifRecord, 
     std::string json = adif::services::wavelogQsoJson(key.UTF8String, stationId.UTF8String ?: "", adifRecord.UTF8String ?: "");
     NSMutableURLRequest *r = jsonRequest([base stringByAppendingString:@"/index.php/api/qso"], @"POST", nil);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [NSData dataWithBytes:json.data() length:json.size()];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
@@ -1950,7 +1906,7 @@ static size_t recordsIn(NSString *adif) {
     }
 }
 
-void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+void ADIFEqslInfoImport(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *key = integrations::usableSecret("eqsl-info");
     if (!key.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
@@ -1967,12 +1923,11 @@ void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger 
     }
     NSMutableURLRequest *r = jsonRequest([kEqslInfoApi stringByAppendingString:@"/adif/import?mode=skip"], @"POST", key);
     [r setValue:@"text/plain; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [adif dataUsingEncoding:NSUTF8StringEncoding];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-void ADIFClubsotaLog(NSString *agent, NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+void ADIFClubsotaLog(NSString *json, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *token = integrations::usableSecret("clubsota");
     if (!token.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No ClubsOTA token yet. Add it in Settings.")); });
@@ -1987,13 +1942,12 @@ void ADIFClubsotaLog(NSString *agent, NSString *json, void (^done)(NSInteger sta
     }
     NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:@"/logs"], @"POST", token);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [json dataUsingEncoding:NSUTF8StringEncoding];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
 // eQSL.info: your QSOs as ADIF (GET /adif/export, qso:read), from one QSO date to another (YYYY-MM-DD), or all of them.
-static void eqslInfoDownload(NSString *agent, NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
+static void eqslInfoDownload(NSString *from, NSString *to, void (^done)(NSString *adif, NSString *error)) {
     NSString *key = integrations::usableSecret("eqsl-info");
     if (!key.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
@@ -2013,7 +1967,6 @@ static void eqslInfoDownload(NSString *agent, NSString *from, NSString *to, void
     if (range) url = [url stringByAppendingFormat:@"?since=%@&until=%@", dashed(from), dashed(to)];
     NSMutableURLRequest *r = jsonRequest(url, @"GET", key);
     [r setValue:@"text/plain, application/json" forHTTPHeaderField:@"Accept"];  // the file, or a JSON error
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
         if (error) {
             done(nil, [@"eQSL.info: " stringByAppendingString:error]);
@@ -2051,7 +2004,7 @@ static NSMutableURLRequest *dxqsoRequest(NSString *path, NSString *method, NSStr
     return r;
 }
 
-void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+void ADIFDxqsoUpload(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *why = nil;
     NSMutableURLRequest *r = fakeNet() ? nil : dxqsoRequest(@"/upload", @"POST", &why);
     if (!fakeNet() && !r) {
@@ -2085,7 +2038,6 @@ void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger sta
         return;
     }
     [r setValue:@"text/plain; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [adif dataUsingEncoding:NSUTF8StringEncoding];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
@@ -2093,7 +2045,6 @@ void ADIFDxqsoUpload(NSString *agent, NSString *adif, void (^done)(NSInteger sta
 // Your DxQSO log as ADIF: GET /logbook/download?format=adif, a page at a time, each page's X-Next-Token sent back for
 // the next until none comes (or it repeats). Test mode: dxqso/download-1.adi, -2.adi... while they exist.
 struct DxqsoPaging {
-    NSString *agent = nil;
     std::string all;
     std::set<std::string> seen;
     void (^done)(NSString *adif, NSString *error) = nil;
@@ -2125,7 +2076,6 @@ static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
         return;
     }
     [r setValue:@"text/plain, application/json" forHTTPHeaderField:@"Accept"];
-    [r setValue:st->agent forHTTPHeaderField:@"User-Agent"];
     if (token.length) [r setValue:token forHTTPHeaderField:@"X-Next-Token"];
     httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
         if (error || status != 200) {
@@ -2147,16 +2097,15 @@ static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
     });
 }
 
-static void dxqsoDownload(NSString *agent, void (^done)(NSString *adif, NSString *error)) {
+static void dxqsoDownload(void (^done)(NSString *adif, NSString *error)) {
     auto st = std::make_shared<DxqsoPaging>();
-    st->agent = agent;
     st->done = done;
     dxqsoPage(st, nil, 0);
 }
 
 // ── QRZCQ's log upload (alpha) ──
 
-void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
+void ADIFQrzcqLogUpload(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *call = integrations::usableUser("qrzcq-log"), *key = integrations::usableSecret("qrzcq-log");
     if (!call.length || !key.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No QRZCQ logbook key yet. Add it in Settings.")); });
@@ -2171,7 +2120,6 @@ void ADIFQrzcqLogUpload(NSString *agent, NSString *adif, void (^done)(NSInteger 
     }
     NSMutableURLRequest *r = jsonRequest(@"https://ssl.qrzcq.com/api/logupload", @"POST", nil);
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     r.HTTPBody = [NSData dataWithBytes:json.data() length:json.size()];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
@@ -2186,7 +2134,7 @@ static NSString *fixtureFor(NSString *service, NSString *path) {
     return [NSString stringWithFormat:@"%@/%@.json", service, [p stringByReplacingOccurrencesOfString:@"/" withString:@"-"]];
 }
 
-void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+void ADIFClubsotaGet(NSString *path, BOOL signedIn, void (^done)(NSInteger status, NSString *body, NSString *error)) {
     NSString *token = signedIn ? integrations::usableSecret("clubsota") : nil;
     if (signedIn && !token.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No ClubsOTA token yet. Add it in Settings.")); });
@@ -2198,11 +2146,10 @@ void ADIFClubsotaGet(NSString *agent, NSString *path, BOOL signedIn, void (^done
         return;
     }
     NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:path], @"GET", token);
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+void ADIFEqslInfoGet(NSString *path, void (^done)(NSInteger status, NSString *body, NSString *error)) {
     NSString *key = integrations::usableSecret("eqsl-info");
     if (!key.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No eQSL.info API key yet. Add it in Settings.")); });
@@ -2216,11 +2163,10 @@ void ADIFEqslInfoGet(NSString *agent, NSString *path, void (^done)(NSInteger sta
         return;
     }
     NSMutableURLRequest *r = jsonRequest([kEqslInfoApi stringByAppendingString:path], @"GET", key);
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-void ADIFPotaProfileGet(NSString *agent, NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+void ADIFPotaProfileGet(NSString *call, void (^done)(NSInteger status, NSString *body, NSString *error)) {
     NSString *c = [call stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].uppercaseString;
     if (!c.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No callsign yet: set Your Station in Settings.")); });
@@ -2234,12 +2180,11 @@ void ADIFPotaProfileGet(NSString *agent, NSString *call, void (^done)(NSInteger 
     NSString *path = [c stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
     path = [path stringByReplacingOccurrencesOfString:@"/" withString:@"%2F"];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://api.pota.app/profile/" stringByAppendingString:path]]];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSString *body, NSString *error)) {
+void ADIFLotwDxccCredits(void (^done)(NSInteger status, NSString *body, NSString *error)) {
     NSString *label = logbookLabel(ADIFSourceLoTW, yourCall());  // the LoTW account for Your Station's log
     NSString *user = savedUser(ADIFSourceLoTW, label), *pass = savedSecret(ADIFSourceLoTW, label);
     if (!user.length || !pass.length) {
@@ -2255,7 +2200,6 @@ void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSStrin
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://lotw.arrl.org/lotwuser/logbook/qslcards.php?login=%@&password=%@",
                                                                  encode(user), encode(pass)]];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:agent forHTTPHeaderField:@"User-Agent"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) {
         NSString *t = [[NSString alloc] initWithData:body ?: [NSData data] encoding:NSUTF8StringEncoding]
                           ?: [[NSString alloc] initWithData:body ?: [NSData data] encoding:NSISOLatin1StringEncoding];

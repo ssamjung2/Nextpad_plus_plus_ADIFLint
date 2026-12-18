@@ -54,10 +54,6 @@ bool jsonNumber(NSDictionary *d, NSString *key, double *out) {
     return true;
 }
 
-NSString *agent() {
-    return [NSString stringWithFormat:@"ADIF Lint/%s (Nextpad++ plugin; https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint)", ADIFLINT_VERSION];
-}
-
 }  // namespace
 
 // A Spothole spot (GET /api/v3/spots): dx_call, freq (Hz), mode, time (Unix seconds) or time_iso,
@@ -305,7 +301,7 @@ void spotholeFetch() {
         if (wantPrograms)
             for (const std::string &p : f.programs) csv += (csv.empty() ? "" : ",") + p;
         if (wantDx) csv += std::string(csv.empty() ? "" : ",") + "NO_ACTIVITY";  // plain DX spots: the clusters and the RBN Spothole reads
-        ADIFFetchSpotholeMapSpots(agent(), ADIFString(csv), f.receivedSince, kKeep, ^(NSArray<NSDictionary *> *list, NSString *error) {
+        ADIFFetchSpotholeMapSpots(ADIFString(csv), f.receivedSince, kKeep, ^(NSArray<NSDictionary *> *list, NSString *error) {
             f.spotholeBusy = false;
             if (!f.wanted) return;
             if (error) {
@@ -331,7 +327,7 @@ void spotholeFetch() {
         });
     };
     if (!wantPrograms || !f.programs.empty()) return fetch();  // plain DX spots alone need no list of programs
-    ADIFFetchSpotholePrograms(agent(), ^(NSArray<NSDictionary *> *programs, NSString *error) {
+    ADIFFetchSpotholePrograms(^(NSArray<NSDictionary *> *programs, NSString *error) {
         if (error) {
             f.spotholeBusy = false;
             f.spotholeStatus = trf("Spothole: {why}", {{"why", ADIFStd(error)}});
@@ -554,7 +550,7 @@ void clubsotaFetch() {
     if (f.clubsotaBusy) return;
     Config c = config();
     f.clubsotaBusy = true;
-    ADIFClubsotaGet(agent(), c.clubsotaBoard ? @"/spots/board" : @"/spots", NO, ^(NSInteger status, NSString *body, NSString *error) {
+    ADIFClubsotaGet(c.clubsotaBoard ? @"/spots/board" : @"/spots", NO, ^(NSInteger status, NSString *body, NSString *error) {
         f.clubsotaBusy = false;
         if (!f.wanted) return;
         std::vector<adif::Spot> spots;
@@ -643,7 +639,7 @@ void pskFetch() {
     f.pskBusy = true;
     NSString *url = ADIFString(adif::pskQueryUrl(around ? square : call, around ? adif::PskQuery::Grid : adif::PskQuery::Callsign,
                                                  around ? kPskGridWindow : kPskWindow, c.email));
-    ADIFFetchPskReports(agent(), url, ^(NSData *xml, NSString *error) {
+    ADIFFetchPskReports(url, ^(NSData *xml, NSString *error) {
         f.pskBusy = false;
         if (!f.wanted) return;
         std::vector<adif::Spot> reports;

@@ -80,8 +80,7 @@ NSString *ADIFIotaGroupsStatus(void) {
 }
 
 void ADIFUpdateIotaGroups(void (^done)(BOOL ok, NSString *message)) {
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
-    ADIFDownloadIotaGroups(agent, ^(NSData *body, NSString *error) {
+    ADIFDownloadIotaGroups(^(NSData *body, NSString *error) {
         if (error) {
             done(NO, TF(@"Could not download IOTA's group list: {why}", @{@"why" : error}));
             return;

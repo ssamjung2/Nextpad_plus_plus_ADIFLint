@@ -58,8 +58,7 @@ NSString *ADIFCountryDataStatus(void) {
 }
 
 void ADIFUpdateCountryData(void (^done)(BOOL ok, NSString *message)) {
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
-    ADIFDownloadCountryData(agent, ^(NSString *csv, NSString *release, NSString *error) {
+    ADIFDownloadCountryData(^(NSString *csv, NSString *release, NSString *error) {
         if (error) {
             done(NO, error);
             return;

@@ -48,26 +48,44 @@ BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why)) {
     return [[NSWorkspace sharedWorkspace] openURL:u];
 }
 
+// ── Who is asking ─────────────────────────────────────────────────────────
+
+NSString *const ADIFProjectURL = @"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint";
+
+NSString *ADIFProjectPage(NSString *path) { return [NSString stringWithFormat:@"%@/blob/main/%@", ADIFProjectURL, path]; }
+
+NSString *ADIFUserAgent(void) { return [NSString stringWithFormat:@"ADIFLint/%s (+%@)", ADIFLINT_VERSION, ADIFProjectURL]; }
+
+NSURLSession *ADIFSession(ADIFSessionKind kind) {
+    static NSURLSession *sessions[3];
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        for (ADIFSessionKind k : {ADIFSessionServices, ADIFSessionDownloads, ADIFSessionOutlines}) {
+            NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+            c.HTTPAdditionalHeaders = @{@"User-Agent" : ADIFUserAgent()};
+            if (k == ADIFSessionServices) {
+                c.timeoutIntervalForRequest = 20;
+                c.timeoutIntervalForResource = 120;
+                c.URLCache = nil;
+            } else if (k == ADIFSessionDownloads) {
+                c.timeoutIntervalForRequest = 60;
+                c.timeoutIntervalForResource = 900;
+                c.URLCache = nil;
+                c.HTTPMaximumConnectionsPerHost = 4;
+            } else {
+                c.timeoutIntervalForRequest = 240;
+                c.timeoutIntervalForResource = 900;
+                c.HTTPMaximumConnectionsPerHost = 1;  // one request at a time to each server
+            }
+            sessions[k] = [NSURLSession sessionWithConfiguration:c];
+        }
+    });
+    return kind >= ADIFSessionServices && kind <= ADIFSessionOutlines ? sessions[kind] : nil;
+}
+
 // ── Map Detail downloads ──────────────────────────────────────────────────
 
 namespace {
-
-NSURLSession *downloadSession() {
-    static NSURLSession *session;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        c.timeoutIntervalForRequest = 60;
-        c.timeoutIntervalForResource = 900;
-        c.URLCache = nil;
-        c.HTTPMaximumConnectionsPerHost = 4;
-        session = [NSURLSession sessionWithConfiguration:c];
-    });
-    return session;
-}
-
-// Who is asking, as servers like to know: the program and where to find it.
-NSString *userAgent() { return [NSString stringWithFormat:@"ADIFLint/%s (+https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint)", ADIFLINT_VERSION]; }
 
 NSString *fixture(NSURL *url, NSString *folder = @"mapdetail") {
     const char *dir = getenv("ADIFLINT_FAKE_LOOKUP_DIR");
@@ -99,34 +117,22 @@ NSURLSessionTask *ADIFOutlineRequest(NSURL *url, NSString *form, void (^done)(NS
         later(^{ done(d, d ? 200 : 404, d ? nil : @"HTTP 404 (fixture)"); });
         return nil;
     }
-    // Their own session: Overpass may say nothing for minutes while it is busy.
-    static NSURLSession *slow;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        c.timeoutIntervalForRequest = 240;
-        c.timeoutIntervalForResource = 900;
-        c.HTTPMaximumConnectionsPerHost = 1;  // one request at a time to each server
-        slow = [NSURLSession sessionWithConfiguration:c];
-    });
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:userAgent() forHTTPHeaderField:@"User-Agent"];
     if (form) {
         r.HTTPMethod = @"POST";
         [r setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
         r.HTTPBody = [form dataUsingEncoding:NSUTF8StringEncoding];
     }
-    NSURLSessionDataTask *task = [slow dataTaskWithRequest:r
-                                         completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
-                                             NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class]
-                                                                    ? ((NSHTTPURLResponse *)response).statusCode
-                                                                    : 0;
-                                             NSString *problem = err ? err.localizedDescription
-                                                                 : status != 200
-                                                                     ? [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host]
-                                                                     : nil;
-                                             later(^{ done(problem ? nil : data, status, problem); });
-                                                      }];
+    // Their own session: Overpass may say nothing for minutes while it is busy.
+    NSURLSessionDataTask *task = [ADIFSession(ADIFSessionOutlines)
+        dataTaskWithRequest:r
+          completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
+              NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+              NSString *problem = err ? err.localizedDescription
+                                  : status != 200 ? [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host]
+                                                  : nil;
+              later(^{ done(problem ? nil : data, status, problem); });
+          }];
     [task resume];
     return task;
 }
@@ -144,19 +150,15 @@ NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSD
         later(^{ done(d, d ? nil : @"HTTP 404 (fixture)"); });
         return nil;
     }
-    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:userAgent() forHTTPHeaderField:@"User-Agent"];
-    NSURLSessionDataTask *task = [downloadSession() dataTaskWithRequest:r
-                                                      completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
-                                                          NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class]
-                                                                                 ? ((NSHTTPURLResponse *)response).statusCode
-                                                                                 : 0;
-                                                          NSString *problem = err ? err.localizedDescription
-                                                                              : status != 200
-                                                                                  ? [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host]
-                                                                                  : nil;
-                                                          later(^{ done(problem ? nil : data, problem); });
-                                                      }];
+    NSURLSessionDataTask *task = [ADIFSession(ADIFSessionDownloads)
+        dataTaskWithRequest:[NSURLRequest requestWithURL:url]
+          completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
+              NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+              NSString *problem = err ? err.localizedDescription
+                                  : status != 200 ? [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host]
+                                                  : nil;
+              later(^{ done(problem ? nil : data, problem); });
+          }];
     [task resume];
     return task;
 }
@@ -187,11 +189,10 @@ NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, N
         return nil;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
-    [r setValue:userAgent() forHTTPHeaderField:@"User-Agent"];
     [r setValue:[NSString stringWithFormat:@"bytes=%llu-%llu", (unsigned long long)offset, (unsigned long long)(offset + length - 1)]
         forHTTPHeaderField:@"Range"];
     if (etag.length) [r setValue:etag forHTTPHeaderField:@"If-Match"];
-    NSURLSessionDataTask *task = [downloadSession()
+    NSURLSessionDataTask *task = [ADIFSession(ADIFSessionDownloads)
         dataTaskWithRequest:r
           completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
               NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
@@ -214,3 +215,28 @@ NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, N
     [task resume];
     return task;
 }
+
+// ── For the tests ─────────────────────────────────────────────────────────
+
+// One GET through a session to the harness's own server on this Mac (http://127.0.0.1), and to nowhere else: what the server was
+// sent is the harness's to check. `done` on the main queue with the HTTP status (0 when none came, `error` saying why), or -1 when the
+// address isn't the harness's.
+@interface ADIFNetwork : NSObject
+@end
+
+@implementation ADIFNetwork
++ (void)getForTests:(NSString *)url session:(NSInteger)kind done:(void (^)(NSInteger status, NSString *error))done {
+    NSURL *u = [NSURL URLWithString:url ?: @""];
+    NSURLSession *session = ADIFSession((ADIFSessionKind)kind);
+    if (![u.scheme isEqualToString:@"http"] || ![u.host isEqualToString:@"127.0.0.1"] || !session) {
+        later(^{ done(-1, nil); });
+        return;
+    }
+    [[session dataTaskWithRequest:[NSURLRequest requestWithURL:u]
+                completionHandler:^(NSData *, NSURLResponse *response, NSError *err) {
+                    NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+                    NSString *why = err.localizedDescription;
+                    later(^{ done(status, why); });
+                }] resume];
+}
+@end

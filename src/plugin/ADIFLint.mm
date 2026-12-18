@@ -105,7 +105,6 @@
 #endif
 
 static const char kPluginName[] = "ADIF Lint";
-static const char kProjectUrl[] = "https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint";
 
 namespace adiflint {
 
@@ -522,7 +521,7 @@ static void cmdAbout() {
     [alert addButtonWithTitle:T(@"Project Page")];
     [alert addButtonWithTitle:T(@"ADIF Specification")];
     NSModalResponse r = [alert runModal];
-    NSString *url = r == NSAlertSecondButtonReturn  ? @(kProjectUrl)
+    NSString *url = r == NSAlertSecondButtonReturn  ? ADIFProjectURL
                     : r == NSAlertThirdButtonReturn ? @"https://www.adif.org/317/ADIF_317.htm"
                                                     : nil;
     if (url) ADIFOpenURL(url, ^(NSString *why) { ui::tellNotOpened(NSApp.mainWindow, why); });  // About has ended: on the document's window

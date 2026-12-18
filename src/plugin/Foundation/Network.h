@@ -48,3 +48,23 @@ NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSD
 NSURLSessionTask *ADIFOutlineRequest(NSURL *url, NSString *form, void (^done)(NSData *body, NSInteger status, NSString *error));
 NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, NSString *etag,
                                  void (^done)(NSData *bytes, NSString *etag, NSString *error));
+
+// ── Who is asking ──
+
+// The project's home page: About's link, the pages of its docs (ADIFProjectPage) and every request's User-Agent.
+extern NSString *const ADIFProjectURL;
+// A file of the project as its main branch has it, on the home page: ADIFProjectPage(@"docs/RULES.md").
+NSString *ADIFProjectPage(NSString *path);
+// What ADIF Lint tells every server it asks (the User-Agent header): "ADIFLint/<version> (+<ADIFProjectURL>)". Its name and
+// version come first, as QRZ.com's Logbook API asks ("ApplicationName/version"), then where to find out about it.
+NSString *ADIFUserAgent(void);
+
+// The sessions every HTTP request goes through. Each sends ADIFUserAgent with every request, from its configuration's
+// HTTPAdditionalHeaders; a request's own User-Agent would take its place (Apple's NSURLSessionConfiguration
+// HTTPAdditionalHeaders), so none sets one. Ephemeral: nothing is kept on disk.
+typedef NS_ENUM(NSInteger, ADIFSessionKind) {
+    ADIFSessionServices,   // the services' requests (Lookup.h): 20 s for an answer, 120 s in all; nothing cached
+    ADIFSessionDownloads,  // Map Detail's files and other data files: 60 s, 900 s in all; nothing cached; 4 at once to a server
+    ADIFSessionOutlines,   // park outlines: 240 s (Overpass may say nothing for minutes while busy), 900 s in all; one at a time
+};
+NSURLSession *ADIFSession(ADIFSessionKind kind);

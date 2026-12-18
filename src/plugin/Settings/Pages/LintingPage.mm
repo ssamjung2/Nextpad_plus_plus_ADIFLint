@@ -24,7 +24,7 @@ namespace {
 
 // The rules' list: docs/RULES.md, made from the rules' catalogue (src/core/adif_rules.cpp) and not installed with the plugin, so the
 // project's page shows it, as the Map's Help shows the user guide.
-NSString *const kRulesUrl = @"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/blob/main/docs/RULES.md";
+NSString *rulesUrl() { return ADIFProjectPage(@"docs/RULES.md"); }
 
 // What the page shows, in its order: each group's heading, then its rows (Search.h); the page builds its labels from it.
 const settingssearch::Entries &entries() {
@@ -151,7 +151,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 - (void)openRules:(id)sender {
     // Offline Mode refuses it, saying why on Settings' window (or the panel's its section is lent to).
     NSWindow *window = [sender window];
-    ADIFOpenURL(kRulesUrl, ^(NSString *why) { ui::tellNotOpened(window, why); });
+    ADIFOpenURL(rulesUrl(), ^(NSString *why) { ui::tellNotOpened(window, why); });
 }
 
 - (void)adifVersionChosen:(id)sender {

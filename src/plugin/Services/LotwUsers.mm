@@ -62,8 +62,7 @@ NSString *ADIFLotwUsersStatus(void) {
 
 void ADIFUpdateLotwUsers(void (^done)(BOOL ok, NSString *message)) {
     refreshing = true;
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
-    ADIFDownloadLotwUsers(agent, ^(NSData *body, NSString *error) {
+    ADIFDownloadLotwUsers(^(NSData *body, NSString *error) {
         refreshing = false;
         if (error) {
             done(NO, TF(@"Could not download the LoTW user list: {why}", @{@"why" : error}));

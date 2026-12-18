@@ -61,8 +61,7 @@ NSString *ADIFPotaParksStatus(void) {
 }
 
 void ADIFUpdatePotaParks(void (^done)(BOOL ok, NSString *message)) {
-    NSString *agent = [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION];
-    ADIFDownloadPotaParks(agent, ^(NSData *body, NSString *error) {
+    ADIFDownloadPotaParks(^(NSData *body, NSString *error) {
         if (error) {
             done(NO, TF(@"Could not download POTA's park list: {why}", @{@"why" : error}));
             return;

@@ -301,14 +301,12 @@ void finish(const std::string &pipeline, const std::string &account, const std::
 
 std::string adiOf(const adif::FieldList &f) { return adif::buildRecord(f, adif::Layout::RecordPerLine, "\n", adif::LengthUnit::Bytes, true).text; }
 
-std::string agent() { return std::string("ADIFLint/") + ADIFLINT_VERSION; }
-
 // The senders' replies come later: a block keeps a C++ reference as a reference, so each copies what its reply needs.
 void sendQrz(const std::string &pipelineId, const dbn::OutboxQso &item) {
     std::string pipeline = pipelineId;
     struct { long long id; } q = {item.id};
     // A plain INSERT: Sync never adds OPTION=REPLACE (docs/SYNC_PLAN.md, section 5).
-    ADIFQrzLogbookInsert(ADIFString(agent()), ADIFString(adiOf(item.fields)), NO, ^(NSString *reply, NSString *error) {
+    ADIFQrzLogbookInsert(ADIFString(adiOf(item.fields)), NO, ^(NSString *reply, NSString *error) {
         if (error) {
             finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Waiting, ""}}, sy::Outcome::Retry, ADIFStd(error), 0);
             return;
@@ -346,7 +344,7 @@ void sendClubLog(const std::string &pipelineId, const std::vector<dbn::OutboxQso
         finish(pipeline, "clublog", noCall, sy::Outcome::Sent, tr("no STATION_CALLSIGN"), 0);
         return;
     }
-    ADIFClubLogBatch(ADIFString(agent()), ADIFString(adif::services::clublogBatchJson(qsos)),
+    ADIFClubLogBatch(ADIFString(adif::services::clublogBatchJson(qsos)),
                      ^(NSInteger status, NSString *body, long long retryAfter, NSString *error) {
         std::vector<Result> results = noCall;
         auto all = [&](dbn::Delivery state, const std::string &note) {
@@ -392,7 +390,7 @@ void sendEqsl(const std::string &pipelineId, const dbn::OutboxQso &item) {
     std::string pipeline = pipelineId;
     struct { long long id; } q = {item.id};
     std::string file = "ADIF Lint\n<PROGRAMID:9>ADIF Lint<EOH>\n" + adiOf(item.fields);
-    ADIFEqslUpload(ADIFString(agent()), ADIFString(file), @"adiflint.adi", ^(NSString *reply, NSString *error) {
+    ADIFEqslUpload(ADIFString(file), @"adiflint.adi", ^(NSString *reply, NSString *error) {
         if (error) {
             finish(pipeline, "eqsl", {{q.id, dbn::Delivery::Waiting, ""}}, sy::Outcome::Retry, ADIFStd(error), 0);
             return;

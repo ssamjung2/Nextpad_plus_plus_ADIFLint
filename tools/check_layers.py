@@ -48,6 +48,11 @@ tests/, on a retired view identifier (a string literal that is one, or the part 
 selector (a string literal, RETIRED_KEYS) in src/ or tests/, on a view identifier not in lower case (VIEW_IDENT, a string literal in
 src/plugin or tests/harness, its capitals not data: DATA_IDENT), on a retired file, and on a name private to one file (PRIVATE) in
 code anywhere else. The names a stored key, a stored id or another program's data spell the same way are kept, each in STORED with why.
+
+Asking a server (section 10.5, one way to do each common thing): every HTTP request goes through Foundation/Network.mm's sessions
+(ADIFSession), which send the one User-Agent, ADIFUserAgent; the project's address is ADIFProjectURL alone. The check fails, naming the
+file and line, on a session or connection made anywhere else in src/ (NETWORK_MAKERS, in code), and on a "User-Agent" header or the
+project's address in a string literal outside Network.mm. It has no exceptions list.
 """
 import pathlib
 import re
@@ -540,6 +545,33 @@ def vocabulary_check():
     return out
 
 
+NETWORK = 'src/plugin/Foundation/Network.mm'
+NETWORK_MAKERS = re.compile(r'\b(sessionWithConfiguration|sharedSession|NSURLSessionConfiguration|NSURLConnection|NSURLDownload|'
+                            r'CFHTTPMessageCreateRequest|CFReadStreamCreateForHTTPRequest)\b')
+PROJECT_ADDRESS = 'github.com/ssamjung2/Nextpad_plus_plus_ADIFLint'
+
+
+def network_check():
+    """Every session made, User-Agent set or project address spelt outside Foundation/Network.mm, as 'file:line: what' lines."""
+    out = []
+    for p in sorted(p for p in (ROOT / 'src').rglob('*') if p.suffix in ('.h', '.mm', '.cpp', '.m')):
+        rel = p.relative_to(ROOT).as_posix()
+        if rel == NETWORK:
+            continue
+        src = p.read_text(encoding='utf-8')
+        line = lambda offset: src.count('\n', 0, offset) + 1
+        for m in NETWORK_MAKERS.finditer(code_only(src)):
+            out.append(f'{rel}:{line(m.start())}: {m.group(1)}: requests go through Network.h\'s sessions (ADIFSession), '
+                       f'which send the one User-Agent (docs/WINDOWING_ARCHITECTURE.md, 10.5)')
+        for offset, text in literals(src):
+            if 'user-agent' in text.lower():
+                out.append(f'{rel}:{line(offset)}: "{text}": the User-Agent is the sessions\' alone (Network.h, ADIFUserAgent)')
+            if PROJECT_ADDRESS in text:
+                out.append(f'{rel}:{line(offset)}: "{text}": the project\'s address is Network.h\'s ADIFProjectURL '
+                           f'(ADIFProjectPage for a file of it)')
+    return out
+
+
 def main():
     found = violations()
     if '--list' in sys.argv:
@@ -554,6 +586,9 @@ def main():
     words = vocabulary_check()
     for w in words:
         print(f'vocabulary check: {w}')
+    asking = network_check()
+    for a in asking:
+        print(f'network check: {a}')
     allowed = set()
     if EXCEPTIONS.exists():
         for line in EXCEPTIONS.read_text(encoding='utf-8').splitlines():
@@ -565,7 +600,7 @@ def main():
         print(f'layer check: {v} goes up a layer or across content (section 10.3)')
     for v in gone:
         print(f'layer check: {v} is listed in tools/layer_exceptions.txt but no longer exists: remove the line')
-    if new or gone or wrong or keys or words:
+    if new or gone or wrong or keys or words or asking:
         sys.exit(1)
     print(f'layer check: no new import against the layers ({len(allowed)} listed exceptions to remove)')
     print('write check: a document\'s text is written only by editor::applyEdits (Editor/Lint.mm), after its version check')
@@ -573,6 +608,7 @@ def main():
     print(f'vocabulary check: none of {len(RETIRED) + len(RETIRED_FORMS)} retired names, '
           f'{len(RETIRED_IDENTIFIERS) + len(RETIRED_PREFIXES) + len(RETIRED_KEYS)} identifiers or keys, or {len(RETIRED_FILES)} files '
           f'({len(STORED)} stored spellings kept); {len(PRIVATE)} names private to their file')
+    print('network check: every request goes through Network.h\'s sessions, one User-Agent and one project address (Network.mm)')
 
 
 if __name__ == '__main__':
