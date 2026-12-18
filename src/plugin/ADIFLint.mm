@@ -70,6 +70,7 @@
 #import "Foundation/PluginHost.h"
 #import "Foundation/PluginHostInternal.h"
 #import "Services/PotaParks.h"
+#import "UI/Presenting.h"
 #import "Services/Radio.h"
 #import "Tools/Scripts.h"
 #import "Settings/SettingsWindow.h"
@@ -524,7 +525,7 @@ static void cmdAbout() {
     NSString *url = r == NSAlertSecondButtonReturn  ? @(kProjectUrl)
                     : r == NSAlertThirdButtonReturn ? @"https://www.adif.org/317/ADIF_317.htm"
                                                     : nil;
-    if (url) ADIFOpenURL(url);
+    if (url) ADIFOpenURL(url, ^(NSString *why) { ui::tellNotOpened(NSApp.mainWindow, why); });  // About has ended: on the document's window
 }
 
 // ── Content reaching other content ──────────────────────────────────────────

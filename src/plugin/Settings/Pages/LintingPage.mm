@@ -5,6 +5,7 @@
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/SettingsInternal.h"
 
+#import "UI/Presenting.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
@@ -148,7 +149,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 }
 
 - (void)openRules:(id)sender {
-    ADIFOpenURL(kRulesUrl);  // Offline Mode refuses it, saying why
+    // Offline Mode refuses it, saying why on Settings' window (or the panel's its section is lent to).
+    NSWindow *window = [sender window];
+    ADIFOpenURL(kRulesUrl, ^(NSString *why) { ui::tellNotOpened(window, why); });
 }
 
 - (void)adifVersionChosen:(id)sender {

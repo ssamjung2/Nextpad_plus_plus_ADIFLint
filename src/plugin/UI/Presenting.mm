@@ -33,6 +33,16 @@ bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse re
     return true;
 }
 
+void tellNotOpened(NSWindow *window, NSString *why) {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = T(@"Offline mode is on");
+    alert.informativeText = why;
+    [alert addButtonWithTitle:T(@"OK")];
+    theme::host(alert.window);  // before it shows, as every sheet is
+    if (window) [alert beginSheetModalForWindow:window completionHandler:nil];  // a window with a sheet up queues it until that ends
+    else [alert runModal];
+}
+
 // File dialogs. The test harness sets these variables to skip them.
 void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url)) {
     if (window.visible) {  // a window with a sheet up already queues this one until it ends (NSWindow's beginSheet:)

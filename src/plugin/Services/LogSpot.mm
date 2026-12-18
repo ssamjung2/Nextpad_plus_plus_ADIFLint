@@ -188,7 +188,7 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
             std::string key = ref + "|" + band + "|" + mode;
             if (recent(potaSpotted, key, now))
                 put(kPota, tr("pota.app: opened for this park, band and mode in the last 10 minutes."));
-            else if (ADIFOpenURL(@"https://pota.app/")) {
+            else if (ADIFOpenURL(@"https://pota.app/", ^(NSString *why) { put(kPota, ADIFStd(why)); })) {
                 potaSpotted[key] = now;
                 put(kPota, trf("pota.app opened: spot {call} at {ref}, {khz} kHz {mode}.",
                                {{"call", myCall}, {"ref", ref}, {"khz", adif::spotKhz(khz * 1000)}, {"mode", mode}}));

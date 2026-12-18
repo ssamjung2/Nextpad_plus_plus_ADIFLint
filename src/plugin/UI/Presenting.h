@@ -1,5 +1,6 @@
 // Popovers and sheets (ui::popover, ui::sheet): made and hosted by the theme in one call, so none themes itself. The open and
-// save panels (ui::chooseOpen, ui::chooseSave), and records saved as a CSV file through one (ui::exportCsv).
+// save panels (ui::chooseOpen, ui::chooseSave), and records saved as a CSV file through one (ui::exportCsv). Why a web page
+// didn't open, as a sheet (ui::tellNotOpened).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -20,6 +21,10 @@ NSPopover *popover(NSPopoverBehavior behaviour, NSView *content);
 // `sheet` hosted as a window is (Theme.h's host) and run on `parent` (beginSheet:completionHandler:); `handler`, if any, runs
 // when it ends. With no parent it is only hosted, and the result is NO: the caller shows it as a window of its own.
 bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse returnCode) = nil);
+/// Why a web page didn't open (ADIFOpenURL's `refused`, Offline Mode on), for a window with no status line of its own: an alert with
+/// OK, hosted, run as a sheet on `window` so only that window waits (HIG, Sheets; NSAlert's beginSheetModalForWindow:). With no
+/// window, app-modal (runModal).
+void tellNotOpened(NSWindow *window, NSString *why);
 
 /// A configured open or save panel run as a sheet on `window` (HIG Sheets: a sheet helps with "a scoped task that's closely related to
 /// their current context", such as "choosing a location to save it"), so only that window waits; with no window shown, app-modal.

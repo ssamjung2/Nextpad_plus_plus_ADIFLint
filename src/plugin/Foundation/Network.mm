@@ -27,8 +27,6 @@ NSString *ADIFSlowNetworkReason(void) {
     return T(@"Slow Network Connection is on, so this waits for a faster connection (Settings, General).");
 }
 
-BOOL ADIFOpenURL(NSString *url) { return ADIFOpenURL(url, nil); }
-
 BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why)) {
     NSURL *u = [NSURL URLWithString:url ?: @""];
     if (!u) return NO;
@@ -38,16 +36,9 @@ BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why)) {
         NSString *why = [NSString stringWithFormat:T(@"ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web "
                                                    @"pages again."),
                                                    u.host ?: url];
-        if (const char *log = getenv("ADIFLINT_TEST_URL_LOG"))  // tests: no alert
+        if (const char *log = getenv("ADIFLINT_TEST_URL_LOG"))
             [[NSString stringWithFormat:@"refused %@\n", url] writeToFile:@(log) atomically:YES encoding:NSUTF8StringEncoding error:nil];
-        if (refused) refused(why);  // said in the caller's status line
-        if (refused || getenv("ADIFLINT_TEST_URL_LOG")) return NO;
-        // Elsewhere an alert, its button in the language chosen.
-        NSAlert *alert = [[NSAlert alloc] init];
-        alert.messageText = T(@"Offline mode is on");
-        alert.informativeText = why;
-        [alert addButtonWithTitle:T(@"OK")];
-        [alert runModal];
+        if (refused) refused(why);  // said in the caller's window
         return NO;
     }
     if (const char *log = getenv("ADIFLINT_TEST_URL_LOG")) {

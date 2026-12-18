@@ -72,6 +72,23 @@ void offline() {
     NSWindow *setw = settingsWindow();
     NSSwitch *box = (NSSwitch *)viewWithIdentifier(setw.contentView, @"settings.offline.switch");
     CHECK(box.state == NSControlStateValueOn, "Settings shows Offline Mode on");
+    {  // A window with no status line says why in an alert on it, a sheet (HIG, Sheets): Settings' link to the rules, refused.
+        NSString *shownWas = settingsPageShown();  // shown again after
+        NSButton *rules = (NSButton *)viewWithIdentifier(madeSettingsPage(@"linting"), @"settings.rules.link");
+        [rules performClick:nil];
+        pump(0.4);
+        NSString *refusedUrl = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil];
+        NSWindow *sheet = setw.attachedSheet;
+        NSString *sheetSaid = sheet ? labelContaining(sheet.contentView, @"didn't open") : nil;
+        bool appModal = NSApp.modalWindow != nil && NSApp.modalWindow != sheet;
+        CHECK(rules && [refusedUrl hasPrefix:@"refused https://"] && sheet && !appModal &&
+                  [sheetSaid containsString:@"Turn Offline Mode off in Settings, General"] && labelContaining(sheet.contentView, @"Offline mode is on"),
+              "offline: Settings' rules link not opened (%s), why said on a sheet on Settings' window (%s), not app-modal (%d): %s",
+              refusedUrl.UTF8String, sheet ? "a sheet" : "none", appModal, (sheetSaid ?: @"(nothing)").UTF8String);
+        if (sheet) [setw endSheet:sheet];
+        pump(0.3);
+        if (shownWas) showSettingsPage(shownWas);
+    }
     if (setw) {
         [setw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(setw.contentView) == 0, "Settings does not overlap with Offline Mode (%d)", overlaps(setw.contentView));

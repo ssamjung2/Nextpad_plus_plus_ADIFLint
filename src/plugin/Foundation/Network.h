@@ -25,11 +25,9 @@ BOOL ADIFSlowNetwork(void);
 void ADIFSetSlowNetwork(BOOL on);  // saved; a change posts ADIFSettingChangedNotification (slowNetwork)
 NSString *ADIFSlowNetworkReason(void);  // why a heavy request waits, for a status line
 
-// Opens an http or https page in the browser; in offline mode, says why it can't (an alert) and
-// returns NO. Other URLs (files) open as usual.
-BOOL ADIFOpenURL(NSString *url);
-/// The same from a window with a status line (a task window's): in offline mode `refused` is given why, for that line, and no alert
-/// shows (HIG Alerts: "Avoid using an alert merely to provide information").
+/// Opens an http or https page in the browser; other URLs (files) open as usual. In Offline Mode a web page isn't opened: NO is
+/// returned and `refused` is given why, for its caller to say in its own window (its status line, or a sheet on it:
+/// ui::tellNotOpened). Nothing is shown here (HIG Alerts: "Avoid using an alert merely to provide information").
 BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why));
 
 // Map Detail's downloads (Settings → Map Detail). A small file whole, or a byte range of a big
