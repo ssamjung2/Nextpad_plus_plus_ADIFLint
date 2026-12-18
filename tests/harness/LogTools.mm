@@ -313,8 +313,10 @@ void tools() {
     NSString *csv = [NSString stringWithContentsOfFile:[outDir stringByAppendingPathComponent:@"US-7929.csv"]
                                               encoding:NSUTF8StringEncoding
                                                  error:nil];
-    CHECK([csv hasPrefix:@"QSO_DATE,TIME_ON,CALL,BAND,MODE"] && [csv containsString:@"\r\n20261006,2230,K1AB,20m,SSB"],
-          "CSV saved: %s", csv.UTF8String);
+    std::string csvSaid = status(windowTitled(@"Export CSV"));  // what came of it, in its own status line
+    CHECK([csv hasPrefix:@"QSO_DATE,TIME_ON,CALL,BAND,MODE"] && [csv containsString:@"\r\n20261006,2230,K1AB,20m,SSB"] &&
+              csvSaid.find("Saved ") == 0 && csvSaid.find(" to US-7929.csv.") != std::string::npos,
+          "CSV saved: %s; said: %s", csv.UTF8String, csvSaid.c_str());
 
     // POTA export: one file named callsign@park-date.
     run("Export Activation Logs...");

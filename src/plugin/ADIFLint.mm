@@ -605,6 +605,10 @@ void openBulkEdit(bool shift, bool fromTable) { logtools::openBulkEdit(shift, fr
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
     logtools::openOrganize(seeded, seedKeys, seedFields);
 }
+void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, NSWindow *window,
+             void (^said)(NSString *text, int severity)) {
+    logtools::saveCsv(recs, columns, window, said);
+}
 
 // What PluginHost.h's calls reach in the editor, Settings and New QSO: their owners' own functions.
 const adif::LintResult &lint(NppHandle h) { return editor::freshLint(h); }

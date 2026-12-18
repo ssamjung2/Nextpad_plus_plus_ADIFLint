@@ -114,6 +114,10 @@ void openEditScripts();  // Edit Scripts (Operating Aids' menu)
 // sort and a field order (the Log Table's): the log tools' windows, opened from a panel.
 void openBulkEdit(bool shift, bool fromTable);
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
+/// Records saved as a CSV file where the user chooses, the outcome given to `said` for the caller's status line: Export CSV's save
+/// (logtools::saveCsv), for the Log Table. The shell defines it.
+void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, NSWindow *window,
+             void (^said)(NSString *text, int severity));
 void showTip(NppHandle h, const std::string &text);  // a call tip at the caret
 void showTip(NppHandle h, intptr_t pos, const std::string &text);  // a call tip at pos, as written (not wrapped)
 std::string wrap(const std::string &s, size_t width = 96);  // call tips don't wrap: lines of at most width, the rest indented

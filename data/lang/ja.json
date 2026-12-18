@@ -123,7 +123,6 @@
   "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.": "ADIF Lint は %@ を開きませんでした。Web ページを再び開くには、設定の「一般」でオフラインモードをオフにしてください。",
   "ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document.": "ADIF Lint: 新規 QSO は ADIF ログにレコードを追加します。.adi ファイルを開くか、新しい空の文書を作成してください。",
   "ADIF Lint: already in that layout.": "ADIF Lint: すでにその配置です。",
-  "ADIF Lint: could not save the CSV file: {why}": "ADIF Lint: CSV ファイルを保存できませんでした: {why}",
   "ADIF Lint: no data lengths need fixing.": "ADIF Lint: 修正が必要なデータ長はありません。",
   "ADIF Lint: no problems found.": "ADIF Lint: 問題は見つかりませんでした。",
   "ADIF Lint: reformatting needs every data length right and every tag well formed, so that no data is moved by mistake.": "ADIF Lint: データが誤って移動しないよう、整形にはすべてのデータ長が正しく、すべてのタグが正しい形式である必要があります。",

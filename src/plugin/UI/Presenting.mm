@@ -1,18 +1,11 @@
-// Popovers, sheets, the open and save panels and Export CSV's save (Presenting.h): each made and hosted as the plugin's always were.
+// Popovers, sheets and the open and save panels (Presenting.h): each made and hosted as the plugin's always were.
 #import "UI/Presenting.h"
 #import "UI/Theme.h"
-#import "UI/ToolPane.h"
-#import "Foundation/Files.h"
 #import "Foundation/L10n.h"
-#import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#include "adif_tools.h"
 
 #include <cstdlib>
-
-using namespace adifhost;
-using namespace files;
 
 namespace ui {
 
@@ -94,28 +87,6 @@ void chooseSave(NSWindow *window, NSString *suggested, NSArray<NSString *> *exte
 void chooseOpen(NSWindow *window, NSString *message, bool folder, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path)) {
     if (const char *env = getenv(folder ? "ADIFLINT_TEST_FOLDER" : "ADIFLINT_TEST_OPEN_FILE")) return chosen(env);
     runPanel(openPanel(message, folder, extensions), window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });
-}
-
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w) {
-    try {
-        std::string name = documentName();
-        std::string text = adif::toCsv(recs, columns);  // now: the records may change while the panel is up
-        const size_t count = recs.size();
-        chooseSave(w.view.window, ADIFString(stem(path().empty() ? std::string("log") : name) + ".csv"), @[ @"csv" ], ^(const std::string &dest) {
-            if (dest.empty()) return;
-            NppHandle h = scintilla();
-            std::string error;
-            if (!writeFile(dest, text, &error)) {
-                if (w) [w setStatus:ADIFString(trf("Could not save: {why}", {{"why", error}})) severity:2];
-                else showTip(h, trf("ADIF Lint: could not save the CSV file: {why}", {{"why", error}}));
-                return;
-            }
-            std::string done = trf("Saved {records} to {file}.", {{"records", plural(count, "record")}, {"file", fileName(dest)}});
-            if (w) [w setStatus:ADIFString(done) severity:-1];
-            else showTip(h, "ADIF Lint: " + done);
-        });
-    } catch (...) {
-    }
 }
 
 }  // namespace ui

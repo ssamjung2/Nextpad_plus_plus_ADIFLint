@@ -378,6 +378,24 @@ void features() {
             for (NSTableColumn *c in t.tableColumns) shown |= [c.title isEqualToString:@"GRIDSQUARE"];
             CHECK(shown, "and shown again");
         }
+        // Export CSV…: the rows shown saved as a CSV file named after the log (the save dialog replaced by ADIFLINT_TEST_SAVE_DIR),
+        // what came of it in the table's own status line.
+        NSString *outDir = [tmp stringByAppendingPathComponent:@"table-csv"];
+        [NSFileManager.defaultManager createDirectoryAtPath:outDir withIntermediateDirectories:YES attributes:nil error:nil];
+        const char *saveDir = getenv("ADIFLINT_TEST_SAVE_DIR");
+        const std::string saveDirWas = saveDir ? saveDir : "";  // the earlier parts' answer, put back for the parts after
+        setenv("ADIFLINT_TEST_SAVE_DIR", outDir.UTF8String, 1);
+        NSButton *exportCsv = findButton(tw.contentView, @"Export CSV…");
+        [exportCsv performClick:nil];
+        if (saveDir) setenv("ADIFLINT_TEST_SAVE_DIR", saveDirWas.c_str(), 1);
+        else unsetenv("ADIFLINT_TEST_SAVE_DIR");
+        NSString *name = [[@(H.path.c_str()) lastPathComponent].stringByDeletingPathExtension stringByAppendingPathExtension:@"csv"];
+        NSString *saved = [NSString stringWithContentsOfFile:[outDir stringByAppendingPathComponent:name] encoding:NSUTF8StringEncoding
+                                                       error:nil];
+        std::string said = status(tw);
+        CHECK(exportCsv && [saved containsString:@"K1AD"] && said.find("Saved ") == 0 && said.find(name.UTF8String) != std::string::npos,
+              "the Log Table's Export CSV…: %s saved (%s), said in its status line: %s", name.UTF8String, saved.length ? "yes" : "no",
+              said.c_str());
         [tw.contentView layoutSubtreeIfNeeded];
         snapshot(tw, "log-table-edit");
         [tw orderOut:nil];

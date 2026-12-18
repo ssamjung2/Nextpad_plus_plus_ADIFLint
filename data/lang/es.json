@@ -124,7 +124,6 @@
   "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.": "ADIF Lint no abrió %@. Desactiva Modo sin conexión en Ajustes, General, para volver a abrir páginas web.",
   "ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document.": "ADIF Lint: Nuevo QSO añade registros a un log ADIF. Abre un archivo .adi o empieza un documento nuevo vacío.",
   "ADIF Lint: already in that layout.": "ADIF Lint: ya está en esa disposición.",
-  "ADIF Lint: could not save the CSV file: {why}": "ADIF Lint: no se pudo guardar el archivo CSV: {why}",
   "ADIF Lint: no data lengths need fixing.": "ADIF Lint: no hay longitudes de datos que corregir.",
   "ADIF Lint: no problems found.": "ADIF Lint: no se encontraron problemas.",
   "ADIF Lint: reformatting needs every data length right and every tag well formed, so that no data is moved by mistake.": "ADIF Lint: para reformatear, todas las longitudes de datos deben ser correctas y todas las etiquetas estar bien formadas, para que ningún dato se mueva por error.",

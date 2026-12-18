@@ -1,11 +1,14 @@
 // Export CSV: the log's records as a CSV file, a column per field (logtools::cmdExportCsv).
 #import "Tools/LogTools.h"
 #import "Tools/Families.h"
+#import "Foundation/Files.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
+#import "UI/Presenting.h"
+#import "UI/ToolPane.h"
 #import "Tools/LogToolsInternal.h"
 #include "adif_tools.h"
 
@@ -61,12 +64,32 @@ void csvOutDocumentChanged() {
 
 namespace logtools {
 
+void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, NSWindow *window,
+             void (^said)(NSString *text, int severity)) {
+    try {
+        std::string text = adif::toCsv(recs, columns);  // now: the records may change while the panel is up
+        const size_t count = recs.size();
+        ui::chooseSave(window, ADIFString(files::stem(path().empty() ? std::string("log") : documentName()) + ".csv"), @[ @"csv" ],
+                       ^(const std::string &dest) {
+                           if (dest.empty()) return;
+                           std::string error;
+                           if (!files::writeFile(dest, text, &error)) return said(ADIFString(trf("Could not save: {why}", {{"why", error}})), 2);
+                           said(ADIFString(trf("Saved {records} to {file}.", {{"records", plural(count, "record")}, {"file", files::fileName(dest)}})), -1);
+                       });
+    } catch (const std::exception &e) {  // the CSV not made (toCsv): said, as a failed save is
+        said(ADIFString(trf("Could not save: {why}", {{"why", e.what()}})), 2);
+    }
+}
+
 void cmdExportCsv() {
     if (!csvOut.w) {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export CSV" identifier:@"export.csv.window" size:NSMakeSize(860, 480) headline:NO];
         csvOut.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCsv) ]];
-        csvOut.save = [w.pane addButton:@"Save CSV…" trailing:YES action:^{ exportCsv(csvOut.recs, csvOut.columns, csvOut.w.pane); }];
+        csvOut.save = [w.pane addButton:@"Save CSV…" trailing:YES action:^{
+            ADIFToolPane *pane = csvOut.w.pane;
+            saveCsv(csvOut.recs, csvOut.columns, csvOut.w.window, ^(NSString *text, int severity) { [pane setStatus:text severity:severity]; });
+        }];
         [w.pane setDefaultButton:csvOut.save];
     }
     csvOutPlan();

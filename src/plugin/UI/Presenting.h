@@ -1,17 +1,10 @@
 // Popovers and sheets (ui::popover, ui::sheet): made and hosted by the theme in one call, so none themes itself. The open and
-// save panels (ui::chooseOpen, ui::chooseSave), and records saved as a CSV file through one (ui::exportCsv). Why a web page
-// didn't open, as a sheet (ui::tellNotOpened).
+// save panels (ui::chooseOpen, ui::chooseSave). Why a web page didn't open, as a sheet (ui::tellNotOpened).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
 #include <string>
-#include <vector>
-
-@class ADIFToolPane;
-namespace adif {
-struct Record;
-}
 
 namespace ui {
 
@@ -35,8 +28,5 @@ void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url));
 /// ADIFLINT_TEST_OPEN_FILE answer at once, with no panel.
 void chooseSave(NSWindow *window, NSString *suggested, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path));
 void chooseOpen(NSWindow *window, NSString *message, bool folder, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path));
-// The records as a CSV file, a column for each of `columns`, saved where the user chooses (a sheet on `w`'s window); the outcome in
-// `w`'s status (none: a call tip).
-void exportCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, ADIFToolPane *w);
 
 }  // namespace ui

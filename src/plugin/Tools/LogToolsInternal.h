@@ -61,7 +61,4 @@ using logsfolder::kMaxLogBytes;
 std::string usualStation(std::string_view text, const adif::DocModel &m);
 void openPotaExport(adif::Program p);
 
-// Tools/ExportCsv.mm
-using ui::exportCsv;  // UI/Presenting.h
-
 }  // namespace logtools::internal

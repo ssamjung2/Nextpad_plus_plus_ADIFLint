@@ -42,4 +42,12 @@ void setTableSelectionHandler(bool (^handler)(std::vector<int> *groups));
 // calls it a quarter of a second after the last change, in one pass with the panels that follow the document.
 void documentChanged();
 
+#ifdef __OBJC__
+/// Records saved as a CSV file, a column for each of `columns`, where the user chooses (a save panel, a sheet on `window`), named
+/// after the active document; what came of it, or why it failed, given to `said` with its severity (-1 saved, 2 not), for the
+/// caller's status line. Export CSV's Save CSV… and the Log Table's Export CSV… (adifhost::saveCsv).
+void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, NSWindow *window,
+             void (^said)(NSString *text, int severity));
+#endif
+
 }  // namespace logtools

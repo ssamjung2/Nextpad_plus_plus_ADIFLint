@@ -10,7 +10,6 @@
 #import "UI/ToolPane.h"
 #import "UI/Controls.h"
 #import "Windowing/Panels.h"
-#import "UI/Presenting.h"
 #import "UI/RecordsTable.h"
 #import "Windowing/Console.h"
 #import "Windowing/WindowHost.h"
@@ -303,7 +302,8 @@ void open() {
             std::vector<adif::Record> shown;
             for (NSInteger row : [table.w.table shownRows])
                 if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);
-            ui::exportCsv(shown, table.columns, table.w);
+            ADIFToolPane *pane = table.w;
+            saveCsv(shown, table.columns, pane.view.window, ^(NSString *text, int severity) { [pane setStatus:text severity:severity]; });
         }];
     }
     table.columns.clear();

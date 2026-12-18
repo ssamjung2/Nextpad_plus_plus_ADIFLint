@@ -123,7 +123,6 @@
   "ADIF Lint didn't open %@. Turn Offline Mode off in Settings, General, to open web pages again.": "ADIF Lint가 %@을(를) 열지 않았습니다. 웹 페이지를 다시 열려면 설정의 일반에서 오프라인 모드를 끄세요.",
   "ADIF Lint: New QSO adds records to an ADIF log. Open an .adi file, or start a new empty document.": "ADIF Lint: 새 QSO는 ADIF 로그에 레코드를 추가합니다. .adi 파일을 열거나 빈 문서를 새로 만드세요.",
   "ADIF Lint: already in that layout.": "ADIF Lint: 이미 그 배치입니다.",
-  "ADIF Lint: could not save the CSV file: {why}": "ADIF Lint: CSV 파일을 저장하지 못했습니다: {why}",
   "ADIF Lint: no data lengths need fixing.": "ADIF Lint: 고칠 데이터 길이가 없습니다.",
   "ADIF Lint: no problems found.": "ADIF Lint: 문제가 없습니다.",
   "ADIF Lint: reformatting needs every data length right and every tag well formed, so that no data is moved by mistake.": "ADIF Lint: 데이터가 잘못 옮겨지지 않도록, 재정렬하려면 모든 데이터 길이가 맞고 모든 태그가 올바른 형식이어야 합니다.",

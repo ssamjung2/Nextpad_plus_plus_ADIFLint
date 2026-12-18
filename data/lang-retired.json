@@ -49,6 +49,22 @@
     "ko": "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again."
    }
   },
+  "ADIF Lint: could not save the CSV file: {why}": {
+   "translations": {
+    "de": "ADIF Lint: Die CSV-Datei konnte nicht gesichert werden: {why}",
+    "es": "ADIF Lint: no se pudo guardar el archivo CSV: {why}",
+    "fr": "ADIF Lint : impossible d'enregistrer le fichier CSV : {why}",
+    "ja": "ADIF Lint: CSV ファイルを保存できませんでした: {why}",
+    "ko": "ADIF Lint: CSV 파일을 저장하지 못했습니다: {why}"
+   },
+   "after": {
+    "de": "ADIF Lint: already in that layout.",
+    "es": "ADIF Lint: already in that layout.",
+    "fr": "ADIF Lint: already in that layout.",
+    "ja": "ADIF Lint: already in that layout.",
+    "ko": "ADIF Lint: already in that layout."
+   }
+  },
   "About:": {
    "translations": {
     "de": "Über:",
