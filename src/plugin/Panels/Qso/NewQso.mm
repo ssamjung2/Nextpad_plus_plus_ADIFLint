@@ -486,8 +486,6 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         gNewQso.qso.onLog = ^{ logQso(); };
-        ui::observe(NSWindowWillCloseNotification, gNewQso.qso.window, nil,  // its window closed: the Map's button follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         // A style chosen or restored (one change, made by a style): the aids again, as at a pause.
         ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
             if ([note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kKeptByStyle) aidspanel::updateAids(true, false);

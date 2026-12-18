@@ -802,8 +802,8 @@ void panelHosts() {
     // (Settings/SectionPanels.mm), each one's content an ADIFSectionPanel. As the panel opens, docked too, the section's controls
     // move into it, and Settings says where they are (its ".away" note, with Show It); they go back to Settings, and its heading
     // offers the panel again (".openpanel"), when the panel closes: on its own, when its window closes; docked, when the console
-    // closes its frame, closes, or puts it out (a layout, its frame's menu). The console tells a docked window so by its window's
-    // closing notification, and a contained panel by the plugin's own (ADIFPanelClosedInConsoleNotification). Moved without
+    // closes its frame, closes, or puts it out (a layout, its frame's menu). Its host tells it so either way (ADIFPanelClosedNotification,
+    // for its window's closing and for its frame's). Moved without
     // closing (into the console, between frames, behind a tab), the controls stay in the panel. The checks hold off too.
     struct Section {
         const char *name;   // the panel's
@@ -1075,7 +1075,7 @@ void panelHosts() {
     // through its host; what it gives the keyboard to (a field at open and after each
     // QSO, a note appended to a field, the field being edited committed before logging) goes to the window its content is in, docked
     // the console's; its clock (the current time in QSO_DATE and TIME_ON, a timer of a second) ticks while it shows and stops when
-    // the console closes it, as when its own window closes (the console tells it so: ADIFPanelClosedInConsoleNotification). A note
+    // the console closes it, as when its own window closes (its host tells it so: ADIFPanelClosedNotification). A note
     // appended while it is docked leaves the caret after it, in the console's field editor (G2).
     NSMenuItem *qsoItem = panelsMenuItem(@"org.nextpad.adiflint.panels.newqso");
     auto qsoPanel = []() -> id { return qsoWindow().delegate; };  // its ADIFQsoPanel: its window's delegate
@@ -1821,7 +1821,7 @@ void panelHosts() {
         int told = 0, *tells = &told;  // the observers' blocks count through the pointer, the checks read `told`
         id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:nil
                                                                usingBlock:^(NSNotification *n) { *tells += n.object == mw || n.object == tw || n.object == qw; }];
-        id closed = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedInConsoleNotification" object:nil queue:nil
+        id closed = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedNotification" object:nil queue:nil
                                                               usingBlock:^(NSNotification *) { ++*tells; }];
         auto asWere = [&](const char *command) {
             watchFront();

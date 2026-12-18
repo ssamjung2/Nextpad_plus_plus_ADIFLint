@@ -175,8 +175,6 @@ static void makeAidsPanel() {
     w.hidesOnDeactivate = YES;
     gAidsPanel.panel = [[ADIFAidsPanel alloc] init];
     gAidsPanel.host = windowing::hostContent(w, gAidsPanel.panel);  // in this window or a console frame
-    ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
-                ^(NSNotification *) { ADIFPanelShownChanged(); });
     // CALL left before the lookup answers: the call has settled, and the form's check (0.15 s after the last key) brings the aids.
     ui::observe(NSControlTextDidEndEditingNotification, nil, nil, ^(NSNotification *) {
         if (callEntered()) newqso::scheduleQsoCheck();

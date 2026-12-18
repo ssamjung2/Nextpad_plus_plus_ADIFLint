@@ -76,8 +76,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];
     _host = windowing::hostContent(window, root);
     __weak ADIFQsoPanel *me = self;
-    // Its frame closed by the console, which its window doesn't post: as its window's closing.
-    ui::observe(ADIFPanelClosedInConsoleNotification, _host, self, ^(NSNotification *n) { [me windowWillClose:n]; });
+    // Closed (its window, or its frame in the console): its clock stops.
+    ui::observe(ADIFPanelClosedNotification, _host, self, ^(NSNotification *) { [me stopClock]; });
     _root = root;
 
     _target = [NSTextField labelWithString:@""];
@@ -714,7 +714,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     [self hide];
 }
 
-- (void)windowWillClose:(NSNotification *)notification {
+- (void)stopClock {
     [_timer invalidate];
     _timer = nil;
 }

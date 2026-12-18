@@ -301,8 +301,6 @@ void cmdMonitor() {
             });
         };
         [w.view addSubview:moved];
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Panels menu follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         m.targetLabel = ADIFLabel(@"");
         m.targetLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
         [m.targetLabel.widthAnchor constraintLessThanOrEqualToConstant:380].active = YES;

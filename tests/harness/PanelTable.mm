@@ -1393,6 +1393,18 @@ void commands() {
     std::map<std::string, std::string> names;  // each panel's name, by id
     for (const auto &[id, mi] : list) names[id] = nameOf(mi).UTF8String;
     auto name = [&](const std::string &id) { return @(names[id].c_str()); };
+    // A panel's closing, told by its host (ADIFPanelClosedNotification, PanelHost.h), counted by panel: once for each close, whichever
+    // way it closes (its window's close button, its frame's).
+    std::map<std::string, int> told, *tells = &told;
+    std::string toldBad;
+    id toldObserver = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedNotification" object:nil queue:nil
+                                                                  usingBlock:^(NSNotification *n) {
+                                                                      NSString *pid = [n.object valueForKey:@"panelId"];
+                                                                      ++(*tells)[pid.UTF8String ?: "?"];
+                                                                  }];
+    auto toldOnce = [&](const std::string &id, int was, const char *how) {
+        if (told[id] != was + 1) toldBad += " " + id + ", " + how + ": told " + std::to_string(told[id] - was) + ";";
+    };
     auto shows = [&](const std::string &id) { return states().at(id); };
     auto viewOf = [&](const std::string &id) -> NSView * {
         NSViewController *vc = controllers()[id];
@@ -1424,7 +1436,9 @@ void commands() {
     for (const auto &[id, mi] : list) {
         menuHide(id);
         menuShow(id);
+        const int toldWas = told[id];
         [[ownWindow(id) standardWindowButton:NSWindowCloseButton] performClick:nil];
+        toldOnce(id, toldWas, "its window's close button");
         agreeAfter(names[id] + "'s window closed by its close button");
         menuShow(id);
         if (NSButton *close = viewOf(id) ? findButton(viewOf(id), @"Close") : nil) {
@@ -1830,7 +1844,9 @@ void commands() {
         act(frameWith(names[id]), @"frame.actions.close");
         agreeAfter("the ⋯ menu's Close " + names[id]);
         menuShow(id);
+        const int toldWas = told[id];
         [headerOf(frameWith(names[id])).close performClick:nil];
+        toldOnce(id, toldWas, "its frame's close button");
         agreeAfter("a frame's close button, " + names[id]);
         if (NSButton *close = viewOf(id) ? findButton(viewOf(id), @"Close") : nil) {
             inConsole(id);
@@ -2176,6 +2192,10 @@ void commands() {
           "its window, at most one for a rebuild, naming the frames changed, each a group named by its panel (%ld told in %ld rebuilds; "
           "%d otherwise%s)",
           gTold.changes, gTold.posts, gTold.rebuilds, gTold.otherwise, gTold.said.c_str());
+    [NSNotificationCenter.defaultCenter removeObserver:toldObserver];
+    CHECK(toldBad.empty() && told.size() == list.size(),
+          "each panel's closing told once by its host, as its window's close button closes it and as its frame's does (%zu of %zu "
+          "panels told;%s)", told.size(), list.size(), toldBad.c_str());
 }
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,

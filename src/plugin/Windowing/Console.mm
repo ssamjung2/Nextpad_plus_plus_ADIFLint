@@ -1217,10 +1217,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     ADIFPanelShownChanged();  // the Map's buttons and the Panels menu follow
 }
 
-// A panel the console closes is told so (ADIFPanelClosedInConsoleNotification, PanelHost.h): its frame closed (closePanel:), the
+// A panel the console closes is told so by its host (ADIFPanelClosedNotification, PanelHost.h): its frame closed (closePanel:), the
 // console closed while it showed (disownAll), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
 - (void)closedHost:(ADIFPanelHost *)h {
-    if (h) [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedInConsoleNotification object:h];
+    [h closedInConsole];
 }
 
 // Its frame closed, its place kept.

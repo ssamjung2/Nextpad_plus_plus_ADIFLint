@@ -8,10 +8,10 @@
 // Where a panel's content shows: nowhere, in its own window, or in a frame of the Operating Console.
 typedef NS_ENUM(NSInteger, ADIFPanelPlace) { ADIFPanelPlaceNowhere, ADIFPanelPlaceWindow, ADIFPanelPlaceConsole };
 
-// A panel closed by the console, its host the object: its frame closed, the console closed while it showed, or a layout or a
-// frame's menu without it. Its own window posts NSWindowWillCloseNotification only when it closes itself, so the console tells the
-// panel with this (G19).
-extern NSString *const ADIFPanelClosedInConsoleNotification;
+/// A panel closed, its host the object: its own window closed, or its frame closed by the console (its frame's close button, the
+/// console closed while it showed, a layout or a frame's menu without it). Posted by its host once for each closing, whichever way
+/// it closes, so its module observes this alone (G19); the Map's buttons and the Panels menu follow (ADIFPanelShownChanged).
+extern NSString *const ADIFPanelClosedNotification;
 
 // A panel's content, and the window of its own that shows it when the console does not (controller containment,
 // docs/WINDOWING_ARCHITECTURE.md G2, decisions 6 and 15). The console adopts the content as a child view controller of its window's
@@ -39,6 +39,8 @@ extern NSString *const ADIFPanelClosedInConsoleNotification;
 // The console's (Console.mm), as it adopts the content or gives it back.
 - (void)movedToConsole;  // out of its own window, which is put away with no content
 - (void)movedToWindow;   // its own window's content again, not shown
+/// Its frame closed by the console, which its own window doesn't post: told as its window's closing is (ADIFPanelClosedNotification).
+- (void)closedInConsole;
 /// The console has put these hosts' contents where they show (or behind tabs). Of the responders kept by makeFirstResponder: for
 /// those now in a window, the one asked for first is given and the rest are forgotten (a window has one first responder); one behind
 /// a tab is kept until its tab comes to the front.

@@ -207,8 +207,7 @@ void observeWindow() {
         [mw.beaconTimer invalidate];
         mw.beaconTimer = nil;
     };
-    ui::observe(NSWindowWillCloseNotification, mw.host.window, nil, closed);
-    ui::observe(ADIFPanelClosedInConsoleNotification, mw.host, nil, closed);  // its frame closed by the console: as its window's closing
+    ui::observe(ADIFPanelClosedNotification, mw.host, nil, closed);  // its window closed, or its frame by the console
     ui::observeOnMain(ADIFSolarChangedNotification, nil, nil, ^(NSNotification *) {
         fillSolarTile();
         fillBandConditions();

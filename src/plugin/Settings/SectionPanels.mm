@@ -72,12 +72,9 @@ static void openSectionPanel(SectionPanel &p) {
         ADIFSectionPanel *content = [[ADIFSectionPanel alloc] initWithNibName:nil bundle:nil];
         ADIFPanelHost *host = windowing::hostContent(w, content);  // in this window or a console frame; titled by its entry
         NSString *section = spec.section;
-        void (^closed)(NSNotification *) = ^(NSNotification *) {  // closed (its window, or its frame): the controls back in Settings
+        ui::observe(ADIFPanelClosedNotification, host, nil, ^(NSNotification *) {  // closed (its window, or its frame): the controls back in Settings
             [[settings() pageWithGroup:section] returnSection:section];
-            ADIFPanelShownChanged();
-        };
-        ui::observe(NSWindowWillCloseNotification, w, nil, closed);
-        ui::observe(ADIFPanelClosedInConsoleNotification, host, nil, closed);  // its frame's closing, which its window doesn't post
+        });
         p.content = content;
         p.host = host;
     }

@@ -1348,8 +1348,6 @@ void make() {
         [gClocks.shelf.bottomAnchor constraintLessThanOrEqualToAnchor:root.bottomAnchor constant:-m],
     ]];
     gClocks.host = windowing::hostContent(w, root);  // its content a view controller, in this window or a console frame
-    ui::observe(NSWindowWillCloseNotification, w, nil,  // its window closed: the Map's button follows
-                ^(NSNotification *) { ADIFPanelShownChanged(); });
     fill();
 }
 

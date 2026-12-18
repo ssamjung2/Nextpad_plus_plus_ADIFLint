@@ -254,7 +254,7 @@ NOTIFICATIONS = {
     'ADIFMapDetailChangedNotification': 'the map detail downloaded',
     'ADIFMapLookShownNotification': "the Map showed its look again (its layers and home, which Map Display's page follows)",
     'ADIFOpportunitiesChangedNotification': "Chasing's opportunities ranked afresh",
-    'ADIFPanelClosedInConsoleNotification': 'a panel closed in the console',
+    'ADIFPanelClosedNotification': 'a panel closed (its own window, or its frame in the console), told by its host',
     'ADIFPanelShownNotification': 'a panel shown or hidden',
     'ADIFParkOutlinesChangedNotification': 'park outlines downloaded or removed',
     'ADIFPotaParksChangedNotification': 'the POTA parks downloaded',
@@ -418,6 +418,8 @@ RETIRED = {
     'ADIFPotaPage': 'ADIFReferenceDataPage', 'ADIFMapPage': 'ADIFReferenceDataPage',
     # The panel table's toolbar flag: the console's toolbar shows the panels too, not only the Map's.
     'mapToolbar': 'toolbar (panels::Spec\'s flag)',
+    # A panel's closing is told one way, by its host, however it closes.
+    'ADIFPanelClosedInConsoleNotification': 'ADIFPanelClosedNotification',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}

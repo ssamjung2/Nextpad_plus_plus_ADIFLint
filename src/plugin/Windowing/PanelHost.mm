@@ -8,7 +8,7 @@
 #import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
 
-NSString *const ADIFPanelClosedInConsoleNotification = @"ADIFPanelClosedInConsoleNotification";
+NSString *const ADIFPanelClosedNotification = @"ADIFPanelClosedNotification";
 
 static NSUInteger gAsked;  // how many responders have been kept: the order they were asked for in
 
@@ -25,12 +25,13 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     _window = window;
     if (!_content.title) _content.title = _window.title;
     [self putInWindow];
+    __weak ADIFPanelHost *me = self;
+    ui::observe(NSWindowWillCloseNotification, _window, self, ^(NSNotification *) { [me closed]; });  // its own window closed
     // Its title from its entry, in the language now chosen and in each the user chooses after: its window's, its content's and its
     // frame's (console::retitle) at once. The Map's module titles its own window, with its log's name after the panel's.
     const panels::Spec *spec = _window.panelId ? panels::find(_window.panelId.UTF8String) : nullptr;
     if (spec && !spec->ownTitle) {
         NSString *english = spec->title;
-        __weak ADIFPanelHost *me = self;
         self.title = T(english);
         ui::observe(ADIFLanguageChangedNotification, nil, self, ^(NSNotification *) { me.title = T(english); });
     }
@@ -114,6 +115,14 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     _awaitingWindow = nil;
     [self putInWindow];
     theme::retint(_window);  // its own look again
+}
+
+- (void)closedInConsole { [self closed]; }
+
+// Closed, by its own window or by the console: its module told, and what follows the panels shown.
+- (void)closed {
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedNotification object:self];
+    ADIFPanelShownChanged();
 }
 
 @end

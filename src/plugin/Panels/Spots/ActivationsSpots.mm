@@ -421,8 +421,6 @@ void open() {
         spots.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
         spots.w = w;
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "
                                 @"other programs' spots (GMA, WWBOTA, ZLOTA, IOTA, castles, lighthouses…) from spothole.app, or "
