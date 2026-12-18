@@ -65,6 +65,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 // ── Accounts ──
 
 namespace settingsinternal {
+namespace {
 
 // An account's key in the cards' dictionary ("qrz-logbook:W1AW"), and its card's identifier.
 NSString *accountKey(const std::string &integration, NSString *label) {
@@ -74,6 +75,8 @@ NSString *accountIdentifier(const std::string &integration, NSString *label) {
     return label.length ? [NSString stringWithFormat:@"settings.account.%s.%@", integration.c_str(), label]
                         : [NSString stringWithFormat:@"settings.account.%s", integration.c_str()];
 }
+
+}  // namespace
 
 // How each function is shown: its pill's name and symbol, and where ADIF Lint does it ({name}: the service's), unless the
 // catalog's "uses" says otherwise for a service.
@@ -144,11 +147,15 @@ std::vector<ai::Account> accountsOf(const Integration &in) {
     return out;
 }
 
+namespace {
+
 // The account Look up uses ("qrz-xml:"), or "": to tell when a change moved it.
 std::string lookupKey() {
     const ai::Account *a = settingsstatus::lookupAccount();
     return a ? a->integration + ":" + a->label : std::string();
 }
+
+}  // namespace
 
 NSStackView *cardList(NSString *identifier) {
     NSStackView *list = [[NSStackView alloc] initWithFrame:NSZeroRect];

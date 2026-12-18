@@ -59,7 +59,11 @@ NSString *agent() {
 
 }  // namespace
 
-adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received) {
+// A Spothole spot (GET /api/v3/spots): dx_call, freq (Hz), mode, time (Unix seconds) or time_iso,
+// activities (the first is the program), activity_refs (id, name, grid), dx_grid, dx_latitude and
+// dx_longitude with dx_location_good, de_call, de_grid, de_latitude and de_longitude, comment,
+// source, id. Empty activator when it isn't usable. Spothole's received_time goes to `received`.
+static adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received = nullptr) {
     adif::Spot sp;
     sp.source = adif::SpotSource::Spothole;
     sp.activator = upperText(jsonText(d, @"dx_call", 20));
@@ -177,6 +181,7 @@ const char *const kPostUnconfirmed = N_("sent, not confirmed: the node didn't ec
 
 namespace {
 
+bool lowPower();  // Portable, or a slow connection (below)
 constexpr double kSpotholeEvery = 120;  // Spothole reads POTA every 2 minutes; asking faster gains nothing
 constexpr double kSpotholeLowPower = 300;  // the Portable style: every 5 minutes
 double spotholeEvery() { return lowPower() ? kSpotholeLowPower : kSpotholeEvery; }
@@ -880,9 +885,13 @@ void moveOldNode() {
 
 }  // namespace
 
+namespace {
+
 // Portable (to save power and data) or a slow connection (Settings → General): no connection kept open, Spothole and
 // ClubsOTA asked every five minutes, PSKReporter's reports left out.
 bool lowPower() { return settings::mapOperatingStyle.get() == "portable" || ADIFSlowNetwork(); }
+
+}  // namespace
 
 void policyChanged() {
     if (f.wanted) restart();
@@ -1044,6 +1053,9 @@ std::string status() {
     return out;
 }
 
+namespace {
+
+// What a node is doing now (its card in Settings); "" before it starts.
 std::string clusterStatus(const std::string &id) {
     for (const LinkRef &L : f.links)
         if (L->node.id == id) return L->status;
@@ -1051,7 +1063,7 @@ std::string clusterStatus(const std::string &id) {
     return it == f.lastStatus.end() ? "" : it->second;
 }
 
-std::string clubsotaStatus() { return f.clubsotaStatus; }
+}  // namespace
 
 int sourceState(const std::string &key) {
     if (!f.wanted || ADIFOffline()) return 0;

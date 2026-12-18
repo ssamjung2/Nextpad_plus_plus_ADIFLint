@@ -46,28 +46,10 @@ NSString *ADIFSourceName(ADIFSource source) {
     return in ? ADIFString(in->name) : @"";
 }
 
-ADIFCredentialKind ADIFSourceCredentialKind(ADIFSource source) {
-    const integrations::Integration *in = entry(source);
-    return in && in->credential == adif::integrations::CredentialKind::ApiKey ? ADIFCredentialAPIKey : ADIFCredentialAccount;
-}
-
-NSString *ADIFSourceUserLabel(ADIFSource source) {
-    const integrations::Integration *in = entry(source);
-    return in && !in->userLabel.empty() ? T(ADIFString(in->userLabel)) : T(@"Username");
-}
-NSString *ADIFSourceSecretLabel(ADIFSource source) {
-    const integrations::Integration *in = entry(source);
-    return in ? T(ADIFString(in->secretLabel)) : T(@"Password");
-}
-
-BOOL ADIFSourceCanTest(ADIFSource source) {
+// The catalog's entry has a sign-in test (Test Sign-In).
+static BOOL canTest(ADIFSource source) {
     const integrations::Integration *in = entry(source);
     return in && in->canTest;
-}
-
-NSString *ADIFSourceCredentialHelp(ADIFSource source) {
-    const integrations::Integration *in = entry(source);
-    return in ? T(ADIFString(in->help)) : @"";
 }
 
 static NSString *fakeDir() {
@@ -92,28 +74,6 @@ static NSString *savedSecret(ADIFSource source, NSString *label = nil) {
     return in ? integrations::savedSecret(*in, label) : nil;
 }
 
-NSString *ADIFSavedSecret(ADIFSource source, NSString *label) { return savedSecret(source, label); }
-
-BOOL ADIFAllowsManyAccounts(ADIFSource source) {
-    const integrations::Integration *in = entry(source);
-    return in && in->manyAccounts();
-}
-
-BOOL ADIFSourceOn(ADIFSource source, NSString *label) {
-    const integrations::Integration *in = entry(source);
-    return in && integrations::enabled(in->id, label);
-}
-
-BOOL ADIFDeleteCredential(ADIFSource source, NSString *label) {
-    const integrations::Integration *in = entry(source);
-    return in && integrations::deleteCredential(*in, label);
-}
-
-BOOL ADIFSaveCredential(ADIFSource source, NSString *user, NSString *secret, NSString **error, NSString *label) {
-    const integrations::Integration *in = entry(source);
-    return in && integrations::saveCredential(*in, user, secret, label, error);
-}
-
 std::vector<ADIFAccountRef> ADIFAccounts() {
     std::vector<ADIFAccountRef> out;
     for (Scope scope : {Scope::Account, Scope::Internal})
@@ -121,14 +81,6 @@ std::vector<ADIFAccountRef> ADIFAccounts() {
             if (const integrations::Integration *in = integrations::find(a.integration); in && in->legacySource >= 0)
                 out.push_back({(ADIFSource)in->legacySource, a.label});
     return out;
-}
-
-BOOL ADIFHasSavedSecret(ADIFSource source, NSString *label) {
-    if (label.length) return savedSecret(source, label).length > 0;
-    if (savedSecret(source).length) return YES;
-    for (const ADIFAccountRef &a : ADIFAccounts())
-        if (a.source == source && !a.label.empty()) return YES;
-    return NO;
 }
 
 // A saved credential whose account is on.
@@ -609,7 +561,7 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         wrlRequest([NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION], @"GET", @"/v1/me", nil, handle);
         return;
     }
-    if (!ADIFSourceCanTest(source)) {
+    if (!canTest(source)) {
         dispatch_async(dispatch_get_main_queue(), ^{
             done(YES, [NSString stringWithFormat:T(@"Saved. %@ has no sign-in test; the first upload checks it."), ADIFSourceName(source)]);
         });
@@ -654,18 +606,9 @@ static NSArray<NSDictionary *> *spotObjects(NSData *data, NSString **error) {
     return out;
 }
 
-void ADIFTestCredential(ADIFSource source, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message)) {
-    const integrations::Integration *in = entry(source);
-    if (!in) {
-        dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"Nothing saved yet.")); });
-        return;
-    }
-    integrations::testCredential(*in, label, user, secret, done);
-}
-
 // The services ADIF Lint has always had, as the integration catalog's providers: each one's code is
 // reached by its ADIFSource, and implements what its catalog entry says (Integrations.h).
-void registerServiceProviders();  // the ones added with the catalog, at the end of this file
+static void registerServiceProviders();  // the ones added with the catalog, at the end of this file
 
 void integrations::registerBuiltinProviders() {
     registerServiceProviders();
@@ -2366,7 +2309,7 @@ void ADIFLotwDxccCredits(NSString *agent, void (^done)(NSInteger status, NSStrin
 }
 
 // Their providers: what each does in this version, and its sign-in test.
-void registerServiceProviders() {
+static void registerServiceProviders() {
     using namespace adif::integrations;
     struct Added {
         const char *id;

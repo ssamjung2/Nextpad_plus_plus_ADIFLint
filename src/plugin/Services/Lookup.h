@@ -41,19 +41,8 @@ typedef NS_ENUM(NSInteger, ADIFSource) {
     ADIFSourceCountryData = 10, // Enrich only: AD1C's country file, offline (no account); 8 before 1.7
 };
 
-// What a source signs in with.
-typedef NS_ENUM(NSInteger, ADIFCredentialKind) {
-    ADIFCredentialAccount,  // username + password
-    ADIFCredentialAPIKey,   // a single key
-};
-
 // From the integration catalog (Integrations.h).
 NSString *ADIFSourceName(ADIFSource source);         // "QRZ.com", "HamQTH", "LoTW"
-ADIFCredentialKind ADIFSourceCredentialKind(ADIFSource source);
-NSString *ADIFSourceCredentialHelp(ADIFSource source);  // what to enter, for the Settings window
-NSString *ADIFSourceUserLabel(ADIFSource source);       // "Username" or "Email"
-NSString *ADIFSourceSecretLabel(ADIFSource source);     // "Password" or "API key"
-BOOL ADIFSourceCanTest(ADIFSource source);              // a sign-in test exists
 BOOL ADIFLookupFakeMode(void);
 
 // Keychain: one credential per account. An integration's first account has no label. QRZ.com Logbook and LoTW keep one
@@ -62,14 +51,8 @@ struct ADIFAccountRef {
     ADIFSource source;
     std::string label;  // empty: the integration's first account
 };
-BOOL ADIFAllowsManyAccounts(ADIFSource source);  // QRZ.com Logbook and LoTW: one account for each log
 NSString *ADIFSavedAccount(ADIFSource source, NSString *label = nil);  // username (or "API key"); nil if none saved
-NSString *ADIFSavedSecret(ADIFSource source, NSString *label = nil);  // the saved password or key; Settings shows only that one is saved
-BOOL ADIFHasSavedSecret(ADIFSource source, NSString *label = nil);  // a credential is saved (for the label, or any of the source's when nil)
 BOOL ADIFHasSecret(ADIFSource source, NSString *label = nil);  // a saved credential whose account is on: lookups, imports and uploads use it
-BOOL ADIFSourceOn(ADIFSource source, NSString *label = nil);  // the account is on (Settings, Accounts); off keeps its credential
-BOOL ADIFSaveCredential(ADIFSource source, NSString *user, NSString *secret, NSString **error, NSString *label = nil);
-BOOL ADIFDeleteCredential(ADIFSource source, NSString *label = nil);
 std::vector<ADIFAccountRef> ADIFAccounts();  // the saved accounts, in the order Settings lists them
 // The account a log with this callsign uses (QRZ.com Logbook, LoTW): the one its station profile chose, else the enabled
 // one labelled with the callsign, else the integration's first enabled one (integrations::logbookLabel). @"" for the first
@@ -78,10 +61,6 @@ NSString *ADIFAccountLabelFor(ADIFSource source, NSString *call);
 // The callbook that Look up starts with and Station lookup uses (ADIFSource: QRZ.com or HamQTH): the first callbook account
 // that is on, in the order Settings lists them; -1 for none.
 int ADIFLookupDefault(void);
-
-// Test a typed credential before it is saved: it stands in for the saved one for the test only. Completion on the main queue.
-void ADIFTestCredential(ADIFSource source, NSString *label, NSString *user, NSString *secret, void (^done)(BOOL ok, NSString *message));
-
 
 typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal);
 

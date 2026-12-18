@@ -36,8 +36,6 @@ struct Snapshot {
     bool certificatesRead = false;  ///< false in one made by remember before any was read
 };
 
-/// The last snapshot this session, or nullptr before the first arrives.
-const Snapshot *last();
 /// A new snapshot, made on Settings' queue; the handler setArrived installed is told on the main queue when it is in. One asked
 /// for while another is being made is made after it. Main thread.
 void request();

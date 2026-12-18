@@ -12,7 +12,6 @@ namespace tqslcert {
 std::vector<adif::TqslCertificate> certificates();
 // As a profile's popup lists it: "W9CLB (serial 4242)", "W9CLB (serial 4242, expired)".
 std::string title(const adif::TqslCertificate &c);
-bool expired(const adif::TqslCertificate &c);
 // Its entity, QSO dates and validity: "291 UNITED STATES OF AMERICA, QSOs from 2015-01-01, valid until 2027-01-01".
 std::string details(const adif::TqslCertificate &c);
 

@@ -63,10 +63,14 @@ int testBase() {
 
 std::string wsjtxLogPath() { return capture::wsjtxLogPath(); }
 
+namespace {
+
 // Where adif_applications keeps the instances: each one's keys, their list, and that they were moved.
 std::function<void(const std::string &, const std::string &)> keepInstances() {
     return settings::writerOf({&settings::applications.spec, &settings::applicationsMoved.spec, &settings::application.spec});
 }
+
+}  // namespace
 
 const std::vector<adif::apps::Instance> &instances() {
     if (!gList) {

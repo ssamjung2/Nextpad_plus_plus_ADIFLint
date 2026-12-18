@@ -2934,10 +2934,6 @@
    "one": "{location}: {have} von {n} Park hat einen Umriss ({from}).",
    "other": "{location}: {have} von {n} Parks haben einen Umriss ({from})."
   },
-  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
-   "one": "{location}: {have} von {n} Park, {size}, {date}",
-   "other": "{location}: {have} von {n} Parks, {size}, {date}"
-  },
   "{location}: {n} park; not downloaded.|{location}: {n} parks; not downloaded.": {
    "one": "{location}: {n} Park; nicht heruntergeladen.",
    "other": "{location}: {n} Parks; nicht heruntergeladen."
@@ -3226,8 +3222,6 @@
    "one": "{ref}: schon {n}-mal gearbeitet, zuletzt {date}",
    "other": "{ref}: schon {n}-mal gearbeitet, zuletzt {date}"
   },
-  "{regions}, {size}: {list}.": "{regions}, {size}: {list}.",
-  "{region} (zoom {zoom}, {size}, build {date})": "{region} (Zoom {zoom}, {size}, Build vom {date})",
   "{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, or the area shown on the Map).": "{region} ist für so viele Details zu groß (etwa {tiles} Kacheln): Wählen Sie weniger Details oder eine kleinere Region (einen Bundesstaat oder das auf der Karte gezeigte Gebiet).",
   "{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press Download to fetch it.": "{region}, {level}: {size} ({tiles} Kartenkacheln) aus Protomaps' OpenStreetMap-Build vom {date}. Drücken Sie auf Herunterladen, um es zu holen.",
   "{release}, downloaded": "{release}, geladen",

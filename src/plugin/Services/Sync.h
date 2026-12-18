@@ -29,7 +29,6 @@ void setPipelines(const std::vector<adif::sync::Pipeline> &list);  // saved; a r
 
 // The accounts a pipeline can send to in this version, by their integration ids.
 std::vector<std::string> accountsSupported();
-bool accountSupported(const std::string &integration);
 
 // Sync Activity asks for each QSO an application sent: a copy for each pipeline (switched on) that takes that
 // application's QSOs, its steps run and its pipeline and log set; the QSO as it came when no pipeline takes it.

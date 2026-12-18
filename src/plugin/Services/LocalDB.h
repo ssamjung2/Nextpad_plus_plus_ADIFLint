@@ -33,7 +33,6 @@ bool recordSpots();
 void setRecordSpots(bool on);
 int keepDays();               // 0: for ever
 void setKeepDays(int days);
-void pruneNow();
 
 // Backups.
 std::string backupFolder();   // <config>/Backups

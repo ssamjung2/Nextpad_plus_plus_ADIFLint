@@ -2900,9 +2900,6 @@
   "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).": {
    "other": "{location}: 공원 {n}곳 중 {have}곳에 윤곽이 있습니다({from})."
   },
-  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
-   "other": "{location}: 공원 {n}곳 중 {have}곳, {size}, {date}"
-  },
   "{location}: {n} park; not downloaded.|{location}: {n} parks; not downloaded.": {
    "other": "{location}: 공원 {n}곳, 다운로드하지 않음."
   },
@@ -3135,8 +3132,6 @@
   "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}": {
    "other": "{ref}: 이전에 {n}번 교신함, 마지막 {date}"
   },
-  "{regions}, {size}: {list}.": "{regions}, {size}: {list}.",
-  "{region} (zoom {zoom}, {size}, build {date})": "{region}(줌 {zoom}, {size}, {date} 빌드)",
   "{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, or the area shown on the Map).": "{region}은(는) 이 정도 세부 정보로는 너무 큽니다(타일 약 {tiles}개). 세부 정보를 줄이거나 더 작은 지역(주 하나, 또는 지도에 보이는 지역)을 고르세요.",
   "{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press Download to fetch it.": "{region}, {level}: Protomaps의 {date} OpenStreetMap 빌드에서 {size}(지도 타일 {tiles}개). 다운로드를 누르면 받아 옵니다.",
   "{release}, downloaded": "{release}, 내려받음",

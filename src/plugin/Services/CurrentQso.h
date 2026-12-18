@@ -34,9 +34,7 @@ bool logged();
 void setLogged();
 /// `lookupFilled`: of these, the fields the lookup filled itself, with what it put there (place() tells them from yours).
 void setFields(const std::vector<std::pair<std::string, std::string>> &fields, const std::map<std::string, std::string> &lookupFilled);
-// The grid square the lookup found for a call (a callbook's; "" none), whether or not New QSO shows GRIDSQUARE.
-const std::string &lookupGrid();
-const std::string &lookupGridCall();
+// The grid square the lookup found for a call (a callbook's; "" none), whether or not New QSO shows GRIDSQUARE: place() reads it.
 void setLookupGrid(const std::string &call, const std::string &grid);
 /// The contact is meant as it stands, not being typed: its lookup has answered, or a field of New QSO's was left. Never at a key. Posts
 /// Part::Settled each time; what follows acts then on what it shows as each key is typed (the Interactive Map moves to the contact).

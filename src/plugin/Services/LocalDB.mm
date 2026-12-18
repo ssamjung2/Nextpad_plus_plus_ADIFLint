@@ -79,6 +79,8 @@ std::vector<std::string> autoBackups() {
     return out;
 }
 
+void pruneNow();  // the spots older than keepDays() removed, on the database's queue
+
 // The hourly chore: old spots removed; a backup when a day has passed since the last. Only the backup is put off when the system
 // asks (`shouldDefer`, nil for none): the spots go first (a quick delete on the database's queue), and the backup, the long part,
 // stays due for the next run (the last one's time unchanged).
@@ -142,6 +144,8 @@ void setKeepDays(int days) {
     pruneNow();
 }
 
+namespace {
+
 void pruneNow() {
     int days = keepDays();
     if (days <= 0) return;
@@ -151,6 +155,8 @@ void pruneNow() {
         if (opened(named).isOpen() && gDb.pruneSpots(before) > 0) dispatch_async(dispatch_get_main_queue(), ^{ changed(); });
     });
 }
+
+}  // namespace
 
 std::string backupFolder() {
     std::string dir = adifhost::configDir();

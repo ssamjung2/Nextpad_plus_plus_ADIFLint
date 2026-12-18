@@ -33,10 +33,8 @@ struct Downloaded {
 std::vector<Downloaded> downloaded();
 size_t parksIn(const std::string &location);  // its active parks with a place, in POTA's list
 // Over them all: "3 locations, 2.4 MB: 412 of 590 parks have an outline (70%)."; nothing
-// downloaded: "None downloaded.". One location's line, for the Downloaded menu ("US-IL: 154 of
-// 219 parks, 1.2 MB, 2026-10-20"), and where its outlines came from ("OSM 12, PAD-US 142").
+// downloaded: "None downloaded.". And where one location's outlines came from ("OSM 12, PAD-US 142").
 std::string summary(const std::vector<Downloaded> &all);
-std::string describe(const Downloaded &d);
 std::string sources(const Downloaded &d);
 
 // Every outline downloaded (read once, again after a change), and one park's.

@@ -331,11 +331,6 @@ std::string sources(const Downloaded &d) {
     return from.empty() ? tr("none") : from;
 }
 
-std::string describe(const Downloaded &d) {
-    return adif::i18n::trp("{location}: {have} of {n} park, {size}, {date}", "{location}: {have} of {n} parks, {size}, {date}", (long long)d.parks,
-                           {{"location", d.location}, {"have", std::to_string(d.outlines)}, {"size", sizeText(d.bytes)}, {"date", d.date}});
-}
-
 std::string summary(const std::vector<Downloaded> &all) {
     if (all.empty()) return tr("None downloaded.");
     size_t outlines = 0, parks = 0;

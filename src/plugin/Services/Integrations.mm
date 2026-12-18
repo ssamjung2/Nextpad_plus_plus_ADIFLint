@@ -37,6 +37,8 @@ void ensureProviders() {
     registerBuiltinProviders();
 }
 
+const ai::Catalog &catalog() { return ai::builtinCatalog(); }
+
 // ── Credentials ──
 
 bool fakeMode() {
@@ -112,6 +114,8 @@ NSArray<NSString *> *candidate(const Integration &in, NSString *label) {
     return candidates()[service(in, label)];
 }
 
+Saved savedCredential(const Integration &in, NSString *label);  // below
+
 // A credential is saved: a secret; for a server the user runs, its address (its key may be empty). Asked of its attributes, never
 // its secret.
 bool hasSecret(const Integration &in, const std::string &label) {
@@ -122,6 +126,8 @@ bool hasSecret(const Integration &in, const std::string &label) {
 
 // Whether a credential is saved for an account: from the Keychain, or as a snapshot saw it.
 using Has = std::function<bool(const Integration &in, const std::string &label)>;
+
+std::string accountsPath();  // below
 
 bool write() {
     if (!store.readable) return false;
@@ -208,8 +214,6 @@ const Provider *provider(std::string_view providerId) {
         if (p.id == providerId) return &p;
     return nullptr;
 }
-
-const ai::Catalog &catalog() { return ai::builtinCatalog(); }
 
 const Integration *find(std::string_view integrationId) { return catalog().find(integrationId); }
 
@@ -315,6 +319,9 @@ BOOL saveCredential(const Integration &in, NSString *user, NSString *secret, NSS
 
 bool testing(const Integration &in, NSString *label) { return candidate(in, label) != nil; }
 
+namespace {
+
+// One Keychain query of an account's credential, its attributes only (a typed credential under test doesn't stand in). Any thread.
 Saved savedCredential(const Integration &in, NSString *label) {
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedCredential", in.id.c_str());
     Saved out;
@@ -338,6 +345,8 @@ Saved savedCredential(const Integration &in, NSString *label) {
     out.saved = server ? out.user.length > 0 : true;  // its secret is saved with it: Save never keeps an empty one (but a server's key)
     return out;
 }
+
+}  // namespace
 
 const Saved *Credentials::find(const Integration &in, const std::string &label) const {
     auto it = byService_.find(ADIFStd(service(in, labelOrNil(label))));
@@ -405,10 +414,15 @@ void testCredential(const Integration &in, NSString *label, NSString *user, NSSt
 
 // ── Accounts ──
 
+namespace {
+
+// "" when Nextpad++ gives no config folder (the accounts are then kept in memory).
 std::string accountsPath() {
     std::string dir = adifhost::configDir();
     return dir.empty() ? std::string() : dir + "/ADIFLint-integrations.json";
 }
+
+}  // namespace
 
 const ai::Config &config() {
     ADIF_ASSERT_MAIN("the accounts file read (integrations::config)");
@@ -534,7 +548,6 @@ bool usesAccount(const Integration &in, Capability c) {
     return !(p && (p->withoutAccount & c));
 }
 
-NSString *unmet(const Account &a, Capability c) { return unmetWith(a, c, hasSecret); }
 NSString *unmet(const Account &a, Capability c, const Credentials &known) { return unmetWith(a, c, knownHas(known)); }
 
 NSString *logbookLabel(const Integration &in, NSString *call) {

@@ -60,11 +60,9 @@ const std::vector<Region> &regions();  // the downloaded ones, open for drawing
 // the latitude; nil when it has none (the area shown on the Map).
 NSBezierPath *outlinePath(const Region &region);
 bool remove(const std::string &path, std::string *why);
-NSString *status();  // what is downloaded, for Settings
 
 // Check: the newest build, then the region's directories, and what the download would take.
 void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *message));
-bool checked(const std::string &choice, int zoom);  // check() succeeded for this, and nothing changed since
 // Download what check() found: progress messages as it goes, then done.
 void download(void (^progress)(NSString *message), void (^done)(BOOL ok, NSString *message));
 void stop();

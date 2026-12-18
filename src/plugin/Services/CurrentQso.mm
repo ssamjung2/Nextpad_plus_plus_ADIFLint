@@ -65,10 +65,6 @@ bool settled() { return !gSettledCall.empty() && !gQsoLogged && callNow() == gSe
 
 bool answerDue() { return settled() && gAnswerDue; }
 
-const std::string &lookupGrid() { return gLookupGrid; }
-
-const std::string &lookupGridCall() { return gLookupGridCall; }
-
 void setLookupGrid(const std::string &call, const std::string &grid) {
     gLookupGridCall = call, gLookupGrid = grid;
     changed(Part::LookupGrid);

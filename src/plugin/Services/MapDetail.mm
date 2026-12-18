@@ -391,22 +391,7 @@ bool remove(const std::string &path, std::string *why) {
     return true;
 }
 
-NSString *status() {
-    const std::vector<Region> &r = regions();
-    if (r.empty()) return T(@"None downloaded yet.");
-    uint64_t total = 0;
-    std::string names;
-    for (const Region &x : r) {
-        total += x.bytes;
-        names += (names.empty() ? "" : "; ") + trf("{region} (zoom {zoom}, {size}, build {date})", {{"region", x.name}, {"zoom", std::to_string(x.maxZoom)},
-                                                                                                {"size", bytesText(x.bytes)}, {"date", buildDate(x.build)}});
-    }
-    return @(trf("{regions}, {size}: {list}.", {{"regions", adifhost::plural(r.size(), "region")}, {"size", bytesText(total)}, {"list", names}}).c_str());
-}
-
 bool busy() { return job.checking || job.downloading; }
-
-bool checked(const std::string &choice, int zoom) { return job.checked && !job.downloading && job.choice == choice && job.zoom == zoom; }
 
 void stop() {
     ++job.generation;

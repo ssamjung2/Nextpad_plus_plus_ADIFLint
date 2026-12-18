@@ -592,8 +592,6 @@ std::vector<std::string> accountsSupported() {
     return out;
 }
 
-bool accountSupported(const std::string &integration) { return accountKind(integration) != nullptr; }
-
 std::string pipelineName(const sy::Pipeline &p) { return p.name.empty() ? tr("Logs") : p.name; }
 
 std::string summary(const sy::Pipeline &p) {

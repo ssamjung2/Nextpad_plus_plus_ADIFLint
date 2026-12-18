@@ -2900,9 +2900,6 @@
   "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).": {
    "other": "{location}: {n} 公園中 {have} に輪郭があります ({from})。"
   },
-  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
-   "other": "{location}: {n} 公園中 {have}、{size}、{date}"
-  },
   "{location}: {n} park; not downloaded.|{location}: {n} parks; not downloaded.": {
    "other": "{location}: 公園 {n} 件、未ダウンロード。"
   },
@@ -3135,8 +3132,6 @@
   "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}": {
    "other": "{ref}: これまでに {n} 回交信、最後は {date}"
   },
-  "{regions}, {size}: {list}.": "{regions}、{size}: {list}。",
-  "{region} (zoom {zoom}, {size}, build {date})": "{region} (ズーム {zoom}、{size}、{date} のビルド)",
   "{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, or the area shown on the Map).": "{region} はこの詳細度では大きすぎます (タイル約 {tiles} 枚)。詳細度を下げるか、より小さい地域 (州、またはマップに表示されている範囲) を選んでください。",
   "{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press Download to fetch it.": "{region}、{level}: Protomaps の {date} の OpenStreetMap ビルドから {size} (マップタイル {tiles} 枚)。「ダウンロード」を押すと取得します。",
   "{release}, downloaded": "{release}、ダウンロード済み",

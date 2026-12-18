@@ -76,11 +76,6 @@ const integrations::Credentials &known() {
 
 }  // namespace
 
-const Snapshot *last() {
-    ADIF_ASSERT_MAIN("Settings' status snapshot read (settingsstatus::last)");
-    return gLast.get();
-}
-
 void request() {
     ADIF_ASSERT_MAIN("Settings' status snapshot asked for (settingsstatus::request)");
     if (gMaking) gAgain = true;

@@ -19,12 +19,6 @@
 
 extern NSString *const ADIFSpotsChangedNotification;
 
-// A Spothole spot (GET /api/v3/spots): dx_call, freq (Hz), mode, time (Unix seconds) or time_iso,
-// activities (the first is the program), activity_refs (id, name, grid), dx_grid, dx_latitude and
-// dx_longitude with dx_location_good, de_call, de_grid, de_latitude and de_longitude, comment,
-// source, id. Empty activator when it isn't usable. Spothole's received_time goes to `received`.
-adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received = nullptr);
-
 namespace spotfeeds {
 
 // The Map's Spots layer turned on or off (or the Map closed): the feeds turned on in Settings
@@ -69,10 +63,9 @@ long long lastUpdate();
 // reconnect connects now (a connected one sends its spots as they come). Says what each did.
 std::string refreshNow();
 
-// The Portable operating style's lighter use of the network: Spothole every 5 minutes instead of
-// 2, and no connection kept open (the DX cluster, PSKReporter's live feed); PSKReporter's query
-// asks every 5 minutes as always. policyChanged: the style changed, the feeds start again as it says.
-bool lowPower();
+// The Portable operating style uses the network lightly: Spothole every 5 minutes instead of 2, and no connection kept open
+// (the DX cluster, PSKReporter's live feed); PSKReporter's query asks every 5 minutes as always. The style changed: the feeds
+// start again as it says.
 void policyChanged();
 
 // A DX cluster node in Settings → Spot Sources: any number, each connecting while it is on.
@@ -124,9 +117,6 @@ Config config();
 void setConfig(const Config &c);  // saved, then the feeds restart as needed
 // A new node's id ("c1", "c2"...): one no node has.
 std::string newClusterId(const Config &c);
-// What a node, or ClubsOTA's spots, is doing now (Settings' card); "" before it starts.
-std::string clusterStatus(const std::string &id);
-std::string clubsotaStatus();
 // A source's state for its card, by Settings' key (spothole, psk, node.<id>, clubsota): 0 waiting (the Map isn't
 // showing spots, or it is off), 1 starting or asking, 2 working (connected, or its last answer came), 3 in trouble.
 // And its last line of status ("" none yet).

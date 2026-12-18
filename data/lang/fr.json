@@ -2934,10 +2934,6 @@
    "one": "{location} : {have} parc sur {n} a un contour ({from}).",
    "other": "{location} : {have} parcs sur {n} ont un contour ({from})."
   },
-  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
-   "one": "{location} : {have} parc sur {n}, {size}, {date}",
-   "other": "{location} : {have} parcs sur {n}, {size}, {date}"
-  },
   "{location}: {n} park; not downloaded.|{location}: {n} parks; not downloaded.": {
    "one": "{location} : {n} parc ; pas téléchargé.",
    "other": "{location} : {n} parcs ; pas téléchargé."
@@ -3226,8 +3222,6 @@
    "one": "{ref} : contacté {n} fois auparavant, dernière le {date}",
    "other": "{ref} : contacté {n} fois auparavant, dernière le {date}"
   },
-  "{regions}, {size}: {list}.": "{regions}, {size} : {list}.",
-  "{region} (zoom {zoom}, {size}, build {date})": "{region} (zoom {zoom}, {size}, version du {date})",
   "{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, or the area shown on the Map).": "{region} est trop grand pour autant de détails (environ {tiles} tuiles) : choisissez moins de détails, ou une région plus petite (un État, ou la zone affichée sur la carte).",
   "{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press Download to fetch it.": "{region}, {level} : {size} ({tiles} tuiles) depuis la version OpenStreetMap de Protomaps du {date}. Appuyez sur Télécharger pour la récupérer.",
   "{release}, downloaded": "{release}, téléchargé",

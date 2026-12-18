@@ -92,14 +92,11 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
                            NSString *footnote, NSView *graphic, NSButton *remove);
 
 // Pages/AccountsPage.mm
-NSString *accountKey(const std::string &integration, NSString *label);
-NSString *accountIdentifier(const std::string &integration, NSString *label);
 NSString *capabilityTitle(ai::Capability c);
 NSString *capabilityUse(const Integration &in, ai::Capability c);
 ADIFCapabilityPill *capabilityPill(const Integration &in, ai::Capability c);
 BOOL canTest(const Integration &in);
 std::vector<ai::Account> accountsOf(const Integration &in);
-std::string lookupKey();
 NSStackView *cardList(NSString *identifier);
 ADIFCardColumn *reorderableList(NSString *identifier);
 

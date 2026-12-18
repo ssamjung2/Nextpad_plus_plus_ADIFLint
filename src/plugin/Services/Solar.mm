@@ -89,7 +89,6 @@ void setWanted(bool indices, bool aurora) {
 
 const adif::SpaceWeather &weather() { return s.weather; }
 const adif::AuroraGrid &aurora() { return s.auroraGrid; }
-long long updated() { return s.updated; }
 
 std::string status() {
     if (ADIFOffline()) return ADIFStd(ADIFOfflineReason());

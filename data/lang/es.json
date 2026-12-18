@@ -2934,10 +2934,6 @@
    "one": "{location}: {have} de {n} parque tiene contorno ({from}).",
    "other": "{location}: {have} de {n} parques tienen contorno ({from})."
   },
-  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
-   "one": "{location}: {have} de {n} parque, {size}, {date}",
-   "other": "{location}: {have} de {n} parques, {size}, {date}"
-  },
   "{location}: {n} park; not downloaded.|{location}: {n} parks; not downloaded.": {
    "one": "{location}: {n} parque; no descargado.",
    "other": "{location}: {n} parques; no descargado."
@@ -3226,8 +3222,6 @@
    "one": "{ref}: trabajado {n} vez antes, la última el {date}",
    "other": "{ref}: trabajado {n} veces antes, la última el {date}"
   },
-  "{regions}, {size}: {list}.": "{regions}, {size}: {list}.",
-  "{region} (zoom {zoom}, {size}, build {date})": "{region} (zoom {zoom}, {size}, compilación del {date})",
   "{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, or the area shown on the Map).": "{region} es demasiado grande para tanto detalle (unas {tiles} teselas): elige menos detalle o una región más pequeña (un estado, o la zona que muestra el mapa).",
   "{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press Download to fetch it.": "{region}, {level}: {size} ({tiles} teselas de mapa) de la compilación de OpenStreetMap de Protomaps del {date}. Pulsa Descargar para obtenerlo.",
   "{release}, downloaded": "{release}, descargado",

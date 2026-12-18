@@ -48,7 +48,11 @@ std::vector<adif::TqslCertificate> certificates() {
     return certs;
 }
 
+namespace {
+
 bool expired(const adif::TqslCertificate &c) { return !c.expires.empty() && c.expires < utcNow("%Y-%m-%d"); }
+
+}  // namespace
 
 std::string title(const adif::TqslCertificate &c) {
     return trf(expired(c) ? "{call} (serial {serial}, expired)" : "{call} (serial {serial})", {{"call", c.call}, {"serial", c.serial}});

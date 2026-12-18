@@ -21,7 +21,6 @@ namespace solar {
 void setWanted(bool indices, bool aurora);
 const adif::SpaceWeather &weather();
 const adif::AuroraGrid &aurora();
-long long updated();   // when the indices last came (Unix seconds); 0 never
 std::string status();  // "NOAA SWPC: updated 14:02 UTC (every 15 minutes)", or why not
 // Asks again now, unless it asked in the last minute; says what it did.
 std::string refreshNow();

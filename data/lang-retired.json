@@ -3553,6 +3553,35 @@
     "ko": "{location}: asking PAD-US ({n} of {total} parks)…"
    }
   },
+  "{location}: {have} of {n} park, {size}, {date}|{location}: {have} of {n} parks, {size}, {date}": {
+   "translations": {
+    "de": {
+     "one": "{location}: {have} von {n} Park, {size}, {date}",
+     "other": "{location}: {have} von {n} Parks, {size}, {date}"
+    },
+    "es": {
+     "one": "{location}: {have} de {n} parque, {size}, {date}",
+     "other": "{location}: {have} de {n} parques, {size}, {date}"
+    },
+    "fr": {
+     "one": "{location} : {have} parc sur {n}, {size}, {date}",
+     "other": "{location} : {have} parcs sur {n}, {size}, {date}"
+    },
+    "ja": {
+     "other": "{location}: {n} 公園中 {have}、{size}、{date}"
+    },
+    "ko": {
+     "other": "{location}: 공원 {n}곳 중 {have}곳, {size}, {date}"
+    }
+   },
+   "after": {
+    "de": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
+    "es": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
+    "fr": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
+    "ja": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
+    "ko": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from})."
+   }
+  },
   "{n} Queued QSO|{n} Queued QSOs": {
    "translations": {
     "de": {
@@ -3692,6 +3721,38 @@
     "fr": "{qsos}, confirmed ({calls})",
     "ja": "{qsos}, confirmed ({calls})",
     "ko": "{qsos}, confirmed ({calls})"
+   }
+  },
+  "{regions}, {size}: {list}.": {
+   "translations": {
+    "de": "{regions}, {size}: {list}.",
+    "es": "{regions}, {size}: {list}.",
+    "fr": "{regions}, {size} : {list}.",
+    "ja": "{regions}、{size}: {list}。",
+    "ko": "{regions}, {size}: {list}."
+   },
+   "after": {
+    "de": "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}",
+    "es": "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}",
+    "fr": "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}",
+    "ja": "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}",
+    "ko": "{ref}: worked {n} time before, last {date}|{ref}: worked {n} times before, last {date}"
+   }
+  },
+  "{region} (zoom {zoom}, {size}, build {date})": {
+   "translations": {
+    "de": "{region} (Zoom {zoom}, {size}, Build vom {date})",
+    "es": "{region} (zoom {zoom}, {size}, compilación del {date})",
+    "fr": "{region} (zoom {zoom}, {size}, version du {date})",
+    "ja": "{region} (ズーム {zoom}、{size}、{date} のビルド)",
+    "ko": "{region}(줌 {zoom}, {size}, {date} 빌드)"
+   },
+   "after": {
+    "de": "{regions}, {size}: {list}.",
+    "es": "{regions}, {size}: {list}.",
+    "fr": "{regions}, {size}: {list}.",
+    "ja": "{regions}, {size}: {list}.",
+    "ko": "{regions}, {size}: {list}."
    }
   },
   "{squares} ({confirmed} confirmed), {dxcc} DXCC ({dxccConfirmed} confirmed), {parks} where the QSO has a grid, {others} (WWFF, IOTA, SOTA... under Other programs)": {

@@ -14,9 +14,9 @@
 // file. Test mode (ADIFLINT_FAKE_LOOKUP_DIR set) keeps them in memory, every integration starting
 // with a "TEST" account.
 //
-// Threading: the main thread, but for savedCredential and readCredentials, which any thread may call (Settings asks them on a
-// queue of its own while it opens: SecItemCopyMatching blocks its caller, Apple's SecItemCopyMatching, "Performance
-// considerations", read 2026-11-22). Whether a credential is saved is asked of its attributes, never its secret.
+// Threading: the main thread, but for readCredentials, which any thread may call (Settings asks it on a queue of its own while it
+// opens: SecItemCopyMatching blocks its caller, Apple's SecItemCopyMatching, "Performance considerations", read 2026-11-22).
+// Whether a credential is saved is asked of its attributes, never its secret.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -59,7 +59,6 @@ void registerProvider(const Provider &provider);
 const Provider *provider(std::string_view providerId);
 void registerBuiltinProviders();  // Lookup.mm: the services ADIF Lint has always had
 
-const adif::integrations::Catalog &catalog();
 const Integration *find(std::string_view integrationId);
 const Integration *forLegacySource(int source);
 // A catalog entry Settings can set up: its provider is registered.
@@ -86,8 +85,6 @@ struct Saved {
     bool saved = false;
     NSString *user = nil;
 };
-/// One Keychain query of an account's credential, its attributes only (a typed credential under test doesn't stand in). Any thread.
-Saved savedCredential(const Integration &in, NSString *label);
 
 /// The accounts' credentials as one moment saw them (Settings' status snapshot), by account: what Settings shows while it opens, so
 /// that nothing on the main thread waits for the Keychain. An account it doesn't hold is unknown.
@@ -105,12 +102,11 @@ private:
 /// The accounts whose credentials Settings shows (each listed account, and each supported integration's first), to be asked on
 /// another thread by readCredentials. Main thread.
 std::vector<std::pair<const Integration *, std::string>> credentialsToRead();
-/// Each of them asked of the Keychain (savedCredential). Any thread.
+/// Each of them asked of the Keychain, one query each, attributes only (a typed credential under test doesn't stand in). Any thread.
 Credentials readCredentials(const std::vector<std::pair<const Integration *, std::string>> &accounts);
 
 // ── Accounts ──
 
-std::string accountsPath();  // "" when Nextpad++ gives no config folder (the accounts are then kept in memory)
 // As saved, read again when the file changes. A file this version can't read is left alone, and
 // changes are not written over it: problem() says so.
 const adif::integrations::Config &config();
@@ -133,17 +129,15 @@ void setOrder(const std::vector<std::pair<std::string, std::string>> &shown);
 // The account Look up uses: the first usable one, in order, that looks up callsigns. nullptr: none.
 const Account *lookupAccount();
 
-/// listed, usable, lookupAccount and unmet as `known` saw the credentials, with no Keychain query: an account it doesn't hold counts
-/// as saved (Settings shows it as being checked until it knows). Main thread.
+/// listed, usable and lookupAccount as `known` saw the credentials, with no Keychain query: an account it doesn't hold counts as saved
+/// (Settings shows it as being checked until it knows). Main thread.
 std::vector<Account> listed(Scope scope, const Credentials &known);
 bool usable(const Account &a, const Credentials &known);
 const Account *lookupAccount(const Credentials &known);
+/// Why an account's capability can't be used now, or nil when it can, as `known` saw the credentials: the account not set up or off
+/// (unless the provider does it without the account), a companion account (catalog companionOf) missing or off for a capability both
+/// list, or what the provider says.
 NSString *unmet(const Account &account, Capability capability, const Credentials &known);
-
-// Why an account's capability can't be used now, or nil when it can: the account not set up or off (unless the provider
-// does it without the account), a companion account (catalog companionOf) missing or off for a capability both list, or
-// what the provider says.
-NSString *unmet(const Account &account, Capability capability);
 // Whether it needs the account at all (LoTW's upload doesn't: TQSL signs it).
 bool usesAccount(const Integration &in, Capability capability);
 // The label of the account a log's QSOs use with a per-logbook integration (QRZ.com Logbook, LoTW):
