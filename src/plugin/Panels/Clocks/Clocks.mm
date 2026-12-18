@@ -524,7 +524,7 @@ static NSString *gClockMoveSaid;
     NSTextField *_name, *_date;
     ADIFSegmentDisplay *_digits;
     ADIFAnalogFace *_face;
-    NSTimer *_timer;
+    id<ADIFTicking> _timer;  // its place on the clocks' shared tick (ui::onTheSecond) while it is seen
     id _seen;   // its window's occlusion, observed
     id _shown;  // panels shown and closed, observed
     NSPoint _downAt;
@@ -674,8 +674,7 @@ static NSString *gClockMoveSaid;
     if (_timer) return;
     [self tick];
     __weak ADIFStatusClock *weakSelf = self;
-    double wait = 1 - fmod(NSDate.date.timeIntervalSince1970, 1);
-    _timer = ui::every(1, self, ^(NSTimer *) { [weakSelf tick]; }, ui::TimerModes::Common, [NSDate dateWithTimeIntervalSinceNow:wait + 0.01]);
+    _timer = ui::onTheSecond(self, ^{ [weakSelf tick]; });
 }
 
 // The clock is one thing to the pointer: dragged by any part, Control-clicked anywhere for its menu.

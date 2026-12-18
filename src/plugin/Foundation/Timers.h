@@ -1,9 +1,18 @@
-// Repeating and one-shot timers (ui::every, ui::after): made one way, run only while their owner lasts.
+// Repeating and one-shot timers (ui::every, ui::after): made one way, run only while their owner lasts. The clocks' shared tick on
+// the second (ui::onTheSecond).
 //
 // Threading: the main thread: made there (asserted in a build without NDEBUG) and run on the main run loop.
 #pragma once
 
 #import <Foundation/Foundation.h>
+
+/// A clock's place on the shared tick (ui::onTheSecond), stopped as a timer is.
+@protocol ADIFTicking <NSObject>
+/// Still ticking: neither invalidated nor its owner gone.
+@property(nonatomic, readonly, getter=isValid) BOOL valid;
+/// No more ticks; the shared timer stops with the last clock.
+- (void)invalidate;
+@end
 
 namespace ui {
 
@@ -19,5 +28,10 @@ NSTimer *every(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), 
                NSTimeInterval tolerance = 0);
 // Runs `block` once, `seconds` from now; otherwise as every, but `tolerance` as given (none by default).
 NSTimer *after(NSTimeInterval seconds, id owner, void (^block)(NSTimer *timer), TimerModes modes = TimerModes::Default, NSTimeInterval tolerance = 0);
+/// Runs `block` as each second of the clock turns, for every clock at once: one timer (ui::every's, in the common modes, so a clock
+/// keeps time while a menu is open or a window is resized) fired a hundredth of a second after each whole second, made with the first
+/// clock and stopped with the last. While `owner` lasts (held weakly) and until invalidated. Its caller pauses it while it isn't seen
+/// (invalidated, and asked for again as it shows).
+id<ADIFTicking> onTheSecond(id owner, void (^block)(void));
 
 }  // namespace ui

@@ -380,6 +380,16 @@ void layouts() {
         NSTextField *clk = (NSTextField *)viewWithIdentifier(host.contentView, @"console.clock");
         CHECK(st && clk && st.stringValue.length > 0 && [clk.stringValue hasSuffix:@"UTC"] && NSMinY(st.frame) >= 0,
               "Operating Console: a status bar with the log and the UTC time (%s; %s)", st.stringValue.UTF8String, clk.stringValue.UTF8String);
+        // Its clock keeps time on the second, with every clock (one shared tick: Foundation/Timers.h), and in every run loop mode: it
+        // goes on while a menu is open or a window is resized (the event-tracking mode, run here in slices of 5 ms).
+        NSString *shownBefore = clk.stringValue;
+        double turnedAt = -1;
+        for (NSDate *until = [NSDate dateWithTimeIntervalSinceNow:1.5]; turnedAt < 0 && until.timeIntervalSinceNow > 0;) {
+            [NSRunLoop.currentRunLoop runMode:NSEventTrackingRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+            if (![clk.stringValue isEqualToString:shownBefore]) turnedAt = std::fmod(NSDate.date.timeIntervalSince1970, 1);
+        }
+        CHECK(turnedAt >= 0 && turnedAt < 0.25,
+              "Operating Console: its UTC clock ticks while a menu tracks, just after each second turns (%.3f s after it; -1: no tick)", turnedAt);
         [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
         pump(0.2);
     }

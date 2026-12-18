@@ -164,7 +164,7 @@ void (^gSetListSuppressed)(bool on);
     ADIFConsoleWindow *_host;
     NSView *_treeHolder;
     NSTextField *_statusText, *_statusClock;
-    NSTimer *_clock;
+    id<ADIFTicking> _clock;  // the status bar's clock on the clocks' shared tick (ui::onTheSecond) while the console is open
     layout::Arrangement _layout;
     std::map<std::string, layout::Arrangement> _adjusted;  // each layout as you changed it, by its id (`consoleLayoutsAdjusted`)
     std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Console Layout Options ticks it
@@ -530,7 +530,7 @@ void (^gSetListSuppressed)(bool on);
     [self tickClock];
     if (_clock) return;
     __weak ADIFConsole *me = self;
-    _clock = ui::every(1, self, ^(NSTimer *) { [me tickClock]; });
+    _clock = ui::onTheSecond(self, ^{ [me tickClock]; });  // on the second with the Clocks panel's, in every run loop mode
 }
 
 - (void)stopClock {
