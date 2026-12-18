@@ -334,20 +334,25 @@ void opening() {
         for (NSMenuItem *i in cardMenu.itemArray) [titles addObject:i.title];
         NSMenuItem *upItem = cardMenu.itemArray.firstObject;
         NSArray<NSString *> *menuTitles = @[ @"Move Up", @"Move Down", @"Move to Top", @"Move to Bottom", @"", @"Reset Card Order" ];
-        CHECK([titles isEqualToArray:menuTitles] &&
-                  upItem.keyEquivalentModifierMask == NSEventModifierFlagOption && upItem.keyEquivalent.length == 1 &&
-                  [upItem.keyEquivalent characterAtIndex:0] == NSUpArrowFunctionKey &&
+        CHECK([titles isEqualToArray:menuTitles] && upItem.keyEquivalent.length == 0 &&
                   [working(@"views") isEqualToString:@"01010"] && [working(@"layers") isEqualToString:@"11110"] && [working(@"map") isEqualToString:@"10100"],
-              "A card's menu: %s; what works for the first card (%s), one between (%s) and the last (%s)", [titles componentsJoinedByString:@" | "].UTF8String,
-              working(@"views").UTF8String, working(@"layers").UTF8String, working(@"map").UTF8String);
+              "A card's menu: %s, no keys shown in it (HIG, Context menus; Option-Up and Option-Down are the header's: '%s'); what works for "
+              "the first card (%s), one between (%s) and the last (%s)", [titles componentsJoinedByString:@" | "].UTF8String,
+              upItem.keyEquivalent.UTF8String, working(@"views").UTF8String, working(@"layers").UTF8String, working(@"map").UTF8String);
 
-        {  // The Map card above the Layers card, from the Map card's menu; Reset puts everything back (and nothing is saved).
+        {  // The Map card above the Layers card, from the Map card's menu, its new place said to VoiceOver; Reset puts everything
+           // back (and nothing is saved).
             bool moved = choose(@"map", @"Move Up");
             NSString *now = order(side), *keep = saved(@"mapSidebarOrder");
+            NSString *said = [NSClassFromString(@"ADIFCardColumn") valueForKey:@"lastMoveSaid"] ?: @"";
+            NSString *mapTitle = ((NSTextField *)[header(@"map") valueForKey:@"titleField"]).stringValue;
+            NSString *place = [NSString stringWithFormat:@"%@, position 2 of 3", mapTitle];  // among the cards showing
             snapshot(mapw, "map-reordered");
             CHECK(moved && [now isEqualToString:@"views,(spots),map,layers"] && [keep isEqualToString:@"views,spots,map,layers"] &&
-                      saved(@"mapPanelOrder").length == 0 && stacked(side) && [working(@"map") isEqualToString:@"11111"],
-                  "Move Up: the Map card is above Layers (%s), kept (%s), laid out in that order", now.UTF8String, keep.UTF8String);
+                      saved(@"mapPanelOrder").length == 0 && stacked(side) && [working(@"map") isEqualToString:@"11111"] &&
+                      [said isEqualToString:place],
+                  "Move Up: the Map card is above Layers (%s), kept (%s), laid out in that order, VoiceOver told '%s'", now.UTF8String,
+                  keep.UTF8String, said.UTF8String);
             bool reset = choose(@"map", @"Reset Card Order");
             CHECK(reset && [order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0 && stacked(side) &&
                       [working(@"map") isEqualToString:@"10100"],

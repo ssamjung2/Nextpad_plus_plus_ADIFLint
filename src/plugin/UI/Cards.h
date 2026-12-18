@@ -40,7 +40,8 @@
 @property(nonatomic) BOOL rule;                       // a hairline above it (level 1: on at first)
 @property(nonatomic, copy) void (^onToggle)(BOOL open);  // clicked, or Space or Return
 // The header's card can be moved in its column (ADIFCardColumn sets it): a grip shows while the
-// pointer is over the header, and the menu, Option-Up and Option-Down and VoiceOver have the moves.
+// pointer is over the header, and its menu (the column's moves, then Reset Card Order), Option-Up and
+// Option-Down and VoiceOver have the moves (ADIFCardColumn's move:by:).
 @property(nonatomic) BOOL reorderable;
 // A control at the header's trailing end (a button of its own: a click on it doesn't toggle).
 - (void)addAccessory:(NSView *)view;
@@ -117,26 +118,27 @@ typedef NS_ENUM(NSInteger, ADIFCardDragLook) {
 - (BOOL)canMoveCard:(ADIFCard *)card by:(ADIFCardMove)move;
 - (BOOL)moveCard:(ADIFCard *)card by:(ADIFCardMove)move;  // NO when it is there already
 - (void)resetOrder;
-// The gap look: a card's heading (ADIFCardLiftHeader) lifts it, moves it and drops it, and moves it a step from the
-// keyboard and its menu, and the card's VoiceOver actions move it, through the column the card is in (the one it was lifted
-// from, while it is lifted). A card in no column (a database's or Sync's, in a plain list) isn't moved and has no moves to
-// offer. The column's owner keeps the order (onDropped), the same for a drag and for a move without a pointer.
+// The gap look: a card's heading (ADIFCardLiftHeader) lifts it, moves it and drops it, through the column the card is in (the
+// one it was lifted from, while it is lifted). A card in no column (a database's or Sync's, in a plain list) isn't moved and has
+// no moves to offer. The column's owner keeps the order (onDropped), the same for a drag and for a move without a pointer.
+// Either look: a card is moved without a pointer (the keyboard, its heading's menu, VoiceOver's actions) by the class methods
+// below, the Map's header (ADIFCardHeader) and Settings' headings alike.
 @property(nonatomic, copy) void (^onOrderChanged)(void);       // while dragging, the cards moved
 @property(nonatomic, copy) void (^onDropped)(ADIFCard *card);  // dropped or moved: keep the order
 + (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)windowPoint;  // a stale lifted card is dropped first, in its own column
 + (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card event:(NSEvent *)event;
 + (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card;
-/// A move without a pointer: made in the card's column (none while a card is lifted), its order kept by the column's onDropped as a
-/// drop keeps it, and the card's new place said to VoiceOver (positionOf:). NO when the card can't go that way.
-+ (BOOL)move:(ADIFCard<ADIFDraggableCard> *)card by:(ADIFCardMove)move;
+/// A move without a pointer: made in the card's column (none while a card is lifted), its order kept by the column's onReorder and
+/// onDropped as a drop keeps it, and the card's new place said to VoiceOver (positionOf:). NO when the card can't go that way.
++ (BOOL)move:(ADIFCard *)card by:(ADIFCardMove)move;
 /// The card's heading's menu: Move Up, Move Down, Move to Top and Move to Bottom, each off where the card can't go now (at that end,
 /// or while a card is lifted). No keys are shown in it, as in every context menu (HIG, Context menus); Option-Up and Option-Down are
 /// the heading's. nil for a card in no column.
-+ (NSMenu *)moveMenuFor:(ADIFCard<ADIFDraggableCard> *)card;
++ (NSMenu *)moveMenuFor:(ADIFCard *)card;
 /// The same moves as VoiceOver's actions, for the card's accessibilityCustomActions: only those it can make now.
-+ (NSArray<NSAccessibilityCustomAction *> *)moveActionsFor:(ADIFCard<ADIFDraggableCard> *)card;
-/// The card's place as VoiceOver is told it after a move: its name (its accessibilityLabel) and where it is among the cards showing,
-/// "QRZ.com, position 2 of 16".
++ (NSArray<NSAccessibilityCustomAction *> *)moveActionsFor:(ADIFCard *)card;
+/// The card's place as VoiceOver is told it after a move: its name (its header's title, or else its accessibilityLabel) and where it
+/// is among the cards showing, "QRZ.com, position 2 of 16".
 + (NSString *)positionOf:(ADIFCard *)card;
 /// What the last move without a pointer said to VoiceOver (positionOf: as it was then); nil before one. The tests read it.
 @property(class, nonatomic, readonly, copy) NSString *lastMoveSaid;
