@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-struct ADIFToolColumn {
+struct ADIFRecordsColumn {
     std::string ident, title;
     CGFloat width = 80;
 };
@@ -36,7 +36,7 @@ struct ADIFToolColumn {
 
 // New columns keep, by ident, the widths given and the active column, and the order the headings were dragged to; the next
 // setRows with keys keeps the rows chosen and the scroll.
-- (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable;
+- (void)setColumns:(const std::vector<ADIFRecordsColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable;
 // Replaces the rows; tick boxes start ticked and the selection is cleared.
 // `severities` (optional) colours each row's text.
 - (void)setRows:(const std::vector<std::vector<std::string>> &)rows severities:(const std::vector<int> &)severities;

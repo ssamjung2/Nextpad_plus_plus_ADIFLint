@@ -28,9 +28,9 @@ void cmdUploadClubsota();
 void cmdUploadWavelog();
 void cmdUploadDxqso();
 void cmdUploadQrzcq();
-// Uploads & Confirmations (was QSL Sync): each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
-void cmdQslSync();
-// A download from a site finished (adif::ImportSite as int): QSL Sync shows when.
+// Uploads & Confirmations: each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
+void cmdUploadsAndConfirmations();
+// A download from a site finished (adif::ImportSite as int): Uploads & Confirmations shows when.
 void downloaded(int site);
 
 // The active document changed or another became active.

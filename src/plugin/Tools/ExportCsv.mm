@@ -33,7 +33,7 @@ static void csvOutPlan() {
         [csvOut.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         csvOut.recs = adif::records(adifhost::text(h), r.model);
         csvOut.columns = adif::tableColumns(csvOut.recs);
-        std::vector<ADIFToolColumn> cols;
+        std::vector<ADIFRecordsColumn> cols;
         for (size_t i = 0; i < csvOut.columns.size(); ++i) cols.push_back({std::to_string(i), csvOut.columns[i], 90});
         [csvOut.w.pane.table setColumns:cols checkboxes:NO sortable:NO];
         std::vector<std::vector<std::string>> rows;

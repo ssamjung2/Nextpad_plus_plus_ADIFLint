@@ -367,10 +367,10 @@ void openImport(adif::ImportSite s) {
         u.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
         ADIFOnAction(u.includeInLog, ^{ plan(*pu, true); });
         [w.pane addOptionRow:@[ ADIFLabel(@"Download:"), u.dates, u.includeInLog, u.sort ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"action", "Action", 70}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
-                                                             {"confirmed", "Confirmed", 70}, {"record", "Record", 56},
-                                                             {"changes", "Changes", 300}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"action", "Action", 70}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                                {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
+                                                                {"confirmed", "Confirmed", 70}, {"record", "Record", 56},
+                                                                {"changes", "Changes", 300}}
             checkboxes:YES
               sortable:NO];
         u.download = [w.pane addButton:@"Download" trailing:NO action:^{ startDownload(*pu); }];

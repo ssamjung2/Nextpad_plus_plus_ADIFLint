@@ -1380,9 +1380,9 @@ void openUpload(adif::UploadService s) {
         ADIFOnAction(u.includeDone, ^{ plan(*pu); });
         ADIFOnAction(u.selectionOnly, ^{ plan(*pu); });
         [w.pane addOptionRow:@[ u.includeDone, u.selectionOnly ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
-                                                             {"status", "Status", 140}, {"result", "Result", 250}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"record", "Record", 56}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                                {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 60},
+                                                                {"status", "Status", 140}, {"result", "Result", 250}}
             checkboxes:YES
               sortable:NO];
         u.refresh = [w.pane addButton:@"Refresh" trailing:NO action:^{
@@ -1439,19 +1439,19 @@ void openUpload(adif::UploadService s) {
     [u.w show];
 }
 
-// ── Uploads & Confirmations (was QSL Sync): every service at a glance ──
+// ── Uploads & Confirmations: every service at a glance ──
 
-struct QslSync {
+struct Overview {
     ADIFTaskWindow *w = nil;
     NSButton *upload = nil, *download = nil;
-} qsl;
+} overview;
 
 // Rows in the families' popup order; the label as the Upload popup names it.
-const adif::UploadService kSyncOrder[] = {adif::UploadService::QRZ,      adif::UploadService::LoTW,     adif::UploadService::ClubLog,
-                                          adif::UploadService::EQSL,     adif::UploadService::WRL,      adif::UploadService::HRDLog,
-                                          adif::UploadService::HamQTH,   adif::UploadService::EqslInfo, adif::UploadService::ClubsOTA,
-                                          adif::UploadService::Wavelog,  adif::UploadService::DxQSO,    adif::UploadService::QRZCQ};
-const char *syncLabel(adif::UploadService s) {
+const adif::UploadService kServiceOrder[] = {adif::UploadService::QRZ,      adif::UploadService::LoTW,     adif::UploadService::ClubLog,
+                                             adif::UploadService::EQSL,     adif::UploadService::WRL,      adif::UploadService::HRDLog,
+                                             adif::UploadService::HamQTH,   adif::UploadService::EqslInfo, adif::UploadService::ClubsOTA,
+                                             adif::UploadService::Wavelog,  adif::UploadService::DxQSO,    adif::UploadService::QRZCQ};
+const char *serviceLabel(adif::UploadService s) {
     switch (s) {
         case adif::UploadService::QRZ: return "QRZ.com Logbook";
         case adif::UploadService::LoTW: return "LoTW (TQSL)";
@@ -1488,58 +1488,58 @@ const settings::Text *lastDownload(adif::UploadService s) {
     }
 }
 
-adif::UploadService syncSelected() {
-    std::vector<NSInteger> sel = [qsl.w.pane.table selectedRows];
+adif::UploadService serviceSelected() {
+    std::vector<NSInteger> sel = [overview.w.pane.table selectedRows];
     NSInteger row = sel.empty() ? -1 : sel.front();
-    return row >= 0 && row < (NSInteger)std::size(kSyncOrder) ? kSyncOrder[row] : adif::UploadService::QRZ;
+    return row >= 0 && row < (NSInteger)std::size(kServiceOrder) ? kServiceOrder[row] : adif::UploadService::QRZ;
 }
 
-void syncButtons() {
-    std::vector<NSInteger> sel = [qsl.w.pane.table selectedRows];
+void overviewButtons() {
+    std::vector<NSInteger> sel = [overview.w.pane.table selectedRows];
     bool any = !sel.empty();
-    qsl.upload.enabled = any;
-    qsl.download.enabled = any && hasDownload(syncSelected());
+    overview.upload.enabled = any;
+    overview.download.enabled = any && hasDownload(serviceSelected());
 }
 
-void syncRefresh() {
-    if (!qsl.w) return;
+void overviewRefresh() {
+    if (!overview.w) return;
     try {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         std::string_view text = adifhost::text(h);
-        [qsl.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        [overview.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
         std::vector<std::vector<std::string>> rows;
         std::vector<int> sev;
         std::vector<std::string> keys;
         std::string waiting;
-        for (adif::UploadService s : kSyncOrder) {
+        for (adif::UploadService s : kServiceOrder) {
             adif::ServiceSummary sum = adif::serviceSummary(text, r.model, s);
             bool account = uploads::hasAccount(s);
             std::string last = lastDownload(s) ? lastDownload(s)->get() : "";
-            rows.push_back({syncLabel(s), account ? tr("saved") : tr("none"), std::to_string(sum.toUpload),
+            rows.push_back({serviceLabel(s), account ? tr("saved") : tr("none"), std::to_string(sum.toUpload),
                             sum.modified ? std::to_string(sum.modified) : "", std::to_string(sum.uploaded),
                             sum.problems ? std::to_string(sum.problems) : "",
                             noConfirmations(s) ? "—" : std::to_string(sum.confirmed), adif::displayDate(sum.lastUpload),
                             !hasDownload(s) ? "—" : last.empty() ? tr("never") : last});
             sev.push_back(!account ? 0 : sum.toUpload ? 1 : 3);
-            keys.push_back(syncLabel(s));
+            keys.push_back(serviceLabel(s));
             if (sum.toUpload)
                 waiting += (waiting.empty() ? "" : ", ") + trf("{n} for {service}", {{"n", std::to_string(sum.toUpload)}, {"service", adif::uploadServiceName(s)}});
         }
-        [qsl.w.pane.table setRows:rows severities:sev keys:keys ticks:std::vector<bool>() keepTicks:NO];
+        [overview.w.pane.table setRows:rows severities:sev keys:keys ticks:std::vector<bool>() keepTicks:NO];
         std::string st = !adif::recordCount(r.model) ? tr("This document has no ADIF records.")
                          : waiting.empty()           ? tr("Everything is uploaded.")
                                                      : trf("QSOs waiting: {list}.", {{"list", waiting}});
         st += " " + tr("Select a service, then Upload… (it lists what would be sent first) or Download… (it lists what would "
                        "change first). LoTW, QRZ.com Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.");
-        [qsl.w.pane setStatus:ADIFString(st) severity:-1];
-        syncButtons();
+        [overview.w.pane setStatus:ADIFString(st) severity:-1];
+        overviewButtons();
     } catch (...) {
     }
 }
 
-void syncOpen(bool download) {
-    adif::UploadService s = syncSelected();
+void overviewOpen(bool download) {
+    adif::UploadService s = serviceSelected();
     if (!download) {
         openUpload(s);
         return;
@@ -1571,26 +1571,26 @@ void cmdUploadWavelog() { openUpload(adif::UploadService::Wavelog); }
 void cmdUploadDxqso() { openUpload(adif::UploadService::DxQSO); }
 void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
-void cmdQslSync() {
-    if (!qsl.w) {
+void cmdUploadsAndConfirmations() {
+    if (!overview.w) {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" identifier:@"uploads.window" size:NSMakeSize(900, 330) headline:NO];
-        qsl.w = w;
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
-                                                             {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},
-                                                             {"confirmed", "Confirmed", 72}, {"last", "Last upload", 90},
-                                                             {"download", "Last download", 130}}
+        overview.w = w;
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
+                                                                {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},
+                                                                {"confirmed", "Confirmed", 72}, {"last", "Last upload", 90},
+                                                                {"download", "Last download", 130}}
             checkboxes:NO
               sortable:NO];
-        w.pane.table.onSelectionChanged = ^{ syncButtons(); };
-        w.pane.table.onActivateRow = ^(NSInteger) { syncOpen(false); };
-        qsl.download = [w.pane addButton:@"Download…" trailing:NO action:^{ syncOpen(true); }];
-        qsl.download.toolTip = T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
-        [w.pane addButton:@"Settings…" trailing:NO action:^{ openAccountSettings(syncSelected()); }];
-        qsl.upload = [w.pane addButton:@"Upload…" trailing:YES action:^{ syncOpen(false); }];
-        [w.pane setDefaultButton:qsl.upload];
+        w.pane.table.onSelectionChanged = ^{ overviewButtons(); };
+        w.pane.table.onActivateRow = ^(NSInteger) { overviewOpen(false); };
+        overview.download = [w.pane addButton:@"Download…" trailing:NO action:^{ overviewOpen(true); }];
+        overview.download.toolTip = T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
+        [w.pane addButton:@"Settings…" trailing:NO action:^{ openAccountSettings(serviceSelected()); }];
+        overview.upload = [w.pane addButton:@"Upload…" trailing:YES action:^{ overviewOpen(false); }];
+        [w.pane setDefaultButton:overview.upload];
     }
-    syncRefresh();
-    [qsl.w show];
+    overviewRefresh();
+    [overview.w show];
 }
 
 void downloaded(int site) {
@@ -1600,7 +1600,7 @@ void downloaded(int site) {
                                : site == 4 ? settings::lastDownloadDxqso
                                            : settings::lastDownloadEQSL;
     kept.set(utcNow("%Y-%m-%d %H:%M UTC"));
-    if (qsl.w && qsl.w.window.visible) syncRefresh();
+    if (overview.w && overview.w.window.visible) overviewRefresh();
 }
 
 void shutdown() {
@@ -1636,7 +1636,7 @@ void documentChanged() {
         if (mine != token) return;
         for (Upload &u : ups)
             if (u.w && u.w.window.visible && !u.running && !u.results) plan(u, true);
-        if (qsl.w && qsl.w.window.visible) syncRefresh();
+        if (overview.w && overview.w.window.visible) overviewRefresh();
     });
 }
 

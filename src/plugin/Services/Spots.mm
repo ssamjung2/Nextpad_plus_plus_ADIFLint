@@ -257,7 +257,7 @@ struct {
     NSTimer *mqttPing = nil, *mqttRetry = nil;
     std::string mqttStatus, mqttMe;
     adif::PskArea pskArea;  // the state or section region the reports are kept to (Reports: 2 and 3); empty otherwise
-    // WSJT-X on this Mac (the Monitor's UDP listener): what it decodes
+    // WSJT-X on this Mac (Sync Activity's UDP listener): what it decodes
     adif::WsjtxHeard wsjtx;
     size_t wsjtxSpots = 0;
     long long wsjtxLast = 0;

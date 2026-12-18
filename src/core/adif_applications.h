@@ -84,7 +84,7 @@ int portOf(const Instance &i, int testBase = 0);
 // A problem with an instance's settings, or "": a port out of range, a multicast group that isn't one, no file.
 std::string problem(const Instance &i);
 
-// What Monitor opens: one listener for each protocol and port the instances that are on need, with the instances it
+// What Sync Activity opens: one listener for each protocol and port the instances that are on need, with the instances it
 // serves (a WSJT-X listener joins the first multicast group they name).
 struct Listener {
     Protocol protocol = Protocol::WsjtxUdp;

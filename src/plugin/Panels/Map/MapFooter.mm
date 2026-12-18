@@ -8,7 +8,7 @@
 
 namespace map {
 
-// ── The footer: what the map shows, what is under the pointer, the log and its QSL sync ──
+// ── The footer: what the map shows, what is under the pointer, the log and its last confirmations download ──
 
 void showHover(const std::string &text) {
     mw.hover.stringValue = ADIFString(text);

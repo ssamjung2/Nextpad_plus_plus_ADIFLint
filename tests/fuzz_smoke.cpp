@@ -364,7 +364,7 @@ int main(int argc, char **argv) {
         for (Program p : {Program::POTA, Program::WWFF, Program::SOTA}) parseReferences(p, t.substr(0, 40), &bad, &why);
     }
 
-    // Datagrams and TCP messages from other programs (Monitor): any bytes at all.
+    // Datagrams and TCP messages from other programs (Sync Activity's listeners): any bytes at all.
     const FieldList qso = {{"CALL", "K1AB"}, {"QSO_DATE", "20261009"}, {"TIME_ON", "235930"}, {"FREQ", "14.07415"},
                            {"MODE", "FT4"},  {"RST_SENT", "-10"},      {"NAME", "Ann"},       {"STATION_CALLSIGN", "KW9D"}};
     const std::string rec = "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:6>120000 <FREQ:9>14.074000 <MODE:3>FT8 <EOR>";

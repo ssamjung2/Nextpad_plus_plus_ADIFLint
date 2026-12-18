@@ -242,7 +242,7 @@ void cmdQslLabels() {
         for (NSControl *c in @[ lw.which, lw.sheet ]) ADIFOnAction(c, ^{ plan(); });
         for (NSTextField *f in @[ lw.start, lw.from, lw.closing ])
             ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { plan(); });
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"n", "Label", 50}, {"call", "To", 90}, {"via", "Via", 80}, {"qsos", "QSOs", 560}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"n", "Label", 50}, {"call", "To", 90}, {"via", "Via", 80}, {"qsos", "QSOs", 560}}
             checkboxes:NO
               sortable:NO];
         lw.mark = [w.pane addButton:@"Mark as Sent" trailing:NO action:^{ markSent(); }];

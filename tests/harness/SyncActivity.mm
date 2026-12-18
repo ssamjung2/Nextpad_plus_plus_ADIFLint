@@ -12,7 +12,7 @@ namespace syncactivity {
 
 #pragma mark - QSOs other programs announce
 
-// Monitor: QSOs other programs announce, into the chosen log
+// Sync Activity: QSOs other programs announce, into the chosen log
 void capture() {
     NSString *work = [tmp stringByAppendingPathComponent:@"monitor"];
     [[NSFileManager defaultManager] createDirectoryAtPath:work withIntermediateDirectories:YES attributes:nil error:nil];
@@ -52,9 +52,9 @@ void capture() {
         CHECK([activityItem.title isEqualToString:@"Hide Sync Activity"], "the Panels menu has Sync Activity (%s)", activityItem.title.UTF8String);
     }
     // What it listens to is Settings → Applications: nothing at first; each program added from Add Application's list.
-    NSString *listensTo = ((NSTextField *)viewWithIdentifier(mw.contentView, @"monitor.applications")).stringValue ?: @"";
-    CHECK([listensTo hasPrefix:@"nothing yet"], "Monitor names no application yet: %s", listensTo.UTF8String);
-    [(NSButton *)viewWithIdentifier(mw.contentView, @"monitor.applications.open") performClick:nil];
+    NSString *listensTo = ((NSTextField *)viewWithIdentifier(mw.contentView, @"activity.applications")).stringValue ?: @"";
+    CHECK([listensTo hasPrefix:@"nothing yet"], "Sync Activity names no application yet: %s", listensTo.UTF8String);
+    [(NSButton *)viewWithIdentifier(mw.contentView, @"activity.applications.open") performClick:nil];
     pump(0.2);
     NSWindow *aset = settingsWindow();
     NSView *appsPage = aset ? viewWithIdentifier(aset.contentView, @"settings.page.applications") : nil;
@@ -76,7 +76,7 @@ void capture() {
     };
     CHECK(addedAll && viewWithIdentifier(aset.contentView, @"settings.apps.card.app.a5") && appState(@"a1") == "Ready" &&
               [((NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1")).stringValue containsString:@"press Start in Sync Activity"],
-          "five applications added from Add Application; WSJT-X's card Ready while Monitor is stopped (%s)", appState(@"a1").c_str());
+          "five applications added from Add Application; WSJT-X's card Ready while Sync Activity is stopped (%s)", appState(@"a1").c_str());
     if (aset) {
         [aset.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(aset.contentView) == 0, "Applications does not overlap");
@@ -102,7 +102,7 @@ void capture() {
     std::string ports = std::to_string(base);
     CHECK([head containsString:@(("Listening: WSJT-X " + ports).c_str())] && [head containsString:@"N1MM"] && [head containsString:@"TCP"] &&
               findButton(mw.contentView, @"Stop") != nil,
-          "Monitor listens: %s", head.UTF8String);
+          "Sync Activity listens: %s", head.UTF8String);
     auto lastResult = [&]() { return std::string(cell(mt, 0, @"7").UTF8String ?: ""); };  // the Result column
     // No log chosen yet: a QSO waits, its row saying so; the first log chosen gets it, and its row says where it went.
     sendUdp(base + 1, "<CALL:5>K0NOL <QSO_DATE:8>20261009 <TIME_ON:4>1100 <BAND:3>20m <MODE:2>CW <EOR>");
@@ -335,7 +335,7 @@ void capture() {
     if (mw) {
         [mw.contentView layoutSubtreeIfNeeded];
         snapshot(mw, "monitor");
-        CHECK(overlaps(mw.contentView) == 0, "Monitor does not overlap");
+        CHECK(overlaps(mw.contentView) == 0, "Sync Activity does not overlap");
     }
 
     // ── Sync: a Logs pipeline taking WSJT-X's QSOs into a log of its own, through its steps, sent to QRZ.com Logbook and
@@ -487,7 +487,7 @@ void capture() {
     // Another program on the WSJT-X port: said plainly.
     [findButton(mw.contentView, @"Stop") performClick:nil];
     pump(0.1);
-    CHECK([labelWithLines(mw.contentView, 2) isEqualToString:@"Stopped"], "Monitor stops");
+    CHECK([labelWithLines(mw.contentView, 2) isEqualToString:@"Stopped"], "Sync Activity stops");
     sourceLook("stopped", "Ready", @"a1");
     int blocker = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};
@@ -552,7 +552,7 @@ void capture() {
     NSString *ini = @(::ini().c_str());
     CHECK([ini containsString:@(("monitorTarget=" + logPath + "\n").c_str())] && [ini containsString:@"application.a3.kind=n1mm\n"] &&
               [ini containsString:@"applications=a1,a2,a3,a4,a5,a6\n"],
-          "the Monitor's log and the applications are kept");
+          "Sync Activity's log and the applications are kept");
     closeSettings();
     [mw orderOut:nil];
     unsetenv("ADIFLINT_TEST_PORTS");

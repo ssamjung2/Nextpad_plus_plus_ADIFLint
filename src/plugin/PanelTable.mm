@@ -72,7 +72,7 @@ const std::vector<Spec> &all() {
          {300, 90}, NSZeroSize, {300, 90}, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, 2, false,
          {460, 240}, NSZeroSize, {520, 320},  // its sources, its headline and a few rows
-         syncactivity::shown, syncactivity::cmdMonitor, syncactivity::closePanel, nil, "sync", false},
+         syncactivity::shown, syncactivity::cmdSyncActivity, syncactivity::closePanel, nil, "sync", false},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
          N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), 6, true,
          {220, 100}, NSZeroSize, {220, 90}, clocks::shown, clocks::open, clocks::close, nil, nullptr, false},

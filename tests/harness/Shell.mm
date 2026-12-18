@@ -140,7 +140,7 @@ void panelsMenu() {
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.preferences") < 0 && !inMenu(pluginMenu, @"Night Mode") &&
               !inMenu(pluginMenu, @"Offline Mode") && !inMenu(pluginMenu, @"Record Panel") && !inMenu(pluginMenu, @"Check ADI Files While Typing"),
           "Settings is right above About (%ld, %ld); no Preferences & Appearance submenu, nor its four toggles", (long)settingsAt, (long)aboutAt);
-    // Integrations & Sync: QSL Sync, then Awards, Enrich and the Monitor.
+    // Integrations & Sync: Uploads & Confirmations, then Awards, Enrich and Sync Activity.
     NSInteger integAt = menuIndexWithIdentifier(@"org.nextpad.adiflint.section.integrations");
     NSMenu *integMenu = integAt >= 0 ? [pluginMenu itemAtIndex:integAt].submenu : nil;
     NSMutableArray *integTitles = [NSMutableArray array];

@@ -1,4 +1,4 @@
-// QSL services at a glance (QSL Sync) and LoTW's pre-flight: whether TQSL will
+// QSL services at a glance (Uploads & Confirmations) and LoTW's pre-flight: whether TQSL will
 // accept each QSO with the Station Location chosen for the upload.
 //
 // TQSL (sourceforge.net/p/trustedqsl/tqsl, master 1babc82, read 2026-10-10):
@@ -53,7 +53,7 @@ std::string lotwLocationProblem(const Record &qso, const TqslLocation &loc, std:
 // tqsllib.cpp, read 2026-10-25), sorted, without repeats.
 std::vector<std::string> tqslCertificateCalls(std::string_view pem);
 
-// For QSL Sync: one service in one log.
+// For Uploads & Confirmations: one service in one log.
 struct ServiceSummary {
     size_t toUpload = 0;   // would be offered for upload
     size_t modified = 0;   // among them, changed since an upload (QRZ, Club Log: M)

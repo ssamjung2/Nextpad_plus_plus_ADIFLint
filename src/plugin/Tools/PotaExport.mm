@@ -202,7 +202,7 @@ void openPotaExport(adif::Program program) {
                 });
             });
             [w.pane addOptionRow:@[ ADIFLabel(@"Save to:"), pota.folder, choose ]];
-            [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"file", "File", 250}, {"park", "Reference", 100}, {"date", "UTC Date", 84}, {"records", "Records", 60},
+            [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"file", "File", 250}, {"park", "Reference", 100}, {"date", "UTC Date", 84}, {"records", "Records", 60},
                                       {"qsos", "QSOs", 48}, {"notes", "Notes", 300}}
                 checkboxes:YES
                   sortable:NO];

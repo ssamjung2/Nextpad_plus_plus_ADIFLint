@@ -1,6 +1,6 @@
 // Offline mode: one switch that stops every network request ADIF Lint makes (callbook lookups,
 // spots, uploads, imports from the online services, downloads, TQSL, and web pages opened in the
-// browser), for off-grid operating or to be sure nothing is sent. Monitor's listening for the
+// browser), for off-grid operating or to be sure nothing is sent. Sync Activity's listening for the
 // programs on this Mac goes on: it only receives. Kept in the settings as "offline".
 // AppKit and Foundation only.
 //

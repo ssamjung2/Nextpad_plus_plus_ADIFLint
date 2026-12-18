@@ -3573,7 +3573,7 @@ static void testIntegrations() {
               log->has(kLogbookImport) && cat.findLegacy(3) == log,
           "QRZ.com Logbook: one API key per logbook");
     CHECK(tqsl && tqsl->scope == Scope::Internal && tqsl->has(kQslSigning), "TQSL's old password is never offered in Settings");
-    // What each does in ADIF Lint: QSL Sync downloads QRZ.com Logbook's, LoTW's and eQSL's confirmations; LoTW's upload is TQSL's.
+    // What each does in ADIF Lint: Uploads & Confirmations downloads QRZ.com Logbook's, LoTW's and eQSL's confirmations; LoTW's upload is TQSL's.
     const Integration *lotw = cat.find("lotw"), *eqsl = cat.find("eqsl");
     CHECK(log->has(kQslConfirmations) && lotw && lotw->has(kQslConfirmations) && eqsl && eqsl->has(kQslConfirmations) && eqsl->has(kLogbookImport) &&
               !cat.find("clublog")->has(kQslConfirmations) && lotw->use(kLogbookUpload).find("TQSL") != std::string::npos && lotw->use(kLogbookImport).empty(),
@@ -3949,7 +3949,7 @@ static void testCompareAndQsl() {
         CHECK(lotwLocationProblem(rec({{"MY_STATE", "QC"}}), ca) == "", "QC is TQSL's PQ");
     }
 
-    // QSL Sync's summary.
+    // Uploads & Confirmations' summary.
     std::string log = std::string(kHeader) +
                       "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <LOTW_QSL_SENT:1>Y "
                       "<LOTW_QSLSDATE:8>20261009 <LOTW_QSL_RCVD:1>Y <QRZCOM_QSO_UPLOAD_STATUS:1>M <EOR>\n"

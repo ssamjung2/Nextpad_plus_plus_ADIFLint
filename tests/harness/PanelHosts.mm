@@ -515,14 +515,14 @@ void panelHosts() {
                      [](NSWindow *w) { return findTable(w.contentView).enclosingScrollView.superview; }, NSClassFromString(@"ADIFToolPane"),
                      {460, 240}, true,
                      [&](NSView *panel) {
-                         bool apps = refreshed(panel, @"monitor.applications", @"ADIFApplicationsChanged"),
+                         bool apps = refreshed(panel, @"activity.applications", @"ADIFApplicationsChanged"),
                               sync = refreshed(panel, @"activity.sync", @"ADIFSyncChangedNotification");
                          CHECK(apps && sync,
                                "Containment: Sync Activity docked: refreshed when the applications change (%s) and when Sync does (%s)",
                                apps ? "yes" : "no", sync ? "yes" : "no");
                      },
                      [&](NSView *panel) {
-                         bool apps = refreshed(panel, @"monitor.applications", @"ADIFApplicationsChanged"),
+                         bool apps = refreshed(panel, @"activity.applications", @"ADIFApplicationsChanged"),
                               sync = refreshed(panel, @"activity.sync", @"ADIFSyncChangedNotification");
                          CHECK(!apps && !sync, "Containment: Sync Activity with its frame closed: not refreshed (%s, %s)",
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");

@@ -52,7 +52,7 @@ static adif::SpotFilter spotFilter() {
     std::string hidden = settings::mapSpotsHidden.get();  // the sources unticked: "Cluster,PSKReporter"
     for (adif::SpotSource src : kSpotSources)
         if (hidden.find(adif::spotSourceName(src)) == std::string::npos) f.sources.insert(src);
-    if (!f.sources.empty()) f.sources.insert(adif::SpotSource::Wsjtx);  // what WSJT-X decodes here: there only while the Monitor listens
+    if (!f.sources.empty()) f.sources.insert(adif::SpotSource::Wsjtx);  // what WSJT-X decodes here: there only while Sync Activity listens
     std::string program = settings::mapSpotsProgram.get();
     if (program == "-") f.programs = {""};
     else if (!program.empty()) f.programs = {program};

@@ -270,8 +270,8 @@ void cmdCheckLog() {
         chk.versionNote = ADIFLabel(@"");
         chk.versionNote.textColor = NSColor.secondaryLabelColor;
         [w.pane addOptionRow:@[ ADIFLabel(@"Check against:"), chk.version, chk.versionNote ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 76}, {"line", "Line", 48}, {"severity", "Kind", 60},
-                                                             {"field", "Field", 120}, {"problem", "Problem", 380}, {"repair", "Repair", 230}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"record", "Record", 76}, {"line", "Line", 48}, {"severity", "Kind", 60},
+                                                                {"field", "Field", 120}, {"problem", "Problem", 380}, {"repair", "Repair", 230}}
             checkboxes:YES
               sortable:YES];
         chk.repair = [w.pane addButton:@"Repair Ticked" trailing:NO action:^{ repairTicked(); }];

@@ -1,5 +1,5 @@
 // The radio, as another program on this Mac reports it, read-only: Hamlib's rigctld (asked once a second for the
-// frequency, mode and PTT over TCP), or the reports MacLoggerDX and N1MM Logger+ broadcast, which the Monitor hears.
+// frequency, mode and PTT over TCP), or the reports MacLoggerDX and N1MM Logger+ broadcast, which Sync Activity hears.
 // New QSO can follow it: when the radio's frequency or mode changes, FREQ, BAND, MODE and SUBMODE take the new ones.
 // Nothing is ever sent to the radio: only rigctld's get commands (adif_apps.h).
 //
@@ -30,7 +30,7 @@ const adif::RadioState &state();
 std::string status();
 int statusSeverity();  // -1 fine, 1 waiting, 2 a problem
 
-// A report the Monitor heard: used when it is the chosen source.
+// A report Sync Activity heard: used when it is the chosen source.
 void reported(Source from, const adif::RadioState &s);
 
 void startIfWanted();  // NPPN_READY

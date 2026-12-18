@@ -243,8 +243,8 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
         ADIFOnAction(org.doSort, ^{ orgStatus(); });
         ADIFOnAction(org.doFields, ^{ orgStatus(); });
         [w.pane addOptionRow:@[ org.doFields ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"pos", "#", 36}, {"field", "Field", 170}, {"records", "Records", 64},
-                                                             {"about", "Description", 420}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"pos", "#", 36}, {"field", "Field", 170}, {"records", "Records", 64},
+                                                                {"about", "Description", 420}}
             checkboxes:NO
               sortable:NO];
         [w.pane addButton:@"Move Up" trailing:NO action:^{ orgMove(-1); }];

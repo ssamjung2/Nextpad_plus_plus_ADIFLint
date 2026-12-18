@@ -422,6 +422,14 @@ RETIRED = {
     'ADIFPanelClosedInConsoleNotification': 'ADIFPanelClosedNotification',
     # The theme's tokens by one name each (10.5).
     'kADIFMargin': 'theme::kMargin', 'kADIFSpacing': 'theme::kSpacing', 'ADIFSeverityColor': 'theme::severity',
+    # Features by the names they have now: Sync Activity (once Monitor), Uploads & Confirmations (once QSL Sync), a records table's
+    # column (once the tool window's). Uploads & Confirmations' own names, in the tools only (qsl is the core's word for its own).
+    'kCmdMonitor': 'kCmdSyncActivity', 'cmdMonitor': 'cmdSyncActivity', 'ADIFToolColumn': 'ADIFRecordsColumn',
+    'cmdQslSync': 'cmdUploadsAndConfirmations', 'QslSync': 'Overview (Tools/Uploads.mm)',
+    ('qsl', 'src/plugin/Tools/Uploads.mm'): 'overview', ('kSyncOrder', 'src/plugin/Tools/'): 'kServiceOrder',
+    ('syncLabel', 'src/plugin/Tools/'): 'serviceLabel', ('syncSelected', 'src/plugin/Tools/'): 'serviceSelected',
+    ('syncButtons', 'src/plugin/Tools/'): 'overviewButtons', ('syncRefresh', 'src/plugin/Tools/'): 'overviewRefresh',
+    ('syncOpen', 'src/plugin/Tools/'): 'overviewOpen',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}
@@ -456,6 +464,8 @@ RETIRED_IDENTIFIERS.update({'settings.nav.profiles': 'settings.nav.station', 'se
                             'settings.nav.map': 'settings.nav.data', 'settings.page.map': 'settings.page.data'})
 # A Settings card's chevron at the trailing edge, now a disclosure triangle at the leading edge (HIG, Disclosure controls).
 RETIRED_IDENTIFIERS.update({'account.chevron': 'account.disclosure', 'profile.chevron': 'profile.disclosure'})
+# Sync Activity's parts by its own prefix (once Monitor's).
+RETIRED_IDENTIFIERS.update({'monitor.applications': 'activity.applications', 'monitor.applications.open': 'activity.applications.open'})
 RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.', 'settings.spots.chevron.': 'settings.spots.disclosure.',
                     'settings.apps.chevron.': 'settings.apps.disclosure.', 'settings.sync.chevron.': 'settings.sync.disclosure.',
                     'settings.db.chevron.': 'settings.db.disclosure.'}

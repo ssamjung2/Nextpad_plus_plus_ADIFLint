@@ -193,8 +193,8 @@ void cmdContest() {
         });
         for (NSTextField *f in @[ cw.sent, cw.contestId ])
             ui::observe(NSControlTextDidChangeNotification, f, nil, ^(NSNotification *) { refresh(); });
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"band", "Band", 70}, {"cw", "CW", 60}, {"ph", "Phone", 60}, {"dg", "Digital", 60},
-                                                             {"total", "Total", 60}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"band", "Band", 70}, {"cw", "CW", 60}, {"ph", "Phone", 60}, {"dg", "Digital", 60},
+                                                                {"total", "Total", 60}}
             checkboxes:NO
               sortable:NO];
         cw.start = [w.pane addButton:@"Start" trailing:YES action:^{ startStop(); }];

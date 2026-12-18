@@ -84,7 +84,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 @implementation ADIFRecordsTable {
     NSScrollView *_scroll;
     NSTableView *_table;
-    std::vector<ADIFToolColumn> _columns;
+    std::vector<ADIFRecordsColumn> _columns;
     bool _checkboxes;
     std::vector<std::vector<std::string>> _rows;
     std::vector<int> _severity;
@@ -139,7 +139,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 
 // ── Table ───────────────────────────────────────────────────────────────────
 
-- (void)setColumns:(const std::vector<ADIFToolColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable {
+- (void)setColumns:(const std::vector<ADIFRecordsColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable {
     [self abandonEdit];  // before its column goes, which would end it as though it were done
     // What the user made of the columns, by ident: the widths, the active one, and the order when a heading was dragged.
     std::map<std::string, CGFloat> widths;

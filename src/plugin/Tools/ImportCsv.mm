@@ -147,8 +147,8 @@ void cmdImportCsv() {
         [w.pane addOptionRow:@[ ADIFLabel(@"From:"), csvIn.from, choose ]];
         csvIn.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
         [w.pane addOptionRow:@[ csvIn.sort ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"call", "Call", 90}, {"date", "Date", 84}, {"time", "Time", 64},
-                                                             {"band", "Band", 50}, {"mode", "Mode", 60}, {"fields", "Fields", 50}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"call", "Call", 90}, {"date", "Date", 84}, {"time", "Time", 64},
+                                                                {"band", "Band", 50}, {"mode", "Mode", 60}, {"fields", "Fields", 50}}
             checkboxes:NO
               sortable:NO];
         csvIn.add = [w.pane addButton:@"Add QSOs" trailing:YES action:^{ csvAdd(); }];

@@ -100,7 +100,7 @@ bool applyCaptured(std::string &text, const std::vector<CapturedQso> &qsos, cons
 // The one edit turning `before` into `after`: their common start and end are kept.
 TextEdit minimalEdit(std::string_view before, std::string_view after);
 
-// The Monitor's queue (QSOs waiting for their log), kept as an ADIF file: APP_ADIFLINT_ACTION
+// Sync Activity's queue (QSOs waiting for their log), kept as an ADIF file: APP_ADIFLINT_ACTION
 // (REPLACE, DELETE), APP_ADIFLINT_SOURCE, _APP, _PIPELINE and _LOG ride along and are taken off again.
 std::string queueText(const std::vector<CapturedQso> &qsos, std::string_view programVersion, std::string_view timestamp);
 std::vector<CapturedQso> parseQueue(std::string_view text);

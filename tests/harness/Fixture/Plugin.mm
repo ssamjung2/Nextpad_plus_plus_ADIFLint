@@ -75,7 +75,7 @@ void run(const char *name) {
             NSInteger row = -1;
             for (NSInteger i = 0; qt && i < [qt.dataSource numberOfRowsInTableView:qt]; ++i)
                 if ([cell(qt, i, @"0") isEqualToString:hub.item]) row = i;
-            CHECK(row >= 0, "%s: QSL Sync lists %s", name, hub.item.UTF8String);
+            CHECK(row >= 0, "%s: Uploads & Confirmations lists %s", name, hub.item.UTF8String);
             if (row >= 0) {
                 [qt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
                 NSButton *upload = findButton(qw.contentView, @"Upload…");

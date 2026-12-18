@@ -39,7 +39,7 @@ void setHomeGrid(const std::string &grid);
 // query only fills in what came before.
 void setFocusCall(const std::string &call);
 
-// A datagram from WSJT-X's UDP server (the Monitor's listener): its decodes become spots (source
+// A datagram from WSJT-X's UDP server (Sync Activity's listener): its decodes become spots (source
 // WSJT-X) heard by your own station, with who they are working in the comment, while the Spots
 // layer shows.
 void wsjtxDatagram(std::string_view bytes);

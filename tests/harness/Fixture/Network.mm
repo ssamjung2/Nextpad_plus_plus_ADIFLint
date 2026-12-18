@@ -5,7 +5,7 @@
 
 #import "Harness.h"
 
-// Network senders for the Monitor tests: what WSJT-X, N1MM or GridTracker would send.
+// Network senders for Sync Activity's tests: what WSJT-X, N1MM or GridTracker would send.
 void sendUdp(int port, const std::string &bytes) {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};

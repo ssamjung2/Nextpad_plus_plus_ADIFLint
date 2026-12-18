@@ -332,9 +332,9 @@ void cmdCompareLogs() {
         ADIFOnAction(cmp.replace, ^{ cmpPlan(true); });
         cmp.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
         [w.pane addOptionRow:@[ ADIFLabel(@"Show:"), cmp.show, cmp.replace, cmp.sort ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                             {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 56},
-                                                             {"what", "Difference (here | there)", 360}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84}, {"date", "Date", 80},
+                                                                {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 56},
+                                                                {"what", "Difference (here | there)", 360}}
             checkboxes:YES
               sortable:NO];
         w.pane.table.onTicksChanged = ^{ cmpUpdateButton(); };

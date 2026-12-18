@@ -92,7 +92,7 @@ void cmdWorkedBefore() {
         [worked.call.widthAnchor constraintEqualToConstant:200].active = YES;
         ADIFOnAction(worked.call, ^{ workedRefresh(); });
         [w.pane addOptionRow:@[ ADIFLabel(@"Call:"), worked.call, ADIFLabel(@"(portable forms match: VE3/K1ABC/P finds K1ABC)") ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64}, {"call", "Call", 100}, {"band", "Band", 50},
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64}, {"call", "Call", 100}, {"band", "Band", 50},
                                   {"mode", "Mode", 60}, {"mypark", "My Park", 90}, {"park", "Their Park", 90}}
             checkboxes:NO
               sortable:YES];

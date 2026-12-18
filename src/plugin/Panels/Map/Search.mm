@@ -1,4 +1,4 @@
-// Home and Search: the Home view; a call, grid square, DXCC entity or park found on the map; QSL Sync and Live's menus.
+// Home and Search: the Home view; a call, grid square, DXCC entity or park found on the map; the last confirmations download and Live's menus.
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -284,8 +284,8 @@ void findTyped() {
     [mw.findMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(anchorFor(mw.findField).bounds) + 4) inView:anchorFor(mw.findField)];
 }
 
-// The header's QSL Sync: when confirmations were last downloaded (the latest of the services),
-// a click opening QSL Sync.
+// The header's last download: when confirmations were last downloaded (the latest of the services),
+// a click opening Uploads & Confirmations.
 void fillSynced() {
     if (!mw.synced) return;
     std::string latest, tip;

@@ -580,21 +580,21 @@ void uploads() {
     }
     unsetenv("ADIFLINT_TEST_OPEN_FILE");
 
-    // QSL Sync sums the log up per service.
+    // Uploads & Confirmations sums the log up per service.
     runItem("Uploads & Confirmations...");
     NSWindow *sync = windowTitled(@"Uploads & Confirmations");
     NSTableView *syncTable = sync ? findTable(sync.contentView) : nil;
     CHECK(syncTable && [syncTable.dataSource numberOfRowsInTableView:syncTable] == 12 && [cell(syncTable, 3, @"0") isEqualToString:@"eQSL"] &&
               [cell(syncTable, 3, @"4") isEqualToString:@(std::to_string(records - 1).c_str())] && [cell(syncTable, 2, @"6") isEqualToString:@"—"] &&
               [cell(syncTable, 1, @"8") isEqualToString:@"never"],
-          "QSL Sync: eQSL uploaded %s, Club Log confirmations %s, LoTW last download %s", cell(syncTable, 3, @"4").UTF8String,
+          "Uploads & Confirmations: eQSL uploaded %s, Club Log confirmations %s, LoTW last download %s", cell(syncTable, 3, @"4").UTF8String,
           cell(syncTable, 2, @"6").UTF8String, cell(syncTable, 1, @"8").UTF8String);
     [syncTable selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
     CHECK(findButton(sync.contentView, @"Upload…").enabled && !findButton(sync.contentView, @"Download…").enabled,
           "Club Log: Upload, but no confirmations to download");
     if (sync) {
         [sync.contentView layoutSubtreeIfNeeded];
-        CHECK(overlaps(sync.contentView) == 0, "QSL Sync does not overlap");
+        CHECK(overlaps(sync.contentView) == 0, "Uploads & Confirmations does not overlap");
         snapshot(sync, "qsl-sync");
     }
     [sync orderOut:nil];

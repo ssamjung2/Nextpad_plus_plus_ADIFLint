@@ -435,7 +435,7 @@ void openBulkEdit(bool shift, bool fromTable) {
                                       @"is found anywhere (use ^ and $ to anchor it).");
             bulk.filterValue = ADIFTextField(@"value", 150);
             [w.pane addOptionRow:@[ bulk.useFilter, bulk.filterField, bulk.filterNot, bulk.filterKind, bulk.filterValue ]];
-            [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130}, {"now", "Now", 150},
+            [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130}, {"now", "Now", 150},
                                       {"new", "New", 200}}
                 checkboxes:YES
                   sortable:NO];

@@ -142,7 +142,7 @@ struct MapWindowState {
     NSPopUpButton *continentPopup = nil;  // the toolbar's continent (one of More Filters' continents)
     NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  // Live's: how new the spots, from which source (as Sources and Filters)
     NSPopUpButton *dxccBar = nil, *potaBar = nil;          // Live's: which DXCC needs (the Quick View), which program
-    NSButton *synced = nil;                                 // the header's last QSL Sync download, a click opens it
+    NSButton *synced = nil;                                 // the header's last confirmations download, a click opens Uploads & Confirmations
     NSStackView *chips = nil;             // the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;
     NSButton *greyLineBox = nil, *dayNightBox = nil;  // the sidebar's Sun boxes (Map Display has them too)

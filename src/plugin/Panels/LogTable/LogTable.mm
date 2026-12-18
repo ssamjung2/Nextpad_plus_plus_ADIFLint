@@ -90,7 +90,7 @@ void tableRefresh() {
         if (cols != table.columns || lotw != table.lotwShown || !tableVisible()) {  // not shown (opening): afresh; its host asked
             table.columns = cols;
             table.lotwShown = lotw;
-            std::vector<ADIFToolColumn> tc{{"#", "#", 44}};
+            std::vector<ADIFRecordsColumn> tc{{"#", "#", 44}};
             for (const std::string &c : cols) {
                 CGFloat w = c == "QSO_DATE" ? 76 : c == "TIME_ON" || c == "TIME_OFF" ? 58 : c == "CALL" ? 84 : c == "BAND" ? 48
                           : c == "MODE" || c == "SUBMODE" ? 56 : c == "FREQ" ? 68 : c.rfind("RST_", 0) == 0 ? 52 : 96;

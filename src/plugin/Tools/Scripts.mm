@@ -188,8 +188,8 @@ void make() {
     }
     ADIFOnAction(ed.when, ^{ apply(); });
     ui::observe(NSControlTextDidChangeNotification, ed.text, nil, ^(NSNotification *) { preview(ed.text.stringValue); });
-    [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
-                                                         {"text", "Text", 420}}
+    [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
+                                                            {"text", "Text", 420}}
         checkboxes:YES
           sortable:NO];
     w.pane.table.onSelectionChanged = ^{ fillFields(); };

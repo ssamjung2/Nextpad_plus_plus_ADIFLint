@@ -171,7 +171,7 @@ void cmdRemoveDuplicates() {
         [w.pane addOptionRow:@[ ADIFLabel(@"Same CALL, band and mode, starting within"), dupes.window, ADIFLabel(@"minutes") ]];
         dupes.fill = ADIFCheckbox(@"Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept", YES);
         [w.pane addOptionRow:@[ dupes.fill ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90}, {"date", "Date", 84},
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90}, {"date", "Date", 84},
                                   {"time", "Time", 64}, {"band", "Band", 50}, {"mode", "Mode", 60}, {"adds", "Adds", 200}}
             checkboxes:YES
               sortable:NO];

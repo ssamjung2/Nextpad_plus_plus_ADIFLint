@@ -199,7 +199,7 @@ def keys():
         for m in re.finditer(r'ADIFPopup\(\s*@\[(.*?)\]\s*\)', src, re.S):
             for item in re.finditer(OBJC_SEQ, m.group(1)):
                 add(joined(item.group(1), True), at(m.start()))
-        # Column titles: {"ident", "Title", width} in ADIFToolColumn lists
+        # Column titles: {"ident", "Title", width} in ADIFRecordsColumn lists
         for m in re.finditer(r'\{\s*"[A-Za-z0-9_.:-]*"\s*,\s*' + CPP_SEQ + r'\s*,\s*\d+\s*\}', src):
             add(joined(m.group(1), False), at(m.start()))
         for m in re.finditer(r'setItem\(\s*kCmd\w+\s*,\s*' + CPP_SEQ, src):

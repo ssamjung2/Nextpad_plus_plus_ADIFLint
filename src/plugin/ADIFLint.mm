@@ -139,7 +139,7 @@ enum {
     kSepIntegrations,
     kCmdUpload,
     kCmdEnrich,
-    kCmdMonitor,
+    kCmdSyncActivity,
     kSepPreferences,
     kCmdRecordPanel,
     kCmdAutoValidate,
@@ -368,7 +368,7 @@ static void installPluginMenuStructure() {
     addSubmenuSection(@"org.nextpad.adiflint.section.explore",
                       {kCmdLogTable, kCmdSummary, kCmdWorkedBefore, kCmdTracker});
 
-    addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdAwards, kCmdEnrich, kCmdMonitor});
+    addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdAwards, kCmdEnrich, kCmdSyncActivity});
 
     // Record Panel, Check ADI Files While Typing, Offline Mode and Night Mode are switches in Settings (Editor, Preferences):
     // their commands stay (Nextpad++'s Shortcut Mapper can bind them) but have no place in the menu.
@@ -598,7 +598,7 @@ using namespace adiflint;
 
 namespace adifhost {
 
-void openUploads() { uploads::cmdQslSync(); }
+void openUploads() { uploads::cmdUploadsAndConfirmations(); }
 void openContest() { contest::cmdContest(); }
 void openEditScripts() { scriptsui::cmdEditScripts(); }
 void openBulkEdit(bool shift, bool fromTable) { logtools::openBulkEdit(shift, fromTable); }
@@ -745,9 +745,9 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdMap, "Map & Explorer...", map::cmdMap);
     setItem(kCmdTracker, "Activation Tracker...", logtools::cmdActivationTracker);
     setItem(kSepIntegrations, "", nullptr);
-    setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdQslSync);
+    setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdUploadsAndConfirmations);
     setItem(kCmdEnrich, "Enrich Log...", enrichlog::cmdEnrich);
-    setItem(kCmdMonitor, "Sync Activity...", syncactivity::cmdMonitor);
+    setItem(kCmdSyncActivity, "Sync Activity...", syncactivity::cmdSyncActivity);
     setItem(kSepPreferences, "", nullptr);
     setItem(kCmdSettings, "Settings...", cmdSettings);
     setItem(kCmdRecordPanel, "Record Panel", cmdRecordPanel, settings::recordPanel.get());

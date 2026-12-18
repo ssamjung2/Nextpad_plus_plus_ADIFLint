@@ -126,7 +126,7 @@ void cmdActivationTracker() {
             trackerRefresh();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), tracker.program ]];
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72}, {"qsos", "QSOs", 44},
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72}, {"qsos", "QSOs", 44},
                                   {"need", "Needed", 60}, {"p2p", "P2P", 36}, {"dupes", "Dupes", 46}, {"rejected", "Rejected", 62},
                                   {"bands", "Bands", 104}, {"modes", "Modes", 92}, {"first", "First", 56}, {"last", "Last", 56}}
             checkboxes:NO

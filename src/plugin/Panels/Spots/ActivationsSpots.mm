@@ -461,10 +461,10 @@ void open() {
         ADIFOnAction(spots.band, ^{ spotsShow(); });
         ADIFOnAction(spots.mode, ^{ spotsShow(); });
         [w addOptionRow:@[ spots.program, spots.activity, spots.search, spots.band, spots.mode ]];
-        [w.table setColumns:std::vector<ADIFToolColumn>{{"time", "UTC", 50}, {"call", "Activator", 90}, {"khz", "kHz", 70},
-                                                        {"mode", "Mode", 50}, {"park", "Reference", 84}, {"name", "Name", 230},
-                                                        {"loc", "Area / Program", 96}, {"worked", "Worked", 56}, {"lotw", "LoTW", 84},
-                                                        {"comments", "Comments", 200}}
+        [w.table setColumns:std::vector<ADIFRecordsColumn>{{"time", "UTC", 50}, {"call", "Activator", 90}, {"khz", "kHz", 70},
+                                                           {"mode", "Mode", 50}, {"park", "Reference", 84}, {"name", "Name", 230},
+                                                           {"loc", "Area / Program", 96}, {"worked", "Worked", 56}, {"lotw", "LoTW", 84},
+                                                           {"comments", "Comments", 200}}
             checkboxes:NO
               sortable:YES];
         w.table.onActivateRow = ^(NSInteger row) { spotsUse(row); };

@@ -210,7 +210,7 @@ void cmdStartActivation() {
         [w.pane addOptionRow:@[ ADIFLabel(@"File:"), st.file ]];
         for (NSControl *c in @[ st.program, st.profile, st.target ]) ADIFOnAction(c, ^{ starterShow(); });
         ui::observe(NSControlTextDidChangeNotification, st.refs, nil, ^(NSNotification *n) { starterShow(); });
-        [w.pane.table setColumns:std::vector<ADIFToolColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"ref", "Reference", 110}, {"history", "Your logs", 560}} checkboxes:NO sortable:NO];
         st.finish = [w.pane addButton:@"Finish…" trailing:NO action:^{ finishActivation(); }];
         st.pota = [w.pane addButton:@"Open pota.app Uploads" trailing:NO action:^{
             // docs.pota.app "Submitting logs" (checked 2026-10-09) links this page. Refused in Offline Mode, said in the status line.

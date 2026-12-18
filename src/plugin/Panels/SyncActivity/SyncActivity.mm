@@ -277,7 +277,7 @@ void refresh() {
 
 }  // namespace
 
-void cmdMonitor() {
+void cmdSyncActivity() {
     if (!m.w) {
         // Sync Activity: an operating panel, a window of its own or a frame of the Operating Console.
         // A normal window, as the operating panels are.
@@ -321,11 +321,11 @@ void cmdMonitor() {
 
         // What it listens to: the applications in Settings.
         m.appsLabel = ADIFLabel(@"");
-        m.appsLabel.identifier = @"monitor.applications";
+        m.appsLabel.identifier = @"activity.applications";
         m.appsLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [m.appsLabel.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
         NSButton *apps = [NSButton buttonWithTitle:T(@"Applications…") target:nil action:nil];
-        apps.identifier = @"monitor.applications.open";
+        apps.identifier = @"activity.applications.open";
         apps.toolTip = T(@"Settings, Applications: the programs Sync Activity listens to, their ports, the files it watches and the radio New QSO follows");
         ADIFOnAction(apps, ^{ openSettings(-5); });
         [w addOptionRow:@[ ADIFLabel(@"Listens to:"), m.appsLabel, apps ]];
@@ -365,9 +365,9 @@ void cmdMonitor() {
         });
         [w addOptionRow:@[ m.autoStart ]];
 
-        [w.table setColumns:std::vector<ADIFToolColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},
-                                                        {"date", "Date", 72}, {"time", "UTC", 44}, {"band", "Band", 44},
-                                                        {"mode", "Mode", 52}, {"result", "Result", 380}}
+        [w.table setColumns:std::vector<ADIFRecordsColumn>{{"when", "Arrived", 64}, {"from", "From", 96}, {"call", "Call", 76},
+                                                           {"date", "Date", 72}, {"time", "UTC", 44}, {"band", "Band", 44},
+                                                           {"mode", "Mode", 52}, {"result", "Result", 380}}
             checkboxes:NO
               sortable:NO];
         w.table.onActivateRow = ^(NSInteger row) { goToRow(row); };
