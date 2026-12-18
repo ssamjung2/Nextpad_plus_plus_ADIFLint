@@ -5,6 +5,7 @@
 #import "Tools/Families.h"
 #import "Foundation/Network.h"
 #import "Tools/Imports.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Station.h"
@@ -186,42 +187,44 @@ void runTqsl(const std::string &path, NSArray<NSString *> *args, Upload *u, void
 // ── The window ──────────────────────────────────────────────────────────────
 
 NSString *accountLine(adif::UploadService s) {
-    auto saved = [](ADIFSource src) { return ADIFHasSecret(src); };
+    auto saved = [](const char *integration) { return integrations::usableLabel(integration) != nil; };
+    // The username of the account the service uses (integrations::usableUser), or nil.
+    auto user = [](const char *integration) { return integrations::usableUser(integration); };
     switch (s) {
         case adif::UploadService::QRZ:
-            return saved(ADIFSourceQRZLogbook) ? T(@"QRZ.com Logbook API key saved in your Keychain")
-                                               : T(@"No QRZ.com Logbook API key yet: add it in Settings.");
+            return saved("qrz-logbook") ? T(@"QRZ.com Logbook API key saved in your Keychain")
+                                        : T(@"No QRZ.com Logbook API key yet: add it in Settings.");
         case adif::UploadService::ClubLog:
-            return saved(ADIFSourceClubLog) ? T(@"Club Log token saved in your Keychain")
-                                            : T(@"No Club Log token yet: add it in Settings.");
+            return saved("clublog") ? T(@"Club Log token saved in your Keychain")
+                                    : T(@"No Club Log token yet: add it in Settings.");
         case adif::UploadService::EQSL:
-            return saved(ADIFSourceEQSL) ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), ADIFSavedAccount(ADIFSourceEQSL)]
-                                         : T(@"No eQSL account yet: add it in Settings.");
+            if (NSString *name = user("eqsl")) return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), name];
+            return T(@"No eQSL account yet: add it in Settings.");
         case adif::UploadService::HRDLog:
-            return saved(ADIFSourceHRDLog) ? [NSString stringWithFormat:T(@"%@ (upload code saved in your Keychain)"), ADIFSavedAccount(ADIFSourceHRDLog)]
-                                           : T(@"No HRDLog.net callsign and upload code yet: add them in Settings.");
+            if (NSString *call = user("hrdlog")) return [NSString stringWithFormat:T(@"%@ (upload code saved in your Keychain)"), call];
+            return T(@"No HRDLog.net callsign and upload code yet: add them in Settings.");
         case adif::UploadService::HamQTH:
-            return saved(ADIFSourceHamQTH) ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), ADIFSavedAccount(ADIFSourceHamQTH)]
-                                           : T(@"No HamQTH account yet: add it in Settings.");
+            if (NSString *name = user("hamqth")) return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), name];
+            return T(@"No HamQTH account yet: add it in Settings.");
         case adif::UploadService::WRL:
-            return saved(ADIFSourceWRL) ? T(@"World Radio League API key saved in your Keychain; QSOs go to your default logbook")
-                                        : T(@"No World Radio League API key yet: add it in Settings.");
+            return saved("wrl") ? T(@"World Radio League API key saved in your Keychain; QSOs go to your default logbook")
+                                : T(@"No World Radio League API key yet: add it in Settings.");
         case adif::UploadService::EqslInfo:
-            return ADIFIntegrationAccount("eqsl-info") ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)")
-                                                       : T(@"No eQSL.info API key yet: add it in Settings.");
+            return user("eqsl-info") ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)")
+                                     : T(@"No eQSL.info API key yet: add it in Settings.");
         case adif::UploadService::ClubsOTA:
-            return ADIFIntegrationAccount("clubsota") ? T(@"ClubsOTA token saved in your Keychain")
-                                                      : T(@"No ClubsOTA token yet: add it in Settings.");
+            return user("clubsota") ? T(@"ClubsOTA token saved in your Keychain")
+                                    : T(@"No ClubsOTA token yet: add it in Settings.");
         case adif::UploadService::Wavelog:
-            if (NSString *server = ADIFIntegrationAccount("wavelog"))
+            if (NSString *server = user("wavelog"))
                 return TF(@"Wavelog at {address} (API key in your Keychain)", @{@"address" : server});
             return T(@"No Wavelog server yet: add it in Settings.");
         case adif::UploadService::DxQSO:
-            if (!ADIFIntegrationAccount("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
-            if (!ADIFIntegrationAccount("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
+            if (!user("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
+            if (!user("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
             return T(@"DxQSO station and vendor tokens saved in your Keychain");
         case adif::UploadService::QRZCQ:
-            if (NSString *call = ADIFIntegrationAccount("qrzcq-log")) return TF(@"{call} (QRZCQ logbook key in your Keychain)", @{@"call" : call});
+            if (NSString *call = user("qrzcq-log")) return TF(@"{call} (QRZCQ logbook key in your Keychain)", @{@"call" : call});
             return T(@"No QRZCQ logbook key yet: add it in Settings.");
         case adif::UploadService::LoTW: return @"";
     }
@@ -241,7 +244,7 @@ void openAccountSettings(adif::UploadService s) {
         case adif::UploadService::EqslInfo: openAccount("eqsl-info"); break;
         case adif::UploadService::ClubsOTA: openAccount("clubsota"); break;
         case adif::UploadService::Wavelog: openAccount("wavelog"); break;
-        case adif::UploadService::DxQSO: openAccount(ADIFIntegrationAccount("dxqso") ? "dxqso-vendor" : "dxqso"); break;
+        case adif::UploadService::DxQSO: openAccount(integrations::usableUser("dxqso") ? "dxqso-vendor" : "dxqso"); break;
         case adif::UploadService::QRZCQ: openAccount("qrzcq-log"); break;
     }
 }
@@ -1612,19 +1615,21 @@ void shutdown() {
 }
 
 bool hasAccount(adif::UploadService s) {
+    auto saved = [](const char *integration) { return integrations::usableLabel(integration) != nil; };
+    auto user = [](const char *integration) { return integrations::usableUser(integration) != nil; };
     switch (s) {
-        case adif::UploadService::QRZ: return ADIFHasSecret(ADIFSourceQRZLogbook);
-        case adif::UploadService::LoTW: return ADIFHasSecret(ADIFSourceLoTW);
-        case adif::UploadService::ClubLog: return ADIFHasSecret(ADIFSourceClubLog);
-        case adif::UploadService::EQSL: return ADIFHasSecret(ADIFSourceEQSL);
-        case adif::UploadService::WRL: return ADIFHasSecret(ADIFSourceWRL);
-        case adif::UploadService::HRDLog: return ADIFHasSecret(ADIFSourceHRDLog);
-        case adif::UploadService::HamQTH: return ADIFHasSecret(ADIFSourceHamQTH);
-        case adif::UploadService::EqslInfo: return ADIFIntegrationAccount("eqsl-info") != nil;
-        case adif::UploadService::ClubsOTA: return ADIFIntegrationAccount("clubsota") != nil;
-        case adif::UploadService::Wavelog: return ADIFIntegrationAccount("wavelog") != nil;
-        case adif::UploadService::DxQSO: return ADIFIntegrationAccount("dxqso") && ADIFIntegrationAccount("dxqso-vendor");
-        case adif::UploadService::QRZCQ: return ADIFIntegrationAccount("qrzcq-log") != nil;
+        case adif::UploadService::QRZ: return saved("qrz-logbook");
+        case adif::UploadService::LoTW: return saved("lotw");
+        case adif::UploadService::ClubLog: return saved("clublog");
+        case adif::UploadService::EQSL: return saved("eqsl");
+        case adif::UploadService::WRL: return saved("wrl");
+        case adif::UploadService::HRDLog: return saved("hrdlog");
+        case adif::UploadService::HamQTH: return saved("hamqth");
+        case adif::UploadService::EqslInfo: return user("eqsl-info");
+        case adif::UploadService::ClubsOTA: return user("clubsota");
+        case adif::UploadService::Wavelog: return user("wavelog");
+        case adif::UploadService::DxQSO: return user("dxqso") && user("dxqso-vendor");
+        case adif::UploadService::QRZCQ: return user("qrzcq-log");
     }
     return false;
 }

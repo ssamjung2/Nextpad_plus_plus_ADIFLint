@@ -1,5 +1,6 @@
 #import "Services/Spots.h"
 #import "Foundation/L10n.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Network.h"
@@ -1132,8 +1133,8 @@ Config config() {
     double now = CFAbsoluteTimeGetCurrent();
     if (now - accountsAsked > 2 || now < accountsAsked) {
         accountsAsked = now;
-        clubsotaAccount = ADIFIntegrationAccount("clubsota") != nil;
-        hrdlogAccount = ADIFHasSecret(ADIFSourceHRDLog);
+        clubsotaAccount = integrations::usableUser("clubsota") != nil;
+        hrdlogAccount = integrations::usableLabel("hrdlog") != nil;
     }
     c.clubsotaAdded = settings::spotsClubsotaAdded.get();
     c.clubsotaShown = c.clubsotaAdded || clubsotaAccount;

@@ -4,6 +4,7 @@
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
@@ -371,7 +372,7 @@ void fetchClubsota() {
         std::vector<Award> defs;
         if (!error && status == 200) defs = adif::services::parseClubsotaAwardDefinitions(ADIFStd(body), &why);
         if (defs.empty()) return failed(s, trf("ClubsOTA's awards didn't come: {why}", {{"why", httpWhy(status, error, why)}}));
-        if (!ADIFIntegrationAccount("clubsota"))
+        if (!integrations::usableUser("clubsota"))
             return finish(s, std::move(defs),
                           tr("To see which you have earned, add a ClubsOTA token with the awards:read and profile:read scopes in Settings."), 1);
         auto kept = std::make_shared<std::vector<Award>>(std::move(defs));
@@ -409,7 +410,7 @@ void fetchEqslInfo() {
     Site &s = sites[kEqslInfo];
     unsigned run = ++s.run;
     s.asked = true;
-    if (!ADIFIntegrationAccount("eqsl-info")) {
+    if (!integrations::usableUser("eqsl-info")) {
         s.awards.clear();
         s.loading = false;
         s.message = tr("Add your eQSL.info API key, with the awards:read scope, in Settings to see its awards and your progress.");
@@ -456,8 +457,9 @@ void fetchLotw() {
     Site &s = sites[kLotw];
     unsigned run = ++s.run;
     s.asked = true;
-    NSString *label = ADIFAccountLabelFor(ADIFSourceLoTW, ADIFString(settings::stationCall.get()));
-    if (!ADIFSavedAccount(ADIFSourceLoTW, label) || !ADIFHasSecret(ADIFSourceLoTW, label)) {
+    const integrations::Integration *lotw = integrations::find("lotw");
+    NSString *label = lotw ? integrations::logbookLabel(*lotw, ADIFString(settings::stationCall.get())) : nil;
+    if (!label || !integrations::savedUser(*lotw, label)) {
         s.awards.clear();
         s.loading = false;
         s.message = tr("Add your LoTW account in Settings to see your DXCC credits.");

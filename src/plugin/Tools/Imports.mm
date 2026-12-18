@@ -3,6 +3,7 @@
 #import "Tools/Uploads.h"
 
 #import "Tools/Families.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
@@ -39,7 +40,7 @@ bool hasAccount(adif::ImportSite s) {
 // The Settings card for the site's account.
 void openSiteSettings(adif::ImportSite s) {
     if (s == adif::ImportSite::EqslInfo) openAccount("eqsl-info");
-    else if (s == adif::ImportSite::DxQSO) openAccount(ADIFIntegrationAccount("dxqso") ? "dxqso-vendor" : "dxqso");
+    else if (s == adif::ImportSite::DxQSO) openAccount(integrations::usableUser("dxqso") ? "dxqso-vendor" : "dxqso");
     else openSettings(accountSource(s));
 }
 
@@ -66,17 +67,19 @@ Import &imp(adif::ImportSite s) { return imps[(size_t)s]; }
 
 NSString *accountLine(adif::ImportSite s) {
     if (s == adif::ImportSite::DxQSO) {
-        if (!ADIFIntegrationAccount("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
-        if (!ADIFIntegrationAccount("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
+        if (!integrations::usableUser("dxqso")) return T(@"No DxQSO station token yet: add it in Settings.");
+        if (!integrations::usableUser("dxqso-vendor")) return T(@"No DxQSO vendor token yet: DxQSO needs it with your station token (Settings).");
         return T(@"DxQSO station and vendor tokens saved in your Keychain");
     }
     if (s == adif::ImportSite::EqslInfo)
         return hasAccount(s) ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)") : T(@"No eQSL.info API key yet: add it in Settings.");
     ADIFSource src = accountSource(s);
-    if (!ADIFHasSecret(src))
+    const integrations::Integration *in = integrations::forLegacySource((int)src);
+    if (!in || !integrations::usableLabel(in->id))
         return [NSString stringWithFormat:T(@"No %@ account yet: add it in Settings."), ADIFSourceName(src)];
     if (s == adif::ImportSite::QRZLogbook) return T(@"QRZ.com Logbook API key saved in your Keychain");
-    return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), ADIFSavedAccount(src) ?: ADIFSourceName(src)];
+    // Its first account's name; the service's when only accounts labelled by a log's callsign are saved.
+    return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), integrations::savedUser(*in, nil) ?: ADIFSourceName(src)];
 }
 
 // The log's first and last QSO_DATE, or false when it has none.

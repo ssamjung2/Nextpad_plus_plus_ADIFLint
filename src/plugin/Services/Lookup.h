@@ -4,10 +4,10 @@
 // Integrations.h).
 //
 // What each service is (its name, credential, help, whether it can be tested) is its catalog entry
-// (data/integrations/catalog.json); ADIFSource is how this code names the ones it implements (each
-// entry's legacySource). Credentials are kept in the login Keychain and the accounts' order and
-// switches in ADIFLint-integrations.json, both by Integrations.h; the functions below are this
-// code's names for them. All requests use HTTPS.
+// (data/integrations/catalog.json); ADIFSource is how this code names the ones it has always had
+// (each entry's legacySource), and Enrich's and Look up's sources, Country Data included. The
+// accounts (their credentials in the login Keychain, their order and switches in
+// ADIFLint-integrations.json) are asked of Integrations.h, by catalog id. All requests use HTTPS.
 //
 // Tests set ADIFLINT_FAKE_LOOKUP_DIR: responses are then read from
 // <dir>/qrz/<CALL>.xml, <dir>/hamqth/<CALL>.xml and <dir>/lotw/lotwreport.adi
@@ -26,7 +26,6 @@
 
 #include <map>
 #include <string>
-#include <vector>
 
 typedef NS_ENUM(NSInteger, ADIFSource) {
     ADIFSourceQRZ = 0,         // callbook (Enrich)
@@ -44,23 +43,6 @@ typedef NS_ENUM(NSInteger, ADIFSource) {
 // From the integration catalog (Integrations.h).
 NSString *ADIFSourceName(ADIFSource source);         // "QRZ.com", "HamQTH", "LoTW"
 BOOL ADIFLookupFakeMode(void);
-
-// Keychain: one credential per account. An integration's first account has no label. QRZ.com Logbook and LoTW keep one
-// account for each log as well, labelled by the log's callsign.
-struct ADIFAccountRef {
-    ADIFSource source;
-    std::string label;  // empty: the integration's first account
-};
-NSString *ADIFSavedAccount(ADIFSource source, NSString *label = nil);  // username (or "API key"); nil if none saved
-BOOL ADIFHasSecret(ADIFSource source, NSString *label = nil);  // a saved credential whose account is on: lookups, imports and uploads use it
-std::vector<ADIFAccountRef> ADIFAccounts();  // the saved accounts, in the order Settings lists them
-// The account a log with this callsign uses (QRZ.com Logbook, LoTW): the one its station profile chose, else the enabled
-// one labelled with the callsign, else the integration's first enabled one (integrations::logbookLabel). @"" for the first
-// account, otherwise its label; nil when none is on.
-NSString *ADIFAccountLabelFor(ADIFSource source, NSString *call);
-// The callbook that Look up starts with and Station lookup uses (ADIFSource: QRZ.com or HamQTH): the first callbook account
-// that is on, in the order Settings lists them; -1 for none.
-int ADIFLookupDefault(void);
 
 typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal);
 
@@ -128,9 +110,7 @@ void ADIFClubsotaSpot(NSString *agent, NSString *json, void (^done)(BOOL ok, NSS
 void ADIFOpenHamClockQso(NSString *agent, NSString *json, void (^done)(BOOL ok, NSString *message));
 
 // ── Uploads to the services added with the catalog (completion on the main queue) ──
-// An integration's first usable account (its credential saved and on): the name or address it signs in with (an API
-// key's "API key"), or nil when it has none.
-NSString *ADIFIntegrationAccount(const char *integrationId);
+// Each signs in with the integration's first usable account (integrations::usableLabel).
 // eQSL.info: an ADIF file to POST /adif/import?mode=skip (duplicates skipped), with the saved key. `reply` is the JSON
 // answer (adif::services::parseEqslInfoReply). Test mode: noted in uploads.log; a QSO with CALL DUPE is a duplicate.
 void ADIFEqslInfoImport(NSString *agent, NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error));

@@ -44,17 +44,17 @@ namespace {
 constexpr double kTickSeconds = 5;
 constexpr long long kKeepDoneDays = 30;  // a QSO every destination is done with stays in the outbox this long
 
-// The accounts Sync sends to in this version: their source, their upload status fields, and how many QSOs a request.
+// The accounts Sync sends to in this version: their upload status fields, and how many QSOs a request (send's sendQrz, sendClubLog
+// and sendEqsl send them so).
 struct AccountKind {
     const char *integration;
-    ADIFSource source;
     adif::UploadService service;
     size_t perRequest;
 };
 const AccountKind kAccounts[] = {
-    {"qrz-logbook", ADIFSourceQRZLogbook, adif::UploadService::QRZ, 1},          // INSERT "inserts one record"
-    {"clublog", ADIFSourceClubLog, adif::UploadService::ClubLog, adif::services::kClubLogBatch},  // /qso/batch: 1 to 100
-    {"eqsl", ADIFSourceEQSL, adif::UploadService::EQSL, 1},                      // one each, so each has its own answer
+    {"qrz-logbook", adif::UploadService::QRZ, 1},                                // INSERT "inserts one record"
+    {"clublog", adif::UploadService::ClubLog, adif::services::kClubLogBatch},    // /qso/batch: 1 to 100
+    {"eqsl", adif::UploadService::EQSL, 1},                                      // one each, so each has its own answer
 };
 const AccountKind *accountKind(const std::string &id) {
     for (const AccountKind &a : kAccounts)
@@ -439,7 +439,7 @@ void send(const sy::Pipeline &p, const sy::Destination &dest, size_t count) {
     const AccountKind *a = accountKind(dest.target);
     Runtime &rt = runtimeOf(p.id, dest.target);
     if (!a) return;
-    if (!ADIFHasSecret(a->source)) {
+    if (!integrations::usableLabel(a->integration)) {
         rt.stopped = true;
         rt.last = trf("No {account} account set up: add it in Settings, Accounts.", {{"account", accountName(dest.target)}});
         changed();

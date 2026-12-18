@@ -6,6 +6,7 @@
 #import "Services/Country.h"
 #import "Services/IotaGroups.h"
 #import "Services/LotwUsers.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
 #import "Services/PotaParks.h"
@@ -189,7 +190,7 @@ static std::string operatorName(const std::string &call) {
         return mw.callbookAsking.count(key) ? trf("asking {service}…", {{"service", service}})
                                             : trf("not in your log or {service}", {{"service", service}});
     }
-    if (source < 0 || ADIFOffline() || !ADIFSavedAccount((ADIFSource)source) || !ADIFHasSecret((ADIFSource)source))
+    if (source < 0 || ADIFOffline() || !integrations::usableUser(source == ADIFSourceQRZ ? "qrz-xml" : "hamqth"))
         return tr("not in your log");
     if (!mw.callbook || mw.callbookSource != source) {
         mw.callbook = [[ADIFCallbookClient alloc] initWithSource:(ADIFSource)source agent:@"ADIFLint-" ADIFLINT_VERSION];

@@ -8,6 +8,7 @@
 #import "Services/CurrentQso.h"
 #import "Foundation/L10n.h"
 #import "Services/LogsFolder.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Services/LotwUsers.h"
 #import "Panels/Qso/QsoPanel.h"
@@ -262,7 +263,7 @@ void runLookup() {
     scheduleQsoCheck();
     if (source < 2) return lookupAnswered();
     ADIFSource src = source == 2 ? ADIFSourceQRZ : ADIFSourceHamQTH;
-    if (!ADIFSavedAccount(src) || !ADIFHasSecret(src)) {
+    if (!integrations::usableUser(src == ADIFSourceQRZ ? "qrz-xml" : "hamqth")) {
         gNewQso.lookup.message = trf("No {service} account: add one in Settings", {{"service", ADIFSourceName(src).UTF8String}});
         showLookupInfo();
         lookupAnswered();
@@ -329,13 +330,13 @@ void scheduleLookup() {
 void refreshLookupAccounts(bool startWithDefault) {
     if (!gNewQso.qso) return;
     NSMutableArray<NSNumber *> *order = [NSMutableArray array];
-    for (const ADIFAccountRef &a : ADIFAccounts())
-        if (a.label.empty() && (a.source == ADIFSourceQRZ || a.source == ADIFSourceHamQTH))
-            [order addObject:@(a.source == ADIFSourceQRZ ? 2 : 3)];
+    auto tagOf = [](const std::string &integration) -> NSInteger { return integration == "qrz-xml" ? 2 : integration == "hamqth" ? 3 : -1; };
+    for (const integrations::Account &a : integrations::listed(integrations::Scope::Account))
+        if (a.label.empty() && tagOf(a.integration) > 0) [order addObject:@(tagOf(a.integration))];
     for (NSNumber *tag in @[ @2, @3 ])
         if (![order containsObject:tag]) [order addObject:tag];
-    int source = ADIFLookupDefault();
-    NSInteger tag = source == ADIFSourceQRZ ? 2 : source == ADIFSourceHamQTH ? 3 : -1;
+    const integrations::Account *chosen = integrations::lookupAccount();
+    NSInteger tag = chosen ? tagOf(chosen->integration) : -1;
     [gNewQso.qso setLookupOrder:order default:tag];
     if (startWithDefault && tag > 0 && gNewQso.qso.lookupSource != tag) {
         gNewQso.qso.lookupSource = tag;

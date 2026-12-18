@@ -55,7 +55,7 @@ const integrations::Account *lookupAccount();
 NSString *unmet(const integrations::Account &a, integrations::Capability c);
 /// What the last snapshot knows of an account's credential; nullptr: not known yet.
 const integrations::Saved *credential(const integrations::Integration &in, NSString *label);
-/// The username of an integration's first usable account, as the last snapshot saw it (ADIFIntegrationAccount's answer; "" for one
+/// The username of an integration's first usable account, as the last snapshot saw it (integrations::usableUser's answer; "" for one
 /// not known yet), or nil.
 NSString *accountUser(const char *integration);
 /// TQSL's certificates as last read; nullptr: not read yet.

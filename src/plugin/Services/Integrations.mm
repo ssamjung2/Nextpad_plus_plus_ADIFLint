@@ -543,6 +543,24 @@ void setOrder(const std::vector<std::pair<std::string, std::string>> &shown) {
 const Account *lookupAccount() { return lookupWith(hasSecret); }
 const Account *lookupAccount(const Credentials &known) { return lookupWith(knownHas(known)); }
 
+NSString *usableLabel(std::string_view integration) {
+    for (const Account &a : config().accounts)
+        if (a.integration == integration && usable(a)) return ADIFString(a.label);
+    return nil;
+}
+
+NSString *usableUser(std::string_view integration) {
+    const Integration *in = find(integration);
+    NSString *label = in ? usableLabel(integration) : nil;
+    return label ? savedUser(*in, label) : nil;
+}
+
+NSString *usableSecret(std::string_view integration) {
+    const Integration *in = find(integration);
+    NSString *label = in ? usableLabel(integration) : nil;
+    return label ? savedSecret(*in, label) : nil;
+}
+
 bool usesAccount(const Integration &in, Capability c) {
     const Provider *p = provider(in.provider);
     return !(p && (p->withoutAccount & c));

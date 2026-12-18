@@ -51,7 +51,6 @@ struct Provider {
     std::string id;                    // the catalog's "provider"
     uint32_t implements = 0;           // the capabilities this build implements (adif::integrations::Capability)
     uint32_t withoutAccount = 0;       // of those, the ones that don't use the account (LoTW's upload is TQSL's)
-    int legacySource = -1;             // the ADIFSource (Lookup.h) its code is reached by, or -1
     ADIFCredentialTest test = nil;     // nil: no sign-in test before saving
     ADIFCapabilityUnmet unmet = nil;   // nil: nothing beyond the account and its companions
 };
@@ -128,6 +127,12 @@ void setOrder(const std::vector<std::pair<std::string, std::string>> &shown);
 
 // The account Look up uses: the first usable one, in order, that looks up callsigns. nullptr: none.
 const Account *lookupAccount();
+// The account an integration's code uses when nothing chooses one (no log or station profile does, as logbookLabel's do): its
+// first usable account, in order. nil when it has none; else its label (@"" for the integration's first account), and that
+// account's username (an API key's "API key", a server's address) and secret.
+NSString *usableLabel(std::string_view integration);
+NSString *usableUser(std::string_view integration);
+NSString *usableSecret(std::string_view integration);
 
 /// listed, usable and lookupAccount as `known` saw the credentials, with no Keychain query: an account it doesn't hold counts as saved
 /// (Settings shows it as being checked until it knows). Main thread.

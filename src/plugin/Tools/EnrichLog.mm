@@ -6,6 +6,7 @@
 #import "Services/Country.h"
 #import "Tools/EnrichLogWindow.h"
 #import "Foundation/L10n.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #include "Scintilla.h"
@@ -55,6 +56,13 @@ static bool enrichVisible() { return gEnrich.panel && gEnrich.panel.window.visib
 // Confirmation downloads and the country file describe each QSO; callbooks give a station's home.
 static bool perQsoSource(ADIFSource s) { return s != ADIFSourceQRZ && s != ADIFSourceHamQTH; }
 
+// The source's account as Enrich names it: its first account's username, when it or another of its accounts can be used; else nil.
+static NSString *enrichAccount(ADIFSource src) {
+    const integrations::Integration *in = integrations::forLegacySource((int)src);
+    NSString *user = in ? integrations::savedUser(*in, nil) : nil;
+    return user && integrations::usableLabel(in->id) ? user : nil;
+}
+
 static void enrichUpdateAccount() {
     ADIFSource src = (ADIFSource)gEnrich.panel.source;
     if (src == ADIFSourceCountryData) {
@@ -62,10 +70,10 @@ static void enrichUpdateAccount() {
         [gEnrich.panel setCredit:T(@"Country data by Jim Reisert AD1C (country-files.com)")];
         return;
     }
-    NSString *account = ADIFSavedAccount(src);
+    NSString *account = enrichAccount(src);
     NSString *text = ADIFLookupFakeMode() ? T(@"Test data (no network)")
-                     : account && ADIFHasSecret(src) ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), account]
-                                                     : T(@"None yet. Add one in Settings.");
+                     : account ? [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), account]
+                               : T(@"None yet. Add one in Settings.");
     [gEnrich.panel setAccount:text];
     // HamQTH asks that its data be credited where users see it.
     [gEnrich.panel setCredit:src == ADIFSourceHamQTH ? T(@"Callbook data from HamQTH.com") : @""];
@@ -245,7 +253,7 @@ static void enrichFind() {
             [e.panel setStatus:@"No country data yet: open Settings and press Update under Country Data." severity:2];
             return;
         }
-        if (e.source != ADIFSourceCountryData && (!ADIFSavedAccount(e.source) || !ADIFHasSecret(e.source))) {
+        if (e.source != ADIFSourceCountryData && !enrichAccount(e.source)) {
             [e.panel setStatus:[NSString stringWithFormat:T(@"No %@ account yet. Add one in Settings, then press Find Data."),
                                                           ADIFSourceName(e.source)]
                       severity:2];

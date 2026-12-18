@@ -3,6 +3,7 @@
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
 #import "Services/Country.h"
+#import "Services/Integrations.h"
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
 #import "Services/PotaParks.h"
@@ -129,7 +130,7 @@ static void locateCall(const std::string &call) {
         }
         else setStatus(trf("Nothing found for {call}.", {{"call", call}}));
     };
-    if (key.empty() || source < 0 || ADIFOffline() || !ADIFSavedAccount((ADIFSource)source) || !ADIFHasSecret((ADIFSource)source))
+    if (key.empty() || source < 0 || ADIFOffline() || !integrations::usableUser(source == ADIFSourceQRZ ? "qrz-xml" : "hamqth"))
         return fallback();
     if (!mw.callbook || mw.callbookSource != source) {
         mw.callbook = [[ADIFCallbookClient alloc] initWithSource:(ADIFSource)source agent:@"ADIFLint-" ADIFLINT_VERSION];
