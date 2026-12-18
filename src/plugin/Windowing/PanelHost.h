@@ -34,6 +34,9 @@ extern NSString *const ADIFPanelClosedNotification;
 /// In the window its content is in now. While the content has no window (the console putting it in a frame, or behind a tab) the
 /// responder is kept, and given once the console has put the content in its frame (contentsPlaced:); NO is returned then.
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
+/// The responder last asked for (makeFirstResponder:) asked for again, as it was, while it is still in the content: for the console, whose
+/// rebuild moves a frame's content out of its window and back, which takes the window's first responder with it.
+- (void)askAgain;
 - (BOOL)keyEquivalent:(NSEvent *)event;               // its panel's shortcuts (its window's keyEquivalent) while in a frame
 
 // The console's (Console.mm), as it adopts the content or gives it back.

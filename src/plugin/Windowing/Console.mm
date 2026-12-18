@@ -451,8 +451,14 @@ void (^gSetListSuppressed)(bool on);
 // architecture's profiles; ADIFLint.mm and Contest.mm do the set-up). The console opened in the
 // layout, or put in it when it is open. An activation's log may be made after it opens.
 - (BOOL)openProfile:(const std::string &)layoutId allowEmptyQso:(BOOL)allowEmptyQso {
-    if (_active) return [self applyPreset:layoutId], YES;
-    return [self openPreset:layoutId allowEmptyQso:allowEmptyQso];
+    if (!_active) return [self openPreset:layoutId allowEmptyQso:allowEmptyQso];
+    [self applyPreset:layoutId];
+    // New QSO has the keyboard, as when the layout opens the console with it first: one already in the console isn't opened again,
+    // and its frame's rebuild took the keyboard from it, so it is asked again for the field it last asked for (its call field as it
+    // opens), after the panels opened beside it (the Map asks as it opens). No other rebuild asks again: a request isn't given back later.
+    NSString *qso = ADIFString(layout::kNewQso);
+    if ([self shows:qso]) [[_hosts objectForKey:qso] askAgain];
+    return YES;
 }
 
 - (BOOL)openActivation {

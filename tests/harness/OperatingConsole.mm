@@ -174,6 +174,23 @@ void layouts() {
     };
     NSInteger count = (NSInteger)layouts.count;
     CHECK(count == 13, "Start Logging: all 13 layouts to choose (%ld)", (long)count);
+    if (count > 8 && mapw0) {  // a request isn't given back later: Start Logging asks New QSO for the keyboard, a layout chosen doesn't
+        NSView *map = nil;
+        std::function<void(NSView *)> seekMap = [&](NSView *v) {
+            if ([v isKindOfClass:NSClassFromString(@"ADIFMapView")]) map = v;
+            for (NSView *k in v.subviews)
+                if (!map) seekMap(k);
+        };
+        seekMap(panelView(mapw0));
+        const bool clicked = map && [host makeFirstResponder:map];  // the keyboard in the Map, as a click there puts it
+        chooseLayout(8);  // Map over the log, QSO on the right: the same layout, rebuilt
+        NSTextField *call = qsoControl(qwL, @"CALL");
+        id responder = host.firstResponder;
+        const bool callTyped =
+            call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
+        CHECK(clicked && !callTyped, "the keyboard put in the Map, then a layout chosen: New QSO's call field doesn't take it back (%s)",
+              responder ? NSStringFromClass([responder class]).UTF8String : "none");
+    }
     NSMenu *layoutMenu = layouts.firstObject.menu;
     auto menuItem = [&](NSString *identifier) -> NSMenuItem * {
         for (NSMenuItem *mi in layoutMenu.itemArray)

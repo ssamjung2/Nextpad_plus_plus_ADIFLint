@@ -17,6 +17,7 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     BOOL _contained;  // the console has adopted its content
     __weak NSResponder *_awaitingWindow;  // asked for the keyboard while its content had no window (makeFirstResponder:)
     NSUInteger _askedAt;                  // when, in gAsked's order
+    __weak NSResponder *_asked;           // the responder last asked for, given or kept (askAgain)
 }
 
 - (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window {
@@ -70,6 +71,7 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
 }
 
 - (BOOL)makeFirstResponder:(NSResponder *)responder {
+    _asked = responder;
     NSWindow *w = self.contentWindow;
     _awaitingWindow = !w && _contained ? responder : nil;  // in the console, between its own window and its frame: given in its frame
     _askedAt = _awaitingWindow ? ++gAsked : 0;
@@ -88,6 +90,11 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     for (ADIFPanelHost *h in hosts)
         if (h.contentWindow) h->_awaitingWindow = nil;  // the rest asked after it: one first responder in a window
     if (![r isKindOfClass:NSView.class] || ((NSView *)r).window == w) [w makeFirstResponder:r];
+}
+
+- (void)askAgain {
+    NSResponder *r = _asked;
+    if (r && (![r isKindOfClass:NSView.class] || [(NSView *)r isDescendantOf:_content.view])) [self makeFirstResponder:r];
 }
 
 - (BOOL)keyEquivalent:(NSEvent *)event { return _window.keyEquivalent && _window.keyEquivalent(event); }
