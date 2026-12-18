@@ -127,6 +127,10 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l);
 extern PBENOTIFIED gNotify;
 /// A notification (NPPN_… or SCN_…) sent to the plugin as Nextpad++ would, with the fields its code uses.
 void notify(unsigned code, int ch = 0, intptr_t position = 0, int modType = 0, int updated = 0, const char *text = nullptr);
+/// The whole text replaced, told as Scintilla tells it: all that was there deleted, then `text` inserted, each with its length (as
+/// a file put in the editor's text, not the user's typing). Places the plugin keeps in the text move with it, as in Nextpad++, where a
+/// bare SCN_MODIFIED at 0 would leave them pointing into the new text.
+void replaceDocument(const std::string &text);
 /// One character typed at the caret as Scintilla would: inserted, then SCN_MODIFIED and SCN_CHARADDED.
 void type(char c);
 /// Each character of `s` typed, with a moment between.

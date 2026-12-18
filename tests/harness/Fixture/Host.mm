@@ -173,6 +173,21 @@ void notify(unsigned code, int ch, intptr_t position, int modType, int updated, 
     gNotify(&n);
 }
 
+void replaceDocument(const std::string &text) {
+    SCNotification n{};
+    n.nmhdr.code = SCN_MODIFIED;
+    if (!H.doc.empty()) {
+        n.length = (intptr_t)H.doc.size();
+        n.modificationType = SC_MOD_DELETETEXT;
+        H.doc.clear();
+        gNotify(&n);
+    }
+    H.doc = text;
+    n.length = (intptr_t)text.size();
+    n.modificationType = SC_MOD_INSERTTEXT;
+    gNotify(&n);
+}
+
 // Type one character at the caret as Scintilla would: insert, SCN_MODIFIED, SCN_CHARADDED.
 void type(char c) {
     H.doc.insert((size_t)H.pos, 1, c);

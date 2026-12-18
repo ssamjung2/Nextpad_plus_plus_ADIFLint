@@ -48,9 +48,9 @@ void problems() {
     CHECK([head isEqualToString:@"No problems found."], "nothing left: %s", head.UTF8String);
 
     // The Record Panel's right-click repair.
-    H.doc = "panel\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1CC <QSO_DATE:8>20261006 <TIME_ON:4>2200 <BAND:3>20m <MODE:3>FT4 <EOR>\n";
-    H.pos = (intptr_t)H.doc.find("<MODE");
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    const std::string panelDoc = "panel\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1CC <QSO_DATE:8>20261006 <TIME_ON:4>2200 <BAND:3>20m <MODE:3>FT4 <EOR>\n";
+    H.pos = (intptr_t)panelDoc.find("<MODE");
+    replaceDocument(panelDoc);  // the repairs above are the user's: their places move out of the new text, as in Nextpad++
     pump(0.5);
     waitUntil([&] { return labelContaining(H.panelView, @"1 error, 0 warnings") != nil; });
     CHECK(labelContaining(H.panelView, @"1 error, 0 warnings") != nil, "the panel's log line counts the error");
@@ -66,12 +66,12 @@ void problems() {
 
     // The log line: QSOs waiting for a service the log uses, and today's activation.
     std::string today = utcDate();
-    H.doc = "health\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:8>" + today +
+    const std::string health = "health\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:8>" + today +
             " <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <MY_POTA_REF:7>US-7929 "
             "<QRZCOM_QSO_UPLOAD_STATUS:1>Y <EOR>\n<CALL:4>K1AB <QSO_DATE:8>" + today +
             " <TIME_ON:4>1201 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <MY_POTA_REF:7>US-7929 <EOR>\n";
     H.pos = 0;
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument(health);  // the panel's repair was the user's: K1AA, uploaded, isn't edited by it
     pump(0.5);
     waitUntil([&] { return labelContaining(H.panelView, @"to upload") != nil; });
     NSString *line = labelContaining(H.panelView, @"to upload");
@@ -81,10 +81,10 @@ void problems() {
 
     // Problems with no repair: their field is named, and they have no tick box. A service
     // that only says N (QRZ.com writes EQSL_QSL_SENT N) isn't "to upload".
-    H.doc = "norepair\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:8>20261006 <TIME_ON:4>1200 <BAND:3>20m "
+    const std::string norepair = "norepair\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:8>20261006 <TIME_ON:4>1200 <BAND:3>20m "
             "<MODE:4>DATA <USER_DEFINED_9:8>20230721 <QRZCOM_QSO_UPLOAD_STATUS:1>Y <EQSL_QSL_SENT:1>N <EOR>\n";
     H.pos = 0;
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument(norepair);
     pump(0.5);
     run("Check Log...");
     long nr = ct ? (long)[ct.dataSource numberOfRowsInTableView:ct] : -1L;
@@ -101,12 +101,12 @@ void problems() {
           noEqsl.UTF8String);
 
     // A problem repeated in many records is one row; repairing it repairs them all.
-    H.doc = "grouped\n<ADIF_VER:5>3.1.7\n<EOH>\n";
+    std::string grouped = "grouped\n<ADIF_VER:5>3.1.7\n<EOH>\n";
     for (int i = 0; i < 3; ++i)
-        H.doc += "<CALL:4>K1A" + std::to_string(i) + " <QSO_DATE:10>2026-10-06 <TIME_ON:4>120" + std::to_string(i) +
+        grouped += "<CALL:4>K1A" + std::to_string(i) + " <QSO_DATE:10>2026-10-06 <TIME_ON:4>120" + std::to_string(i) +
                  " <BAND:3>20m <MODE:2>CW <IOTA:4>none <USER_DEFINED_9:8>20230721 <EOR>\n";
     H.pos = 0;
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument(grouped);
     pump(0.5);
     run("Check Log...");
     long gr = ct ? (long)[ct.dataSource numberOfRowsInTableView:ct] : -1L;
@@ -139,9 +139,8 @@ void stale() {
     const std::string refused = "Not written: the log changed since the list was made. The list now shows the log as it is: check it, then "
                                 "apply again.";
     auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
-    H.doc = base;
     H.path = "/tmp/stale.adi";
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument(base);
     run("Check Log...");
     NSWindow *cw = windowTitled(@"Check Log");
     NSButton *repair = cw ? findButton(cw.contentView, @"Repair 2 Ticked") : nil;
@@ -158,9 +157,9 @@ void stale() {
     CHECK(again && H.doc.find("2026-10-06") == std::string::npos && H.doc.find("<BAND:3>40m") != std::string::npos,
           "and the list made again, Repair Ticked repairs both:\n%s", H.doc.c_str());
     // A repair in a record whose data lengths are wrong waits for Fix Lengths: Repair Ticked writes nothing, and says why.
-    H.doc = "waits\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <COMMENT:3>abcdef <EOR>\n";
     int waited = gDocChecks;
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument("waits\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW "
+                    "<COMMENT:3>abcdef <EOR>\n");
     documentFollowed(waited);
     pump(0.4);  // Check Log's own follow-up, 0.3 s on
     NSButton *waits = nil;
@@ -175,10 +174,9 @@ void stale() {
           "Check Log, a repair in a record with a wrong length: nothing written (%s), and why said: %s", H.doc == waitsDoc ? "so" : "written",
           said.c_str());
     [cw close];
-    H.doc = was;
     H.path = wasPath;
     int checked = gDocChecks;
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    replaceDocument(was);  // the repairs here were the user's: none of their places is left in the log the next surface finds
     documentFollowed(checked);
 }
 
