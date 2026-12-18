@@ -352,6 +352,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/ToolPane.mm
         src/plugin/UI/WrapRow.mm
         src/plugin/Windowing/Console.mm
+        src/plugin/Windowing/ConsoleFrame.mm
         src/plugin/Windowing/ConsoleToolbar.mm
         src/plugin/Windowing/PanelHost.mm
         src/plugin/Windowing/Panels.mm
