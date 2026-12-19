@@ -55,7 +55,9 @@ namespace {
 
 // The world's picture: wide enough for kWorldHeadroom times the disc's middle's pixels round the world at the zoom it is drawn for,
 // in steps of 512, from kWorldLeast to kWorldMost (10,240: 267 MiB with its mipmaps; enough for the rim at kRimTexels until the view
-// shows no rim, some 1.9x in a 900-point view; Metal allows 16,384 on this GPU family, 688 MiB).
+// shows no rim, some 1.9x in a 900-point view; 16,384, which every Apple GPU family from M1 allows, would be 688 MiB).
+// Apple's Metal feature set tables (dated 2026-10-23, read 2026-12-19), "Maximum 2D texture width and height": 16,384 px for
+// Apple3 to Apple9 (M1 to M4), 32,768 px for Apple10 and Apple11 (M5, M6).
 constexpr int kWorldLeast = 2048, kWorldMost = 10240;
 constexpr double kWorldHeadroom = 1.25;
 // The region's: the view and this margin each way (points; the ground's), at this many times the view's pixels (a pinch in by half
@@ -602,7 +604,7 @@ double arcBetween(double lat1, double lon1, double lat2, double lon2) {
         p.lat = lat, p.lon = lon, p.viewSize = b.size, p.density = p.scale * kRegionDensity, p.area = area;
         p.ahead = self.gesturing || lat != _pr.centerLat() || lon != _pr.centerLon();  // during a gesture the view's own may move on
         width = (int)std::ceil(NSWidth(area) * p.density), height = (int)std::ceil(NSHeight(area) * p.density);
-        if (width > 16384 || height > 16384) return nil;  // Metal's largest texture side on this GPU family
+        if (width > 16384 || height > 16384) return nil;  // the largest texture side every Apple GPU family from M1 allows (above)
     } else {
         // Drawn as the view draws it at its zoom when its width holds that (its sizes in points the view's); else (the region's zoom) at
         // the zoom it holds, a texel a device pixel, below the region's.

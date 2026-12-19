@@ -589,10 +589,6 @@ the review's: S (a day or less), M (a few days), L (a week or more).
     under the map); "No style" in `MapCommands.mm` and "No Style" in `OperatingStyles.mm`. The selected panel's "Hide
     this panel" isn't checked against the panel.
   - **Build:** reword them, with their translations.
-- [ ] **Cite the turn's texture limit.** *(R5e, S.)*
-  - **Today:** `Panels/Map/MapTurn.mm` keeps each of the globe's turn pictures to 16,384 pixels a side; the figure's
-    source was a working report, not Apple's.
-  - **Build:** check it against Apple's Metal feature set tables and cite them, with the date read.
 
 #### Settings and services
 
