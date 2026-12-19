@@ -1,24 +1,20 @@
-// ADIF Lint — a Nextpad++ (macOS) plugin for ADIF 3.1.7 .adi log files:
-// validation as you type, length repair, syntax colouring, reformatting,
-// autocomplete, a record panel, a New QSO window (lookup, spots),
-// Enrich (callbooks, country data), Import (LoTW, QRZ.com Logbook, eQSL), log tools (table, summary,
-// POTA/WWFF/SOTA tracker and export, worked before, bulk edit, time shift,
-// sort, duplicates, merge, CSV, Cabrillo) and uploads.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The shell of ADIF Lint, a Nextpad++ (macOS) plugin for ADIF logs: the plugin's exports (setInfo, getName, getFuncsArray,
+// beNotified, messageProc), its menu and commands, the adifhost:: calls that reach content, each forwarding to its owner, and how one
+// module reaches another (routeContentEvents). Every other part keeps its own state: the ADIF logic in src/core (C++17, tested on its
+// own), the editor in Editor/, the panels in Panels/ (their table in PanelTable.mm), Settings in Settings/, the task windows and log
+// tools in Tools/, the network, the Keychain and the other models in Services/.
 //
-// All ADIF logic lives in src/core (pure C++, tested on its own). This file is
-// the shell: the plugin's exports, its menu and commands, and how one module
-// reaches another. The files split from it keep their own state (New QSO and
-// its Operating Aids in Panels/Qso/, the editor glue in Editor/, the Settings
-// window in Settings/ and Enrich Log in Tools/), and the host helpers and
-// PluginHost.h are in Foundation/PluginHost.mm. RecordPanel.mm,
-// QsoPanel.mm, EnrichLogWindow.mm and Settings/Pages/ are the AppKit views,
-// Lookup.mm does the network and Keychain work, and LogTools.mm runs the log
-// tools through PluginHost.h.
-//
-// Host facts this relies on (Nextpad++ 1.1.2, NppPluginInterfaceMac.h, the
-// plugin porting playbook in nextpad-plus-plus/nppPluginList, and host source):
-//   - Plugins cannot supply a lexer, so colours are INDIC_TEXTFORE indicators,
-//     painted for the visible lines only.
+// Identifiers: the commands are Nextpad++'s, each one's shortcut kept under its English title (Services/Shortcuts.h): never renamed;
+//              the menu's sections org.nextpad.adiflint.section.*, its submenus org.nextpad.adiflint.menu.reformat and .menu.map.
+// See:         CONTRIBUTING.md, "Project layout"; docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
+
+// What this relies on from Nextpad++ (Nextpad++ 1.1.2, NppPluginInterfaceMac.h, the plugin porting playbook in
+// nextpad-plus-plus/nppPluginList, and the host's source):
+//   - Plugins cannot supply a lexer, so colours are INDIC_TEXTFORE indicators, painted for the lines on screen (and a screen
+//     either side) only.
 //   - NPPM_SETSTATUSBAR is a no-op on macOS, so summaries go in a call tip.
 //   - Plugin default shortcuts are ignored, so none are declared.
 //   - NPPN_FILEOPENED never fires; NPPN_BUFFERACTIVATED covers newly opened files.
@@ -31,7 +27,10 @@
 //   - In SCN_AUTOCSELECTION, SCI_AUTOCCANCEL stops Scintilla inserting the
 //     choice (Scintilla 5.6 ScintillaBase::AutoCompleteCompleted); a new list or
 //     edit must wait until the handler returns.
-//   - NPPM_DMM_REGISTERPANEL docks an NSView (host 1.0.3 and later).
+//   - NPPM_DMM_REGISTERPANEL puts an NSView in Nextpad++'s docking manager (host 1.0.3 and later); on an older host the Record
+//     Panel is a window of its own.
+//   - The host builds its Plugins menu from the names given at setInfo and has no message to rename an item, so a language change
+//     renames the plugin's items in the app's menus (retitleMenus).
 #include "NppPluginInterfaceMac.h"
 #include "Scintilla.h"
 
@@ -108,6 +107,8 @@ static const char kPluginName[] = "ADIF Lint";
 
 namespace adiflint {
 
+#pragma mark - The commands
+
 // The menu's commands by place.
 enum {
     kCmdNewQso,
@@ -147,7 +148,7 @@ enum {
     kSepHelp,
     kCmdSettings,
     kCmdAbout,
-    kCmdLiveMap,  // added after the others, so the commands before keep their places
+    kCmdLiveMap,  // from here, out of the menu's order: a new command goes last, so each before it keeps its place
     kCmdStartContest,
     kCmdAwards,
     kCmdOpenLog,
@@ -183,7 +184,7 @@ static void setCheck(int item, bool on) { adifhost::app(NPPM_SETMENUITEMCHECK, (
 
 static void cmdSettings() { settingswindow::openSettings(-1); }
 
-// ── Commands: settings and about ────────────────────────────────────────────
+#pragma mark - The switches of the editor
 
 static void setCheckAdx(bool on) {
     settings::checkAdx.set(on);
@@ -207,6 +208,8 @@ static void setAutoValidate(bool on) {
 }
 
 static void cmdToggleAutoValidate() { setAutoValidate(!settings::autoValidate.get()); }
+
+#pragma mark - The menu of the plugin
 
 static std::string menuSectionName(NSString *identifier) {
     if ([identifier isEqualToString:@"org.nextpad.adiflint.section.operating"]) return menuNameText(tr("Logging & Operating"));
@@ -362,14 +365,15 @@ static void installPluginMenuStructure() {
     [reformat.submenu addItem:commands[kCmdReformatFields]];
     [edit.submenu addItem:reformat];
 
-    addSubmenuSection(@"org.nextpad.adiflint.section.organize", {kCmdOpenLog, kCmdSaveLogAs, kCmdOrganize, kCmdDupes, kCmdMerge, kCmdImport, kCmdExport});
+    addSubmenuSection(@"org.nextpad.adiflint.section.organize",
+                      {kCmdOpenLog, kCmdSaveLogAs, kCmdOrganize, kCmdDupes, kCmdMerge, kCmdImport, kCmdExport});
 
     addSubmenuSection(@"org.nextpad.adiflint.section.explore",
                       {kCmdLogTable, kCmdSummary, kCmdWorkedBefore, kCmdTracker});
 
     addSubmenuSection(@"org.nextpad.adiflint.section.integrations", {kCmdUpload, kCmdAwards, kCmdEnrich, kCmdSyncActivity});
 
-    // Record Panel, Check ADI Files While Typing, Offline Mode and Night Mode are switches in Settings (Editor, Preferences):
+    // Record Panel, Check ADI Files While Typing, Offline Mode and Night Mode are switches in Settings (Editor, General):
     // their commands stay (Nextpad++'s Shortcut Mapper can bind them) but have no place in the menu.
 
     addSection(@"org.nextpad.adiflint.section.help");
@@ -389,6 +393,8 @@ static void installPluginMenuStructure() {
     walk(pluginMenu);
     shortcuts::setCommands(std::move(placed));
 }
+
+#pragma mark - Commands
 
 // Open Log... and Save Log As...: Nextpad++'s own Open and Save dialogs can't be told about log files (its plugin interface,
 // NppPluginInterfaceMac.h, has no message for their file types or default extension), so ADIF Lint has its own. Open
@@ -438,15 +444,15 @@ static void cmdSaveLogAs() {
                                                      tr("Use File, Save As in Nextpad++ instead."));
 }
 
-// Offline Mode (the menu item and Settings): the tick and the Settings box follow the setting.
+// Offline Mode (the menu item and Settings): the tick and Settings' switch follow the setting.
 static void cmdToggleOffline() { ADIFSetOffline(!ADIFOffline()); }
 
 static void cmdStartLogging() {
     if (console::openLogging()) map::showForLogging();
 }
 
-// Start Contest...: as Start Activation, the logging layout first, then the contest's setup; neither when New QSO won't open on the
-// document (it says why).
+// Start Contest...: as Start Activation, the console in the Contest layout first, then the contest's setup; neither when New QSO
+// won't open on the document (it says why).
 static void cmdStartContest() {
     if (console::openContest()) contest::cmdContest();
 }
@@ -527,7 +533,7 @@ static void cmdAbout() {
     if (url) ADIFOpenURL(url, ^(NSString *why) { ui::tellNotOpened(NSApp.mainWindow, why); });  // About has ended: on the document's window
 }
 
-// ── Content reaching other content ──────────────────────────────────────────
+#pragma mark - Content reaching other content
 
 // The Log Table, the log tools' windows and Activations & Spots follow the active document a quarter of a second after it last
 // changed or another became active, in one pass.
@@ -701,7 +707,7 @@ void scriptsChanged() { aidspanel::scriptsChanged(); }
 
 }  // namespace adifhost
 
-// ── Plugin exports ──────────────────────────────────────────────────────────
+#pragma mark - Plugin exports
 
 static void setItem(int i, const char *name, PFUNCPLUGINCMD fn, bool checked = false) {
     gMenuEnglish[i] = name;
@@ -808,7 +814,8 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     offlineObserver = settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { offlineChanged(); });
                 static id nightObserver;
                 if (!nightObserver)
-                    nightObserver = settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
+                    nightObserver = settings::observe({&settings::nightMode.spec}, nil,
+                                                      ^(NSNotification *) { setCheck(kCmdNight, ADIFNightMode()); });
                 for (NppHandle h : {nppData._scintillaMainHandle, nppData._scintillaSecondHandle}) {
                     adifhost::sci(h, SCI_SETMOUSEDWELLTIME, kDwellMs);
                     editor::styleIndicators(h);

@@ -1,4 +1,11 @@
-// The panel table (Panels.h's all()): the shell's, as it names each panel's module; and QSO Details opened for New QSO's contact.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The panel table (Panels.h's all()): every operating panel's entry, the shell's as it names each panel's module; and QSO Details
+// opened for New QSO's contact (adifhost::openQsoDetails).
+//
+// Identifiers: each panel's id (adif_layout.h; stored in the layouts: never renamed).
+// See:         docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
 #import "Windowing/Panels.h"
 
 #import "Panels/Spots/ActivationsSpots.h"
@@ -43,14 +50,14 @@ const std::vector<Spec> &all() {
     // Each least size keeps its frame large enough to use; longer content scrolls inside its frame. Its own window's least size is
     // what its content needs there (the Map's and the Static Map's are set by their modules). Each panel with settings of its own
     // names Settings' page for them (its frame's "{Panel} Settings..."): QSO, Station & Profiles; the Map, Map Display; Activations &
-    // Spots, Spot Sources; Sync Activity, Sync. The others have none yet (Elmer's own settings have no page).
+    // Spots, Spot Sources; Sync Activity, Sync. The others have none (“Elmer” Operating Aids' own settings have no page).
     static const Spec table[] = {
         {adif::layout::kNewQso, N(@"QSO"), @"square.and.pencil", N(@"QSO: log a contact (on while it shows; click again to close it)"), 0, true,
          {420, 300}, NSZeroSize, {420, 260}, adifhost::newQsoShown, newqso::openPanel, closeNewQso, nil, "station", false},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
          N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), 1, true,
          {380, 240}, NSZeroSize, {520, 320}, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false},
-        // Room under its toolbar (its groups wrap below this width), header and footer for the zoom
+        // Room under its filter bar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows. Its window titled by its module, with its log's name.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, 4, false,
          {720, 460}, {720, 600}, NSZeroSize, map::mapShown, map::cmdMap, map::closeMap, nil, "map-display", true,
@@ -80,7 +87,8 @@ const std::vector<Spec> &all() {
          {340, 300}, NSZeroSize, {320, 200}, adifhost::spotSourcesShown, adifhost::openSpotSources, adifhost::closeSpotSources,
          @"settings.spots", nullptr, false},
         {adif::layout::kStation, N(@"Your Station"), @"house", nil, 6, false,
-         {320, 220}, NSZeroSize, {320, 200}, adifhost::stationShown, adifhost::openStation, adifhost::closeStation, @"settings.station", nullptr, false},
+         {320, 220}, NSZeroSize, {320, 200}, adifhost::stationShown, adifhost::openStation, adifhost::closeStation,
+         @"settings.station", nullptr, false},
     };
     static const std::vector<Spec> specs(std::begin(table), std::end(table));
     return specs;
