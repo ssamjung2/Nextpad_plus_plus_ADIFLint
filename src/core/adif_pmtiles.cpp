@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// PMTiles version 3: see adif_pmtiles.h. Its parts: bytes, varints and directories built; the header, directories, tile ids,
+// compression, Web Mercator tiles and the tiles an area covers; Extract, which cuts a region out of an archive read by ranges;
+// and Archive, which reads tiles from a file on disk.
 #include "adif_pmtiles.h"
 #include "adif_i18n.h"
 
@@ -14,6 +20,8 @@ namespace adif::pmtiles {
 using adif::i18n::tr;
 using adif::i18n::trf;
 namespace {
+
+// MARK: - Bytes, varints and directories built
 
 uint64_t u64(std::string_view b, size_t at) {
     uint64_t v = 0;
@@ -102,6 +110,8 @@ void buildDirectories(const std::vector<Entry> &entries, uint8_t compression, st
 }
 
 }  // namespace
+
+// MARK: - Header, directories and tiles
 
 bool parseHeader(std::string_view b, Header *h, std::string *why) {
     if (b.size() < kHeaderBytes) return fail(why, tr("too short for a PMTiles header"));
@@ -364,7 +374,7 @@ std::vector<uint64_t> coveringTiles(const std::vector<std::vector<std::pair<doub
     return out;
 }
 
-// ── Extract ──────────────────────────────────────────────────────────────────
+// MARK: - Extract
 
 Extract::Extract(std::vector<uint64_t> tiles, std::array<double, 4> bounds) : wanted_(std::move(tiles)), bounds_(bounds) {
     std::sort(wanted_.begin(), wanted_.end());
@@ -564,7 +574,7 @@ std::string Extract::copyFrom(size_t rangeIndex, std::string_view fetched) const
     return out;
 }
 
-// ── Archive ──────────────────────────────────────────────────────────────────
+// MARK: - Archive
 
 Archive::~Archive() {
     if (fd_ >= 0) ::close(fd_);

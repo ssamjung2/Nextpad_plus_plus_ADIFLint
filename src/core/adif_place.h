@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Where a contact is, from what is known of it while it is being logged: the one answer the Interactive Map and the Static Map
 // both show.
 //
@@ -26,12 +29,14 @@ enum class PlaceFrom : uint8_t { None, LatLon, Grid, Reference, Lookup, Spot, Co
 
 /// Where a contact is, and how that is known.
 struct ContactPlace {
-    PlaceFrom from = PlaceFrom::None;
+    PlaceFrom from = PlaceFrom::None;  ///< None when nothing placed it.
     double lat = 0, lon = 0;   ///< Degrees, north and east positive.
     bool approximate = false;  ///< Only its country is known: the place is the country's, not the station's.
     std::string name;          ///< What names the place: "JO62qm", "US-1234", "Germany"; "" when only its degrees do.
 
+    /// Whether anything placed it.
     explicit operator bool() const { return from != PlaceFrom::None; }
+    /// Every member alike.
     bool operator==(const ContactPlace &o) const {
         return from == o.from && lat == o.lat && lon == o.lon && approximate == o.approximate && name == o.name;
     }
@@ -44,16 +49,16 @@ struct ContactKnown {
 
     /// What the lookup found, and for which call: it counts only while CALL is still that call.
     struct {
-        std::string call;
+        std::string call;                           ///< The call it looked up.
         std::map<std::string, std::string> filled;  ///< The fields it filled itself, with what it put there.
         std::string grid;                           ///< The callbook's grid square, in a field or not.
     } lookup;
 
     /// Where a spot of the station places it, when one does.
     struct {
-        bool placed = false;
+        bool placed = false;      ///< A spot places it: lat and lon say where.
         double lat = 0, lon = 0;
-        std::string grid;
+        std::string grid;         ///< The spot's grid square, when it gives one.
     } spot;
 
     const PotaParks *parks = nullptr;         ///< POTA's list; none, or empty, until it is downloaded.

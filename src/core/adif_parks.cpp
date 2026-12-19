@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// POTA's park list: see adif_parks.h. Its parts: a reference as the list writes it, loading the list, finding a park (old
+// program names too), searching by what was typed, and the parks nearest a place.
 #include "adif_parks.h"
 
 #include "adif_formats.h"

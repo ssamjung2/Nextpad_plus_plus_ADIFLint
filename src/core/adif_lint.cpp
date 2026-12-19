@@ -1,25 +1,10 @@
-// ADI validation and length repair. Section references are to the ADIF 3.1.7
-// specification (2026-03-22) unless marked "Resources", which means the ADIF
-// 3.1.7 Resources document.
-//
-// How a data specifier is read
-// ----------------------------
-// Strictly (§IV.A.1), <F:L:T> is followed by exactly L units of data, and any
-// text between specifiers is ignored (§IV.A.6). A wrong L therefore never
-// "fails" for an importer: it silently truncates the value, or swallows the
-// next specifier. To report what the user meant, each specifier is checked
-// against the next well-formed tag:
-//
-//   consistent  the declared data ends at or before the next tag and only
-//               whitespace separates them, or it deliberately contains
-//               tag-like text and whitespace follows its end;
-//   too short   non-whitespace text sits between the declared end and the
-//               next tag;
-//   too long    the declared data runs into the next tag (or past the end).
-//
-// For an inconsistent length the intended value is the text up to the next
-// tag, minus trailing whitespace; validation continues on that value, and a
-// LengthFix sets L to its length.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The ADI checker: see adif_lint.h. Its parts: text helpers, ADIF's data types, reading a data specifier, the file's
+// structure, fields, the header and records, what services expect, values, the relations between fields, and the interface.
+// Section references (§) are to the ADIF 3.1.7 specification (2026-03-22) unless marked "Resources", the ADIF 3.1.7
+// Resources document.
 #include "adif_lint.h"
 
 #include "adif_i18n.h"
@@ -39,6 +24,8 @@ using i18n::tr;
 using i18n::trf;
 using i18n::trp;
 namespace {
+
+// MARK: - Text helpers
 
 // When ADIF versions other than the one checked have it: "It was added in ADIF 3.1.4." or "ADIF
 // 3.0.2 to 3.1.2 list it.", else "".
@@ -113,9 +100,8 @@ std::string fmtNumber(double v) {
     return b;
 }
 
-// What loggers write for "no value": none, n/a, -, ?, unknown, null.
-// The rule a value breaks when it is not of its data type (§III.A); Date and Time keep the
-// codes their repairs had first.
+// The rule a value breaks when it is not of its data type (§III.A); Date and Time have their repairs' codes, date-format
+// and time-format.
 const char *typeCode(DataType t) {
     switch (t) {
         case DataType::Boolean: return "type-boolean";
@@ -144,6 +130,7 @@ const char *typeCode(DataType t) {
     }
 }
 
+// What loggers write for "no value": none, n/a, -, --, ---, ?, unknown, null.
 bool isPlaceholder(std::string_view v) {
     for (const char *p : {"none", "n/a", "-", "--", "---", "?", "unknown", "null"})
         if (equalsNoCase(v, p)) return true;
@@ -197,8 +184,10 @@ std::vector<std::string_view> split(std::string_view s, char sep) {
     return out;
 }
 
-// ADIF Number (§III.A): optional '-', one or more digits, at most one '.'. Parsed
-// by hand because strtod is locale-sensitive (Resources §III.A).
+// MARK: - ADIF's data types
+
+// ADIF Number (§III.A): optional '-', one or more digits, at most one '.'. Parsed by hand because strtod is
+// locale-sensitive (Resources §III.A).
 bool parseNumber(std::string_view v, double *out) {
     size_t i = 0;
     bool neg = false, digits = false, point = false;
@@ -382,6 +371,20 @@ bool isSotaRef(std::string_view v) {
     if (!isAlpha((unsigned char)rest[0]) || !isAlpha((unsigned char)rest[1]) || rest[2] != '-' || !allDigits(rest.substr(3))) return false;
     return rest.substr(3) != "000";
 }
+
+// MARK: - Reading a data specifier
+
+// Strictly (§IV.A.1), <F:L:T> is followed by exactly L units of data, and any text between specifiers is ignored (§IV.A.6).
+// A wrong L therefore never "fails" for an importer: it silently truncates the value, or swallows the next specifier. To
+// report what the user meant, each specifier is checked against the next well-formed tag:
+//
+//   consistent  the declared data ends at or before the next tag and only whitespace separates them, or it deliberately
+//               contains tag-like text and whitespace follows its end;
+//   too short   non-whitespace text sits between the declared end and the next tag;
+//   too long    the declared data runs into the next tag (or past the end).
+//
+// For an inconsistent length the intended value is the text up to the next tag, minus trailing whitespace; validation
+// continues on that value, and a LengthFix sets L to its length.
 
 enum class TagKind { Field, EOH, EOR };
 
@@ -580,7 +583,7 @@ size_t Linter::advanceChars(size_t from, uint64_t units) const {
     return n_;
 }
 
-// Would a length of `len` units be consistent (see the file comment)?
+// Would a length of `len` units be consistent ("Reading a data specifier", above)?
 bool Linter::consistentAt(size_t dataB, uint64_t len, LengthUnit unit, size_t next) const {
     size_t end = advance(dataB, len, unit);
     if (end == npos) return false;
@@ -680,6 +683,8 @@ std::string Linter::unitCount(size_t count) const {
                  : trp("{n} byte", "{n} bytes", (long long)count, {{"n", std::to_string(count)}});
 }
 
+// MARK: - The file's structure
+
 LintResult Linter::run() {
     if (n_ >= 3 && (unsigned char)t_[0] == 0xEF && (unsigned char)t_[1] == 0xBB && (unsigned char)t_[2] == 0xBF)
         diag(Severity::Warning, 0, 3,
@@ -746,7 +751,8 @@ LintResult Linter::run() {
              trf("The file declares no ADIF version this build knows, so these checks follow ADIF {spec}.", {{"spec", specVersion()}}), false,
              "version-missing");
     if (r_.records == 0 && sawEOH_ && !openRecord) {
-        diag(Severity::Info, eohB_, eohE_, tr("The file has a header but no records yet; an ADI file holds one or more (§IV.A.2)."), false, "no-records");
+        diag(Severity::Info, eohB_, eohE_, tr("The file has a header but no records yet; an ADI file holds one or more (§IV.A.2)."), false,
+             "no-records");
         annotate("no-records", "");
     }
     static const char *const kDependsText[][2] = {{"STATE", "DXCC"}, {"CNTY", "DXCC"}, {"MY_STATE", "MY_DXCC"}, {"MY_CNTY", "MY_DXCC"}};
@@ -755,13 +761,14 @@ LintResult Linter::run() {
         const char *dep = kDependsText[i][0], *on = kDependsText[i][1];
         size_t n = dependsCount_[i];
         r_.diagnostics[dependsDiag_[i]].message =
-            n == 1 ? trf("{field} depends on {on}, which this record lacks; ADIF exports {on} with it (§I.E), and without it {field} cannot be checked.",
-                         {{"field", dep}, {"on", on}})
-                   : trp("{field} depends on {on}, which {n} record lacks, this one first; ADIF exports {on} with it (§I.E), and without it {field} "
-                         "cannot be checked.",
-                         "{field} depends on {on}, which {n} records lack, this one first; ADIF exports {on} with it (§I.E), and without it {field} "
-                         "cannot be checked.",
-                         (long long)n, {{"field", dep}, {"on", on}, {"n", std::to_string(n)}});
+            n == 1
+                ? trf("{field} depends on {on}, which this record lacks; ADIF exports {on} with it (§I.E), and without it {field} cannot be checked.",
+                      {{"field", dep}, {"on", on}})
+                : trp("{field} depends on {on}, which {n} record lacks, this one first; ADIF exports {on} with it (§I.E), and without it {field} "
+                      "cannot be checked.",
+                      "{field} depends on {on}, which {n} records lack, this one first; ADIF exports {on} with it (§I.E), and without it {field} "
+                      "cannot be checked.",
+                      (long long)n, {{"field", dep}, {"on", on}, {"n", std::to_string(n)}});
     }
 
     // pota-station: the log's usual STATION_CALLSIGN is the repair, when it has one.
@@ -989,6 +996,8 @@ void Linter::endOfFile() {
     }
 }
 
+// MARK: - Fields, the header and records
+
 Linter::Fields Linter::index(const std::vector<Spec> &group, const char *where) {
     Fields f;
     for (const Spec &sp : group) {
@@ -996,7 +1005,8 @@ Linter::Fields Linter::index(const std::vector<Spec> &group, const char *where) 
         if (added) continue;
         diagTag(Severity::Error, sp,
                 std::strcmp(where, "header") == 0 ? trf("{field} appears more than once in this header (§III.C.1.a).", {{"field", sp.name}})
-                                                  : trf("{field} appears more than once in this record (§III.C.1.b).", {{"field", sp.name}}), "dup-field");
+                                                  : trf("{field} appears more than once in this record (§III.C.1.b).",
+                                                        {{"field", sp.name}}), "dup-field");
         if (!stored()) continue;
         // The same value twice, or one copy empty (a tool added the field instead of filling
         // <STATE:0>): keeping the value and removing a copy loses nothing.
@@ -1033,11 +1043,13 @@ void Linter::validateHeader(const std::vector<Spec> &group) {
         }
         if (!inSpecVersion(fd->versions)) {
             diagTag(Severity::Warning, sp,
-                    trf("{field} is not an ADIF {spec} header field.", {{"field", sp.name}, {"spec", specVersion()}}) + versionNote(fd->versions), "field-version");
+                    trf("{field} is not an ADIF {spec} header field.",
+                        {{"field", sp.name}, {"spec", specVersion()}}) + versionNote(fd->versions), "field-version");
             continue;
         }
         if (!fd->header) {
-            diagTag(Severity::Warning, sp, trf("{field} is a QSO field, not a header field; importers may ignore it here.", {{"field", sp.name}}), "field-place");
+            diagTag(Severity::Warning, sp, trf("{field} is a QSO field, not a header field; importers may ignore it here.", {{"field", sp.name}}),
+                    "field-place");
             continue;
         }
         validateField(sp, f, true);
@@ -1052,7 +1064,8 @@ void Linter::validateHeader(const std::vector<Spec> &group) {
             diagValue(Severity::Warning, *sp, sp->cleanE, tr("ADIF_VER should be X.Y.Z, e.g. 3.1.8."), "adif-ver");
         else if (compareNoCase(ver, specVersion()) > 0 && ver.size() == std::strlen(specVersion()))
             diagValue(Severity::Info, *sp, sp->cleanE,
-                      trf("The file declares ADIF {version}; these checks follow ADIF {spec}.", {{"version", std::string(ver)}, {"spec", specVersion()}}), "version-mismatch");
+                      trf("The file declares ADIF {version}; these checks follow ADIF {spec}.",
+                          {{"version", std::string(ver)}, {"spec", specVersion()}}), "version-mismatch");
     }
     std::string_view ts = value(f, "CREATED_TIMESTAMP");
     if (!ts.empty()) {
@@ -1074,7 +1087,8 @@ void Linter::defineUserField(const Spec &sp) {
     }
     UserDef ud;
     if (sp.tag.typePos == npos) {
-        diagTag(Severity::Warning, sp, trf("{field} should give a data type indicator, e.g. <{field}:8:N> (§IV.A.5).", {{"field", sp.name}}), "userdef-type");
+        diagTag(Severity::Warning, sp, trf("{field} should give a data type indicator, e.g. <{field}:8:N> (§IV.A.5).", {{"field", sp.name}}),
+                "userdef-type");
         annotate("userdef-type", sp.name);
     } else {
         char ind = t_[sp.tag.typePos];
@@ -1098,7 +1112,8 @@ void Linter::defineUserField(const Spec &sp) {
         return;
     }
     if (const FieldDef *taken = findField(name); taken && inSpecVersion(taken->versions)) {
-        diagValue(Severity::Error, sp, sp.cleanE, trf("'{name}' is an ADIF field name, so it cannot be a user-defined field (§IV.A.5).", {{"name", std::string(name)}}), "userdef-name");
+        diagValue(Severity::Error, sp, sp.cleanE, trf("'{name}' is an ADIF field name, so it cannot be a user-defined field (§IV.A.5).",
+                                                      {{"name", std::string(name)}}), "userdef-name");
         return;
     }
     for (unsigned char c : name) {
@@ -1121,7 +1136,8 @@ void Linter::defineUserField(const Spec &sp) {
             if (colon != npos) {
                 double lo = 0, hi = 0;
                 if (!parseNumber(inner.substr(0, colon), &lo) || !parseNumber(inner.substr(colon + 1), &hi) || !(lo < hi)) {
-                    diagValue(Severity::Error, sp, sp.cleanE, tr("A range must be {low:high} with low < high, both Numbers (§IV.A.5)."), "userdef-values");
+                    diagValue(Severity::Error, sp, sp.cleanE, tr("A range must be {low:high} with low < high, both Numbers (§IV.A.5)."),
+                              "userdef-values");
                 } else {
                     ud.hasRange = true;
                     ud.lo = lo;
@@ -1134,7 +1150,8 @@ void Linter::defineUserField(const Spec &sp) {
     }
     std::string key = upper(name);
     if (userDefs_.count(key))
-        diagValue(Severity::Error, sp, sp.cleanE, trf("'{name}' is defined by more than one USERDEF field.", {{"name", std::string(name)}}), "userdef-dup");
+        diagValue(Severity::Error, sp, sp.cleanE, trf("'{name}' is defined by more than one USERDEF field.", {{"name", std::string(name)}}),
+                  "userdef-dup");
     if (opt_.buildModel) {
         char ind = sp.tag.typePos == npos ? 0 : (char)up((unsigned char)t_[sp.tag.typePos]);
         r_.model.userFields.push_back(UserFieldInfo{std::string(name), ind, ud.values});
@@ -1172,6 +1189,8 @@ void Linter::validateRecord(const std::vector<Spec> &group, const Tag *eor) {
     }
 }
 
+// MARK: - What services expect
+
 // What services and award programs expect beyond the spec's rules.
 void Linter::checkPractice(const std::vector<Spec> &group, const Fields &f, const Tag *eor) {
     auto at = [&](const char *name) -> const Spec * {
@@ -1206,7 +1225,8 @@ void Linter::checkPractice(const std::vector<Spec> &group, const Fields &f, cons
         bool lower = false;
         for (unsigned char c : v) lower |= c >= 'a' && c <= 'z';
         if (!lower) continue;
-        diagValue(Severity::Info, *sp, sp->cleanE, trf("{field} '{value}' is usually written in upper case.", {{"field", name}, {"value", snippet(v)}}), "case");
+        diagValue(Severity::Info, *sp, sp->cleanE,
+                  trf("{field} '{value}' is usually written in upper case.", {{"field", name}, {"value", snippet(v)}}), "case");
         if (stored()) annotate("case", name, {setTo(name, upper(v))}, upper(v));
     }
 
@@ -1215,7 +1235,8 @@ void Linter::checkPractice(const std::vector<Spec> &group, const Fields &f, cons
     if (!opt_.today.empty() && !dateProblem(date) && date > std::string_view(opt_.today)) {
         const Spec *sp = at("QSO_DATE");
         diagValue(Severity::Warning, *sp, sp->cleanE,
-                  trf("QSO_DATE {date} is after today (UTC). POTA and other services refuse future dates.", {{"date", std::string(date)}}), "future-date");
+                  trf("QSO_DATE {date} is after today (UTC). POTA and other services refuse future dates.",
+                      {{"date", std::string(date)}}), "future-date");
         annotate("future-date", "QSO_DATE");
     }
 
@@ -1230,7 +1251,8 @@ void Linter::checkPractice(const std::vector<Spec> &group, const Fields &f, cons
         const Spec *sp = at("SAT_NAME");
         diagValue(Severity::Warning, *sp, sp->cleanE,
                   prop.empty() ? tr("SAT_NAME is set but PROP_MODE is missing; LoTW needs PROP_MODE SAT for a satellite QSO.")
-                               : trf("SAT_NAME is set but PROP_MODE is {mode}; a satellite QSO is PROP_MODE SAT.", {{"mode", std::string(prop)}}), "sat-prop");
+                               : trf("SAT_NAME is set but PROP_MODE is {mode}; a satellite QSO is PROP_MODE SAT.",
+                                     {{"mode", std::string(prop)}}), "sat-prop");
         annotate("sat-prop", "PROP_MODE", {setTo("PROP_MODE", "SAT")}, "PROP_MODE SAT");
     }
 
@@ -1242,6 +1264,8 @@ void Linter::checkPractice(const std::vector<Spec> &group, const Fields &f, cons
         if (lastDiag_ != npos) potaStation_.push_back(lastDiag_);
     }
 }
+
+// MARK: - Values
 
 void Linter::checkIndicator(const Spec &sp, DataType expected) {
     if (sp.tag.typePos == npos) return;
@@ -1289,7 +1313,8 @@ void Linter::validateField(const Spec &sp, const Fields &f, bool inHeader) {
     const FieldDef *fd = findField(sp.name);
     if (fd && !inSpecVersion(fd->versions)) {  // a field of another version than the one checked
         diagTag(Severity::Warning, sp,
-                trf("{field} is not an ADIF {spec} field.", {{"field", sp.name}, {"spec", specVersion()}}) + versionNote(fd->versions), "field-version");
+                trf("{field} is not an ADIF {spec} field.",
+                    {{"field", sp.name}, {"spec", specVersion()}}) + versionNote(fd->versions), "field-version");
         return;
     }
     const UserDef *ud = nullptr;
@@ -1299,7 +1324,8 @@ void Linter::validateField(const Spec &sp, const Fields &f, bool inHeader) {
         if (fd->header && !inHeader)
             diagTag(Severity::Warning, sp, trf("{field} is a header field; it does not belong in a record.", {{"field", sp.name}}), "field-place");
         if (fieldImportOnly(*fd)) {
-            diagTag(Severity::Warning, sp, trf("{field} is import-only (deprecated); exporters must not write it.", {{"field", sp.name}}), "import-only");
+            diagTag(Severity::Warning, sp, trf("{field} is import-only (deprecated); exporters must not write it.", {{"field", sp.name}}),
+                    "import-only");
             annotate("import-only", sp.name);
         }
         checkIndicator(sp, type);
@@ -1364,10 +1390,12 @@ void Linter::checkChars(const Spec &sp, std::string_view v, size_t vEnd, bool mu
         snprintf(b, sizeof b, "0x%02X", bad);
         diagValue(Severity::Error, sp, vEnd,
                   multiline ? trf("Control character {code} is not allowed in a MultilineString; only CR LF line breaks are (§III.A).", {{"code", b}})
-                            : trf("Control character {code} is not allowed in a String; only ASCII 32-126 is (§III.A).", {{"code", b}}), "control-char");
+                            : trf("Control character {code} is not allowed in a String; only ASCII 32-126 is (§III.A).",
+                                  {{"code", b}}), "control-char");
     }
     if (bareBreak) {
-        diagValue(Severity::Warning, sp, vEnd, tr("Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF."), "line-break");
+        diagValue(Severity::Warning, sp, vEnd, tr("Line breaks in a MultilineString must be CR LF (§III.A); this one is a bare CR or LF."),
+                  "line-break");
         annotate("line-break", sp.name);
     }
     if (nonAscii) {
@@ -1434,7 +1462,8 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
         std::string msg = trf("'{value}' is an import-only (deprecated) {field} value; exporters must not write it.",
                               {{"value", std::string(v)}, {"field", sp.name}});
         if (ev->note)
-            msg += " " + (startsWithNoCase(ev->note, "replaced by ") ? trf("ADIF: {note}.", {{"note", ev->note}}) : trf("ADIF: {note}", {{"note", ev->note}}));
+            msg += " " + (startsWithNoCase(ev->note, "replaced by ") ? trf("ADIF: {note}.", {{"note", ev->note}})
+                                                                     : trf("ADIF: {note}", {{"note", ev->note}}));
         diagValue(Severity::Warning, sp, vEnd, std::move(msg), "import-only");
         // The spec names the new code ("replaced by CMX" for Mexico's DF).
         std::string_view note = ev->note ? std::string_view(ev->note) : std::string_view();
@@ -1452,10 +1481,12 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
             if (submode) {
                 if (const EnumValue *ev = findEnumValue(*e, key)) {
                     diagValue(Severity::Warning, sp, vEnd,
-                              trf("SUBMODE is set but MODE is missing; {submode} belongs to MODE {mode}.", {{"submode", std::string(v)}, {"mode", ev->scope}}), "mode-missing");
+                              trf("SUBMODE is set but MODE is missing; {submode} belongs to MODE {mode}.",
+                                  {{"submode", std::string(v)}, {"mode", ev->scope}}), "mode-missing");
                     annotate("mode-missing", "MODE", {setTo("MODE", ev->scope)}, std::string("MODE ") + ev->scope);
                 } else
-                    diagValue(Severity::Info, sp, vEnd, trf("'{value}' is not a registered ADIF submode.", {{"value", std::string(v)}}), "advisory-list");
+                    diagValue(Severity::Info, sp, vEnd, trf("'{value}' is not a registered ADIF submode.", {{"value", std::string(v)}}),
+                              "advisory-list");
             }
             return;
         }
@@ -1467,7 +1498,8 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
         if (submode) {
             if (const EnumValue *other = findEnumValue(*e, key)) {
                 diagValue(Severity::Error, sp, vEnd,
-                          trf("SUBMODE {submode} belongs to MODE {mode}, not {given}.", {{"submode", std::string(v)}, {"mode", other->scope}, {"given", scope}}), "submode-mode");
+                          trf("SUBMODE {submode} belongs to MODE {mode}, not {given}.",
+                              {{"submode", std::string(v)}, {"mode", other->scope}, {"given", scope}}), "submode-mode");
                 annotate("submode-mode", "MODE", {setTo("MODE", other->scope)}, std::string("MODE ") + other->scope);
             } else {
                 unsigned elsewhere = 0;
@@ -1502,7 +1534,8 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
                     if (n++ < 10) codes += (codes.empty() ? "" : ", ") + std::string(x.value);
                 }
                 if (n)
-                    msg += n > 10 ? trf(", which are {codes} and {more} more (ADIF {table})", {{"codes", codes}, {"more", std::to_string(n - 10)}, {"table", e->name}})
+                    msg += n > 10 ? trf(", which are {codes} and {more} more (ADIF {table})",
+                                        {{"codes", codes}, {"more", std::to_string(n - 10)}, {"table", e->name}})
                                   : trf(", which are {codes} (ADIF {table})", {{"codes", codes}, {"table", e->name}});
             }
             msg += tr(".##ends a sentence");
@@ -1558,7 +1591,8 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
                           versionNote(elsewhere), "enumeration");
         else
             diagValue(Severity::Info, sp, vEnd,
-                      trf("'{value}' is not in ADIF's {table} list.", {{"value", std::string(v)}, {"table", e->name}}) + versionNote(elsewhere), "advisory-list");
+                      trf("'{value}' is not in ADIF's {table} list.",
+                          {{"value", std::string(v)}, {"table", e->name}}) + versionNote(elsewhere), "advisory-list");
         submodeFix();
         // A Field Day class (1D, 2A, 12F) in ARRL_SECT: no section looks like that; it is CLASS.
         bool fieldDayClass = v.size() >= 2 && v.size() <= 3 && allDigits(v.substr(0, v.size() - 1)) &&
@@ -1578,7 +1612,8 @@ void Linter::checkEnumeration(const Spec &sp, std::string_view v, size_t vEnd, c
                 if (!x->scope || !inSpecVersion(x->versions)) continue;
                 const char *name = dxccEntityName(x->scope);
                 within += (within.empty() ? std::string() : tr(" or ##joins DXCC entities")) +
-                          (name && std::strcmp(x->scope, "0") != 0 ? trf("DXCC {code} ({country})", {{"code", x->scope}, {"country", titleCase(name)}})
+                          (name && std::strcmp(x->scope, "0") != 0 ? trf("DXCC {code} ({country})",
+                                                                         {{"code", x->scope}, {"country", titleCase(name)}})
                                                                    : trf("DXCC {code}", {{"code", x->scope}}));
             }
             const char *here = dxccEntityName(dxcc);
@@ -1603,7 +1638,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                         const UserDef *ud, const Fields &f) {
     // A value that is not of its data type (§III.A); `code` for a field's own rule on top.
     auto bad = [&](Severity s, const std::string &why, const char *code = nullptr) {
-        diagValue(s, sp, vEnd, trf("'{value}' is not a valid {type} for {field}: {why}.", {{"value", snippet(v)}, {"type", typeName(type)}, {"field", sp.name}, {"why", why}}),
+        diagValue(s, sp, vEnd, trf("'{value}' is not a valid {type} for {field}: {why}.",
+                                   {{"value", snippet(v)}, {"type", typeName(type)}, {"field", sp.name}, {"why", why}}),
                   code ? code : typeCode(type));
     };
     auto range = [&](double x) {
@@ -1634,7 +1670,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                 annotate("normalize", sp.name, {setTo(sp.name, to)}, sp.name + " " + to);
                 return;
             }
-            diagValue(Severity::Error, sp, vEnd, trf("{field} must be {limits}; got {value}.", {{"field", sp.name}, {"limits", limits}, {"value", snippet(v)}}), "range");
+            diagValue(Severity::Error, sp, vEnd,
+                      trf("{field} must be {limits}; got {value}.", {{"field", sp.name}, {"limits", limits}, {"value", snippet(v)}}), "range");
         }
     };
 
@@ -1644,7 +1681,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
         const EnumDef *e = fd && fd->enumeration ? findEnum(fd->enumeration) : nullptr;
         if (!(e && findEnumValue(*e, v))) {
             diagValue(Severity::Warning, sp, vEnd,
-                      trf("'{value}' in {field} says there is no value; ADIF leaves the field out instead.", {{"value", std::string(v)}, {"field", sp.name}}), "placeholder");
+                      trf("'{value}' in {field} says there is no value; ADIF leaves the field out instead.",
+                          {{"value", std::string(v)}, {"field", sp.name}}), "placeholder");
             annotate("placeholder", sp.name, {FieldFix{FixKind::RemoveField, sp.name, "", kNoPos}}, trf("remove {field}", {{"field", sp.name}}));
             return;
         }
@@ -1670,7 +1708,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                 bool usState = states && (findEnumValue(*states, st, "291") || findEnumValue(*states, st, "6") ||
                                           findEnumValue(*states, st, "110"));
                 if (comma == npos || comma + 1 >= item.size() || !usState) {
-                    bad(Severity::Warning, trf("'{item}' is not a US county written as state,county (MA,Franklin)", {{"item", snippet(item)}}), "type-county-list");
+                    bad(Severity::Warning, trf("'{item}' is not a US county written as state,county (MA,Franklin)", {{"item", snippet(item)}}),
+                        "type-county-list");
                     break;
                 }
             }
@@ -1696,7 +1735,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
         case DataType::PositiveInteger: {
             bool positive = type == DataType::PositiveInteger;
             double x = 0;
-            if (!parseInteger(v, !positive) || !parseNumber(v, &x)) bad(Severity::Error, positive ? tr("expected digits only") : tr("expected digits with an optional leading minus"));
+            if (!parseInteger(v, !positive) || !parseNumber(v, &x))
+                bad(Severity::Error, positive ? tr("expected digits only") : tr("expected digits with an optional leading minus"));
             else if (positive && x <= 0) bad(Severity::Error, tr("it must be greater than 0"));
             else range(x);
             break;
@@ -1761,7 +1801,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                     std::string list;
                     for (const std::string &x : ud->values) list += (list.empty() ? "" : ", ") + x;
                     diagValue(Severity::Error, sp, vEnd,
-                              trf("'{value}' is not one of the values defined for {field}: {list}.", {{"value", snippet(v)}, {"field", sp.name}, {"list", list}}), "userdef-value");
+                              trf("'{value}' is not one of the values defined for {field}: {list}.",
+                                  {{"value", snippet(v)}, {"field", sp.name}, {"list", list}}), "userdef-value");
                 }
             }
             break;
@@ -1773,7 +1814,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
             // greater than 4, the additional characters must be ignored." (GRIDSQUARE_EXT)
             if (v.size() > 4 && isGridSquareExt(v.substr(0, 4))) {
                 diagValue(Severity::Warning, sp, vEnd,
-                          trf("{field} has {n} characters; it is 2 or 4, and importers ignore the rest.", {{"field", sp.name}, {"n", std::to_string(v.size())}}), "grid-ext-length");
+                          trf("{field} has {n} characters; it is 2 or 4, and importers ignore the rest.",
+                              {{"field", sp.name}, {"n", std::to_string(v.size())}}), "grid-ext-length");
                 annotate("grid-ext-length", sp.name, {setTo(sp.name, std::string(v.substr(0, 4)))}, sp.name + " " + std::string(v.substr(0, 4)));
             } else if (!isGridSquareExt(v)) {
                 bad(Severity::Error, tr("expected locator characters 9-10 (A-X) and optionally 11-12 (digits)"));
@@ -1800,14 +1842,17 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                     }
                 if (ok && grids.size() != 2 && grids.size() != 4)
                     diagValue(Severity::Warning, sp, vEnd,
-                              trf("{field} lists two or four adjacent locators; this has {n}.", {{"field", sp.name}, {"n", std::to_string(grids.size())}}), "vucc-grids");
+                              trf("{field} lists two or four adjacent locators; this has {n}.",
+                                  {{"field", sp.name}, {"n", std::to_string(grids.size())}}), "vucc-grids");
                 else if (ok && !std::all_of(grids.begin(), grids.end(), [&](std::string_view g) { return g.size() == grids[0].size(); }))
                     // Adjacent squares are the same size; the schemas want all 4 or all 6 (adx318.xsd, GridSquareList4or6).
                     diagValue(Severity::Warning, sp, vEnd,
-                              trf("{field} {value} mixes 4- and 6-character locators; adjacent squares are all one size.", {{"field", sp.name}, {"value", snippet(v)}}), "vucc-grids");
+                              trf("{field} {value} mixes 4- and 6-character locators; adjacent squares are all one size.",
+                                  {{"field", sp.name}, {"value", snippet(v)}}), "vucc-grids");
                 else if (ok && !vuccAdjacent(grids))
                     diagValue(Severity::Warning, sp, vEnd,
-                              trf("{field} {value}: the locators are not adjacent (two side by side, or four in a square).", {{"field", sp.name}, {"value", snippet(v)}}), "vucc-grids");
+                              trf("{field} {value}: the locators are not adjacent (two side by side, or four in a square).",
+                                  {{"field", sp.name}, {"value", snippet(v)}}), "vucc-grids");
             }
             break;
         }
@@ -1817,8 +1862,10 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
             } else if (fd) {  // LAT and MY_LAT are latitudes (N, S); LON and MY_LON longitudes (E, W)
                 bool lat = sp.name == "LAT" || sp.name == "MY_LAT", lon = sp.name == "LON" || sp.name == "MY_LON";
                 unsigned char x = up((unsigned char)v[0]);
-                if (lat && x != 'N' && x != 'S') bad(Severity::Error, trf("{field} is a latitude, so it starts with N or S", {{"field", sp.name}}), "lat-lon");
-                if (lon && x != 'E' && x != 'W') bad(Severity::Error, trf("{field} is a longitude, so it starts with E or W", {{"field", sp.name}}), "lat-lon");
+                if (lat && x != 'N' && x != 'S')
+                    bad(Severity::Error, trf("{field} is a latitude, so it starts with N or S", {{"field", sp.name}}), "lat-lon");
+                if (lon && x != 'E' && x != 'W')
+                    bad(Severity::Error, trf("{field} is a longitude, so it starts with E or W", {{"field", sp.name}}), "lat-lon");
             }
             break;
         case DataType::IOTARefNo:
@@ -1848,7 +1895,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                 std::string_view name = item.substr(0, colon);
                 if (credit && findEnumValue(*credit, name)) {
                 } else if (award && findEnumValue(*award, name)) {
-                    diagValue(Severity::Warning, sp, vEnd, trf("'{value}' is an Award value; AwardList is import-only. Use Credit values.", {{"value", std::string(name)}}), "import-only");
+                    diagValue(Severity::Warning, sp, vEnd, trf("'{value}' is an Award value; AwardList is import-only. Use Credit values.",
+                                                               {{"value", std::string(name)}}), "import-only");
                     annotate("import-only", sp.name);
                 } else {
                     bad(Severity::Error, trf("'{item}' is not a Credit value", {{"item", snippet(name)}}));
@@ -1878,7 +1926,8 @@ void Linter::checkValue(const Spec &sp, DataType type, std::string_view v, size_
                 std::string_view rest = item.substr(item.find('_') + 1);
                 size_t us = rest.find('_');
                 if (us == npos || us == 0 || us + 1 >= rest.size() || rest.find_first_of(" ,") != npos) {
-                    bad(Severity::Warning, trf("'{item}' is not SPONSOR_PROGRAM_AWARD, such as ADIF_CENTURY_BASIC (§III.B.24)", {{"item", snippet(item)}}));
+                    bad(Severity::Warning,
+                        trf("'{item}' is not SPONSOR_PROGRAM_AWARD, such as ADIF_CENTURY_BASIC (§III.B.24)", {{"item", snippet(item)}}));
                     break;
                 }
             }
@@ -1906,13 +1955,15 @@ void Linter::checkSubdivisionAlt(const Spec &sp, std::string_view v, size_t vEnd
         size_t colon = item.find(':');
         if (colon == npos || colon == 0 || colon + 1 >= item.size()) {
             diagValue(Severity::Error, sp, vEnd,
-                      trf("'{item}' in {field} is not enumeration-name:code, such as NZ_Regions:Hawkes Bay/Wairoa (§III.A).", {{"item", snippet(item)}, {"field", sp.name}}), "type-subdivision-alt");
+                      trf("'{item}' in {field} is not enumeration-name:code, such as NZ_Regions:Hawkes Bay/Wairoa (§III.A).",
+                          {{"item", snippet(item)}, {"field", sp.name}}), "type-subdivision-alt");
             return;
         }
         std::string_view name = item.substr(0, colon);
         if (!names.insert(upper(name)).second) {
             diagValue(Severity::Error, sp, vEnd,
-                      trf("{field} lists {name} more than once; each enumeration-name appears once (§III.A).", {{"field", sp.name}, {"name", std::string(name)}}), "type-subdivision-alt");
+                      trf("{field} lists {name} more than once; each enumeration-name appears once (§III.A).",
+                          {{"field", sp.name}, {"name", std::string(name)}}), "type-subdivision-alt");
             return;
         }
         if (!alt) continue;
@@ -1923,7 +1974,8 @@ void Linter::checkSubdivisionAlt(const Spec &sp, std::string_view v, size_t vEnd
             if (c.size() > colon && c[colon] == ':' && equalsNoCase(c.substr(0, colon), name)) known = true, scope = alt->values[i].scope;
         }
         if (!known) {
-            diagValue(Severity::Info, sp, vEnd, trf("ADIF {spec} lists no {name} codes (§III.B.23).", {{"spec", specVersion()}, {"name", std::string(name)}}), "subdivision-alt");
+            diagValue(Severity::Info, sp, vEnd, trf("ADIF {spec} lists no {name} codes (§III.B.23).",
+                                                    {{"spec", specVersion()}, {"name", std::string(name)}}), "subdivision-alt");
         } else if (!dxcc.empty() && scope && dxcc != scope) {
             const char *country = dxccEntityName(scope);
             diagValue(Severity::Warning, sp, vEnd,
@@ -1933,10 +1985,13 @@ void Linter::checkSubdivisionAlt(const Spec &sp, std::string_view v, size_t vEnd
                                               : trf("DXCC {code}", {{"code", scope}})},
                            {"code", dxcc}}), "subdivision-alt");
         } else if (!findEnumValue(*alt, item)) {
-            diagValue(Severity::Warning, sp, vEnd, trf("'{item}' is not one of ADIF's {name} codes (§III.B.23).", {{"item", snippet(item)}, {"name", std::string(name)}}), "subdivision-alt");
+            diagValue(Severity::Warning, sp, vEnd, trf("'{item}' is not one of ADIF's {name} codes (§III.B.23).",
+                                                       {{"item", snippet(item)}, {"name", std::string(name)}}), "subdivision-alt");
         }
     }
 }
+
+// MARK: - Relations between fields
 
 // Fields whose meaning depends on another field (their definitions; §III.A.1).
 void Linter::checkRelations(const Fields &f, const std::vector<Spec> &group, const Tag *eor) {
@@ -2026,7 +2081,8 @@ void Linter::checkFreqInBand(const Fields &f, const char *freqName, const char *
         // Written in kHz (14074 for 14.074 MHz)? Otherwise BAND follows FREQ.
         double inMHz = mhz / 1000;
         if (inMHz >= b->lowerMHz - kTolMHz && inMHz <= b->upperMHz + kTolMHz)
-            annotate("freq-band", freqName, {setTo(freqName, fmtMHz(inMHz))}, trf("{field} {value} (it was kHz)", {{"field", freqName}, {"value", fmtMHz(inMHz)}}));
+            annotate("freq-band", freqName, {setTo(freqName, fmtMHz(inMHz))},
+                     trf("{field} {value} (it was kHz)", {{"field", freqName}, {"value", fmtMHz(inMHz)}}));
         else if (const BandDef *right = bandAt(mhz))
             annotate("freq-band", bandName, {setTo(bandName, right->name)}, std::string(bandName) + " " + right->name);
         else
@@ -2035,6 +2091,8 @@ void Linter::checkFreqInBand(const Fields &f, const char *freqName, const char *
 }
 
 }  // namespace
+
+// MARK: - The interface
 
 size_t measureLength(std::string_view data, LengthUnit unit, bool utf8) {
     if (unit == LengthUnit::Bytes || !utf8) return data.size();

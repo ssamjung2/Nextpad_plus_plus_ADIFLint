@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// SOTA and WWFF beside POTA: see adif_programs.h. Its parts: WWFF's and SOTA's activations collected, the export files, spots
+// as New QSO fields (Spothole's too), and hunting history.
 #include "adif_programs.h"
 #include "adif_i18n.h"
 
@@ -39,7 +44,7 @@ std::string usualStation(const std::vector<Record> &recs) {
     return best;
 }
 
-// WWFF and SOTA. perDay: one per UTC date (always so for SOTA; WWFF export files).
+// WWFF's and SOTA's activations. perDay: one per UTC date (always so for SOTA; WWFF export files).
 std::vector<Activation> collect(std::string_view text, const DocModel &m, Program p, std::string_view defaultStation,
                                 bool perDay) {
     std::vector<Record> recs = records(text, m);

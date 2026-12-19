@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's colours: see adif_palette.h. Its parts: PSKReporter's band colours, viridis, the colour-blind safe sets, the five
+// palettes, and the colour science (sRGB to CIELAB, CIEDE2000, simulated colour-vision deficiency).
 #include "adif_palette.h"
 
 #include "adif_spec.h"
@@ -80,7 +85,7 @@ unsigned viridisColour(double t) {
 // simulated protan, deutan and tritan vision (Machado et al. 2009), while standing out from
 // the dark map's ocean and land; ordered so the first few, which a log with few bands uses,
 // differ most. Smallest difference: CIEDE2000 14.9 between any two, 22 from the map
-// (checked in adif_tests; viridis, used before, came to 5.3 and 6.3).
+// (checked in adif_tests; viridis comes to 5.3 and 6.3).
 const std::vector<unsigned> &colourBlindBandSet() {
     static const std::vector<unsigned> set = {0x99DDFF, 0xF0E442, 0x997700, 0x6699CC, 0xFFFFFF, 0xBBBBBB, 0xEE8866};
     return set;
@@ -114,7 +119,7 @@ const MapPalette &mapPalette(int i) {
         {"Standard", 0x17202B, 0x21334A, 0x546154, 0x5C85B3, 0xCCD1C2, true, 0x30D158, 0xFF9F0A, 0x40C8E0, 0x0A84FF, 0xBF5AF2, 0xFF453A,
          tableau, 0.2, false, false, 0xFF375F, 0x64D2FF},
         // Okabe and Ito's colours for confirmed and worked, DXCC worked, parks and your station;
-        // white for DXCC confirmed (their bluish green barely stood out from the ocean); modes
+        // white for DXCC confirmed (their bluish green barely stands out from the ocean); modes
         // and programs take the band set; counts and years start further along viridis.
         {"Colour-blind safe", 0x17202B, 0x21334A, 0x546154, 0x5C85B3, 0xCCD1C2, true, 0x56B4E9, 0xE69F00, 0xFFFFFF, 0xD55E00, 0xCC79A7,
          0xF0E442, colourBlindQualitative(), 0.3, true, false, 0xCC79A7, 0xF0E442},

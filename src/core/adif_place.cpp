@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Where a contact is: see adif_place.h. Its parts: the steps that can place it (degrees, a grid square, a park), then
+// contactPlace, which tries them best first.
 #include "adif_place.h"
 
 #include "adif_country.h"

@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// POTA park outlines for the Map: see adif_outlines.h. Its parts: rings (joined, simplified, tested), the three sources
+// (Overpass, GeoJSON, PAD-US's ArcGIS answers), matching PAD-US units to POTA's parks, and the cache file.
 #include "adif_outlines.h"
 
 #include "adif_json.h"
@@ -36,7 +41,8 @@ OutlineRing ringOf(const json::Value &v) {
 
 void boundRings(const std::vector<OutlineRing> &rings, double *w, double *s, double *e, double *n) {
     for (const OutlineRing &r : rings)
-        for (const OutlinePoint &p : r) *w = std::min(*w, p.first), *e = std::max(*e, p.first), *s = std::min(*s, p.second), *n = std::max(*n, p.second);
+        for (const OutlinePoint &p : r)
+            *w = std::min(*w, p.first), *e = std::max(*e, p.first), *s = std::min(*s, p.second), *n = std::max(*n, p.second);
 }
 
 std::string upper(std::string s) {
@@ -446,7 +452,8 @@ std::vector<ParkOutline> matchPadUnits(const std::vector<ParkSite> &parks, const
         ParkOutline o;
         o.ref = p.ref, o.source = "PAD-US", o.name = chosen, o.matched = true;
         for (const PadUnit &u : units)  // every parcel of that name nearby
-            if (u.name == chosen && outlineDistanceKm(u.rings, p.lat, p.lon) <= kParcelsKm) o.rings.insert(o.rings.end(), u.rings.begin(), u.rings.end());
+            if (u.name == chosen && outlineDistanceKm(u.rings, p.lat, p.lon) <= kParcelsKm)
+                o.rings.insert(o.rings.end(), u.rings.begin(), u.rings.end());
         o.bound();
         out.push_back(std::move(o));
     }

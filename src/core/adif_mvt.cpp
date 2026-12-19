@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The vector tile decoder: see adif_mvt.h. Its parts: a reader of protobuf's wire format, the tile's messages (a value, a
+// feature, a layer), and the interface: a layer's tags, the tile, and a feature's geometry.
 #include "adif_mvt.h"
 #include "adif_i18n.h"
 
